@@ -328,9 +328,9 @@ begin
         for VoiceIndex := 0 to High(Player) do Player[VoiceIndex].ResetScores;
         SeekTo(fStartTime);
         PlaybackSeeked := false;
+        SungPaused := false;
         SungToEnd := false;
         AnnounceRemoteSongStarted;
-
         Exit;
       end;
 
