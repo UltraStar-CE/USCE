@@ -1215,6 +1215,7 @@ var
 
 begin
   ResetSungPitchReference;
+  SungPaused := false;
   // background texture (garbage disposal)
   fScoringSeekStartBeat := 0;
   FreeAndNil(Tex_Background);
