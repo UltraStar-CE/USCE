@@ -393,6 +393,7 @@ type
       FAnalysisThreadTrack:    Integer;
       FAnalysisCancelRequested: Boolean;
       FPreserveAnalysisOnShow: Boolean;
+      FAnalysisSourceIdentity: UTF8String;
       FAnalysisProgressPct:    Integer;
       FAnalysisFailed:         Boolean;
       FAnalysisError:          UTF8String;
@@ -413,6 +414,7 @@ type
       function  GetEditorScoreDifficulty: Integer;
       function  HasVocalsPreviewDirectSource: Boolean;
       function  GetVocalsPreviewSourcePath: IPath;
+      function GetAnalysisSourceIdentity: UTF8String;
       function  HasVocalsPreviewSource: Boolean;
       function  HasVocalsPreviewPlayback: Boolean;
       function  HasVocalsPreviewPlaybackAtTime(const Time: Real): Boolean;
@@ -1530,6 +1532,8 @@ end;
 procedure TScreenEditSub.ReloadSong(SDL_ModState: word);
 //reload
 begin
+  RestoreStandardPlayback(false);
+  StopAnalysisThread;
   AudioPlayback.Stop;
   StopMidiPlayback;
   FreeAndNil(MidiOut);
@@ -5746,6 +5750,17 @@ begin
     CurrentSong.Path.Append(CurrentSong.Vocals).Exists;
 end;
 
+function TScreenEditSub.GetAnalysisSourceIdentity: UTF8String;
+  function NameOf(const FilePath: IPath): UTF8String;
+  begin
+    if Assigned(FilePath) then Result := FilePath.ToUTF8
+    else Result := '';
+  end;
+begin
+  Result := NameOf(CurrentSong.Path) + #0 + NameOf(CurrentSong.Audio) + #0 +
+    NameOf(CurrentSong.Vocals) + #0 + NameOf(CurrentSong.Karaoke);
+end;
+
 function TScreenEditSub.GetVocalsPreviewSourcePath: IPath;
 begin
   if HasVocalsPreviewDirectSource then
@@ -8395,9 +8410,12 @@ begin
     end;
 
     AudioPlayBack.Open(CurrentSong.Path.Append(CurrentSong.Audio),nil);
-    if not FPreserveAnalysisOnShow then
+    if not FPreserveAnalysisOnShow or
+       (FAnalysisSourceIdentity <> GetAnalysisSourceIdentity) then
     begin
-      ClearVocalsWaveformCache(false);
+      StopAnalysisThread;
+      ClearVocalsWaveformCache(true);
+      FAnalysisSourceIdentity := GetAnalysisSourceIdentity;
       if HasVocalsPreviewSource then
       begin
         StartAnalysisThread(true, CurrentTrack);
