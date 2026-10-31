@@ -229,6 +229,7 @@ type
 
     procedure Finish; virtual;
     procedure Pause; // toggle pause
+    procedure CycleTimebarMode;
     procedure UpdateMedleyStats(medley_end: boolean);
     procedure OnSentenceEnd(Track: integer; SentenceIndex: cardinal; OnlyPlayer: integer = -1; ShowEffects: boolean = true);     // for linebonus + singbar
     procedure ClearVoiceLyrics;
@@ -424,13 +425,7 @@ begin
         end
         else
         begin
-          if (fTimebarMode = High(TTimebarMode)) then
-            fTimebarMode := Low(TTimebarMode)
-          else
-            Inc(fTimebarMode);
-
-          Ini.SingTimebarMode := Ord(fTimebarMode);
-          Ini.SaveSingTimebarMode;
+          CycleTimebarMode;
           Exit;
         end;
       end;
@@ -675,7 +670,29 @@ end;
 function TScreenSingController.ParseMouse(MouseButton: integer; BtnDown: boolean;
   MouseX, MouseY: integer): boolean;
 var LocalX, LocalY, StartTime, EndTime, Position: real;
+
+  procedure HandleTimeBarPoint(PointTime, FirstTime: real);
+  begin
+    if ((SDL_GetModState and KMOD_CTRL) <> 0) and
+       (ScreenSong.Mode = smNormal) and not Party.bPartyGame then
+    begin
+      if AudioPlayback.Length > FirstTime then
+        PracticeLoop.SelectPoint(Min(PointTime, AudioPlayback.Length));
+    end
+    else
+      SeekTo(PointTime);
+  end;
 begin
+  if screenSingViewRef.DocumentActive then
+  begin
+    if screenSingViewRef.DocumentMouse(MouseButton, BtnDown, MouseX, MouseY, Position) then
+    begin
+      StartTime := CurrentSong.Start;
+      if ScreenSong.Mode = smMedley then StartTime := MedleyStart;
+      HandleTimeBarPoint(Position, StartTime);
+    end;
+    Exit(true);
+  end;
   if (MouseButton = SDL_BUTTON_LEFT) and BtnDown and ShowFinish and
      not FadeOut and Settings.TimeBarVisible and (ScreenWPerScreen > 0) then
   begin
@@ -691,14 +708,7 @@ begin
         if EndTime > StartTime then
         begin
           Position := StartTime + (EndTime - StartTime) * (LocalX - X) / W;
-          if ((SDL_GetModState and KMOD_CTRL) <> 0) and
-             (ScreenSong.Mode = smNormal) and not Party.bPartyGame then
-          begin
-            if AudioPlayback.Length > StartTime then
-              PracticeLoop.SelectPoint(Min(Position, AudioPlayback.Length));
-          end
-          else
-            SeekTo(Position);
+          HandleTimeBarPoint(Position, StartTime);
         end;
         Exit(true);
       end;
@@ -730,6 +740,7 @@ begin
     end;
     if not KeepScoreFeedback then
     begin
+      screenSingViewRef.ResetScoreFeedback;
       Scores.KillAllPopUps;
       Scores.ClearPlayers;
       Color.R := 0; Color.G := 0; Color.B := 0;
@@ -896,7 +907,7 @@ var
   Col: TRGB;
 
 begin
-  inherited;
+  if not screenSingViewRef.DocumentActive then inherited;
 
   PracticeLoop := Default(TPracticeLoop);
   ScoringTailActive := false;
@@ -950,10 +961,15 @@ begin
 
   {for I := 0 to High(screenSingViewRef.StaticDuet) do
     Statics[screenSingViewRef.StaticDuet[I]].Visible := CurrentSong.isDuet;}
+  screenSingViewRef.ResetHUD;
+  if not screenSingViewRef.DocumentActive then
+  begin
   Statics[screenSingViewRef.StaticLyricsBarDuet].Visible := CurrentSong.isDuet;
 
   Statics[screenSingViewRef.SongNameStatic].Visible := false;
   Text[screenSingViewRef.SongNameText].Visible := false;
+
+  end;
 
   BadPlayer := 0;
   if (PlayersPlay > 0) and not UsesSelectedLocalRoster then
@@ -1251,6 +1267,7 @@ begin
   end;
 
   CurrentSong := CatSongs.Song[CatSongs.Selected];
+  screenSingViewRef.ResetHUD;
   if (not Assigned(AudioPlayback)) or (AudioPlayback.Length = 0) or (CurrentSong.Path.Append(CurrentSong.Audio).ToNative <> AudioPlayback.GetFileName) then
   begin
     if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
@@ -1320,11 +1337,11 @@ begin
     CurrentSong.SetMedleyMode();
 
     if (PlaylistMedley.NumMedleySongs > 1) then
-      Text[screenSingViewRef.SongNameText].Text := IntToStr(PlaylistMedley.CurrentMedleySong) +
+      screenSingViewRef.SongTitle := IntToStr(PlaylistMedley.CurrentMedleySong) +
         '/' + IntToStr(PlaylistMedley.NumMedleySongs) + ': ' +
         CurrentSong.Artist + ' - ' + CurrentSong.Title
     else
-      Text[screenSingViewRef.SongNameText].Text := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+      screenSingViewRef.SongTitle := CurrentSong.Artist + ' - ' + CurrentSong.Title;
 
     //medley start and end timestamps
     StartNote := FindNote(CurrentSong.Medley.StartBeat - round(CurrentSong.BPM*CurrentSong.Medley.FadeIn_time/60));
@@ -1580,8 +1597,8 @@ begin
   CenterBank := 0;
   for J := 0 to LocalPlayers - 1 do
   begin
-    with Statics[screenSingViewRef.PlayerFrameSlots[LocalPlayers, J]].Texture do
-      CenterY := Y + H / 2;
+    if screenSingViewRef.DocumentActive then CenterY := screenSingViewRef.PlayerHeaderCenter(J)
+    else with Statics[screenSingViewRef.PlayerFrameSlots[LocalPlayers, J]].Texture do CenterY := Y + H / 2;
     if CenterY < RenderH / 2 - 0.01 then PlayerBanks[J] := 0
     else if CenterY > RenderH / 2 + 0.01 then PlayerBanks[J] := 1
     else
@@ -1651,6 +1668,8 @@ var
   X, Y, W, H, Gutter: real;
   Engine: TLyricEngine;
 begin
+  if screenSingViewRef.DocumentActive then
+  begin screenSingViewRef.PositionDocumentVoice(DisplayIndex); Exit; end;
   Engine := VoiceLyrics[DisplayedVoices[DisplayIndex]];
   Bank := DisplayedVoiceBanks[DisplayIndex];
   Count := VoiceBankCounts[Bank];
@@ -2059,7 +2078,7 @@ begin
           Webcam.Release;
           fShowWebCam:=false;
         end;
-  Background.OnFinish;
+  if Background <> nil then Background.OnFinish;
   Display.SetCursor;
 end;
 
@@ -2091,6 +2110,14 @@ end;
 function TScreenSingController.FinishedMusic: boolean;
 begin
   Result := AudioPlayback.Finished;
+end;
+
+procedure TScreenSingController.CycleTimebarMode;
+begin
+  if fTimebarMode = High(TTimebarMode) then fTimebarMode := Low(TTimebarMode)
+  else Inc(fTimebarMode);
+  Ini.SingTimebarMode := Ord(fTimebarMode);
+  Ini.SaveSingTimebarMode;
 end;
 
 procedure TScreenSingController.ResumeAfterScoringTail;
@@ -2377,6 +2404,9 @@ begin
       if Scores <> nil then
         if ShowEffects then Scores.SpawnPopUp(PlayerIndex, LinePerfection, CurrentPlayer.ScoreTotalInt)
         else Scores.SetScore(PlayerIndex, CurrentPlayer.ScoreTotalInt);
+      if ShowEffects then
+        screenSingViewRef.NotifyRating(PlayerIndex,
+          Round(EnsureRange(LinePerfection, 0.0, 1.0) * 8), CurrentPlayer.ScoreTotalInt);
 
       if (Scores <> nil) then
         Scores.SetRemainingScore(PlayerIndex,
