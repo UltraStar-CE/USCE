@@ -34,6 +34,7 @@ interface
 {$I switches.inc}
 
 uses
+  UDocumentUI,
   UMenu,
   UMenuWidget,
   UMusic,
@@ -60,6 +61,7 @@ type
     public
       constructor Create(PosX, PosY, Width, Height: single);
       procedure Draw; override;
+      procedure SetBounds(const Bounds: TDocumentRegion);
   end;
 
   TScreenOptionsRecord = class(TOptionsMenu)
@@ -97,6 +99,7 @@ type
       State: TDrawState;
 
       procedure LoadWidgets; override;
+      procedure OptionChanged(SelectNum: integer); override;
 
     public
       constructor Create; override;
@@ -111,7 +114,7 @@ const
   PeakDecay = 0.2; // strength of peak-decay (reduction after one sec)
 
 const
-  BarHeight  = 11.0; // height of each bar (volume/vu-meter/pitch)
+  BarHeight  = 11.0; // height of each bar (VU meter/pitch)
   BarUpperSpacing = 1.0;  // spacing between a bar-area and the previous widget
   BarLowerSpacing = 7.0;  // spacing between a bar-area and the next widget
   ChannelBarsTotalHeight = 2*BarHeight + BarUpperSpacing + BarLowerSpacing;
@@ -153,6 +156,12 @@ type
 constructor TVUMeter.Create(PosX, PosY, Width, Height: single);
 begin
   inherited;
+end;
+
+procedure TVUMeter.SetBounds(const Bounds: TDocumentRegion);
+begin
+  PosX := Bounds.X; PosY := Bounds.Y;
+  Width := Bounds.W; Height := Bounds.H;
 end;
 
 procedure TVUMeter.Draw;
@@ -557,6 +566,7 @@ end;
 constructor TScreenOptionsRecord.Create;
 begin
   inherited Create;
+  DocumentRole := uiScreenSettingsRecording;
   Description := Language.Translate('SING_OPTIONS_RECORD_DESC');
   WhereAmI := Language.Translate('SING_OPTIONS_RECORD_WHEREAMI');
   Load;
@@ -605,7 +615,7 @@ begin
 
       // show slider
       UpdateSelectSlideOptions(SelectAssigneeID, IChannelPlayerTranslated, InputDeviceCfg.ChannelToPlayerMap[ChannelIndex]);
-      SelectsS[SelectAssigneeID].Visible := true;
+      SetOptionVisible(SelectAssigneeID, true);
     end
     else
     begin
@@ -615,7 +625,7 @@ begin
 
       // hide slider and assign a dummy variable to it
       UpdateSelectSlideOptions(SelectAssigneeID, IChannelPlayerTranslated, ChannelToPlayerMapDummy);
-      SelectsS[SelectAssigneeID].Visible := false;
+      SetOptionVisible(SelectAssigneeID, false);
     end;
   end;
 
@@ -698,6 +708,8 @@ var
   Device: TAudioInputDevice;
   DeviceCfg: PInputDeviceConfig;
   ChannelIndex: integer;
+  Bounds: TDocumentRegion;
+  PreviousDepthTest: boolean;
 begin
   if ((PreviewDeviceIndex >= 0) and
       (PreviewDeviceIndex <= High(AudioInputProcessor.DeviceList))) then
@@ -726,6 +738,24 @@ begin
     State.ChannelIndex := ChannelIndex;
   end;
   Result := inherited;
+  if HasDocumentUI then
+  begin
+    PreviousDepthTest := Renderer.DepthTest;
+    Renderer.DepthTest := false;
+    try
+      if (VUMeter <> nil) and (PreviewChannel <> nil) and DocumentRegion('field-surface-' + IntToStr(SelectAssigneeID), Bounds) then
+      begin
+        VUMeter.SetBounds(Bounds); VUMeter.Draw;
+      end;
+    finally
+      Renderer.DepthTest := PreviousDepthTest;
+    end;
+  end;
+end;
+
+procedure TScreenOptionsRecord.OptionChanged(SelectNum: integer);
+begin
+  UpdateInputDevice;
 end;
 
 procedure TScreenOptionsRecord.LoadWidgets;
@@ -780,24 +810,30 @@ begin
       // current device has a channel
       // add slider, assign to first channel of the device
       SelectAssigneeID := AddSelectSlide('SING_OPTIONS_RECORD_ASSIGNEE', InputDeviceCfg.ChannelToPlayerMap[0], IChannelPlayerTranslated);
-      SelectsS[SelectAssigneeID].showArrows := false;
-      SelectsS[SelectAssigneeID].oneItemOnly := false;
+      if not HasDocumentUI then SelectsS[SelectAssigneeID].showArrows := false;
+      if not HasDocumentUI then SelectsS[SelectAssigneeID].oneItemOnly := false;
+      SetOptionInline(SelectAssigneeID);
     end
     else
     begin
       // current device does not have any channels
       // add slider but hide it and assign a dummy variable to it
       SelectAssigneeID := AddSelectSlide('SING_OPTIONS_RECORD_ASSIGNEE', ChannelToPlayerMapDummy, IChannelPlayerTranslated);
-      SelectsS[SelectAssigneeID].Visible := false;
-      SelectsS[SelectAssigneeID].showArrows := false;
+      SetOptionVisible(SelectAssigneeID, false);
+      if not HasDocumentUI then SelectsS[SelectAssigneeID].showArrows := false;
     end;
 
-    YNextWidget := Round(SelectsS[SelectAssigneeID].Y + SelectsS[SelectAssigneeID].H + BarUpperSpacing);
-    VUMeter := TVUMeter.Create(SelectsS[SelectAssigneeID].TextureSBG.X, YNextWidget, SelectsS[SelectAssigneeID].TextureSBG.W, 2.0*BarHeight);
-    YNextWidget := Round(VUMeter.Y + VUMeter.H + BarLowerSpacing);
-    NumWidgets := Length(Widgets);
-    SetLength(Widgets, NumWidgets + 1);
-    Widgets[NumWidgets] := VUMeter;
+    if HasDocumentUI then VUMeter := TVUMeter.Create(0, 0, 0, 0)
+    else
+    begin
+      YNextWidget := Round(SelectsS[SelectAssigneeID].Y + SelectsS[SelectAssigneeID].H + BarUpperSpacing);
+      VUMeter := TVUMeter.Create(SelectsS[SelectAssigneeID].TextureSBG.X, YNextWidget, SelectsS[SelectAssigneeID].TextureSBG.W, 2.0*BarHeight);
+      YNextWidget := Round(VUMeter.Y + VUMeter.H + BarLowerSpacing);
+      NumWidgets := Length(Widgets);
+      SetLength(Widgets, NumWidgets + 1);
+      Widgets[NumWidgets] := VUMeter;
+
+    end;
 
     SelectThresholdID := AddSelectSlide('SING_OPTIONS_SOUND_THRESHOLD', Ini.ThresholdIndex, IThreshold);
     AddSelectSlide('SING_OPTIONS_SOUND_MIC_BOOST', Ini.MicBoost, IMicBoostTranslated);
