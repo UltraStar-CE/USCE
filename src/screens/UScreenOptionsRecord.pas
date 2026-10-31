@@ -709,7 +709,6 @@ var
   DeviceCfg: PInputDeviceConfig;
   ChannelIndex: integer;
   Bounds: TDocumentRegion;
-  PreviousDepthTest: boolean;
 begin
   if ((PreviewDeviceIndex >= 0) and
       (PreviewDeviceIndex <= High(AudioInputProcessor.DeviceList))) then
@@ -740,15 +739,9 @@ begin
   Result := inherited;
   if HasDocumentUI then
   begin
-    PreviousDepthTest := Renderer.DepthTest;
-    Renderer.DepthTest := false;
-    try
-      if (VUMeter <> nil) and (PreviewChannel <> nil) and DocumentRegion('field-surface-' + IntToStr(SelectAssigneeID), Bounds) then
-      begin
-        VUMeter.SetBounds(Bounds); VUMeter.Draw;
-      end;
-    finally
-      Renderer.DepthTest := PreviousDepthTest;
+    if (VUMeter <> nil) and (PreviewChannel <> nil) and DocumentRegion('field-surface-' + IntToStr(SelectAssigneeID), Bounds) then
+    begin
+      VUMeter.SetBounds(Bounds); VUMeter.Draw;
     end;
   end;
 end;
