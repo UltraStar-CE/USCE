@@ -79,6 +79,16 @@ end
 assert(prepare(0, 10000, 0.49) == "Sing the full song")
 assert(prepare(0, 10000, 0.50) == "First to 1000 wins")
 assert(prepare(0, 10000, 0.99) == "First to 9000 wins")
+-- Sample bin midpoints to verify the host's 5000..Full distribution exactly.
+local counts = {}
+for i = 0, 199 do
+  local intro = prepare(5000, 10000, (i + 0.5) / 200)
+  counts[intro] = (counts[intro] or 0) + 1
+end
+assert(counts["Sing the full song"] == 150)
+for goal = 5000, 9000, 1000 do
+  assert(counts["First to " .. goal .. " wins"] == 10)
+end
 assert(prepare(4000, 10000, 0.69) == "Sing the full song")
 assert(prepare(4000, 10000, 0.71) == "First to 4000 wins")
 assert(prepare(4000, 10000, 0.99) == "First to 9000 wins")
