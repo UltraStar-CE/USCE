@@ -281,9 +281,6 @@ const
   { minimal amount of players for party mode }
   Party_Players_Min = 1;
 
-  { maximal amount of players for party mode }
-  Party_Players_Max = 4;
-
   { amount of jokers each team gets at the beginning of the game }
   Party_Count_Jokers = 5;
 
@@ -637,7 +634,8 @@ function TPartyGame.AddPlayer(Team: Integer; Name: String; const ParticipantId: 
 begin
   Result := -1;
 
-  if (not bPartyStarted) and (Team >= 0) and (Team <= High(Teams)) and (Length(Teams[Team].Players) < Party_Players_Max) and (Length(Name) > 0) then
+  if (not bPartyStarted) and (Team >= 0) and (Team <= High(Teams)) and
+     (Length(Teams[Team].Players) < UIni.IMaxPlayerCount) and (Name <> '') then
   begin
     // append element to players array
     Result := Length(Teams[Team].Players);
