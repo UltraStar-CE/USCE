@@ -11,12 +11,14 @@ Usdx = {
   LoadPluginModule = function(name) return assert(loadfile("game/plugins/" .. name .. ".lua"))() end,
 }
 Party = {
+  GetMaxTeamVoices = function() return 8 end,
   Register = function(mode) modes[mode.Name] = mode end,
   GetOption = function(key) return options[key] end,
   GetTeams = function() return {{Name = "Blue"}, {Name = "Gold"}} end,
   SetTeamVoices = function(requested) voices = requested; return available end,
   GetSingerGroups = function()
     if not groupsAvailable then return nil end
+    if voices == 3 then return {{members = {1, 3, 5}}, {members = {2, 4, 6}}} end
     if voices == 2 then return {{members = {1, 3}}, {members = {2, 4}}} end
     return {{members = {1}}, {members = {2}}}
   end,
@@ -41,7 +43,7 @@ local prepare, start, tick, line, finish = _G[mode.PrepareRound], _G[mode.Before
   _G[mode.OnSing], _G[mode.OnLine], _G[mode.AfterSing]
 
 local function selectRound(duet, handicap, cues)
-  options = {min_target = 5000, max_target = 5000, team_duets = duet, handicap = handicap, cues = cues}
+  options = {min_target = 5000, max_target = 5000, team_voices = duet + 1, handicap = handicap, cues = cues}
   scores, settings, shown, ranking, stops, refusal = {}, nil, nil, nil, 0, nil
   available, groupsAvailable, complete = true, true, false
 end
@@ -71,6 +73,21 @@ for _, cues in ipairs({0, 1, 3}) do
   assert(table.concat(shown[2].members, ",") == "2,4")
   checkRank(2, 1)
 end
+
+local selector
+for _, option in ipairs(mode.Options) do
+  if option.key == "team_voices" then selector = option end
+end
+assert(selector.default == 1 and table.concat(selector.values, ",") == "1,2,3,4,5,6,7,8")
+selectRound(0, 0, 1)
+options.team_voices = 3
+prepare()
+assert(voices == 3)
+start()
+scores = {6000, 4500, 5001, 5000, 4200, 5800}
+tick()
+assert(stops == 1 and shown[1].value == 5067 and shown[2].value == 5100)
+checkRank(1, 1)
 
 selectRound(1, 0, 0)
 prepare()
