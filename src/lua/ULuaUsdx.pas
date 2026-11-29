@@ -48,6 +48,9 @@ function ULuaUsdx_Version(L: Plua_State): Integer; cdecl;
 { Usdx.Translate - returns the current language's text for a translation key }
 function ULuaUsdx_Translate(L: Plua_State): Integer; cdecl;
 
+{ Uses the same transliteration as song library search. }
+function ULuaUsdx_Transliterate(L: Plua_State): Integer; cdecl;
+
 { Usdx.LoadPluginModule - executes a sibling Lua file by stem and returns its value,
   or nil and an error. Resolves relative to the owning plugin's file. }
 function ULuaUsdx_LoadPluginModule(L: Plua_State): Integer; cdecl;
@@ -60,22 +63,36 @@ function ULuaUsdx_Hook(L: Plua_State): Integer; cdecl;
 function ULuaUsdx_ShutMeDown(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaUsdx_Lib_f: array [0..6] of lual_reg = (
+  ULuaUsdx_Lib_f: array [0..7] of lual_reg = (
     (name:'Version'; func:ULuaUsdx_Version),
     (name:'Time'; func:ULuaUsdx_Time),
     (name:'Hook'; func:ULuaUsdx_Hook),
     (name:'ShutMeDown'; func:ULuaUsdx_ShutMeDown),
     (name:'Translate'; func:ULuaUsdx_Translate),
+    (name:'Transliterate'; func:ULuaUsdx_Transliterate),
     (name:'LoadPluginModule'; func:ULuaUsdx_LoadPluginModule),
     (name:nil;func:nil)
   );
 
 implementation
-uses sdl2, ULuaCore, ULuaUtils, UHookableEvent, UConfig, ULanguage;
+uses sdl2, ULuaCore, ULuaUtils, UHookableEvent, UConfig, ULanguage, UUnicodeUtils;
+
+function ULuaUsdx_Transliterate(L: Plua_State): Integer; cdecl;
+var
+  Value, Folded: UTF8String;
+  Data: PChar;
+  Size: size_t;
+begin
+  Data := luaL_checklstring(L, 1, @Size);
+  SetString(Value, Data, Size);
+  Folded := TransliterateToASCII(Value);
+  lua_pushlstring(L, PChar(Folded), Length(Folded));
+  Result := 1;
+end;
 
 function ULuaUsdx_LoadPluginModule(L: Plua_State): Integer; cdecl;
 var
-  Name, Source, ChunkName: RawByteString;
+  Name, Source, ChunkName: System.RawByteString;
 begin
   Name := luaL_checkstring(L, 1);
   if not Lua_GetOwner(L).ReadLocalModule(Name, Source, ChunkName) then
