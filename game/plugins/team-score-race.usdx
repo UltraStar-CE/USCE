@@ -1,4 +1,4 @@
-local finishRule, full
+local finishRule, teamScoring, full
 local shorterTargets = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000}
 local percentages = {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100}
 local lineEffects
@@ -22,6 +22,7 @@ function plugin_init()
   require("string")
   require("table")
   finishRule = assert(Usdx.LoadPluginModule("party-round-finish"))
+  teamScoring = assert(Usdx.LoadPluginModule("party-team-scores"))
   full = finishRule.full
   lineEffects = assert(Usdx.LoadPluginModule("party-line-effects"))
   handicapRule = assert(Usdx.LoadPluginModule("party-handicap"))
@@ -95,29 +96,6 @@ function plugin_init()
   return true
 end
 
-local function BindScoreGroups()
-  if scoreSource.groups then return true end
-  local groups = type(Party.GetSingerGroups) == "function" and Party.GetSingerGroups() or nil
-  if not groups or #groups == 0 then
-    if scoreSource.voices > 1 then return false end
-    groups = {}
-    -- Stock Party assigns exactly one native singer slot per team in a solo round.
-    for slot, team in ipairs(Party.GetTeams()) do groups[slot] = {name = team.Name, members = {slot}} end
-  end
-  if #groups ~= #rows then return false end
-  local seen = {}
-  for _, group in ipairs(groups) do
-    if #group.members ~= scoreSource.voices then return false end
-    for _, slot in ipairs(group.members) do
-      if seen[slot] then return false end
-      seen[slot] = true
-    end
-  end
-  for team, group in ipairs(groups) do rows[team].members = group.members end
-  scoreSource.groups = groups
-  return true
-end
-
 local function BeginRace(goal, voices, handicap)
   target = goal
   places = nil
@@ -126,27 +104,12 @@ local function BeginRace(goal, voices, handicap)
   for index, team in ipairs(Party.GetTeams()) do
     rows[index] = {label = team.Name}
   end
-  if handicap then scoreSource.handicap = handicapRule.new(#rows) end
-  return true
-end
-
-local function TeamScores()
-  if not BindScoreGroups() then return nil end
-  local scores = {}
-  local singerScores = not scoreSource.handicap and ScreenSing.GetScores()
-  for team, group in ipairs(scoreSource.groups) do
-    if scoreSource.handicap then
-      scores[team] = handicapRule.score(scoreSource.handicap, team, #group.members)
-    else
-      local sum = 0
-      for _, slot in ipairs(group.members) do
-        if singerScores[slot] == nil then return nil end
-        sum = sum + singerScores[slot]
-      end
-      scores[team] = math.floor(sum / #group.members)
-    end
+  if handicap then
+    local state = handicapRule.new(#rows)
+    scoreSource.handicap = state
+    scoreSource.adjustedScore = function(team, members) return handicapRule.score(state, team, members) end
   end
-  return scores
+  return true
 end
 
 function StartRace()
@@ -277,14 +240,14 @@ end
 
 local function QueueHandicapLine(event)
   local handicap = scoreSource and scoreSource.handicap
-  if not handicap or places or event.track < 1 or event.track > scoreSource.voices or not BindScoreGroups() then return end
+  if not handicap or places or event.track < 1 or event.track > scoreSource.voices or not teamScoring.bind(scoreSource, rows) then return end
   handicapRule.queue(handicap, scoreSource.groups, event)
 end
 
 local function DrainHandicap(checkFinish)
   local handicap = scoreSource and scoreSource.handicap
   if not handicap or next(handicap.pending) == nil then return end
-  local checkpoint = checkFinish and function() return checkFinish(TeamScores()) end
+  local checkpoint = checkFinish and function() return checkFinish(teamScoring.values(scoreSource, rows)) end
   handicapRule.drain(handicap, scoreSource.groups, survival and survival.eliminated, checkpoint)
 end
 
@@ -307,7 +270,7 @@ end
 
 local function EliminateTeams(failed)
   if #failed == 0 then return end
-  local scores = TeamScores()
+  local scores = teamScoring.values(scoreSource, rows)
   if not scores then return end
   survival.checkpoint = survival.checkpoint + 1
   for _, slot in ipairs(failed) do
@@ -327,7 +290,7 @@ end
 function CheckPerfectLine(event)
   if not survival or survivalRule ~= survivalRules[2] or places or
      event.track ~= 1 or
-     event.line <= (survival.lastLine or 0) or not BindScoreGroups() then return end
+     event.line <= (survival.lastLine or 0) or not teamScoring.bind(scoreSource, rows) then return end
   local facts, failed = {}, {}
   for _, singer in ipairs(event.singers) do facts[singer.player] = singer.perfect end
   for team, group in ipairs(scoreSource.groups) do
@@ -361,7 +324,7 @@ local function CheckHoldRating()
     survival.first, survival.last = ScreenSing.GetScoredChartRange()
     survival.rangeChecked = true
   end
-  if not survival.first or not survival.last or survival.first >= survival.last or not BindScoreGroups() then return end
+  if not survival.first or not survival.last or survival.first >= survival.last or not teamScoring.bind(scoreSource, rows) then return end
   local live = ScreenSing.GetLiveRatings()
   local beat, teamRatings, failed = survival.last, {}, {}
   for team, group in ipairs(scoreSource.groups) do
@@ -398,14 +361,14 @@ function CheckRandomTarget()
     if not places then
       DrainHandicap()
       if survivalRule == survivalRules[1] then CheckHoldRating() end
-      if not places then ShowRaceScores(TeamScores()) end
+      if not places then ShowRaceScores(teamScoring.values(scoreSource, rows)) end
     end
   else
     CheckTarget()
   end
   -- All tracks have delivered their settled line points by the next singing tick.
   if halfReached and not places and rows then
-    local scores = TeamScores()
+    local scores = teamScoring.values(scoreSource, rows)
     if scores then
       places = survival and RankSurvivors(scores) or finishRule.rank(scores, target)
       ShowRaceScores(scores)
@@ -439,7 +402,7 @@ function CheckTarget()
   if not rows or places then return true end
   DrainHandicap(CheckRaceFinish)
   if not places then
-    local scores = TeamScores()
+    local scores = teamScoring.values(scoreSource, rows)
     if not CheckRaceFinish(scores) then ShowRaceScores(scores) end
   end
   return true
@@ -448,7 +411,7 @@ end
 function RankTeams()
   if not rows then return true end
   if not places then DrainHandicap(CheckRaceFinish) end
-  local scores = TeamScores()
+  local scores = teamScoring.values(scoreSource, rows)
   if places then
     Party.SetRoundRanking(places)
   elseif ScreenSing.GetPerformanceComplete() and scores and (not survival or survival.evaluated) and
@@ -473,7 +436,7 @@ end
 function HandicapOnLine(event)
   QueueHandicapLine(event)
   DrainHandicap()
-  ShowRaceScores(TeamScores())
+  ShowRaceScores(teamScoring.values(scoreSource, rows))
 end
 
 function HandicapAfterSing()
