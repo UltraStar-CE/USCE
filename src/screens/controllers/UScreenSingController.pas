@@ -88,6 +88,7 @@ type
     PlaybackSeeked: boolean;
     fStartTime, fFirstNote: real;
     fScoringSeekStartBeat: integer;
+    NextPartyLine: array of integer;
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
@@ -222,6 +223,8 @@ type
     function ParseMouse(MouseButton: integer; BtnDown: boolean; MouseX, MouseY: integer): boolean; override;
 
     function FinishedMusic: boolean;
+    function PerformanceComplete: boolean;
+    procedure DispatchPartyLines(AtSongEnd: boolean = false);
     function ContinueDelayedScoring: boolean;
 
     procedure AutoSendScore;
@@ -264,6 +267,7 @@ uses
   URemoteBridgeIPC,
   UAudioCalibrationSessions,
   URemoteInput,
+  UPhoneAudio,
   UInputSource,
   UParty,
   UPathUtils,
@@ -328,6 +332,12 @@ begin
         SeekTo(fStartTime);
         PlaybackSeeked := false;
         SungToEnd := false;
+        NextPartyLine := nil;
+        if Party.HasLineCheckpoint then
+        begin
+          ClearSettings;
+          Party.CallBeforeSing;
+        end;
         AnnounceRemoteSongStarted;
 
         Exit;
@@ -901,6 +911,7 @@ begin
 
   PracticeLoop := Default(TPracticeLoop);
   ScoringTailActive := false;
+  NextPartyLine := nil;
   RemoteBridgeIPC.RefreshRemoteInputs(true);
   if UsesSelectedLocalRoster then
   begin
@@ -2094,6 +2105,82 @@ begin
   Result := AudioPlayback.Finished;
 end;
 
+function TScreenSingController.PerformanceComplete: boolean;
+begin
+  Result := SungToEnd and not PlaybackSeeked and not Settings.Finish and not PracticeLoop.HasEnd and
+    (FinishedMusic or ((CurrentSong.Finish > 0) and
+      (LyricsState.GetCurrentTime * 1000 >= CurrentSong.Finish)));
+end;
+
+procedure TScreenSingController.DispatchPartyLines(AtSongEnd: boolean);
+var
+  Track, LineIndex, PlayerIndex, SettledBeat, EndBeat, Count, Maximum, I: integer;
+  Points, BonusMaximum: real;
+  Singers: TPartyLineSingers;
+  ChartLine: PLine;
+begin
+  if FadeOut or PlaybackSeeked or Settings.Finish or PracticeLoop.HasEnd or
+     not Party.HasLineCheckpoint then Exit;
+  if Length(NextPartyLine) <> Length(CurrentSong.Tracks) then
+    SetLength(NextPartyLine, Length(CurrentSong.Tracks));
+
+  for Track := 0 to High(NextPartyLine) do
+  begin
+    if (Track <> 0) and not CurrentSong.isDuet then Continue;
+    if CurrentSong.Tracks[Track].ScoreValue <= 0 then Continue;
+    Count := 0;
+    SettledBeat := High(integer);
+    SetLength(Singers, PlayersPlay);
+    for PlayerIndex := 0 to PlayersPlay - 1 do
+    begin
+      if CurrentSong.isDuet and (Player[PlayerIndex].Track <> Track) then Continue;
+      if not Player[PlayerIndex].DetectionReady then
+      begin
+        Count := 0;
+        Break;
+      end;
+      I := Player[PlayerIndex].DetectionBeat;
+      if not AtSongEnd and RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
+         not PhoneAudio.Enabled then
+        Dec(I, REMOTE_INPUT_LATE_BEAT_WINDOW);
+      SettledBeat := Min(SettledBeat, I);
+      Singers[Count].Player := PlayerIndex + 1;
+      Inc(Count);
+    end;
+    if Count = 0 then Continue;
+    SetLength(Singers, Count);
+
+    while NextPartyLine[Track] <= CurrentSong.Tracks[Track].High do
+    begin
+      LineIndex := NextPartyLine[Track];
+      ChartLine := @CurrentSong.Tracks[Track].Lines[LineIndex];
+      if (ChartLine.ScoreValue <= 0) or (ChartLine.HighNote < 0) then
+      begin
+        Inc(NextPartyLine[Track]);
+        Continue;
+      end;
+      EndBeat := ChartLine.Notes[ChartLine.HighNote].EndBeat;
+      if EndBeat - Ord(AtSongEnd) > SettledBeat then Break;
+      BonusMaximum := MAX_SONG_LINE_BONUS / (Length(CurrentSong.Tracks[Track].Lines) -
+        NumEmptySentences[Track]);
+      Maximum := Round(BonusMaximum + (MAX_SONG_SCORE - MAX_SONG_LINE_BONUS) *
+        ChartLine.ScoreValue / CurrentSong.Tracks[Track].ScoreValue);
+      for I := 0 to High(Singers) do
+      begin
+        PlayerIndex := Singers[I].Player - 1;
+        GetPlayerSentenceScore(PlayerIndex, Track, LineIndex, Points);
+        if not Player[PlayerIndex].SentenceFinalized[Track][LineIndex] then
+          OnSentenceEnd(Track, LineIndex, PlayerIndex, false);
+        Points := Points + Player[PlayerIndex].SentenceBonus[Track][LineIndex];
+        Singers[I].Score := EnsureRange(Round(Points), 0, Maximum);
+      end;
+      Inc(NextPartyLine[Track]);
+      Party.CallOnLine(Track + 1, LineIndex + 1, EndBeat, Maximum, Singers);
+      if Settings.Finish then Exit;
+    end;
+  end;
+end;
+
 procedure TScreenSingController.ResumeAfterScoringTail;
 begin
   if not ScoringTailActive then Exit;
@@ -2162,6 +2249,9 @@ begin
     ((ScreenSong.Mode = smNormal) or
      ((ScreenSong.Mode in [smPartyClassic, smPartyFree]) and not CurrentSong.isDuet and
       Party.LocalHighscoresEnabled));
+  if Result and (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and Party.HasLineCheckpoint then
+    Result := Party.RawHighscoresEnabled and PerformanceComplete and
+      (CurrentSong.VoiceCount = 1) and HasStandardScoreFactors;
 end;
 
 procedure TScreenSingController.Finish;
@@ -2179,6 +2269,7 @@ begin
 
   AudioPlayback.SetSyncSource(nil);
 
+  if PerformanceComplete then DispatchPartyLines(true);
   if LocalHighscoresAllowed then
   begin
     SaveLocalScores;

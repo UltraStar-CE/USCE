@@ -59,6 +59,7 @@ type
       StaticTeam3:       cardinal;
       StaticTeam3BG:     cardinal;
       TextWinner:        cardinal;
+      WinnerCaption: integer;
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
@@ -112,6 +113,7 @@ end;
 
 constructor TScreenPartyWin.Create;
 var
+  CaptionIndex, TextOffset: integer;
   Row, Rank: integer;
   Decoration, RowDecoration: TThemeStatic;
   RankStyle: array[1..3] of TThemeStatic;
@@ -157,11 +159,20 @@ begin
 
   TextWinner := AddText (Theme.PartyWin.TextWinner);
 
+  TextOffset := Length(Text);
   LoadFromTheme(Theme.PartyWin);
+  WinnerCaption := -1;
+  for CaptionIndex := 0 to High(Theme.PartyWin.Text) do
+    if Theme.PartyWin.Text[CaptionIndex].Text = Language.Translate('PARTY_WIN_DESC') then
+    begin
+      WinnerCaption := TextOffset + CaptionIndex;
+      Break;
+    end;
 end;
 
 procedure TScreenPartyWin.OnShow;
 var
+  TieCaption: UTF8String;
  I, Row, Rank: integer;
  Ranking: AParty_TeamRanking;
 
@@ -190,6 +201,16 @@ begin
 
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(-1)]);
+  TieCaption := Party.GetTieCaption(Ranking);
+  if WinnerCaption >= 0 then
+  begin
+    if TieCaption = '' then
+      Text[WinnerCaption].Text := Language.Translate('PARTY_WIN_DESC')
+    else
+      Text[WinnerCaption].Text := TieCaption;
+  end
+  else if TieCaption <> '' then
+    Text[TextWinner].Text := TieCaption;
   if (Length(Party.Teams) >= 1) then
   begin
     Text[TextScoreTeam1].Text := IntToStr(Party.Teams[Ranking[0].Team].Score);
