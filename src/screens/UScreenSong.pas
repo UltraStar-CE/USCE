@@ -1568,7 +1568,7 @@ begin
               // Duets Warning
               if not PartySongEligible(CatSongs.Song[Interaction]) then
               begin
-                if Party.TeamVoiceCount = 2 then
+                if Party.TeamVoiceCount > 1 then
                   ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'))
                 else
                   ScreenPopupError.ShowPopup(Language.Translate('SING_ERROR_DUET_MODE_PARTY'));
@@ -5284,8 +5284,8 @@ end;
 
 function TScreenSong.PartySongEligible(Song: TSong): boolean;
 begin
-  if (Mode in [smPartyClassic, smPartyFree]) and (Party.TeamVoiceCount = 2) then
-    Exit(Song.isDuet and (Song.VoiceCount = 2));
+  if (Mode in [smPartyClassic, smPartyFree]) and (Party.TeamVoiceCount > 1) then
+    Exit(Song.VoiceCount = Party.TeamVoiceCount);
   Result := not (Mode in [smPartyClassic, smPartyFree, smPartyTournament]) or not Song.isDuet;
 end;
 
@@ -5371,7 +5371,7 @@ begin
       ScreenPopupError.ShowPopup(Language.Translate(BlockReason));
       Exit;
     end;
-    if (Party.TeamVoiceCount = 2) and not PartySongEligible(CatSongs.Song[Interaction]) then
+    if (Party.TeamVoiceCount > 1) and not PartySongEligible(CatSongs.Song[Interaction]) then
     begin
       ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'));
       Exit;
