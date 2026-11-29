@@ -713,7 +713,7 @@ end;
 
 procedure TPartyGame.CallOnLine(Track, Line, EndBeat, Maximum: integer; const Singers: TPartyLineSingers);
 var
-  Mode, I: integer;
+  Mode, I, Top: integer;
   Plugin: TLuaPlugin;
   State: Plua_State;
 
@@ -730,6 +730,7 @@ begin
   if not Assigned(Plugin) then Exit;
   State := Plugin.LuaState;
   if (State = nil) or not lua_checkstack(State, 5) then Exit;
+  Top := lua_gettop(State);
   lua_createtable(State, 0, 5);
   IntegerField('track', Track);
   IntegerField('line', Line);
@@ -745,7 +746,8 @@ begin
     lua_settable(State, -3);
   end;
   lua_setfield(State, -2, 'singers');
-  Plugin.CallFunctionByName(Modes[Mode].Functions.OnLine, 1, 0);
+  if not Plugin.CallFunctionByName(Modes[Mode].Functions.OnLine, 1, 0) then
+    if Plugin.LuaState = State then lua_settop(State, Top);
 end;
 
 { sets the winner(s) of current round
@@ -927,25 +929,24 @@ end;
            return true if default function should be called
            (function or plugin does not exist, or function returns
            true) }
-function TPartyGame.CallLua(Parent: Integer; Func: String):Boolean;
-  var
-    P: TLuaPlugin;
+function TPartyGame.CallLua(Parent: integer; Func: string): boolean;
+var
+  Plugin: TLuaPlugin;
+  State: Plua_State;
+  Top: integer;
 begin
-  // call default function by default
   Result := true;
-
-  // check for core plugin and empty function name
-  if (Parent >= 0) and (Length(Func) > 0) then
-  begin
-    // get plugin that registered the mode
-    P := LuaCore.GetPluginById(Parent);
-
-    if (P <> nil) then
-    begin
-      if (P.CallFunctionByName(Func, 0, 1)) then
-        // check result
-        Result := (lua_toboolean(P.LuaState, 1));
-    end;
+  if (Parent < 0) or (Func = '') then Exit;
+  Plugin := LuaCore.GetPluginById(Parent);
+  if not Assigned(Plugin) then Exit;
+  State := Plugin.LuaState;
+  if State = nil then Exit;
+  Top := lua_gettop(State);
+  try
+    if Plugin.CallFunctionByName(Func, 0, 1) then
+      Result := lua_toboolean(State, -1);
+  finally
+    if Plugin.LuaState = State then lua_settop(State, Top);
   end;
 end;
 
