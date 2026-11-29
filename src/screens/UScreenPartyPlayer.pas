@@ -39,8 +39,8 @@ uses
   UFiles,
   UMenu,
   UMusic,
-  UNote,
-  UParty,
+  fpjson, UNote,
+  UParty, UPartyLobby,
   UScreenSingController,
   UScreenPartyNewRound,
   UScreenPartyScore,
@@ -57,9 +57,13 @@ type
 
       SelectTeams:     cardinal;
       SelectPlayers: array [0..2] of cardinal;
+      FLobbyOpen: boolean;
+      FLobbyCheckTick: QWord;
+      FLobby: TPartyLobby;
       FCachedSetupValid: boolean;
       FCachedTeamNames: array[0..Party_Teams_Max-1] of UTF8String;
       FCachedPlayerNames: array[0..Party_Teams_Max-1, 0..Party_Players_Max-1] of UTF8String;
+      procedure PublishSeats(Force: boolean = false);
     public
       Team1Name: cardinal;
       Player1Name: cardinal;
@@ -79,7 +83,10 @@ type
       Player11Name: cardinal;
       Player12Name: cardinal;
 
+      function ClaimSeat(Claim: TJSONObject): string;
+      function Draw: boolean; override;
       constructor Create; override;
+      destructor Destroy; override;
       function ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
@@ -111,7 +118,7 @@ uses
   ULanguage,
   ULog,
   UMain,
-  UScreenPartyOptions,
+  UScreenPartyOptions, URemoteBridgeIPC,
   USkins,
   UUnicodeUtils;
 
@@ -258,8 +265,11 @@ procedure TScreenPartyPlayer.UpdateParty;
 var
     I, J: integer;
     Col: TRGB;
+    Owner: UTF8String;
+    PhoneMic: boolean;
 begin
 
+  PublishSeats;
   CacheCurrentSetup;
 
   // add teams to party
@@ -272,7 +282,10 @@ begin
     Party.AddTeam(Button[I * 5].Text[0].Text);
 
     for J := 0 to CountPlayer[I] do
-      Party.AddPlayer(I, Button[I * 5 + 1 + J].Text[0].Text);
+    begin
+      FLobby.GetClaim(I, J, Owner, PhoneMic);
+      Party.AddPlayer(I, Button[I * 5 + 1 + J].Text[0].Text, Owner, PhoneMic);
+    end;
 
     // no avatar on Party
     AvatarPlayerTextures[I + 1] := NoAvatarTexture[I + 1];
@@ -575,6 +588,7 @@ var
   PlayerOptions: TUTF8StringArray;
 begin
   inherited Create;
+  FLobby := TPartyLobby.Create;
 
   LoadFromTheme(Theme.PartyPlayer);
 
@@ -672,8 +686,84 @@ begin
   FCachedSetupValid := false;
 end;
 
+destructor TScreenPartyPlayer.Destroy;
+begin
+  FLobby.Free;
+  inherited;
+end;
+
+procedure TScreenPartyPlayer.PublishSeats(Force: boolean);
+var
+  Roster: TPartyLobbyRoster;
+  Seat: TPartyLobbySeat;
+  Seats: TJSONArray;
+  Packet: TJSONObject;
+  Team, Singer, Seq, ConnectedPlayers, Index: integer;
+  Connected, PhoneMic: boolean;
+  RoomCode, Owner: UTF8String;
+begin
+  if not Assigned(RemoteBridgeIPC) then Exit;
+  RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, ConnectedPlayers);
+
+  Roster := nil;
+  if FLobbyOpen and Connected then
+    for Team := 0 to CountTeams + 1 do
+      for Singer := 0 to CountPlayer[Team] do
+      begin
+        Index := Length(Roster);
+        SetLength(Roster, Index + 1);
+        Roster[Index].Team := Team;
+        Roster[Index].Singer := Singer;
+        Roster[Index].Name := Button[Team * 5 + Singer + 1].Text[0].Text;
+        Roster[Index].TeamName := Button[Team * 5].Text[0].Text;
+      end;
+  if not FLobby.Update(Roster, FLobbyOpen, Connected, RoomCode, Seq, Force) then Exit;
+
+  Packet := TJSONObject.Create(['type', 'party.seats', 'revision', FLobby.Revision]);
+  try
+    Seats := TJSONArray.Create;
+    Packet.Add('seats', Seats);
+    for Seat in Roster do
+    begin
+      FLobby.GetClaim(Seat.Team, Seat.Singer, Owner, PhoneMic);
+      Seats.Add(TJSONObject.Create(['seatId', TPartyLobby.SeatId(Seat.Team, Seat.Singer),
+        'name', Seat.Name, 'teamName', Seat.TeamName, 'playerId', Owner]));
+    end;
+    RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+  finally
+    Packet.Free;
+  end;
+end;
+
+function TScreenPartyPlayer.ClaimSeat(Claim: TJSONObject): string;
+var
+  Edit: TPartyLobbyNameEdit;
+  Edits: TPartyLobbyNameEdits;
+begin
+  if not FLobbyOpen then Exit('lobby_closed');
+  PublishSeats;
+  Result := FLobby.Claim(Claim.Get('revision', -1), Claim.Get('seatId', ''),
+    Claim.Get('playerId', ''), Claim.Get('displayName', ''), Claim.Get('phoneMic', false), Edits);
+  if Result <> '' then Exit;
+  for Edit in Edits do
+    Button[Edit.Team * 5 + Edit.Singer + 1].Text[0].Text := Edit.Name;
+  PublishSeats(true);
+end;
+
+function TScreenPartyPlayer.Draw: boolean;
+begin
+  if FLobbyOpen and (GetTickCount64 >= FLobbyCheckTick) then
+  begin
+    FLobbyCheckTick := GetTickCount64 + 250;
+    PublishSeats;
+  end;
+  Result := inherited Draw;
+end;
+
 procedure TScreenPartyPlayer.OnHide;
 begin
+  FLobbyOpen := false;
+  PublishSeats(true);
   StopTextInput;
   inherited;
 end;
@@ -732,6 +822,8 @@ begin
   end;
 
   Party.Clear;
+  FLobbyOpen := true;
+  PublishSeats(true);
 
   UpdateInterface;
   SetTextInput((Interaction >= 0) and (Interaction <= High(Interactions)) and
