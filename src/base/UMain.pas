@@ -96,6 +96,7 @@ uses
   UAudioInput_SDL,
 {$ENDIF}
   UPhoneAudio,
+  fpjson,
   URemoteBridgeIPC,
   URemoteSongLibrary,
   URemoteControl,
@@ -140,6 +141,7 @@ procedure EnqueueRemoteCommand(Data: Pointer); forward;
 procedure RemoteBridgeCommandReceived(PlayerIndex: integer; const PlayerId: UTF8String;
   Command: TRemoteControlCommand; CommandId: integer; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer); forward;
+procedure RemoteSeatClaimReceived(Claim: TJSONObject); forward;
 procedure DoQuit; forward;
 
 const
@@ -398,6 +400,7 @@ begin
     begin
       Log.LogStatus('Remote Bridge IPC', 'Initialization');
       RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
+      RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
       RemoteBridgeIPC.Start;
       // Seed generic song/media queries before any screen is opened.
       RemoteBridgeIPC.SendJsonMessage(
@@ -897,6 +900,31 @@ begin
     AckRemoteCommand(CommandData, false, 'remote_command_stale');
     FreeRemoteCommandData(CommandData);
   end;
+end;
+
+procedure ProcessPartySeatClaim(Data: Pointer);
+var
+  Claim, Ack: TJSONObject;
+  Reason: string;
+begin
+  Claim := TJSONObject(Data);
+  try
+    Reason := 'lobby_closed';
+    if Assigned(ScreenPartyPlayer) and (Display.CurrentScreen = @ScreenPartyPlayer) and
+       not Assigned(Display.NextScreen) then
+      Reason := ScreenPartyPlayer.ClaimSeat(Claim);
+    Ack := TJSONObject.Create(['type', 'party.seat.ack',
+      'targetPlayerId', Claim.Get('playerId', ''), 'requestId', Claim.Get('requestId', ''),
+      'seatId', Claim.Get('seatId', ''), 'accepted', Reason = '', 'reason', Reason]);
+    try RemoteBridgeIPC.SendJsonMessage(Ack.AsJSON); finally Ack.Free; end;
+  finally
+    Claim.Free;
+  end;
+end;
+
+procedure RemoteSeatClaimReceived(Claim: TJSONObject);
+begin
+  MainThreadExec(ProcessPartySeatClaim, Claim.Clone);
 end;
 
 procedure ProcessRemoteCommandQueue;
