@@ -131,6 +131,28 @@ options.perfect_lines = 1
 assert(prepare() == "PARTY_DUET_SURVIVAL_INCOMPATIBLE")
 assert(refusal == "PARTY_DUET_SURVIVAL_INCOMPATIBLE")
 
+-- A chart starting at 10s and ending at 50s reaches its halfway mark at 30s.
+ScreenSing.GetPerformancePosition = function() return 0, 1, 1, 0, 10, 50 end
+for _, earlyWinner in ipairs({false, true}) do
+  selectRound(1, 0, 0)
+  options.short_song = 1
+  assert(prepare():find("MODE_SHORTSONG_NAME", 1, true))
+  start()
+  scores = earlyWinner and {5200, 4900, 5200, 4900} or {1300, 1200, 1100, 1200}
+  line({track = 1, endSeconds = 29.9})
+  tick()
+  assert(stops == (earlyWinner and 1 or 0))
+  if not earlyWinner then
+    line({track = 2, endSeconds = 31})
+    tick()
+    assert(stops == 1 and shown[1].value == 1200 and shown[2].value == 1200)
+  end
+  tick()
+  assert(stops == 1)
+  checkRank(1, earlyWinner and 2 or 1)
+  assert(not complete)
+end
+
 -- Overlay updates retain an old file with no second mode registration.
 modes.TeamHandicap = nil
 dofile("game/plugins/team-handicap.usdx")
