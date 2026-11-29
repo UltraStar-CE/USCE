@@ -1,12 +1,23 @@
 local full = 10000
 local step = 1000
 local shorterTargets = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000}
+local percentages = {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100}
+local challengeKinds = {
+  {option = "hide_lyrics", effect = "hideLyrics", intro = "PARTY_LINE_LYRICS"},
+  {option = "hide_notes", effect = "hideNotes", intro = "PARTY_LINE_NOTES"},
+  {option = "mute_music", effect = "muteMusic", intro = "PARTY_LINE_MUSIC"},
+  {option = "mute_vocals", effect = "muteVocals", intro = "PARTY_LINE_VOCALS"},
+}
 local target, randomTarget, places, rows
+local challenges
 
 function plugin_init()
   register("party mode: team score race", "1.0", "USCE", "")
   require("Usdx.Party")
   require("Usdx.ScreenSing")
+  require("math")
+  require("string")
+  require("table")
   Party.Register({
     Name = "Until5000Team",
     CanParty = true,
@@ -17,19 +28,25 @@ function plugin_init()
     }},
     BeforeSing = "StartRace", OnSing = "CheckTarget", AfterSing = "RankTeams"
   })
-  Party.Register({
-    Name = "RandomTargetTeam",
-    CanParty = true,
-    Options = {
+  local randomOptions = {
       {key = "min_target", label = "PARTY_OPTION_MIN_TARGET_SCORE",
         values = {0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, full},
         default = 0, labels = {[full] = "PARTY_OPTION_FULL"}, maximum = "max_target"},
       {key = "max_target", label = "PARTY_OPTION_MAX_TARGET_SCORE",
         values = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, full},
         default = full, labels = {[full] = "PARTY_OPTION_FULL"}},
-    },
-    PrepareRound = "PrepareRandomRace", BeforeSing = "StartRandomRace",
-    OnSing = "CheckTarget", AfterSing = "RankTeams"
+  }
+  for _, kind in ipairs(challengeKinds) do
+    randomOptions[#randomOptions + 1] = {
+      key = kind.option, label = "PARTY_OPTION_" .. kind.option:upper(), values = percentages, default = 0,
+    }
+  end
+  Party.Register({
+    Name = "RandomTargetTeam",
+    CanParty = true,
+    Options = randomOptions,
+    PrepareRound = "PrepareRandomRace", BeforeSing = "StartRandomRace", SongLoaded = "PrepareRaceSong",
+    OnSing = "CheckRandomTarget", AfterSing = "RankRandomTeams"
   })
   return true
 end
@@ -65,15 +82,145 @@ end
 
 function PrepareRandomRace()
   randomTarget = DrawRandomTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
+  challenges = nil
+  local names = {}
+  if type(ScreenSing.GetPerformancePosition) == "function" and type(ScreenSing.SetPerformanceEffects) == "function" then
+    local enabled = {}
+    for _, kind in ipairs(challengeKinds) do
+      local chance = Party.GetOption(kind.option) or 0
+      if chance == 100 or (chance > 0 and math.random() * 100 < chance) then
+        enabled[#enabled + 1] = {effect = kind.effect, chance = chance}
+        names[#names + 1] = Usdx.Translate(kind.intro)
+      end
+    end
+    if #enabled > 0 then challenges = {enabled = enabled, applied = 0} end
+  end
+  if #names > 0 then
+    local goal = randomTarget == full and Usdx.Translate("PARTY_OPTION_FULL") or
+      Usdx.Translate("PARTY_RACE_SHORT_GOAL"):gsub("{target}", tostring(randomTarget))
+    return (Usdx.Translate("PARTY_RACE_CHALLENGES_INTRO"):gsub("{goal}", goal)
+      :gsub("{challenges}", table.concat(names, ", ")))
+  end
   if randomTarget == full then
     return Usdx.Translate("PARTY_RACE_FULL_INTRO")
   end
-  local instruction = Usdx.Translate("PARTY_RACE_TARGET_INTRO")
-  return (instruction:gsub("{target}", tostring(randomTarget)))
+  return (Usdx.Translate("PARTY_RACE_TARGET_INTRO"):gsub("{target}", tostring(randomTarget)))
 end
 
 function StartRandomRace()
+  if challenges then challenges.applied, challenges.playback = 0, nil end
   return BeginRace(randomTarget or full)
+end
+
+local function BuildChallengeTimeline(song)
+  local eligible = {}
+  for index, line in ipairs(ScreenSing.GetSongLines() or {}) do
+    if line.Scored and line.End > line.Start then
+      eligible[#eligible + 1] = {index = index, first = line.Start, last = line.End}
+    end
+  end
+
+  local changes, beats = {}, {}
+  local hiddenLyrics = {}
+  local function ChangeAt(beat, effect, delta)
+    if not changes[beat] then
+      changes[beat] = {}
+      beats[#beats + 1] = beat
+    end
+    changes[beat][effect] = (changes[beat][effect] or 0) + delta
+  end
+
+  local function SelectLines(index, challenge)
+    local exactCount = #eligible * challenge.chance / 1000
+    local count = math.floor(exactCount)
+    if exactCount > count and math.random() < exactCount - count then count = count + 1 end
+
+    -- Sample without replacement, without copying the whole chart per effect.
+    local swapped = {}
+    for first = 1, count do
+      local chosen = first + math.floor(math.random() * (#eligible - first + 1))
+      local line = eligible[swapped[chosen] or chosen]
+      swapped[chosen] = swapped[first] or first
+      ChangeAt(line.first, index, 1)
+      ChangeAt(line.last, index, -1)
+      if challenge.effect == "hideLyrics" then hiddenLyrics[#hiddenLyrics + 1] = line.index end
+    end
+  end
+
+  local vocals
+  for index, challenge in ipairs(challenges.enabled) do
+    if challenge.effect == "muteVocals" then vocals = index else SelectLines(index, challenge) end
+  end
+
+  local function FinishTimeline()
+    -- The preview may still be open at SongLoaded. The singing stream and its
+    -- instrumental are ready by the first CheckRandomTarget call.
+    if vocals and type(ScreenSing.HasInstrumentalTrack) == "function" and
+       ScreenSing.HasInstrumentalTrack() then
+      SelectLines(vocals, challenges.enabled[vocals])
+    end
+    table.sort(beats)
+    local timeline, active = {}, {}
+    for _, beat in ipairs(beats) do
+      for index, delta in pairs(changes[beat]) do active[index] = (active[index] or 0) + delta end
+      local mask, effects = 0, {}
+      for index, challenge in ipairs(challenges.enabled) do
+        if (active[index] or 0) > 0 then
+          mask = mask + 2 ^ (index - 1)
+          effects[challenge.effect] = true
+        end
+      end
+      timeline[#timeline + 1] = {beat = beat, mask = mask, effects = effects}
+    end
+    challenges.timeline, challenges.finishTimeline = timeline, nil
+  end
+  challenges.song, challenges.finishTimeline = song, FinishTimeline
+  if #hiddenLyrics > 0 and type(ScreenSing.SetHiddenLyricLines) == "function" then
+    ScreenSing.SetHiddenLyricLines(hiddenLyrics)
+  end
+end
+
+function PrepareRaceSong()
+  if not challenges then return end
+  local _, _, song = ScreenSing.GetPerformancePosition()
+  if song ~= nil and challenges.song ~= song then BuildChallengeTimeline(song) end
+end
+local function SetChallengeState(state)
+  local mask = state and state.mask or 0
+  if mask == challenges.applied then return end
+  ScreenSing.SetPerformanceEffects(mask ~= 0 and state.effects or nil)
+  challenges.applied = mask
+end
+
+local function UpdateChallenges()
+  local beat, playback, song = ScreenSing.GetPerformancePosition()
+  if beat == nil or song == nil then return end
+  if challenges.song ~= song then BuildChallengeTimeline(song) end
+  if challenges.finishTimeline then challenges.finishTimeline() end
+  if challenges.playback ~= playback then
+    -- The host has already restored settings on the previous playback pass.
+    challenges.playback, challenges.applied = playback, 0
+  end
+  local timeline = challenges.timeline
+  local low, high = 1, #timeline
+  while low <= high do
+    local middle = math.floor((low + high) / 2)
+    if timeline[middle].beat <= beat then low = middle + 1 else high = middle - 1 end
+  end
+  SetChallengeState(timeline[high])
+end
+
+function CheckRandomTarget()
+  if challenges and rows and not places then UpdateChallenges() end
+  local result = CheckTarget()
+  if challenges and places then SetChallengeState(nil) end
+  return result
+end
+
+function RankRandomTeams()
+  if challenges then SetChallengeState(nil) end
+  challenges = nil
+  return RankTeams()
 end
 
 local function ScoreLevel(points)

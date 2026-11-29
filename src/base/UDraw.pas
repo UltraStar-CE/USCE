@@ -493,7 +493,7 @@ var
   ColorR, ColorG, ColorB, A: single;
   GoldenStarPos: real;
 begin
-  if ScreenSing.Settings.NotesVisible[PlayerIndex] then
+  if ScreenSing.ShowsNotes(PlayerIndex) then
   begin
     // the textures start counting at 1, but everything else just starts at 0
     PlayerNumber := PlayerIndex + 1;
@@ -824,7 +824,7 @@ var
   GlowExtraW:     real;
   GlowExtraH:     real;
 begin
-  if (ScreenSing.settings.NotesVisible[PlayerIndex]) then
+  if ScreenSing.ShowsNotes(PlayerIndex) then
   begin
     A := sqrt((1 + sin(AudioPlayback.Position * 3)))/2 + 0.05;
 
@@ -1132,7 +1132,7 @@ begin
   NR.Width := 760; //NR.Right - NR.Left;
   NR.WMid  := 380; //NR.Width / 2;
   NR.Mid   := 400; //NR.Left + NR.WMid;
-  if ScreenSing.Settings.LyricsVisible then
+  if ScreenSing.ShowsLyrics then
   begin
     if CurrentSong.isDuet then
     begin
@@ -1181,6 +1181,10 @@ begin
   begin
     if (Screens > 1) and (GetPlayerScreen(PlayerIndex, PlayersPlay, Screens) <> ScreenAct) then
       Continue;
+
+    // Even captured note bars snap successful pitches to the chart. During
+    // this effect, keep the independent microphone oscilloscope above only.
+    if ScreenSing.PerformanceNotesHidden then Continue;
 
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
     Layout := GetSingLaneLayout(PlayerCountOnScreen, LocalIndex, Theme.Sing.PlayerLayout,
@@ -1235,7 +1239,7 @@ begin
         GetSingPitchGeometry(Lines[TargetLine], Layout, GuideTop, NotesH[PlayerIndex],
           PitchAnchor, PitchStep);
         if (Ini.NoteLines = 1) and ScreenSing.Settings.InputVisible and
-           ScreenSing.Settings.NotesVisible[PlayerIndex] then
+           ScreenSing.ShowsNotes(PlayerIndex) then
           DrawSingPitchGuides(Layout, GuideTop, PitchAnchor, PitchStep, Lines[TargetLine].BaseNote);
         SingDrawPlayerBGLine(Layout.GridLeft, PitchAnchor, Layout.GridRight,
           Lines[TargetLine], PlayerIndex, PitchStep);
