@@ -77,13 +77,12 @@ type
     _ScoreGoldenInt: integer;
     _ScoreTotalInt:  integer;
     ScoredBeatCount: integer;
-    ReopenedLineBonus: real;
-    function GetScoreRemaining: real;
+    FEvaluatedNotePotential: real;
     procedure SetScore(newScore: real);
     procedure SetScoreLine(newScoreLine: real);
     procedure SetScoreGolden(newScoreGolden: real);
     procedure UpdateIntScores;
-    function ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean = true): integer;
+    function ScoredBeatIndex(Track, Beat: integer; Insert: boolean = true): integer;
 
   public
     Name:           UTF8String;
@@ -130,6 +129,8 @@ type
     property ScoreLineInt:   integer read _ScoreLineInt;
     property ScoreGoldenInt: integer read _ScoreGoldenInt;
     property ScoreTotalInt:  integer read _ScoreTotalInt;
+    property EvaluatedNotePotential: real read FEvaluatedNotePotential;
+    function FullyHitLine(Track, SentenceIndex: integer): boolean;
     procedure ResetScores;
     function ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
     function SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean;
@@ -294,6 +295,7 @@ begin
 end;
 procedure TPlayer.ResetScores();
 begin
+  FEvaluatedNotePotential := 0;
   DetectionReady := false;
   LocalCaptureWindowPending := false;
   PhonePitchedMs := 0;
@@ -340,7 +342,7 @@ begin
 end;
 
 // Sorted by track and beat: normal playback appends, retries find the old result.
-function TPlayer.ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean): integer;
+function TPlayer.ScoredBeatIndex(Track, Beat: integer; Insert: boolean): integer;
 var L, R, M, I: integer;
 begin
   L := 0;
@@ -357,7 +359,7 @@ begin
   Result := L;
   if (L < ScoredBeatCount) and
      (ScoredBeats[L].Track = Track) and (ScoredBeats[L].Beat = Beat) then Exit;
-  if not CreateMissing then Exit(-1);
+  if not Insert then Exit(-1);
   if ScoredBeatCount = Length(ScoredBeats) then
     SetLength(ScoredBeats, Max(64, 2 * ScoredBeatCount));
   for I := ScoredBeatCount downto L + 1 do ScoredBeats[I] := ScoredBeats[I - 1];
@@ -365,6 +367,29 @@ begin
   ScoredBeats[L] := Default(TScoredBeat);
   ScoredBeats[L].Track := Track;
   ScoredBeats[L].Beat := Beat;
+end;
+
+function TPlayer.FullyHitLine(Track, SentenceIndex: integer): boolean;
+var
+  NoteIndex, Beat, ScoreIndex: integer;
+  ChartNote: PLineFragment;
+begin
+  Result := false;
+  with CurrentSong.Tracks[Track].Lines[SentenceIndex] do
+    for NoteIndex := 0 to HighNote do
+    begin
+      ChartNote := @Notes[NoteIndex];
+      if ChartNote.ScoreExcluded or (ChartNote.Duration <= 0) or
+         (ScoreFactor[ChartNote.NoteType] <= 0) then Continue;
+      for Beat := ChartNote.StartBeat to ChartNote.EndBeat - 1 do
+      begin
+        ScoreIndex := ScoredBeatIndex(Track, Beat, false);
+        // The native scorer credits either the entire beat or zero.
+        if (ScoreIndex < 0) or (ScoredBeats[ScoreIndex].SentenceIndex <> SentenceIndex) or
+           (ScoredBeats[ScoreIndex].Points <= 0) then Exit(false);
+      end;
+      Result := true;
+    end;
 end;
 
 function TPlayer.ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
@@ -800,9 +825,12 @@ begin
     if (PlayerIndex = TargetPlayer) and
       ((not CurrentSong.isDuet) or (Player[PlayerIndex].Track = CP)) then
     begin
-      if Consume then PotentialPassed := -PotentialPassed;
-      Player[PlayerIndex].ScorePerfectRemaining := EnsureRange(
-        Player[PlayerIndex].ScorePerfectRemaining + PotentialPassed, 0.0, MAX_SONG_SCORE);
+      Player[PlayerIndex].ScorePerfectRemaining :=
+        Player[PlayerIndex].ScorePerfectRemaining - PotentialPassed;
+      Player[PlayerIndex].FEvaluatedNotePotential :=
+        Player[PlayerIndex].FEvaluatedNotePotential + NotePotential;
+      if Player[PlayerIndex].ScorePerfectRemaining < 0 then
+        Player[PlayerIndex].ScorePerfectRemaining := 0;
     end;
   end;
 end;
