@@ -9,6 +9,60 @@ begin
   if PartyPhoneStatus(Expected, Assigned) <> Status then Halt(1);
 end;
 
+function Owner(const Id: UTF8String; Slot: integer; Connected: boolean = true): TPartyMicOwner;
+begin
+  Result.PlayerId := Id;
+  Result.Slot := Slot;
+  Result.Connected := Connected;
+end;
+
+procedure CheckHandoff;
+var
+  Desired, Previous, Room: TPartyMicOwners;
+  Plan: TPartyMicAssignments;
+  Reserved: TPartyMicReservations;
+begin
+  FillChar(Reserved, SizeOf(Reserved), 0);
+  Reserved[1] := true;
+  Reserved[2] := true;
+  Reserved[3] := true;
+  SetLength(Room, 2);
+  Room[0] := Owner('phone-a', 1);
+  Room[1] := Owner('phone-b', 2);
+  SetLength(Desired, 2);
+  Desired[0] := Owner('phone-b', 1);
+  Desired[1] := Owner('phone-a', 2);
+  if not PlanPartyMicHandoff(Desired, nil, Room, Reserved, Plan) then Halt(2);
+  if (Length(Plan) <> 2) or (Plan[0].PlayerId <> 'phone-b') or
+     (Plan[0].FromSlot <> 2) or (Plan[0].Slot <> 1) or
+     (Plan[1].PlayerId <> 'phone-a') or (Plan[1].FromSlot <> 1) or
+     (Plan[1].Slot <> 2) then Halt(3);
+
+  SetLength(Desired, 1);
+  if PlanPartyMicHandoff(Desired, nil, Room, Reserved, Plan) or (Length(Plan) <> 0) then Halt(4);
+  SetLength(Previous, 1);
+  Previous[0] := Owner('phone-a', 1);
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan) then Halt(5);
+  if (Length(Plan) <> 2) or (Plan[1].PlayerId <> 'phone-a') or
+     (Plan[1].FromSlot <> 1) or (Plan[1].Slot <> 4) then Halt(6);
+
+  Room[1].Connected := false;
+  if PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan) or (Length(Plan) <> 0) then Halt(7);
+  Room[1].Connected := true;
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan) then Halt(8);
+  Room[0] := Owner('different-phone', 1);
+  if PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan) or (Length(Plan) <> 0) then Halt(9);
+
+  Room[0] := Owner('phone-b', 1);
+  Room[1] := Owner('phone-a', 0);
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan) or (Length(Plan) <> 0) then Halt(10);
+  if not PlanPartyMicHandoff(nil, Desired, Room, Reserved, Plan) or
+     (Length(Plan) <> 1) or (Plan[0].PlayerId <> 'phone-b') or (Plan[0].Slot <> 4) then Halt(11);
+  FillChar(Reserved, SizeOf(Reserved), 1);
+  if not PlanPartyMicHandoff(nil, Desired, Room, Reserved, Plan) or
+     (Length(Plan) <> 1) or (Plan[0].Slot <> 0) then Halt(12);
+end;
+
 begin
   Check('', 'phone-a', ppsLocal);
   Check('phone-a', 'phone-a', ppsMatched);
@@ -16,5 +70,6 @@ begin
   Check('phone-a', 'phone-b', ppsDifferent);
   Check('phone-a', 'PHONE-A', ppsDifferent);
   Check('phone-a', 'phone-a', ppsMatched);
+  CheckHandoff;
   WriteLn('Party phone identity preflight passed');
 end.
