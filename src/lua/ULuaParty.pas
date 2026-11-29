@@ -82,13 +82,14 @@ function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
 function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
+function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..11] of lual_reg = (
+  ULuaParty_Lib_f: array [0..12] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -98,13 +99,14 @@ const
     (name:'VoidRound'; func:ULuaParty_VoidRound),
     (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled),
     (name:'SetTeamVoices'; func:ULuaParty_SetTeamVoices),
+    (name:'GetMaxTeamVoices'; func:ULuaParty_GetMaxTeamVoices),
     (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
     (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable),
     (name:'SupportsPrivateQuiz'; func:ULuaParty_SupportsPrivateQuiz)
   );
 
 implementation
-uses ULuaCore, ULuaUtils, UParty, UPartyOptions, SysUtils;
+uses ULuaCore, ULuaUtils, UParty, UPartyOptions, UVoiceParts, SysUtils;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 begin
@@ -255,8 +257,15 @@ var
 begin
   Owner := Lua_GetOwner(L);
   Voices := luaL_checknumber(L, 1);
-  lua_pushboolean(L, Assigned(Owner) and ((Voices = 1) or (Voices = 2)) and
+  lua_pushboolean(L, Assigned(Owner) and (Voices >= 1) and (Voices <= SupportedSongVoices) and
+    (Voices = Trunc(Voices)) and
     Party.SetTeamVoices(Owner.Id, Trunc(Voices)));
+  Result := 1;
+end;
+
+function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
+begin
+  lua_pushinteger(L, SupportedSongVoices);
   Result := 1;
 end;
 
