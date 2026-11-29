@@ -49,6 +49,9 @@ uses
   sdl2,
   SysUtils;
 
+const
+  SetupPlayersPerTeam = 4;  // Player fields provided by the desktop setup theme.
+
 type
   TScreenPartyPlayer = class(TMenu)
     private
@@ -62,7 +65,7 @@ type
       FLobby: TPartyLobby;
       FCachedSetupValid: boolean;
       FCachedTeamNames: array[0..Party_Teams_Max-1] of UTF8String;
-      FCachedPlayerNames: array[0..Party_Teams_Max-1, 0..Party_Players_Max-1] of UTF8String;
+      FCachedPlayerNames: array[0..Party_Teams_Max-1, 0..SetupPlayersPerTeam-1] of UTF8String;
       procedure PublishSeats(Force: boolean = false);
     public
       Team1Name: cardinal;
@@ -158,12 +161,12 @@ begin
     else
       FCachedTeamNames[Team] := TeamName;
 
-    for Player := 0 to Party_Players_Max - 1 do
+    for Player := 0 to SetupPlayersPerTeam - 1 do
     begin
       PlayerName := Button[Team * 5 + Player + 1].Text[0].Text;
-      if IsDefaultPlayerName(PlayerName, Team * Party_Players_Max + Player + 1) then
+      if IsDefaultPlayerName(PlayerName, Team * SetupPlayersPerTeam + Player + 1) then
         FCachedPlayerNames[Team, Player] :=
-          'Player' + IntToStr(Team * Party_Players_Max + Player + 1)
+          'Player' + IntToStr(Team * SetupPlayersPerTeam + Player + 1)
       else
         FCachedPlayerNames[Team, Player] := PlayerName;
     end;
@@ -184,12 +187,12 @@ begin
     else
       Button[Team * 5].Text[0].Text := TeamName;
 
-    for Player := 0 to Party_Players_Max - 1 do
+    for Player := 0 to SetupPlayersPerTeam - 1 do
     begin
       PlayerName := FCachedPlayerNames[Team, Player];
-      if IsDefaultPlayerName(PlayerName, Team * Party_Players_Max + Player + 1) then
+      if IsDefaultPlayerName(PlayerName, Team * SetupPlayersPerTeam + Player + 1) then
         Button[Team * 5 + Player + 1].Text[0].Text :=
-          IPlayerTranslated[Team * Party_Players_Max + Player]
+          IPlayerTranslated[Team * SetupPlayersPerTeam + Player]
       else
         Button[Team * 5 + Player + 1].Text[0].Text := PlayerName;
     end;
