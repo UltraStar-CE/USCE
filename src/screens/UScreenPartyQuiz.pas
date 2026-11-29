@@ -34,6 +34,7 @@ type
     procedure Unavailable;
     procedure FinishRound;
   public
+    function CancelInterrupted(const QuizId: UTF8String): boolean;
     procedure Receive(const MessageObject: TJSONObject);
     constructor Create; override;
     destructor Destroy; override;
@@ -47,8 +48,8 @@ type
 implementation
 
 uses
-  Math, SysUtils, UDisplay, UGraphic, ULanguage, UMusic, UParty,
-  UPartyOptions, UPartyPhoneIdentity, URemoteBridgeIPC, UPlaylist, UThemes;
+  Math, SysUtils, UDisplay, UGraphic, ULanguage, UMenuBackground, UMusic, UParty,
+  UPartyOptions, UPartyPhoneIdentity, URemoteBridgeIPC, UPlaylist, URenderer, UThemes;
 
 const
   GuessWindowMs = 60000;
@@ -267,6 +268,8 @@ begin
   SendState('reveal');
   Text[FClock].Text := FMedia.Song.Artist + ' - ' + FMedia.Song.Title;
   Text[FDetails].Text := Language.Translate('PARTY_QUIZ_NEXT');
+  if FVideoMode <> 3 then
+    Text[FDetails].Text := Text[FDetails].Text + '  ' + Language.Translate('PARTY_QUIZ_SKIP_VIDEO');
 end;
 
 procedure TScreenPartyQuiz.Unavailable;
@@ -275,6 +278,12 @@ begin
   FState := pqUnavailable;
   Text[FClock].Text := '';
   Text[FDetails].Text := Language.Translate('PARTY_QUIZ_UNAVAILABLE');
+end;
+
+function TScreenPartyQuiz.CancelInterrupted(const QuizId: UTF8String): boolean;
+begin
+  Result := (QuizId <> '') and (FId = QuizId) and CanUseRoom;
+  if Result then Unavailable;
 end;
 
 procedure TScreenPartyQuiz.Receive(const MessageObject: TJSONObject);
@@ -416,12 +425,19 @@ begin
         end;
     end;
   end;
+  if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing then
+  begin
+    Renderer.SetClearColor(0, 0, 0, 1);
+    Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
+  end;
   DrawBG;
-  if (ScreenAct = 1) and (FState in [pqOpen, pqReveal]) then
+  if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqReveal]) then
   begin
     if FState = pqReveal then Elapsed := Min(GuessWindowMs, integer(GetTickCount64 - FRevealAt));
     FMedia.DrawVideo(FVideoMode, Elapsed, FState = pqReveal);
   end;
+  Renderer.DrawQuad(255, 40, 0, 290, 43, 0, 0, 0, 0.75);
+  Renderer.DrawQuad(42, 420, 0, 716, 88, 0, 0, 0, 0.75);
   DrawFG;
   Result := true;
 end;
@@ -431,10 +447,14 @@ function TScreenPartyQuiz.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
 begin
   Result := true;
   if not PressedDown or Repeated then Exit;
+  if (PressedKey = SDLK_V) or (CharCode = Ord('v')) or (CharCode = Ord('V')) then
+  begin
+    FMedia.HideVideo;
+    Exit;
+  end;
   case PressedKey of
     SDLK_ESCAPE, SDLK_BACKSPACE: FadeTo(@ScreenPartyNewRound, SoundLib.Back);
     SDLK_Q: Result := false;
-    SDLK_V: FMedia.HideVideo;
     SDLK_RETURN:
       case FState of
         pqUnavailable: FadeTo(@ScreenPartyNewRound, SoundLib.Back);
