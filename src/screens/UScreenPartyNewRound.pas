@@ -46,6 +46,8 @@ type
   TScreenPartyNewRound = class(TMenu)
     private
       VisibleRound:  Integer;
+      RoundPrompt: integer;
+      OriginalRoundPrompt: UTF8String;
 
     public
       //Texts:
@@ -201,6 +203,8 @@ begin
 end;
 
 constructor TScreenPartyNewRound.Create;
+var
+  I, FirstThemeText: integer;
 begin
   inherited Create;
 
@@ -254,14 +258,23 @@ begin
   StaticNextPlayer[1] := AddStatic (Theme.PartyNewRound.StaticNextPlayer2);
   StaticNextPlayer[2] := AddStatic (Theme.PartyNewRound.StaticNextPlayer3);
 
+  FirstThemeText := Length(Text);
   LoadFromTheme(Theme.PartyNewRound);
+  RoundPrompt := -1;
+  for I := FirstThemeText to High(Text) do
+    if Text[I].Text = Language.Translate('PARTY_ROUND_DESC') then
+    begin
+      RoundPrompt := I;
+      OriginalRoundPrompt := Text[I].Text;
+      Break;
+    end;
 end;
 
 procedure TScreenPartyNewRound.OnShow;
 var
   Mode: TParty_ModeInfo;
   Option, Team: integer;
-  Visible: boolean;
+  Visible, PrivateQuiz: boolean;
 
   function SingerNames(TeamIndex: integer; ActiveOnly: boolean): UTF8String;
   var
@@ -276,7 +289,7 @@ var
     else
     begin
       for Singer := 0 to High(Names) do Names[Singer] := Party.Teams[TeamIndex].Players[Singer].Name;
-      if Party.RequiresTeamInputPreflight then
+      if not PrivateQuiz and Party.RequiresTeamInputPreflight then
         for Voice := 0 to Party.TeamVoiceCount - 1 do
         begin
           Singer := Party.TeamSingerIndex(TeamIndex, Voice);
@@ -306,6 +319,12 @@ begin
   end;
 
   Refresh;
+  PrivateQuiz := Party.IsPrivateQuiz;
+  if RoundPrompt >= 0 then
+  begin
+    if PrivateQuiz then Text[RoundPrompt].Text := Language.Translate('MODE_GUESSSONG_NAME')
+    else Text[RoundPrompt].Text := OriginalRoundPrompt;
+  end;
 
   for Team := 0 to High(TextScoreTeam) do
   begin
@@ -313,14 +332,14 @@ begin
     Text[TextScoreTeam[Team]].Visible := Visible;
     Text[TextNameTeam[Team]].Visible := Visible;
     Text[TextTeamPlayers[Team]].Visible := Visible;
-    Text[TextNextPlayer[Team]].Visible := Visible;
+    Text[TextNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
     Statics[StaticTeam[Team]].Visible := Visible;
-    Statics[StaticNextPlayer[Team]].Visible := Visible;
+    Statics[StaticNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
     if not Visible then Continue;
     Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Team].Score);
     Text[TextNameTeam[Team]].Text := UTF8String(Party.Teams[Team].Name);
     Text[TextTeamPlayers[Team]].Text := SingerNames(Team, false);
-    Text[TextNextPlayer[Team]].Text := SingerNames(Team, true);
+    if not PrivateQuiz then Text[TextNextPlayer[Team]].Text := SingerNames(Team, true);
   end;
 
   Mode := Party.Modes[Party.Rounds[Party.CurrentRound].Mode];
