@@ -108,7 +108,7 @@ uses ULuaCore, ULuaUtils, UParty, UPartyOptions, SysUtils;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 begin
-  lua_pushboolean(L, {$IFDEF PRIVATE_QUIZ_QA}true{$ELSE}false{$ENDIF});
+  lua_pushboolean(L, true);
   Result := 1;
 end;
 
