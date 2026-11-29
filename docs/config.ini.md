@@ -98,7 +98,6 @@ positions, frame limits and codec preferences are advanced file settings.
 | `ResolutionFullscreen` | Supported display mode; detected desktop size | Resolution for exclusive fullscreen. |
 | `MaxFramerate` | `10`, `20`, `30`, `40`, `50`, `60`, `70`, `80`, `90`, `100`, `150`, `200`; `60` | Frame-rate limit. Higher values require more rendering work. |
 | `DisplayRoles` | One digit per display; `1` | Assignments from Settings → Graphics. Use `0` for unused, `1`–`4` for player screens, `5` for lyrics, and `6` for video. |
-| `Depth` | `16 bit`, `32 bit`; `32 bit` | Display color depth. Keep the default unless troubleshooting. |
 | `TextureSize` | `64`, `128`, `256`, `512`; `256` | Cached cover texture size. Larger covers use more memory. |
 | `Oscilloscope` | `Off`, `On`; `On` | Shows the microphone waveform during singing. |
 | `MovieSize` | `Half`, `Full [Vid]`, `Full [BG+Vid]`; `Full [BG+Vid]` | Background/video size during singing. |

@@ -65,7 +65,6 @@ type
       Joypad:     boolean;
 
       // some value variables set when reading infos {-1: Not Set, others: Value}
-      Depth:      integer;
 
       // some strings set when reading infos {Length=0: Not Set}
       SongPath:   IPath;
@@ -174,7 +173,6 @@ begin
   // some value variables set when reading infos {-1: Not Set, others: Value}
   fResolution := '';
   fLanguage   := '';
-  Depth       := -1;
 
   // some strings set when reading infos {Length=0 Not Set}
   SongPath    := PATH_NONE;
@@ -287,23 +285,6 @@ begin
         ScreenMode  := scmWindowed
       else if (Command = 'joypad') then
         Joypad    := True
-      // integer variables
-      else if (Command = 'depth') then
-      begin
-        // check if there is another Parameter to get the Value from
-        if (PCount > I) then
-        begin
-          Command := ParamStr(I + 1);
-
-          // check for valid value
-          // FIXME: guessing an array-index of depth is very error prone.
-          If (Command = '16') then
-            Depth := 0
-          Else If (Command = '32') then
-            Depth := 1;
-        end;
-      end
-
       // pseudo integer values
       else if (Command = 'language') then
       begin
@@ -385,7 +366,6 @@ begin
   end;
 
 {
-  Log.LogInfo('Depth: ' + Inttostr(Depth));
 
   Log.LogInfo('Resolution: ' + Inttostr(Resolution));
   Log.LogInfo('Language: ' + Inttostr(Language));

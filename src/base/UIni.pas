@@ -174,7 +174,6 @@ type
       DisplayRoles: string;
       Resolution:     integer;             // Resolution for windowed mode
       ResolutionFullscreen:     integer;   // Resolution for real fullscreen (changing Video mode)
-      Depth:          integer;
       VisualizerOption: integer;
       FullScreen:     integer;
       TextureSize:    integer;
@@ -299,6 +298,7 @@ type
       procedure SaveNumberOfPlayers;
       procedure SaveStatDetailCount;
       procedure SaveStatPeriod;
+      procedure SaveDisplayRoles;
       procedure SaveSingTimebarMode;
 
       procedure TranslateOptionValues;
@@ -357,7 +357,6 @@ const
 
   IMaxFramerate:     array[0..11] of UTF8String  = ('10', '20', '30', '40', '50', '60', '70', '80', '90', '100', '150', '200');
   IFullScreen:       array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
-  IDepth:            array[0..1] of UTF8String  = ('16 bit', '32 bit');
   IVisualizer:       array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
 
   IBackgroundMusic:  array[0..1] of UTF8String  = ('Off', 'On');
@@ -1630,9 +1629,6 @@ begin
     Log.LogStatus( Format('No video mode found! Default to: %s ', [IResolution[Resolution]]), 'Video');
     FullScreen := 0; // default to fullscreen OFF in this case
   end;
-
-  // Depth
-  Depth := ReadArrayIndex(IDepth, IniFile, 'Graphics', 'Depth', IGNORE_INDEX, '32 bit');
 end;
 
 function TIni.InitializePianoKeyArray(const Values: array of Cardinal): TPianoKeyArray;
@@ -2151,11 +2147,6 @@ begin
     IniFile.WriteString('Graphics', 'Resolution', GetResolution);
     IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);
 
-    // Position
-
-    // Depth
-    IniFile.WriteString('Graphics', 'Depth', IDepth[Depth]);
-
     // TextureSize
     IniFile.WriteString('Graphics', 'TextureSize', ITextureSize[TextureSize]);
 
@@ -2573,6 +2564,18 @@ begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveStatDetailCount');
   try
     IniFile.WriteInteger('Advanced', 'StatDetailCount', StatDetailCount);
+  finally
+    IniFile.Free;
+  end;
+end;
+
+procedure TIni.SaveDisplayRoles;
+var
+  IniFile: TIniFile;
+begin
+  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDisplayRoles');
+  try
+    IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
   finally
     IniFile.Free;
   end;
