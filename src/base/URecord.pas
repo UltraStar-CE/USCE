@@ -271,6 +271,7 @@ implementation
 uses
   ULog,
   UPhoneAudio,
+  UParty,
   URemoteBridgeIPC,
   URemoteInput,
   UTime,
@@ -335,6 +336,7 @@ begin
   begin
     Capture := AudioInputProcessor.Sound[I];
     Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0]);
+    if Assigned(Party) and Party.LocalTeamSingerSlot(I) then Continue;
     Owner := RemoteInputProcessor.AssignedPlayerId(I);
     if RemoteInputProcessor.HasAssignedPlayer(I) or (Count > 0) then
       Capture.SubmitPhonePcm(nil, 0);

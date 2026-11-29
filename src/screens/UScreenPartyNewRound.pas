@@ -106,6 +106,8 @@ uses
   UUnicodeUtils;
 
 function TScreenPartyNewRound.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
+var
+  BlockReason: UTF8String;
 begin
   Result := true;
   if (PressedDown) then
@@ -135,6 +137,12 @@ begin
 
       SDLK_RETURN:
         begin
+          BlockReason := Party.RoundBlockReason;
+          if BlockReason <> '' then
+          begin
+            ScreenPopupError.ShowPopup(Language.Translate(BlockReason));
+            Exit;
+          end;
           AudioPlayback.PlaySound(SoundLib.Start);
           Party.CallBeforeSongSelect;
         end;
@@ -282,6 +290,13 @@ var
     //Implode and Return
     Result := Language.Implode(Players);
   end;
+
+  function GetRoundSingers(Team: integer): UTF8String;
+  begin
+    Result := Party.TeamSingerName(Team, 0);
+    if Party.TeamVoiceCount = 2 then
+      Result := Language.Implode([Result, Party.TeamSingerName(Team, 1)]);
+  end;
 begin
   inherited;
 
@@ -374,7 +389,7 @@ begin
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
   if (Length(Party.Teams) >= 1) then
   begin
-    Text[TextNextPlayer1].Text := Party.Teams[0].Players[Party.Teams[0].NextPlayer].Name;
+    Text[TextNextPlayer1].Text := GetRoundSingers(0);
     Text[TextNextPlayer1].Visible := true;
   end
   else
@@ -382,7 +397,7 @@ begin
 
   if (Length(Party.Teams) >= 2) then
   begin
-    Text[TextNextPlayer2].Text := Party.Teams[1].Players[Party.Teams[1].NextPlayer].Name;
+    Text[TextNextPlayer2].Text := GetRoundSingers(1);
     Text[TextNextPlayer2].Visible := true;
   end
   else
@@ -390,7 +405,7 @@ begin
 
   if (Length(Party.Teams) >= 3) then
   begin
-    Text[TextNextPlayer3].Text := Party.Teams[2].Players[Party.Teams[2].NextPlayer].Name;
+    Text[TextNextPlayer3].Text := GetRoundSingers(2);
     Text[TextNextPlayer3].Visible := true;
   end
   else
