@@ -227,6 +227,7 @@ uses
   //------------------------------
   UParty            in 'base\UParty.pas',            // TODO: rewrite Party Manager as Module, reomplent ability to offer party Mody by Plugin
   UPartyOptions     in 'base\UPartyOptions.pas',
+  UPartyLobby       in 'base\UPartyLobby.pas',
   UPartyPhoneIdentity in 'base\UPartyPhoneIdentity.pas',
 
   //------------------------------
