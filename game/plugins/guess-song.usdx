@@ -1,0 +1,42 @@
+local quiz, current
+
+function plugin_init()
+  register("party mode: guess the song", "1.0", "USCE", "")
+  require("Usdx.Party")
+  if type(Party.SupportsPrivateQuiz) ~= "function" or not Party.SupportsPrivateQuiz() then return true end
+  require("math")
+  require("string")
+  require("table")
+  quiz = assert(Usdx.LoadPluginModule("party-guess-song"))
+  Party.Register({
+    Name = "GuessSong", CanParty = true, PrivateQuiz = true,
+    QuizStart = "QuizStart", QuizGuess = "QuizGuess", QuizScores = "QuizScores", QuizPhase = "QuizPhase",
+    Options = {
+      {key = "songs", label = "PARTY_QUIZ_SONGS", values = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, default = 3},
+      {key = "fields", label = "PARTY_QUIZ_GUESS", values = {1, 2, 3}, default = 3,
+       labels = {"PARTY_QUIZ_ARTIST", "PARTY_QUIZ_TITLE", "PARTY_QUIZ_BOTH"}},
+      {key = "audio", label = "PARTY_QUIZ_AUDIO", values = {0, 1}, default = 1,
+       labels = {[0] = "PARTY_QUIZ_TWO_PHASE", [1] = "PARTY_QUIZ_WITH_BACKING"}},
+      {key = "video", label = "PARTY_QUIZ_VIDEO", values = {0, 1, 2, 3}, default = 0,
+       labels = {[0] = "PARTY_QUIZ_REVEAL", "PARTY_QUIZ_ZOOM", "PARTY_QUIZ_FINAL", "OPTION_VALUE_OFF"}},
+    },
+  })
+  return true
+end
+
+function QuizStart(song)
+  current = quiz.new(song, song.fields, song.teamsByPlayerId, song.hasInstrumental)
+  return current ~= nil
+end
+
+function QuizGuess(playerId, fields, elapsedMs)
+  return current and quiz.guess(current, playerId, fields, elapsedMs) or {}
+end
+
+function QuizPhase(elapsedMs)
+  if current then return quiz.phase(elapsedMs, current.instrumental) end
+end
+
+function QuizScores()
+  return current and quiz.scores(current) or {}
+end
