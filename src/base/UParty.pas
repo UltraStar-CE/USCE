@@ -65,6 +65,10 @@ type
     DefaultValue: integer;
   end;
   TPartyModeOptions = array of TPartyModeOption;
+  TPartyLineSinger = record
+    Player, Score: integer;
+  end;
+  TPartyLineSingers = array of TPartyLineSinger;
 
   { record used by TPartyGame to store round specific data }
   TParty_Round = record
@@ -78,6 +82,7 @@ type
   TParty_ModeInfo = record
     Name: String; // name of this mode
     Options: TPartyModeOptions;
+    RawHighscores: boolean;
     Parent: Integer;   // Id of owning plugin
 
     CanNonParty: Boolean; //< is playable when not in party mode
@@ -97,6 +102,7 @@ type
 
       BeforeSing: String;
       OnSing: String;
+      OnLine: String;
       AfterSing: String;
     end;
   end;
@@ -137,6 +143,7 @@ type
     function CallLua(Parent: Integer; Func: String):Boolean;
 
     procedure SetRankingByScore;
+    function ActiveMode: integer;
   public
     bPartyGame: boolean; //< are we playing party or standard mode
 
@@ -190,6 +197,10 @@ type
 
     function StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues = nil): Boolean;
     function CurrentModeOption(Owner: integer; const Key: UTF8String; out Value: integer): boolean;
+    function HasLineCheckpoint: boolean;
+    function RawHighscoresEnabled: boolean;
+    function VoidRound(Owner: integer): boolean;
+    procedure CallOnLine(Track, Line, EndBeat, Maximum: integer; const Singers: TPartyLineSingers);
 
     { sets the winner(s) of current round
       returns true on success }
@@ -229,6 +240,7 @@ type
     function GetTeamRanking: AParty_TeamRanking;
 
     { returns a string like "Team 1 (and Team 2) win" }
+    function GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
     function GetWinnerString(Round: integer): UTF8String;
 
 
@@ -448,6 +460,7 @@ procedure TPartyGame.DefaultModeInfo(var Info: TParty_ModeInfo);
 begin
   Info.Name := 'undefined';
   Info.Options := nil;
+  Info.RawHighscores := false;
   Info.Parent := -1; //< not loaded by plugin (e.g. Duell)
   Info.CanNonParty := false;
   Info.CanParty := false;
@@ -457,6 +470,7 @@ begin
   Info.Functions.AfterSongSelect  := '';
   Info.Functions.BeforeSing       := '';
   Info.Functions.OnSing           := '';
+  Info.Functions.OnLine           := '';
   Info.Functions.AfterSing        := '';
 end;
 
@@ -672,6 +686,81 @@ begin
       Value := Rounds[CurRound].Options[Option];
       Exit(true);
     end;
+end;
+
+function TPartyGame.ActiveMode: integer;
+begin
+  Result := -1;
+  if not bPartyStarted or (CurRound < 0) or (CurRound > High(Rounds)) then Exit;
+  if Rounds[CurRound].AlreadyPlayed then Exit;
+  if (Rounds[CurRound].Mode >= 0) and (Rounds[CurRound].Mode <= High(Modes)) then
+    Result := Rounds[CurRound].Mode;
+end;
+
+function TPartyGame.HasLineCheckpoint: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and (Modes[Mode].Functions.OnLine <> '');
+end;
+
+function TPartyGame.RawHighscoresEnabled: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Ini.PartyHighscores = 2) and (Mode >= 0) and Modes[Mode].RawHighscores;
+end;
+
+function TPartyGame.VoidRound(Owner: integer): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and (Modes[Mode].Parent = Owner);
+  if Result then
+  begin
+    Rounds[CurRound].Ranking := nil;
+    Rounds[CurRound].RankingSet := true;
+  end;
+end;
+
+procedure TPartyGame.CallOnLine(Track, Line, EndBeat, Maximum: integer; const Singers: TPartyLineSingers);
+var
+  Mode, I: integer;
+  Plugin: TLuaPlugin;
+  State: Plua_State;
+
+  procedure IntegerField(const Key: PChar; Value: integer);
+  begin
+    lua_pushinteger(State, Value);
+    lua_setfield(State, -2, Key);
+  end;
+
+begin
+  Mode := ActiveMode;
+  if (Mode < 0) or (Modes[Mode].Functions.OnLine = '') then Exit;
+  Plugin := LuaCore.GetPluginById(Modes[Mode].Parent);
+  if not Assigned(Plugin) then Exit;
+  State := Plugin.LuaState;
+  if (State = nil) or not lua_checkstack(State, 5) then Exit;
+  lua_createtable(State, 0, 5);
+  IntegerField('track', Track);
+  IntegerField('line', Line);
+  IntegerField('endBeat', EndBeat);
+  IntegerField('maximum', Maximum);
+  lua_createtable(State, Length(Singers), 0);
+  for I := 0 to High(Singers) do
+  begin
+    lua_pushinteger(State, I + 1);
+    lua_createtable(State, 0, 2);
+    IntegerField('player', Singers[I].Player);
+    IntegerField('score', Singers[I].Score);
+    lua_settable(State, -3);
+  end;
+  lua_setfield(State, -2, 'singers');
+  Plugin.CallFunctionByName(Modes[Mode].Functions.OnLine, 1, 0);
 end;
 
 { sets the winner(s) of current round
@@ -1075,6 +1164,23 @@ end;
   result is name of winners of specified round.
   if Round is -1 the result is name of winners of
   the whole party game}
+function TPartyGame.GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
+var
+  Entry: TParty_TeamRanking;
+  Winners: integer;
+begin
+  Result := '';
+  Winners := 0;
+  for Entry in Ranking do
+    if Entry.Rank = PR_First then
+      Inc(Winners);
+  if Winners < 2 then
+    Exit;
+  Result := Language.Translate('PARTY_SCORE_TIE');
+  if Result = 'PARTY_SCORE_TIE' then
+    Result := 'Tie!';
+end;
+
 function TPartyGame.GetWinnerString(Round: integer): UTF8String;
 var
   Winners: array of UTF8String;
