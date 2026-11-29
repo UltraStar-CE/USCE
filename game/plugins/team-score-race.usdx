@@ -1,5 +1,4 @@
-local full = 10000
-local step = 1000
+local finishRule, full
 local shorterTargets = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000}
 local percentages = {0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100}
 local lineEffects
@@ -22,6 +21,8 @@ function plugin_init()
   require("math")
   require("string")
   require("table")
+  finishRule = assert(Usdx.LoadPluginModule("party-round-finish"))
+  full = finishRule.full
   lineEffects = assert(Usdx.LoadPluginModule("party-line-effects"))
   handicapRule = assert(Usdx.LoadPluginModule("party-handicap"))
   choirRule = assert(Usdx.LoadPluginModule("party-choir"))
@@ -153,21 +154,6 @@ function StartRace()
   return BeginRace(Party.GetOption("target") or 5000)
 end
 
-local function DrawRandomTarget(minimum, maximum)
-  local first = math.max(step, minimum)
-  local last = math.max(first, maximum)
-  if first == last then return first end
-  local draw = math.random()
-  if last == full then
-    local fullChance = 0.5 + 0.5 * minimum / full
-    if draw < fullChance then return full end
-    draw = (draw - fullChance) / (1 - fullChance)
-    last = full - step
-  end
-  local count = (last - first) / step + 1
-  return first + step * math.min(count - 1, math.floor(draw * count))
-end
-
 local function SetChoirCue(phase)
   local label
   if phase == "ready" then label = Usdx.Translate("PARTY_CHOIR_READY") end
@@ -204,7 +190,7 @@ function PrepareRandomRace()
     return Usdx.Translate("PARTY_TEAM_INPUTS_UNAVAILABLE")
   end
   randomTarget = survivalRule and full or
-    DrawRandomTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
+    finishRule.drawTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
   local names
   challenges, names = lineEffects.choose()
   if #names > 0 or duet or useHandicap or roundCues > 0 or choir or shortSong then
@@ -362,7 +348,7 @@ function CheckRandomLine(event)
   QueueHandicapLine(event)
   if shortSong and not halfReached and event.endSeconds then
     local _, _, _, _, first, last = ScreenSing.GetPerformancePosition()
-    halfReached = first and last and last > first and event.endSeconds >= (first + last) / 2
+    halfReached = finishRule.pastHalfway(event.endSeconds, first, last)
   end
   if survival and survivalRule == survivalRules[2] then
     DrainHandicap()
@@ -399,29 +385,6 @@ local function CheckHoldRating()
   EliminateTeams(failed)
 end
 
-local function ScoreLevel(points)
-  if target == full then return points end
-  return math.min(points, target)
-end
-
--- Teams crossing in the same sample share first, regardless of overshoot.
--- All other teams rank by distinct scores, as in ordinary Party singing.
-local function rank(scores)
-  local levels, levelSeen = {}, {}
-  for _, points in ipairs(scores) do
-    local level = ScoreLevel(points)
-    if not levelSeen[level] then
-      levels[#levels + 1] = level
-      levelSeen[level] = true
-    end
-  end
-  table.sort(levels, function(a, b) return a > b end)
-  local placeByLevel, result = {}, {}
-  for place, level in ipairs(levels) do placeByLevel[level] = place end
-  for i, points in ipairs(scores) do result[i] = placeByLevel[ScoreLevel(points)] end
-  return result
-end
-
 function CheckRandomTarget()
   if challenges and rows and not places then lineEffects.update(challenges) end
   if choir and rows and not places then
@@ -444,7 +407,7 @@ function CheckRandomTarget()
   if halfReached and not places and rows then
     local scores = TeamScores()
     if scores then
-      places = survival and RankSurvivors(scores) or rank(scores)
+      places = survival and RankSurvivors(scores) or finishRule.rank(scores, target)
       ShowRaceScores(scores)
       if not ScreenSing.GetPerformanceComplete() then ScreenSing.Finish() end
     end
@@ -465,18 +428,11 @@ function RankRandomTeams()
 end
 
 local function CheckRaceFinish(scores)
-  if not scores then return false end
-  if target < full then
-    for _, score in ipairs(scores) do
-      if score >= target then
-        places = rank(scores)
-        if not ScreenSing.GetPerformanceComplete() then ScreenSing.Finish() end
-        ShowRaceScores(scores)
-        return true
-      end
-    end
-  end
-  return false
+  if not scores or not finishRule.targetReached(scores, target) then return false end
+  places = finishRule.rank(scores, target)
+  if not ScreenSing.GetPerformanceComplete() then ScreenSing.Finish() end
+  ShowRaceScores(scores)
+  return true
 end
 
 function CheckTarget()
@@ -497,7 +453,7 @@ function RankTeams()
     Party.SetRoundRanking(places)
   elseif ScreenSing.GetPerformanceComplete() and scores and (not survival or survival.evaluated) and
      (not scoreSource.handicap or scoreSource.handicap.evaluated) then
-    Party.SetRoundRanking(survival and RankSurvivors(scores) or rank(scores))
+    Party.SetRoundRanking(survival and RankSurvivors(scores) or finishRule.rank(scores, target))
   else
     Party.VoidRound()
   end
