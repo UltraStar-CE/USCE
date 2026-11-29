@@ -286,6 +286,8 @@ begin
       Info.Functions.BeforeSongSelect := lua_toString(L, -1)
     else if (Key = 'aftersongselect') and lua_isString(L, -1) then
       Info.Functions.AfterSongSelect := lua_toString(L, -1)
+    else if (Key = 'songloaded') and lua_isString(L, -1) then
+      Info.Functions.SongLoaded := lua_toString(L, -1)
     else if (Key = 'prepareround') and lua_isString(L, -1) then
       Info.Functions.PrepareRound := lua_toString(L, -1)
     else if (Key = 'beforesing') and lua_isString(L, -1) then
