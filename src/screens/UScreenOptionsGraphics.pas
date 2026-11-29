@@ -373,14 +373,16 @@ begin
     Values := nil;
     DisplayChoices[I] := nil;
     if (DisplayAssignments[I] = drPlayer1) and
-       (DisplayForRole(DisplayAssignments, drPlayer2) = -1) then
+       (DisplayForRole(DisplayAssignments, drPlayer2) = -1) and
+       (CountDisplayRole(DisplayAssignments, drPlayer1) = 1) then
       AddRole(drPlayer1, Format(Language.Translate('SING_OPTIONS_DISPLAY_PLAYER'), [1]))
     else
     begin
       AddRole(drUnused, Language.Translate('SING_OPTIONS_DISPLAY_UNUSED'));
       LastPlayerRole := NextPlayerRole(DisplayAssignments);
       if (DisplayAssignments[I] in [drPlayer1..drPlayer4]) and
-         (DisplayForRole(DisplayAssignments, LastPlayerRole) < 0) then
+         (DisplayForRole(DisplayAssignments, LastPlayerRole) < 0) and
+         (CountDisplayRole(DisplayAssignments, DisplayAssignments[I]) = 1) then
         LastPlayerRole := Pred(LastPlayerRole);
       for Role := drPlayer1 to LastPlayerRole do
         AddRole(Role, Format(Language.Translate('SING_OPTIONS_DISPLAY_PLAYER'), [Ord(Role)]));

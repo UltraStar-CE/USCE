@@ -1200,12 +1200,12 @@ begin
         if View = 0 then Continue;
         case Event.window.event of
           SDL_WINDOWEVENT_SIZE_CHANGED:
-            if View = 1 then OnWindowResized;
+            if Event.window.windowID = SDL_GetWindowID(Screen) then OnWindowResized;
           SDL_WINDOWEVENT_LEAVE:
             Display.MouseLeftWindow(View);
           SDL_WINDOWEVENT_CLOSE:
-            if View = 1 then DoQuit
-            else CloseDisplayWindow(TDisplayRole(View));
+            if Event.window.windowID = SDL_GetWindowID(Screen) then DoQuit
+            else CloseDisplayWindow(Event.window.windowID);
         end;
       end;
       SDL_KEYDOWN, SDL_TEXTINPUT:

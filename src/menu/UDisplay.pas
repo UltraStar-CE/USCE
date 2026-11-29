@@ -346,7 +346,7 @@ begin
       if not BlackScreen and Assigned(ScreenSing) and Assigned(CurrentScreen) and
          (CurrentScreen^ = ScreenSing) and ScreenSing.ShowFinish then
         ScreenSing.DrawDisplayRole(Role);
-      Renderer.SwapBuffers;
+      PresentDisplayView;
     end;
 end;
 
@@ -592,7 +592,7 @@ begin
         if View = 1 then DrawScreenshotNotice;
         DrawCursor;
       end;
-      Renderer.SwapBuffers;
+      PresentDisplayView;
     end;
 
     if BlackScreen and (Progress >= 1) then

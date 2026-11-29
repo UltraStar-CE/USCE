@@ -17,9 +17,11 @@ const
   MaxPlayerDisplays = Ord(drPlayer4);
 
 function DisplayForRole(const Roles: TDisplayRoles; Role: TDisplayRole): integer;
+procedure NormalizeRoles(var Roles: TDisplayRoles);
 function ReadDisplayRoles(const Setting: string; Count: integer): TDisplayRoles;
 function WriteDisplayRoles(const Roles: TDisplayRoles): string;
 function NextPlayerRole(const Roles: TDisplayRoles): TDisplayRole;
+function CountDisplayRole(const Roles: TDisplayRoles; Role: TDisplayRole): integer;
 procedure AssignDisplayRole(var Roles: TDisplayRoles; DisplayIndex: integer; Role: TDisplayRole);
 
 implementation
@@ -33,28 +35,29 @@ begin
   Result := -1;
 end;
 
+function CountDisplayRole(const Roles: TDisplayRoles; Role: TDisplayRole): integer;
+var
+  AssignedRole: TDisplayRole;
+begin
+  Result := 0;
+  for AssignedRole in Roles do
+    if AssignedRole = Role then Inc(Result);
+end;
+
 procedure NormalizeRoles(var Roles: TDisplayRoles);
 var
-  Role: TDisplayRole;
-  I, Found, Next: integer;
+  Role, Next: TDisplayRole;
+  I: integer;
 begin
-  for Role := drPlayer1 to drVideo do
-  begin
-    Found := DisplayForRole(Roles, Role);
-    if Found >= 0 then
-      for I := Found + 1 to High(Roles) do
-        if Roles[I] = Role then Roles[I] := drUnused;
-  end;
-
-  Next := Ord(drPlayer1);
+  Next := drPlayer1;
   for Role := drPlayer1 to drPlayer4 do
   begin
-    Found := DisplayForRole(Roles, Role);
-    if Found < 0 then Continue;
-    Roles[Found] := TDisplayRole(Next);
-    Inc(Next);
+    if DisplayForRole(Roles, Role) < 0 then Continue;
+    for I := 0 to High(Roles) do
+      if Roles[I] = Role then Roles[I] := Next;
+    Next := Succ(Next);
   end;
-  if (Next = Ord(drPlayer1)) and (Length(Roles) > 0) then Roles[0] := drPlayer1;
+  if (Next = drPlayer1) and (Length(Roles) > 0) then Roles[0] := drPlayer1;
 end;
 
 function ReadDisplayRoles(const Setting: string; Count: integer): TDisplayRoles;
@@ -90,18 +93,10 @@ begin
 end;
 
 procedure AssignDisplayRole(var Roles: TDisplayRoles; DisplayIndex: integer; Role: TDisplayRole);
-var
-  Other: integer;
 begin
   if (DisplayIndex < 0) or (DisplayIndex > High(Roles)) then Exit;
-  if Roles[DisplayIndex] = Role then Exit;
   if (Roles[DisplayIndex] = drPlayer1) and (Role in [drUnused, drLyrics, drVideo]) and
-     (DisplayForRole(Roles, drPlayer2) < 0) then Exit;
-  if Role <> drUnused then
-  begin
-    Other := DisplayForRole(Roles, Role);
-    if Other >= 0 then Roles[Other] := Roles[DisplayIndex];
-  end;
+     (DisplayForRole(Roles, drPlayer2) < 0) and (CountDisplayRole(Roles, drPlayer1) = 1) then Exit;
   Roles[DisplayIndex] := Role;
   NormalizeRoles(Roles);
 end;
