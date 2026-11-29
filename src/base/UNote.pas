@@ -175,6 +175,7 @@ const
   MAX_SONG_SCORE = 10000;     // max. achievable points per song
   MAX_SONG_LINE_BONUS = 1000; // max. achievable line bonus per song
   REMOTE_INPUT_LATE_BEAT_WINDOW = 8;
+  RelativeMidiPitchOffset = 60;
 
 procedure Sing(Screen: TScreenSingController);
 procedure NewSentence(CP: integer; Screen: TScreenSingController);
@@ -189,6 +190,8 @@ function  GetMidBeat(Time: real): real;
 function  GetTimeFromBeat(Beat: integer; SelfSong: TSong = nil): real;
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
 function ConfiguredPlayerDelayMs(PlayerIndex: integer): integer;
+function ChartMidiPitchOffset(MinTone, MaxTone: integer): integer;
+function ChartMidiPitch(Tone, Offset: integer): byte;
 function  ScoringBeatAtOrAfter(Position: real): integer;
 function  GetPlayerSentenceScore(PlayerIndex, Track, SentenceIndex: integer; out Points: real): boolean;
 function  CalculateLinePerfection(LineScore, MaxLineScore: real): real;
@@ -549,6 +552,22 @@ begin
     Result := 0;
 end;
 
+function ChartMidiPitchOffset(MinTone, MaxTone: integer): integer;
+begin
+  // Some charts already use absolute MIDI pitches in the vocal range.
+  if (MinTone <= MaxTone) and (MinTone >= 0) and (MaxTone <= 127) and
+     ((MaxTone > 127 - RelativeMidiPitchOffset) or
+      ((MinTone >= 36) and (MaxTone <= 96) and (MaxTone > 96 - RelativeMidiPitchOffset))) then
+    Result := 0
+  else
+    Result := RelativeMidiPitchOffset;
+end;
+
+function ChartMidiPitch(Tone, Offset: integer): byte;
+begin
+  Result := EnsureRange(Int64(Tone) + Offset, 0, 127);
+end;
+
 function ScoringBeatAtOrAfter(Position: real): integer;
 begin
   Result := Ceil(GetMidBeat(Position - CurrentSong.GAP / 1000) - 0.000001);
@@ -656,11 +675,7 @@ begin
         MinTone := Min(MinTone, Tone);
         MaxTone := Max(MaxTone, Tone);
       end;
-  // Match the editor's relative-tone and already-absolute-MIDI handling.
-  PitchOffset := 60;
-  if (MinTone >= 0) and (MaxTone <= 127) and
-     ((MaxTone + 60 > 127) or ((MinTone >= 36) and (MaxTone <= 96) and
-      (MaxTone + 60 > 96))) then PitchOffset := 0;
+  PitchOffset := ChartMidiPitchOffset(MinTone, MaxTone);
   for LineIndex := 0 to CurrentSong.Tracks[Track].High do
     for NoteIndex := 0 to CurrentSong.Tracks[Track].Lines[LineIndex].HighNote do
       with CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
@@ -670,9 +685,9 @@ begin
         if (Ini.ClickAssist in [2, 3]) and (NoteEnd > Origin) and
            (ClickTime < EndTime) and (NoteType in [ntNormal, ntGolden]) then
         begin
-          BeatClickOutput.QueueNoteOn(EnsureRange(Tone + PitchOffset, 0, 127),
+          BeatClickOutput.QueueNoteOn(ChartMidiPitch(Tone, PitchOffset),
             127, Max(0, ClickTime - Origin));
-          BeatClickOutput.QueueNoteOff(EnsureRange(Tone + PitchOffset, 0, 127),
+          BeatClickOutput.QueueNoteOff(ChartMidiPitch(Tone, PitchOffset),
             NoteEnd - Origin);
         end;
       end;
