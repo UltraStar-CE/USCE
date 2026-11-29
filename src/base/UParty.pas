@@ -1370,6 +1370,7 @@ begin
     for Occupant in Room do
       if Occupant.PlayerId = Enrolled[Slot].PlayerId then Enrolled[Slot] := Occupant;
   CountPartyPhysicalChannels(LocalCounts);
+  RemoteBridgeIPC.PublishPartyMicInputs(SingerCount, LocalCounts, Desired);
   for Slot := Low(Reserved) to High(Reserved) do
     Reserved[Slot] := (Slot <= SingerCount) or (LocalCounts[Slot - 1] <> 0);
   if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments) then Exit;
