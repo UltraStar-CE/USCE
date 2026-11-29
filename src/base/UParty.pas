@@ -55,10 +55,21 @@ type
     Name: UTF8String;
   end;
   AParty_ModeList = array of TParty_RoundList;
+  TPartyOptionValues = array of integer;
+  TPartyRoundOptionValues = array of TPartyOptionValues;
+
+  TPartyModeOption = record
+    Key: UTF8String;
+    LabelText: UTF8String;
+    Values: TPartyOptionValues;
+    DefaultValue: integer;
+  end;
+  TPartyModeOptions = array of TPartyModeOption;
 
   { record used by TPartyGame to store round specific data }
   TParty_Round = record
     Mode:   Integer;
+    Options: TPartyOptionValues;
     AlreadyPlayed: Boolean; //< true if round was already played
     Ranking: AParty_TeamRanking;
     RankingSet: Boolean; //< true if Self.Ranking is already set
@@ -66,6 +77,7 @@ type
 
   TParty_ModeInfo = record
     Name: String; // name of this mode
+    Options: TPartyModeOptions;
     Parent: Integer;   // Id of owning plugin
 
     CanNonParty: Boolean; //< is playable when not in party mode
@@ -177,7 +189,8 @@ type
       before a call of this function teams and players
       has to be added by AddTeam and AddPlayer }
 
-    function StartGame(Rounds: ARounds): Boolean;
+    function StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues = nil): Boolean;
+    function CurrentModeOption(Owner: integer; const Key: UTF8String; out Value: integer): boolean;
 
     { sets the winner(s) of current round
       returns true on success }
@@ -442,6 +455,7 @@ end;
 procedure TPartyGame.DefaultModeInfo(var Info: TParty_ModeInfo);
 begin
   Info.Name := 'undefined';
+  Info.Options := nil;
   Info.Parent := -1; //< not loaded by plugin (e.g. Duell)
   Info.CanNonParty := false;
   Info.CanParty := false;
@@ -593,13 +607,14 @@ end;
 { starts a new PartyGame, returns true on success
   before a call of this function teams and players
   has to be added by AddTeam and AddPlayer }
-function TPartyGame.StartGame(Rounds: ARounds): Boolean;
+function TPartyGame.StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues): Boolean;
   var
-    I: integer;
+    I, J, Choice, Mode: integer;
 begin
   Result := false;
 
-  if (not bPartyStarted) and (Length(Rounds) > 0) and (Length(Teams) >= Party_Teams_Min) then
+  if (not bPartyStarted) and (Length(Rounds) > 0) and (Length(Modes) > 0) and
+     (Length(Teams) >= Party_Teams_Min) then
   begin
     // check teams for minimal player count
     for I := 0 to High(Teams) do
@@ -617,6 +632,21 @@ begin
       else
         Self.Rounds[I].Mode := GetRandomMode;
 
+      Mode := Self.Rounds[I].Mode;
+      SetLength(Self.Rounds[I].Options, Length(Modes[Mode].Options));
+      for J := 0 to High(Modes[Mode].Options) do
+        with Modes[Mode].Options[J] do
+        begin
+          Self.Rounds[I].Options[J] := DefaultValue;
+          if (Mode <> Rounds[I]) or (I >= Length(Options)) or (J >= Length(Options[I])) then Continue;
+          for Choice in Values do
+            if Choice = Options[I][J] then
+            begin
+              Self.Rounds[I].Options[J] := Choice;
+              Break;
+            end;
+        end;
+
       Self.Rounds[I].AlreadyPlayed := false;
       Self.Rounds[I].RankingSet := false;
 
@@ -633,6 +663,23 @@ begin
 
     Result := True;
   end;
+end;
+
+function TPartyGame.CurrentModeOption(Owner: integer; const Key: UTF8String; out Value: integer): boolean;
+var
+  Mode, Option: integer;
+begin
+  Result := false;
+  Value := 0;
+  if not bPartyStarted or (CurRound < 0) or (CurRound > High(Rounds)) then Exit;
+  Mode := Rounds[CurRound].Mode;
+  if (Mode < 0) or (Mode > High(Modes)) or (Modes[Mode].Parent <> Owner) then Exit;
+  for Option := 0 to High(Modes[Mode].Options) do
+    if Modes[Mode].Options[Option].Key = Key then
+    begin
+      Value := Rounds[CurRound].Options[Option];
+      Exit(true);
+    end;
 end;
 
 { sets the winner(s) of current round

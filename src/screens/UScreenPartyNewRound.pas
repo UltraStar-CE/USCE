@@ -262,6 +262,10 @@ begin
 end;
 
 procedure TScreenPartyNewRound.OnShow;
+var
+  Mode: TParty_ModeInfo;
+  Option: integer;
+
   function GetTeamPlayers(const Num: integer): UTF8String;
   var
     Players: array of UTF8String;
@@ -358,8 +362,12 @@ begin
     Statics[StaticNextPlayer3].Visible := false;
   end;
 
-  //nextRound Texts
-  Text[TextNextRound].Text := Language.Translate('MODE_' + uppercase(Party.Modes[Party.Rounds[Party.CurrentRound].Mode].Name) + '_DESC');
+  Mode := Party.Modes[Party.Rounds[Party.CurrentRound].Mode];
+  Text[TextNextRound].Text := Language.Translate('MODE_' + UpperCase(Mode.Name) + '_DESC');
+  for Option := 0 to High(Mode.Options) do
+    Text[TextNextRound].Text := StringReplace(Text[TextNextRound].Text,
+      '{' + Mode.Options[Option].Key + '}',
+      IntToStr(Party.Rounds[Party.CurrentRound].Options[Option]), [rfReplaceAll]);
 
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
   if (Length(Party.Teams) >= 1) then

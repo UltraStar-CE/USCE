@@ -76,18 +76,106 @@ function ULuaParty_GetTeams(L: Plua_State): Integer; cdecl;
 { Party.SetTeams - changes all fields from TPartyGame.Teams that have been
   set in the table given as first argument}
 function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
+function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..4] of lual_reg = (
+  ULuaParty_Lib_f: array [0..5] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
     (name:'GetTeams'; func:ULuaParty_GetTeams),
-    (name:'SetTeams'; func:ULuaParty_SetTeams)
+    (name:'SetTeams'; func:ULuaParty_SetTeams),
+    (name:'GetOption'; func:ULuaParty_GetOption)
   );
 
 implementation
 uses ULuaCore, ULuaUtils, UParty, SysUtils;
+
+function ReadModeOptions(L: Plua_State; out Options: TPartyModeOptions): boolean;
+var
+  I, J, Count, ValueCount, K: integer;
+  Index: integer;
+  FoundDefault: boolean;
+
+  function ReadInteger(out Value: integer): boolean;
+  var
+    Number: lua_Number;
+  begin
+    Result := false;
+    if lua_type(L, -1) <> LUA_TNUMBER then Exit;
+    Number := lua_tonumber(L, -1);
+    if (Number < Low(integer)) or (Number > High(integer)) or not (Number = Number) then Exit;
+    if Number <> Trunc(Number) then Exit;
+    Value := Trunc(Number);
+    Result := true;
+  end;
+
+begin
+  Result := false;
+  if not lua_istable(L, -1) or (lua_objlen(L, -1) > High(integer)) then Exit;
+  Count := lua_objlen(L, -1);
+  Index := lua_gettop(L);
+  SetLength(Options, Count);
+  for I := 0 to Count - 1 do
+  begin
+    lua_rawgeti(L, Index, I + 1);
+    if not lua_istable(L, -1) then Exit;
+    with Options[I] do
+    begin
+      lua_getfield(L, -1, 'key');
+      if lua_type(L, -1) <> LUA_TSTRING then Exit;
+      Key := lua_tostring(L, -1);
+      lua_pop(L, 1);
+      if Key = '' then Exit;
+      for K := 0 to I - 1 do
+        if Options[K].Key = Key then Exit;
+
+      lua_getfield(L, -1, 'label');
+      if lua_type(L, -1) <> LUA_TSTRING then Exit;
+      LabelText := lua_tostring(L, -1);
+      lua_pop(L, 1);
+      if LabelText = '' then Exit;
+
+      lua_getfield(L, -1, 'default');
+      if not ReadInteger(DefaultValue) then Exit;
+      lua_pop(L, 1);
+
+      lua_getfield(L, -1, 'values');
+      if not lua_istable(L, -1) or (lua_objlen(L, -1) > High(integer)) then Exit;
+      ValueCount := lua_objlen(L, -1);
+      SetLength(Values, ValueCount);
+      FoundDefault := false;
+      for J := 0 to ValueCount - 1 do
+      begin
+        lua_rawgeti(L, -1, J + 1);
+        if not ReadInteger(Values[J]) then Exit;
+        lua_pop(L, 1);
+        for K := 0 to J - 1 do
+          if Values[K] = Values[J] then Exit;
+        FoundDefault := FoundDefault or (Values[J] = DefaultValue);
+      end;
+      if not FoundDefault then Exit;
+      lua_pop(L, 1);
+    end;
+    lua_pop(L, 1);
+  end;
+  Result := true;
+end;
+
+function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Key: UTF8String;
+  Value: integer;
+begin
+  Owner := Lua_GetOwner(L);
+  Key := luaL_checkstring(L, 1);
+  if Assigned(Owner) and Party.CurrentModeOption(Owner.Id, Key, Value) then
+    lua_pushinteger(L, Value)
+  else
+    lua_pushnil(L);
+  Result := 1;
+end;
 
 
 { Party.Register - register party mode at party manager
@@ -142,6 +230,11 @@ begin
       Info.PlayerCount := lua_toBinInt(L, -1)
     else if (Key = 'teamcount') and lua_isTable(L, -1) then
       Info.TeamCount := lua_toBinInt(L, -1)
+    else if Key = 'options' then
+    begin
+      if not ReadModeOptions(L, Info.Options) then
+        Exit(luaL_error(L, 'Invalid party mode options'));
+    end
     else if (Key = 'beforesongselect') and lua_isString(L, -1) then
       Info.Functions.BeforeSongSelect := lua_toString(L, -1)
     else if (Key = 'aftersongselect') and lua_isString(L, -1) then
