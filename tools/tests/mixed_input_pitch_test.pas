@@ -148,7 +148,7 @@ begin
         Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] := 1;
         Check(not Party.TeamInputsReady, 'Duplicate physical channels for one singer must fail preflight');
         Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] := 2;
-        Check(Party.RoundBlockReason = '', 'A bound phone and one USB singer should pass preflight');
+        Check(Party.TeamInputsReady, 'A bound phone and one USB singer should pass preflight');
         Capture.CaptureStart(2);
       end;
       for I := 0 to High(Samples) div 2 do
@@ -211,7 +211,7 @@ begin
         PhoneAudio.Signal('{"type":"remote.players.snapshot","players":[{"playerId":"phone","slot":2}]}');
         for I := 1 to 12 do SendPhone(2, I, 'phone', 523.2511306);
         Phone.AnalyzeBuffer;
-        Check((Party.RoundBlockReason = '') and Phone.ToneValid and (Phone.ToneAbs mod 12 = PhonePitch),
+        Check(Party.TeamInputsReady and Phone.ToneValid and (Phone.ToneAbs mod 12 = PhonePitch),
           'The same phone ID can reconnect and resume its original scoring slot');
         WriteLn('PASS: roster-bound timestamped capture, replacement rejection, and same-ID reconnect.');
       end;
