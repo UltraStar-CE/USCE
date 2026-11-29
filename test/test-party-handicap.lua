@@ -5,6 +5,7 @@ local function SetRows(value)
 end
 function register() end
 function require() end
+Usdx = {LoadPluginModule = function(name) return assert(loadfile("game/plugins/" .. name .. ".lua"))() end}
 Party = {
   Register = function(definition) if definition.Name == "TeamHandicap" then mode = definition end end,
   GetTeams = function() return {{Name = "Blue"}, {Name = "Gold"}} end,
