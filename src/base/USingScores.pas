@@ -155,11 +155,23 @@ type
     Next:       PScorePopUp; // next item in list
   end;
 
+  TPartyScoreMembers = set of 0..MaxPlayers - 1;
+  TPartyScoreRow = record
+    Members: TPartyScoreMembers;
+    Caption: UTF8String;
+    Value, Maximum: integer;
+    Color: cardinal;
+    HasColor: boolean;
+  end;
+  TPartyScoreRows = array of TPartyScoreRow;
+
   //-----------
   // TSingScores - class containing scores positions and drawing scores, rating bar + popups
   //-----------
   TSingScores = class
     private
+      PartyRows: TPartyScoreRows;
+      PartyBackgrounds: array of TTexture;
       aPositions: aScorePosition;
       aPlayers:  aScorePlayer;
       oPositionCount: byte;
@@ -181,11 +193,14 @@ type
       procedure DoRaiseScore(const Index: integer);
 
       // draws a score by playerindex
-      procedure DrawScore(const Index: integer);
+      procedure DrawScore(const Index: integer; PartyRow: integer = -1);
+      procedure DrawPartyRows;
 
       // draws rating/remaining bars by player index
       procedure DrawInfoBars(const Index: integer);
       procedure DrawBarSegment(const Index: integer; const Rect: TBarRect; const Segment: TSingBarSegment);
+      procedure DrawBarTextures(const Rect: TBarRect; const R, G, B, FillWidth,
+        BackgroundWidth: real; ShowPotential: boolean);
       function TryGetBarRect(const Index: integer; out Rect: TBarRect): boolean;
       procedure UpdateBarProgress(var CurrentPos: real; const TargetPos: real);
       procedure EnsureHighscoreStats(const Index: integer);
@@ -224,6 +239,8 @@ type
 
       // constructor just sets some standard settings
       constructor Create;
+      destructor Destroy; override;
+      procedure SetPartyRows(const Rows: TPartyScoreRows);
 
       // adds a position to array and increases position count
       procedure AddPosition(const pPosition: PScorePosition);
@@ -271,6 +288,7 @@ uses
   ULog,
   UNote,
   UGraphic,
+  USkins,
   UScale,
   UDataBase;
 
@@ -461,6 +479,7 @@ end;
  *}
 procedure TSingScores.ClearPlayers;
 begin
+  SetPartyRows(nil);
   KillAllPopUps;
   oPlayerCount := 0;
   TimePassed := 0;
@@ -471,10 +490,14 @@ end;
  *}
 procedure TSingScores.Clear;
 begin
-  KillAllPopUps;
-  oPlayerCount    := 0;
-  oPositionCount  := 0;
-  TimePassed := 0;
+  ClearPlayers;
+  oPositionCount := 0;
+end;
+
+destructor TSingScores.Destroy;
+begin
+  Clear;
+  inherited;
 end;
 
 {**
@@ -708,7 +731,12 @@ begin
     end;
 
 
-    if (RBVisible) then
+    if Length(PartyRows) > 0 then
+    begin
+      for I := 0 to PlayerCount - 1 do DoRaiseScore(I);
+      if RenderScores then DrawPartyRows;
+    end
+    else if (RBVisible) then
       // draw players w/ rating bar
       for I := 0 to PlayerCount-1 do
       begin
@@ -932,18 +960,69 @@ begin
     Log.LogError('TSingScores: Try to draw a non-existing popup');
 end;
 
-{**
- * draws a score by playerindex
- *}
-procedure TSingScores.DrawScore(const Index: integer);
+procedure TSingScores.SetPartyRows(const Rows: TPartyScoreRows);
+var
+  I: integer;
+begin
+  for I := Length(Rows) to High(PartyBackgrounds) do
+    PartyBackgrounds[I].Free;
+  SetLength(PartyBackgrounds, Length(Rows));
+  for I := 0 to High(Rows) do
+  begin
+    if not Rows[I].HasColor or not Theme.Sing.ScorePlayerColor then
+    begin
+      FreeAndNil(PartyBackgrounds[I]);
+      Continue;
+    end;
+    if (I <= High(PartyRows)) and (Rows[I].Color <> PartyRows[I].Color) then
+      FreeAndNil(PartyBackgrounds[I]);
+    if PartyBackgrounds[I] = nil then
+      PartyBackgrounds[I] := Renderer.LoadTexture(Skin.GetTextureFileName('ScoreBG'),
+        TEXTURE_TYPE_COLORIZED, Rows[I].Color);
+  end;
+  PartyRows := Copy(Rows);
+end;
+
+procedure TSingScores.DrawPartyRows;
+var
+  Row, Singer: integer;
+  Rect: TBarRect;
+  BarColor: TRGB;
+begin
+  for Row := 0 to High(PartyRows) do
+    for Singer := 0 to PlayerCount - 1 do
+      if (Singer in PartyRows[Row].Members) and Players[Singer].Visible and
+         IsPlayerVisibleOnScreen(Players[Singer].Position, ScreenAct) then
+      begin
+        DrawScore(Singer, Row);
+        if RBVisible and (InfoBarMode <> sibOff) and TryGetBarRect(Singer, Rect) and (Rect.H > 0) then
+          with PartyRows[Row] do
+          begin
+            if HasColor then
+            begin
+              BarColor.R := ((Color shr 16) and $FF) / 255;
+              BarColor.G := ((Color shr 8) and $FF) / 255;
+              BarColor.B := (Color and $FF) / 255;
+            end
+            else
+              BarColor := GetPlayerColor(Ini.SingColor[Singer]);
+            DrawBarTextures(Rect, BarColor.R, BarColor.G, BarColor.B,
+              Rect.W * EnsureRange(Value / Maximum, 0, 1), Rect.W, false);
+          end;
+        Break;
+      end;
+end;
+
+procedure TSingScores.DrawScore(const Index: integer; PartyRow: integer);
 var
   Position: TScorePosition;
-  ScoreStr: String;
+  Background: TTexture;
+  ScoreStr: UTF8String;
   Drawing: boolean;
   TextW: real;
   TextX: real;
   TextSize: integer;
-  MaxTextW: real;
+  MaxTextW, LeftEdge, RightEdge: real;
   Scale: real;
 begin
   Drawing := false;
@@ -959,8 +1038,10 @@ begin
 
   if (Drawing) then
   begin
-    // draw scorebg
-    with Players[Index].ScoreBG do
+    Background := Players[Index].ScoreBG;
+    if (PartyRow >= 0) and Theme.Sing.ScorePlayerColor and (PartyBackgrounds[PartyRow] <> nil) then
+      Background := PartyBackgrounds[PartyRow];
+    with Background do
     begin
       X := Position.BGX;
       Y := Position.BGY;
@@ -969,12 +1050,16 @@ begin
       ScaleMode := Theme.Sing.PlayerTemplate.ScoreBackground.ScaleMode;
       Alpha := Theme.Sing.ScoreAlpha;
     end;
-    Renderer.DrawTexture(Players[Index].ScoreBG);
+    Renderer.DrawTexture(Background);
 
-    // draw score text
-    ScoreStr := IntToStr(Max(0, Players[Index].ScoreDisplayed));
+    if PartyRow >= 0 then
+      ScoreStr := IntToStr(PartyRows[PartyRow].Value)
+    else
+      ScoreStr := IntToStr(Max(0, Players[Index].ScoreDisplayed));
     while (Length(ScoreStr) < Theme.Sing.ScoreDigits) do
       ScoreStr := '0' + ScoreStr;
+    if PartyRow >= 0 then
+      ScoreStr := PartyRows[PartyRow].Caption + '  ' + ScoreStr;
 
     if Theme.Sing.ScoreThemedText then
       SetFontFamily(ResolveThemeFont(Theme.Sing.PlayerTemplate.Score.FontFile, Position.TextFont))
@@ -989,10 +1074,33 @@ begin
     TextW := TextWidth(ScoreStr);
 
     MaxTextW := Max(0, Position.BGW - 8);
+    if PartyRow >= 0 then
+    begin
+      ResolveLayoutRect(Position.BGX, Position.BGY, Position.BGW, Position.BGH,
+        Theme.Sing.PlayerTemplate.ScoreBackground.ScaleMode);
+      LeftEdge := Position.BGX + 3;
+      RightEdge := Position.BGX + Position.BGW - 3;
+      if Theme.Sing.ScoreThemedText then
+      begin
+        if Theme.Sing.ScoreAlpha = 0 then
+          RightEdge := Max(RightEdge, Position.RBX - 3);
+        case Theme.Sing.PlayerTemplate.Score.Align of
+          1: MaxTextW := 2 * Min(Position.TextX - LeftEdge, RightEdge - Position.TextX);
+          2: MaxTextW := Position.TextX - LeftEdge;
+          else MaxTextW := RightEdge - Position.TextX;
+        end;
+      end
+      else
+        MaxTextW := RightEdge - LeftEdge;
+      MaxTextW := Max(1, MaxTextW);
+    end;
     if (TextW > 0) and (TextW > MaxTextW) then
     begin
       Scale := MaxTextW / TextW;
-      TextSize := Max(1, Round(TextSize * Scale));
+      if PartyRow >= 0 then
+        TextSize := Max(1, Floor(TextSize * Scale))
+      else
+        TextSize := Max(1, Round(TextSize * Scale));
       SetFontSize(TextSize);
       TextW := TextWidth(ScoreStr);
     end;
@@ -1118,7 +1226,6 @@ var
   ScoreValue: real;
   R, G, B: real;
   FillEnd: real;
-  StartX: real;
   BackgroundEnd: real;
   PotentialPoints: real;
   BackgroundRatio: real;
@@ -1138,7 +1245,6 @@ begin
     TargetPosPtr := @aPlayers[Index].RemainingTarget;
   end;
 
-  StartX := Rect.X;
   BackgroundRatio := 1.0;
   ScoreRatio := 0;
   BackgroundEnd := Rect.X + Rect.W; // default for rating segment
@@ -1233,6 +1339,13 @@ begin
     end;
   end;
 
+  DrawBarTextures(Rect, R, G, B, FillEnd - Rect.X, BackgroundEnd - Rect.X,
+    Segment = sbsRemaining);
+end;
+
+procedure TSingScores.DrawBarTextures(const Rect: TBarRect; const R, G, B, FillWidth,
+  BackgroundWidth: real; ShowPotential: boolean);
+begin
   if Settings.RatingBar_BG_Tex <> nil then
   begin
     with Settings.RatingBar_BG_Tex do
@@ -1246,13 +1359,13 @@ begin
       ColB := 1;
       Alpha := 0.8;
     end;
-    if Segment = sbsRemaining then
+    if ShowPotential then
     begin
       Settings.RatingBar_BG_Tex.Alpha := 0.25;
       Renderer.DrawTexture(Settings.RatingBar_BG_Tex);
       Settings.RatingBar_BG_Tex.Alpha := 0.8;
     end;
-    Settings.RatingBar_BG_Tex.W := BackgroundEnd - Rect.X;
+    Settings.RatingBar_BG_Tex.W := BackgroundWidth;
     Renderer.DrawTexture(Settings.RatingBar_BG_Tex);
   end;
 
@@ -1260,9 +1373,9 @@ begin
   begin
     with Settings.RatingBar_Bar_Tex do
     begin
-      X := StartX;
+      X := Rect.X;
       Y := Rect.Y;
-      W := FillEnd - StartX;
+      W := FillWidth;
       H := Rect.H;
       ColR := R;
       ColG := G;

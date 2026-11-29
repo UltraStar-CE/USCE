@@ -97,10 +97,13 @@ function ULuaScreenSing_SetSettings(L: Plua_State): Integer; cdecl;
       | NoteType: integer - 0 for freestyle, 1 for normal, 2 for golden
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
+function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..11] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..13] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
+    (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
     (name:'GetBPM';func:ULuaScreenSing_GetBPM),
     (name:'BeatsToSeconds';func:ULuaScreenSing_BeatsToSeconds),
@@ -111,7 +114,8 @@ const
     (name:'Finish';func:ULuaScreenSing_Finish),
     (name:'GetSettings';func:ULuaScreenSing_GetSettings),
     (name:'SetSettings';func:ULuaScreenSing_SetSettings),
-    (name:'GetSongLines';func:ULuaScreenSing_GetSongLines)
+    (name:'GetSongLines';func:ULuaScreenSing_GetSongLines),
+    (name:'GetPerformanceComplete';func:ULuaScreenSing_GetPerformanceComplete)
   );
 
 implementation
@@ -124,7 +128,95 @@ uses
   UGraphic,
   UMusic,
   ULuaUtils,
+  USingScores,
   SysUtils;
+
+{ SetScoreRows(nil) restores individual live scores. Rows use one-based singer slots. }
+function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
+const
+  MaxCaptionBytes = 1024;
+var
+  Rows: TPartyScoreRows;
+  UsedSingers: TPartyScoreMembers;
+  Count, MemberCount, I, J, Singer, Color, CaptionLength, ActiveSingers: integer;
+
+  function ReadInteger(Minimum, Maximum: integer; out Value: integer): boolean;
+  var
+    Number: lua_Number;
+  begin
+    Result := false;
+    if lua_type(L, -1) <> LUA_TNUMBER then Exit;
+    Number := lua_tonumber(L, -1);
+    if not ((Number >= Minimum) and (Number <= Maximum)) then Exit;
+    if Number <> Trunc(Number) then Exit;
+    Value := Trunc(Number);
+    Result := true;
+  end;
+
+  function ReadField(const Name: PChar; Minimum, Maximum: integer; out Value: integer): boolean;
+  begin
+    lua_getfield(L, -1, Name);
+    Result := ReadInteger(Minimum, Maximum, Value);
+    lua_pop(L, 1);
+  end;
+
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(ScreenSing.Scores) then Exit;
+  if lua_isnil(L, 1) then
+  begin
+    ScreenSing.Scores.SetPartyRows(nil);
+    Exit;
+  end;
+  ActiveSingers := Min(PlayersPlay, ScreenSing.Scores.PlayerCount);
+  if not lua_istable(L, 1) or (lua_objlen(L, 1) > ActiveSingers) then Exit;
+  Count := lua_objlen(L, 1);
+  SetLength(Rows, Count);
+  UsedSingers := [];
+  for I := 0 to Count - 1 do
+  begin
+    lua_rawgeti(L, 1, I + 1);
+    if not lua_istable(L, -1) then Exit;
+    if not ReadField('maximum', 1, High(integer), Rows[I].Maximum) or
+       not ReadField('value', 0, Rows[I].Maximum, Rows[I].Value) then Exit;
+    lua_getfield(L, -1, 'color');
+    Rows[I].HasColor := not lua_isnil(L, -1);
+    if Rows[I].HasColor then
+    begin
+      if not ReadInteger(0, $FFFFFF, Color) then Exit;
+      Rows[I].Color := Color;
+    end;
+    lua_pop(L, 1);
+    lua_getfield(L, -1, 'label');
+    if (lua_type(L, -1) <> LUA_TSTRING) or (lua_objlen(L, -1) > MaxCaptionBytes) then Exit;
+    CaptionLength := lua_objlen(L, -1);
+    SetString(Rows[I].Caption, lua_tostring(L, -1), CaptionLength);
+    if (CaptionLength = 0) or (Pos(#0, Rows[I].Caption) > 0) then Exit;
+    lua_pop(L, 1);
+    lua_getfield(L, -1, 'members');
+    if not lua_istable(L, -1) or (lua_objlen(L, -1) > ActiveSingers) then Exit;
+    MemberCount := lua_objlen(L, -1);
+    if MemberCount = 0 then Exit;
+    for J := 1 to MemberCount do
+    begin
+      lua_rawgeti(L, -1, J);
+      if not ReadInteger(1, ActiveSingers, Singer) then Exit;
+      Dec(Singer);
+      if Singer in UsedSingers then Exit;
+      Include(UsedSingers, Singer);
+      Include(Rows[I].Members, Singer);
+      lua_pop(L, 1);
+    end;
+    lua_pop(L, 2);
+  end;
+  ScreenSing.Scores.SetPartyRows(Rows);
+end;
+
+function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
+begin
+  lua_pushboolean(L, Assigned(ScreenSing) and ScreenSing.PerformanceComplete);
+  Result := 1;
+end;
 
 { returns a table with following structure:
     t[1..playercount] = score of player i }
