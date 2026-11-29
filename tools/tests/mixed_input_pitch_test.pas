@@ -72,6 +72,8 @@ begin
     Check((Party.TeamSingerIndex(Team, 0) = 3) and (Party.TeamSingerIndex(Team, 1) = 0) and
       (Party.TeamSingerIndex(Team, 2) = 1), 'Three-singer groups wrap around each roster');
   end;
+  Check(Party.RoundBlockReason = 'PARTY_TEAM_INPUTS_UNAVAILABLE',
+    'A valid six-singer roster without six separate microphone inputs must fail');
   Party.IncTimesPlayed;
   for Team := 0 to High(Party.Teams) do
     for Singer := 0 to 3 do
