@@ -83,13 +83,7 @@ begin
   Result := false;
   FOpen := Open;
   FConnected := Connected;
-  if not Connected then
-  begin
-    FHasPublished := false;
-    Exit;
-  end;
-
-  if Room <> FRoom then
+  if Connected and (Room <> FRoom) then
   begin
     FSeats := nil;
     FHasPublished := false;
@@ -111,6 +105,11 @@ begin
     Visible := FSeats;
   end;
 
+  if not Connected then
+  begin
+    FHasPublished := false;
+    Exit;
+  end;
   if not MatchesPublished(Visible) then
   begin
     Inc(FRevision);
