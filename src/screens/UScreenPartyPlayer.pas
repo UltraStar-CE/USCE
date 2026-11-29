@@ -40,7 +40,7 @@ uses
   UMenu,
   UMusic,
   fpjson, UNote,
-  UParty, UPartyLobby,
+  UParty, UPartyOptions, UPartyLobby,
   UScreenSingController,
   UScreenPartyNewRound,
   UScreenPartyScore,
@@ -848,9 +848,71 @@ begin
   end;
 end;
 
+function FormationOptions: TPartyModeOptions;
+var
+  Mode: TParty_ModeInfo;
+begin
+  for Mode in Party.Modes do
+    if Mode.Name = Party_Formation_Mode then Exit(Mode.Options);
+  Result := nil;
+end;
+
+function FormationSchema(Options: TPartyModeOptions): TJSONObject;
+var
+  Entries, Choices: TJSONArray;
+  Entry: TJSONObject;
+  Option: TPartyModeOption;
+  I: integer;
+  Caption: UTF8String;
+begin
+  Entries := TJSONArray.Create;
+  Result := TJSONObject.Create(['label', Language.Translate('MODE_RANDOMTARGETTEAM_NAME'),
+    'options', Entries]);
+  for Option in Options do
+  begin
+    Choices := TJSONArray.Create;
+    Entry := TJSONObject.Create(['key', Option.Key, 'label', Language.Translate(Option.LabelText),
+      'default', Option.DefaultValue, 'values', Choices]);
+    if Option.MaximumKey <> '' then Entry.Add('maximum', Option.MaximumKey);
+    Entries.Add(Entry);
+    for I := 0 to High(Option.Values) do
+    begin
+      Caption := IntToStr(Option.Values[I]);
+      if (I < Length(Option.ValueLabels)) and (Option.ValueLabels[I] <> '') then
+        Caption := Language.Translate(Option.ValueLabels[I]);
+      Choices.Add(TJSONObject.Create(['value', Option.Values[I], 'label', Caption]));
+    end;
+  end;
+end;
+
+function ReadFormationDefaults(Value: TJSONData; const Options: TPartyModeOptions;
+  out Settings: TPartyOptionValues): boolean;
+var
+  Item: TJSONData;
+  Resolved: TPartyOptionValues;
+  I: integer;
+begin
+  Settings := nil;
+  if Value = nil then Exit(true);
+  if not (Value is TJSONObject) or (Value.Count <> Length(Options)) then Exit(false);
+  SetLength(Settings, Length(Options));
+  for I := 0 to High(Options) do
+  begin
+    Item := TJSONObject(Value).Find(Options[I].Key);
+    if not (Item is TJSONIntegerNumber) then Exit(false);
+    Settings[I] := Item.AsInteger;
+    if PartyOptionIndex(Options[I], Settings[I]) < 0 then Exit(false);
+  end;
+  Resolved := ResolvePartyOptions(Options, Settings);
+  for I := 0 to High(Settings) do
+    if Resolved[I] <> Settings[I] then Exit(false);
+  Result := true;
+end;
+
 procedure TScreenPartyPlayer.ToggleFormation;
 var
   Packet: TJSONObject;
+  Options: TPartyModeOptions;
   I: integer;
 begin
   if FFormationId <> '' then
@@ -874,7 +936,13 @@ begin
   Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
     'requestId', FFormationId + '-open', 'maxTeams', Length(CountPlayer),
     'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', Length(CountPlayer) * IMaxPlayerCount]);
-  try RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON); finally Packet.Free; end;
+  try
+    Options := FormationOptions;
+    if Length(Options) > 0 then Packet.Add('roundSchema', FormationSchema(Options));
+    RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+  finally
+    Packet.Free;
+  end;
   SelectsS[SelectTeams].Visible := false;
   for I := 0 to High(SelectPlayers) do SelectsS[SelectPlayers[I]].Visible := false;
   UpdateFormationPreview;
@@ -973,6 +1041,8 @@ end;
 function TScreenPartyPlayer.ImportFormation(Draft: TJSONObject): string;
 var
   Candidate: TPartyGame;
+  Options: TPartyModeOptions;
+  Defaults, PublishedDefaults: TPartyOptionValues;
   BridgePlayers: TRemoteBridgePlayers;
   ConnectedPlayer: TRemoteBridgePlayer;
   TeamList, PublishedTeams, PublishedPeople, Players: TJSONData;
@@ -996,6 +1066,12 @@ begin
   if not Assigned(FFormationState) or
      (Draft.Get('revision', -1) <> FFormationState.Get('revision', -1) + 1) or
      (Draft.Get('hostPlayerId', '') <> FFormationState.Get('hostPlayerId', '')) then Exit;
+  Options := FormationOptions;
+  if not ReadFormationDefaults(Draft.Find('roundDefaults'), Options, Defaults) or
+     not ReadFormationDefaults(FFormationState.Find('roundDefaults'), Options, PublishedDefaults) or
+     (Length(Defaults) <> Length(PublishedDefaults)) then Exit('invalid_round_options');
+  for I := 0 to High(Defaults) do
+    if Defaults[I] <> PublishedDefaults[I] then Exit('invalid_round_options');
   if not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
   PublishedTeams := FFormationState.Find('teams');
   PublishedPeople := FFormationState.Find('participants');
@@ -1061,6 +1137,7 @@ begin
     if not Candidate.ModesAvailable then Exit('no_modes');
     SetLength(Party.Teams, Length(Candidate.Teams));
     for K := 0 to High(Candidate.Teams) do Party.Teams[K] := Candidate.Teams[K];
+    Party.FormationDefaults := Defaults;
     if FinishParty(false) then Result := ''
     else
     begin
