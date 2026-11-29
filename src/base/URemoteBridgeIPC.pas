@@ -56,6 +56,7 @@ type
     FPlayers: array of TRemoteBridgePlayer;
     FLastInputState: string;
     FLastInputTick: QWord;
+    FPartyInputStatusSeq: integer;
     FPartyMicRequestNumber: QWord;
     FPartyMicRequestId: UTF8String;
     FPartyMicRequestStatus: TPartyMicRequestStatus;
@@ -86,6 +87,8 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
+    procedure PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
+      const PhoneOwners: TPartyMicOwners);
     function RequestPartyMicAssignment(const Assignments: TPartyMicAssignments): UTF8String;
     function PartyMicRequestStatus(const RequestId: UTF8String): TPartyMicRequestStatus;
     function SendGameState(const State: UTF8String; SongSeq: integer;
@@ -631,6 +634,46 @@ begin
   finally
     LeaveCriticalSection(FStatusLock);
   end;
+end;
+
+procedure TRemoteBridgeIPC.PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
+  const PhoneOwners: TPartyMicOwners);
+var
+  Message: TJSONObject;
+  Entries: TJSONArray;
+  Slot, StatusSeq: integer;
+  Owner: TPartyMicOwner;
+  PhoneSlot: boolean;
+  State: string;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected then Exit;
+    StatusSeq := FStatusSeq;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+  Message := TJSONObject.Create(['type', 'input.state', 'playerCount', SingerCount]);
+  try
+    Entries := TJSONArray.Create;
+    Message.Add('inputs', Entries);
+    for Slot := 1 to Length(LocalCounts) do
+    begin
+      if LocalCounts[Slot - 1] = 0 then Continue;
+      PhoneSlot := false;
+      for Owner in PhoneOwners do
+        if Owner.Slot = Slot then PhoneSlot := true;
+      if not PhoneSlot then
+        Entries.Add(TJSONObject.Create(['slot', Slot, 'local', true, 'source', 'local', 'name', '']));
+    end;
+    State := Message.AsJSON;
+  finally
+    Message.Free;
+  end;
+  if (State = FLastInputState) and (StatusSeq = FPartyInputStatusSeq) then Exit;
+  FLastInputState := State;
+  FPartyInputStatusSeq := StatusSeq;
+  SendJsonMessage(State);
 end;
 
 function TRemoteBridgeIPC.RequestPartyMicAssignment(const Assignments: TPartyMicAssignments): UTF8String;
