@@ -147,14 +147,12 @@ end;
 
 function TScreenPartyRounds.SelectedPartyModeId: integer;
 var
-  Entry: integer;
+  RoundIndex: integer;
 begin
   Result := Party_Round_Random;
   if (Interaction <= 0) or (Interaction > Length(SelectRound)) then Exit;
-  if Actual + Interaction - 1 >= RoundCount + 2 then Exit;
-  Entry := RoundMode[Actual + Interaction - 1];
-  if (Entry >= 0) and (Entry <= High(IModeIDs)) then
-    Result := IModeIDs[Entry];
+  RoundIndex := Actual + Interaction - 1;
+  if RoundIndex < RoundCount + 2 then Result := RoundMode[RoundIndex];
 end;
 
 function PartyOptionCaption(const Option: TPartyModeOption; Value: integer): UTF8String;
@@ -176,9 +174,11 @@ var
 begin
   RoundIndex := Actual + Row;
   Captions := Copy(IModeNames);
+  Round[Row] := 0;
   for Entry := 0 to High(Captions) do
   begin
     Mode := IModeIDs[Entry];
+    if Mode = RoundMode[RoundIndex] then Round[Row] := Entry;
     if (Mode < 0) or (Length(Party.Modes[Mode].Options) = 0) then Continue;
     if Length(Party.Modes[Mode].Options) = 1 then
     begin
@@ -190,7 +190,6 @@ begin
     end;
     Captions[Entry] := Format(Language.Translate('PARTY_MODE_OPTIONS_HINT'), [Captions[Entry]]);
   end;
-  Round[Row] := RoundMode[RoundIndex];
   UpdateSelectSlideOptions(SelectRound[Row], Captions, Round[Row]);
   SelectsS[SelectRound[Row]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [RoundIndex + 1]);
 end;
@@ -202,7 +201,7 @@ var
   Candidate: TPartyOptionValues;
 begin
   RoundIndex := Actual + EditingRow;
-  Mode := IModeIDs[RoundMode[RoundIndex]];
+  Mode := RoundMode[RoundIndex];
   if ContinueLegend >= 0 then
     if EditingOption < High(Party.Modes[Mode].Options) then
       Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_NEXT')
@@ -238,7 +237,7 @@ begin
   if Accept then
   begin
     RoundIndex := Actual + EditingRow;
-    RoundSettingsMode[RoundIndex] := IModeIDs[RoundMode[RoundIndex]];
+    RoundSettingsMode[RoundIndex] := RoundMode[RoundIndex];
     RoundSettings[RoundIndex] := EditingSettings;
   end;
   EditingSettings := nil;
@@ -261,7 +260,7 @@ begin
 
   for I := 0 to High(GameRounds) do
   begin
-    GameRounds[I] := IModeIds[RoundMode[I]];
+    GameRounds[I] := RoundMode[I];
     if GameRounds[I] = RoundSettingsMode[I] then
       Settings[I] := RoundSettings[I];
   end;
@@ -287,7 +286,7 @@ begin
   begin
     if not PressedDown then Exit;
     RoundIndex := Actual + EditingRow;
-    Mode := IModeIDs[RoundMode[RoundIndex]];
+    Mode := RoundMode[RoundIndex];
     case PressedKey of
       SDLK_LEFT, SDLK_RIGHT:
         begin
@@ -364,25 +363,14 @@ begin
       // functions like this one, called so many times
       SDLK_DOWN:    InteractNext;
       SDLK_UP:      InteractPrev;
-      SDLK_RIGHT:
+      SDLK_RIGHT, SDLK_LEFT:
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
-          InteractInc;
-
+          if PressedKey = SDLK_RIGHT then InteractInc else InteractDec;
           if Interaction = 0 then
             UpdateInterface
           else
-            RoundMode[Actual + Interaction - 1] := Round[Interaction - 1];
-        end;
-      SDLK_LEFT:
-        begin
-          AudioPlayback.PlaySound(SoundLib.Option);
-          InteractDec;
-
-          if Interaction = 0 then
-            UpdateInterface
-          else
-            RoundMode[Actual + Interaction - 1] := Round[Interaction - 1];
+            RoundMode[Actual + Interaction - 1] := IModeIDs[Round[Interaction - 1]];
         end;
     end;
   end;
@@ -426,7 +414,7 @@ begin
 
   for I := 0 to High(RoundMode) do
   begin
-    RoundMode[I] := 0;
+    RoundMode[I] := Party_Round_Random;
     RoundSettingsMode[I] := Party_Round_Random;
   end;
 
@@ -438,6 +426,7 @@ procedure TScreenPartyRounds.OnShow;
   var
     ModeList: AParty_ModeList;
     temp: TParty_RoundList;
+    Available: array of boolean;
     I, J: integer;
 begin
   inherited;
@@ -451,6 +440,7 @@ begin
     UpdateInterface;
 
     ModeList := Party.GetAvailableModes;
+    SetLength(Available, Length(Party.Modes));
     SetLength(IModeNames, Length(ModeList));
     SetLength(IModeIds, Length(ModeList));
 
@@ -472,10 +462,12 @@ begin
     begin
       IModeNames[I] := ModeList[I].Name;
       IModeIds[I]   := ModeList[I].Index;
+      if IModeIds[I] >= 0 then Available[IModeIds[I]] := true;
     end;
 
     for I := 0 to High(RoundMode) do
-      if RoundMode[I] > High(IModeNames) then RoundMode[I] := 0;
+      if (RoundMode[I] >= 0) and ((RoundMode[I] > High(Available)) or not Available[RoundMode[I]]) then
+        RoundMode[I] := Party_Round_Random;
     for I := 0 to High(SelectRound) do
       UpdateRoundSlide(I);
   end
