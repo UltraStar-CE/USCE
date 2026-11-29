@@ -1043,12 +1043,14 @@ end;
 procedure TScreenSingController.onShowFinish;
 var
   PlayerIndex: integer;
+  BlockReason: UTF8String;
 begin
-  if (Party.TeamVoiceCount = 2) and not Party.TeamInputsReady then
+  BlockReason := Party.RoundBlockReason;
+  if BlockReason <> '' then
   begin
     AudioInput.CaptureStop;
     FadeTo(@ScreenSong);
-    ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_INPUTS_UNAVAILABLE'));
+    ScreenPopupError.ShowPopup(Language.Translate(BlockReason));
     Exit;
   end;
   if ScreenContinuousPlayback.Session.Active and
