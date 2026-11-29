@@ -89,6 +89,10 @@ type
     fStartTime, fFirstNote: real;
     fScoringSeekStartBeat: integer;
     NextPartyLine: array of integer;
+    FHidePerformanceLyrics, FHidePerformanceNotes: boolean;
+    FPreparingLyrics: boolean;
+    FHiddenLyricLines: TLyricLineMask;
+    FPlaybackRevision, FSongRevision: cardinal;
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
@@ -199,6 +203,14 @@ type
     PictureAspectCorrection: TAspectCorrection;
     FadeOut: boolean;
 
+    procedure SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
+    property PerformanceNotesHidden: boolean read FHidePerformanceNotes;
+    function ShowsLyrics: boolean;
+    function ShowsNotes(PlayerIndex: integer): boolean;
+    procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
+    property PreparingLyrics: boolean read FPreparingLyrics;
+    property PlaybackRevision: cardinal read FPlaybackRevision;
+    property SongRevision: cardinal read FSongRevision;
     property ScoringSeekStartBeat: integer read fScoringSeekStartBeat;
     function LastPracticeBeat: integer;
     function LocalHighscoresAllowed: boolean;
@@ -265,6 +277,7 @@ uses
   UNote,
   URecord,
   URemoteBridgeIPC,
+  URemoteRelayProtocol,
   UAudioCalibrationSessions,
   URemoteInput,
   UPhoneAudio,
@@ -276,6 +289,7 @@ uses
   UWebcam,
   UWebSDK,
   Classes,
+  fpjson,
   Math;
 
 const
@@ -727,6 +741,8 @@ end;
 procedure TScreenSingController.SeekTo(Position: real; DisqualifyScore, KeepScoreFeedback: boolean);
 var I: integer; Color: TRGB;
 begin
+  SetPerformanceEffects(false, false, false, false);
+  Inc(FPlaybackRevision);
   ResetSungPitchReference;
   fScoringSeekStartBeat := ScoringBeatAtOrAfter(Position);
   if DisqualifyScore then
@@ -1222,6 +1238,10 @@ var
   end;
 
 begin
+  SetPerformanceEffects(false, false, false, false);
+  Inc(FPlaybackRevision);
+  Inc(FSongRevision);
+  SetHiddenLyricLines(nil);
   ResetSungPitchReference;
   // background texture (garbage disposal)
   fScoringSeekStartBeat := 0;
@@ -1499,7 +1519,13 @@ begin
   end;
 
   screenSingViewRef.PrepareGapCountdown;
-  eSongLoaded.CallHookChain(False);
+  FPreparingLyrics := true;
+  try
+    Party.CallSongLoaded;
+    eSongLoaded.CallHookChain(false);
+  finally
+    FPreparingLyrics := false;
+  end;
 
   if (ScreenSong.Mode = smMedley) and (PlaylistMedley.CurrentMedleySong>1) then
     onShowFinish;
@@ -1808,9 +1834,11 @@ var
   LineIndex: integer;
   NoteIndex: integer;
   TracksJson: string;
-  NotesJson: string;
+  Track: TJSONObject;
+  Notes: TRemoteLyricNotes;
   Note: PLineFragment;
   LyricText: UTF8String;
+  Concealed: boolean;
 begin
   if (RemoteSongSeq <= 0) or (Length(CurrentSong.Tracks) = 0) then
     Exit;
@@ -1822,33 +1850,36 @@ begin
       TracksJson := TracksJson + ',';
 
     LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
+    Concealed := (TrackIndex = 0) and (LineIndex >= 0) and
+      (LineIndex < Length(FHiddenLyricLines)) and FHiddenLyricLines[LineIndex];
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
       LyricText := CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Lyric
     else
       LyricText := '';
 
-    NotesJson := '[';
+    Notes := nil;
     RestUntilUs := 0;
     if (LineIndex >= 0) and (LineIndex < CurrentSong.Tracks[TrackIndex].High) and
        (CurrentSong.Tracks[TrackIndex].Lines[LineIndex + 1].HighNote >= 0) then
       RestUntilUs := Round(GetTimeFromBeat(CurrentSong.Tracks[TrackIndex].Lines[LineIndex + 1].Notes[0].StartBeat) * 1000000);
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
+    begin
+      SetLength(Notes, CurrentSong.Tracks[TrackIndex].Lines[LineIndex].HighNote + 1);
       for NoteIndex := 0 to CurrentSong.Tracks[TrackIndex].Lines[LineIndex].HighNote do
       begin
         Note := @CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Notes[NoteIndex];
-        if NoteIndex > 0 then NotesJson := NotesJson + ',';
-        NotesJson := NotesJson + '{"text":"' + RemoteJsonEscape(Note.Text) +
-          '","startUs":' + IntToStr(Round(GetTimeFromBeat(Note.StartBeat) * 1000000)) +
-          ',"endUs":' + IntToStr(Round(GetTimeFromBeat(Note.StartBeat + Note.Duration) * 1000000)) +
-          ',"pitched":' + LowerCase(BoolToStr(not Note.ScoreExcluded and not IsUnpitchedNote(Note.NoteType), true)) + '}';
+        Notes[NoteIndex].Text := Note.Text;
+        Notes[NoteIndex].StartUs := Round(GetTimeFromBeat(Note.StartBeat) * 1000000);
+        Notes[NoteIndex].EndUs := Round(GetTimeFromBeat(Note.StartBeat + Note.Duration) * 1000000);
+        Notes[NoteIndex].Pitched := not Note.ScoreExcluded and not IsUnpitchedNote(Note.NoteType);
       end;
-    NotesJson := NotesJson + ']';
-
-    TracksJson := TracksJson +
-      '{"track":' + IntToStr(TrackIndex) +
-      ',"line":' + IntToStr(LineIndex) +
-      ',"restUntilUs":' + IntToStr(RestUntilUs) +
-      ',"text":"' + RemoteJsonEscape(LyricText) + '","notes":' + NotesJson + '}';
+    end;
+    Track := RemoteLyricTrack(TrackIndex, LineIndex, RestUntilUs, LyricText, Notes, Concealed);
+    try
+      TracksJson := TracksJson + Track.AsJSON;
+    finally
+      Track.Free;
+    end;
   end;
   TracksJson := TracksJson + ']';
 
@@ -2002,6 +2033,7 @@ end;
 procedure TScreenSingController.ClearSettings;
 var DisplayOptions: TContinuousDisplay;
 begin
+  SetPerformanceEffects(false, false, false, false);
   Settings.Finish := False;
   Settings.LyricsVisible := True;
   Settings.TimeBarVisible := True;
@@ -2047,6 +2079,33 @@ begin
   //
 end;
 
+procedure TScreenSingController.SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
+begin
+  if HideNotes and not FHidePerformanceNotes and Assigned(GoldenRec) then
+    GoldenRec.KillAll;
+  FHidePerformanceLyrics := HideLyrics;
+  FHidePerformanceNotes := HideNotes;
+  if Assigned(AudioPlayback) then AudioPlayback.SetPerformanceMute(MuteMusic, MuteVocals);
+end;
+
+function TScreenSingController.ShowsLyrics: boolean;
+begin
+  Result := Settings.LyricsVisible and not FHidePerformanceLyrics;
+end;
+
+function TScreenSingController.ShowsNotes(PlayerIndex: integer): boolean;
+begin
+  Result := Settings.NotesVisible[PlayerIndex] and not FHidePerformanceNotes;
+end;
+
+procedure TScreenSingController.SetHiddenLyricLines(const Lines: TLyricLineMask);
+begin
+  FHiddenLyricLines := Lines;
+  if Assigned(Lyrics) then Lyrics.SetHiddenLines(Lines);
+  if (Length(VoiceLyrics) > 0) and Assigned(VoiceLyrics[0]) then
+    VoiceLyrics[0].SetHiddenLines(Lines);
+end;
+
 procedure TScreenSingController.EndSong;
 begin
   Settings.Finish := True;
@@ -2054,6 +2113,8 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  SetPerformanceEffects(false, false, false, false);
+  SetHiddenLyricLines(nil);
   StopSingClicks;
   RemoteBridgeIPC.SendJsonMessage(
     '{"type":"audio.stop","protocol":1,"reason":"sing_screen_left"}'
@@ -2263,6 +2324,7 @@ begin
   if ScreenContinuousPlayback.Session.Active and
     (ScreenContinuousPlayback.Session.Stage <> psSong) then Exit;
   if FadeOut then Exit;
+  SetPerformanceEffects(false, false, false, false);
   AnnounceRemoteSongEnded;
   Log.LogStatus('TScreenSingController.Finish', 'TScreenSingController.Finish');
   if PlayersPlay > 0 then AudioInput.CaptureStop;
@@ -2485,7 +2547,7 @@ begin
   end;
 
   // PerfectLineTwinkle (effect), part 2
-  if ShowEffects and (Ini.EffectSing = 1) then
+  if ShowEffects and (Ini.EffectSing = 1) and not FHidePerformanceNotes then
   begin
     GoldenRec.SpawnPerfectLineTwinkle;
 

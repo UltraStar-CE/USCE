@@ -490,6 +490,7 @@ type
       procedure SetAppVolume(Volume: single);
       procedure SetVolume(Volume: single);
       procedure SetVocalsBalance(Balance: single);
+      procedure SetPerformanceMute(Music, Vocals: boolean);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
       function GetOverallVolume: single;

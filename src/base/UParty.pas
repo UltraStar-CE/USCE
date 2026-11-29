@@ -93,6 +93,7 @@ type
       AfterSongSelect: String;
 
       BeforeSing: String;
+      SongLoaded: String;
       OnSing: String;
       OnLine: String;
       AfterSing: String;
@@ -226,6 +227,7 @@ type
     procedure CallBeforeSongSelect;
     procedure CallAfterSongSelect;
     procedure CallBeforeSing;
+    procedure CallSongLoaded;
     procedure CallOnSing;
     procedure CallAfterSing;
 
@@ -470,6 +472,7 @@ begin
   Info.Functions.BeforeSongSelect := ''; //< use default functions
   Info.Functions.AfterSongSelect  := '';
   Info.Functions.BeforeSing       := '';
+  Info.Functions.SongLoaded       := '';
   Info.Functions.PrepareRound     := '';
   Info.Functions.OnSing           := '';
   Info.Functions.OnLine           := '';
@@ -1009,6 +1012,15 @@ begin
     // display sing screen
     ScreenSong.StartSong;
   end;
+end;
+
+procedure TPartyGame.CallSongLoaded;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  if Mode >= 0 then
+    CallLua(Modes[Mode].Parent, Modes[Mode].Functions.SongLoaded);
 end;
 
 procedure TPartyGame.CallBeforeSing;
