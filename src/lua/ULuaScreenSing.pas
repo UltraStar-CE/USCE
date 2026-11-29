@@ -103,9 +103,11 @@ function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..17] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..19] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
     (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
@@ -123,7 +125,9 @@ const
     (name:'SetPerformanceEffects';func:ULuaScreenSing_SetPerformanceEffects),
     (name:'HasInstrumentalTrack';func:ULuaScreenSing_HasInstrumentalTrack),
     (name:'GetPerformancePosition';func:ULuaScreenSing_GetPerformancePosition),
-    (name:'SetHiddenLyricLines';func:ULuaScreenSing_SetHiddenLyricLines)
+    (name:'SetHiddenLyricLines';func:ULuaScreenSing_SetHiddenLyricLines),
+    (name:'GetLiveRatings';func:ULuaScreenSing_GetLiveRatings),
+    (name:'GetScoredChartRange';func:ULuaScreenSing_GetScoredChartRange)
   );
 
 implementation
@@ -267,6 +271,62 @@ begin
   lua_pushinteger(L, ScreenSing.PlaybackRevision);
   lua_pushinteger(L, ScreenSing.SongRevision);
   Result := 3;
+end;
+
+function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
+var
+  I: integer;
+  Evaluated: boolean;
+  Rating: real;
+begin
+  lua_createtable(L, Length(Player), 0);
+  for I := 0 to High(Player) do
+  begin
+    Evaluated := Player[I].DetectionReady and (Player[I].EvaluatedNotePotential > 0);
+    Rating := 0;
+    if Evaluated then
+    begin
+      Rating := EnsureRange((Player[I].Score + Player[I].ScoreGolden) /
+        Player[I].EvaluatedNotePotential, 0, 1);
+      // Numerator and denominator may accumulate the same points in different chunks.
+      if Rating > 1 - 1e-10 then Rating := 1;
+    end;
+    lua_pushinteger(L, I + 1);
+    lua_createtable(L, 0, 3);
+    lua_pushnumber(L, Rating);
+    lua_setfield(L, -2, 'rating');
+    lua_pushboolean(L, Evaluated);
+    lua_setfield(L, -2, 'evaluated');
+    lua_pushinteger(L, Player[I].DetectionBeat);
+    lua_setfield(L, -2, 'beat');
+    lua_settable(L, -3);
+  end;
+  Result := 1;
+end;
+
+function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
+var
+  LineIndex, NoteIndex, FirstBeat: integer;
+  Note: PLineFragment;
+begin
+  Result := 0;
+  if not Assigned(CurrentSong) or (Length(CurrentSong.Tracks) = 0) then Exit;
+  FirstBeat := High(integer);
+  with CurrentSong.Tracks[0] do
+  begin
+    for LineIndex := 0 to High do
+      for NoteIndex := 0 to Lines[LineIndex].HighNote do
+      begin
+        Note := @Lines[LineIndex].Notes[NoteIndex];
+        if not Note.ScoreExcluded and (Note.Duration > 0) and
+           (ScoreFactor[Note.NoteType] > 0) then
+          FirstBeat := Min(FirstBeat, Note.StartBeat);
+      end;
+    if FirstBeat >= HighestScoredBeat then Exit;
+    lua_pushinteger(L, FirstBeat);
+    lua_pushinteger(L, HighestScoredBeat);
+  end;
+  Result := 2;
 end;
 
 { Chart indices from track 1, one-based, including the upcoming lyric preview. }
