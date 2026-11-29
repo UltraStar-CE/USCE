@@ -30,6 +30,7 @@ type
     ArgsItemIndex: integer);
 
   TRemotePartySeatEvent = procedure(Claim: TJSONObject);
+  TRemotePartyQuizEvent = procedure(MessageObject: TJSONObject);
 
   TRemoteBridgePlayer = record
     PlayerId: UTF8String;
@@ -46,8 +47,10 @@ type
     FThread: TThread;
     FOnCommand: TRemoteBridgeCommandEvent;
     FOnPartySeat: TRemotePartySeatEvent;
+    FOnPartyQuiz: TRemotePartyQuizEvent;
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
+    FPartyQuizSupported: boolean;
     FDisplayCode: UTF8String;
     FStatusSeq: integer;
     FGameStateSeq: integer;
@@ -63,6 +66,7 @@ type
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
+    procedure SetPartyQuizSupported(Supported: boolean);
     procedure ClearPlayers;
     procedure UpsertPlayer(const PlayerId, Name, Role: UTF8String; Slot, Difficulty: integer;
       const AvatarId, AvatarFile: UTF8String);
@@ -87,6 +91,7 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
+    function PartyQuizSupported: boolean;
     procedure PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
       const PhoneOwners: TPartyMicOwners);
     function RequestPartyMicAssignment(const Assignments: TPartyMicAssignments): UTF8String;
@@ -97,6 +102,7 @@ type
       out StatusSeq: integer; out ConnectedPlayers: integer);
 
     property OnPartySeat: TRemotePartySeatEvent read FOnPartySeat write FOnPartySeat;
+    property OnPartyQuiz: TRemotePartyQuizEvent read FOnPartyQuiz write FOnPartyQuiz;
     property OnCommand: TRemoteBridgeCommandEvent read FOnCommand write FOnCommand;
     property GameStateSeq: integer read FGameStateSeq;
   end;
@@ -362,10 +368,31 @@ begin
     begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
+      FPartyQuizSupported := false;
       FPartyMicRequestId := '';
       FPartyMicRequestStatus := pmrsUnknown;
       Inc(FStatusSeq);
     end;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+procedure TRemoteBridgeIPC.SetPartyQuizSupported(Supported: boolean);
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    FPartyQuizSupported := FConnected and Supported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyQuizSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyQuizSupported;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -1021,6 +1048,7 @@ begin
     if (DisplayCode <> '') then
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       if NativeRelayRequested then Log.LogStatus('Room code: ' + DisplayCode, 'Remote relay');
     end;
   end
@@ -1028,7 +1056,10 @@ begin
   begin
     DisplayCode := JsonGetString(Obj, 'displayCode', '');
     if (DisplayCode <> '') then
+    begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
+    end;
   end
   else if (MessageType = 'remote.players.snapshot') then
     HandlePlayersSnapshot(Obj)
@@ -1068,6 +1099,10 @@ begin
   else if MessageType = 'party.seat.claim' then
   begin
     if Assigned(FOwner.OnPartySeat) then FOwner.OnPartySeat(Obj);
+  end
+  else if (MessageType = 'party.quiz.guess') or (MessageType = 'party.quiz.ack') then
+  begin
+    if Assigned(FOwner.OnPartyQuiz) then FOwner.OnPartyQuiz(Obj);
   end
   else if MessageType = 'party.mic.ack' then
     FOwner.AcceptPartyMicAck(UTF8String(JsonGetString(Obj, 'requestId', '')),
