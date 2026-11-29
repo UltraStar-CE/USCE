@@ -1906,8 +1906,6 @@ begin
 
   // transfer mousecords to the 800x600 raster we use to draw
   X := Round((X / ScreenW) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
   Y := Round((Y / ScreenH) * RenderH);
 
   // allways go to next screen if we don't have any interactions

@@ -733,8 +733,6 @@ begin
 
   // transfer mousecords to the 800x600 raster we use to draw
   X := Round((X / ScreenW) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
   Y := Round((Y / ScreenH) * RenderH);
 
   if (Button[button_s].Visible) and (InRegion(X, Y, Button[button_s].GetMouseOverArea)) then

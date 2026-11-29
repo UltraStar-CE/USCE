@@ -2131,8 +2131,6 @@ end;
 procedure TScreenPopupHelp.ConvertMouseToRenderCoords(X, Y: integer; out RenderX, RenderY: integer);
 begin
   RenderX := Round((X / ScreenW) * RenderW);
-  if (RenderX > RenderW) then
-    RenderX := RenderX - RenderW;
   RenderY := Round((Y / ScreenH) * RenderH);
 end;
 

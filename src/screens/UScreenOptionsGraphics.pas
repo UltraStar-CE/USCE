@@ -58,9 +58,6 @@ type
       DisplaySliders: array of cardinal;
       DisplayChoices: array of TDisplayRoles;
       DisplayRolesChanged: boolean;
-      procedure RefreshDisplayOptions;
-      procedure UpdateDisplayRole;
-      procedure ApplyOptions;
 {$IFDEF UseMpvVideo}
       VideoBackendIndex: integer;
       VideoHardwareIndex: integer;
@@ -69,6 +66,9 @@ type
       procedure StoreVideoOptions;
 {$ENDIF}
 
+      procedure RefreshDisplayOptions;
+      procedure UpdateDisplayRole;
+      procedure ApplyOptions;
       procedure UpdateWindowMode;
       procedure UpdateResolution;
 

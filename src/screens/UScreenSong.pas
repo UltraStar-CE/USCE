@@ -1801,8 +1801,6 @@ begin
   PointerScreen := InputScreen;
   // Convert mouse coordinates to the virtual render coordinate space.
   X := Round((X / ScreenW) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
   Y := Round((Y / ScreenH) * RenderH);
 
   if ModernKeyboard and not CoverFull and not ScreenSongMenu.Visible and
