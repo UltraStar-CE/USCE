@@ -50,6 +50,8 @@ uses ULua;
 
                    BeforeSing: String         //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)
                    OnSing: String             //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)
+                   OnLine: String             //< optional per-finalized-line checkpoint callback
+                   RawHighscores: Boolean     //< allow eligible solo singer scores for line modes
                    AfterSing: String          //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)}
 function ULuaParty_Register(L: Plua_State): Integer; cdecl;
 
@@ -77,15 +79,17 @@ function ULuaParty_GetTeams(L: Plua_State): Integer; cdecl;
   set in the table given as first argument}
 function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
+function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..5] of lual_reg = (
+  ULuaParty_Lib_f: array [0..6] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
     (name:'GetTeams'; func:ULuaParty_GetTeams),
     (name:'SetTeams'; func:ULuaParty_SetTeams),
-    (name:'GetOption'; func:ULuaParty_GetOption)
+    (name:'GetOption'; func:ULuaParty_GetOption),
+    (name:'VoidRound'; func:ULuaParty_VoidRound)
   );
 
 implementation
@@ -178,6 +182,15 @@ begin
 end;
 
 
+function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+begin
+  Owner := Lua_GetOwner(L);
+  lua_pushboolean(L, Assigned(Owner) and Party.VoidRound(Owner.Id));
+  Result := 1;
+end;
+
 { Party.Register - register party mode at party manager
   arguments: info: table
                    Name: String;          //< Name used as identifier (language strings, etc.). Has to be set.
@@ -191,6 +204,8 @@ end;
 
                    BeforeSing: String         //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)
                    OnSing: String             //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)
+                   OnLine: String             //< optional per-finalized-line checkpoint callback
+                   RawHighscores: Boolean     //< allow eligible solo singer scores for line modes
                    AfterSing: String          //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)}
 function ULuaParty_Register(L: Plua_State): Integer; cdecl;
   var
@@ -226,6 +241,8 @@ begin
       Info.CanNonParty := lua_toBoolean(L, -1)
     else if (Key = 'canparty') and lua_isBoolean(L, -1) then
       Info.CanParty := lua_toBoolean(L, -1)
+    else if (Key = 'rawhighscores') and lua_isBoolean(L, -1) then
+      Info.RawHighscores := lua_toBoolean(L, -1)
     else if (Key = 'playercount') and lua_isTable(L, -1) then
       Info.PlayerCount := lua_toBinInt(L, -1)
     else if (Key = 'teamcount') and lua_isTable(L, -1) then
@@ -243,6 +260,8 @@ begin
       Info.Functions.BeforeSing := lua_toString(L, -1)
     else if (Key = 'onsing') and lua_isString(L, -1) then
       Info.Functions.OnSing := lua_toString(L, -1)
+    else if (Key = 'online') and lua_isString(L, -1) then
+      Info.Functions.OnLine := lua_toString(L, -1)
     else if (Key = 'aftersing') and lua_isString(L, -1) then
       Info.Functions.AfterSing := lua_toString(L, -1);
 

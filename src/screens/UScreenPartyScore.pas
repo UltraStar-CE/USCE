@@ -61,6 +61,7 @@ type
       StaticTeam3BG:     cardinal;
       StaticTeam3Deco:   cardinal;
       TextWinner:        cardinal;
+      WinnerCaption: integer;
 
       DecoTex:          array[0..UIni.IMaxPlayerCount-1] of TTexture;
       DecoColor:        array[0..UIni.IMaxPlayerCount-1] of Record
@@ -133,6 +134,7 @@ end;
 
 constructor TScreenPartyScore.Create;
 var
+  CaptionIndex, TextOffset: integer;
   R, G, B: real;
   Color: integer;
   Team: integer;
@@ -198,7 +200,15 @@ begin
     DecoTex[2] := Renderer.LoadTexture(Skin.GetTextureFileName(Theme.PartyScore.DecoTextures.ThirdTexture), Theme.PartyScore.DecoTextures.ThirdTyp, Color);
   end;
 
+  TextOffset := Length(Text);
   LoadFromTheme(Theme.PartyScore);
+  WinnerCaption := -1;
+  for CaptionIndex := 0 to High(Theme.PartyScore.Text) do
+    if Theme.PartyScore.Text[CaptionIndex].Text = Language.Translate('PARTY_SCORE_WINS2') then
+    begin
+      WinnerCaption := TextOffset + CaptionIndex;
+      Break;
+    end;
 end;
 
 destructor TScreenPartyScore.Destroy();
@@ -211,6 +221,7 @@ end;
 
 procedure TScreenPartyScore.OnShow;
 var
+  TieCaption: UTF8String;
   Ranking: AParty_TeamRanking;
   Team, RoundPoints, TextIndex: integer;
   HasTeam: boolean;
@@ -250,6 +261,16 @@ begin
 
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(Party.CurrentRound)]);
+  TieCaption := Party.GetTieCaption(Ranking);
+  if WinnerCaption >= 0 then
+  begin
+    if TieCaption = '' then
+      Text[WinnerCaption].Text := Language.Translate('PARTY_SCORE_WINS2')
+    else
+      Text[WinnerCaption].Text := TieCaption;
+  end
+  else if TieCaption <> '' then
+    Text[TextWinner].Text := TieCaption;
 
   if (Length(Party.Teams) >= 1) then
   begin

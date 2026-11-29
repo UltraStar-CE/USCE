@@ -1,4 +1,4 @@
-local target, places
+local target, places, rows
 
 function plugin_init()
   register("party mode: team score race", "1.0", "USCE", "")
@@ -20,6 +20,10 @@ end
 function StartRace()
   target = Party.GetOption("target")
   places = nil
+  rows = {}
+  for slot, team in ipairs(Party.GetTeams()) do
+    rows[slot] = {label = team.Name, members = {slot}}
+  end
   return true
 end
 
@@ -44,18 +48,32 @@ end
 function CheckTarget()
   if places then return true end
   local scores = ScreenSing.GetScores()
-  for _, points in ipairs(scores) do
-    if points >= target then
-      places = rank(scores)
-      ScreenSing.Finish()
-      break
-    end
+  if #scores ~= #rows then return true end
+  local reached, changed = false, false
+  for i, row in ipairs(rows) do
+    local value = scores[i]
+    if row.value ~= value then changed = true end
+    row.value, row.maximum = value, math.max(10000, value)
+    if value >= target then reached = true end
+  end
+  if changed then
+    ScreenSing.SetScoreRows(rows)
+  end
+  if reached then
+    places = rank(scores)
+    ScreenSing.Finish()
   end
   return true
 end
 
 function RankTeams()
-  Party.SetRoundRanking(places or rank(ScreenSing.GetScores()))
-  places = nil
+  if places then
+    Party.SetRoundRanking(places)
+  elseif ScreenSing.GetPerformanceComplete() then
+    Party.SetRoundRanking(rank(ScreenSing.GetScores()))
+  else
+    Party.VoidRound()
+  end
+  places, rows = nil, nil
   return true
 end

@@ -543,7 +543,10 @@ begin
 
   // make some operations when detecting new voice pitch
   if (PlayersPlay > 0) and ShouldRunNoteDetection then
+  begin
     NewBeatDetect(Screen);
+    Screen.DispatchPartyLines;
+  end;
 end;
 
 procedure NewSentence(CP: integer; Screen: TScreenSingController);
