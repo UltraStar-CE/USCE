@@ -938,7 +938,7 @@ end;
 
 procedure TScreenSingController.OnShow;
 var
-  BadPlayer, I: integer;
+  BadPlayer, I, TeamVoices: integer;
   Col: TRGB;
 
 begin
@@ -979,12 +979,13 @@ begin
 
   // prepare players
   SetLength(Player, PlayersPlay);
-  if Party.TeamVoiceCount = 2 then
+  TeamVoices := Party.TeamVoiceCount;
+  if TeamVoices > 1 then
     for I := 0 to PlayersPlay - 1 do
     begin
-      Player[I].Name := Party.TeamSingerName(I div 2, I mod 2);
+      Player[I].Name := Party.TeamSingerName(I div TeamVoices, I mod TeamVoices);
       Player[I].Level := Ini.Difficulty;
-      Player[I].Track := I mod 2;
+      Player[I].Track := I mod TeamVoices;
       PlayerNames[I + 1] := Player[I].Name;
       PlayerDuetNames[I + 1] := Player[I].Name;
     end;
@@ -1063,7 +1064,7 @@ end;
 
 procedure TScreenSingController.onShowFinish;
 var
-  PlayerIndex: integer;
+  PlayerIndex, TeamVoices: integer;
   BlockReason: UTF8String;
 begin
   BlockReason := Party.RoundBlockReason;
@@ -1082,6 +1083,7 @@ begin
   VoiceAssignments.SelectSong(CurrentSong);
 
   // clear the scores of all players
+  TeamVoices := Party.TeamVoiceCount;
   for PlayerIndex := 0 to High(Player) do
     with Player[PlayerIndex] do
     begin
@@ -1091,8 +1093,8 @@ begin
 
       LastSentencePerfect := false;
 
-      if Party.TeamVoiceCount = 2 then
-        VoiceAssignments.SetVoice(PlayerIndex, PlayerIndex mod 2, CurrentSong.VoiceCount);
+      if TeamVoices > 1 then
+        VoiceAssignments.SetVoice(PlayerIndex, PlayerIndex mod TeamVoices, CurrentSong.VoiceCount);
       Track := VoiceAssignments.VoiceForPlayer(PlayerIndex, CurrentSong.VoiceCount);
     end;
 
@@ -1250,7 +1252,7 @@ end;
 
 procedure TScreenSingController.LoadNextSong();
 var
-  PlayerIndex: integer;
+  PlayerIndex, TeamVoices, TrackIndex: integer;
   Color:      TRGB;
   Index:      integer;
   VideoFile:  IPath;
@@ -1354,12 +1356,18 @@ begin
     Exit;
   end;
 
-  if (Party.TeamVoiceCount = 2) and ((Length(CurrentSong.Tracks) <> 2) or
-     (CurrentSong.Tracks[0].ScoreValue <= 0) or (CurrentSong.Tracks[1].ScoreValue <= 0)) then
+  TeamVoices := Party.TeamVoiceCount;
+  if TeamVoices > 1 then
   begin
-    CurrentSong.LastError := 'PARTY_TEAM_DUET_REQUIRED';
-    SongError();
-    Exit;
+    success := Length(CurrentSong.Tracks) = TeamVoices;
+    for TrackIndex := 0 to High(CurrentSong.Tracks) do
+      if CurrentSong.Tracks[TrackIndex].ScoreValue <= 0 then success := false;
+    if not success then
+    begin
+      CurrentSong.LastError := 'PARTY_TEAM_DUET_REQUIRED';
+      SongError();
+      Exit;
+    end;
   end;
 
   if ScreenSong.Mode = smMedley then
@@ -2255,7 +2263,7 @@ begin
   if Length(NextPartyLine) <> Length(CurrentSong.Tracks) then
     SetLength(NextPartyLine, Length(CurrentSong.Tracks));
   CommonSettledBeat := High(integer);
-  if Party.TeamVoiceCount = 2 then
+  if Party.TeamVoiceCount > 1 then
     for PlayerIndex := 0 to PlayersPlay - 1 do
     begin
       if not Player[PlayerIndex].DetectionReady then Exit;
@@ -2397,25 +2405,27 @@ end;
 
 procedure TScreenSingController.CaptureTeamResults;
 var
-  Team, Singer, Members: integer;
+  Team, Singer, Members, TeamVoices: integer;
   Rows: TPartyScoreRows;
   UseRawScores: boolean;
 begin
-  if not PerformanceComplete or not Party.bPartyGame or (Party.TeamVoiceCount < 2) or
+  TeamVoices := Party.TeamVoiceCount;
+  if not PerformanceComplete or not Party.bPartyGame or (TeamVoices < 2) or
      not (ScreenSong.Mode in [smPartyClassic, smPartyFree]) then Exit;
   // Refresh the score rows after the last delayed notes and settled lines.
   Party.CallOnSing;
   Rows := Copy(Scores.CurrentTeamRows);
   if (Length(Rows) = 0) or (Length(Rows) <> Length(Party.Teams)) then Exit;
+  if Length(Player) <> Length(Rows) * TeamVoices then Exit;
   for Team := 0 to High(Rows) do
   begin
     Members := 0;
     UseRawScores := Length(Rows[Team].Contributions) = 0;
-    if UseRawScores then SetLength(Rows[Team].Contributions, Party.TeamVoiceCount);
+    if UseRawScores then SetLength(Rows[Team].Contributions, TeamVoices);
     for Singer := 0 to High(Player) do
       if Singer in Rows[Team].Members then
       begin
-        if Members >= Party.TeamVoiceCount then Exit;
+        if (Singer div TeamVoices <> Team) or (Player[Singer].Track <> Singer mod TeamVoices) then Exit;
         TeamNames[Singer] := Player[Singer].Name;
         if UseRawScores then
           with Rows[Team].Contributions[Members] do
@@ -2425,7 +2435,7 @@ begin
           end;
         Inc(Members);
       end;
-    if Members <> Party.TeamVoiceCount then Exit;
+    if Members <> TeamVoices then Exit;
   end;
   TeamResult := Rows;
   TeamAskPending := Ini.PartyTeamSaveAction <> 2;
