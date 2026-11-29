@@ -74,7 +74,6 @@ type
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
-      function Draw: boolean; override;
       procedure Refresh;
   end;
 
@@ -93,12 +92,6 @@ uses
   UParty,
   USong,
   UUnicodeUtils;
-
-function TScreenPartyNewRound.Draw: boolean;
-begin
-  Party.RefreshMicHandoff;
-  Result := inherited Draw;
-end;
 
 function TScreenPartyNewRound.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 var
