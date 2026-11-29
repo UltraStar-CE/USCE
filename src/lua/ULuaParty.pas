@@ -81,9 +81,12 @@ function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
 function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
+function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
+function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
+function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..7] of lual_reg = (
+  ULuaParty_Lib_f: array [0..10] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -91,7 +94,10 @@ const
     (name:'SetTeams'; func:ULuaParty_SetTeams),
     (name:'GetOption'; func:ULuaParty_GetOption),
     (name:'VoidRound'; func:ULuaParty_VoidRound),
-    (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled)
+    (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled),
+    (name:'SetTeamVoices'; func:ULuaParty_SetTeamVoices),
+    (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
+    (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable)
   );
 
 implementation
@@ -230,6 +236,64 @@ begin
   luaL_checktype(L, 1, LUA_TBOOLEAN);
   Owner := Lua_GetOwner(L);
   lua_pushboolean(L, Assigned(Owner) and Party.SetLineCheckpointEnabled(Owner.Id, lua_toboolean(L, 1)));
+  Result := 1;
+end;
+
+function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Voices: lua_Number;
+begin
+  Owner := Lua_GetOwner(L);
+  Voices := luaL_checknumber(L, 1);
+  lua_pushboolean(L, Assigned(Owner) and ((Voices = 1) or (Voices = 2)) and
+    Party.SetTeamVoices(Owner.Id, Trunc(Voices)));
+  Result := 1;
+end;
+
+function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
+var
+  Team, Voice, Voices: integer;
+  Singer: UTF8String;
+begin
+  Voices := Party.TeamVoiceCount;
+  lua_createtable(L, Length(Party.Teams), 0);
+  for Team := 0 to High(Party.Teams) do
+  begin
+    lua_pushinteger(L, Team + 1);
+    lua_createtable(L, 0, 3);
+    lua_pushstring(L, PChar(Party.Teams[Team].Name));
+    lua_setfield(L, -2, 'name');
+    lua_createtable(L, Voices, 0);
+    for Voice := 0 to Voices - 1 do
+    begin
+      lua_pushinteger(L, Voice + 1);
+      lua_pushinteger(L, Team * Voices + Voice + 1);
+      lua_settable(L, -3);
+    end;
+    lua_setfield(L, -2, 'members');
+    lua_createtable(L, Voices, 0);
+    for Voice := 0 to Voices - 1 do
+    begin
+      Singer := Party.TeamSingerName(Team, Voice);
+      lua_pushinteger(L, Voice + 1);
+      lua_pushstring(L, PChar(Singer));
+      lua_settable(L, -3);
+    end;
+    lua_setfield(L, -2, 'singers');
+    lua_settable(L, -3);
+  end;
+  Result := 1;
+end;
+
+function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Reason: UTF8String;
+begin
+  Reason := luaL_checkstring(L, 1);
+  Owner := Lua_GetOwner(L);
+  lua_pushboolean(L, Assigned(Owner) and Party.SetRoundUnavailable(Owner.Id, Reason));
   Result := 1;
 end;
 

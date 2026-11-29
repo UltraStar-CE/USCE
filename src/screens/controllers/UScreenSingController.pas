@@ -957,6 +957,15 @@ begin
 
   // prepare players
   SetLength(Player, PlayersPlay);
+  if Party.TeamVoiceCount = 2 then
+    for I := 0 to PlayersPlay - 1 do
+    begin
+      Player[I].Name := Party.TeamSingerName(I div 2, I mod 2);
+      Player[I].Level := Ini.Difficulty;
+      Player[I].Track := I mod 2;
+      PlayerNames[I + 1] := Player[I].Name;
+      PlayerDuetNames[I + 1] := Player[I].Name;
+    end;
 
   //Reset Player Medley stats
   if (ScreenSong.Mode = smMedley) then
@@ -1034,6 +1043,13 @@ procedure TScreenSingController.onShowFinish;
 var
   PlayerIndex: integer;
 begin
+  if (Party.TeamVoiceCount = 2) and not Party.TeamInputsReady then
+  begin
+    AudioInput.CaptureStop;
+    FadeTo(@ScreenSong);
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_INPUTS_UNAVAILABLE'));
+    Exit;
+  end;
   if ScreenContinuousPlayback.Session.Active and
     (ScreenContinuousPlayback.Session.Stage = psAdvance) then Exit;
   // hide cursor on singscreen show
@@ -1051,6 +1067,8 @@ begin
 
       LastSentencePerfect := false;
 
+      if Party.TeamVoiceCount = 2 then
+        VoiceAssignments.SetVoice(PlayerIndex, PlayerIndex mod 2, CurrentSong.VoiceCount);
       Track := VoiceAssignments.VoiceForPlayer(PlayerIndex, CurrentSong.VoiceCount);
     end;
 
@@ -1307,6 +1325,14 @@ begin
 
   if (not success) then
   begin
+    SongError();
+    Exit;
+  end;
+
+  if (Party.TeamVoiceCount = 2) and ((Length(CurrentSong.Tracks) <> 2) or
+     (CurrentSong.Tracks[0].ScoreValue <= 0) or (CurrentSong.Tracks[1].ScoreValue <= 0)) then
+  begin
+    CurrentSong.LastError := 'PARTY_TEAM_DUET_REQUIRED';
     SongError();
     Exit;
   end;
@@ -1849,8 +1875,9 @@ begin
       TracksJson := TracksJson + ',';
 
     LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
-    Concealed := (TrackIndex = 0) and (LineIndex >= 0) and
-      (LineIndex < Length(FHiddenLyricLines)) and FHiddenLyricLines[LineIndex];
+    Concealed := not Settings.LyricsVisible or ((TrackIndex = 0) and
+      (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
+      FHiddenLyricLines[LineIndex]);
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
       LyricText := CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Lyric
     else
@@ -2174,7 +2201,7 @@ end;
 
 procedure TScreenSingController.DispatchPartyLines(AtSongEnd: boolean);
 var
-  Track, LineIndex, PlayerIndex, SettledBeat, EndBeat, Count, Maximum, I: integer;
+  Track, LineIndex, PlayerIndex, SettledBeat, CommonSettledBeat, EndBeat, Count, Maximum, I: integer;
   Points, BonusMaximum: real;
   Singers: TPartyLineSingers;
   ChartLine: PLine;
@@ -2183,13 +2210,20 @@ begin
      not Party.HasLineCheckpoint then Exit;
   if Length(NextPartyLine) <> Length(CurrentSong.Tracks) then
     SetLength(NextPartyLine, Length(CurrentSong.Tracks));
+  CommonSettledBeat := High(integer);
+  if Party.TeamVoiceCount = 2 then
+    for PlayerIndex := 0 to PlayersPlay - 1 do
+    begin
+      if not Player[PlayerIndex].DetectionReady then Exit;
+      CommonSettledBeat := Min(CommonSettledBeat, Player[PlayerIndex].DetectionBeat);
+    end;
 
   for Track := 0 to High(NextPartyLine) do
   begin
     if (Track <> 0) and not CurrentSong.isDuet then Continue;
     if CurrentSong.Tracks[Track].ScoreValue <= 0 then Continue;
     Count := 0;
-    SettledBeat := High(integer);
+    SettledBeat := CommonSettledBeat;
     SetLength(Singers, PlayersPlay);
     for PlayerIndex := 0 to PlayersPlay - 1 do
     begin
@@ -2200,7 +2234,8 @@ begin
         Break;
       end;
       I := Player[PlayerIndex].DetectionBeat;
-      if not AtSongEnd and RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
+      if not AtSongEnd and not Party.LocalTeamSingerSlot(PlayerIndex) and
+         RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
          not PhoneAudio.Enabled then
         Dec(I, REMOTE_INPUT_LATE_BEAT_WINDOW);
       SettledBeat := Min(SettledBeat, I);
