@@ -50,6 +50,7 @@ uses
   SysUtils;
 
 const
+  SetupTeamRows = 3;       // Team fields provided by the desktop setup theme.
   SetupPlayersPerTeam = 4;  // Player fields provided by the desktop setup theme.
 
 type
@@ -64,8 +65,21 @@ type
       FLobbyCheckTick: QWord;
       FLobby: TPartyLobby;
       FCachedSetupValid: boolean;
-      FCachedTeamNames: array[0..Party_Teams_Max-1] of UTF8String;
-      FCachedPlayerNames: array[0..Party_Teams_Max-1, 0..SetupPlayersPerTeam-1] of UTF8String;
+      FCachedTeamNames: array[0..SetupTeamRows-1] of UTF8String;
+      FCachedPlayerNames: array[0..SetupTeamRows-1, 0..SetupPlayersPerTeam-1] of UTF8String;
+      FFormationId: UTF8String;
+      FFormationState: TJSONObject;
+      FFormationSerial: QWord;
+      FFormationHint: integer;
+      FFormationBack: integer;
+      procedure ToggleFormation;
+      procedure CloseFormation;
+      procedure TransferFormation;
+      procedure RefreshFormationHint;
+      procedure UpdateFormationPreview;
+      procedure ShowClassicLegend(Visible: boolean);
+      function ImportFormation(Draft: TJSONObject): string;
+      function FinishParty(ManualSetup: boolean): boolean;
       procedure PublishSeats(Force: boolean = false);
     public
       Team1Name: cardinal;
@@ -87,6 +101,7 @@ type
       Player12Name: cardinal;
 
       function ClaimSeat(Claim: TJSONObject): string;
+      function ReceiveFormation(MessageObject: TJSONObject): string;
       function Draw: boolean; override;
       constructor Create; override;
       destructor Destroy; override;
@@ -114,6 +129,7 @@ const
 implementation
 
 uses
+  Classes,
   UAvatars,
   UGraphic,
   UHelp,
@@ -153,7 +169,7 @@ var
   Team, Player: integer;
   TeamName, PlayerName: UTF8String;
 begin
-  for Team := 0 to Party_Teams_Max - 1 do
+  for Team := 0 to High(FCachedTeamNames) do
   begin
     TeamName := Button[Team * 5].Text[0].Text;
     if IsDefaultTeamName(TeamName, Team + 1) then
@@ -179,7 +195,7 @@ var
   Team, Player: integer;
   TeamName, PlayerName: UTF8String;
 begin
-  for Team := 0 to Party_Teams_Max - 1 do
+  for Team := 0 to High(FCachedTeamNames) do
   begin
     TeamName := FCachedTeamNames[Team];
     if IsDefaultTeamName(TeamName, Team + 1) then
@@ -267,7 +283,6 @@ end;
 procedure TScreenPartyPlayer.UpdateParty;
 var
     I, J: integer;
-    Col: TRGB;
     Owner: UTF8String;
     PhoneMic: boolean;
 begin
@@ -279,9 +294,6 @@ begin
 
   for I := 0 to CountTeams + 1 do
   begin
-    Ini.SingColor[I] := Num[I];
-    Ini.TeamColor[I] := Num[I];
-    
     Party.AddTeam(Button[I * 5].Text[0].Text);
 
     for J := 0 to CountPlayer[I] do
@@ -290,7 +302,26 @@ begin
       Party.AddPlayer(I, Button[I * 5 + 1 + J].Text[0].Text, Owner, PhoneMic);
     end;
 
-    // no avatar on Party
+  end;
+
+  if not FinishParty(true) then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
+    Party.Clear;
+  end;
+end;
+
+function TScreenPartyPlayer.FinishParty(ManualSetup: boolean): boolean;
+var
+  I, J: integer;
+  Col: TRGB;
+begin
+  Result := Party.ModesAvailable;
+  if not Result then Exit;
+  for I := 0 to High(Party.Teams) do
+  begin
+    Ini.SingColor[I] := Num[I];
+    Ini.TeamColor[I] := Num[I];
     AvatarPlayerTextures[I + 1] := NoAvatarTexture[I + 1];
 
     Col := GetPlayerColor(Num[I]);
@@ -325,29 +356,26 @@ begin
   ScreenPartyWin := TScreenPartyWin.Create;
   ScreenPartyScore := TScreenPartyScore.Create;
 
-  if (Party.ModesAvailable) then
-  begin //mode for current playersetup available
-    for I := CountTeams + 1 downto 0 do
-    begin
-      for J := CountPlayer[I] downto 0 do
-        Ini.RememberUsedNames([Button[I * 5 + 1 + J].Text[0].Text]);
-      Ini.RememberUsedTeamNames([Button[I * 5].Text[0].Text]);
-    end;
-    SaveCurrentSetup;
-    Ini.SaveNames;
-    FadeTo(@ScreenPartyRounds, SoundLib.Start);
-  end
-  else
+  for I := High(Party.Teams) downto 0 do
   begin
-    // no mode available for current player setup
-    ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
-    Party.Clear;
+    for J := High(Party.Teams[I].Players) downto 0 do
+      Ini.RememberUsedNames([Party.Teams[I].Players[J].Name]);
+    Ini.RememberUsedTeamNames([Party.Teams[I].Name]);
   end;
+  if ManualSetup then SaveCurrentSetup;
+  Ini.SaveNames;
+  FadeTo(@ScreenPartyRounds, SoundLib.Start);
 end;
 
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
 begin
   Result := inherited;
+  if ((PressedKey = SDLK_F8) and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> ''))) or
+     ((PressedKey = SDLK_F9) and (FFormationId <> '')) then
+  begin
+    SuppressKey := true;
+    Exit(true);
+  end;
   // only suppress special keys for now
   if GetNameTemplateIndexFromKey(PressedKey) <> -1 then
     if (Button[Interactions[Interaction].Num].Selected) then
@@ -401,6 +429,17 @@ function TScreenPartyPlayer.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
 begin
   Result := true;
   if not PressedDown then Exit;
+  if (PressedKey = SDLK_F8) and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> '')) then
+  begin
+    if not Repeated then ToggleFormation;
+    Exit;
+  end;
+  if FFormationId <> '' then
+  begin
+    if PressedKey = SDLK_ESCAPE then ToggleFormation
+    else if (PressedKey = SDLK_F9) and not Repeated then TransferFormation;
+    Exit;
+  end;
   if HandleNameSuggestionKey(PressedKey) then Exit;
 
   if (PressedDown) then
@@ -580,6 +619,7 @@ end;
 function TScreenPartyPlayer.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 begin
   Result := true;
+  if FFormationId <> '' then Exit;
   inherited ParseMouse(MouseButton, BtnDown, X, Y);
   SetTextInput(Interactions[Interaction].Typ = iButton);
 end;
@@ -587,6 +627,7 @@ end;
 constructor TScreenPartyPlayer.Create;
 var
   ButtonID: integer;
+  I: integer;
   TeamOptions: TUTF8StringArray;
   PlayerOptions: TUTF8StringArray;
 begin
@@ -594,6 +635,13 @@ begin
   FLobby := TPartyLobby.Create;
 
   LoadFromTheme(Theme.PartyPlayer);
+  FFormationHint := -1;
+  FFormationBack := -1;
+  for I := 0 to High(Theme.PartyPlayer.Text) do
+  begin
+    if Text[I].Text = Language.Translate('PARTY_PLAYER_DESC') then FFormationHint := I;
+    if Text[I].Text = Language.Translate('SING_LEGEND_NAVIGATE') then FFormationBack := I;
+  end;
 
   TeamOptions := CreateNumericOptionArray(2, 3);
   PlayerOptions := CreateNumericOptionArray(1, 4);
@@ -691,8 +739,177 @@ end;
 
 destructor TScreenPartyPlayer.Destroy;
 begin
+  FreeAndNil(FFormationState);
   FLobby.Free;
   inherited;
+end;
+
+procedure TScreenPartyPlayer.RefreshFormationHint;
+var
+  Connected: boolean;
+  RoomCode, Organizer, TextKey: UTF8String;
+  Seq, Count, I: integer;
+  People: TJSONData;
+  Person: TJSONObject;
+begin
+  if FFormationHint < 0 then Exit;
+  if FFormationId = '' then
+  begin
+    if RemoteBridgeIPC.PartyFormationSupported then TextKey := 'PARTY_FORMATION_HINT'
+    else TextKey := 'PARTY_PLAYER_DESC';
+    Text[FFormationHint].Text := Language.Translate(TextKey);
+    Exit;
+  end;
+  RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, Count);
+  if not Connected then
+  begin
+    Text[FFormationHint].Text := Language.Translate('PARTY_FORMATION_DISCONNECTED');
+    Exit;
+  end;
+  Organizer := '';
+  if Assigned(FFormationState) then
+  begin
+    People := FFormationState.Find('participants');
+    if (People is TJSONArray) then
+      for I := 0 to People.Count - 1 do
+        if People.Items[I] is TJSONObject then
+        begin
+          Person := TJSONObject(People.Items[I]);
+          if Person.Get('playerId', '') = FFormationState.Get('hostPlayerId', '') then
+            Organizer := Person.Get('name', '');
+        end;
+  end;
+  if Organizer = '' then
+    Text[FFormationHint].Text := Format(Language.Translate('PARTY_FORMATION_WAIT'), [RoomCode])
+  else
+    Text[FFormationHint].Text := Format(Language.Translate('PARTY_FORMATION_HOST'), [RoomCode, Organizer]);
+end;
+
+procedure TScreenPartyPlayer.CloseFormation;
+var
+  Packet: TJSONObject;
+begin
+  if FFormationId = '' then Exit;
+  Packet := TJSONObject.Create(['type', 'party.formation.close', 'lobbyId', FFormationId,
+    'requestId', FFormationId + '-close']);
+  try RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON); finally Packet.Free; end;
+  FFormationId := '';
+  FreeAndNil(FFormationState);
+  RestoreCachedSetup;
+  ShowClassicLegend(true);
+end;
+
+procedure TScreenPartyPlayer.ShowClassicLegend(Visible: boolean);
+var I: integer;
+begin
+  for I := 0 to High(Theme.PartyPlayer.Text) do
+    if (Text[I].Text = Language.Translate('PARTY_PLAYER_ENTER_NAME')) or
+       (Text[I].Text = Language.Translate('SING_LEGEND_CONTINUE')) then Text[I].Visible := Visible;
+  if FFormationBack >= 0 then
+    if Visible then Text[FFormationBack].Text := Language.Translate('SING_LEGEND_NAVIGATE')
+    else Text[FFormationBack].Text := Language.Translate('PARTY_FORMATION_RETURN');
+  for I := 0 to High(Theme.PartyPlayer.Statics) do
+    if SameText(Theme.PartyPlayer.Statics[I].Tex, 'ButtonNavi') or
+       SameText(Theme.PartyPlayer.Statics[I].Tex, 'ButtonAZ') or
+       SameText(Theme.PartyPlayer.Statics[I].Tex, 'ButtonEnter') then Statics[I].Visible := Visible;
+end;
+
+procedure TScreenPartyPlayer.UpdateFormationPreview;
+var
+  Teams, People: TJSONData;
+  Team, Person: TJSONObject;
+  TeamId: UTF8String;
+  I, J, PlayerCount, ButtonOffset: integer;
+begin
+  for I := 0 to High(Button) do Button[I].Visible := false;
+  if not Assigned(FFormationState) then Exit;
+  Teams := FFormationState.Find('teams');
+  People := FFormationState.Find('participants');
+  if not (Teams is TJSONArray) or not (People is TJSONArray) then Exit;
+  for I := 0 to High(CountPlayer) do
+  begin
+    if (I >= Teams.Count) or not (Teams.Items[I] is TJSONObject) then Break;
+    Team := TJSONObject(Teams.Items[I]);
+    TeamId := Team.Get('id', '');
+    ButtonOffset := I * (SetupPlayersPerTeam + 1);
+    PlayerCount := 0;
+    for J := 0 to People.Count - 1 do
+      if People.Items[J] is TJSONObject then
+      begin
+        Person := TJSONObject(People.Items[J]);
+        if (Person.Get('teamId', '') <> TeamId) or Person.Get('spectator', true) then Continue;
+        Inc(PlayerCount);
+        if PlayerCount > SetupPlayersPerTeam then Continue;
+        Button[ButtonOffset + PlayerCount].Text[0].Text := Person.Get('name', '');
+        Button[ButtonOffset + PlayerCount].Visible := true;
+      end;
+    Button[ButtonOffset].Text[0].Text := Format('%s (%d)', [Team.Get('name', ''), PlayerCount]);
+    Button[ButtonOffset].Visible := true;
+  end;
+end;
+
+procedure TScreenPartyPlayer.ToggleFormation;
+var
+  Packet: TJSONObject;
+  I: integer;
+begin
+  if FFormationId <> '' then
+  begin
+    CloseFormation;
+    FLobbyOpen := true;
+    SelectsS[SelectTeams].Visible := true;
+    for I := 0 to High(SelectPlayers) do SelectsS[SelectPlayers[I]].Visible := true;
+    UpdateInterface;
+    PublishSeats(true);
+    SetTextInput(Interactions[Interaction].Typ = iButton);
+    RefreshFormationHint;
+    Exit;
+  end;
+  if not RemoteBridgeIPC.PartyFormationSupported then Exit;
+  CacheCurrentSetup;
+  FLobbyOpen := false;
+  PublishSeats(true);
+  Inc(FFormationSerial);
+  FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
+  Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
+    'requestId', FFormationId + '-open', 'maxTeams', Length(CountPlayer),
+    'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', Length(CountPlayer) * IMaxPlayerCount]);
+  try RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON); finally Packet.Free; end;
+  SelectsS[SelectTeams].Visible := false;
+  for I := 0 to High(SelectPlayers) do SelectsS[SelectPlayers[I]].Visible := false;
+  UpdateFormationPreview;
+  ShowClassicLegend(false);
+  StopTextInput;
+  RefreshFormationHint;
+end;
+
+procedure TScreenPartyPlayer.TransferFormation;
+var
+  People: TJSONData;
+  Person, Packet: TJSONObject;
+  I, StartIndex: integer;
+  Current, Target: UTF8String;
+begin
+  if not Assigned(FFormationState) then Exit;
+  People := FFormationState.Find('participants');
+  if not (People is TJSONArray) or (People.Count < 2) then Exit;
+  Current := FFormationState.Get('hostPlayerId', '');
+  StartIndex := -1;
+  for I := 0 to People.Count - 1 do
+    if (People.Items[I] is TJSONObject) and
+       (TJSONObject(People.Items[I]).Get('playerId', '') = Current) then StartIndex := I;
+  for I := 1 to People.Count do
+    if People.Items[(StartIndex + I) mod People.Count] is TJSONObject then
+    begin
+      Person := TJSONObject(People.Items[(StartIndex + I) mod People.Count]);
+      Target := Person.Get('playerId', '');
+      if (Target = '') or (Target = Current) or not Person.Get('connected', false) then Continue;
+      Inc(FFormationSerial);
+      Packet := TJSONObject.Create(['type', 'party.formation.transfer', 'lobbyId', FFormationId,
+        'requestId', FFormationId + '-' + UIntToStr(FFormationSerial), 'targetPlayerId', Target]);
+      try RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON); finally Packet.Free; end;
+      Exit;
+    end;
 end;
 
 procedure TScreenPartyPlayer.PublishSeats(Force: boolean);
@@ -753,18 +970,152 @@ begin
   PublishSeats(true);
 end;
 
+function TScreenPartyPlayer.ImportFormation(Draft: TJSONObject): string;
+var
+  Candidate: TPartyGame;
+  BridgePlayers: TRemoteBridgePlayers;
+  ConnectedPlayer: TRemoteBridgePlayer;
+  TeamList, PublishedTeams, PublishedPeople, Players: TJSONData;
+  TeamEntry, Person, KnownTeam, KnownPerson: TJSONObject;
+  TeamId, PlayerId, TeamName, PlayerName: UTF8String;
+  I, J, K, ExpectedCount, AddedCount: integer;
+  PhoneMic: boolean;
+  UsedIds, UsedTeams: TStringList;
+  function MatchEntry(Entries: TJSONData; const Key, Id: UTF8String): TJSONObject;
+  var Index: integer;
+  begin
+    Result := nil;
+    if not (Entries is TJSONArray) then Exit;
+    for Index := 0 to Entries.Count - 1 do
+      if (Entries.Items[Index] is TJSONObject) and
+         (TJSONObject(Entries.Items[Index]).Get(Key, '') = Id) then
+        Exit(TJSONObject(Entries.Items[Index]));
+  end;
+begin
+  Result := 'stale_roster';
+  if not Assigned(FFormationState) or
+     (Draft.Get('revision', -1) <> FFormationState.Get('revision', -1) + 1) or
+     (Draft.Get('hostPlayerId', '') <> FFormationState.Get('hostPlayerId', '')) then Exit;
+  if not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
+  PublishedTeams := FFormationState.Find('teams');
+  PublishedPeople := FFormationState.Find('participants');
+  TeamList := Draft.Find('teams');
+  if not (TeamList is TJSONArray) or not (PublishedPeople is TJSONArray) or
+     (TeamList.Count < Party_Teams_Min) or (TeamList.Count > Length(CountPlayer)) then Exit('invalid_roster');
+
+  ExpectedCount := 0;
+  for I := 0 to PublishedPeople.Count - 1 do
+    if PublishedPeople.Items[I] is TJSONObject then
+    begin
+      Person := TJSONObject(PublishedPeople.Items[I]);
+      if not Person.Get('spectator', true) and (Person.Get('teamId', '') <> '') then Inc(ExpectedCount);
+    end;
+  if ExpectedCount > Length(CountPlayer) * IMaxPlayerCount then Exit('invalid_roster');
+  AddedCount := 0;
+  Candidate := TPartyGame.Create;
+  UsedIds := TStringList.Create;
+  UsedTeams := TStringList.Create;
+  try
+    UsedIds.CaseSensitive := true;
+    UsedTeams.CaseSensitive := true;
+    Result := 'invalid_roster';
+    for I := 0 to TeamList.Count - 1 do
+    begin
+      if not (TeamList.Items[I] is TJSONObject) then Exit;
+      TeamEntry := TJSONObject(TeamList.Items[I]);
+      TeamId := TeamEntry.Get('id', '');
+      TeamName := Trim(TeamEntry.Get('name', ''));
+      KnownTeam := MatchEntry(PublishedTeams, 'id', TeamId);
+      if (TeamId = '') or not Assigned(KnownTeam) or (KnownTeam.Get('name', '') <> TeamName) or
+         (TeamName = '') or (Length(TeamName) > 128) or (Pos(#0, TeamName) > 0) or
+         (UsedTeams.IndexOf(TeamId) >= 0) then Exit;
+      UsedTeams.Add(TeamId);
+      Players := TeamEntry.Find('players');
+      if not (Players is TJSONArray) or (Players.Count = 0) or (Players.Count > IMaxPlayerCount) or
+         (Candidate.AddTeam(TeamName) <> I) then Exit;
+      for J := 0 to Players.Count - 1 do
+      begin
+        if not (Players.Items[J] is TJSONObject) then Exit;
+        Person := TJSONObject(Players.Items[J]);
+        PlayerId := Person.Get('playerId', '');
+        KnownPerson := MatchEntry(PublishedPeople, 'playerId', PlayerId);
+        if (PlayerId = '') or (UsedIds.IndexOf(PlayerId) >= 0) or not Assigned(KnownPerson) or
+           (KnownPerson.Get('teamId', '') <> TeamId) or KnownPerson.Get('spectator', true) or
+           not (Person.Find('phoneMic') is TJSONBoolean) then Exit;
+        PhoneMic := Person.Get('phoneMic', false);
+        if PhoneMic <> KnownPerson.Get('phoneMic', false) then Exit;
+        PlayerName := '';
+        for ConnectedPlayer in BridgePlayers do
+          if ConnectedPlayer.Connected and (ConnectedPlayer.PlayerId = PlayerId) then
+            PlayerName := ConnectedPlayer.Name;
+        if PlayerName = '' then Exit('player_disconnected');
+        if (PlayerName <> Person.Get('name', '')) or (Candidate.AddPlayer(I, PlayerName, PlayerId, PhoneMic) <> J) then Exit;
+        UsedIds.Add(PlayerId);
+        Inc(AddedCount);
+      end;
+    end;
+    if AddedCount <> ExpectedCount then Exit;
+    Candidate.Modes := Party.Modes;
+    if not Candidate.ModesAvailable then Exit('no_modes');
+    SetLength(Party.Teams, Length(Candidate.Teams));
+    for K := 0 to High(Candidate.Teams) do Party.Teams[K] := Candidate.Teams[K];
+    if FinishParty(false) then Result := ''
+    else
+    begin
+      Party.Clear;
+      Result := 'no_modes';
+    end;
+  finally
+    UsedTeams.Free;
+    UsedIds.Free;
+    Candidate.Free;
+  end;
+end;
+
+function TScreenPartyPlayer.ReceiveFormation(MessageObject: TJSONObject): string;
+var
+  Kind: string;
+begin
+  Result := 'lobby_closed';
+  if (FFormationId = '') or (MessageObject.Get('lobbyId', '') <> FFormationId) then Exit;
+  Kind := MessageObject.Get('type', '');
+  if Kind = 'party.formation.ready' then Exit(ImportFormation(MessageObject));
+  if Kind = 'party.formation.state' then
+  begin
+    if MessageObject.Get('status', '') = 'closed' then ToggleFormation
+    else if not Assigned(FFormationState) or
+        (MessageObject.Get('revision', -1) >= FFormationState.Get('revision', -1)) then
+    begin
+      FreeAndNil(FFormationState);
+      FFormationState := MessageObject.Clone as TJSONObject;
+      UpdateFormationPreview;
+      RefreshFormationHint;
+    end;
+  end
+  else if (Kind = 'party.formation.ack') and
+      (MessageObject.Get('requestId', '') = FFormationId + '-open') and
+      not MessageObject.Get('accepted', false) then
+  begin
+    ToggleFormation;
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_FORMATION_FAILED'));
+  end;
+  Result := '';
+end;
+
 function TScreenPartyPlayer.Draw: boolean;
 begin
-  if FLobbyOpen and (GetTickCount64 >= FLobbyCheckTick) then
+  if GetTickCount64 >= FLobbyCheckTick then
   begin
     FLobbyCheckTick := GetTickCount64 + 250;
-    PublishSeats;
+    if FLobbyOpen then PublishSeats;
+    RefreshFormationHint;
   end;
   Result := inherited Draw;
 end;
 
 procedure TScreenPartyPlayer.OnHide;
 begin
+  CloseFormation;
   FLobbyOpen := false;
   PublishSeats(true);
   StopTextInput;
@@ -828,7 +1179,10 @@ begin
   FLobbyOpen := true;
   PublishSeats(true);
 
+  SelectsS[SelectTeams].Visible := true;
+  for I := 0 to High(SelectPlayers) do SelectsS[SelectPlayers[I]].Visible := true;
   UpdateInterface;
+  RefreshFormationHint;
   SetTextInput((Interaction >= 0) and (Interaction <= High(Interactions)) and
       (Interactions[Interaction].Typ = iButton));
 end;
