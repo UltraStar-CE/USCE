@@ -9,7 +9,7 @@ local survivalRules = {
   {option = "perfect_lines", name = "PARTY_PERFECT_LINES_NAME", intro = "PARTY_PERFECT_LINES_INTRO"},
 }
 local survivalRule, survival
-local duet, useHandicap, roundCues
+local teamVoices, useHandicap, roundCues
 local shortSong, halfReached
 local handicapRule
 local choirRule, choir
@@ -56,14 +56,16 @@ function plugin_init()
       labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
     }
   end
-  for _, option in ipairs({
-    {key = "team_duets", label = "PARTY_TEAM_DUETS_NAME"},
-    {key = "handicap", label = "MODE_TEAMHANDICAP_NAME"},
-  }) do
-    option.values, option.default = {0, 1}, 0
-    option.labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"}
-    randomOptions[#randomOptions + 1] = option
-  end
+  local voiceCounts = {}
+  local voiceLimit = Party.GetMaxTeamVoices and Party.GetMaxTeamVoices() or 2
+  for count = 1, voiceLimit do voiceCounts[count] = count end
+  randomOptions[#randomOptions + 1] = {
+    key = "team_voices", label = "PARTY_OPTION_TEAM_VOICES", values = voiceCounts, default = 1,
+  }
+  randomOptions[#randomOptions + 1] = {
+    key = "handicap", label = "MODE_TEAMHANDICAP_NAME", values = {0, 1}, default = 0,
+    labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
+  }
   randomOptions[#randomOptions + 1] = {
     key = "cues", label = "PARTY_OPTION_CUES", values = {0, 1, 2, 3}, default = 0,
     labels = {[0] = "PARTY_CUES_ALL", [1] = "PARTY_CUES_NO_LYRICS",
@@ -135,28 +137,27 @@ function PrepareRandomRace()
   if #rules == 2 and math.random() >= 0.5 then survivalRule = rules[2] end
   useHandicap = Party.GetOption("handicap") == 1
   shortSong = Party.GetOption("short_song") == 1
-  local requestedDuet = Party.GetOption("team_duets") == 1
-  duet = requestedDuet
+  teamVoices = Party.GetOption("team_voices") or 1
   roundCues = Party.GetOption("cues") or 0
   if Party.GetOption("choir") == 1 and type(ScreenSing.ShowMessage) == "function" then
     choir = {}
   end
-  if requestedDuet and survivalRule then
+  if teamVoices > 1 and survivalRule then
     if type(Party.SetRoundUnavailable) == "function" then
       Party.SetRoundUnavailable("PARTY_DUET_SURVIVAL_INCOMPATIBLE")
     end
     return Usdx.Translate("PARTY_DUET_SURVIVAL_INCOMPATIBLE")
   end
   if type(Party.SetTeamVoices) == "function" then
-    Party.SetTeamVoices(duet and 2 or 1)
-  elseif requestedDuet then
+    Party.SetTeamVoices(teamVoices)
+  elseif teamVoices > 1 then
     return Usdx.Translate("PARTY_TEAM_INPUTS_UNAVAILABLE")
   end
   randomTarget = survivalRule and full or
     finishRule.drawTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
   local names
   challenges, names = lineEffects.choose()
-  if #names > 0 or duet or useHandicap or roundCues > 0 or choir or shortSong then
+  if #names > 0 or teamVoices > 1 or useHandicap or roundCues > 0 or choir or shortSong then
     local goal
     if survivalRule then
       goal = Usdx.Translate(survivalRule.name)
@@ -167,7 +168,9 @@ function PrepareRandomRace()
     else
       goal = Usdx.Translate("PARTY_RACE_SHORT_GOAL"):gsub("{target}", tostring(randomTarget))
     end
-    if duet then goal = goal .. " + " .. Usdx.Translate("PARTY_TEAM_DUETS_NAME") end
+    if teamVoices > 1 then
+      goal = goal .. " + " .. Usdx.Translate("PARTY_TEAM_VOICES_INTRO"):gsub("{count}", tostring(teamVoices))
+    end
     if shortSong and (survivalRule or randomTarget ~= full) then
       goal = goal .. " + " .. Usdx.Translate("MODE_SHORTSONG_NAME")
     end
@@ -200,7 +203,7 @@ function StartRandomRace()
     if roundCues >= 2 then settings.NotesVisible = {} end
     ScreenSing.SetSettings(settings)
   end
-  BeginRace(randomTarget or full, duet and 2 or 1, useHandicap)
+  BeginRace(randomTarget or full, teamVoices, useHandicap)
   survival = survivalRule and {active = #rows, eliminated = {}, frozen = {}, checkpoint = 0}
   if type(Party.SetLineCheckpointEnabled) == "function" then
     Party.SetLineCheckpointEnabled(shortSong or useHandicap or survivalRule == survivalRules[2])
