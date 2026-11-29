@@ -34,7 +34,7 @@ interface
 {$I switches.inc}
 
 uses
-  ULua, UCommon, UPartyOptions;
+  ULua, UCommon, UPartyOptions, UPartyPhoneIdentity;
 
 type
   { array holds ids of modes or Party_Round_Random
@@ -129,6 +129,9 @@ type
 
     bPartyStarted: Boolean;
     FPreparingRound: boolean;
+    FMicRequestId: UTF8String;
+    FMicRetryAt: QWord;
+    FMicNeedsAck: boolean;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
@@ -166,11 +169,13 @@ type
     function LocalTeamSingerSlot(Slot: integer): boolean;
     function TeamSingerParticipantId(Slot: integer): UTF8String;
     function TeamSingerPhoneId(Slot: integer): UTF8String;
+    function OwnsCurrentRound(Owner: integer): boolean;
     function RequiresTeamInputPreflight: boolean;
     function SetTeamVoices(Owner, Voices: integer): boolean;
     function TeamInputsReady: boolean;
     function SetRoundUnavailable(Owner: integer; const Reason: UTF8String): boolean;
     function RoundBlockReason: UTF8String;
+    function RefreshMicHandoff: boolean;
 
     property CurrentRound: Integer read CurRound;
 
@@ -311,8 +316,8 @@ uses
   ULuaCore,
   URecord,
   URemoteInput,
-  UPartyPhoneIdentity,
   UPhoneAudio,
+  URemoteBridgeIPC,
   UDisplay,
   USong,
   USongs,
@@ -347,6 +352,9 @@ begin
 
   SetLength(Teams, 0); //remove team info
   SetLength(Rounds, 0); //remove round info
+  FMicRequestId := '';
+  FMicRetryAt := 0;
+  FMicNeedsAck := false;
 
   // clear times played
   for I := 0 to High(TimesPlayed) do
@@ -947,6 +955,7 @@ begin
     for I := 0 to High(Teams) do
       Teams[I].NextPlayer := GetRandomPlayer(I);
     PrepareCurrentRound;
+    RefreshMicHandoff;
   end;
 end;
 
@@ -1215,6 +1224,14 @@ begin
     Result := Teams[Team].Players[Index].ParticipantId;
 end;
 
+function TPartyGame.OwnsCurrentRound(Owner: integer): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and (Modes[Mode].Parent = Owner);
+end;
+
 function TPartyGame.RequiresTeamInputPreflight: boolean;
 var
   Slot: integer;
@@ -1238,10 +1255,27 @@ begin
   end;
 end;
 
+procedure CountPartyPhysicalChannels(var Counts: array of integer);
+var
+  Slot, Channel: integer;
+  Device: TAudioInputDevice;
+begin
+  for Slot := 0 to High(Counts) do Counts[Slot] := 0;
+  for Device in AudioInputProcessor.DeviceList do
+    if Assigned(Device) and (Device.CfgIndex >= 0) and
+       (Device.CfgIndex < Length(Ini.InputDeviceConfig)) then
+      with Ini.InputDeviceConfig[Device.CfgIndex] do
+        for Channel := 0 to High(ChannelToPlayerMap) do
+        begin
+          Slot := ChannelToPlayerMap[Channel] - 1;
+          if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < Length(Counts)) then
+            Inc(Counts[Slot]);
+        end;
+end;
+
 function TPartyGame.TeamInputsReady: boolean;
 var
-  Team, Voice, Slot, Channel, SingerCount, Previous: integer;
-  Device: TAudioInputDevice;
+  Team, Voice, Slot, SingerCount, Previous: integer;
   Counts: array[0..UIni.IMaxPlayerCount - 1] of integer;
   PhoneId, AssignedId: UTF8String;
 begin
@@ -1252,18 +1286,7 @@ begin
   for Team := 0 to High(Teams) do
     for Voice := 0 to TeamVoiceCount - 1 do
       if TeamSingerName(Team, Voice) = '' then Exit;
-
-  FillChar(Counts, SizeOf(Counts), 0);
-  for Device in AudioInputProcessor.DeviceList do
-    if Assigned(Device) and (Device.CfgIndex >= 0) and
-       (Device.CfgIndex < Length(Ini.InputDeviceConfig)) then
-      with Ini.InputDeviceConfig[Device.CfgIndex] do
-        for Channel := 0 to High(ChannelToPlayerMap) do
-        begin
-          Slot := ChannelToPlayerMap[Channel] - 1;
-          if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < SingerCount) then
-            Inc(Counts[Slot]);
-        end;
+  CountPartyPhysicalChannels(Counts);
   for Slot := 0 to SingerCount - 1 do
   begin
     PhoneId := TeamSingerPhoneId(Slot);
@@ -1293,15 +1316,86 @@ begin
   if Result then Rounds[CurRound].UnavailableReason := Reason;
 end;
 
+function TPartyGame.RefreshMicHandoff: boolean;
+var
+  Desired, Enrolled, Room: TPartyMicOwners;
+  Occupant: TPartyMicOwner;
+  Team: TParty_TeamInfo;
+  Singer: TParty_PlayerInfo;
+  Assignments: TPartyMicAssignments;
+  Reserved: TPartyMicReservations;
+  LocalCounts: array[0..High(TPartyMicReservations)-1] of integer;
+  Slot, Count, SingerCount: integer;
+  PhoneId: UTF8String;
+  NowTicks: QWord;
+begin
+  if (ActiveMode < 0) or (Rounds[CurRound].UnavailableReason <> '') then Exit(true);
+  Desired := nil;
+  SingerCount := Length(Teams) * TeamVoiceCount;
+  for Slot := 0 to SingerCount - 1 do
+  begin
+    PhoneId := TeamSingerPhoneId(Slot);
+    if PhoneId = '' then Continue;
+    Count := Length(Desired);
+    SetLength(Desired, Count + 1);
+    Desired[Count].PlayerId := PhoneId;
+    Desired[Count].Slot := Slot + 1;
+    Desired[Count].Connected := true;
+  end;
+  Enrolled := nil;
+  for Team in Teams do
+    for Singer in Team.Players do
+      if Singer.PhoneMic then
+      begin
+        Count := Length(Enrolled);
+        SetLength(Enrolled, Count + 1);
+        Enrolled[Count].PlayerId := Singer.ParticipantId;
+      end;
+  if (Length(Enrolled) = 0) and not FMicNeedsAck then Exit(true);
+  Result := false;
+  NowTicks := GetTickCount64;
+  if FMicRequestId <> '' then
+    case RemoteBridgeIPC.PartyMicRequestStatus(FMicRequestId) of
+      pmrsAccepted:
+        begin
+          FMicRequestId := '';
+          FMicNeedsAck := false;
+          FMicRetryAt := 0;
+        end;
+      pmrsRejected: FMicRequestId := '';
+      pmrsPending: if NowTicks < FMicRetryAt then Exit;
+    end;
+  if not RemoteBridgeIPC.PartyMicOwners(Room) then Exit(Length(Desired) = 0);
+  for Slot := 0 to High(Enrolled) do
+    for Occupant in Room do
+      if Occupant.PlayerId = Enrolled[Slot].PlayerId then Enrolled[Slot] := Occupant;
+  CountPartyPhysicalChannels(LocalCounts);
+  for Slot := Low(Reserved) to High(Reserved) do
+    Reserved[Slot] := (Slot <= SingerCount) or (LocalCounts[Slot - 1] <> 0);
+  if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments) then Exit;
+  if (Length(Assignments) <> 0) or FMicNeedsAck then
+  begin
+    if NowTicks < FMicRetryAt then Exit;
+    FMicRequestId := RemoteBridgeIPC.RequestPartyMicAssignment(Assignments);
+    FMicNeedsAck := true;
+    FMicRetryAt := NowTicks + 1500;
+    Exit;
+  end;
+  for Slot := 0 to High(Desired) do
+    if RemoteInputProcessor.AssignedPlayerId(Desired[Slot].Slot - 1) <> Desired[Slot].PlayerId then Exit;
+  Result := true;
+end;
+
 function TPartyGame.RoundBlockReason: UTF8String;
 var
   Team, Voice, Index, Slot: integer;
-  HasParticipant: boolean;
+  HasParticipant, HandoffReady: boolean;
 begin
   Result := '';
   if ActiveMode < 0 then Exit;
   Result := Rounds[CurRound].UnavailableReason;
   if Result <> '' then Exit;
+  HandoffReady := RefreshMicHandoff;
   HasParticipant := false;
   for Team := 0 to High(Teams) do
     for Voice := 0 to TeamVoiceCount - 1 do
@@ -1324,6 +1418,7 @@ begin
     if HasParticipant then Result := 'PARTY_MIXED_INPUTS_UNAVAILABLE'
     else Result := 'PARTY_TEAM_INPUTS_UNAVAILABLE';
   end;
+  if (Result = '') and not HandoffReady then Result := 'PARTY_ROSTER_PHONE_HANDOFF_PENDING';
 end;
 
 procedure TPartyGame.CallAfterSing;
