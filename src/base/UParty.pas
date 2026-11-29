@@ -41,6 +41,7 @@ type
     its length defines the number of rounds
     it is used as argument for TPartyGame.StartParty }
   ARounds = array of integer;
+  TPartyAudienceTargets = array of UTF8String;
 
   { element of APartyTeamRanking returned by TPartyGame.GetTeamRanking
     and parameter for TPartyGame.SetWinner }
@@ -167,6 +168,7 @@ type
     function TeamSingerIndex(Team, Voice: integer): integer;
     function LocalTeamSingerSlot(Slot: integer): boolean;
     function TeamSingerParticipantId(Slot: integer): UTF8String;
+    function AudienceCueTargets: TPartyAudienceTargets;
     function TeamSingerPhoneId(Slot: integer): UTF8String;
     function OwnsCurrentRound(Owner: integer): boolean;
     function RequiresTeamInputPreflight: boolean;
@@ -1201,6 +1203,29 @@ begin
   Team := Slot div Voices;
   Index := TeamSingerIndex(Team, Slot mod Voices);
   if Index >= 0 then Result := Teams[Team].Players[Index].ParticipantId;
+end;
+
+function TPartyGame.AudienceCueTargets: TPartyAudienceTargets;
+var
+  Team, Member, Voice, Count: integer;
+  Id: UTF8String;
+  Singing: boolean;
+begin
+  Result := nil;
+  if (not bPartyGame) or (ActiveMode < 0) then Exit;
+  for Team := 0 to High(Teams) do
+    for Member := 0 to High(Teams[Team].Players) do
+    begin
+      Id := Teams[Team].Players[Member].ParticipantId;
+      if Id = '' then Continue;
+      Singing := false;
+      for Voice := 0 to TeamVoiceCount - 1 do
+        if TeamSingerIndex(Team, Voice) = Member then Singing := true;
+      if Singing then Continue;
+      Count := Length(Result);
+      SetLength(Result, Count + 1);
+      Result[Count] := Id;
+    end;
 end;
 
 function TPartyGame.TeamSingerPhoneId(Slot: integer): UTF8String;

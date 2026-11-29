@@ -17,6 +17,7 @@ local survivalRules = {
 local survivalRule, survival
 local duet, useHandicap, roundCues
 local handicapRule
+local choirRule, choir
 
 function plugin_init()
   register("party mode: team score race", "1.0", "USCE", "")
@@ -26,6 +27,7 @@ function plugin_init()
   require("string")
   require("table")
   handicapRule = assert(Usdx.LoadPluginModule("party-handicap"))
+  choirRule = assert(Usdx.LoadPluginModule("party-choir"))
   Party.Register({
     Name = "Until5000Team",
     CanParty = true,
@@ -67,6 +69,10 @@ function plugin_init()
     key = "cues", label = "PARTY_OPTION_CUES", values = {0, 1, 2, 3}, default = 0,
     labels = {[0] = "PARTY_CUES_ALL", [1] = "PARTY_CUES_NO_LYRICS",
       [2] = "PARTY_CUES_NO_NOTES", [3] = "PARTY_CUES_NONE"},
+  }
+  randomOptions[#randomOptions + 1] = {
+    key = "choir", label = "PARTY_OPTION_CHOIR", values = {0, 1}, default = 0,
+    labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
   }
   Party.Register({
     Name = "RandomTargetTeam",
@@ -161,7 +167,16 @@ local function DrawRandomTarget(minimum, maximum)
   return first + step * math.min(count - 1, math.floor(draw * count))
 end
 
+local function SetChoirCue(phase)
+  local label
+  if phase == "ready" then label = Usdx.Translate("PARTY_CHOIR_READY") end
+  if phase == "sing" then label = Usdx.Translate("PARTY_CHOIR_SING") end
+  ScreenSing.ShowMessage(label)
+  if type(ScreenSing.SetAudienceCue) == "function" then ScreenSing.SetAudienceCue(phase, label) end
+end
+
 function PrepareRandomRace()
+  choir = nil
   local rules = {}
   for _, rule in ipairs(survivalRules) do
     if Party.GetOption(rule.option) == 1 then rules[#rules + 1] = rule end
@@ -172,6 +187,9 @@ function PrepareRandomRace()
   local requestedDuet = Party.GetOption("team_duets") == 1
   duet = requestedDuet
   roundCues = Party.GetOption("cues") or 0
+  if Party.GetOption("choir") == 1 and type(ScreenSing.ShowMessage) == "function" then
+    choir = {}
+  end
   if requestedDuet and survivalRule then
     if type(Party.SetRoundUnavailable) == "function" then
       Party.SetRoundUnavailable("PARTY_DUET_SURVIVAL_INCOMPATIBLE")
@@ -198,7 +216,7 @@ function PrepareRandomRace()
     end
     if #enabled > 0 then challenges = {enabled = enabled, applied = 0} end
   end
-  if #names > 0 or duet or useHandicap or roundCues > 0 then
+  if #names > 0 or duet or useHandicap or roundCues > 0 or choir then
     local goal
     if survivalRule then
       goal = Usdx.Translate(survivalRule.name)
@@ -212,6 +230,7 @@ function PrepareRandomRace()
     if roundCues > 0 then
       goal = goal .. " + " .. Usdx.Translate(({"PARTY_CUES_NO_LYRICS", "PARTY_CUES_NO_NOTES", "PARTY_CUES_NONE"})[roundCues])
     end
+    if choir then goal = goal .. " + " .. Usdx.Translate("PARTY_OPTION_CHOIR") end
     if #names == 0 then return goal end
     return (Usdx.Translate("PARTY_RACE_CHALLENGES_INTRO"):gsub("{goal}", function() return goal end)
       :gsub("{challenges}", function() return table.concat(names, ", ") end))
@@ -225,6 +244,10 @@ end
 
 function StartRandomRace()
   if challenges then challenges.applied, challenges.playback = 0, nil end
+  if choir then
+    choirRule.clear(choir, SetChoirCue)
+    choir.playback = nil
+  end
   if (roundCues or 0) > 0 then
     local settings = {}
     if roundCues % 2 == 1 then settings.LyricsVisible = false end
@@ -239,10 +262,10 @@ function StartRandomRace()
   return true
 end
 
-local function BuildChallengeTimeline(song)
+local function BuildChallengeTimeline(song, chart)
   local eligible = {}
   local hiddenLyrics = {}
-  for index, line in ipairs(ScreenSing.GetSongLines() or {}) do
+  for index, line in ipairs(chart or ScreenSing.GetSongLines() or {}) do
     if line.Scored and line.End > line.Start then
       eligible[#eligible + 1] = {index = index, first = line.Start, last = line.End}
     end
@@ -312,9 +335,18 @@ function PrepareRaceSong()
     survival.first, survival.last = ScreenSing.GetScoredChartRange()
     survival.rangeChecked = true
   end
-  if not challenges then return end
+  if not challenges and not choir then return end
   local _, _, song = ScreenSing.GetPerformancePosition()
-  if song ~= nil and challenges.song ~= song then BuildChallengeTimeline(song) end
+  if song == nil then return end
+  local needsChallenges = challenges and challenges.song ~= song
+  local needsChoir = choir and choir.song ~= song
+  if not needsChallenges and not needsChoir then return end
+  local chart = ScreenSing.GetSongLines() or {}
+  if needsChallenges then BuildChallengeTimeline(song, chart) end
+  if needsChoir then
+    choirRule.clear(choir, SetChoirCue)
+    choir.timeline, choir.song = choirRule.plan(chart, math.random), song
+  end
 end
 local function SetChallengeState(state)
   local mask = state and state.mask or 0
@@ -461,22 +493,33 @@ end
 
 function CheckRandomTarget()
   if challenges and rows and not places then UpdateChallenges() end
+  if choir and rows and not places then
+    local _, playback, song, time = ScreenSing.GetPerformancePosition()
+    if time ~= nil and song ~= nil then
+      if choir.song ~= song then PrepareRaceSong() end
+      if choir.timeline then choirRule.update(choir, time, playback, SetChoirCue) end
+    end
+  end
   if survival then
     if not places then
       DrainHandicap()
       if survivalRule == survivalRules[1] then CheckHoldRating() end
       if not places then ShowRaceScores(TeamScores()) end
     end
+    if choir and places then choirRule.clear(choir, SetChoirCue) end
     return true
   end
   local result = CheckTarget()
   if challenges and places then SetChallengeState(nil) end
+  if choir and places then choirRule.clear(choir, SetChoirCue) end
   return result
 end
 
 function RankRandomTeams()
   if challenges then SetChallengeState(nil) end
   challenges = nil
+  if choir then choirRule.clear(choir, SetChoirCue) end
+  choir = nil
   local result = RankTeams()
   survival, survivalRule = nil, nil
   return result
