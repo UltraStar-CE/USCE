@@ -6,7 +6,7 @@ end
 function register() end
 function require() end
 Party = {
-  Register = function(definition) mode = definition end,
+  Register = function(definition) if definition.Name == "TeamHandicap" then mode = definition end end,
   GetTeams = function() return {{Name = "Blue"}, {Name = "Gold"}} end,
   SetRoundRanking = function(value) ranking = value end,
   VoidRound = function() voided = true end,
@@ -16,7 +16,7 @@ ScreenSing = {
   SetScoreRows = SetRows,
 }
 
-dofile("game/plugins/team-handicap.usdx")
+dofile("game/plugins/team-score-race.usdx")
 assert(plugin_init() and mode.TeamCount[1] == 2 and mode.RawHighscores)
 
 local function StartRound()
@@ -80,7 +80,16 @@ Line(2, 1, 0)
 Line(3, 1, 1)
 AssertValues(2, 2)
 _G[mode.AfterSing]()
-assert(not voided and ranking[1] == 1 and ranking[2] == 2)
+assert(not voided and ranking[1] == 1 and ranking[2] == 1)
+
+StartRound()
+Line(1, 1, 0)
+Line(2, 1, 1)
+AssertValues(1, 1)
+Line(3, 10, 10)
+AssertValues(10, 11)
+_G[mode.AfterSing]()
+assert(not voided and ranking[1] == 2 and ranking[2] == 1)
 
 mode = nil
 ScreenSing.SetScoreRows = nil

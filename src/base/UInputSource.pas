@@ -22,7 +22,8 @@ var Local: TBooleanDynArray; Data: TJSONData;
 begin
   Result := pisNone;
   if (PlayerIndex < 0) or (PlayerIndex >= IMaxPlayerCount) then Exit;
-  if RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
+  if (not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex)) and
+     RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
   begin
     if (CachedAt[PlayerIndex] = 0) or (GetTickCount64 - CachedAt[PlayerIndex] >= 100) then
     begin
