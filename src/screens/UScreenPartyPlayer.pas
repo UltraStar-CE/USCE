@@ -706,7 +706,7 @@ begin
   RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, ConnectedPlayers);
 
   Roster := nil;
-  if FLobbyOpen and Connected then
+  if FLobbyOpen then
     for Team := 0 to CountTeams + 1 do
       for Singer := 0 to CountPlayer[Team] do
       begin

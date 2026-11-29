@@ -131,6 +131,14 @@ begin
     ClaimIs(0, 0, 'phone-a', true);
     Check(Lobby.Update(Roster, true, true, 'XYZ', 3), 'Room change must publish');
     ClaimIs(0, 0, '', false);
+    Check(Lobby.Claim(Lobby.Revision, '1/1', 'phone-b', 'Robin', true, Edits) = '', 'Bind before losing connection');
+    Apply;
+    Lobby.Update(Roster, true, true, 'XYZ', 3);
+    Lobby.Update(Roster, true, false, '', 4);
+    ClaimIs(0, 0, 'phone-b', true);
+    Roster[0].Name := 'New singer';
+    Check(not Lobby.Update(Roster, true, false, '', 4), 'An offline local edit must stay local');
+    ClaimIs(0, 0, '', false);
     Writeln('Party lobby tests passed.');
   finally
     Lobby.Free;
