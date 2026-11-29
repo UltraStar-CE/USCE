@@ -52,6 +52,40 @@ begin
   if not Condition then raise Exception.Create(MessageText);
 end;
 
+procedure CheckTeamRotation;
+var
+  Team, Singer: integer;
+  Rounds: ARounds;
+begin
+  Party.Clear;
+  for Team := 0 to 1 do
+  begin
+    Party.AddTeam('Team ' + IntToStr(Team));
+    for Singer := 0 to 3 do Party.AddPlayer(Team, IntToStr(Singer));
+  end;
+  SetLength(Rounds, 1);
+  Check(Party.StartGame(Rounds), 'Start the rotation fixture');
+  Party.Rounds[Party.CurrentRound].VoiceCount := 3;
+  for Team := 0 to High(Party.Teams) do
+  begin
+    Party.Teams[Team].NextPlayer := 3;
+    Check((Party.TeamSingerIndex(Team, 0) = 3) and (Party.TeamSingerIndex(Team, 1) = 0) and
+      (Party.TeamSingerIndex(Team, 2) = 1), 'Three-singer groups wrap around each roster');
+  end;
+  Party.IncTimesPlayed;
+  for Team := 0 to High(Party.Teams) do
+    for Singer := 0 to 3 do
+      Check(Party.Teams[Team].Players[Singer].TimesPlayed = Ord(Singer <> 2),
+        'All three active singers, and only those singers, receive their turn');
+  Party.Rounds[Party.CurrentRound].VoiceCount := 5;
+  Check(Party.RoundBlockReason = 'PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE',
+    'A group must not reuse a singer for more than one voice');
+  Party.Rounds[Party.CurrentRound].VoiceCount := 13;
+  Check(Party.RoundBlockReason = 'PARTY_TEAM_VOICE_CAPACITY_UNAVAILABLE',
+    'Too many simultaneous inputs must fail preflight before allocating slots');
+  WriteLn('PASS: three-voice rotation, distinct roster members, and input capacity.');
+end;
+
 function ToneSample(Frequency: real; Sample: integer): smallint;
 begin
   Result := Round(8192 * Sin(2 * Pi * Frequency * Sample / 48000));
@@ -233,6 +267,7 @@ begin
         Check(Length(Party.AudienceCueTargets) = 0,
           'Both active duet singers are excluded, as are unregistered inactive seats');
         WriteLn('PASS: choir cue recipients follow the live solo and duet roster.');
+        CheckTeamRotation;
       end;
       WriteLn('PASS: simulated USB pitch ', UsbPitch, ' and phone pitch ', PhonePitch,
         ' routed separately. Disconnect and impersonation did not credit the phone slot.');

@@ -151,6 +151,7 @@ type
     procedure SetRankingByScore;
     function ActiveMode: integer;
     procedure PrepareCurrentRound;
+    function TeamRosterBlockReason: UTF8String;
   public
     bPartyGame: boolean; //< are we playing party or standard mode
 
@@ -310,6 +311,7 @@ uses
   ULog,
   ULuaCore,
   URecord,
+  UVoiceParts,
   URemoteInput,
   UPhoneAudio,
   URemoteBridgeIPC,
@@ -913,14 +915,14 @@ end;
 
 { increases players TimesPlayed value }
 procedure TPartyGame.IncTimesPlayed;
-  var I: Integer;
+var
+  Team, Voice, Singer: integer;
 begin
-  for I := 0 to High(Teams) do
-    with Teams[I] do
+  for Team := 0 to High(Teams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
     begin
-      Inc(Players[NextPlayer].TimesPlayed);
-      if (TeamVoiceCount = 2) and (Length(Players) >= 2) then
-        Inc(Players[(NextPlayer + 1) mod Length(Players)].TimesPlayed);
+      Singer := TeamSingerIndex(Team, Voice);
+      if Singer >= 0 then Inc(Teams[Team].Players[Singer].TimesPlayed);
     end;
 end;
 
@@ -1178,7 +1180,8 @@ function TPartyGame.TeamVoiceCount: integer;
 begin
   Result := 1;
   if bPartyGame and (CurRound >= 0) and (CurRound <= High(Rounds)) and
-     (Rounds[CurRound].VoiceCount = 2) then Result := 2;
+     (Rounds[CurRound].VoiceCount >= 1) and (Rounds[CurRound].VoiceCount <= SupportedSongVoices) then
+    Result := Rounds[CurRound].VoiceCount;
 end;
 
 function TPartyGame.TeamSingerName(Team, Voice: integer): UTF8String;
@@ -1285,12 +1288,24 @@ var
   Mode: integer;
 begin
   Mode := ActiveMode;
-  Result := FPreparingRound and (Mode >= 0) and (Modes[Mode].Parent = Owner) and (Voices in [1, 2]);
+  Result := FPreparingRound and (Mode >= 0) and (Modes[Mode].Parent = Owner) and
+    (Voices >= 1) and (Voices <= SupportedSongVoices);
   if Result then
   begin
     Rounds[CurRound].VoiceCount := Voices;
     Result := TeamInputsReady;
   end;
+end;
+
+function TPartyGame.TeamRosterBlockReason: UTF8String;
+var Team, Voice: integer;
+begin
+  Result := '';
+  if not RequiresTeamInputPreflight then Exit;
+  if Length(Teams) * TeamVoiceCount > UIni.IMaxPlayerCount then Exit('PARTY_TEAM_VOICE_CAPACITY_UNAVAILABLE');
+  for Team := 0 to High(Teams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
+      if TeamSingerName(Team, Voice) = '' then Exit('PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE');
 end;
 
 procedure CountPartyPhysicalChannels(var Counts: array of integer);
@@ -1313,17 +1328,14 @@ end;
 
 function TPartyGame.TeamInputsReady: boolean;
 var
-  Team, Voice, Slot, SingerCount, Previous: integer;
+  Slot, SingerCount, Previous: integer;
   Counts: array[0..UIni.IMaxPlayerCount - 1] of integer;
   PhoneId, AssignedId: UTF8String;
 begin
   if not RequiresTeamInputPreflight then Exit(true);
   Result := false;
   SingerCount := Length(Teams) * TeamVoiceCount;
-  if SingerCount > Length(Counts) then Exit;
-  for Team := 0 to High(Teams) do
-    for Voice := 0 to TeamVoiceCount - 1 do
-      if TeamSingerName(Team, Voice) = '' then Exit;
+  if TeamRosterBlockReason <> '' then Exit;
   CountPartyPhysicalChannels(Counts);
   for Slot := 0 to SingerCount - 1 do
   begin
@@ -1368,6 +1380,7 @@ var
   NowTicks: QWord;
 begin
   if (ActiveMode < 0) or (Rounds[CurRound].UnavailableReason <> '') then Exit(true);
+  if TeamRosterBlockReason <> '' then Exit(false);
   Desired := nil;
   SingerCount := Length(Teams) * TeamVoiceCount;
   for Slot := 0 to SingerCount - 1 do
@@ -1433,6 +1446,7 @@ begin
   Result := '';
   if ActiveMode < 0 then Exit;
   Result := Rounds[CurRound].UnavailableReason;
+  if Result = '' then Result := TeamRosterBlockReason;
   if Result <> '' then Exit;
   if IsPrivateQuiz then Exit;
   HandoffReady := RefreshMicHandoff;
