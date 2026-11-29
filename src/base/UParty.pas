@@ -159,6 +159,7 @@ type
     Rounds: array of TParty_Round;    //< holds info which modes are played in this party game (if started)
     Teams: array of TParty_TeamInfo;  //< holds info of teams playing in current round (private for easy manipulation of lua functions)
 
+    FormationDefaults: TPartyOptionValues;
     Modes: array of TParty_ModeInfo;  //< holds info of registered party modes
 
     ShufflePool, ShuffleOrder: CardinalArray;
@@ -290,6 +291,7 @@ const
 
   { to indicate that element (mode) should set randomly in ARounds array }
   Party_Round_Random = -1;
+  Party_Formation_Mode = 'RandomTargetTeam';
 
   { values for TParty_TeamRanking.Rank }
   PR_First = 1;
@@ -347,6 +349,7 @@ begin
 
   bPartyStarted := false; //game not startet
 
+  FormationDefaults := nil;
   SetLength(Teams, 0); //remove team info
   SetLength(Rounds, 0); //remove round info
   FMicRequestId := '';
