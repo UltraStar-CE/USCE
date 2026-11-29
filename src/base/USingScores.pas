@@ -157,12 +157,19 @@ type
   aScorePopUp = array of TScorePopUp;
 
   TPartyScoreMembers = set of 0..MaxPlayers - 1;
+  TPartyScoreContribution = record
+    LabelText: UTF8String;
+    Points, Raw: integer;
+    HasRaw: boolean;
+  end;
+  TPartyScoreContributions = array of TPartyScoreContribution;
   TPartyScoreRow = record
     Members: TPartyScoreMembers;
     Caption: UTF8String;
     Value, Maximum: integer;
     Color: cardinal;
     HasColor: boolean;
+    Contributions: TPartyScoreContributions;
   end;
   TPartyScoreRows = array of TPartyScoreRow;
 
@@ -242,6 +249,7 @@ type
       constructor Create;
       destructor Destroy; override;
       procedure SetPartyRows(const Rows: TPartyScoreRows);
+      property CurrentTeamRows: TPartyScoreRows read PartyRows;
 
       // adds a position to array and increases position count
       procedure AddPosition(const pPosition: PScorePosition);

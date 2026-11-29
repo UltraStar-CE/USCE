@@ -94,6 +94,7 @@ type
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
     FPerformanceMessageVisible: boolean;
+    procedure CaptureTeamResults;
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
@@ -155,6 +156,9 @@ type
 
     // score manager:
     Scores: TSingScores;
+    TeamResult: TPartyScoreRows;
+    TeamNames: array[0..IMaxPlayerCount - 1] of UTF8String;
+    TeamAskPending: boolean;
 
     //the song was sung to the end
     SungToEnd: boolean;
@@ -240,6 +244,7 @@ type
 
     function FinishedMusic: boolean;
     function PerformanceComplete: boolean;
+    procedure DecideTeamSave(Allowed: boolean);
     procedure DispatchPartyLines(AtSongEnd: boolean = false);
     function ContinueDelayedScoring: boolean;
 
@@ -271,6 +276,7 @@ uses
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
+  UScreenScore,
   UDisplay,
   UDLLManager,
   UDraw,
@@ -966,6 +972,8 @@ begin
   //the song was sung to the end
   SungToEnd := false;
   PlaybackSeeked := false;
+  TeamResult := nil;
+  TeamAskPending := false;
 
   ClearSettings;
   Party.CallBeforeSing;
@@ -2378,6 +2386,7 @@ end;
 
 function TScreenSingController.LocalHighscoresAllowed: boolean;
 begin
+  if Length(TeamResult) > 0 then Exit(false);
   Result := (PlayersPlay > 0) and SungToEnd and not PlaybackSeeked and
     ((ScreenSong.Mode = smNormal) or
      ((ScreenSong.Mode in [smPartyClassic, smPartyFree]) and not CurrentSong.isDuet and
@@ -2385,6 +2394,71 @@ begin
   if Result and (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and Party.HasLineCheckpoint then
     Result := Party.RawHighscoresEnabled and PerformanceComplete and
       (CurrentSong.VoiceCount = 1) and HasStandardScoreFactors;
+end;
+
+procedure TScreenSingController.CaptureTeamResults;
+var
+  Team, Singer, Members: integer;
+  Rows: TPartyScoreRows;
+  UseRawScores: boolean;
+begin
+  if not PerformanceComplete or not Party.bPartyGame or (Party.TeamVoiceCount < 2) or
+     not (ScreenSong.Mode in [smPartyClassic, smPartyFree]) then Exit;
+  // Refresh the score rows after the last delayed notes and settled lines.
+  Party.CallOnSing;
+  Rows := Copy(Scores.CurrentTeamRows);
+  if (Length(Rows) = 0) or (Length(Rows) <> Length(Party.Teams)) then Exit;
+  for Team := 0 to High(Rows) do
+  begin
+    Members := 0;
+    UseRawScores := Length(Rows[Team].Contributions) = 0;
+    if UseRawScores then SetLength(Rows[Team].Contributions, Party.TeamVoiceCount);
+    for Singer := 0 to High(Player) do
+      if Singer in Rows[Team].Members then
+      begin
+        if Members >= Party.TeamVoiceCount then Exit;
+        TeamNames[Singer] := Player[Singer].Name;
+        if UseRawScores then
+          with Rows[Team].Contributions[Members] do
+          begin
+            LabelText := TeamNames[Singer];
+            Points := Player[Singer].ScoreTotalInt;
+          end;
+        Inc(Members);
+      end;
+    if Members <> Party.TeamVoiceCount then Exit;
+  end;
+  TeamResult := Rows;
+  TeamAskPending := Ini.PartyTeamSaveAction <> 2;
+  if Ini.PartyTeamSaveAction = 0 then DecideTeamSave(true);
+end;
+
+procedure TScreenSingController.DecideTeamSave(Allowed: boolean);
+var
+  Entries: TTeamScoreEntries;
+  Team, Singer: integer;
+begin
+  if not TeamAskPending then Exit;
+  TeamAskPending := false;
+  if not Allowed then Exit;
+  SetLength(Entries, Length(TeamResult));
+  for Team := 0 to High(TeamResult) do
+  begin
+    Entries[Team].Score := TeamResult[Team].Value;
+    Entries[Team].Level := High(integer);
+    for Singer := 0 to High(Player) do
+      if Singer in TeamResult[Team].Members then
+      begin
+        if Entries[Team].Name <> '' then Entries[Team].Name := Entries[Team].Name + ' & ';
+        Entries[Team].Name := Entries[Team].Name + TeamNames[Singer];
+        // The existing table has only one difficulty. A mixed team is listed
+        // at its least demanding difficulty, so it can't outrank harder entries.
+        Entries[Team].Level := Min(Entries[Team].Level, Player[Singer].Level);
+        Entries[Team].TrackMask := Entries[Team].TrackMask or (1 shl Player[Singer].Track);
+      end;
+  end;
+  if not DataBase.SaveTeamScores(CurrentSong, Entries) then
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_SAVE_ERROR'));
 end;
 
 procedure TScreenSingController.Finish;
@@ -2404,6 +2478,7 @@ begin
   AudioPlayback.SetSyncSource(nil);
 
   if PerformanceComplete then DispatchPartyLines(true);
+  CaptureTeamResults;
   if LocalHighscoresAllowed then
   begin
     SaveLocalScores;
@@ -2532,6 +2607,11 @@ begin
       else if (ScreenSong.Mode = smNormal) and ScreenContinuousPlayback.BeginNormalResults then
       begin
         // The configured result policy owns the transition.
+      end
+      else if Length(TeamResult) > 0 then
+      begin
+        PrepareScoreScreen;
+        FadeTo(@ScreenScore);
       end
       else
         Party.CallAfterSing;

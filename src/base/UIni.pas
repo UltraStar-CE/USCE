@@ -245,7 +245,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyHighscores: integer;
+      PartyHighscores, PartyTeamSaveAction: integer;
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
@@ -460,6 +460,7 @@ const
 
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
   IPartyHighscores: array[0..2] of UTF8String = ('Nothing', 'Duels', 'FullSongs');
+  IPartyTeamSaveActions: array[0..2] of UTF8String = ('Yes', 'Ask', 'No');
 
   ISongKeyboard: array[0..1] of UTF8String = ('Modern', 'Classic');
   ISongKeyboardTranslated: array[0..1] of UTF8String = ('Modern', 'Classic');
@@ -2019,6 +2020,8 @@ begin
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
   PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
+  PartyTeamSaveAction := ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveTeamScores',
+    ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveScores', 1));
 
   // SingScores
   SingScores := ReadArrayIndex(ISingScores, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'On');
@@ -2290,6 +2293,7 @@ begin
     //Party Popup
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);
+    IniFile.WriteString('Party', 'SaveTeamScores', IPartyTeamSaveActions[PartyTeamSaveAction]);
 
     //SingScores
     IniFile.WriteString('Advanced', 'SingScores', ISingScores[SingScores]);
