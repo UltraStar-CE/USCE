@@ -74,6 +74,7 @@ uses
   UScreenSongJumpto,
   {Party Screens}
   UScreenPartyNewRound,
+  UScreenPartyQuiz,
   UScreenPartyScore,
   UScreenPartyOptions,
   UScreenPartyWin,
@@ -159,6 +160,7 @@ var
   //Party Screens
   //ScreenSingModi:         TScreenSingModi;
   ScreenPartyNewRound:    TScreenPartyNewRound;
+  ScreenPartyQuiz:        TScreenPartyQuiz;
   ScreenPartyScore:       TScreenPartyScore;
   ScreenPartyWin:         TScreenPartyWin;
   ScreenPartyOptions:     TScreenPartyOptions;
@@ -1069,6 +1071,7 @@ begin
   ScreenPopupSendScore := TScreenPopupSendScore.Create;
   ScreenPopupScoreDownload := TScreenPopupScoreDownload.Create;
   ScreenPartyNewRound :=    TScreenPartyNewRound.Create;
+  ScreenPartyQuiz :=        TScreenPartyQuiz.Create;
   SetLoadingTitle('Loading ScreenPartyScore & ScreenPartyWin');
   ScreenPartyScore :=       TScreenPartyScore.Create;
   ScreenPartyWin :=         TScreenPartyWin.Create;
@@ -1126,6 +1129,7 @@ begin
   FreeAndNil(ScreenPopupInsertUser);
   FreeAndNil(ScreenPopupSendScore);
   FreeAndNil(ScreenPopupScoreDownload);
+  FreeAndNil(ScreenPartyQuiz);
   FreeAndNil(ScreenPartyNewRound);
   FreeAndNil(ScreenPartyScore);
   FreeAndNil(ScreenPartyWin);
