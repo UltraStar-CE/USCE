@@ -106,6 +106,7 @@ var
   StartUs: int64;
   Bound: boolean;
   Rounds: ARounds;
+  CueTargets: TPartyAudienceTargets;
 begin
   Ini := TIni.Create;
   Device := TSimulatedUsb.Create;
@@ -129,10 +130,19 @@ begin
         Party.AddTeam('Local');
         Party.AddTeam('Phone');
         Party.AddPlayer(0, 'Same name', 'controller', false);
+        Party.AddPlayer(0, 'Same name', 'waiting-phone', true);
         Party.AddPlayer(1, 'Same name', 'phone');
+        Party.AddPlayer(1, 'Same name', 'waiting-controller', false);
+        Party.AddPlayer(1, 'Same name');
         SetLength(Party.Modes, 1);
         SetLength(Rounds, 1);
         Check(Party.StartGame(Rounds), 'Start the real Party roster');
+        Party.Teams[0].NextPlayer := 0;
+        Party.Teams[1].NextPlayer := 0;
+        CueTargets := Party.AudienceCueTargets;
+        Check((Length(CueTargets) = 2) and
+          (CueTargets[0] = 'waiting-phone') and (CueTargets[1] = 'waiting-controller'),
+          'Only inactive enrolled participants may receive choir cues');
         Check((Party.Teams[0].Players[0].ParticipantId = 'controller') and
           (Party.TeamSingerParticipantId(0) = 'controller') and
           (Party.TeamSingerPhoneId(0) = '') and Party.LocalTeamSingerSlot(0),
@@ -214,6 +224,15 @@ begin
         Check(Party.TeamInputsReady and Phone.ToneValid and (Phone.ToneAbs mod 12 = PhonePitch),
           'The same phone ID can reconnect and resume its original scoring slot');
         WriteLn('PASS: roster-bound timestamped capture, replacement rejection, and same-ID reconnect.');
+        Party.Teams[0].NextPlayer := 1;
+        CueTargets := Party.AudienceCueTargets;
+        Check((Length(CueTargets) = 2) and
+          (CueTargets[0] = 'controller') and (CueTargets[1] = 'waiting-controller'),
+          'A phone selected as the next lead must leave the cue audience');
+        Party.Rounds[Party.CurrentRound].VoiceCount := 2;
+        Check(Length(Party.AudienceCueTargets) = 0,
+          'Both active duet singers are excluded, as are unregistered inactive seats');
+        WriteLn('PASS: choir cue recipients follow the live solo and duet roster.');
       end;
       WriteLn('PASS: simulated USB pitch ', UsbPitch, ' and phone pitch ', PhonePitch,
         ' routed separately. Disconnect and impersonation did not credit the phone slot.');

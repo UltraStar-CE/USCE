@@ -1117,7 +1117,8 @@ procedure TScreenSingView.FadeMessage();
 var
   factor: real;
 begin
-  if ((SDL_GetTicks - ScreenSing.MessageTime)/1000 > MAX_MESSAGE) then
+  if not ScreenSing.PerformanceMessageVisible and
+     ((SDL_GetTicks - ScreenSing.MessageTime)/1000 > MAX_MESSAGE) then
   begin
     if (ScreenSing.MessageTimeFade = 0) then
       ScreenSing.MessageTimeFade := SDL_GetTicks();
