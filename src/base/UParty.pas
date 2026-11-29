@@ -57,6 +57,7 @@ type
   AParty_ModeList = array of TParty_RoundList;
   TPartyLineSinger = record
     Player, Score: integer;
+    Perfect: boolean;
   end;
   TPartyLineSingers = array of TPartyLineSinger;
 
@@ -65,6 +66,7 @@ type
     Mode:   Integer;
     Options: TPartyOptionValues;
     Instruction: UTF8String;
+    LineCheckpointEnabled: boolean;
     AlreadyPlayed: Boolean; //< true if round was already played
     Ranking: AParty_TeamRanking;
     RankingSet: Boolean; //< true if Self.Ranking is already set
@@ -193,6 +195,8 @@ type
     function StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues = nil): Boolean;
     function CurrentModeOption(Owner: integer; const Key: UTF8String; out Value: integer): boolean;
     function HasLineCheckpoint: boolean;
+    function HasLineCallback: boolean;
+    function SetLineCheckpointEnabled(Owner: integer; Enabled: boolean): boolean;
     function RawHighscoresEnabled: boolean;
     function VoidRound(Owner: integer): boolean;
     procedure CallOnLine(Track, Line, EndBeat, Maximum: integer; const Singers: TPartyLineSingers);
@@ -650,6 +654,7 @@ begin
         Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, nil);
 
       Self.Rounds[I].AlreadyPlayed := false;
+      Self.Rounds[I].LineCheckpointEnabled := Modes[Mode].Functions.OnLine <> '';
       Self.Rounds[I].RankingSet := false;
 
       SetLength(Self.Rounds[I].Ranking, 0);
@@ -694,11 +699,26 @@ begin
 end;
 
 function TPartyGame.HasLineCheckpoint: boolean;
+begin
+  Result := HasLineCallback and Rounds[CurRound].LineCheckpointEnabled;
+end;
+
+function TPartyGame.HasLineCallback: boolean;
 var
   Mode: integer;
 begin
   Mode := ActiveMode;
   Result := (Mode >= 0) and (Modes[Mode].Functions.OnLine <> '');
+end;
+
+function TPartyGame.SetLineCheckpointEnabled(Owner: integer; Enabled: boolean): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and (Modes[Mode].Parent = Owner) and
+    (Modes[Mode].Functions.OnLine <> '');
+  if Result then Rounds[CurRound].LineCheckpointEnabled := Enabled;
 end;
 
 function TPartyGame.RawHighscoresEnabled: boolean;
@@ -736,7 +756,7 @@ var
 
 begin
   Mode := ActiveMode;
-  if (Mode < 0) or (Modes[Mode].Functions.OnLine = '') then Exit;
+  if not HasLineCheckpoint then Exit;
   Plugin := LuaCore.GetPluginById(Modes[Mode].Parent);
   if not Assigned(Plugin) then Exit;
   State := Plugin.LuaState;
@@ -751,9 +771,11 @@ begin
   for I := 0 to High(Singers) do
   begin
     lua_pushinteger(State, I + 1);
-    lua_createtable(State, 0, 2);
+    lua_createtable(State, 0, 3);
     IntegerField('player', Singers[I].Player);
     IntegerField('score', Singers[I].Score);
+    lua_pushboolean(State, Singers[I].Perfect);
+    lua_setfield(State, -2, 'perfect');
     lua_settable(State, -3);
   end;
   lua_setfield(State, -2, 'singers');
