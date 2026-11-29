@@ -66,6 +66,8 @@ type
     Mode:   Integer;
     Options: TPartyOptionValues;
     Instruction: UTF8String;
+    UnavailableReason: UTF8String;
+    VoiceCount: integer;
     LineCheckpointEnabled: boolean;
     AlreadyPlayed: Boolean; //< true if round was already played
     Ranking: AParty_TeamRanking;
@@ -124,6 +126,7 @@ type
     CurRound: Integer;   //< indicates which of the elements of Rounds is played next (at the moment)
 
     bPartyStarted: Boolean;
+    FPreparingRound: boolean;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
@@ -155,6 +158,13 @@ type
     function NextRandomSong(const Candidates: CardinalArray): integer;
     function LocalHighscoresEnabled: boolean;
     function CurrentSingerName(Team: integer): UTF8String;
+    function TeamVoiceCount: integer;
+    function TeamSingerName(Team, Voice: integer): UTF8String;
+    function LocalTeamSingerSlot(Slot: integer): boolean;
+    function SetTeamVoices(Owner, Voices: integer): boolean;
+    function TeamInputsReady: boolean;
+    function SetRoundUnavailable(Owner: integer; const Reason: UTF8String): boolean;
+    function RoundBlockReason: UTF8String;
 
     property CurrentRound: Integer read CurRound;
 
@@ -291,6 +301,8 @@ uses
   ULanguage,
   ULog,
   ULuaCore,
+  URecord,
+  URemoteInput,
   UDisplay,
   USong,
   USongs,
@@ -654,6 +666,7 @@ begin
         Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, nil);
 
       Self.Rounds[I].AlreadyPlayed := false;
+      Self.Rounds[I].VoiceCount := 1;
       Self.Rounds[I].LineCheckpointEnabled := Modes[Mode].Functions.OnLine <> '';
       Self.Rounds[I].RankingSet := false;
 
@@ -876,7 +889,11 @@ procedure TPartyGame.IncTimesPlayed;
 begin
   for I := 0 to High(Teams) do
     with Teams[I] do
+    begin
       Inc(Players[NextPlayer].TimesPlayed);
+      if (TeamVoiceCount = 2) and (Length(Players) >= 2) then
+        Inc(Players[(NextPlayer + 1) mod Length(Players)].TimesPlayed);
+    end;
 end;
 
 { increases round counter by 1 and clears all round specific information;
@@ -922,6 +939,7 @@ var
   State: Plua_State;
 begin
   Rounds[CurRound].Instruction := '';
+  Rounds[CurRound].UnavailableReason := '';
   Mode := ActiveMode;
   if (Mode < 0) or (Modes[Mode].Functions.PrepareRound = '') then Exit;
   Plugin := LuaCore.GetPluginById(Modes[Mode].Parent);
@@ -929,11 +947,13 @@ begin
   State := Plugin.LuaState;
   if State = nil then Exit;
   Top := lua_gettop(State);
+  FPreparingRound := true;
   try
     if Plugin.CallFunctionByName(Modes[Mode].Functions.PrepareRound, 0, 1) then
       if lua_type(State, -1) = LUA_TSTRING then
         Rounds[CurRound].Instruction := lua_tostring(State, -1);
   finally
+    FPreparingRound := false;
     if Plugin.LuaState = State then lua_settop(State, Top);
   end;
 end;
@@ -1061,7 +1081,7 @@ begin
 
   //set correct playersplay
   if (bPartyGame) then
-    PlayersPlay := Length(Teams);
+    PlayersPlay := Length(Teams) * TeamVoiceCount;
 
   if (ScreenSong.Mode = smPartyTournament) then
     PlayersPlay := 2;
@@ -1117,11 +1137,89 @@ end;
 
 function TPartyGame.CurrentSingerName(Team: integer): UTF8String;
 begin
+  Result := TeamSingerName(Team, 0);
+end;
+
+function TPartyGame.TeamVoiceCount: integer;
+begin
+  Result := 1;
+  if bPartyGame and (CurRound >= 0) and (CurRound <= High(Rounds)) and
+     (Rounds[CurRound].VoiceCount = 2) then Result := 2;
+end;
+
+function TPartyGame.TeamSingerName(Team, Voice: integer): UTF8String;
+begin
   Result := '';
   if (Team < 0) or (Team >= Length(Teams)) then Exit;
   with Teams[Team] do
-    if (NextPlayer >= 0) and (NextPlayer < Length(Players)) then
-      Result := Players[NextPlayer].Name;
+    if (NextPlayer >= 0) and (NextPlayer < Length(Players)) and
+       (Voice >= 0) and (Voice < Length(Players)) then
+      Result := Players[(NextPlayer + Voice) mod Length(Players)].Name;
+end;
+
+function TPartyGame.LocalTeamSingerSlot(Slot: integer): boolean;
+begin
+  Result := (TeamVoiceCount > 1) and (Slot >= 0) and (Slot < Length(Teams) * TeamVoiceCount);
+end;
+
+function TPartyGame.SetTeamVoices(Owner, Voices: integer): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := FPreparingRound and (Mode >= 0) and (Modes[Mode].Parent = Owner) and (Voices in [1, 2]);
+  if Result then
+  begin
+    Rounds[CurRound].VoiceCount := Voices;
+    Result := TeamInputsReady;
+  end;
+end;
+
+function TPartyGame.TeamInputsReady: boolean;
+var
+  Team, Voice, Slot, Channel, SingerCount: integer;
+  Device: TAudioInputDevice;
+  Counts: array[0..UIni.IMaxPlayerCount - 1] of integer;
+begin
+  if TeamVoiceCount = 1 then Exit(true);
+  Result := false;
+  SingerCount := Length(Teams) * TeamVoiceCount;
+  if SingerCount > Length(Counts) then Exit;
+  for Team := 0 to High(Teams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
+      if TeamSingerName(Team, Voice) = '' then Exit;
+
+  FillChar(Counts, SizeOf(Counts), 0);
+  for Device in AudioInputProcessor.DeviceList do
+    if Assigned(Device) and (Device.CfgIndex >= 0) and
+       (Device.CfgIndex < Length(Ini.InputDeviceConfig)) then
+      with Ini.InputDeviceConfig[Device.CfgIndex] do
+        for Channel := 0 to High(ChannelToPlayerMap) do
+        begin
+          Slot := ChannelToPlayerMap[Channel] - 1;
+          if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < SingerCount) then
+            Inc(Counts[Slot]);
+        end;
+  for Slot := 0 to SingerCount - 1 do
+    if (Counts[Slot] <> 1) or RemoteInputProcessor.HasAssignedPlayer(Slot) then Exit;
+  Result := true;
+end;
+
+function TPartyGame.SetRoundUnavailable(Owner: integer; const Reason: UTF8String): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := FPreparingRound and (Mode >= 0) and (Modes[Mode].Parent = Owner) and (Reason <> '');
+  if Result then Rounds[CurRound].UnavailableReason := Reason;
+end;
+
+function TPartyGame.RoundBlockReason: UTF8String;
+begin
+  Result := '';
+  if ActiveMode < 0 then Exit;
+  Result := Rounds[CurRound].UnavailableReason;
+  if (Result = '') and not TeamInputsReady then Result := 'PARTY_TEAM_INPUTS_UNAVAILABLE';
 end;
 
 procedure TPartyGame.CallAfterSing;

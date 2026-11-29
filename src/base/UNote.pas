@@ -212,6 +212,7 @@ uses
   UJoystick,
   ULanguage,
   MidiOut,
+  UParty,
   UPathUtils,
   UPlatform,
   UPlaylist,
@@ -452,15 +453,24 @@ begin
   Result := BPM * msTime / 60;
 end;
 
+function RemoteSingerAssigned(PlayerIndex: integer): boolean;
+begin
+  Result := (not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex)) and
+    RemoteInputProcessor.HasAssignedPlayer(PlayerIndex);
+end;
+
 function ConfiguredInputTrimMs(PlayerIndex: integer): integer;
 begin
-  Result := Ini.SlotDelay[PlayerIndex] + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex);
+  Result := Ini.SlotDelay[PlayerIndex];
+  if not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex) then
+    Result := Result + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex);
 end;
 
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
 begin
   Result := UnavailablePhoneCaptureOffset;
-  if not PhoneAudio.SupportsCaptureTimestamps then Exit;
+  if not PhoneAudio.SupportsCaptureTimestamps or
+     (Assigned(Party) and Party.LocalTeamSingerSlot(PlayerIndex)) then Exit;
   Result := PhoneAudio.Calibration.CaptureOffset(
     RemoteInputProcessor.AssignedPlayerId(PlayerIndex, true), ConfiguredInputTrimMs(PlayerIndex));
 end;
@@ -474,7 +484,7 @@ var
   CaptureOffset: integer;
 begin
   Result := ConfiguredInputTrimMs(PlayerIndex);
-  if PhoneAudio.Enabled and RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
+  if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) then
     Result := PhoneAudio.Calibration.EffectivePlayerDelay(PlayerIndex, Ini.MicDelay, Result);
   CaptureOffset := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
   if CaptureOffset <> UnavailablePhoneCaptureOffset then
@@ -815,7 +825,7 @@ begin
   for PlayerIndex := 0 to PlayersPlay - 1 do
   begin
     if ((not CurrentSong.isDuet) or (PlayerIndex mod 2 = Track)) and
-       RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
+       RemoteSingerAssigned(PlayerIndex) then
     begin
       Result := true;
       Exit;
@@ -1174,11 +1184,11 @@ begin
     if (not CurrentSong.isDuet) or (Player[PlayerIndex].Track = CP) then
     begin
       Player[PlayerIndex].LocalCaptureWindowPending := false;
-      IsRemotePlayer := RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
+      IsRemotePlayer := RemoteSingerAssigned(PlayerIndex) and
         not PhoneAudio.Enabled;
       SlotAbsent := (not IsRemotePlayer) and Screen.UsesSelectedLocalRoster and
         (PlayerIndex >= ScreenName.LocalPlayerCount) and
-        not RemoteInputProcessor.HasAssignedPlayer(PlayerIndex);
+        not RemoteSingerAssigned(PlayerIndex);
       CaptureOffsetMs := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
       ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
       DeadlineBeat := 0;
@@ -1322,7 +1332,7 @@ begin
 
         WindowSamples := CurrentSound.AnalysisBufferSize;
         MeasurePhoneBoost := PhoneAudio.SupportsPhoneThreshold and
-          RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
+          RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
           not IsUnpitchedNote(CurrentNoteType);
         WindowRate := 0;
         if ScoreWhenReady then WindowRate := PhonePcmSampleRate
@@ -1433,7 +1443,7 @@ begin
           end;
           if (Ini.PitchTrace <> 0) and not NoteAvailable and CurrentSound.ToneValid then
             AddGapSungNote(PlayerIndex, ActualBeat, CurrentSound.Tone);
-          if PhoneAudio.Enabled and RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
+          if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) and
             (GetEnvironmentVariable('USCE_AUDIO_ALIGNMENT_TRACE') = '1') then
           begin
             ActualTone := -100;
