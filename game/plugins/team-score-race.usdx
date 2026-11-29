@@ -11,6 +11,7 @@ local survivalRules = {
 }
 local survivalRule, survival
 local duet, useHandicap, roundCues
+local shortSong, halfReached
 local handicapRule
 local choirRule, choir
 
@@ -68,6 +69,10 @@ function plugin_init()
   }
   randomOptions[#randomOptions + 1] = {
     key = "choir", label = "PARTY_OPTION_CHOIR", values = {0, 1}, default = 0,
+    labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
+  }
+  randomOptions[#randomOptions + 1] = {
+    key = "short_song", label = "MODE_SHORTSONG_NAME", values = {0, 1}, default = 0,
     labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
   }
   Party.Register({
@@ -180,6 +185,7 @@ function PrepareRandomRace()
   survivalRule = rules[1]
   if #rules == 2 and math.random() >= 0.5 then survivalRule = rules[2] end
   useHandicap = Party.GetOption("handicap") == 1
+  shortSong = Party.GetOption("short_song") == 1
   local requestedDuet = Party.GetOption("team_duets") == 1
   duet = requestedDuet
   roundCues = Party.GetOption("cues") or 0
@@ -201,16 +207,21 @@ function PrepareRandomRace()
     DrawRandomTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
   local names
   challenges, names = lineEffects.choose()
-  if #names > 0 or duet or useHandicap or roundCues > 0 or choir then
+  if #names > 0 or duet or useHandicap or roundCues > 0 or choir or shortSong then
     local goal
     if survivalRule then
       goal = Usdx.Translate(survivalRule.name)
+    elseif randomTarget == full and shortSong then
+      goal = Usdx.Translate("MODE_SHORTSONG_NAME")
     elseif randomTarget == full then
       goal = Usdx.Translate("PARTY_OPTION_FULL")
     else
       goal = Usdx.Translate("PARTY_RACE_SHORT_GOAL"):gsub("{target}", tostring(randomTarget))
     end
     if duet then goal = goal .. " + " .. Usdx.Translate("PARTY_TEAM_DUETS_NAME") end
+    if shortSong and (survivalRule or randomTarget ~= full) then
+      goal = goal .. " + " .. Usdx.Translate("MODE_SHORTSONG_NAME")
+    end
     if useHandicap then goal = goal .. " + " .. Usdx.Translate("MODE_TEAMHANDICAP_NAME") end
     if roundCues > 0 then
       goal = goal .. " + " .. Usdx.Translate(({"PARTY_CUES_NO_LYRICS", "PARTY_CUES_NO_NOTES", "PARTY_CUES_NONE"})[roundCues])
@@ -228,6 +239,7 @@ function PrepareRandomRace()
 end
 
 function StartRandomRace()
+  halfReached = false
   if challenges then challenges.applied, challenges.playback = 0, nil end
   if choir then
     choirRule.clear(choir, SetChoirCue)
@@ -242,7 +254,7 @@ function StartRandomRace()
   BeginRace(randomTarget or full, duet and 2 or 1, useHandicap)
   survival = survivalRule and {active = #rows, eliminated = {}, frozen = {}, checkpoint = 0}
   if type(Party.SetLineCheckpointEnabled) == "function" then
-    Party.SetLineCheckpointEnabled(useHandicap or survivalRule == survivalRules[2])
+    Party.SetLineCheckpointEnabled(shortSong or useHandicap or survivalRule == survivalRules[2])
   end
   return true
 end
@@ -348,6 +360,10 @@ end
 
 function CheckRandomLine(event)
   QueueHandicapLine(event)
+  if shortSong and not halfReached and event.endSeconds then
+    local _, _, _, _, first, last = ScreenSing.GetPerformancePosition()
+    halfReached = first and last and last > first and event.endSeconds >= (first + last) / 2
+  end
   if survival and survivalRule == survivalRules[2] then
     DrainHandicap()
     CheckPerfectLine(event)
@@ -383,40 +399,6 @@ local function CheckHoldRating()
   EliminateTeams(failed)
 end
 
-function CheckRandomTarget()
-  if challenges and rows and not places then lineEffects.update(challenges) end
-  if choir and rows and not places then
-    local _, playback, song, time = ScreenSing.GetPerformancePosition()
-    if time ~= nil and song ~= nil then
-      if choir.song ~= song then PrepareRaceSong() end
-      if choir.timeline then choirRule.update(choir, time, playback, SetChoirCue) end
-    end
-  end
-  if survival then
-    if not places then
-      DrainHandicap()
-      if survivalRule == survivalRules[1] then CheckHoldRating() end
-      if not places then ShowRaceScores(TeamScores()) end
-    end
-    if choir and places then choirRule.clear(choir, SetChoirCue) end
-    return true
-  end
-  local result = CheckTarget()
-  if challenges and places then lineEffects.clear(challenges) end
-  if choir and places then choirRule.clear(choir, SetChoirCue) end
-  return result
-end
-
-function RankRandomTeams()
-  if challenges then lineEffects.clear(challenges) end
-  challenges = nil
-  if choir then choirRule.clear(choir, SetChoirCue) end
-  choir = nil
-  local result = RankTeams()
-  survival, survivalRule = nil, nil
-  return result
-end
-
 local function ScoreLevel(points)
   if target == full then return points end
   return math.min(points, target)
@@ -437,6 +419,48 @@ local function rank(scores)
   local placeByLevel, result = {}, {}
   for place, level in ipairs(levels) do placeByLevel[level] = place end
   for i, points in ipairs(scores) do result[i] = placeByLevel[ScoreLevel(points)] end
+  return result
+end
+
+function CheckRandomTarget()
+  if challenges and rows and not places then lineEffects.update(challenges) end
+  if choir and rows and not places then
+    local _, playback, song, time = ScreenSing.GetPerformancePosition()
+    if time ~= nil and song ~= nil then
+      if choir.song ~= song then PrepareRaceSong() end
+      if choir.timeline then choirRule.update(choir, time, playback, SetChoirCue) end
+    end
+  end
+  if survival then
+    if not places then
+      DrainHandicap()
+      if survivalRule == survivalRules[1] then CheckHoldRating() end
+      if not places then ShowRaceScores(TeamScores()) end
+    end
+  else
+    CheckTarget()
+  end
+  -- All tracks have delivered their settled line points by the next singing tick.
+  if halfReached and not places and rows then
+    local scores = TeamScores()
+    if scores then
+      places = survival and RankSurvivors(scores) or rank(scores)
+      ShowRaceScores(scores)
+      if not ScreenSing.GetPerformanceComplete() then ScreenSing.Finish() end
+    end
+  end
+  if challenges and places then lineEffects.clear(challenges) end
+  if choir and places then choirRule.clear(choir, SetChoirCue) end
+  return true
+end
+
+function RankRandomTeams()
+  if challenges then lineEffects.clear(challenges) end
+  challenges = nil
+  if choir then choirRule.clear(choir, SetChoirCue) end
+  choir = nil
+  local result = RankTeams()
+  survival, survivalRule, shortSong, halfReached = nil, nil, nil, nil
   return result
 end
 
