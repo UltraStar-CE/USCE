@@ -16,6 +16,7 @@ local survivalRules = {
 }
 local survivalRule, survival
 local duet, useHandicap, roundCues
+local handicapRule
 
 function plugin_init()
   register("party mode: team score race", "1.0", "USCE", "")
@@ -24,6 +25,7 @@ function plugin_init()
   require("math")
   require("string")
   require("table")
+  handicapRule = assert(Usdx.LoadPluginModule("party-handicap"))
   Party.Register({
     Name = "Until5000Team",
     CanParty = true,
@@ -113,13 +115,10 @@ local function BeginRace(goal, voices, handicap)
   places = nil
   rows = {}
   scoreSource = {voices = voices or 1}
-  if handicap then
-    scoreSource.handicap = {points = {}, pending = {}, lastLine = {}, evaluated = false}
-  end
   for index, team in ipairs(Party.GetTeams()) do
     rows[index] = {label = team.Name}
-    if handicap then scoreSource.handicap.points[index] = 0 end
   end
+  if handicap then scoreSource.handicap = handicapRule.new(#rows) end
   return true
 end
 
@@ -128,16 +127,16 @@ local function TeamScores()
   local scores = {}
   local singerScores = not scoreSource.handicap and ScreenSing.GetScores()
   for team, group in ipairs(scoreSource.groups) do
-    local sum = 0
     if scoreSource.handicap then
-      sum = scoreSource.handicap.points[team] / 10
+      scores[team] = handicapRule.score(scoreSource.handicap, team, #group.members)
     else
+      local sum = 0
       for _, slot in ipairs(group.members) do
         if singerScores[slot] == nil then return nil end
         sum = sum + singerScores[slot]
       end
+      scores[team] = math.floor(sum / #group.members)
     end
-    scores[team] = math.floor(sum / #group.members)
   end
   return scores
 end
@@ -356,50 +355,15 @@ end
 
 local function QueueHandicapLine(event)
   local handicap = scoreSource and scoreSource.handicap
-  if not handicap or places or event.track < 1 or event.track > scoreSource.voices or not BindScoreGroups() or
-     event.line <= (handicap.lastLine[event.track] or 0) then return end
-  local bySinger, totals = {}, {}
-  for _, Singer in ipairs(event.singers) do bySinger[Singer.player] = Singer.score end
-  for team, group in ipairs(scoreSource.groups) do
-    local total, present = 0, false
-    for _, slot in ipairs(group.members) do
-      if bySinger[slot] ~= nil then total, present = total + bySinger[slot], true end
-    end
-    if not present then return end
-    totals[team] = total
-  end
-  handicap.lastLine[event.track] = event.line
-  local beat = event.endBeat or event.line
-  local pending = handicap.pending[beat]
-  if pending then
-    for team, value in ipairs(totals) do pending[team] = pending[team] + value end
-  else
-    handicap.pending[beat] = totals
-  end
+  if not handicap or places or event.track < 1 or event.track > scoreSource.voices or not BindScoreGroups() then return end
+  handicapRule.queue(handicap, scoreSource.groups, event)
 end
 
 local function DrainHandicap(checkFinish)
   local handicap = scoreSource and scoreSource.handicap
   if not handicap or next(handicap.pending) == nil then return end
-  local beats = {}
-  for beat in pairs(handicap.pending) do beats[#beats + 1] = beat end
-  table.sort(beats)
-  for _, beat in ipairs(beats) do
-    local leader, lead, tied
-    for team, points in ipairs(handicap.points) do
-      if not survival or not survival.eliminated[team] then
-        local value = points / #scoreSource.groups[team].members
-        if not lead or value > lead then leader, lead, tied = team, value, false
-        elseif value == lead then tied = true end
-      end
-    end
-    if tied then leader = nil end
-    for team, value in ipairs(handicap.pending[beat]) do
-      handicap.points[team] = handicap.points[team] + (team == leader and 9 or 10) * value
-    end
-    handicap.pending[beat], handicap.evaluated = nil, true
-    if checkFinish and checkFinish(TeamScores()) then break end
-  end
+  local checkpoint = checkFinish and function() return checkFinish(TeamScores()) end
+  handicapRule.drain(handicap, scoreSource.groups, survival and survival.eliminated, checkpoint)
 end
 
 local function RankSurvivors(scores)
