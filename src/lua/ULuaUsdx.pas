@@ -48,6 +48,9 @@ function ULuaUsdx_Version(L: Plua_State): Integer; cdecl;
 { Usdx.Translate - returns the current language's text for a translation key }
 function ULuaUsdx_Translate(L: Plua_State): Integer; cdecl;
 
+{ Usdx.LoadPluginModule - executes a sibling Lua file by stem and returns its value,
+  or nil and an error. Resolves relative to the owning plugin's file. }
+function ULuaUsdx_LoadPluginModule(L: Plua_State): Integer; cdecl;
 { Usdx.Hook - returns an hook table with name and Unhook function
               arguments: event_name: string }
 function ULuaUsdx_Hook(L: Plua_State): Integer; cdecl;
@@ -57,17 +60,36 @@ function ULuaUsdx_Hook(L: Plua_State): Integer; cdecl;
 function ULuaUsdx_ShutMeDown(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaUsdx_Lib_f: array [0..5] of lual_reg = (
+  ULuaUsdx_Lib_f: array [0..6] of lual_reg = (
     (name:'Version'; func:ULuaUsdx_Version),
     (name:'Time'; func:ULuaUsdx_Time),
     (name:'Hook'; func:ULuaUsdx_Hook),
     (name:'ShutMeDown'; func:ULuaUsdx_ShutMeDown),
     (name:'Translate'; func:ULuaUsdx_Translate),
+    (name:'LoadPluginModule'; func:ULuaUsdx_LoadPluginModule),
     (name:nil;func:nil)
   );
 
 implementation
 uses sdl2, ULuaCore, ULuaUtils, UHookableEvent, UConfig, ULanguage;
+
+function ULuaUsdx_LoadPluginModule(L: Plua_State): Integer; cdecl;
+var
+  Name, Source, ChunkName: RawByteString;
+begin
+  Name := luaL_checkstring(L, 1);
+  if not Lua_GetOwner(L).ReadLocalModule(Name, Source, ChunkName) then
+  begin
+    lua_pushnil(L);
+    lua_pushstring(L, PChar('Could not read sibling Lua module: ' + Name));
+    Exit(2);
+  end;
+  if (luaL_loadbuffer(L, PChar(Source), Length(Source), PChar(ChunkName)) = 0) and
+     (lua_pcall(L, 0, 1, 0) = 0) then Exit(1);
+  lua_pushnil(L);
+  lua_insert(L, -2);
+  Result := 2;
+end;
 
 function ULuaUsdx_Translate(L: Plua_State): Integer; cdecl;
 var
