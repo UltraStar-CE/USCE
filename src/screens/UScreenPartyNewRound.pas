@@ -55,37 +55,26 @@ type
 
       TextNextRound: cardinal;
       TextNextRoundNo: cardinal;
-      TextNextPlayer1: cardinal;
-      TextNextPlayer2: cardinal;
-      TextNextPlayer3: cardinal;
+      TextNextPlayer: array[0..2] of cardinal;
 
       //Statics
       StaticRound: array [0..6] of cardinal;
 
       //Scores
-      TextScoreTeam1: cardinal;
-      TextScoreTeam2: cardinal;
-      TextScoreTeam3: cardinal;
-      TextNameTeam1: cardinal;
-      TextNameTeam2: cardinal;
-      TextNameTeam3: cardinal;
+      TextScoreTeam: array[0..2] of cardinal;
+      TextNameTeam: array[0..2] of cardinal;
 
-      TextTeam1Players: cardinal;
-      TextTeam2Players: cardinal;
-      TextTeam3Players: cardinal;
+      TextTeamPlayers: array[0..2] of cardinal;
 
-      StaticTeam1: cardinal;
-      StaticTeam2: cardinal;
-      StaticTeam3: cardinal;
-      StaticNextPlayer1: cardinal;
-      StaticNextPlayer2: cardinal;
-      StaticNextPlayer3: cardinal;
+      StaticTeam: array[0..2] of cardinal;
+      StaticNextPlayer: array[0..2] of cardinal;
 
 
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
+      function Draw: boolean; override;
       procedure Refresh;
   end;
 
@@ -104,6 +93,12 @@ uses
   UParty,
   USong,
   UUnicodeUtils;
+
+function TScreenPartyNewRound.Draw: boolean;
+begin
+  Party.RefreshMicHandoff;
+  Result := inherited Draw;
+end;
 
 function TScreenPartyNewRound.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 var
@@ -234,9 +229,9 @@ begin
 
   TextNextRound := AddText (Theme.PartyNewRound.TextNextRound);
   TextNextRoundNo := AddText (Theme.PartyNewRound.TextNextRoundNo);
-  TextNextPlayer1 := AddText (Theme.PartyNewRound.TextNextPlayer1);
-  TextNextPlayer2 := AddText (Theme.PartyNewRound.TextNextPlayer2);
-  TextNextPlayer3 := AddText (Theme.PartyNewRound.TextNextPlayer3);
+  TextNextPlayer[0] := AddText (Theme.PartyNewRound.TextNextPlayer1);
+  TextNextPlayer[1] := AddText (Theme.PartyNewRound.TextNextPlayer2);
+  TextNextPlayer[2] := AddText (Theme.PartyNewRound.TextNextPlayer3);
 
   StaticRound[0] := AddStatic (Theme.PartyNewRound.StaticRound1);
   StaticRound[1] := AddStatic (Theme.PartyNewRound.StaticRound2);
@@ -247,24 +242,24 @@ begin
   StaticRound[6] := AddStatic (Theme.PartyNewRound.StaticRound7);
 
   //Scores
-  TextScoreTeam1 := AddText (Theme.PartyNewRound.TextScoreTeam1);
-  TextScoreTeam2 := AddText (Theme.PartyNewRound.TextScoreTeam2);
-  TextScoreTeam3 := AddText (Theme.PartyNewRound.TextScoreTeam3);
-  TextNameTeam1 := AddText (Theme.PartyNewRound.TextNameTeam1);
-  TextNameTeam2 := AddText (Theme.PartyNewRound.TextNameTeam2);
-  TextNameTeam3 := AddText (Theme.PartyNewRound.TextNameTeam3);
+  TextScoreTeam[0] := AddText (Theme.PartyNewRound.TextScoreTeam1);
+  TextScoreTeam[1] := AddText (Theme.PartyNewRound.TextScoreTeam2);
+  TextScoreTeam[2] := AddText (Theme.PartyNewRound.TextScoreTeam3);
+  TextNameTeam[0] := AddText (Theme.PartyNewRound.TextNameTeam1);
+  TextNameTeam[1] := AddText (Theme.PartyNewRound.TextNameTeam2);
+  TextNameTeam[2] := AddText (Theme.PartyNewRound.TextNameTeam3);
 
   //Players
-  TextTeam1Players := AddText (Theme.PartyNewRound.TextTeam1Players);
-  TextTeam2Players := AddText (Theme.PartyNewRound.TextTeam2Players);
-  TextTeam3Players := AddText (Theme.PartyNewRound.TextTeam3Players);
+  TextTeamPlayers[0] := AddText (Theme.PartyNewRound.TextTeam1Players);
+  TextTeamPlayers[1] := AddText (Theme.PartyNewRound.TextTeam2Players);
+  TextTeamPlayers[2] := AddText (Theme.PartyNewRound.TextTeam3Players);
 
-  StaticTeam1 := AddStatic (Theme.PartyNewRound.StaticTeam1);
-  StaticTeam2 := AddStatic (Theme.PartyNewRound.StaticTeam2);
-  StaticTeam3 := AddStatic (Theme.PartyNewRound.StaticTeam3);
-  StaticNextPlayer1 := AddStatic (Theme.PartyNewRound.StaticNextPlayer1);
-  StaticNextPlayer2 := AddStatic (Theme.PartyNewRound.StaticNextPlayer2);
-  StaticNextPlayer3 := AddStatic (Theme.PartyNewRound.StaticNextPlayer3);
+  StaticTeam[0] := AddStatic (Theme.PartyNewRound.StaticTeam1);
+  StaticTeam[1] := AddStatic (Theme.PartyNewRound.StaticTeam2);
+  StaticTeam[2] := AddStatic (Theme.PartyNewRound.StaticTeam3);
+  StaticNextPlayer[0] := AddStatic (Theme.PartyNewRound.StaticNextPlayer1);
+  StaticNextPlayer[1] := AddStatic (Theme.PartyNewRound.StaticNextPlayer2);
+  StaticNextPlayer[2] := AddStatic (Theme.PartyNewRound.StaticNextPlayer3);
 
   LoadFromTheme(Theme.PartyNewRound);
 end;
@@ -272,30 +267,36 @@ end;
 procedure TScreenPartyNewRound.OnShow;
 var
   Mode: TParty_ModeInfo;
-  Option: integer;
+  Option, Team: integer;
+  Visible: boolean;
 
-  function GetTeamPlayers(const Num: integer): UTF8String;
+  function SingerNames(TeamIndex: integer; ActiveOnly: boolean): UTF8String;
   var
-    Players: array of UTF8String;
-    J: integer;
+    Names: array of UTF8String;
+    Voice, Singer, Slot: integer;
+    Source: UTF8String;
   begin
-    if (Num > High(Party.Teams)) or (Num < 0) then
-      exit;
-
-    //Create Players array
-    SetLength(Players, Length(Party.Teams[Num].Players));
-    For J := 0 to High(Party.Teams[Num].Players) do
-      Players[J] := UTF8String(Party.Teams[Num].Players[J].Name);
-
-    //Implode and Return
-    Result := Language.Implode(Players);
-  end;
-
-  function GetRoundSingers(Team: integer): UTF8String;
-  begin
-    Result := Party.TeamSingerName(Team, 0);
-    if Party.TeamVoiceCount = 2 then
-      Result := Language.Implode([Result, Party.TeamSingerName(Team, 1)]);
+    if ActiveOnly then SetLength(Names, Party.TeamVoiceCount)
+    else SetLength(Names, Length(Party.Teams[TeamIndex].Players));
+    if ActiveOnly then
+      for Voice := 0 to High(Names) do Names[Voice] := Party.TeamSingerName(TeamIndex, Voice)
+    else
+    begin
+      for Singer := 0 to High(Names) do Names[Singer] := Party.Teams[TeamIndex].Players[Singer].Name;
+      if Party.RequiresTeamInputPreflight then
+        for Voice := 0 to Party.TeamVoiceCount - 1 do
+        begin
+          Singer := Party.TeamSingerIndex(TeamIndex, Voice);
+          if (Singer < 0) or (Singer > High(Names)) then Continue;
+          Slot := TeamIndex * Party.TeamVoiceCount + Voice;
+          if Party.TeamSingerPhoneId(Slot) <> '' then
+            Source := Language.Translate('PARTY_HANDOFF_PHONE')
+          else
+            Source := Format(Language.Translate('PARTY_HANDOFF_MIC'), [Slot + 1]);
+          Names[Singer] := Format('%s (%s)', [Names[Singer], Source]);
+        end;
+    end;
+    Result := Language.Implode(Names);
   end;
 begin
   inherited;
@@ -313,68 +314,20 @@ begin
 
   Refresh;
 
-  //Display Scores
-  if (Length(Party.Teams) >= 1) then
+  for Team := 0 to High(TextScoreTeam) do
   begin
-    Text[TextScoreTeam1].Text := InttoStr(Party.Teams[0].Score);
-    Text[TextNameTeam1].Text := UTF8String(Party.Teams[0].Name);
-    Text[TextTeam1Players].Text := GetTeamPlayers(0);
-
-    Text[TextScoreTeam1].Visible := true;
-    Text[TextNameTeam1].Visible := true;
-    Text[TextTeam1Players].Visible := true;
-    Statics[StaticTeam1].Visible := true;
-    Statics[StaticNextPlayer1].Visible := true;
-  end
-  else
-  begin
-    Text[TextScoreTeam1].Visible := false;
-    Text[TextNameTeam1].Visible := false;
-    Text[TextTeam1Players].Visible := false;
-    Statics[StaticTeam1].Visible := false;
-    Statics[StaticNextPlayer1].Visible := false;
-  end;
-
-  if (Length(Party.Teams) >= 2) then
-  begin
-    Text[TextScoreTeam2].Text := InttoStr(Party.Teams[1].Score);
-    Text[TextNameTeam2].Text := UTF8String(Party.Teams[1].Name);
-    Text[TextTeam2Players].Text := GetTeamPlayers(1);
-
-    Text[TextScoreTeam2].Visible := true;
-    Text[TextNameTeam2].Visible := true;
-    Text[TextTeam2Players].Visible := true;
-    Statics[StaticTeam2].Visible := true;
-    Statics[StaticNextPlayer2].Visible := true;
-  end
-  else
-  begin
-    Text[TextScoreTeam2].Visible := false;
-    Text[TextNameTeam2].Visible := false;
-    Text[TextTeam2Players].Visible := false;
-    Statics[StaticTeam2].Visible := false;
-    Statics[StaticNextPlayer2].Visible := false;
-  end;
-
-  if (Length(Party.Teams) >= 3) then
-  begin
-    Text[TextScoreTeam3].Text := InttoStr(Party.Teams[2].Score);
-    Text[TextNameTeam3].Text := UTF8String(Party.Teams[2].Name);
-    Text[TextTeam3Players].Text := GetTeamPlayers(2);
-
-    Text[TextScoreTeam3].Visible := true;
-    Text[TextNameTeam3].Visible := true;
-    Text[TextTeam3Players].Visible := true;
-    Statics[StaticTeam3].Visible := true;
-    Statics[StaticNextPlayer3].Visible := true;
-  end
-  else
-  begin
-    Text[TextScoreTeam3].Visible := false;
-    Text[TextNameTeam3].Visible := false;
-    Text[TextTeam3Players].Visible := false;
-    Statics[StaticTeam3].Visible := false;
-    Statics[StaticNextPlayer3].Visible := false;
+    Visible := Team < Length(Party.Teams);
+    Text[TextScoreTeam[Team]].Visible := Visible;
+    Text[TextNameTeam[Team]].Visible := Visible;
+    Text[TextTeamPlayers[Team]].Visible := Visible;
+    Text[TextNextPlayer[Team]].Visible := Visible;
+    Statics[StaticTeam[Team]].Visible := Visible;
+    Statics[StaticNextPlayer[Team]].Visible := Visible;
+    if not Visible then Continue;
+    Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Team].Score);
+    Text[TextNameTeam[Team]].Text := UTF8String(Party.Teams[Team].Name);
+    Text[TextTeamPlayers[Team]].Text := SingerNames(Team, false);
+    Text[TextNextPlayer[Team]].Text := SingerNames(Team, true);
   end;
 
   Mode := Party.Modes[Party.Rounds[Party.CurrentRound].Mode];
@@ -387,29 +340,7 @@ begin
   if Party.Rounds[Party.CurrentRound].Instruction <> '' then
     Text[TextNextRound].Text := Party.Rounds[Party.CurrentRound].Instruction;
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
-  if (Length(Party.Teams) >= 1) then
-  begin
-    Text[TextNextPlayer1].Text := GetRoundSingers(0);
-    Text[TextNextPlayer1].Visible := true;
-  end
-  else
-    Text[TextNextPlayer1].Visible := false;
 
-  if (Length(Party.Teams) >= 2) then
-  begin
-    Text[TextNextPlayer2].Text := GetRoundSingers(1);
-    Text[TextNextPlayer2].Visible := true;
-  end
-  else
-    Text[TextNextPlayer2].Visible := false;
-
-  if (Length(Party.Teams) >= 3) then
-  begin
-    Text[TextNextPlayer3].Text := GetRoundSingers(2);
-    Text[TextNextPlayer3].Visible := true;
-  end
-  else
-    Text[TextNextPlayer3].Visible := false;
 end;
 
 end.
