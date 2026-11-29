@@ -1008,7 +1008,9 @@ begin
     if PublishedPeople.Items[I] is TJSONObject then
     begin
       Person := TJSONObject(PublishedPeople.Items[I]);
-      if not Person.Get('spectator', true) and (Person.Get('teamId', '') <> '') then Inc(ExpectedCount);
+      if Person.Get('spectator', true) then Continue;
+      if Person.Get('teamId', '') = '' then Exit('choose_teams');
+      Inc(ExpectedCount);
     end;
   if ExpectedCount > Length(CountPlayer) * IMaxPlayerCount then Exit('invalid_roster');
   AddedCount := 0;
