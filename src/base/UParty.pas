@@ -799,6 +799,8 @@ begin
   IntegerField('track', Track);
   IntegerField('line', Line);
   IntegerField('endBeat', EndBeat);
+  lua_pushnumber(State, GetTimeFromBeat(EndBeat));
+  lua_setfield(State, -2, 'endSeconds');
   IntegerField('maximum', Maximum);
   lua_createtable(State, Length(Singers), 0);
   for I := 0 to High(Singers) do
