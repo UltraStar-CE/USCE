@@ -141,6 +141,7 @@ procedure RemoteBridgeCommandReceived(PlayerIndex: integer; const PlayerId: UTF8
   Command: TRemoteControlCommand; CommandId: integer; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer); forward;
 procedure RemoteSeatClaimReceived(Claim: TJSONObject); forward;
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject); forward;
 procedure DoQuit; forward;
 
 const
@@ -400,6 +401,7 @@ begin
       Log.LogStatus('Remote Bridge IPC', 'Initialization');
       RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
       RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
+      RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
       RemoteBridgeIPC.Start;
       // Seed generic song/media queries before any screen is opened.
       RemoteBridgeIPC.SendJsonMessage(
@@ -924,6 +926,25 @@ end;
 procedure RemoteSeatClaimReceived(Claim: TJSONObject);
 begin
   MainThreadExec(ProcessPartySeatClaim, Claim.Clone);
+end;
+
+procedure ProcessPartyQuizMessage(Data: Pointer);
+var
+  MessageObject: TJSONObject;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    if Assigned(ScreenPartyQuiz) and (Display.CurrentScreen = @ScreenPartyQuiz) and
+       not Assigned(Display.NextScreen) then
+      ScreenPartyQuiz.Receive(MessageObject);
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyQuizMessage, MessageObject.Clone);
 end;
 
 procedure ProcessRemoteCommandQueue;
