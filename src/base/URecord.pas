@@ -327,7 +327,7 @@ var Samples: array[0..9599] of smallint;
     Count, I: integer;
     Generation: LongWord;
     Capture: TCaptureBuffer;
-    Message, Owner: UTF8String;
+    Message, Owner, ExpectedOwner: UTF8String;
     NowUs: int64;
     NeedsAnalysis: boolean;
 begin
@@ -335,9 +335,17 @@ begin
   for I := 0 to High(AudioInputProcessor.Sound) do
   begin
     Capture := AudioInputProcessor.Sound[I];
-    Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0]);
+    ExpectedOwner := '';
+    if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(I);
+    Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0], ExpectedOwner);
     if Assigned(Party) and Party.LocalTeamSingerSlot(I) then Continue;
     Owner := RemoteInputProcessor.AssignedPlayerId(I);
+    if (ExpectedOwner <> '') and ((Owner <> ExpectedOwner) or (Count < 0)) then
+    begin
+      Capture.Clear;
+      PhoneInputWasLive[I] := false;
+      Continue;
+    end;
     if RemoteInputProcessor.HasAssignedPlayer(I) or (Count > 0) then
       Capture.SubmitPhonePcm(nil, 0);
     if Count > 0 then
@@ -811,14 +819,19 @@ function TCaptureBuffer.AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: I
 var Window: array[0..4095] of SmallInt;
     Count: integer;
     Gate: LongInt;
+    ExpectedOwner: UTF8String;
     function ReadWindow: boolean;
     begin
       Result := PhoneAudio.ReadCaptureWindow(PlayerIndex,
         CenterHostUs + Round(Count * 500000.0 / PhonePcmSampleRate),
-        @Window[Length(Window) - Count], Count, Gate);
+        @Window[Length(Window) - Count], Count, Gate, ExpectedOwner);
     end;
 begin
   Result := false;
+  ExpectedOwner := '';
+  if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(PlayerIndex);
+  if (ExpectedOwner <> '') and
+     (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) then Exit;
   Count := WindowSamples;
   if Count = 0 then Count := AnalysisBufferSize;
   if (Count < 1) or (Count > Length(Window)) then Exit;
@@ -1537,7 +1550,8 @@ begin
     for ChannelIndex := 0 to High(DeviceCfg.ChannelToPlayerMap) do
     begin
       Player := DeviceCfg.ChannelToPlayerMap[ChannelIndex] - 1;
-      if (Player < 0) or (Player >= PlayerCount) or ((LocalLimit >= 0) and (Player >= LocalLimit)) then
+      if (Player < 0) or (Player >= PlayerCount) or ((LocalLimit >= 0) and (Player >= LocalLimit)) or
+         (not MonitorOnly and Assigned(Party) and (Party.TeamSingerPhoneId(Player) <> '')) then
       begin
         Device.LinkCaptureBuffer(ChannelIndex, nil);
       end
