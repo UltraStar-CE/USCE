@@ -20,6 +20,7 @@ ScreenSing = {
   Finish = function() stops = stops + 1 end,
 }
 Usdx = {
+  LoadPluginModule = function(name) return assert(loadfile("game/plugins/" .. name .. ".lua"))() end,
   Translate = function(key)
     if key == "PARTY_RACE_FULL_INTRO" then return "Sing the full song" end
     if key == "PARTY_OPTION_FULL" then return "Full song" end
