@@ -992,7 +992,7 @@ begin
   Text[screenSingViewRef.SongNameText].Visible := false;
 
   BadPlayer := 0;
-  if (PlayersPlay > 0) and not UsesSelectedLocalRoster then
+  if (PlayersPlay > 0) and not UsesSelectedLocalRoster and not Party.RequiresTeamInputPreflight then
     BadPlayer := AudioInputProcessor.CheckPlayersConfig(PlayersPlay);
 
   if (BadPlayer <> 0) and CheckPlayerConfigOnNextSong then
