@@ -316,6 +316,7 @@ type
       function GetResolution(out w,h: integer): string; overload;
       function GetResolution(index: integer; out ResolutionString: string): boolean; overload;
 
+      procedure SelectDesktopFullscreenResolution(DisplayIndex: integer);
       function GetResolutionFullscreen(): string; overload;
       function GetResolutionFullscreen(out w,h: integer): string; overload;
       function GetResolutionFullscreen(index: integer; out ResolutionString: string): boolean; overload;
@@ -2688,6 +2689,21 @@ begin
       ResolutionString := IResolution[index];
       Result := true;
   end;
+end;
+
+procedure TIni.SelectDesktopFullscreenResolution(DisplayIndex: integer);
+var
+  Desktop: TSDL_DisplayMode;
+  DesktopResolution: UTF8String;
+begin
+  if (DisplayIndex < 0) or (SDL_GetDesktopDisplayMode(DisplayIndex, @Desktop) <> 0) then Exit;
+  DesktopResolution := BuildResolutionString(Desktop.w, Desktop.h);
+  ResolutionFullscreen := GetArrayIndex(IResolutionFullScreen, DesktopResolution);
+  if ResolutionFullscreen >= 0 then Exit;
+
+  ResolutionFullscreen := Length(IResolutionFullScreen);
+  SetLength(IResolutionFullScreen, ResolutionFullscreen + 1);
+  IResolutionFullScreen[ResolutionFullscreen] := DesktopResolution;
 end;
 
 function TIni.GetResolutionFullscreen(): string;

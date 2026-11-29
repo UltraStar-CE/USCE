@@ -53,6 +53,7 @@ type
       ResolutionEmpty:     integer; // not used, only to prevent changing original by-ref passed variable
 
       OldWindowMode: integer;
+      UseDesktopFullscreenResolution: boolean;
       DisplayAssignments: TDisplayRoles;
       DisplaySelections: array of integer;
       DisplaySliders: array of cardinal;
@@ -72,6 +73,7 @@ type
       procedure UpdateDisplayRole;
       procedure ApplyDisplays;
       procedure ApplyOptions;
+      procedure ChangeDisplayOption(Increment: boolean);
       procedure UpdateWindowMode;
       procedure UpdateResolution;
 
@@ -119,6 +121,7 @@ begin
   NewMenu.DisplayAssignments := ReadDisplayRoles(Roles, NewMenu.DisplayCount);
   NewMenu.DisplayRolesChanged := OldMenu.DisplayRolesChanged;
   NewMenu.OldWindowMode := OldMenu.OldWindowMode;
+  NewMenu.UseDesktopFullscreenResolution := OldMenu.UseDesktopFullscreenResolution;
 {$IFDEF UseMpvVideo}
   NewMenu.VideoBackendIndex := OldMenu.VideoBackendIndex;
   NewMenu.VideoHardwareIndex := OldMenu.VideoHardwareIndex;
@@ -191,37 +194,31 @@ begin
         InteractNext;
       SDLK_UP :
         InteractPrev;
-      SDLK_RIGHT:
-        begin
-          if Interactions[SelInteraction].Typ = iSelectS then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-          end;
-
-          if (InterActions[SelInteraction].Typ = iSelectS) and
-             (InterActions[SelInteraction].Num = SelectWindowMode) then
-          begin
-            UpdateResolution;
-          end;
-
-        end;
-      SDLK_LEFT:
-        begin
-          if Interactions[SelInteraction].Typ = iSelectS then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-          end;
-
-          if (InterActions[SelInteraction].Typ = iSelectS) and
-             (InterActions[SelInteraction].Num = SelectWindowMode) then
-          begin
-            UpdateResolution;
-          end;
-        end;
+      SDLK_RIGHT: ChangeDisplayOption(true);
+      SDLK_LEFT: ChangeDisplayOption(false);
     end;
   end;
+end;
+
+procedure TScreenOptionsGraphics.ChangeDisplayOption(Increment: boolean);
+var
+  PreviousMode, PreviousResolution: integer;
+begin
+  if Interactions[SelInteraction].Typ <> iSelectS then Exit;
+  PreviousMode := Ini.FullScreen;
+  PreviousResolution := Ini.ResolutionFullscreen;
+  AudioPlayback.PlaySound(SoundLib.Option);
+  if Increment then InteractInc else InteractDec;
+
+  if Interactions[SelInteraction].Num = SelectWindowMode then
+  begin
+    if PreviousMode <> Ini.FullScreen then
+      UseDesktopFullscreenResolution := Ini.FullScreen = 1;
+    UpdateResolution;
+  end
+  else if (Interactions[SelInteraction].Num = SelectResolution) and
+     (PreviousResolution <> Ini.ResolutionFullscreen) then
+    UseDesktopFullscreenResolution := false;
 end;
 
 constructor TScreenOptionsGraphics.Create;
@@ -261,6 +258,7 @@ var
 begin
   inherited;
   DisplayRolesChanged := false;
+  UseDesktopFullscreenResolution := false;
   DisplayAssignments := ReadDisplayRoles(Ini.DisplayRoles, Length(DisplaySliders));
   RefreshDisplayOptions;
 
@@ -303,7 +301,11 @@ begin
   if Ini.Fullscreen = 2 then
     UpdateSelectSlideOptions(SelectResolution, IResolutionEmpty, ResolutionEmpty)
   else if Ini.Fullscreen = 1 then
-    UpdateSelectSlideOptions(SelectResolution, IResolutionFullScreen, Ini.ResolutionFullscreen)
+  begin
+    if UseDesktopFullscreenResolution then
+      Ini.SelectDesktopFullscreenResolution(DisplayForRole(DisplayAssignments, drPlayer1));
+    UpdateSelectSlideOptions(SelectResolution, IResolutionFullScreen, Ini.ResolutionFullscreen);
+  end
   else
     UpdateSelectSlideOptions(SelectResolution, IResolution, Ini.Resolution);
 
@@ -414,6 +416,7 @@ begin
       begin
         AssignDisplayRole(DisplayAssignments, I, DisplayChoices[I][DisplaySelections[I]]);
         DisplayRolesChanged := true;
+        if UseDesktopFullscreenResolution then UpdateResolution;
       end;
       RefreshDisplayOptions;
       Exit;

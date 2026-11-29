@@ -1159,7 +1159,12 @@ end;
 
 function SwitchVideoMode(Mode: FullscreenModes): FullscreenModes;
 begin
-  if CurrentWindowMode = Mode_Windowed then SetVideoMode(Mode)
+  if CurrentWindowMode = Mode_Windowed then
+  begin
+    if Mode = Mode_Fullscreen then
+      Ini.SelectDesktopFullscreenResolution(ViewOutput[drPlayer1]);
+    SetVideoMode(Mode);
+  end
   else SetVideoMode(Mode_Windowed);
   Result := CurrentWindowMode;
 end;
