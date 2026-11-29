@@ -3,10 +3,13 @@ local modes, options, voices, scores, settings, shown, ranking, stops, refusal
 local available, groupsAvailable, complete
 function register() end
 function require() end
-Usdx = {Translate = function(key)
-  if key == "PARTY_RACE_SHORT_GOAL" then return "{target} points" end
-  return key
-end}
+Usdx = {
+  Translate = function(key)
+    if key == "PARTY_RACE_SHORT_GOAL" then return "{target} points" end
+    return key
+  end,
+  LoadPluginModule = function(name) return assert(loadfile("game/plugins/" .. name .. ".lua"))() end,
+}
 Party = {
   Register = function(mode) modes[mode.Name] = mode end,
   GetOption = function(key) return options[key] end,

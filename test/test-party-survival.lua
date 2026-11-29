@@ -3,7 +3,10 @@ local modes, options = {}, {}
 local scores, live, places, shown, complete, stops, voided, checkpoints, draws
 function register() end
 function require() end
-Usdx = {Translate = function(key) return key == "PARTY_SURVIVAL_OUT" and "OUT" or key end}
+Usdx = {
+  Translate = function(key) return key == "PARTY_SURVIVAL_OUT" and "OUT" or key end,
+  LoadPluginModule = function(name) return assert(loadfile("game/plugins/" .. name .. ".lua"))() end,
+}
 Party = {
   Register = function(definition) modes[definition.Name] = definition end,
   GetOption = function(key) return options[key] end,
