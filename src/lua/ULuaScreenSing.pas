@@ -99,9 +99,13 @@ function ULuaScreenSing_SetSettings(L: Plua_State): Integer; cdecl;
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
 function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..13] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..17] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
     (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
@@ -115,7 +119,11 @@ const
     (name:'GetSettings';func:ULuaScreenSing_GetSettings),
     (name:'SetSettings';func:ULuaScreenSing_SetSettings),
     (name:'GetSongLines';func:ULuaScreenSing_GetSongLines),
-    (name:'GetPerformanceComplete';func:ULuaScreenSing_GetPerformanceComplete)
+    (name:'GetPerformanceComplete';func:ULuaScreenSing_GetPerformanceComplete),
+    (name:'SetPerformanceEffects';func:ULuaScreenSing_SetPerformanceEffects),
+    (name:'HasInstrumentalTrack';func:ULuaScreenSing_HasInstrumentalTrack),
+    (name:'GetPerformancePosition';func:ULuaScreenSing_GetPerformancePosition),
+    (name:'SetHiddenLyricLines';func:ULuaScreenSing_SetHiddenLyricLines)
   );
 
 implementation
@@ -127,6 +135,7 @@ uses
   UDisplay,
   UGraphic,
   UMusic,
+  ULyrics,
   ULuaUtils,
   USingScores,
   SysUtils;
@@ -216,6 +225,81 @@ function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
 begin
   lua_pushboolean(L, Assigned(ScreenSing) and ScreenSing.PerformanceComplete);
   Result := 1;
+end;
+
+{ Effects apply only to the active performance. Nil or absent fields clear them. }
+function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
+var
+  HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean;
+
+  function ReadEffect(const FieldName: PChar; out Enabled: boolean): boolean;
+  begin
+    lua_getfield(L, 1, FieldName);
+    Result := lua_isnil(L, -1) or lua_isboolean(L, -1);
+    Enabled := lua_isboolean(L, -1) and lua_toboolean(L, -1);
+    lua_pop(L, 1);
+  end;
+
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(Display.CurrentScreen) or
+     (Display.CurrentScreen^ <> ScreenSing) or not ScreenSing.ShowFinish then Exit;
+  if lua_isnil(L, 1) then
+    ScreenSing.SetPerformanceEffects(false, false, false, false)
+  else if lua_istable(L, 1) and ReadEffect('hideLyrics', HideLyrics) and
+    ReadEffect('hideNotes', HideNotes) and ReadEffect('muteMusic', MuteMusic) and
+    ReadEffect('muteVocals', MuteVocals) then
+    ScreenSing.SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals);
+end;
+
+function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
+begin
+  lua_pushboolean(L, Assigned(AudioPlayback) and AudioPlayback.HasInstrumentalTrack);
+  Result := 1;
+end;
+
+{ Returns beat, playback revision, and song revision. }
+function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) then Exit;
+  lua_pushnumber(L, LyricsState.MidBeat);
+  lua_pushinteger(L, ScreenSing.PlaybackRevision);
+  lua_pushinteger(L, ScreenSing.SongRevision);
+  Result := 3;
+end;
+
+{ Chart indices from track 1, one-based, including the upcoming lyric preview. }
+function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
+var
+  Hidden: TLyricLineMask;
+  Count, I: integer;
+  Index: lua_Number;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(CurrentSong) then Exit;
+  if not ScreenSing.PreparingLyrics and (not Assigned(Display.CurrentScreen) or
+    (Display.CurrentScreen^ <> ScreenSing) or not ScreenSing.ShowFinish or ScreenSing.FadeOut) then Exit;
+  if lua_isnil(L, 1) then
+  begin
+    ScreenSing.SetHiddenLyricLines(nil);
+    Exit;
+  end;
+  if not lua_istable(L, 1) or (Length(CurrentSong.Tracks) = 0) then Exit;
+  if lua_objlen(L, 1) > Length(CurrentSong.Tracks[0].Lines) then Exit;
+  Count := lua_objlen(L, 1);
+  if Count > 0 then SetLength(Hidden, Length(CurrentSong.Tracks[0].Lines));
+  for I := 1 to Count do
+  begin
+    lua_rawgeti(L, 1, I);
+    if lua_type(L, -1) <> LUA_TNUMBER then Exit;
+    Index := lua_tonumber(L, -1);
+    if not ((Index >= 1) and (Index <= Length(Hidden))) then Exit;
+    if Index <> Trunc(Index) then Exit;
+    Hidden[Trunc(Index) - 1] := true;
+    lua_pop(L, 1);
+  end;
+  ScreenSing.SetHiddenLyricLines(Hidden);
 end;
 
 { returns a table with following structure:
@@ -516,10 +600,10 @@ end;
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
   var
-    I, J: Integer;
+    I, J, EndBeat: Integer;
 begin
   Result := 1;
-  if  (Length(CurrentSong.Tracks) >= 1) then
+  if Assigned(CurrentSong) and (Length(CurrentSong.Tracks) >= 1) then
   begin
     lua_ClearStack(L);
 
@@ -535,11 +619,19 @@ begin
       lua_pushInteger(L, I+1);
 
       // line struct table
-      lua_CreateTable(L, 0, 3);
+      lua_CreateTable(L, 0, 5);
 
       // line start
       lua_PushInteger(L, StartBeat);
       lua_SetField(L, -2, PChar('Start'));
+
+      EndBeat := StartBeat;
+      for J := 0 to High(Notes) do
+        EndBeat := Max(EndBeat, Notes[J].StartBeat + Notes[J].Duration);
+      lua_pushinteger(L, EndBeat);
+      lua_setfield(L, -2, 'End');
+      lua_pushboolean(L, ScoreValue > 0);
+      lua_setfield(L, -2, 'Scored');
 
       // line lyric
       lua_PushString(L, PChar(Lyric));
