@@ -93,12 +93,12 @@ const
   );
 
 implementation
-uses ULuaCore, ULuaUtils, UParty, SysUtils;
+uses ULuaCore, ULuaUtils, UParty, UPartyOptions, SysUtils;
 
 function ReadModeOptions(L: Plua_State; out Options: TPartyModeOptions): boolean;
 var
   I, J, Count, ValueCount, K: integer;
-  Index: integer;
+  Index, LabelValue, LabelIndex: integer;
   FoundDefault: boolean;
 
   function ReadInteger(out Value: integer): boolean;
@@ -160,10 +160,40 @@ begin
       end;
       if not FoundDefault then Exit;
       lua_pop(L, 1);
+
+      lua_getfield(L, -1, 'labels');
+      if not lua_isnil(L, -1) then
+      begin
+        if not lua_istable(L, -1) then Exit;
+        SetLength(ValueLabels, ValueCount);
+        lua_pushnil(L);
+        while lua_next(L, -2) <> 0 do
+        begin
+          if lua_type(L, -1) <> LUA_TSTRING then Exit;
+          lua_pushvalue(L, -2);
+          if not ReadInteger(LabelValue) then Exit;
+          lua_pop(L, 1);
+          LabelIndex := PartyOptionIndex(Options[I], LabelValue);
+          if LabelIndex < 0 then Exit;
+          ValueLabels[LabelIndex] := lua_tostring(L, -1);
+          if ValueLabels[LabelIndex] = '' then Exit;
+          lua_pop(L, 1);
+        end;
+      end;
+      lua_pop(L, 1);
+
+      lua_getfield(L, -1, 'maximum');
+      if not lua_isnil(L, -1) then
+      begin
+        if lua_type(L, -1) <> LUA_TSTRING then Exit;
+        MaximumKey := lua_tostring(L, -1);
+        if MaximumKey = '' then Exit;
+      end;
+      lua_pop(L, 1);
     end;
     lua_pop(L, 1);
   end;
-  Result := true;
+  Result := PartyOptionsValid(Options);
 end;
 
 function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
@@ -256,6 +286,8 @@ begin
       Info.Functions.BeforeSongSelect := lua_toString(L, -1)
     else if (Key = 'aftersongselect') and lua_isString(L, -1) then
       Info.Functions.AfterSongSelect := lua_toString(L, -1)
+    else if (Key = 'prepareround') and lua_isString(L, -1) then
+      Info.Functions.PrepareRound := lua_toString(L, -1)
     else if (Key = 'beforesing') and lua_isString(L, -1) then
       Info.Functions.BeforeSing := lua_toString(L, -1)
     else if (Key = 'onsing') and lua_isString(L, -1) then

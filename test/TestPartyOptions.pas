@@ -1,0 +1,56 @@
+program TestPartyOptions;
+
+{$MODE Delphi}
+
+uses SysUtils, UPartyOptions;
+
+procedure Check(Condition: boolean; const MessageText: string);
+begin
+  if not Condition then raise Exception.Create(MessageText);
+end;
+
+var
+  Options: TPartyModeOptions;
+  Settings: TPartyOptionValues;
+begin
+  SetLength(Options, 3);
+  Options[0].Key := 'min';
+  Options[0].MaximumKey := 'max';
+  Options[0].Values := [0, 3000, 6000, 10000];
+  Options[0].DefaultValue := 0;
+  Options[1].Key := 'max';
+  Options[1].Values := [10000, 2000, 7000, 5000];
+  Options[1].DefaultValue := 5000;
+  Options[2].Key := 'songs';
+  Options[2].Values := [2, 3];
+  Options[2].DefaultValue := 2;
+  Check(PartyOptionsValid(Options), 'Disjoint options and range are valid');
+
+  Settings := ResolvePartyOptions(Options, [3000, 2000, 3]);
+  Check((Settings[0] = 0) and (Settings[1] = 5000) and (Settings[2] = 3),
+    'An invalid saved range must reset only its two endpoints');
+  Check(SetPartyOptionValue(Options, Settings, 0, 6000) and
+    (Settings[0] = 6000) and (Settings[1] = 7000),
+    'Raising the minimum should find the closest greater maximum');
+  Check(SetPartyOptionValue(Options, Settings, 1, 5000) and
+    (Settings[0] = 3000) and (Settings[1] = 5000),
+    'Lowering the maximum should find the closest lesser minimum');
+  Check(SetPartyOptionValue(Options, Settings, 0, 10000) and
+    (Settings[0] = 10000) and (Settings[1] = 10000),
+    'Full should be a legal equal endpoint pair');
+  Check(not SetPartyOptionValue(Options, Settings, 1, 6000) and
+    (Settings[0] = 10000) and (Settings[1] = 10000),
+    'An unsupported value must not mutate the range');
+
+  Options[1].Values := [2000, 5000];
+  Settings := ResolvePartyOptions(Options, nil);
+  Check(not SetPartyOptionValue(Options, Settings, 0, 6000) and
+    (Settings[0] = 0) and (Settings[1] = 5000),
+    'An impossible endpoint must not mutate the range');
+  Options[2].MaximumKey := 'max';
+  Check(not PartyOptionsValid(Options), 'Overlapping ranges must be rejected');
+  Options[2].MaximumKey := '';
+  Options[0].MaximumKey := 'unknown';
+  Check(not PartyOptionsValid(Options), 'Missing endpoint keys must be rejected');
+  WriteLn('Party option tests passed');
+end.

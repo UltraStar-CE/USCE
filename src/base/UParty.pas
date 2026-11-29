@@ -34,7 +34,7 @@ interface
 {$I switches.inc}
 
 uses
-  ULua, UCommon;
+  ULua, UCommon, UPartyOptions;
 
 type
   { array holds ids of modes or Party_Round_Random
@@ -55,16 +55,6 @@ type
     Name: UTF8String;
   end;
   AParty_ModeList = array of TParty_RoundList;
-  TPartyOptionValues = array of integer;
-  TPartyRoundOptionValues = array of TPartyOptionValues;
-
-  TPartyModeOption = record
-    Key: UTF8String;
-    LabelText: UTF8String;
-    Values: TPartyOptionValues;
-    DefaultValue: integer;
-  end;
-  TPartyModeOptions = array of TPartyModeOption;
   TPartyLineSinger = record
     Player, Score: integer;
   end;
@@ -74,6 +64,7 @@ type
   TParty_Round = record
     Mode:   Integer;
     Options: TPartyOptionValues;
+    Instruction: UTF8String;
     AlreadyPlayed: Boolean; //< true if round was already played
     Ranking: AParty_TeamRanking;
     RankingSet: Boolean; //< true if Self.Ranking is already set
@@ -97,6 +88,7 @@ type
 
 
     Functions: record // lua functions that will be called at specific events
+      PrepareRound: String; // called once, before the intro; optional instruction text
       BeforeSongSelect: String; // default actions are executed if functions = nil
       AfterSongSelect: String;
 
@@ -144,6 +136,7 @@ type
 
     procedure SetRankingByScore;
     function ActiveMode: integer;
+    procedure PrepareCurrentRound;
   public
     bPartyGame: boolean; //< are we playing party or standard mode
 
@@ -469,6 +462,7 @@ begin
   Info.Functions.BeforeSongSelect := ''; //< use default functions
   Info.Functions.AfterSongSelect  := '';
   Info.Functions.BeforeSing       := '';
+  Info.Functions.PrepareRound     := '';
   Info.Functions.OnSing           := '';
   Info.Functions.OnLine           := '';
   Info.Functions.AfterSing        := '';
@@ -484,7 +478,7 @@ function TPartyGame.RegisterMode(Info: TParty_ModeInfo): Boolean;
 begin
   Result := false;
 
-  if (Info.Name <> 'undefined') then
+  if (Info.Name <> 'undefined') and PartyOptionsValid(Info.Options) then
   begin
     // search for a plugin w/ same name
     LowerName := lowercase(Info.Name); // case sensitive search
@@ -615,7 +609,7 @@ end;
   has to be added by AddTeam and AddPlayer }
 function TPartyGame.StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues): Boolean;
   var
-    I, J, Choice, Mode: integer;
+    I, Mode: integer;
 begin
   Result := false;
 
@@ -639,19 +633,10 @@ begin
         Self.Rounds[I].Mode := GetRandomMode;
 
       Mode := Self.Rounds[I].Mode;
-      SetLength(Self.Rounds[I].Options, Length(Modes[Mode].Options));
-      for J := 0 to High(Modes[Mode].Options) do
-        with Modes[Mode].Options[J] do
-        begin
-          Self.Rounds[I].Options[J] := DefaultValue;
-          if (Mode <> Rounds[I]) or (I >= Length(Options)) or (J >= Length(Options[I])) then Continue;
-          for Choice in Values do
-            if Choice = Options[I][J] then
-            begin
-              Self.Rounds[I].Options[J] := Choice;
-              Break;
-            end;
-        end;
+      if (Mode = Rounds[I]) and (I < Length(Options)) then
+        Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Options[I])
+      else
+        Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, nil);
 
       Self.Rounds[I].AlreadyPlayed := false;
       Self.Rounds[I].RankingSet := false;
@@ -891,6 +876,30 @@ begin
     // select player
     for I := 0 to High(Teams) do
       Teams[I].NextPlayer := GetRandomPlayer(I);
+    PrepareCurrentRound;
+  end;
+end;
+
+procedure TPartyGame.PrepareCurrentRound;
+var
+  Mode, Top: integer;
+  Plugin: TLuaPlugin;
+  State: Plua_State;
+begin
+  Rounds[CurRound].Instruction := '';
+  Mode := ActiveMode;
+  if (Mode < 0) or (Modes[Mode].Functions.PrepareRound = '') then Exit;
+  Plugin := LuaCore.GetPluginById(Modes[Mode].Parent);
+  if not Assigned(Plugin) then Exit;
+  State := Plugin.LuaState;
+  if State = nil then Exit;
+  Top := lua_gettop(State);
+  try
+    if Plugin.CallFunctionByName(Modes[Mode].Functions.PrepareRound, 0, 1) then
+      if lua_type(State, -1) = LUA_TSTRING then
+        Rounds[CurRound].Instruction := lua_tostring(State, -1);
+  finally
+    if Plugin.LuaState = State then lua_settop(State, Top);
   end;
 end;
 

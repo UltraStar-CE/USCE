@@ -1,4 +1,7 @@
-local target, places, rows
+local full = 10000
+local step = 1000
+local shorterTargets = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000}
+local target, randomTarget, places, rows
 
 function plugin_init()
   register("party mode: team score race", "1.0", "USCE", "")
@@ -9,16 +12,30 @@ function plugin_init()
     CanParty = true,
     Options = {{
       key = "target", label = "PARTY_OPTION_TARGET_SCORE",
-      values = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000},
+      values = shorterTargets,
       default = 5000
     }},
     BeforeSing = "StartRace", OnSing = "CheckTarget", AfterSing = "RankTeams"
   })
+  Party.Register({
+    Name = "RandomTargetTeam",
+    CanParty = true,
+    Options = {
+      {key = "min_target", label = "PARTY_OPTION_MIN_TARGET_SCORE",
+        values = {0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, full},
+        default = 0, labels = {[full] = "PARTY_OPTION_FULL"}, maximum = "max_target"},
+      {key = "max_target", label = "PARTY_OPTION_MAX_TARGET_SCORE",
+        values = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, full},
+        default = full, labels = {[full] = "PARTY_OPTION_FULL"}},
+    },
+    PrepareRound = "PrepareRandomRace", BeforeSing = "StartRandomRace",
+    OnSing = "CheckTarget", AfterSing = "RankTeams"
+  })
   return true
 end
 
-function StartRace()
-  target = Party.GetOption("target")
+local function BeginRace(goal)
+  target = goal
   places = nil
   rows = {}
   for slot, team in ipairs(Party.GetTeams()) do
@@ -27,12 +44,49 @@ function StartRace()
   return true
 end
 
+function StartRace()
+  return BeginRace(Party.GetOption("target") or 5000)
+end
+
+local function DrawRandomTarget(minimum, maximum)
+  local first = math.max(step, minimum)
+  local last = math.max(first, maximum)
+  if first == last then return first end
+  local draw = math.random()
+  if last == full then
+    local fullChance = 0.5 + 0.5 * minimum / full
+    if draw < fullChance then return full end
+    draw = (draw - fullChance) / (1 - fullChance)
+    last = full - step
+  end
+  local count = (last - first) / step + 1
+  return first + step * math.min(count - 1, math.floor(draw * count))
+end
+
+function PrepareRandomRace()
+  randomTarget = DrawRandomTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
+  if randomTarget == full then
+    return Usdx.Translate("PARTY_RACE_FULL_INTRO")
+  end
+  local instruction = Usdx.Translate("PARTY_RACE_TARGET_INTRO")
+  return (instruction:gsub("{target}", tostring(randomTarget)))
+end
+
+function StartRandomRace()
+  return BeginRace(randomTarget or full)
+end
+
+local function ScoreLevel(points)
+  if target == full then return points end
+  return math.min(points, target)
+end
+
 -- Teams crossing in the same sample share first, regardless of overshoot.
 -- All other teams rank by distinct scores, as in ordinary Party singing.
 local function rank(scores)
   local levels, levelSeen = {}, {}
   for _, points in ipairs(scores) do
-    local level = math.min(points, target)
+    local level = ScoreLevel(points)
     if not levelSeen[level] then
       levels[#levels + 1] = level
       levelSeen[level] = true
@@ -41,20 +95,20 @@ local function rank(scores)
   table.sort(levels, function(a, b) return a > b end)
   local placeByLevel, result = {}, {}
   for place, level in ipairs(levels) do placeByLevel[level] = place end
-  for i, points in ipairs(scores) do result[i] = placeByLevel[math.min(points, target)] end
+  for i, points in ipairs(scores) do result[i] = placeByLevel[ScoreLevel(points)] end
   return result
 end
 
 function CheckTarget()
-  if places then return true end
+  if not rows or places then return true end
   local scores = ScreenSing.GetScores()
   if #scores ~= #rows then return true end
   local reached, changed = false, false
   for i, row in ipairs(rows) do
     local value = scores[i]
     if row.value ~= value then changed = true end
-    row.value, row.maximum = value, math.max(10000, value)
-    if value >= target then reached = true end
+    row.value, row.maximum = value, math.max(full, value)
+    if target < full and value >= target then reached = true end
   end
   if changed then
     ScreenSing.SetScoreRows(rows)
@@ -67,6 +121,7 @@ function CheckTarget()
 end
 
 function RankTeams()
+  if not rows then return true end
   if places then
     Party.SetRoundRanking(places)
   elseif ScreenSing.GetPerformanceComplete() then
@@ -74,6 +129,6 @@ function RankTeams()
   else
     Party.VoidRound()
   end
-  places, rows = nil, nil
+  target, randomTarget, places, rows = nil, nil, nil, nil
   return true
 end
