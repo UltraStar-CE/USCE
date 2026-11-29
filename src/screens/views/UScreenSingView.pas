@@ -636,7 +636,7 @@ begin
   for PlayerIndex := 0 to PlayersPlay - 1 do
   begin
     if GetPlayerScreen(PlayerIndex, PlayersPlay, Screens) <> ScreenAct then Continue;
-    if not ScreenSing.Settings.NotesVisible[PlayerIndex] then Continue;
+    if not ScreenSing.ShowsNotes(PlayerIndex) then Continue;
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
     Layout := GetSingLaneLayout(Count, LocalIndex, Theme.Sing.PlayerLayout, CurrentSong.isDuet);
     Padding := Theme.Sing.LanePanelPadding * Layout.ContentScale;
@@ -903,7 +903,7 @@ begin
     ScreenSing.LayoutVoiceLyrics;
     ScreenSing.Statics[StaticLyricsBar].Visible := false;
     ScreenSing.Statics[StaticLyricsBarDuet].Visible := false;
-    if ScreenSing.Settings.LyricsVisible then
+    if ScreenSing.ShowsLyrics then
       for VoiceIndex := 0 to High(ScreenSing.DisplayedVoices) do
         if ScreenSing.VoiceLyrics[ScreenSing.DisplayedVoices[VoiceIndex]].HasVisibleText(LyricsState.MidBeat) then
         begin
@@ -914,7 +914,7 @@ begin
   end
   else
   begin
-    ScreenSing.Statics[StaticLyricsBar].Visible := ScreenSing.Settings.LyricsVisible and
+    ScreenSing.Statics[StaticLyricsBar].Visible := ScreenSing.ShowsLyrics and
       ScreenSing.Lyrics.HasVisibleText(LyricsState.MidBeat);
     ScreenSing.Statics[StaticLyricsBarDuet].Visible := false;
   end;
@@ -982,7 +982,8 @@ begin
   SingDraw;
 
   // goldennotestarstwinkle
-  if (PlayersPlay > 0) and ScreenSing.Settings.FeedbackVisible then GoldenRec.SpawnRec;
+  if (PlayersPlay > 0) and ScreenSing.Settings.FeedbackVisible and
+     not ScreenSing.PerformanceNotesHidden then GoldenRec.SpawnRec;
 
   FadeMessage();
 
@@ -1049,7 +1050,7 @@ end;
 procedure TScreenSingView.DrawGapCountdown;
 var TimeLeft: double;
 begin
-  if (Ini.GapCountdown = 0) or not ScreenSing.Settings.LyricsVisible then Exit;
+  if (Ini.GapCountdown = 0) or not ScreenSing.ShowsLyrics then Exit;
   TimeLeft := GapCountdown.Remaining(LyricsState.GetCurrentTime, Ini.GapCountdown * 5);
   if TimeLeft > 0 then DrawCountdown(TimeLeft);
 end;

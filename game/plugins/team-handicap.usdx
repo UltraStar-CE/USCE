@@ -2,6 +2,7 @@ function plugin_init()
   register("party mode: team handicap", "1.00", "USCE", "")
   require("Usdx.Party")
   require("Usdx.ScreenSing")
+  require("math")
   if type(Party.VoidRound) == "function" and
      type(ScreenSing.GetPerformanceComplete) == "function" and
      type(ScreenSing.SetScoreRows) == "function" then
