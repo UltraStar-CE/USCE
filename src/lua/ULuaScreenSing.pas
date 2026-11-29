@@ -87,14 +87,16 @@ function ULuaScreenSing_SetSettings(L: Plua_State): Integer; cdecl;
   structure of returned table:
     array [1.."count of lines"]
      \
-     | Start: integer - beat the line is displayed at (on top of lyrics display)
+     | Start, End: integer - first beat and exclusive end beat
+     | StartSeconds, EndSeconds: number - same positions on the song clock
+     | Scored: boolean - the line contains notes worth points
      | Lyric: string  - full lyric of the line
      | Notes: array [1.."count notes of this line"]
      \
       | Start: integer    - beat the note starts at
       | Length: integer   - length in beats
       | Tone: integer     - pitch that has to be sung, full range
-      | NoteType: integer - 0 for freestyle, 1 for normal, 2 for golden
+      | NoteType: integer - 0 freestyle, 1 normal, 2 golden, 3 rap, 4 golden rap
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
 function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
@@ -102,12 +104,14 @@ function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_ShowMessage(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetAudienceCue(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..19] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..21] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
     (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
@@ -125,7 +129,9 @@ const
     (name:'SetPerformanceEffects';func:ULuaScreenSing_SetPerformanceEffects),
     (name:'HasInstrumentalTrack';func:ULuaScreenSing_HasInstrumentalTrack),
     (name:'GetPerformancePosition';func:ULuaScreenSing_GetPerformancePosition),
+    (name:'ShowMessage';func:ULuaScreenSing_ShowMessage),
     (name:'SetHiddenLyricLines';func:ULuaScreenSing_SetHiddenLyricLines),
+    (name:'SetAudienceCue';func:ULuaScreenSing_SetAudienceCue),
     (name:'GetLiveRatings';func:ULuaScreenSing_GetLiveRatings),
     (name:'GetScoredChartRange';func:ULuaScreenSing_GetScoredChartRange)
   );
@@ -141,6 +147,8 @@ uses
   UMusic,
   ULyrics,
   ULuaUtils,
+  ULuaCore,
+  UParty,
   USingScores,
   SysUtils;
 
@@ -262,7 +270,7 @@ begin
   Result := 1;
 end;
 
-{ Returns beat, playback revision, and song revision. }
+{ Returns beat, playback revision, song revision, and chart time in seconds. }
 function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
 begin
   Result := 0;
@@ -270,7 +278,46 @@ begin
   lua_pushnumber(L, LyricsState.MidBeat);
   lua_pushinteger(L, ScreenSing.PlaybackRevision);
   lua_pushinteger(L, ScreenSing.SongRevision);
-  Result := 3;
+  lua_pushnumber(L, LyricsState.FrameTime);
+  Result := 4;
+end;
+
+{ The current Party mode can show or clear its themed performance message. }
+function ULuaScreenSing_ShowMessage(L: Plua_State): integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Caption: UTF8String;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(Display.CurrentScreen) or
+     (Display.CurrentScreen^ <> ScreenSing) or not ScreenSing.ShowFinish then Exit;
+  Owner := Lua_GetOwner(L);
+  if not Assigned(Party) or not Assigned(Owner) or not Party.OwnsCurrentRound(Owner.Id) then Exit;
+  if lua_isnoneornil(L, 1) then
+    ScreenSing.SetPerformanceMessage('')
+  else if (lua_type(L, 1) = LUA_TSTRING) and (lua_objlen(L, 1) <= 192) then
+  begin
+    SetString(Caption, lua_tostring(L, 1), lua_objlen(L, 1));
+    if Pos(#0, Caption) = 0 then ScreenSing.SetPerformanceMessage(Caption);
+  end;
+end;
+
+function ULuaScreenSing_SetAudienceCue(L: Plua_State): integer; cdecl;
+var
+  Phase, Caption: UTF8String;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(Party) or not Assigned(Lua_GetOwner(L)) then Exit;
+  if not Party.OwnsCurrentRound(Lua_GetOwner(L).Id) then Exit;
+  if lua_isnoneornil(L, 1) then Phase := 'clear'
+  else
+  begin
+    if (lua_type(L, 1) <> LUA_TSTRING) or (lua_type(L, 2) <> LUA_TSTRING) then Exit;
+    Phase := lua_tostring(L, 1);
+    Caption := lua_tostring(L, 2);
+    if ((Phase <> 'ready') and (Phase <> 'sing')) or (Length(Caption) > 240) then Exit;
+  end;
+  ScreenSing.SendAudienceCue(Phase, Caption);
 end;
 
 function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
@@ -649,14 +696,16 @@ end;
   structure of returned table:
     array [1.."count of lines"]
      \
-     | Start: integer - beat the line is displayed at (on top of lyrics display)
+     | Start, End: integer - first beat and exclusive end beat
+     | StartSeconds, EndSeconds: number - same positions on the song clock
+     | Scored: boolean - the line contains notes worth points
      | Lyric: string  - full lyric of the line
      | Notes: array [1.."count notes of this line"]
      \
       | Start: integer    - beat the note starts at
       | Length: integer   - length in beats
       | Tone: integer     - pitch that has to be sung, full range
-      | NoteType: integer - 0 for freestyle, 1 for normal, 2 for golden
+      | NoteType: integer - 0 freestyle, 1 normal, 2 golden, 3 rap, 4 golden rap
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
   var
@@ -679,7 +728,7 @@ begin
       lua_pushInteger(L, I+1);
 
       // line struct table
-      lua_CreateTable(L, 0, 5);
+      lua_CreateTable(L, 0, 7);
 
       // line start
       lua_PushInteger(L, StartBeat);
@@ -690,6 +739,10 @@ begin
         EndBeat := Max(EndBeat, Notes[J].StartBeat + Notes[J].Duration);
       lua_pushinteger(L, EndBeat);
       lua_setfield(L, -2, 'End');
+      lua_pushnumber(L, GetTimeFromBeat(StartBeat));
+      lua_setfield(L, -2, 'StartSeconds');
+      lua_pushnumber(L, GetTimeFromBeat(EndBeat));
+      lua_setfield(L, -2, 'EndSeconds');
       lua_pushboolean(L, ScoreValue > 0);
       lua_setfield(L, -2, 'Scored');
 

@@ -93,6 +93,7 @@ type
     FPreparingLyrics: boolean;
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
+    FPerformanceMessageVisible: boolean;
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
@@ -203,6 +204,7 @@ type
     PictureAspectCorrection: TAspectCorrection;
     FadeOut: boolean;
 
+    procedure SendAudienceCue(const Phase, Caption: UTF8String);
     procedure SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
     property PerformanceNotesHidden: boolean read FHidePerformanceNotes;
     function ShowsLyrics: boolean;
@@ -210,6 +212,8 @@ type
     procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
     property PreparingLyrics: boolean read FPreparingLyrics;
     property PlaybackRevision: cardinal read FPlaybackRevision;
+    property PerformanceMessageVisible: boolean read FPerformanceMessageVisible;
+    procedure SetPerformanceMessage(const Caption: UTF8String);
     property SongRevision: cardinal read FSongRevision;
     property ScoringSeekStartBeat: integer read fScoringSeekStartBeat;
     function LastPracticeBeat: integer;
@@ -737,10 +741,20 @@ begin
     fCurrentVideo.Position := CurrentSong.VideoGAP + AudioPlayback.Position;
 end;
 
+procedure TScreenSingController.SetPerformanceMessage(const Caption: UTF8String);
+begin
+  if Caption <> '' then
+    screenSingViewRef.WriteMessage(Caption)
+  else if FPerformanceMessageVisible then
+    screenSingViewRef.CloseMessage;
+  FPerformanceMessageVisible := Caption <> '';
+end;
+
 procedure TScreenSingController.SeekTo(Position: real; DisqualifyScore, KeepScoreFeedback: boolean);
 var I: integer; Color: TRGB;
 begin
   SetPerformanceEffects(false, false, false, false);
+  SetPerformanceMessage('');
   Inc(FPlaybackRevision);
   ResetSungPitchReference;
   fScoringSeekStartBeat := ScoringBeatAtOrAfter(Position);
@@ -1259,6 +1273,7 @@ var
 begin
   SetPerformanceEffects(false, false, false, false);
   Inc(FPlaybackRevision);
+  SetPerformanceMessage('');
   Inc(FSongRevision);
   SetHiddenLyricLines(nil);
   ResetSungPitchReference;
@@ -2107,6 +2122,23 @@ begin
   //
 end;
 
+procedure TScreenSingController.SendAudienceCue(const Phase, Caption: UTF8String);
+var
+  Id: UTF8String;
+  Packet: TJSONObject;
+begin
+  if (RemoteSongSeq <= 0) or not Assigned(RemoteBridgeIPC) then Exit;
+  Packet := TJSONObject.Create(['type', 'party.cue', 'songSeq', RemoteSongSeq,
+    'phase', Phase, 'text', Caption]);
+  try
+    for Id in Party.AudienceCueTargets do
+    begin
+      Packet.Strings['targetPlayerId'] := Id;
+      RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+    end;
+  finally Packet.Free; end;
+end;
+
 procedure TScreenSingController.SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
 begin
   if HideNotes and not FHidePerformanceNotes and Assigned(GoldenRec) then
@@ -2136,12 +2168,14 @@ end;
 
 procedure TScreenSingController.EndSong;
 begin
+  SetPerformanceMessage('');
   Settings.Finish := True;
 end;
 
 procedure TScreenSingController.OnHide;
 begin
   SetPerformanceEffects(false, false, false, false);
+  SetPerformanceMessage('');
   SetHiddenLyricLines(nil);
   StopSingClicks;
   RemoteBridgeIPC.SendJsonMessage(
