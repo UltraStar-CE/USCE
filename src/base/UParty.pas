@@ -79,6 +79,7 @@ type
     Name: String; // name of this mode
     Options: TPartyModeOptions;
     RawHighscores: boolean;
+    PrivateQuiz: boolean;
     Parent: Integer;   // Id of owning plugin
 
     CanNonParty: Boolean; //< is playable when not in party mode
@@ -94,6 +95,7 @@ type
 
     Functions: record // lua functions that will be called at specific events
       PrepareRound: String; // called once, before the intro; optional instruction text
+      QuizStart, QuizGuess, QuizScores, QuizPhase: string;
       BeforeSongSelect: String; // default actions are executed if functions = nil
       AfterSongSelect: String;
 
@@ -171,6 +173,7 @@ type
     function AudienceCueTargets: TPartyAudienceTargets;
     function TeamSingerPhoneId(Slot: integer): UTF8String;
     function OwnsCurrentRound(Owner: integer): boolean;
+    function IsPrivateQuiz: boolean;
     function RequiresTeamInputPreflight: boolean;
     function SetTeamVoices(Owner, Voices: integer): boolean;
     function TeamInputsReady: boolean;
@@ -372,7 +375,7 @@ begin
   // search for the plugins less played yet
   for I := 0 to high(Modes) do
   begin
-    if (ModePlayable(I)) then
+    if ModePlayable(I) and not Modes[I].PrivateQuiz then
     begin
       if (TimesPlayed[I] < lowestTP) then
       begin
@@ -392,7 +395,7 @@ begin
   // select the random mode from the modes with less timesplayed
   for I := 0 to high(Modes) do
   begin
-    if (TimesPlayed[I] = lowestTP) and (ModePlayable(I)) then
+    if (TimesPlayed[I] = lowestTP) and ModePlayable(I) and not Modes[I].PrivateQuiz then
     begin
       //Plugin found
       if (R = 0) then
@@ -489,6 +492,7 @@ begin
   Info.Name := 'undefined';
   Info.Options := nil;
   Info.RawHighscores := false;
+  Info.PrivateQuiz := false;
   Info.Parent := -1; //< not loaded by plugin (e.g. Duell)
   Info.CanNonParty := false;
   Info.CanParty := false;
@@ -499,6 +503,10 @@ begin
   Info.Functions.BeforeSing       := '';
   Info.Functions.SongLoaded       := '';
   Info.Functions.PrepareRound     := '';
+  Info.Functions.QuizStart        := '';
+  Info.Functions.QuizGuess        := '';
+  Info.Functions.QuizScores       := '';
+  Info.Functions.QuizPhase        := '';
   Info.Functions.OnSing           := '';
   Info.Functions.OnLine           := '';
   Info.Functions.AfterSing        := '';
@@ -925,7 +933,7 @@ begin
   // some lines concerning the previous round
   if (CurRound >= 0) then
   begin
-    IncTimesPlayed;
+    if not IsPrivateQuiz then IncTimesPlayed;
     
     Rounds[CurRound].AlreadyPlayed := true;
 
@@ -949,7 +957,7 @@ begin
     for I := 0 to High(Teams) do
       Teams[I].NextPlayer := GetRandomPlayer(I);
     PrepareCurrentRound;
-    RefreshMicHandoff;
+    if not IsPrivateQuiz then RefreshMicHandoff;
   end;
 end;
 
@@ -1032,6 +1040,11 @@ procedure TPartyGame.CallBeforeSongSelect;
   var
     ExecuteDefault: boolean;
 begin
+  if IsPrivateQuiz then
+  begin
+    Display.FadeTo(@ScreenPartyQuiz);
+    Exit;
+  end;
   if not bPartyStarted then
     ExecuteDefault := true
   else if (CurRound >= 0) then
@@ -1259,6 +1272,14 @@ begin
   Result := false;
 end;
 
+function TPartyGame.IsPrivateQuiz: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and Modes[Mode].PrivateQuiz;
+end;
+
 function TPartyGame.SetTeamVoices(Owner, Voices: integer): boolean;
 var
   Mode: integer;
@@ -1413,6 +1434,7 @@ begin
   if ActiveMode < 0 then Exit;
   Result := Rounds[CurRound].UnavailableReason;
   if Result <> '' then Exit;
+  if IsPrivateQuiz then Exit;
   HandoffReady := RefreshMicHandoff;
   HasParticipant := false;
   for Team := 0 to High(Teams) do
