@@ -253,7 +253,7 @@ type
     procedure CallBeforeSing;
     procedure CallSongLoaded;
     procedure CallOnSing;
-    procedure CallAfterSing;
+    procedure CallAfterSing(FromTeamResults: boolean = false);
 
     { returns an array[1..6] of TParty_TeamRanking.
       the index stands for the placing,
@@ -1441,7 +1441,7 @@ begin
   if (Result = '') and not HandoffReady then Result := 'PARTY_ROSTER_PHONE_HANDOFF_PENDING';
 end;
 
-procedure TPartyGame.CallAfterSing;
+procedure TPartyGame.CallAfterSing(FromTeamResults: boolean);
   var
     ExecuteDefault, ShowHighscores: boolean;
 begin
@@ -1461,7 +1461,7 @@ begin
     if bPartyGame then
     begin
       ShowHighscores := false;
-      if ScreenSing.LocalHighscoresAllowed then
+      if not FromTeamResults and ScreenSing.LocalHighscoresAllowed then
       begin
         DataBase.ReadScore(CurrentSong);
         ShowHighscores := Length(CurrentSong.Score[Ini.Difficulty]) > 0;
