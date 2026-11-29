@@ -67,8 +67,11 @@ local savedRandom = math.random
 math.random = function() draws = draws + 1; return 0 end
 dofile("game/plugins/team-score-race.usdx")
 assert(plugin_init())
-local setting = mode.Options[#mode.Options]
-assert(setting.key == "choir" and setting.default == 0)
+local setting
+for _, option in ipairs(mode.Options) do
+  if option.key == "choir" then setting = option end
+end
+assert(setting and setting.default == 0)
 
 options = {min_target = 10000, max_target = 10000, choir = 0}
 _G[mode.PrepareRound]()
