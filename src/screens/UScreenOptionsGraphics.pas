@@ -424,10 +424,13 @@ begin
   if DisplayRolesChanged then
   begin
     Ini.DisplayRoles := WriteDisplayRoles(DisplayAssignments);
-    Ini.SaveDisplayRoles;
     DisplayRolesChanged := false;
   end;
   UGraphic.UpdateDisplayWindows;
+  if OldWindowMode <> Ini.FullScreen then UGraphic.UpdateVideoMode;
+  UGraphic.UpdateResolution;
+  OldWindowMode := Ini.FullScreen;
+  Ini.SaveDisplaySettings;
 end;
 
 procedure TScreenOptionsGraphics.ApplyOptions;
@@ -435,9 +438,6 @@ begin
 {$IFDEF UseMpvVideo}
   StoreVideoOptions;
 {$ENDIF}
-  if CurrentWindowMode = Mode_Windowed then UGraphic.UpdateResolution;
-  if OldWindowMode <> Ini.FullScreen then UGraphic.UpdateVideoMode
-  else if CurrentWindowMode = Mode_Fullscreen then UGraphic.UpdateResolution;
   ApplyDisplays;
   Ini.Save;
 end;

@@ -829,6 +829,9 @@ begin
       begin
         Window := Previous[OldRole].Window;
         Previous[OldRole].Window := nil;
+        if (OldRole = drPlayer1) and (Role <> drPlayer1) and
+           (CurrentWindowMode = Mode_Fullscreen) then
+          SetWindowMode(Window, Monitor, Mode_Fullscreen, false);
         Break;
       end;
     if Window = nil then

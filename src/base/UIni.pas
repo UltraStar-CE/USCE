@@ -298,7 +298,7 @@ type
       procedure SaveNumberOfPlayers;
       procedure SaveStatDetailCount;
       procedure SaveStatPeriod;
-      procedure SaveDisplayRoles;
+      procedure SaveDisplaySettings;
       procedure SaveSingTimebarMode;
 
       procedure TranslateOptionValues;
@@ -2569,13 +2569,16 @@ begin
   end;
 end;
 
-procedure TIni.SaveDisplayRoles;
+procedure TIni.SaveDisplaySettings;
 var
   IniFile: TIniFile;
 begin
-  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDisplayRoles');
+  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDisplaySettings');
   try
     IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
+    IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
+    IniFile.WriteString('Graphics', 'Resolution', GetResolution);
+    IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);
   finally
     IniFile.Free;
   end;
