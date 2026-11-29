@@ -35,7 +35,6 @@ interface
 
 uses
   UDisplay,
-  UIni,
   UMenu,
   UMusic,
   URenderer,
@@ -48,28 +47,12 @@ type
     public
       TextScoreTeam:    array[0..2] of integer;
       TextRoundPoints:  array[0..2] of integer;
-      TextNameTeam1:     cardinal;
-      TextNameTeam2:     cardinal;
-      TextNameTeam3:     cardinal;
-      StaticTeam1:       cardinal;
-      StaticTeam1BG:     cardinal;
-      StaticTeam1Deco:   cardinal;
-      StaticTeam2:       cardinal;
-      StaticTeam2BG:     cardinal;
-      StaticTeam2Deco:   cardinal;
-      StaticTeam3:       cardinal;
-      StaticTeam3BG:     cardinal;
-      StaticTeam3Deco:   cardinal;
+      TextNameTeam, StaticTeam, StaticTeamBG, StaticTeamDeco: array[0..2] of cardinal;
       TextWinner:        cardinal;
       WinnerCaption: integer;
 
-      DecoTex:          array[0..UIni.IMaxPlayerCount-1] of TTexture;
-      DecoColor:        array[0..UIni.IMaxPlayerCount-1] of Record
-                                        R, G, B: real;
-                        end;
+      DecoTex:          array[0..2] of TTexture;
 
-      MaxScore:          word;
-      
       constructor Create; override;
       destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
@@ -136,9 +119,24 @@ end;
 constructor TScreenPartyScore.Create;
 var
   CaptionIndex, TextOffset: integer;
-  R, G, B: real;
-  Color: integer;
   Team: integer;
+
+  function LoadDecoration(const TextureName, ColorName: string; TextureType: TTextureType): TTexture;
+  var
+    R, G, B: real;
+    Color: integer;
+  begin
+    LoadColor(R, G, B, ColorName);
+    Color := $10000 * Round(R * 255) + $100 * Round(G * 255) + Round(B * 255);
+    Result := Renderer.LoadTexture(Skin.GetTextureFileName(TextureName), TextureType, Color);
+    if Assigned(Result) then
+    begin
+      Result.ColR := R;
+      Result.ColG := G;
+      Result.ColB := B;
+    end;
+  end;
+
 begin
   inherited Create;
 
@@ -151,55 +149,29 @@ begin
     if Theme.PartyScore.RoundPointsEnabled[Team] then
       TextRoundPoints[Team] := AddText(Theme.PartyScore.RoundPoints[Team]);
   end;
-  TextNameTeam1 := AddText (Theme.PartyScore.TextNameTeam1);
-  TextNameTeam2 := AddText (Theme.PartyScore.TextNameTeam2);
-  TextNameTeam3 := AddText (Theme.PartyScore.TextNameTeam3);
+  TextNameTeam[0] := AddText (Theme.PartyScore.TextNameTeam1);
+  TextNameTeam[1] := AddText (Theme.PartyScore.TextNameTeam2);
+  TextNameTeam[2] := AddText (Theme.PartyScore.TextNameTeam3);
 
-  StaticTeam1 := AddStatic (Theme.PartyScore.StaticTeam1);
-  StaticTeam1BG := AddStatic (Theme.PartyScore.StaticTeam1BG);
-  StaticTeam1Deco := AddStatic (Theme.PartyScore.StaticTeam1Deco);
-  StaticTeam2 := AddStatic (Theme.PartyScore.StaticTeam2);
-  StaticTeam2BG := AddStatic (Theme.PartyScore.StaticTeam2BG);
-  StaticTeam2Deco := AddStatic (Theme.PartyScore.StaticTeam2Deco);
-  StaticTeam3 := AddStatic (Theme.PartyScore.StaticTeam3);
-  StaticTeam3BG := AddStatic (Theme.PartyScore.StaticTeam3BG);
-  StaticTeam3Deco := AddStatic (Theme.PartyScore.StaticTeam3Deco);
+  StaticTeam[0] := AddStatic (Theme.PartyScore.StaticTeam1);
+  StaticTeamBG[0] := AddStatic (Theme.PartyScore.StaticTeam1BG);
+  StaticTeamDeco[0] := AddStatic (Theme.PartyScore.StaticTeam1Deco);
+  StaticTeam[1] := AddStatic (Theme.PartyScore.StaticTeam2);
+  StaticTeamBG[1] := AddStatic (Theme.PartyScore.StaticTeam2BG);
+  StaticTeamDeco[1] := AddStatic (Theme.PartyScore.StaticTeam2Deco);
+  StaticTeam[2] := AddStatic (Theme.PartyScore.StaticTeam3);
+  StaticTeamBG[2] := AddStatic (Theme.PartyScore.StaticTeam3BG);
+  StaticTeamDeco[2] := AddStatic (Theme.PartyScore.StaticTeam3Deco);
 
   TextWinner := AddText (Theme.PartyScore.TextWinner);
 
-  //Load Deco Textures
-  if Theme.PartyScore.DecoTextures.ChangeTextures then
-  begin
-    //Get Color
-    LoadColor(R, G, B, Theme.PartyScore.DecoTextures.FirstColor);
-    Color := $10000 * Round(R*255) + $100 * Round(G*255) + Round(B*255);
-    DecoColor[0].R := R;
-    DecoColor[0].G := G;
-    DecoColor[0].B := B;
-
-    //Load Texture
-    DecoTex[0] := Renderer.LoadTexture(Skin.GetTextureFileName(Theme.PartyScore.DecoTextures.FirstTexture), Theme.PartyScore.DecoTextures.FirstTyp, Color);
-
-    //Get Second Color
-    LoadColor(R, G, B, Theme.PartyScore.DecoTextures.SecondColor);
-    Color := $10000 * Round(R*255) + $100 * Round(G*255) + Round(B*255);
-    DecoColor[1].R := R;
-    DecoColor[1].G := G;
-    DecoColor[1].B := B;
-
-    //Load Second Texture
-    DecoTex[1] := Renderer.LoadTexture(Skin.GetTextureFileName(Theme.PartyScore.DecoTextures.SecondTexture), Theme.PartyScore.DecoTextures.SecondTyp, Color);
-
-    //Get Third Color
-    LoadColor(R, G, B, Theme.PartyScore.DecoTextures.ThirdColor);
-    Color := $10000 * Round(R*255) + $100 * Round(G*255) + Round(B*255);
-    DecoColor[2].R := R;
-    DecoColor[2].G := G;
-    DecoColor[2].B := B;
-
-    //Load Third Texture
-    DecoTex[2] := Renderer.LoadTexture(Skin.GetTextureFileName(Theme.PartyScore.DecoTextures.ThirdTexture), Theme.PartyScore.DecoTextures.ThirdTyp, Color);
-  end;
+  with Theme.PartyScore.DecoTextures do
+    if ChangeTextures then
+    begin
+      DecoTex[0] := LoadDecoration(FirstTexture, FirstColor, FirstTyp);
+      DecoTex[1] := LoadDecoration(SecondTexture, SecondColor, SecondTyp);
+      DecoTex[2] := LoadDecoration(ThirdTexture, ThirdColor, ThirdTyp);
+    end;
 
   TextOffset := Length(Text);
   LoadFromTheme(Theme.PartyScore);
@@ -224,7 +196,8 @@ procedure TScreenPartyScore.OnShow;
 var
   TieCaption: UTF8String;
   Ranking: AParty_TeamRanking;
-  Team, RoundPoints, TextIndex: integer;
+  Team, RoundPoints, TextIndex, Rank: integer;
+  Decoration: TTexture;
   HasTeam: boolean;
   Total, Gain: UTF8String;
 begin
@@ -248,8 +221,30 @@ begin
     Text[TextScoreTeam[Team]].Visible := HasTeam;
     TextIndex := TextRoundPoints[Team];
     if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam;
+    Text[TextNameTeam[Team]].Visible := HasTeam;
+    Statics[StaticTeam[Team]].Visible := HasTeam;
+    Statics[StaticTeamBG[Team]].Visible := HasTeam;
+    Statics[StaticTeamDeco[Team]].Visible := HasTeam;
     if not HasTeam then Continue;
 
+    Text[TextNameTeam[Team]].Text := UTF8String(Party.Teams[Team].Name);
+    if Theme.PartyScore.DecoTextures.ChangeTextures and (Team < Length(Ranking)) then
+    begin
+      Rank := Ranking[Team].Rank - 1;
+      if (Rank >= 0) and (Rank < Length(DecoTex)) and Assigned(DecoTex[Rank]) then
+      begin
+        Decoration := DecoTex[Rank].Clone;
+        with Statics[StaticTeamDeco[Team]] do
+        begin
+          Decoration.X := Texture.X;
+          Decoration.Y := Texture.Y;
+          Decoration.W := Texture.W;
+          Decoration.H := Texture.H;
+          Texture.Free;
+          Texture := Decoration;
+        end;
+      end;
+    end;
     RoundPoints := Party.CurrentRoundPoints(Team);
     Total := IntToStr(Party.Teams[Team].Score + RoundPoints);
     Gain := Format(Language.Translate('PARTY_SCORE_ROUND_POINTS'), [RoundPoints]);
@@ -272,109 +267,6 @@ begin
   end
   else if TieCaption <> '' then
     Text[TextWinner].Text := TieCaption;
-
-  if (Length(Party.Teams) >= 1) then
-  begin
-    Text[TextNameTeam1].Text := Utf8String(Party.Teams[0].Name);
-
-    //Set Deco Texture
-    if Theme.PartyScore.DecoTextures.ChangeTextures then
-    begin
-      if (Length(Ranking) >= 1) and (Ranking[0].Rank >= 1) and (Ranking[0].Rank <= Length(DecoTex)) then
-      begin
-        DecoTex[Ranking[0].Rank-1].X := Statics[StaticTeam1Deco].Texture.X;
-        DecoTex[Ranking[0].Rank-1].Y := Statics[StaticTeam1Deco].Texture.Y;
-        DecoTex[Ranking[0].Rank-1].W := Statics[StaticTeam1Deco].Texture.W;
-        DecoTex[Ranking[0].Rank-1].H := Statics[StaticTeam1Deco].Texture.H;
-        Statics[StaticTeam1Deco].Texture.Free;
-        Statics[StaticTeam1Deco].Texture := DecoTex[Ranking[0].Rank-1].Clone;
-        Statics[StaticTeam1Deco].Texture.ColR := DecoColor[Ranking[0].Rank-1].R;
-        Statics[StaticTeam1Deco].Texture.ColG := DecoColor[Ranking[0].Rank-1].G;
-        Statics[StaticTeam1Deco].Texture.ColB := DecoColor[Ranking[0].Rank-1].B;
-      end;
-    end;
-
-    Text[TextNameTeam1].Visible := true;
-    Statics[StaticTeam1].Visible := true;
-    Statics[StaticTeam1BG].Visible := true;
-    Statics[StaticTeam1Deco].Visible := true;
-  end
-  else
-  begin
-    Text[TextNameTeam1].Visible := false;
-    Statics[StaticTeam1].Visible := false;
-    Statics[StaticTeam1BG].Visible := false;
-    Statics[StaticTeam1Deco].Visible := false;
-  end;
-
-  if (Length(Party.Teams) >= 2) then
-  begin
-    Text[TextNameTeam2].Text := UTF8String(Party.Teams[1].Name);
-
-    //Set Deco Texture
-    if Theme.PartyScore.DecoTextures.ChangeTextures then
-    begin
-      if (Length(Ranking) >= 2) and (Ranking[1].Rank >= 1) and (Ranking[1].Rank <= Length(DecoTex)) then
-      begin
-        DecoTex[Ranking[1].Rank-1].X := Statics[StaticTeam2Deco].Texture.X;
-        DecoTex[Ranking[1].Rank-1].Y := Statics[StaticTeam2Deco].Texture.Y;
-        DecoTex[Ranking[1].Rank-1].W := Statics[StaticTeam2Deco].Texture.W;
-        DecoTex[Ranking[1].Rank-1].H := Statics[StaticTeam2Deco].Texture.H;
-        Statics[StaticTeam2Deco].Texture.Free;
-        Statics[StaticTeam2Deco].Texture := DecoTex[Ranking[1].Rank-1].Clone;
-        Statics[StaticTeam2Deco].Texture.ColR := DecoColor[Ranking[1].Rank-1].R;
-        Statics[StaticTeam2Deco].Texture.ColG := DecoColor[Ranking[1].Rank-1].G;
-        Statics[StaticTeam2Deco].Texture.ColB := DecoColor[Ranking[1].Rank-1].B;
-
-      end;
-    end;
-
-    Text[TextNameTeam2].Visible := true;
-    Statics[StaticTeam2].Visible := true;
-    Statics[StaticTeam2BG].Visible := true;
-    Statics[StaticTeam2Deco].Visible := true;
-  end
-  else
-  begin
-    Text[TextNameTeam2].Visible := false;
-    Statics[StaticTeam2].Visible := false;
-    Statics[StaticTeam2BG].Visible := false;
-    Statics[StaticTeam2Deco].Visible := false;
-  end;
-
-  if (Length(Party.Teams) >= 3) then
-  begin
-    Text[TextNameTeam3].Text := UTF8String(Party.Teams[2].Name);
-
-    //Set Deco Texture
-    if Theme.PartyScore.DecoTextures.ChangeTextures then
-    begin
-      if (Length(Ranking) >= 3) and (Ranking[2].Rank >= 1) and (Ranking[2].Rank <= Length(DecoTex)) then
-      begin
-        DecoTex[Ranking[2].Rank-1].X := Statics[StaticTeam3Deco].Texture.X;
-        DecoTex[Ranking[2].Rank-1].Y := Statics[StaticTeam3Deco].Texture.Y;
-        DecoTex[Ranking[2].Rank-1].W := Statics[StaticTeam3Deco].Texture.W;
-        DecoTex[Ranking[2].Rank-1].H := Statics[StaticTeam3Deco].Texture.H;
-        Statics[StaticTeam3Deco].Texture.Free;
-        Statics[StaticTeam3Deco].Texture := DecoTex[Ranking[2].Rank-1].Clone;
-        Statics[StaticTeam3Deco].Texture.ColR := DecoColor[Ranking[2].Rank-1].R;
-        Statics[StaticTeam3Deco].Texture.ColG := DecoColor[Ranking[2].Rank-1].G;
-        Statics[StaticTeam3Deco].Texture.ColB := DecoColor[Ranking[2].Rank-1].B;
-      end;
-    end;
-
-    Text[TextNameTeam3].Visible := true;
-    Statics[StaticTeam3].Visible := true;
-    Statics[StaticTeam3BG].Visible := true;
-    Statics[StaticTeam3Deco].Visible := true;
-  end
-  else
-  begin
-    Text[TextNameTeam3].Visible := false;
-    Statics[StaticTeam3].Visible := false;
-    Statics[StaticTeam3BG].Visible := false;
-    Statics[StaticTeam3Deco].Visible := false;
-  end;
 
   //start Background-Music
   SoundLib.StartBgMusic;
