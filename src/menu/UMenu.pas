@@ -1905,7 +1905,7 @@ begin
   end;
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
+  X := Round((X / ScreenW) * RenderW);
   if (X > RenderW) then
     X := X - RenderW;
   Y := Round((Y / ScreenH) * RenderH);
@@ -2308,7 +2308,7 @@ begin
   end;
 
   Renderer.SetScissorRect(
-    Round(ScrollArea.X * ((ScreenW/RenderW) / Screens) + Renderer.ViewportX),
+    Round(ScrollArea.X * (ScreenW/RenderW) + Renderer.ViewportX),
     Round((RenderH - (ScrollArea.Y + ScrollArea.H))*(ScreenH/RenderH)),
     Round(ScrollArea.W*ScreenW/RenderW),
     Round(ScrollArea.H*ScreenH/RenderH)

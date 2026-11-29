@@ -34,6 +34,7 @@ interface
 {$I switches.inc}
 
 uses
+  UDisplayRoles,
   SysUtils,
   SDL2;
 
@@ -992,6 +993,7 @@ begin
       Log.FlushPending;
 
       // keyboard/mouse/joystick events
+      CheckDisplayWindows;
       CheckEvents;
       CheckLocalCaptureDevices;
       UpdatePhoneAudio((Display.CurrentScreen <> @ScreenSing) and
@@ -1002,7 +1004,7 @@ begin
       // display
       Done := not Display.Draw;
       LogAudioInputDiagnostics;
-      Renderer.SwapBuffers;
+
 
       CountSkipTime;
       J:=1;
@@ -1068,7 +1070,8 @@ var
   SimKey: LongWord;
   mouseDown: boolean;
   mouseBtn:  integer;
-  mouseX, mouseY: PInt;
+  mouseX, mouseY, View: integer;
+  MouseWindow: UInt32;
   KeepGoing: boolean;
   SuppressKey: boolean;
   UpdateMouse: boolean;
@@ -1129,59 +1132,86 @@ begin
               // some menu buttons require proper mouse location for trying to
               // react to mouse wheel navigation simulation (see UMenu.ParseMouse)
               SDL_GetMouseState(@mouseX, @mouseY);
-              Event.button.x := longint(mouseX);
-              Event.button.y := longint(mouseY);
             end;
           end;
 
-          if UpdateMouse then
-          begin
-            // used to update mouse coords and allow the relative mouse emulated by joystick axis motion
-            if assigned(Joy) then Joy.OnMouseMove(EnsureRange(Event.button.X, 0, 799),
-                                                  EnsureRange(Event.button.Y, 0,599));
-
-            Display.MoveCursor(Event.button.X * RenderW * Screens / ScreenW,
-                               Event.button.Y * RenderH / ScreenH);
-          end;
-
-          if not Assigned(Display.NextScreen) then
-          begin //drop input when changing screens
-            if (ScreenPopupError <> nil) and (ScreenPopupError.Visible) then
-              KeepGoing := ScreenPopupError.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupInfo <> nil) and (ScreenPopupInfo.Visible) then
-              KeepGoing := ScreenPopupInfo.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupCheck <> nil) and (ScreenPopupCheck.Visible) then
-              KeepGoing := ScreenPopupCheck.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (DuplicateSongPopup <> nil) and DuplicateSongPopup.Visible then
-              KeepGoing := DuplicateSongPopup.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupInsertUser <> nil) and (ScreenPopupInsertUser.Visible) then
-              KeepGoing := ScreenPopupInsertUser.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupSendScore <> nil) and (ScreenPopupSendScore.Visible) then
-              KeepGoing := ScreenPopupSendScore.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
-              KeepGoing := ScreenPopupScoreDownload.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupHelp <> nil) and (ScreenPopupHelp.Visible) then
-              KeepGoing := ScreenPopupHelp.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
+          case Event.type_ of
+            SDL_MOUSEMOTION:
+              begin
+                MouseWindow := Event.motion.windowID;
+                mouseX := Event.motion.x;
+                mouseY := Event.motion.y;
+              end;
+            SDL_MOUSEWHEEL: MouseWindow := Event.wheel.windowID;
             else
+              begin
+                MouseWindow := Event.button.windowID;
+                mouseX := Event.button.x;
+                mouseY := Event.button.y;
+              end;
+          end;
+          if not MapMouseToDisplay(MouseWindow, mouseX, mouseY) then Continue;
+          try
+            if UpdateMouse then
             begin
-              KeepGoing := Display.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y);
+              // used to update mouse coords and allow the relative mouse emulated by joystick axis motion
+              if assigned(Joy) then Joy.OnMouseMove(EnsureRange(mouseX, 0, 799),
+                                                    EnsureRange(mouseY, 0,599));
 
-              // if screen wants to exit
-              if not KeepGoing then
-                DoQuit;
+              Display.MoveCursor(InputScreen, mouseX * RenderW / ScreenW,
+                                 mouseY * RenderH / ScreenH);
             end;
+
+            if not Assigned(Display.NextScreen) then
+            begin //drop input when changing screens
+              if (ScreenPopupError <> nil) and (ScreenPopupError.Visible) then
+                KeepGoing := ScreenPopupError.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupInfo <> nil) and (ScreenPopupInfo.Visible) then
+                KeepGoing := ScreenPopupInfo.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupCheck <> nil) and (ScreenPopupCheck.Visible) then
+                KeepGoing := ScreenPopupCheck.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (DuplicateSongPopup <> nil) and DuplicateSongPopup.Visible then
+                KeepGoing := DuplicateSongPopup.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupInsertUser <> nil) and (ScreenPopupInsertUser.Visible) then
+                KeepGoing := ScreenPopupInsertUser.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupSendScore <> nil) and (ScreenPopupSendScore.Visible) then
+                KeepGoing := ScreenPopupSendScore.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
+                KeepGoing := ScreenPopupScoreDownload.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupHelp <> nil) and (ScreenPopupHelp.Visible) then
+                KeepGoing := ScreenPopupHelp.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else
+              begin
+                KeepGoing := Display.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY);
+
+                // if screen wants to exit
+                if not KeepGoing then
+                  DoQuit;
+              end;
+            end;
+          finally
+            RestorePrimaryDisplayMetrics;
           end;
         end;
       end;
-      SDL_WINDOWEVENT://SDL_WINDOWEVENT_RESIZED:
+      SDL_WINDOWEVENT:
       begin
+        View := DisplayViewForWindow(Event.window.windowID);
+        if View = 0 then Continue;
         case Event.window.event of
-          SDL_WINDOWEVENT_MOVED: OnWindowMoved(Event.window.data1, Event.window.data2);
-          SDL_WINDOWEVENT_RESIZED: OnWindowResized(Event.window.data1, Event.window.data2);
-        end
+          SDL_WINDOWEVENT_SIZE_CHANGED:
+            if View = 1 then OnWindowResized;
+          SDL_WINDOWEVENT_LEAVE:
+            Display.MouseLeftWindow(View);
+          SDL_WINDOWEVENT_CLOSE:
+            if View = 1 then DoQuit
+            else CloseDisplayWindow(TDisplayRole(View));
+        end;
       end;
       SDL_KEYDOWN, SDL_TEXTINPUT:
         begin
+          View := DisplayViewForWindow(Event.key.windowID);
+          if (View = 0) or (View > Screens) then Continue;
           // translate CTRL-A (ASCII 1) - CTRL-Z (ASCII 26) to correct charcodes.
           // keysyms (SDLK_A, ...) could be used instead but they ignore the
           // current key mapping (if 'a' is pressed on a French keyboard the
@@ -1344,9 +1374,12 @@ begin
     // push a generated event onto the queue in order to simulate a mouse movement
     // the next tick will poll the motion event and handle it just like a real input
     SDL_GetMouseState(@mouseX, @mouseY);
-    SimEvent.user.type_ := SDL_MOUSEMOTION;
-    SimEvent.button.x := longint(mouseX);
-    SimEvent.button.y := longint(mouseY);
+    SimEvent := Default(TSDL_Event);
+    SimEvent.type_ := SDL_MOUSEMOTION;
+    if SDL_GetMouseFocus <> nil then
+      SimEvent.motion.windowID := SDL_GetWindowID(SDL_GetMouseFocus);
+    SimEvent.motion.x := mouseX;
+    SimEvent.motion.y := mouseY;
     SDL_PushEvent(@SimEvent);
   end;
 end;

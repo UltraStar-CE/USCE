@@ -333,7 +333,7 @@ end;
 
 function GetScoreButtonLayout(PlayerCount, ScreenCount: integer): integer;
 begin
-  Result := EnsureRange(GetScorePlayerGrid(PlayerCount,
+  Result := EnsureRange(GetScorePlayerGrid(GetScreenPlayerCount(PlayerCount, ScreenCount, 1),
     Theme.Score.PlayerLayoutArea.W, Theme.Score.PlayerLayoutArea.H,
     Theme.Score.PlayerLayoutExtraColsBias).Cols, 1, 3);
 end;
@@ -729,10 +729,10 @@ var
 begin
   Result := True;
 
-  button_s := ButtonSend[GetScoreButtonLayout(PlayersPlay, Screens)];
+  button_s := ButtonSend[GetScoreButtonLayout(PlayersPlay, Theme.Score.LayoutScreens)];
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
+  X := Round((X / ScreenW) * RenderW);
   if (X > RenderW) then
     X := X - RenderW;
   Y := Round((Y / ScreenH) * RenderH);
@@ -798,7 +798,7 @@ var
   StaticNum: integer;
   ThemeStatic: TThemeStatic;
 begin
-  if Screens = 2 then
+  if Theme.Score.LayoutScreens > 1 then
   begin
     for P := low(PlayerStatic) to High(PlayerStatic) do
     begin
@@ -891,7 +891,7 @@ var
   end;
 
 begin
-  if (Screens = 2) then
+  if Theme.Score.LayoutScreens > 1 then
   begin
     for P := 1 to UIni.IMaxPlayerCount do
     begin
@@ -928,7 +928,8 @@ end;
 procedure PrepareScoreScreen;
 begin
   // Phone assignments can increase PlayersPlay after the setup screen was built.
-  if Assigned(ScreenScore) and (Theme.Score.LayoutPlayers = PlayersPlay) then Exit;
+  if Assigned(ScreenScore) and (Theme.Score.LayoutPlayers = PlayersPlay) and
+     (Theme.Score.LayoutScreens = Screens) then Exit;
   FreeAndNil(ScreenScore);
   Theme.ThemeScoreLoad(PlayersPlay);
   ScreenScore := TScreenScore.Create;
@@ -1041,7 +1042,7 @@ begin
   StaticNavigate := AddStatic(Theme.Score.StaticNavigate);
   TextNavigate := AddText(Theme.Score.TextNavigate);
 
-  if Screens = 2 then
+  if Theme.Score.LayoutScreens > 1 then
     LoadSwapTextures;
 
   // Send buttons are chosen from the current column layout at runtime.
@@ -1093,9 +1094,9 @@ begin
 
   for I := 0 to PlayersPlay - 1 do
   begin
-    ScreenIndex := GetPlayerScreen(I, PlayersPlay, Screens);
+    ScreenIndex := GetPlayerScreen(I, PlayersPlay, Theme.Score.LayoutScreens);
     PlayerPositionMap[I].Screen := ScreenIndex;
-    PlayerPositionMap[I].Position := GetScoreSlotIndex(I, PlayersPlay, Screens);
+    PlayerPositionMap[I].Position := GetScoreSlotIndex(I, PlayersPlay, Theme.Score.LayoutScreens);
   end;
 end;
 
@@ -1226,7 +1227,7 @@ begin
   // Show Send Score Buttons
   if ScreenSing.LocalHighscoresAllowed and not CurrentSong.isDuet and (Length(DllMan.Websites) > 0) then
   begin
-    I := GetScoreButtonLayout(PlayersPlay, Screens) - 1;
+    I := GetScoreButtonLayout(PlayersPlay, Theme.Score.LayoutScreens) - 1;
     Button[I].Visible := true;
     Button[I].Selectable := true;
   end;
@@ -1385,7 +1386,7 @@ begin
 *)
 
   // we have to swap the themeobjects values on every draw
-  // to support dual screen
+  // Find the score slot on this player display.
   for PlayerCounter := 1 to PlayersPlay do
   begin
     FillPlayerItems(PlayerCounter);

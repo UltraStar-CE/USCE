@@ -38,7 +38,6 @@ uses
 
 type
   TScreenMode = (scmDefault, scmFullscreen, scmWindowed);
-  TSplitMode = (spmDefault, spmNoSplit, spmSplit);
 
   {**
    * Reads infos from ParamStr and set some easy interface variables
@@ -64,11 +63,9 @@ type
       IgnoreDuplicateSongs: boolean;
       ScreenMode: TScreenMode;
       Joypad:     boolean;
-      Split:      TSplitMode;
 
       // some value variables set when reading infos {-1: Not Set, others: Value}
       Depth:      integer;
-      Screens:    integer;
 
       // some strings set when reading infos {Length=0: Not Set}
       SongPath:   IPath;
@@ -173,13 +170,11 @@ begin
   IgnoreDuplicateSongs := false;
   ScreenMode  := scmDefault;
   Joypad      := False;
-  Split       := spmDefault;
 
   // some value variables set when reading infos {-1: Not Set, others: Value}
   fResolution := '';
   fLanguage   := '';
   Depth       := -1;
-  Screens     := -1;
 
   // some strings set when reading infos {Length=0 Not Set}
   SongPath    := PATH_NONE;
@@ -292,11 +287,6 @@ begin
         ScreenMode  := scmWindowed
       else if (Command = 'joypad') then
         Joypad    := True
-      else if (Command = 'split') then
-        Split     := spmSplit
-      else if (Command = 'nosplit') then
-        Split     := spmNoSplit
-
       // integer variables
       else if (Command = 'depth') then
       begin
@@ -311,21 +301,6 @@ begin
             Depth := 0
           Else If (Command = '32') then
             Depth := 1;
-        end;
-      end
-
-      else if (Command = 'screens') then
-      begin
-        // check if there is another parameter to get the value from
-        if (PCount > I) then
-        begin
-          Command := ParamStr(I + 1);
-
-          // check for valid value
-          If (Command = '1') then
-            Screens := 0
-          Else If (Command = '2') then
-            Screens := 1;
         end;
       end
 
@@ -410,7 +385,6 @@ begin
   end;
 
 {
-  Log.LogInfo('Screens: ' + Inttostr(Screens));
   Log.LogInfo('Depth: ' + Inttostr(Depth));
 
   Log.LogInfo('Resolution: ' + Inttostr(Resolution));

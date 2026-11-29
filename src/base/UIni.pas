@@ -171,10 +171,7 @@ type
       // Graphics
       MaxFramerate:   byte;
       MaxFramerateGet: byte;
-      Screens:        integer;
-      Split:          integer;
-      PositionX:      integer;
-      PositionY:      integer;
+      DisplayRoles: string;
       Resolution:     integer;             // Resolution for windowed mode
       ResolutionFullscreen:     integer;   // Resolution for real fullscreen (changing Video mode)
       Depth:          integer;
@@ -359,8 +356,6 @@ const
   IDebug:            array[0..1] of UTF8String  = ('Off', 'On');
 
   IMaxFramerate:     array[0..11] of UTF8String  = ('10', '20', '30', '40', '50', '60', '70', '80', '90', '100', '150', '200');
-  IScreens:          array[0..1] of UTF8String  = ('1', '2');
-  ISplit:            array[0..1] of UTF8String  = ('Off', 'On');
   IFullScreen:       array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
   IDepth:            array[0..1] of UTF8String  = ('16 bit', '32 bit');
   IVisualizer:       array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
@@ -1501,20 +1496,10 @@ var
 begin
   MaxFramerate := ReadArrayIndex(IMaxFramerate, IniFile, 'Graphics', 'MaxFramerate', IGNORE_INDEX, '60');
   MaxFramerateGet:= StrToInt(IMaxFramerate[MaxFramerate]);
-  // Screens
-  Screens := ReadArrayIndex(IScreens, IniFile, 'Graphics', 'Screens', 0);
-
-  // Split mode
-  Split := ReadArrayIndex(ISplit, IniFile, 'Graphics', 'Split', 0);
+  DisplayRoles := IniFile.ReadString('Graphics', 'DisplayRoles', '1');
 
   // FullScreen
   FullScreen := ReadArrayIndex(IFullScreen, IniFile, 'Graphics', 'FullScreen', IGNORE_INDEX, 'Borderless');
-
-  // PositionX
-  PositionX := StrToInt(IniFile.ReadString('Graphics', 'PositionX', '0'));
-
-  // PositionY
-  PositionY := StrToInt(IniFile.ReadString('Graphics', 'PositionY', '0'));
 
   // standard fallback resolutions
   SetLength(IResolution, 27);
@@ -2154,11 +2139,7 @@ begin
     // MaxFramerate
     IniFile.WriteString('Graphics', 'MaxFramerate', IMaxFramerate[MaxFramerate]);
 
-    // Screens
-    IniFile.WriteString('Graphics', 'Screens', IScreens[Screens]);
-
-    // Split
-    IniFile.WriteString('Graphics', 'Split', ISplit[Split]);
+    IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
 
     // FullScreen
     IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
@@ -2171,8 +2152,6 @@ begin
     IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);
 
     // Position
-    IniFile.WriteString('Graphics', 'PositionX', IntToStr(PositionX));
-    IniFile.WriteString('Graphics', 'PositionY', IntToStr(PositionY));
 
     // Depth
     IniFile.WriteString('Graphics', 'Depth', IDepth[Depth]);
@@ -2669,12 +2648,6 @@ end;
 
 function TIni.SetResolution(w,h: integer; RemoveCurrent: boolean; NoSave: boolean): boolean;
 begin
-
-  // hacky fix to support multiplied resolution (in width) in multiple screen setup (Screens=2 and more)
-  // TODO: RattleSN4K3: Improve the way multiplied screen resolution is applied and stored (see UGraphics::InitializeScreen; W := W * Screens)
-  if (Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w div (Screens+1) // integral div
-  else if (Params.Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w div (Params.Screens+1);
-
   Result := SetResolution(BuildResolutionString(w, h), RemoveCurrent, NoSave);
 end;
 
@@ -2699,11 +2672,6 @@ function TIni.GetResolution(out w,h: integer): string;
 begin
   Result := GetResolution();
   ParseResolutionString(Result, w, h);
-
-  // hacky fix to support multiplied resolution (in width) in multiple screen setup (Screens=2 and more)
-  // TODO: RattleSN4K3: Improve the way multiplied screen resolution is applied and stored (see UGraphics::InitializeScreen; W := W * Screens)
-  if (Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w * (Screens+1)
-  else if (Params.Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w * (Params.Screens+1);
 end;
 
 function TIni.GetResolution(index: integer; out ResolutionString: string): boolean;
