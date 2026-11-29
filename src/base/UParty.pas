@@ -107,6 +107,8 @@ type
   { used by TPartyGame to store player specific data }
   TParty_PlayerInfo = record
     Name: String;         //< Playername
+    ParticipantId: UTF8String;
+    PhoneMic: boolean;
     TimesPlayed: Integer; //< How often this Player has Sung
   end;
 
@@ -159,7 +161,11 @@ type
     function CurrentSingerName(Team: integer): UTF8String;
     function TeamVoiceCount: integer;
     function TeamSingerName(Team, Voice: integer): UTF8String;
+    function TeamSingerIndex(Team, Voice: integer): integer;
     function LocalTeamSingerSlot(Slot: integer): boolean;
+    function TeamSingerParticipantId(Slot: integer): UTF8String;
+    function TeamSingerPhoneId(Slot: integer): UTF8String;
+    function RequiresTeamInputPreflight: boolean;
     function SetTeamVoices(Owner, Voices: integer): boolean;
     function TeamInputsReady: boolean;
     function SetRoundUnavailable(Owner: integer; const Reason: UTF8String): boolean;
@@ -195,7 +201,9 @@ type
 
     { adds a player to the player array, returning its id
       can only be called when game is not already started }
-    function AddPlayer(Team: Integer; Name: String): Integer;
+    function AddPlayer(Team: Integer; Name: String; const PhoneId: UTF8String = ''): Integer; overload;
+    function AddPlayer(Team: Integer; Name: String; const ParticipantId: UTF8String;
+      PhoneMic: boolean): Integer; overload;
 
     { starts a new PartyGame, returns true on success
       before a call of this function teams and players
@@ -296,6 +304,8 @@ uses
   ULuaCore,
   URecord,
   URemoteInput,
+  UPartyPhoneIdentity,
+  UPhoneAudio,
   UDisplay,
   USong,
   USongs,
@@ -607,7 +617,13 @@ end;
 
 { adds a player to the player array, returning its id
   can only be called when game is not already started }
-function TPartyGame.AddPlayer(Team: Integer; Name: String): Integer;
+function TPartyGame.AddPlayer(Team: Integer; Name: String; const PhoneId: UTF8String): Integer;
+begin
+  Result := AddPlayer(Team, Name, PhoneId, PhoneId <> '');
+end;
+
+function TPartyGame.AddPlayer(Team: Integer; Name: String; const ParticipantId: UTF8String;
+  PhoneMic: boolean): Integer;
 begin
   Result := -1;
 
@@ -619,6 +635,8 @@ begin
 
     // fill w/ data
     Teams[Team].Players[Result].Name := Name;
+    Teams[Team].Players[Result].ParticipantId := ParticipantId;
+    Teams[Team].Players[Result].PhoneMic := PhoneMic and (ParticipantId <> '');
     Teams[Team].Players[Result].TimesPlayed := 0;
   end;
 end;
@@ -1140,18 +1158,63 @@ begin
 end;
 
 function TPartyGame.TeamSingerName(Team, Voice: integer): UTF8String;
+var
+  Index: integer;
 begin
   Result := '';
+  Index := TeamSingerIndex(Team, Voice);
+  if Index >= 0 then Result := Teams[Team].Players[Index].Name;
+end;
+
+function TPartyGame.TeamSingerIndex(Team, Voice: integer): integer;
+begin
+  Result := -1;
   if (Team < 0) or (Team >= Length(Teams)) then Exit;
   with Teams[Team] do
     if (NextPlayer >= 0) and (NextPlayer < Length(Players)) and
        (Voice >= 0) and (Voice < Length(Players)) then
-      Result := Players[(NextPlayer + Voice) mod Length(Players)].Name;
+      Result := (NextPlayer + Voice) mod Length(Players);
 end;
 
 function TPartyGame.LocalTeamSingerSlot(Slot: integer): boolean;
 begin
-  Result := (TeamVoiceCount > 1) and (Slot >= 0) and (Slot < Length(Teams) * TeamVoiceCount);
+  Result := (Slot >= 0) and (Slot < Length(Teams) * TeamVoiceCount) and
+    RequiresTeamInputPreflight and (TeamSingerPhoneId(Slot) = '');
+end;
+
+function TPartyGame.TeamSingerParticipantId(Slot: integer): UTF8String;
+var
+  Team, Index, Voices: integer;
+begin
+  Result := '';
+  if (not bPartyGame) or (ActiveMode < 0) or (Slot < 0) then Exit;
+  Voices := TeamVoiceCount;
+  Team := Slot div Voices;
+  Index := TeamSingerIndex(Team, Slot mod Voices);
+  if Index >= 0 then Result := Teams[Team].Players[Index].ParticipantId;
+end;
+
+function TPartyGame.TeamSingerPhoneId(Slot: integer): UTF8String;
+var
+  Team, Index, Voices: integer;
+begin
+  Result := '';
+  if (not bPartyGame) or (ActiveMode < 0) or (Slot < 0) then Exit;
+  Voices := TeamVoiceCount;
+  Team := Slot div Voices;
+  Index := TeamSingerIndex(Team, Slot mod Voices);
+  if (Index >= 0) and Teams[Team].Players[Index].PhoneMic then
+    Result := Teams[Team].Players[Index].ParticipantId;
+end;
+
+function TPartyGame.RequiresTeamInputPreflight: boolean;
+var
+  Slot: integer;
+begin
+  if TeamVoiceCount > 1 then Exit(true);
+  for Slot := 0 to High(Teams) do
+    if TeamSingerParticipantId(Slot) <> '' then Exit(true);
+  Result := false;
 end;
 
 function TPartyGame.SetTeamVoices(Owner, Voices: integer): boolean;
@@ -1169,11 +1232,12 @@ end;
 
 function TPartyGame.TeamInputsReady: boolean;
 var
-  Team, Voice, Slot, Channel, SingerCount: integer;
+  Team, Voice, Slot, Channel, SingerCount, Previous: integer;
   Device: TAudioInputDevice;
   Counts: array[0..UIni.IMaxPlayerCount - 1] of integer;
+  PhoneId, AssignedId: UTF8String;
 begin
-  if TeamVoiceCount = 1 then Exit(true);
+  if not RequiresTeamInputPreflight then Exit(true);
   Result := false;
   SingerCount := Length(Teams) * TeamVoiceCount;
   if SingerCount > Length(Counts) then Exit;
@@ -1193,7 +1257,22 @@ begin
             Inc(Counts[Slot]);
         end;
   for Slot := 0 to SingerCount - 1 do
-    if (Counts[Slot] <> 1) or RemoteInputProcessor.HasAssignedPlayer(Slot) then Exit;
+  begin
+    PhoneId := TeamSingerPhoneId(Slot);
+    AssignedId := RemoteInputProcessor.AssignedPlayerId(Slot);
+    if PhoneId = '' then
+    begin
+      if (Counts[Slot] <> 1) or
+         ((AssignedId <> '') and (AssignedId <> TeamSingerParticipantId(Slot))) then Exit;
+    end
+    else
+    begin
+      if not PhoneAudio.SupportsOwnerChecks or
+         (PartyPhoneStatus(PhoneId, AssignedId) <> ppsMatched) then Exit;
+      for Previous := 0 to Slot - 1 do
+        if TeamSingerPhoneId(Previous) = PhoneId then Exit;
+    end;
+  end;
   Result := true;
 end;
 
@@ -1207,11 +1286,36 @@ begin
 end;
 
 function TPartyGame.RoundBlockReason: UTF8String;
+var
+  Team, Voice, Index, Slot: integer;
+  HasParticipant: boolean;
 begin
   Result := '';
   if ActiveMode < 0 then Exit;
   Result := Rounds[CurRound].UnavailableReason;
-  if (Result = '') and not TeamInputsReady then Result := 'PARTY_TEAM_INPUTS_UNAVAILABLE';
+  if Result <> '' then Exit;
+  HasParticipant := false;
+  for Team := 0 to High(Teams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
+    begin
+      Index := TeamSingerIndex(Team, Voice);
+      if Index < 0 then Continue;
+      Slot := Team * TeamVoiceCount + Voice;
+      if TeamSingerParticipantId(Slot) <> '' then HasParticipant := true;
+      case PartyPhoneStatus(TeamSingerPhoneId(Slot),
+        RemoteInputProcessor.AssignedPlayerId(Slot)) of
+        ppsMissing, ppsDifferent: Exit('PARTY_ROSTER_PHONE_EXPECTED');
+        ppsMatched:
+          begin
+            if not PhoneAudio.SupportsOwnerChecks then Exit('PARTY_ROSTER_PHONE_UNSUPPORTED');
+          end;
+      end;
+    end;
+  if not TeamInputsReady then
+  begin
+    if HasParticipant then Result := 'PARTY_MIXED_INPUTS_UNAVAILABLE'
+    else Result := 'PARTY_TEAM_INPUTS_UNAVAILABLE';
+  end;
 end;
 
 procedure TPartyGame.CallAfterSing;

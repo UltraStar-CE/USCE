@@ -25,6 +25,10 @@ type
     Samples: pointer; Count: LongWord): longint; cdecl;
   TPaCaptureWindowGate = function(Context: pointer; EndHostUs: Int64;
     Samples: pointer; Count: LongWord; Gate: PLongInt): longint; cdecl;
+  TPaPollOwner = function(Context: pointer; ExpectedId: PAnsiChar; Samples: pointer;
+    Capacity: longint; Generation: PLongWord; Gates: PByte): longint; cdecl;
+  TPaCaptureWindowOwner = function(Context: pointer; ExpectedId: PAnsiChar; EndHostUs: Int64;
+    Samples: pointer; Count: LongWord; Gate: PLongInt): longint; cdecl;
   TPaStatus = function(Context: pointer; Buffer: PAnsiChar; Capacity: longint): longint; cdecl;
   TPaSetClock = procedure(Context: pointer; HostTimeUs: int64); cdecl;
   TPaVersion = function: longint; cdecl;
@@ -43,6 +47,8 @@ type
     FPollGates: TPaPollGates;
     FCaptureWindow: TPaCaptureWindow;
     FCaptureWindowGate: TPaCaptureWindowGate;
+    FPollOwner: TPaPollOwner;
+    FCaptureWindowOwner: TPaCaptureWindowOwner;
     FPollCalibration: TPaPoll;
     FSetClock: TPaSetClock;
     FStatus: TPaStatus;
@@ -57,9 +63,10 @@ type
     procedure Stop;
     function Poll(Samples: pointer; Capacity: integer; PlayerIndex: integer = 0): integer; overload;
     function Poll(Samples: pointer; Capacity, PlayerIndex: integer;
-      out Generation: LongWord; Gates: PByte = nil): integer; overload;
+      out Generation: LongWord; Gates: PByte = nil; const ExpectedId: UTF8String = ''): integer; overload;
     function ReadCaptureWindow(PlayerIndex: integer; EndHostUs: Int64;
-      Samples: pointer; Count: LongWord; out Gate: LongInt): boolean;
+      Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String = ''): boolean;
+    function SupportsOwnerChecks: boolean;
     function SupportsCaptureTimestamps: boolean;
     function SupportsPhoneThreshold: boolean;
     function PollCalibration(Samples: pointer; Capacity: integer; PlayerIndex: integer): integer;
@@ -125,6 +132,8 @@ begin
     FPollGates := TPaPollGates(GetProcedureAddress(FLibrary, 'usce_pa_poll_gates'));
     FCaptureWindow := TPaCaptureWindow(GetProcedureAddress(FLibrary, 'usce_pa_capture_window'));
     FCaptureWindowGate := TPaCaptureWindowGate(GetProcedureAddress(FLibrary, 'usce_pa_capture_window_gate'));
+    FPollOwner := TPaPollOwner(GetProcedureAddress(FLibrary, 'usce_pa_poll_owner'));
+    FCaptureWindowOwner := TPaCaptureWindowOwner(GetProcedureAddress(FLibrary, 'usce_pa_capture_window_owner'));
     FPollCalibration := TPaPoll(GetProcedureAddress(FLibrary, 'usce_pa_poll_calibration'));
     FStatus := TPaStatus(GetProcedureAddress(FLibrary, 'usce_pa_status'));
     FSignal := TPaSignal(GetProcedureAddress(FLibrary, 'usce_pa_signal'));
@@ -188,17 +197,22 @@ begin
 end;
 
 function TPhoneAudio.Poll(Samples: pointer; Capacity, PlayerIndex: integer;
-  out Generation: LongWord; Gates: PByte): integer;
+  out Generation: LongWord; Gates: PByte; const ExpectedId: UTF8String): integer;
 var Buffer: array[0..131071] of AnsiChar;
     I, Count: integer;
 begin
-  Result := 0;
+  if ExpectedId = '' then Result := 0 else Result := -1;
   Generation := 0;
   if Enabled and (PlayerIndex >= 0) and (PlayerIndex <= High(FContexts)) and
     (FContexts[PlayerIndex] <> nil) then
   begin
     FSetClock(FContexts[PlayerIndex], int64(GetTickCount64) * 1000);
-    if (Gates <> nil) and Assigned(FPollGates) then
+    if ExpectedId <> '' then
+    begin
+      if not SupportsOwnerChecks then Exit;
+      Result := FPollOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId), Samples, Capacity, @Generation, Gates);
+    end
+    else if (Gates <> nil) and Assigned(FPollGates) then
       Result := FPollGates(FContexts[PlayerIndex], Samples, Capacity, @Generation, Gates)
     else if Assigned(FPollGeneration) then
       Result := FPollGeneration(FContexts[PlayerIndex], Samples, Capacity, @Generation)
@@ -224,13 +238,24 @@ begin
   Result := SupportsCaptureTimestamps and Assigned(FCaptureWindowGate) and Assigned(FPollGates);
 end;
 
+function TPhoneAudio.SupportsOwnerChecks: boolean;
+begin
+  Result := Enabled and Assigned(FPollOwner) and Assigned(FCaptureWindowOwner);
+end;
+
 function TPhoneAudio.ReadCaptureWindow(PlayerIndex: integer; EndHostUs: Int64;
-  Samples: pointer; Count: LongWord; out Gate: LongInt): boolean;
+  Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String): boolean;
 begin
   Gate := PhoneGateUnknown;
   if not SupportsCaptureTimestamps or (PlayerIndex < 0) or
     (PlayerIndex > High(FContexts)) or (FContexts[PlayerIndex] = nil) then Exit(false);
-  if Assigned(FCaptureWindowGate) then
+  if ExpectedId <> '' then
+  begin
+    if not SupportsOwnerChecks then Exit(false);
+    Result := FCaptureWindowOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId),
+      EndHostUs, Samples, Count, @Gate) = 1;
+  end
+  else if Assigned(FCaptureWindowGate) then
     Result := FCaptureWindowGate(FContexts[PlayerIndex], EndHostUs, Samples, Count, @Gate) = 1
   else
     Result := FCaptureWindow(FContexts[PlayerIndex], EndHostUs, Samples, Count) = 1;
