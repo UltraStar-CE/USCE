@@ -45,6 +45,9 @@ function ULuaUsdx_Time(L: Plua_State): Integer; cdecl;
   language-constant does). no arguments }
 function ULuaUsdx_Version(L: Plua_State): Integer; cdecl;
 
+{ Usdx.Translate - returns the current language's text for a translation key }
+function ULuaUsdx_Translate(L: Plua_State): Integer; cdecl;
+
 { Usdx.Hook - returns an hook table with name and Unhook function
               arguments: event_name: string }
 function ULuaUsdx_Hook(L: Plua_State): Integer; cdecl;
@@ -54,16 +57,26 @@ function ULuaUsdx_Hook(L: Plua_State): Integer; cdecl;
 function ULuaUsdx_ShutMeDown(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaUsdx_Lib_f: array [0..4] of lual_reg = (
+  ULuaUsdx_Lib_f: array [0..5] of lual_reg = (
     (name:'Version'; func:ULuaUsdx_Version),
     (name:'Time'; func:ULuaUsdx_Time),
     (name:'Hook'; func:ULuaUsdx_Hook),
     (name:'ShutMeDown'; func:ULuaUsdx_ShutMeDown),
+    (name:'Translate'; func:ULuaUsdx_Translate),
     (name:nil;func:nil)
   );
 
 implementation
-uses sdl2, ULuaCore, ULuaUtils, UHookableEvent, UConfig;
+uses sdl2, ULuaCore, ULuaUtils, UHookableEvent, UConfig, ULanguage;
+
+function ULuaUsdx_Translate(L: Plua_State): Integer; cdecl;
+var
+  Text: UTF8String;
+begin
+  Text := Language.Translate(luaL_checkstring(L, 1));
+  lua_pushstring(L, PChar(Text));
+  Result := 1;
+end;
 
 { Usdx.Time - returns sdl_time to have time numbers comparable with
               UltraStar Community Edition ones. no arguments }
