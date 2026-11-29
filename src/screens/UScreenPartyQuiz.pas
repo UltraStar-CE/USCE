@@ -31,7 +31,7 @@ type
     procedure SendState(const Phase: UTF8String);
     procedure CloseQuestion;
     procedure Reveal;
-    procedure Unavailable;
+    procedure Unavailable(const Reason: UTF8String = 'PARTY_QUIZ_UNAVAILABLE');
     procedure FinishRound;
   public
     function CancelInterrupted(const QuizId: UTF8String): boolean;
@@ -272,18 +272,18 @@ begin
     Text[FDetails].Text := Text[FDetails].Text + '  ' + Language.Translate('PARTY_QUIZ_SKIP_VIDEO');
 end;
 
-procedure TScreenPartyQuiz.Unavailable;
+procedure TScreenPartyQuiz.Unavailable(const Reason: UTF8String);
 begin
   CloseQuestion;
   FState := pqUnavailable;
   Text[FClock].Text := '';
-  Text[FDetails].Text := Language.Translate('PARTY_QUIZ_UNAVAILABLE');
+  Text[FDetails].Text := Language.Translate(Reason);
 end;
 
 function TScreenPartyQuiz.CancelInterrupted(const QuizId: UTF8String): boolean;
 begin
   Result := (QuizId <> '') and (FId = QuizId) and CanUseRoom;
-  if Result then Unavailable;
+  if Result then Unavailable('PARTY_QUIZ_CONNECTION_LOST');
 end;
 
 procedure TScreenPartyQuiz.Receive(const MessageObject: TJSONObject);
@@ -394,7 +394,7 @@ begin
   Elapsed := 0;
   if ShowFinish and (ScreenAct = 1) and (FState <> pqUnavailable) then
   begin
-    if not CanUseRoom then Unavailable
+    if not CanUseRoom then Unavailable('PARTY_QUIZ_CONNECTION_LOST')
     else case FState of
       pqPrepare: TryNextQuestion;
       pqOpening, pqClosing:
