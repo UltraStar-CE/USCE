@@ -43,6 +43,8 @@ uses
 
 type
   TScreenPartyWin = class(TMenu)
+    private
+      RankDecoration: array[1..3, 1..3] of cardinal;
     public
       TextScoreTeam1:    cardinal;
       TextScoreTeam2:    cardinal;
@@ -52,13 +54,10 @@ type
       TextNameTeam3:     cardinal;
       StaticTeam1:       cardinal;
       StaticTeam1BG:     cardinal;
-      StaticTeam1Deco:   cardinal;
       StaticTeam2:       cardinal;
       StaticTeam2BG:     cardinal;
-      StaticTeam2Deco:   cardinal;
       StaticTeam3:       cardinal;
       StaticTeam3BG:     cardinal;
-      StaticTeam3Deco:   cardinal;
       TextWinner:        cardinal;
 
       constructor Create; override;
@@ -112,6 +111,10 @@ begin
 end;
 
 constructor TScreenPartyWin.Create;
+var
+  Row, Rank: integer;
+  Decoration, RowDecoration: TThemeStatic;
+  RankStyle: array[1..3] of TThemeStatic;
 begin
   inherited Create;
 
@@ -124,13 +127,33 @@ begin
 
   StaticTeam1 := AddStatic (Theme.PartyWin.StaticTeam1);
   StaticTeam1BG := AddStatic (Theme.PartyWin.StaticTeam1BG);
-  StaticTeam1Deco := AddStatic (Theme.PartyWin.StaticTeam1Deco);
   StaticTeam2 := AddStatic (Theme.PartyWin.StaticTeam2);
   StaticTeam2BG := AddStatic (Theme.PartyWin.StaticTeam2BG);
-  StaticTeam2Deco := AddStatic (Theme.PartyWin.StaticTeam2Deco);
   StaticTeam3 := AddStatic (Theme.PartyWin.StaticTeam3);
   StaticTeam3BG := AddStatic (Theme.PartyWin.StaticTeam3BG);
-  StaticTeam3Deco := AddStatic (Theme.PartyWin.StaticTeam3Deco);
+
+  RankStyle[1] := Theme.PartyWin.StaticTeam1Deco;
+  RankStyle[2] := Theme.PartyWin.StaticTeam2Deco;
+  RankStyle[3] := Theme.PartyWin.StaticTeam3Deco;
+  for Row := 1 to High(RankStyle) do
+  begin
+    RowDecoration := RankStyle[Row];
+    // Equal scores can give a row an earlier rank, but never a later one.
+    for Rank := 1 to Row do
+    begin
+      Decoration := RankStyle[Rank];
+      Decoration.X := RowDecoration.X;
+      Decoration.Y := RowDecoration.Y;
+      Decoration.Z := RowDecoration.Z;
+      if (Decoration.W > 0) and (Decoration.H > 0) then
+      begin
+        Decoration.W := RowDecoration.W;
+        Decoration.H := RowDecoration.H;
+      end;
+      Decoration.ReflectionSpacing := RowDecoration.ReflectionSpacing;
+      RankDecoration[Row, Rank] := AddStatic(Decoration);
+    end;
+  end;
 
   TextWinner := AddText (Theme.PartyWin.TextWinner);
 
@@ -139,7 +162,7 @@ end;
 
 procedure TScreenPartyWin.OnShow;
 var
- I: integer;
+ I, Row, Rank: integer;
  Ranking: AParty_TeamRanking;
 
   Function GetTeamColor(Team: integer): cardinal;
@@ -160,6 +183,10 @@ begin
   // get team ranking
   // Ranking is sorted by score
   Ranking := Party.GetTeamRanking;
+  for Row := 1 to High(RankDecoration) do
+    for Rank := 1 to Row do
+      Statics[RankDecoration[Row, Rank]].Visible :=
+        (Row <= Length(Ranking)) and (Ranking[Row - 1].Rank = Rank);
 
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(-1)]);
@@ -172,7 +199,6 @@ begin
     Text[TextNameTeam1].Visible := true;
     Statics[StaticTeam1].Visible := true;
     Statics[StaticTeam1BG].Visible := true;
-    Statics[StaticTeam1Deco].Visible := true;
 
     //Set Static Color to Team Color
     if (Theme.PartyWin.StaticTeam1BG.Color = 'TeamColor') then
@@ -203,7 +229,6 @@ begin
     Text[TextNameTeam1].Visible := false;
     Statics[StaticTeam1].Visible := false;
     Statics[StaticTeam1BG].Visible := false;
-    Statics[StaticTeam1Deco].Visible := false;
   end;
 
   if (Length(Party.Teams) >= 2) then
@@ -215,7 +240,6 @@ begin
     Text[TextNameTeam2].Visible := true;
     Statics[StaticTeam2].Visible := true;
     Statics[StaticTeam2BG].Visible := true;
-    Statics[StaticTeam2Deco].Visible := true;
 
     //Set Static Color to Team Color
     if (Theme.PartyWin.StaticTeam2BG.Color = 'TeamColor') then
@@ -246,7 +270,6 @@ begin
     Text[TextNameTeam2].Visible := false;
     Statics[StaticTeam2].Visible := false;
     Statics[StaticTeam2BG].Visible := false;
-    Statics[StaticTeam2Deco].Visible := false;
   end;
 
   if (Length(Party.Teams) >= 3) then
@@ -258,7 +281,6 @@ begin
     Text[TextNameTeam3].Visible := true;
     Statics[StaticTeam3].Visible := true;
     Statics[StaticTeam3BG].Visible := true;
-    Statics[StaticTeam3Deco].Visible := true;
 
     //Set Static Color to Team Color
     if (Theme.PartyWin.StaticTeam3BG.Color = 'TeamColor') then
@@ -289,7 +311,6 @@ begin
     Text[TextNameTeam3].Visible := false;
     Statics[StaticTeam3].Visible := false;
     Statics[StaticTeam3BG].Visible := false;
-    Statics[StaticTeam3Deco].Visible := false;
   end;
 end;
 
