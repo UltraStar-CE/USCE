@@ -16,7 +16,7 @@ interface
 {$I switches.inc}
 
 uses
-  Classes,
+  Classes, fpjson,
   SysUtils,
   URemoteControl,
   URemoteInput;
@@ -26,6 +26,8 @@ type
     const PlayerId: UTF8String; Command: TRemoteControlCommand;
     CommandId: integer; const ArgsText: UTF8String; ArgsIndex: integer;
     ArgsItemIndex: integer);
+
+  TRemotePartySeatEvent = procedure(Claim: TJSONObject);
 
   TRemoteBridgePlayer = record
     PlayerId: UTF8String;
@@ -41,6 +43,7 @@ type
   private
     FThread: TThread;
     FOnCommand: TRemoteBridgeCommandEvent;
+    FOnPartySeat: TRemotePartySeatEvent;
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
     FDisplayCode: UTF8String;
@@ -81,6 +84,7 @@ type
     procedure GetRoomStatus(out Connected: boolean; out DisplayCode: UTF8String;
       out StatusSeq: integer; out ConnectedPlayers: integer);
 
+    property OnPartySeat: TRemotePartySeatEvent read FOnPartySeat write FOnPartySeat;
     property OnCommand: TRemoteBridgeCommandEvent read FOnCommand write FOnCommand;
     property GameStateSeq: integer read FGameStateSeq;
   end;
@@ -98,7 +102,6 @@ uses
   URemoteRelayProtocol,
   UConfig,
   UMusic,
-  fpjson,
   jsonparser,
   ULog,
   UIni,
@@ -933,6 +936,10 @@ begin
     HandlePitchBatch(Obj)
   else if (MessageType = 'pitch.beats') then
     HandlePitchBeats(Obj)
+  else if MessageType = 'party.seat.claim' then
+  begin
+    if Assigned(FOwner.OnPartySeat) then FOwner.OnPartySeat(Obj);
+  end
   else if (MessageType = 'control.command') then
     HandleControlCommand(Obj)
   else if (MessageType = 'bridge.disconnected') then
