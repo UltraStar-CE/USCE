@@ -85,6 +85,7 @@ const
 implementation
 
 uses
+  Math,
   UGraphic,
   UHelp,
   UIni,
@@ -282,7 +283,7 @@ var
     Voice, Singer, Slot: integer;
     Source: UTF8String;
   begin
-    if ActiveOnly then SetLength(Names, Party.TeamVoiceCount)
+    if ActiveOnly then SetLength(Names, Min(Party.TeamVoiceCount, Length(Party.Teams[TeamIndex].Players)))
     else SetLength(Names, Length(Party.Teams[TeamIndex].Players));
     if ActiveOnly then
       for Voice := 0 to High(Names) do Names[Voice] := Party.TeamSingerName(TeamIndex, Voice)
@@ -339,7 +340,14 @@ begin
     Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Team].Score);
     Text[TextNameTeam[Team]].Text := UTF8String(Party.Teams[Team].Name);
     Text[TextTeamPlayers[Team]].Text := SingerNames(Team, false);
-    if not PrivateQuiz then Text[TextNextPlayer[Team]].Text := SingerNames(Team, true);
+    if not PrivateQuiz then
+    begin
+      if Party.TeamVoiceCount > 1 then
+        Text[TextNextPlayer[Team]].SingleLineWidth := Max(0, Statics[StaticNextPlayer[Team]].Texture.W - 12)
+      else
+        Text[TextNextPlayer[Team]].SingleLineWidth := 0;
+      Text[TextNextPlayer[Team]].Text := SingerNames(Team, true);
+    end;
   end;
 
   Mode := Party.Modes[Party.Rounds[Party.CurrentRound].Mode];
