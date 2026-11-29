@@ -152,14 +152,15 @@ uses
   USingScores,
   SysUtils;
 
-{ SetScoreRows(nil) restores individual live scores. Rows use one-based singer slots. }
+{ SetScoreRows(nil) restores individual live scores. Rows use one-based singer slots.
+  Optional contributions list each result label, points, and optional raw score. }
 function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
 const
   MaxCaptionBytes = 1024;
 var
   Rows: TPartyScoreRows;
   UsedSingers: TPartyScoreMembers;
-  Count, MemberCount, I, J, Singer, Color, CaptionLength, ActiveSingers: integer;
+  Count, MemberCount, I, J, Singer, Color, ActiveSingers: integer;
 
   function ReadInteger(Minimum, Maximum: integer; out Value: integer): boolean;
   var
@@ -179,6 +180,51 @@ var
     lua_getfield(L, -1, Name);
     Result := ReadInteger(Minimum, Maximum, Value);
     lua_pop(L, 1);
+  end;
+
+  function ReadLabel(out LabelText: UTF8String): boolean;
+  var
+    LabelLength: SizeUInt;
+  begin
+    lua_getfield(L, -1, 'label');
+    LabelLength := lua_objlen(L, -1);
+    Result := (lua_type(L, -1) = LUA_TSTRING) and
+      (LabelLength > 0) and (LabelLength <= MaxCaptionBytes);
+    if Result then
+    begin
+      SetString(LabelText, lua_tostring(L, -1), LabelLength);
+      Result := Pos(#0, LabelText) = 0;
+    end;
+    lua_pop(L, 1);
+  end;
+
+  function ReadContributions(out Contributions: TPartyScoreContributions): boolean;
+  var
+    Index, LengthOfList: integer;
+  begin
+    lua_getfield(L, -1, 'contributions');
+    if not lua_isnil(L, -1) then
+    begin
+      if not lua_istable(L, -1) or (lua_objlen(L, -1) > High(integer)) then Exit(false);
+      LengthOfList := lua_objlen(L, -1);
+      SetLength(Contributions, LengthOfList);
+      for Index := 0 to LengthOfList - 1 do
+      begin
+        lua_rawgeti(L, -1, Index + 1);
+        if not lua_istable(L, -1) then Exit(false);
+        with Contributions[Index] do
+        begin
+          if not ReadLabel(LabelText) or not ReadField('points', Low(integer), High(integer), Points) then Exit(false);
+          lua_getfield(L, -1, 'raw');
+          HasRaw := not lua_isnil(L, -1);
+          if HasRaw and not ReadInteger(0, High(integer), Raw) then Exit(false);
+          lua_pop(L, 1);
+        end;
+        lua_pop(L, 1);
+      end;
+    end;
+    lua_pop(L, 1);
+    Result := true;
   end;
 
 begin
@@ -208,12 +254,7 @@ begin
       Rows[I].Color := Color;
     end;
     lua_pop(L, 1);
-    lua_getfield(L, -1, 'label');
-    if (lua_type(L, -1) <> LUA_TSTRING) or (lua_objlen(L, -1) > MaxCaptionBytes) then Exit;
-    CaptionLength := lua_objlen(L, -1);
-    SetString(Rows[I].Caption, lua_tostring(L, -1), CaptionLength);
-    if (CaptionLength = 0) or (Pos(#0, Rows[I].Caption) > 0) then Exit;
-    lua_pop(L, 1);
+    if not ReadLabel(Rows[I].Caption) or not ReadContributions(Rows[I].Contributions) then Exit;
     lua_getfield(L, -1, 'members');
     if not lua_istable(L, -1) or (lua_objlen(L, -1) > ActiveSingers) then Exit;
     MemberCount := lua_objlen(L, -1);
