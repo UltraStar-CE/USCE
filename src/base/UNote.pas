@@ -448,7 +448,16 @@ begin
 end;
 
 function RemoteSingerAssigned(PlayerIndex: integer): boolean;
+var
+  ExpectedOwner: UTF8String;
 begin
+  if Assigned(Party) then
+  begin
+    ExpectedOwner := Party.TeamSingerPhoneId(PlayerIndex);
+    if ExpectedOwner <> '' then
+      Exit(PhoneAudio.SupportsOwnerChecks and
+        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = ExpectedOwner));
+  end;
   Result := (not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex)) and
     RemoteInputProcessor.HasAssignedPlayer(PlayerIndex);
 end;
@@ -456,7 +465,7 @@ end;
 function ConfiguredInputTrimMs(PlayerIndex: integer): integer;
 begin
   Result := Ini.SlotDelay[PlayerIndex];
-  if not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex) then
+  if RemoteSingerAssigned(PlayerIndex) then
     Result := Result + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex);
 end;
 
@@ -465,6 +474,8 @@ begin
   Result := UnavailablePhoneCaptureOffset;
   if not PhoneAudio.SupportsCaptureTimestamps or
      (Assigned(Party) and Party.LocalTeamSingerSlot(PlayerIndex)) then Exit;
+  if Assigned(Party) and (Party.TeamSingerPhoneId(PlayerIndex) <> '') and
+     not RemoteSingerAssigned(PlayerIndex) then Exit;
   Result := PhoneAudio.Calibration.CaptureOffset(
     RemoteInputProcessor.AssignedPlayerId(PlayerIndex, true), ConfiguredInputTrimMs(PlayerIndex));
 end;
@@ -1183,6 +1194,8 @@ begin
       SlotAbsent := (not IsRemotePlayer) and Screen.UsesSelectedLocalRoster and
         (PlayerIndex >= ScreenName.LocalPlayerCount) and
         not RemoteSingerAssigned(PlayerIndex);
+      if Assigned(Party) and (Party.TeamSingerPhoneId(PlayerIndex) <> '') and
+         not RemoteSingerAssigned(PlayerIndex) then SlotAbsent := true;
       CaptureOffsetMs := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
       ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
       DeadlineBeat := 0;
