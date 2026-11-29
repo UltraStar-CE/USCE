@@ -348,7 +348,7 @@ begin
         PlaybackSeeked := false;
         SungToEnd := false;
         NextPartyLine := nil;
-        if Party.HasLineCheckpoint then
+        if Party.HasLineCallback then
         begin
           ClearSettings;
           Party.CallBeforeSing;
@@ -2246,6 +2246,7 @@ begin
           OnSentenceEnd(Track, LineIndex, PlayerIndex, false);
         Points := Points + Player[PlayerIndex].SentenceBonus[Track][LineIndex];
         Singers[I].Score := EnsureRange(Round(Points), 0, Maximum);
+        Singers[I].Perfect := Player[PlayerIndex].FullyHitLine(Track, LineIndex);
       end;
       Inc(NextPartyLine[Track]);
       Party.CallOnLine(Track + 1, LineIndex + 1, EndBeat, Maximum, Singers);

@@ -80,16 +80,18 @@ function ULuaParty_GetTeams(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
 function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
+function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..6] of lual_reg = (
+  ULuaParty_Lib_f: array [0..7] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
     (name:'GetTeams'; func:ULuaParty_GetTeams),
     (name:'SetTeams'; func:ULuaParty_SetTeams),
     (name:'GetOption'; func:ULuaParty_GetOption),
-    (name:'VoidRound'; func:ULuaParty_VoidRound)
+    (name:'VoidRound'; func:ULuaParty_VoidRound),
+    (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled)
   );
 
 implementation
@@ -218,6 +220,16 @@ var
 begin
   Owner := Lua_GetOwner(L);
   lua_pushboolean(L, Assigned(Owner) and Party.VoidRound(Owner.Id));
+  Result := 1;
+end;
+
+function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+begin
+  luaL_checktype(L, 1, LUA_TBOOLEAN);
+  Owner := Lua_GetOwner(L);
+  lua_pushboolean(L, Assigned(Owner) and Party.SetLineCheckpointEnabled(Owner.Id, lua_toboolean(L, 1)));
   Result := 1;
 end;
 
