@@ -387,6 +387,7 @@ uses
   UMain,
   UMenuButton,
   UMenuStatic,
+  UMedleySelection,
   UNote,
   UParty,
   UPlaylist,
@@ -5765,22 +5766,9 @@ procedure TScreenSong.StartMedley(NumSongs: integer);
     end;
   end;
 
-  function TakeRandomCandidate(var Candidates: TVisArr): integer;
-  var
-    CandidateIndex: integer;
-  begin
-    if Length(Candidates) = 0 then
-      Exit(-1);
-
-    CandidateIndex := Random(Length(Candidates));
-    Result := Candidates[CandidateIndex];
-    Candidates[CandidateIndex] := Candidates[High(Candidates)];
-    SetLength(Candidates, Length(Candidates) - 1);
-  end;
-
 var
   CandidateSongs: TVisArr;
-  SongNr: integer;
+  Selected: TMedleySongIndices;
 
 begin
   if not HasSelection then Exit;
@@ -5788,19 +5776,11 @@ begin
   if (NumSongs > 0) and not MakeMedley then
   begin
     //set up Playlist Medley
-    SetLength(PlaylistMedley.Song, 0);
     CandidateSongs := GetMedleyCandidateSongs;
-
-    while (Length(PlaylistMedley.Song) < NumSongs) and (Length(CandidateSongs) > 0) do
-    begin
-      SongNr := TakeRandomCandidate(CandidateSongs);
-      if SongNr < 0 then
-        Break;
-
-      if EnsureMedleyData(SongNr) then
-        AddSong(SongNr);
-    end;
-
+    if DrawRandomMedley(CandidateSongs, NumSongs, false, EnsureMedleyData, Selected) then
+      PlaylistMedley.Song := Selected
+    else
+      PlaylistMedley.Song := nil;
     PlaylistMedley.NumMedleySongs := Length(PlaylistMedley.Song);
   end else if not MakeMedley then //start this song
   begin
