@@ -1,0 +1,61 @@
+local target, places
+
+function plugin_init()
+  register("party mode: team score race", "1.0", "USCE", "")
+  require("Usdx.Party")
+  require("Usdx.ScreenSing")
+  Party.Register({
+    Name = "Until5000Team",
+    CanParty = true,
+    Options = {{
+      key = "target", label = "PARTY_OPTION_TARGET_SCORE",
+      values = {1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000},
+      default = 5000
+    }},
+    BeforeSing = "StartRace", OnSing = "CheckTarget", AfterSing = "RankTeams"
+  })
+  return true
+end
+
+function StartRace()
+  target = Party.GetOption("target")
+  places = nil
+  return true
+end
+
+-- Teams crossing in the same sample share first, regardless of overshoot.
+-- All other teams rank by distinct scores, as in ordinary Party singing.
+local function rank(scores)
+  local levels, levelSeen = {}, {}
+  for _, points in ipairs(scores) do
+    local level = math.min(points, target)
+    if not levelSeen[level] then
+      levels[#levels + 1] = level
+      levelSeen[level] = true
+    end
+  end
+  table.sort(levels, function(a, b) return a > b end)
+  local placeByLevel, result = {}, {}
+  for place, level in ipairs(levels) do placeByLevel[level] = place end
+  for i, points in ipairs(scores) do result[i] = placeByLevel[math.min(points, target)] end
+  return result
+end
+
+function CheckTarget()
+  if places then return true end
+  local scores = ScreenSing.GetScores()
+  for _, points in ipairs(scores) do
+    if points >= target then
+      places = rank(scores)
+      ScreenSing.Finish()
+      break
+    end
+  end
+  return true
+end
+
+function RankTeams()
+  Party.SetRoundRanking(places or rank(ScreenSing.GetScores()))
+  places = nil
+  return true
+end
