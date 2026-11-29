@@ -49,6 +49,7 @@ type
   TScreenPartyRounds = class(TMenu)
     private
       Actual: integer;
+      FDuplicatePromptName: UTF8String;
 
       SelectRoundCount: cardinal;
       SelectRound: array [0..6] of cardinal;
@@ -68,7 +69,8 @@ type
       procedure UpdateRoundSlide(Row: integer);
       procedure ShowRoundOption;
       procedure FinishRoundOptions(Accept: boolean);
-      procedure StartParty;
+      function DefaultSettings(Mode: integer): TPartyOptionValues;
+      procedure StartParty(const AcceptedDuplicate: UTF8String = '');
     public
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
@@ -84,6 +86,7 @@ const
 implementation
 
 uses
+  URecentNames,
   UGraphic,
   UHelp,
   UIni,
@@ -249,12 +252,51 @@ begin
   EditingRow := -1;
 end;
 
-procedure TScreenPartyRounds.StartParty;
+function TScreenPartyRounds.DefaultSettings(Mode: integer): TPartyOptionValues;
+begin
+  if (Mode >= 0) and (Party.Modes[Mode].Name = Party_Formation_Mode) then
+    Result := ResolvePartyOptions(Party.Modes[Mode].Options, Party.FormationDefaults)
+  else if Mode >= 0 then
+    Result := ResolvePartyOptions(Party.Modes[Mode].Options, nil)
+  else
+    Result := nil;
+end;
+
+procedure OnDuplicatePartyName(Proceed: boolean; Data: Pointer);
+var Setup: TScreenPartyRounds;
+begin
+  Setup := TScreenPartyRounds(Data);
+  if Proceed then Setup.StartParty(Setup.FDuplicatePromptName);
+end;
+
+procedure TScreenPartyRounds.StartParty(const AcceptedDuplicate: UTF8String);
   var
     GameRounds: ARounds;
     Settings: TPartyRoundOptionValues;
-    I: integer;
+    I, MemberIndex: integer;
+    Team: TParty_TeamInfo;
+    Member: TParty_PlayerInfo;
+    Names: TRecentNames;
+    Duplicate: UTF8String;
 begin
+  MemberIndex := 0;
+  for Team in Party.Teams do Inc(MemberIndex, Length(Team.Players));
+  SetLength(Names, MemberIndex);
+  MemberIndex := 0;
+  for Team in Party.Teams do
+    for Member in Team.Players do
+    begin
+      Names[MemberIndex] := Member.Name;
+      Inc(MemberIndex);
+    end;
+  Duplicate := FirstDuplicatePlayerName(Names);
+  if (Duplicate <> '') and (Duplicate <> AcceptedDuplicate) then
+  begin
+    FDuplicatePromptName := Duplicate;
+    ScreenPopupCheck.ShowPopup(Format(Language.Translate('DUPLICATE_PLAYER_NAME_WARNING'),
+      [Duplicate]), OnDuplicatePartyName, Self, false);
+    Exit;
+  end;
   SetLength(GameRounds, RoundCount + 2);
   SetLength(Settings, Length(GameRounds));
 
@@ -262,7 +304,9 @@ begin
   begin
     GameRounds[I] := RoundMode[I];
     if GameRounds[I] = RoundSettingsMode[I] then
-      Settings[I] := RoundSettings[I];
+      Settings[I] := RoundSettings[I]
+    else
+      Settings[I] := DefaultSettings(GameRounds[I]);
   end;
 
   // start party game
@@ -279,7 +323,7 @@ end;
 
 function TScreenPartyRounds.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 var
-  Mode, RoundIndex, I: integer;
+  Mode, RoundIndex: integer;
 begin
   Result := true;
   if EditingRow >= 0 then
@@ -344,11 +388,7 @@ begin
           if RoundSettingsMode[RoundIndex] = Mode then
             EditingSettings := Copy(RoundSettings[RoundIndex])
           else
-          begin
-            SetLength(EditingSettings, Length(Party.Modes[Mode].Options));
-            for I := 0 to High(EditingSettings) do
-              EditingSettings[I] := Party.Modes[Mode].Options[I].DefaultValue;
-          end;
+            EditingSettings := DefaultSettings(Mode);
           ShowRoundOption;
         end
         else
