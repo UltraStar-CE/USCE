@@ -369,6 +369,8 @@ begin
       '{' + Mode.Options[Option].Key + '}',
       IntToStr(Party.Rounds[Party.CurrentRound].Options[Option]), [rfReplaceAll]);
 
+  if Party.Rounds[Party.CurrentRound].Instruction <> '' then
+    Text[TextNextRound].Text := Party.Rounds[Party.CurrentRound].Instruction;
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
   if (Length(Party.Teams) >= 1) then
   begin

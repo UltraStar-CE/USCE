@@ -40,6 +40,7 @@ uses
   UMenu,
   UMusic,
   UParty,
+  UPartyOptions,
   UThemes,
   sdl2,
   SysUtils;
@@ -60,7 +61,7 @@ type
       IModeIDs: array of integer;
       RoundSettings: array[0..98] of TPartyOptionValues;
       RoundSettingsMode: array[0..98] of integer;
-      EditingSettings: TPartyOptionValues;
+      EditingSettings, EditingValues: TPartyOptionValues;
       EditingRow, EditingOption, OptionIndex, ContinueLegend: integer;
 
       procedure UpdateInterface;
@@ -156,6 +157,18 @@ begin
     Result := IModeIDs[Entry];
 end;
 
+function PartyOptionCaption(const Option: TPartyModeOption; Value: integer): UTF8String;
+var
+  Index: integer;
+begin
+  Index := PartyOptionIndex(Option, Value);
+  if (Index >= 0) and (Index < Length(Option.ValueLabels)) and
+     (Option.ValueLabels[Index] <> '') then
+    Result := Language.Translate(Option.ValueLabels[Index])
+  else
+    Result := IntToStr(Value);
+end;
+
 procedure TScreenPartyRounds.UpdateRoundSlide(Row: integer);
 var
   RoundIndex, Entry, Mode, Value: integer;
@@ -172,7 +185,8 @@ begin
       Value := Party.Modes[Mode].Options[0].DefaultValue;
       if (RoundSettingsMode[RoundIndex] = Mode) and (Length(RoundSettings[RoundIndex]) > 0) then
         Value := RoundSettings[RoundIndex][0];
-      Captions[Entry] := Captions[Entry] + ' - ' + IntToStr(Value);
+      Captions[Entry] := Captions[Entry] + ' - ' +
+        PartyOptionCaption(Party.Modes[Mode].Options[0], Value);
     end;
     Captions[Entry] := Format(Language.Translate('PARTY_MODE_OPTIONS_HINT'), [Captions[Entry]]);
   end;
@@ -183,26 +197,37 @@ end;
 
 procedure TScreenPartyRounds.ShowRoundOption;
 var
-  RoundIndex, Mode, I: integer;
+  RoundIndex, Mode, Value, Count: integer;
   Captions: array of UTF8String;
+  Candidate: TPartyOptionValues;
 begin
   RoundIndex := Actual + EditingRow;
   Mode := IModeIDs[RoundMode[RoundIndex]];
   if ContinueLegend >= 0 then
-    Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_APPLY');
+    if EditingOption < High(Party.Modes[Mode].Options) then
+      Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_NEXT')
+    else
+      Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_APPLY');
   with Party.Modes[Mode].Options[EditingOption] do
   begin
     SetLength(Captions, Length(Values));
+    SetLength(EditingValues, Length(Values));
     OptionIndex := 0;
-    for I := 0 to High(Values) do
+    Count := 0;
+    for Value in Values do
     begin
-      Captions[I] := IntToStr(Values[I]);
-      if Values[I] = EditingSettings[EditingOption] then OptionIndex := I;
+      Candidate := Copy(EditingSettings);
+      if not SetPartyOptionValue(Party.Modes[Mode].Options, Candidate, EditingOption, Value) then
+        Continue;
+      Captions[Count] := PartyOptionCaption(Party.Modes[Mode].Options[EditingOption], Value);
+      EditingValues[Count] := Value;
+      if Value = EditingSettings[EditingOption] then OptionIndex := Count;
+      Inc(Count);
     end;
+    SetLength(Captions, Count);
+    SetLength(EditingValues, Count);
     UpdateSelectSlideOptions(SelectRound[EditingRow], Captions, OptionIndex);
-    SelectsS[SelectRound[EditingRow]].Text.Text :=
-      Format(Language.Translate('PARTY_SELECTMODE'), [RoundIndex + 1]) +
-      ': ' + Language.Translate(LabelText);
+    SelectsS[SelectRound[EditingRow]].Text.Text := Language.Translate(LabelText);
   end;
 end;
 
@@ -217,6 +242,7 @@ begin
     RoundSettings[RoundIndex] := EditingSettings;
   end;
   EditingSettings := nil;
+  EditingValues := nil;
   UpdateRoundSlide(EditingRow);
   if ContinueLegend >= 0 then
     Text[ContinueLegend].Text := Language.Translate('PARTY_ROUNDS_LEGEND_CONTINUE');
@@ -268,7 +294,9 @@ begin
           SetInteraction(EditingRow + 1);
           AudioPlayback.PlaySound(SoundLib.Option);
           if PressedKey = SDLK_LEFT then InteractDec else InteractInc;
-          EditingSettings[EditingOption] := Party.Modes[Mode].Options[EditingOption].Values[OptionIndex];
+          if not SetPartyOptionValue(Party.Modes[Mode].Options, EditingSettings, EditingOption,
+            EditingValues[OptionIndex]) then
+            ShowRoundOption;
         end;
       SDLK_TAB:
         if not Repeated then
