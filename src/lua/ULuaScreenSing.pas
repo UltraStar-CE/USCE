@@ -270,16 +270,18 @@ begin
   Result := 1;
 end;
 
-{ Returns beat, playback revision, song revision, and chart time in seconds. }
+{ Beat, playback and song revisions, chart time, playable start and end in seconds. }
 function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
 begin
   Result := 0;
-  if not Assigned(ScreenSing) then Exit;
+  if not Assigned(ScreenSing) or not Assigned(CurrentSong) then Exit;
   lua_pushnumber(L, LyricsState.MidBeat);
   lua_pushinteger(L, ScreenSing.PlaybackRevision);
   lua_pushinteger(L, ScreenSing.SongRevision);
   lua_pushnumber(L, LyricsState.FrameTime);
-  Result := 4;
+  lua_pushnumber(L, CurrentSong.Start);
+  lua_pushnumber(L, LyricsState.TotalTime);
+  Result := 6;
 end;
 
 { The current Party mode can show or clear its themed performance message. }
