@@ -85,8 +85,10 @@ function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 
+function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
+
 const
-  ULuaParty_Lib_f: array [0..10] of lual_reg = (
+  ULuaParty_Lib_f: array [0..11] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -97,11 +99,18 @@ const
     (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled),
     (name:'SetTeamVoices'; func:ULuaParty_SetTeamVoices),
     (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
-    (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable)
+    (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable),
+    (name:'SupportsPrivateQuiz'; func:ULuaParty_SupportsPrivateQuiz)
   );
 
 implementation
 uses ULuaCore, ULuaUtils, UParty, UPartyOptions, SysUtils;
+
+function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
+begin
+  lua_pushboolean(L, {$IFDEF PRIVATE_QUIZ_QA}true{$ELSE}false{$ENDIF});
+  Result := 1;
+end;
 
 function ReadModeOptions(L: Plua_State; out Options: TPartyModeOptions): boolean;
 var
@@ -349,6 +358,16 @@ begin
       Info.CanParty := lua_toBoolean(L, -1)
     else if (Key = 'rawhighscores') and lua_isBoolean(L, -1) then
       Info.RawHighscores := lua_toBoolean(L, -1)
+    else if (Key = 'privatequiz') and lua_isBoolean(L, -1) then
+      Info.PrivateQuiz := lua_toboolean(L, -1)
+    else if (Key = 'quizstart') and lua_isString(L, -1) then
+      Info.Functions.QuizStart := lua_tostring(L, -1)
+    else if (Key = 'quizguess') and lua_isString(L, -1) then
+      Info.Functions.QuizGuess := lua_tostring(L, -1)
+    else if (Key = 'quizscores') and lua_isString(L, -1) then
+      Info.Functions.QuizScores := lua_tostring(L, -1)
+    else if (Key = 'quizphase') and lua_isString(L, -1) then
+      Info.Functions.QuizPhase := lua_tostring(L, -1)
     else if (Key = 'playercount') and lua_isTable(L, -1) then
       Info.PlayerCount := lua_toBinInt(L, -1)
     else if (Key = 'teamcount') and lua_isTable(L, -1) then
@@ -381,6 +400,11 @@ begin
 
   // clear stack from table
   lua_pop(L, lua_gettop(L));
+
+  if Info.PrivateQuiz and ((not Info.CanParty) or Info.CanNonParty or
+     (Info.Functions.QuizStart = '') or (Info.Functions.QuizGuess = '') or
+     (Info.Functions.QuizScores = '') or (Info.Functions.QuizPhase = '')) then
+    Exit(luaL_error(L, 'Incomplete private Party quiz registration'));
 
   if not Party.RegisterMode(Info) then
     luaL_error(L, PChar('can''t register party mode at party manager in Party.Register. Is Info.Name defined or is there another mode with this name?'));

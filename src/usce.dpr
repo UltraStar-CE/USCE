@@ -226,6 +226,8 @@ uses
   //------------------------------
   //Includes - Plugin Support
   //------------------------------
+  UPartyQuizMedia   in 'base\UPartyQuizMedia.pas',
+  UPartyQuizRules   in 'base\UPartyQuizRules.pas',
   UParty            in 'base\UParty.pas',            // TODO: rewrite Party Manager as Module, reomplent ability to offer party Mody by Plugin
   UPartyOptions     in 'base\UPartyOptions.pas',
   UPartyLobby       in 'base\UPartyLobby.pas',
@@ -334,6 +336,7 @@ uses
 
   //Includes - Screens PartyMode
   UScreenPartyNewRound    in 'screens\UScreenPartyNewRound.pas',
+  UScreenPartyQuiz        in 'screens\UScreenPartyQuiz.pas',
   UScreenPartyScore       in 'screens\UScreenPartyScore.pas',
   UScreenPartyPlayer      in 'screens\UScreenPartyPlayer.pas',
   UScreenPartyOptions     in 'screens\UScreenPartyOptions.pas',
