@@ -6,7 +6,7 @@ unit UPartyAudience;
 
 interface
 
-uses fpjson, UPartyCheer;
+uses fpjson, UParty, UPartyCheer;
 
 type
   TPartyAudienceKind = (pakNone, pakVote, pakTap, pakReaction, pakChallenge, pakCheer);
@@ -29,6 +29,7 @@ type
     property HidesLyrics: boolean read FAudienceHide;
   end;
 
+procedure RegisterStockAudience(Game: TPartyGame);
 procedure SendSongAudienceCue(RemoteSongSeq: integer; const Phase, Caption: UTF8String; OnlyTeam: integer);
 function AudienceRoundKind: TPartyAudienceKind;
 function OpenAudience(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
@@ -56,7 +57,26 @@ procedure AdvanceCheering(Position: double; Playing: boolean);
 
 implementation
 
-uses SysUtils, Math, ULanguage, UMusic, UNote, UParty, URemoteBridgeIPC;
+uses SysUtils, Math, ULanguage, UMusic, UNote, URemoteBridgeIPC;
+
+procedure RegisterStockAudience(Game: TPartyGame);
+
+  procedure Add(const Name, SessionOption: string);
+  var
+    Mode: TParty_ModeInfo;
+  begin
+    Game.DefaultModeInfo(Mode);
+    Mode.Name := Name;
+    Mode.SessionOption := SessionOption;
+    Mode.CanParty := true;
+    Game.RegisterMode(Mode);
+  end;
+
+begin
+  Add('AudienceChoice', 'audience_choice');
+  Add('RapidTap', 'rapid_tap');
+  Add('SpectatorChallenge', 'spectator_challenge');
+end;
 
 const
   KindName: array[TPartyAudienceKind] of UTF8String =

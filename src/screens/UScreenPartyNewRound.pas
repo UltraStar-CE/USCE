@@ -407,7 +407,9 @@ begin
       if FirstTeam + Team < Length(Party.RoundTeams) then
       begin
         HandoffRosters[Team] := Party.PassMicRoster(FirstTeam + Team);
-        HandoffPages := Max(HandoffPages, Length(HandoffRosters[Team]));
+        // Team Duel draws its later turns after loading the selected chart.
+        if not Party.IsLegacyTeamDuel then
+          HandoffPages := Max(HandoffPages, Length(HandoffRosters[Team]));
       end;
   end
   else if ShowHandoff then HandoffPages := Party.TeamVoiceCount

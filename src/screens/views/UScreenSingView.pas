@@ -1093,7 +1093,11 @@ begin
   begin
     // Keep popup/score animation state advancing even when its rendering is hidden.
     ScreenSing.Scores.Draw(DrawScorePanel, ScreenSing.Settings.FeedbackVisible);
-    if DrawScorePanel then DrawPlayerAvatarsAfterScorePanel;
+    if DrawScorePanel then
+    begin
+      DrawPlayerAvatarsAfterScorePanel;
+      Party.DrawLegacyRule;
+    end;
   end;
 
   SingDraw;

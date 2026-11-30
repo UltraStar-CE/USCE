@@ -34,7 +34,8 @@ interface
 {$I switches.inc}
 
 uses
-  ULua, UCommon, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace;
+  ULua, UCommon, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace,
+  UPartyLegacyRules;
 
 type
   { array holds ids of modes or Party_Round_Random
@@ -69,6 +70,7 @@ type
     DefaultTarget, DefaultCues: integer;
     ThresholdRanking: boolean;
     RawHighscores: boolean;
+    LegacyRule: TPartyLegacyRule;
     PrivateQuiz: boolean;
     SessionOption: UTF8String;
     Parent: Integer;   // Id of owning plugin
@@ -152,10 +154,13 @@ type
     FMicRequestId: UTF8String;
     FMicRetryAt: QWord;
     FMicNeedsAck: boolean;
+    FLegacyRule: TPartyLegacyState;
     FHostedHighscorePolicy, FHostedTeamHighscorePolicy: integer;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
+    procedure StartLegacyRule(Mode: integer);
+    procedure AdvanceLegacyRule;
     function CommitCurrentRound(var Candidate: TPartyRoundResult): boolean;
     function PointsForRank(Rank: integer): integer;
     function RoundWinnerString(const Ranking: AParty_TeamRanking;
@@ -212,6 +217,7 @@ type
     function IsPrivateQuiz: boolean;
     function RequiresTeamInputPreflight: boolean;
     function IsPassMicRound: boolean;
+    function IsLegacyTeamDuel: boolean;
     function PassMicRoster(Team: integer): TUTF8StringDynArray;
     function PassMedleyOptions(out SongCount, ClipSeconds: integer): boolean;
     function SetTeamVoices(Owner, Voices: integer): boolean;
@@ -234,6 +240,7 @@ type
 
     { set the attributes of Info to default values }
     procedure RegisterStockPresets;
+    procedure DrawLegacyRule;
     procedure DefaultModeInfo(var Info: TParty_ModeInfo);
 
     { registers a new mode, returns true on success
@@ -374,13 +381,17 @@ uses
   UPhoneAudio,
   URemoteBridgeIPC,
   UDisplay,
+  UMusic,
   USong,
   USongs,
   UNote,
   UPartyAudience,
+  UPartyQuizRules,
   UPartyTournament,
   UScreenScore,
   USingScores,
+  URenderer,
+  UText,
   Math,
   SysUtils;
 
@@ -416,6 +427,7 @@ begin
   bPartyStarted := false; //game not startet
 
   FormationDefaults := nil;
+  FLegacyRule := Default(TPartyLegacyState);
   ReactionsEnabled := Assigned(Ini) and (Ini.PartyReactions = 1);
   FHostedHighscorePolicy := -1;
   FHostedTeamHighscorePolicy := -1;
@@ -512,6 +524,7 @@ begin
   Info.Name := 'undefined';
   Info.Options := nil;
   Info.RawHighscores := false;
+  Info.LegacyRule := plrNone;
   Info.PrivateQuiz := false;
   Info.SessionOption := '';
   Info.Parent := -1; //< not loaded by plugin (e.g. Duell)
@@ -534,7 +547,7 @@ begin
 end;
 
 procedure TPartyGame.RegisterStockPresets;
-  procedure Add(const Name: string; Target, Cues: integer);
+  procedure Add(const Name: string; Target, Cues: integer; Rule: TPartyLegacyRule = plrNone);
   var
     Mode: TParty_ModeInfo;
   begin
@@ -544,7 +557,30 @@ procedure TPartyGame.RegisterStockPresets;
     Mode.CanNonParty := true;
     Mode.DefaultTarget := Target;
     Mode.DefaultCues := Cues;
+    Mode.LegacyRule := Rule;
     Mode.ThresholdRanking := Target > 0;
+    RegisterMode(Mode);
+  end;
+  procedure AddLegacy(const Name: string; Rule: TPartyLegacyRule; Cues: integer;
+    const Key, LabelText: UTF8String; const Values: array of integer; DefaultValue: integer);
+  var
+    Mode: TParty_ModeInfo;
+    I: integer;
+  begin
+    DefaultModeInfo(Mode);
+    Mode.Name := Name;
+    Mode.CanParty := true;
+    Mode.CanNonParty := Rule <> plrHoldRating;
+    Mode.LegacyRule := Rule;
+    Mode.DefaultCues := Cues;
+    if Rule = plrMissedLines then Mode.TeamCount := 1 shl (2 - 1);
+    if Rule = plrHoldRating then Mode.PlayerCount := (1 shl 6) - 1;
+    SetLength(Mode.Options, 1);
+    Mode.Options[0].Key := Key;
+    Mode.Options[0].LabelText := LabelText;
+    Mode.Options[0].DefaultValue := DefaultValue;
+    SetLength(Mode.Options[0].Values, Length(Values));
+    for I := 0 to High(Values) do Mode.Options[0].Values[I] := Values[I];
     RegisterMode(Mode);
   end;
 const
@@ -553,16 +589,33 @@ const
   Targets: array[0..2] of integer = (2000, 5000, 7000);
 var
   I: integer;
+  TeamDuel: TParty_ModeInfo;
 begin
   Add('Duel', 0, 0);
+  DefaultModeInfo(TeamDuel);
+  TeamDuel.Name := 'teamduel';
+  TeamDuel.CanParty := true;
+  TeamDuel.PlayerCount := $3E; // Two through six members on every team.
+  RegisterMode(TeamDuel);
   Add('Blind', 0, HideNotes);
   Add('BlindLyrics', 0, HideLyrics);
   Add('BlindTotal', 0, HideLyrics or HideNotes);
+  Add('deaf', 0, 0, plrDeaf);
+  Add('shortsong', 0, 0, plrShortSong);
   for I := Low(Targets) to High(Targets) do
   begin
     Add(IntToStr(Targets[I]) + 'points', Targets[I], 0);
     Add(IntToStr(Targets[I]) + 'PointsBlind', Targets[I], HideNotes);
   end;
+  AddLegacy('500blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 500);
+  AddLegacy('1000blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 1000);
+  AddLegacy('holdtheline', plrHoldRating, 0, 'full_rating_percent',
+    'PARTY_OPTION_FULL_RATING_PERCENT', [50, 60, 75, 90, 100], 75);
+  AddLegacy('holdthelineblind', plrHoldRating, HideNotes, 'full_rating_percent',
+    'PARTY_OPTION_FULL_RATING_PERCENT', [50, 60, 75, 90, 100], 75);
+  AddLegacy('hardcore', plrMissedLines, 0, 'missed_lines', 'PARTY_OPTION_MISSED_LINES', [1, 2, 3, 4, 5], 3);
+  RegisterStockQuiz(Self);
+  RegisterStockAudience(Self);
 end;
 
 procedure AddActivityOption(var Options: TPartyModeOptions; const Activity: TParty_ModeInfo);
@@ -1216,6 +1269,8 @@ begin
   Outcome := proVoid;
   if Eligible then
   begin
+    if (Modes[Mode].LegacyRule in [plrMissedLines, plrHoldRating]) and FLegacyRule.Reached then
+      SetRanking(FLegacyRule.Ranking);
     if (AudienceRoundKind = pakCheer) and (Length(Scores) = Length(RoundTeams)) then
     begin
       SetLength(CheerScores, Length(Scores));
@@ -1440,13 +1495,140 @@ begin
   end;
 end;
 
+procedure TPartyGame.StartLegacyRule(Mode: integer);
+var
+  InitialScores, LineEnds: TPartyRoundScores;
+  Lane, Count, Index, ChartEndBeat, Threshold: integer;
+  Rule: TPartyLegacyRule;
+begin
+  FLegacyRule := Default(TPartyLegacyState);
+  Rule := Modes[Mode].LegacyRule;
+  if Rule = plrNone then Exit;
+  Threshold := 0;
+  if Length(Modes[Mode].Options) > 0 then Threshold := Modes[Mode].Options[0].DefaultValue;
+  if Length(Rounds[CurRound].Options) > 0 then Threshold := Rounds[CurRound].Options[0];
+  if Rule in [plrHoldRating, plrMissedLines] then
+  begin
+    SetLength(InitialScores, Length(Player));
+    for Lane := 0 to High(Player) do InitialScores[Lane] := Player[Lane].ScoreTotalInt;
+  end;
+  ChartEndBeat := 0;
+  if (Rule in [plrHoldRating, plrMissedLines, plrShortSong]) and Assigned(CurrentSong) and
+     (Length(CurrentSong.Tracks) > 0) then
+  begin
+    Count := 0;
+    if Rule in [plrMissedLines, plrShortSong] then SetLength(LineEnds, Length(CurrentSong.Tracks[0].Lines));
+    for Index := 0 to High(CurrentSong.Tracks[0].Lines) do
+      with CurrentSong.Tracks[0].Lines[Index] do
+      begin
+        if Length(Notes) = 0 then Continue;
+        ChartEndBeat := Notes[High(Notes)].StartBeat + Notes[High(Notes)].Duration;
+        if (Rule = plrShortSong) or ((Rule = plrMissedLines) and (ScoreValue > 0)) then
+        begin
+          LineEnds[Count] := ChartEndBeat;
+          Inc(Count);
+        end;
+      end;
+    SetLength(LineEnds, Count);
+  end;
+  FLegacyRule.Start(Rule, Threshold, InitialScores, LineEnds, ChartEndBeat);
+end;
+
+procedure TPartyGame.AdvanceLegacyRule;
+var
+  Scores: TPartyRoundScores;
+  Ratings: array of double;
+  Lane: integer;
+  Hidden: cardinal;
+  Visible, Changed: boolean;
+begin
+  if FLegacyRule.Rule = plrNone then Exit;
+  if FLegacyRule.Rule = plrDeaf then
+  begin
+    if FLegacyRule.AdvanceMute(GetTickCount64) and Assigned(AudioPlayback) then
+      AudioPlayback.SetPerformanceMute(FLegacyRule.Muted, FLegacyRule.Muted);
+    Exit;
+  end;
+  if FLegacyRule.Rule = plrHoldRating then
+  begin
+    SetLength(Ratings, Length(Player));
+    for Lane := 0 to High(Player) do Ratings[Lane] := ScreenSing.Scores.Players[Lane].RBPos;
+  end
+  else if FLegacyRule.Rule in [plrBlindLead, plrMissedLines] then
+  begin
+    SetLength(Scores, Length(Player));
+    for Lane := 0 to High(Player) do Scores[Lane] := Player[Lane].ScoreTotalInt;
+  end;
+  if FLegacyRule.Rule = plrBlindLead then
+  begin
+    if (Length(Scores) < 2) or (Length(Scores) > 3) then Exit;
+    Hidden := BlindLeadHiddenMask(Scores, FLegacyRule.Threshold);
+    Changed := false;
+    for Lane := 0 to High(Scores) do
+    begin
+      Visible := Hidden and (cardinal(1) shl Lane) = 0;
+      if ScreenSing.Settings.NotesVisible[Lane] = Visible then Continue;
+      ScreenSing.Settings.NotesVisible[Lane] := Visible;
+      Changed := true;
+    end;
+    if Changed then ScreenSing.ApplySettings;
+    Exit;
+  end;
+  FLegacyRule.Advance(LyricsState.MidBeat, Scores, Ratings);
+  if FLegacyRule.Reached then ScreenSing.EndSong;
+end;
+
+procedure TPartyGame.DrawLegacyRule;
+var
+  Lane, Marker, Position: integer;
+  Layout: TScorePosition;
+  X, Y: real;
+  Caption: UTF8String;
+begin
+  if (ActiveMode < 0) or not (FLegacyRule.Rule in [plrMissedLines, plrHoldRating]) then Exit;
+  for Lane := 0 to High(Player) do
+  begin
+    Position := ScreenSing.Scores.Players[Lane].Position;
+    if (Position = High(byte)) or ((Screens > 1) and ((Position shr 7) + 1 <> ScreenAct)) then Continue;
+    Layout := GetScorePositionForPlayer(Lane);
+    if FLegacyRule.Rule = plrMissedLines then
+    begin
+      for Marker := 0 to FLegacyRule.Misses[Lane] - 1 do
+        Renderer.DrawQuad(Layout.BGX + 5 + 5 * Marker, Layout.BGY + Layout.BGH - 10,
+          0, 2, 8, 1, 1, 1, 0.8);
+    end
+    else
+    begin
+      Y := Layout.RBY + Layout.RBH;
+      if FLegacyRule.Eliminated[Lane] = 0 then
+      begin
+        X := Layout.RBX + FLegacyRule.RatingLimit * Layout.RBW;
+        Renderer.DrawTriangle(X - 5, Y + 10, X, Y, X + 5, Y + 10, 0, 0, 1, 0, 1);
+      end
+      else
+      begin
+        Caption := Language.Translate('PARTY_SURVIVAL_OUT');
+        SetFontSize(18);
+        SetFontStyle(1);
+        SetFontItalic(false);
+        SetFontColor(1, 0, 0, 1);
+        SetFontPos(Layout.RBX + (Layout.RBW - TextWidth(Caption)) / 2, Y - 3);
+        PrintText(Caption);
+      end;
+    end;
+  end;
+end;
+
 procedure TPartyGame.CallSongLoaded;
 var
   Mode: integer;
 begin
   Mode := ActiveMode;
   if Mode >= 0 then
+  begin
+    StartLegacyRule(Mode);
     CallLua(Modes[Mode].Parent, Modes[Mode].Functions.SongLoaded);
+  end;
 end;
 
 procedure TPartyGame.CallBeforeSing;
@@ -1511,6 +1693,11 @@ var
 begin
   Mode := ActiveMode;
   if Mode < 0 then Exit;
+  if Modes[Mode].LegacyRule <> plrNone then
+  begin
+    AdvanceLegacyRule;
+    Exit;
+  end;
   if Rounds[CurRound].SingingRules.Target > 0 then
     UpdateNativeRace
   else
@@ -1748,13 +1935,22 @@ begin
   Result := (Mode >= 0) and (Modes[Mode].Parent = Owner);
 end;
 
+function TPartyGame.IsLegacyTeamDuel: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := bPartyGame and (Mode >= 0) and (Modes[Mode].Parent = -1) and
+    SameText(Modes[Mode].Name, 'teamduel');
+end;
+
 function TPartyGame.IsPassMicRound: boolean;
 var
   Mode, Value, SongCount, ClipSeconds: integer;
 begin
   Mode := ActiveMode;
   Result := bPartyGame and (Mode >= 0) and
-    (PassMedleyOptions(SongCount, ClipSeconds) or
+    (IsLegacyTeamDuel or PassMedleyOptions(SongCount, ClipSeconds) or
      (CurrentModeOption(Modes[Mode].Parent, 'pass_mic', Value) and (Value = 1)));
 end;
 
