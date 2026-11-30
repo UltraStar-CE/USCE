@@ -198,16 +198,15 @@ begin
 end;
 
 procedure TScreenPartyTournamentOptions.OnShow;
-var Slots: cardinal; Count, I: integer; Choices: array of UTF8String;
+var Count, I: integer; Choices: array of UTF8String;
 begin
   inherited;
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentOptions)');
 
-  AudioInputProcessor.ConfiguredPlayerCount(IMaxPlayerCount, Slots);
-  Count := 0;
-  while (Count < PartyTournament.PlayersCount) and ((Slots and (cardinal(1) shl Count)) <> 0) do Inc(Count);
+  Count := AudioInputProcessor.ConsecutiveInputCount;
+  if Count > PartyTournament.PlayersCount then Count := PartyTournament.PlayersCount;
   if Count < 2 then Count := 2;
   SetLength(Choices, Count - 1);
   for I := 0 to High(Choices) do Choices[I] := IntToStr(I + 2);
