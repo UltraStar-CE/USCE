@@ -47,6 +47,7 @@ uses
   UIni,
   ULanguage,
   UMedleySelection,
+  UPartySongPool,
   UMenu,
   UMenuEqualizer,
   UMenuInteract,
@@ -148,9 +149,7 @@ type
       TextYear:     integer;
 
       MakeMedley:   boolean;
-      PreparedPartyMedley: TMedleySongIndices;
-      FIntroMedley: array of TSong;
-      FIntroMedleyClipSeconds: integer;
+      FPartySongPool: TPartySongPool;
 
       //Video Icon Mod
       VideoIcon: cardinal;
@@ -324,7 +323,6 @@ type
       procedure SetJoker;
       procedure SetStatics;
       procedure FilterDuetsInPartyMode;
-      function PartySongEligible(Song: TSong): boolean;
       procedure ColorizeJokers;
       //procedure PartyTimeLimit;
       function PermitCategory(ID: integer): boolean;
@@ -350,9 +348,6 @@ type
 
       //Medley
       function  EnsureMedleyData(SongIndex: integer): boolean;
-      function  PartyMedleySongEligible(SongIndex: integer): boolean;
-      function  DrawPartyMedley(const Candidates: TMedleySongIndices; SongCount, ClipSeconds: integer;
-        var Selected: TMedleySongIndices): boolean;
       procedure StartMedley(NumSongs: integer);
 
       procedure ColorDuetNameSingers;
@@ -461,91 +456,6 @@ function TScreenSong.HasSelection: boolean;
 begin
   Result := (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) and
     CatSongs.Song[Interaction].Visible;
-end;
-
-function TScreenSong.PartyMedleySongEligible(SongIndex: integer): boolean;
-var
-  Song, PreviousSong: TSong;
-  SongCount, ClipSeconds, EndBeat: integer;
-begin
-  if not Party.PassMedleyOptions(SongCount, ClipSeconds) then Exit(false);
-  Song := CatSongs.Song[SongIndex];
-  if Song.VoiceCount <> 1 then Exit(false);
-  PreviousSong := CurrentSong;
-  try
-    Result := Song.Analyse(false, false, false, 0, true) and
-      Assigned(Song.Audio) and Song.Path.Append(Song.Audio).IsFile and
-      Song.TryMedleyClipEnd(ClipSeconds, EndBeat);
-  finally
-    CurrentSong := PreviousSong;
-  end;
-end;
-
-function TScreenSong.DrawPartyMedley(const Candidates: TMedleySongIndices; SongCount, ClipSeconds: integer;
-  var Selected: TMedleySongIndices): boolean;
-var
-  I, Index: integer;
-begin
-  // Opening the playlist or category can reorder the song array. Reuse the
-  // intro draw only while all its song objects are still in the current pool.
-  Result := (Length(FIntroMedley) = SongCount) and (ClipSeconds = FIntroMedleyClipSeconds);
-  if Result then
-  begin
-    SetLength(Selected, SongCount);
-    for I := 0 to High(FIntroMedley) do
-    begin
-      Result := false;
-      for Index in Candidates do
-        if (CatSongs.Song[Index] = FIntroMedley[I]) and
-           CatSongs.Song[Index].Path.Append(CatSongs.Song[Index].Audio).IsFile then
-        begin
-          Selected[I] := Index;
-          Result := true;
-          Break;
-        end;
-      if not Result then Break;
-    end;
-  end;
-  FIntroMedley := nil;
-  if not Result then
-  begin
-    Selected := nil;
-    Result := DrawRandomMedley(Candidates, SongCount, true, PartyMedleySongEligible, Selected);
-  end;
-end;
-
-function TScreenSong.PreparePartySongPool: UTF8String;
-var
-  SongCount, ClipSeconds, I, Index, VoiceCount: integer;
-  Pool, Draft: TMedleySongIndices;
-  Song: TSong;
-  Medley: boolean;
-begin
-  Result := '';
-  FIntroMedley := nil;
-  if (Mode <> smPartyClassic) or Party.IsPrivateQuiz then Exit;
-  VoiceCount := Party.TeamChartVoiceCount;
-  Medley := Party.PassMedleyOptions(SongCount, ClipSeconds);
-  if not Medley and (VoiceCount <= 1) then Exit;
-  if (PlaylistMan.Mode = smPlaylist) and (PlaylistMan.CurPlayList >= 0) then
-    PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList);
-  Pool := PlaylistMan.PartySongIndices;
-  if Medley then
-  begin
-    if not DrawRandomMedley(Pool, SongCount, true, PartyMedleySongEligible, Draft) then
-      Exit('PARTY_MEDLEY_POOL_TOO_SMALL');
-    SetLength(FIntroMedley, Length(Draft));
-    for I := 0 to High(Draft) do FIntroMedley[I] := CatSongs.Song[Draft[I]];
-    FIntroMedleyClipSeconds := ClipSeconds;
-    Exit;
-  end;
-  for Index in Pool do
-  begin
-    Song := CatSongs.Song[Index];
-    if (Song.VoiceCount = VoiceCount) and Assigned(Song.Audio) and
-       Song.Path.Append(Song.Audio).IsFile then Exit;
-  end;
-  Result := 'PARTY_MULTIPART_POOL_EMPTY';
 end;
 
 function TScreenSong.FreeListMode: boolean;
@@ -1653,7 +1563,7 @@ begin
             begin // clicked on song
 
               // Duets Warning
-              if not PartySongEligible(CatSongs.Song[Interaction]) then
+              if not PartySongEligible(Mode, CatSongs.Song[Interaction]) then
               begin
                 if Party.TeamChartVoiceCount > 1 then
                   ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'))
@@ -2263,6 +2173,7 @@ var
   end;
 begin
   inherited Create;
+  FPartySongPool := TPartySongPool.Create;
 
   MarkedPlaylistSong := -1;
   SelectedCoverButton := -1;
@@ -3467,7 +3378,7 @@ begin
 
   // reset Medley-Playlist
   SetLength(PlaylistMedley.Song, 0);
-  PreparedPartyMedley := nil;
+  FPartySongPool.ClearSelection;
   MakeMedley := false;
 
   if Mode = smMedley then
@@ -3643,6 +3554,7 @@ end;
 
 destructor TScreenSong.Destroy;
 begin
+  FPartySongPool.Free;
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
   if Assigned(VideoPreviewLoad) then VideoPreviewLoad.Cancel;
   AudioPreviewLoad.Free;
@@ -5220,12 +5132,16 @@ begin
     ScreenPopupError.ShowPopup(Language.Translate(Reason));
 end;
 
+function TScreenSong.PreparePartySongPool: UTF8String;
+begin
+  Result := FPartySongPool.Prepare(Mode);
+end;
+
 function TScreenSong.SelectRandomSong: boolean;
 var
-  I, Target, SongCount, ClipSeconds, Count: integer;
+  Target: integer;
   AllCategories: boolean;
-  Candidates: CardinalArray;
-  MedleyPool: TMedleySongIndices;
+  ErrorReason: UTF8String;
 begin
   Result := false;
   AllCategories := (PlayListMan.Mode = smAll) and (Ini.TabsAtStartup = 1);
@@ -5246,42 +5162,10 @@ begin
       end;
   end;
 
-  PreparedPartyMedley := nil;
-  if (Mode = smPartyClassic) and Party.PassMedleyOptions(SongCount, ClipSeconds) then
-  begin
-    SetLength(MedleyPool, Length(CatSongs.Song));
-    Count := 0;
-    for I := 0 to High(CatSongs.Song) do
-      if not CatSongs.Song[I].Main and (AllCategories or CatSongs.Song[I].Visible) then
-      begin
-        MedleyPool[Count] := I;
-        Inc(Count);
-      end;
-    SetLength(MedleyPool, Count);
-    if not DrawPartyMedley(MedleyPool, SongCount, ClipSeconds, PreparedPartyMedley) then
-    begin
-      ShowPartyPoolError('PARTY_MEDLEY_POOL_TOO_SMALL');
-      Exit;
-    end;
-    Target := PreparedPartyMedley[0];
-  end
-  else
-  begin
-  SetLength(Candidates, Length(CatSongs.Song));
-  Target := 0;
-  for I := 0 to High(CatSongs.Song) do
-    if not CatSongs.Song[I].Main and (AllCategories or CatSongs.Song[I].Visible) and
-       PartySongEligible(CatSongs.Song[I]) then
-    begin
-      Candidates[Target] := I;
-      Inc(Target);
-    end;
-  SetLength(Candidates, Target);
-  Target := Party.NextRandomSong(Candidates);
-  end;
+  Target := FPartySongPool.Pick(Mode, AllCategories, ErrorReason);
   if Target < 0 then
   begin
-    ShowPartyPoolError('SONG_JUMPTO_NOSONGSFOUND');
+    ShowPartyPoolError(ErrorReason);
     Exit;
   end;
 
@@ -5318,7 +5202,7 @@ begin
     Count := 0;
     for I := ID + 1 to NextCat - 1 do
     begin
-      if PartySongEligible(CatSongs.Song[I]) then
+      if PartySongEligible(Mode, CatSongs.Song[I]) then
       begin
         Inc(Count);
         Break;
@@ -5412,13 +5296,6 @@ begin
   end;
 end;
 
-function TScreenSong.PartySongEligible(Song: TSong): boolean;
-begin
-  if (Mode in [smPartyClassic, smPartyFree]) and (Party.TeamChartVoiceCount > 1) then
-    Exit(Song.VoiceCount = Party.TeamChartVoiceCount);
-  Result := not (Mode in [smPartyClassic, smPartyFree, smPartyTournament]) or not Song.isDuet;
-end;
-
 procedure TScreenSong.FilterDuetsInPartyMode;
 var
   I: integer;
@@ -5447,7 +5324,7 @@ begin
   if Voices > 0 then
   begin
     for I := 0 to High(CatSongs.Song) do
-      if not CatSongs.Song[I].Main and not PartySongEligible(CatSongs.Song[I]) then
+      if not CatSongs.Song[I].Main and not PartySongEligible(Mode, CatSongs.Song[I]) then
         CatSongs.Song[I].Visible := false;
     CatSongs.ResetVisibleIndexCache;
   end;
@@ -5489,7 +5366,7 @@ end;
 
 procedure TScreenSong.StartSong;
 var
-  I, SongCount, ClipSeconds: integer;
+  I: integer;
   Heat: TChallengeHeat;
   BlockReason: UTF8String;
 begin
@@ -5512,7 +5389,7 @@ begin
       ScreenPopupError.ShowPopup(Language.Translate(BlockReason));
       Exit;
     end;
-    if (Party.TeamVoiceCount > 1) and not PartySongEligible(CatSongs.Song[Interaction]) then
+    if (Party.TeamVoiceCount > 1) and not PartySongEligible(Mode, CatSongs.Song[Interaction]) then
     begin
       ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'));
       Exit;
@@ -5524,16 +5401,10 @@ begin
     SelectPlayers;
     Exit;
   end;
-  if (Mode = smPartyClassic) and Party.PassMedleyOptions(SongCount, ClipSeconds) then
+  if not FPartySongPool.PreparePlayback(Mode) then
   begin
-    if Length(PreparedPartyMedley) <> SongCount then
-    begin
-      ShowPartyPoolError('PARTY_MEDLEY_POOL_TOO_SMALL');
-      Exit;
-    end;
-    PlaylistMedley.Song := PreparedPartyMedley;
-    PlaylistMedley.NumMedleySongs := SongCount;
-    Mode := smMedley;
+    ShowPartyPoolError('PARTY_MEDLEY_POOL_TOO_SMALL');
+    Exit;
   end;
   CatSongs.Selected := Interaction;
 
