@@ -47,6 +47,7 @@ type
     private
       FirstTeam: integer;
       FRosterHint, FAudienceHint: integer;
+      FCheerBreakdown: array[0..2] of integer;
       procedure ShowTeamPage;
     public
       TextScoreTeam:    array[0..2] of integer;
@@ -150,7 +151,7 @@ constructor TScreenPartyScore.Create;
 var
   CaptionIndex, TextOffset: integer;
   Team: integer;
-  HintStyle: TThemeText;
+  HintStyle, BreakdownStyle: TThemeText;
 
   function LoadDecoration(const TextureName, ColorName: string; TextureType: TTextureType): TTexture;
   var
@@ -183,6 +184,19 @@ begin
   TextNameTeam[0] := AddText (Theme.PartyScore.TextNameTeam1);
   TextNameTeam[1] := AddText (Theme.PartyScore.TextNameTeam2);
   TextNameTeam[2] := AddText (Theme.PartyScore.TextNameTeam3);
+  BreakdownStyle := Theme.PartyScore.TextNameTeam1;
+  BreakdownStyle.Size := 16;
+  BreakdownStyle.Reflection := false;
+  BreakdownStyle.Text := '';
+  for Team := 0 to High(FCheerBreakdown) do
+  begin
+    BreakdownStyle.X := Round(Text[TextNameTeam[Team]].X);
+    if Theme.PartyScore.RoundPointsEnabled[Team] then
+      BreakdownStyle.Y := Theme.PartyScore.RoundPoints[Team].Y
+    else
+      BreakdownStyle.Y := Round(Text[TextNameTeam[Team]].Y) + 56;
+    FCheerBreakdown[Team] := AddText(BreakdownStyle);
+  end;
 
   StaticTeam[0] := AddStatic (Theme.PartyScore.StaticTeam1);
   StaticTeamBG[0] := AddStatic (Theme.PartyScore.StaticTeam1BG);
@@ -248,7 +262,7 @@ begin
     Caption := Language.Translate('PARTY_ROSTER_EDIT');
   if Text[FRosterHint].Text <> Caption then Text[FRosterHint].Text := Caption;
   Caption := AudienceSummary;
-  if (Caption = '') and (AudienceRoundKind in [pakVote, pakTap]) and
+  if (Caption = '') and (AudienceRoundKind = pakVote) and
      not RemoteBridgeIPC.PartyAudienceSupported then
     Caption := Language.Translate('PARTY_AUDIENCE_UNAVAILABLE');
   if Text[FAudienceHint].Text <> Caption then Text[FAudienceHint].Text := Caption;
@@ -271,7 +285,7 @@ begin
   inherited;
   FirstTeam := 0;
   Kind := AudienceRoundKind;
-  if (Kind in [pakVote, pakTap]) and
+  if (Kind = pakVote) and
      (Party.Rounds[Party.CurrentRound].CommittedResult.Outcome = proCompleted) then
   begin
     SetLength(Targets, Length(Party.RoundTeams));
@@ -289,9 +303,10 @@ var
   TieCaption: UTF8String;
   Ranking: AParty_TeamRanking;
   RoundTeams: TPartyTeams;
+  CheerScores: TPartyCheerBreakdowns;
   Index, Team, RoundPoints, TextIndex, Rank: integer;
   Decoration: TTexture;
-  HasTeam: boolean;
+  HasTeam, HasCheerScore: boolean;
   Total, Gain: UTF8String;
 begin
 
@@ -305,11 +320,14 @@ begin
 
   // get rankings for current round
   Ranking := Party.Rounds[Party.CurrentRound].CommittedResult.Ranking;
+  CheerScores := Party.Rounds[Party.CurrentRound].CommittedResult.CheerScores;
   RoundTeams := Party.RoundTeams;
   for Team := 0 to High(TextRoundPoints) do
   begin
     Index := FirstTeam + Team;
     HasTeam := Index < Length(RoundTeams);
+    HasCheerScore := HasTeam and (Index < Length(CheerScores));
+    Text[FCheerBreakdown[Team]].Visible := HasCheerScore;
     Text[TextScoreTeam[Team]].Visible := HasTeam;
     TextIndex := TextRoundPoints[Team];
     if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam;
@@ -319,6 +337,10 @@ begin
     Statics[StaticTeamDeco[Team]].Visible := HasTeam and
       (not Theme.PartyScore.DecoTextures.ChangeTextures or (Index < Length(Ranking)));
     if not HasTeam then Continue;
+
+    if HasCheerScore then
+      Text[FCheerBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_CHEER_BREAKDOWN'),
+        [CheerScores[Index].Singing, CheerScores[Index].Audience, CheerScores[Index].Total]);
 
     Text[TextNameTeam[Team]].Text := UTF8String(RoundTeams[Index].Name);
     if Theme.PartyScore.DecoTextures.ChangeTextures and (Index < Length(Ranking)) then
