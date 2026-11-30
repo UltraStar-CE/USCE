@@ -95,6 +95,7 @@ type
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
+    FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FClippedMedleySong: TSong;
     FOriginalMedleyEnd: integer;
     FPerformanceMessageVisible: boolean;
@@ -249,6 +250,7 @@ type
 
     function FinishedMusic: boolean;
     function PerformanceComplete: boolean;
+    function PartySingingRoundComplete: boolean;
     procedure DecideTeamSave(Allowed: boolean);
     procedure DispatchPartyLines(AtSongEnd: boolean = false);
     function ContinueDelayedScoring: boolean;
@@ -977,10 +979,12 @@ begin
   SungToEnd := false;
   PlaybackSeeked := false;
   TeamResult := nil;
+  FPartyHighscoreDecision := false;
   TeamAskPending := false;
 
   ClearSettings;
   Party.CallBeforeSing;
+  Party.LockRoundRoster;
 
   // prepare players
   SetLength(Player, PlayersPlay);
@@ -2301,6 +2305,13 @@ begin
       (LyricsState.GetCurrentTime * 1000 >= CurrentSong.Finish)));
 end;
 
+function TScreenSingController.PartySingingRoundComplete: boolean;
+begin
+  Result := PerformanceComplete or
+    ((ScreenSong.Mode <> smMedley) and Settings.Finish and
+     not PlaybackSeeked and not PracticeLoop.HasEnd);
+end;
+
 procedure TScreenSingController.DispatchPartyLines(AtSongEnd: boolean);
 var
   Track, LineIndex, PlayerIndex, SettledBeat, CommonSettledBeat, EndBeat, Count, Maximum, I: integer;
@@ -2443,6 +2454,7 @@ end;
 
 function TScreenSingController.LocalHighscoresAllowed: boolean;
 begin
+  if FPartyHighscoreDecision then Exit(FPartyHighscoreAllowed);
   if Length(TeamResult) > 0 then Exit(false);
   Result := (PlayersPlay > 0) and SungToEnd and not PlaybackSeeked and
     ((ScreenSong.Mode = smNormal) or
@@ -2538,6 +2550,12 @@ begin
 
   if PerformanceComplete then DispatchPartyLines(true);
   CaptureTeamResults;
+  if Party.bPartyGame then
+  begin
+    // Keep the same decision when leaving the highscore screen after round commit.
+    FPartyHighscoreAllowed := LocalHighscoresAllowed;
+    FPartyHighscoreDecision := true;
+  end;
   if LocalHighscoresAllowed then
   begin
     SaveLocalScores;
@@ -2681,6 +2699,7 @@ begin
       end
       else if Length(TeamResult) > 0 then
       begin
+        Party.CompleteSingingRound;
         PrepareScoreScreen;
         FadeTo(@ScreenScore);
       end

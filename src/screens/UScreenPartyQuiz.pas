@@ -21,7 +21,7 @@ type
     FPoints: TQuizTeamPoints;
     FCandidates: TPathDynArray;
     FTitle, FDetails, FClock: integer;
-    FVideoMode, FQuestion, FQuestionCount: integer;
+    FVideoMode, FQuestion, FQuestionCount, FRoundId: integer;
     FAllowInstrumental: boolean;
     FId, FRoom: UTF8String;
     FStartedAt, FAckDeadline, FRevealAt: QWord;
@@ -110,7 +110,7 @@ begin
   FParticipants := nil;
   if not RemoteBridgeIPC.PartyMicOwners(Room) then Exit;
   for Team := 0 to High(Party.Teams) do
-    for Person in Party.Teams[Team].Players do
+    for Person in Party.RoundTeams[Team].Players do
       if Person.ParticipantId <> '' then
         for Entry in Room do
           if Entry.PlayerId = Person.ParticipantId then
@@ -134,6 +134,7 @@ begin
   AudioPlayback.Stop;
   FId := '';
   FRoom := '';
+  FRoundId := Party.CurrentRound;
   FQuestion := 0;
   FQuestionCount := 3;
   FVideoMode := 0;
@@ -180,7 +181,7 @@ begin
   end;
   FreeAndNil(FRules);
   FRules := TPartyQuizRules.Create(Party.Modes[Mode]);
-  SetLength(FPoints, Length(Party.Teams));
+  SetLength(FPoints, Length(Party.RoundTeams));
   FCandidates := PlaylistMan.PartySongFiles;
   FState := pqPrepare;
 end;
@@ -257,7 +258,7 @@ var
   Points: TQuizTeamPoints;
   I: integer;
 begin
-  if not FRules.Scores(Length(Party.Teams), Points) then
+  if not FRules.Scores(Length(Party.RoundTeams), Points) then
   begin
     Unavailable;
     Exit;
@@ -362,28 +363,9 @@ begin
 end;
 
 procedure TScreenPartyQuiz.FinishRound;
-var
-  Ranking: AParty_TeamRanking;
-  Team, Other, Previous: integer;
-  Distinct: boolean;
 begin
   CloseQuestion;
-  SetLength(Ranking, Length(FPoints));
-  for Team := 0 to High(FPoints) do
-  begin
-    Ranking[Team].Team := Team;
-    Ranking[Team].Rank := 1;
-    for Other := 0 to High(FPoints) do
-      if FPoints[Other] > FPoints[Team] then
-      begin
-        Distinct := true;
-        for Previous := 0 to Other - 1 do
-          if FPoints[Previous] = FPoints[Other] then Distinct := false;
-        if Distinct then Inc(Ranking[Team].Rank);
-      end;
-  end;
-  Party.SetRanking(Ranking);
-  FadeTo(@ScreenPartyScore);
+  if Party.CompleteQuizRound(FRoundId, FPoints) then FadeTo(@ScreenPartyScore);
 end;
 
 function TScreenPartyQuiz.Draw: boolean;
