@@ -62,6 +62,7 @@ type
     GapCountdown: TGapCountdown;
     LanePanelTexture: TTexture;
     HeaderTexture: TTexture;
+    AudienceText, TempoText, TempoBackground: integer;
     DefaultAvatarTexture: TTexture;
     procedure DrawHeaders;
     procedure DrawLanePanels;
@@ -395,6 +396,8 @@ end;
 constructor TScreenSingView.Create;
 var
   Col: array [1..UIni.IMaxPlayerCount] of TRGB;
+  AudienceStyle, TempoStyle: TThemeText;
+  TempoBackgroundStyle: TThemeStatic;
   I: integer;
   procedure setColor(var avatarFrame: TThemeStatic; color: TRGB);
   begin
@@ -577,6 +580,25 @@ begin
   // Info Message
   ScreenSing.InfoMessageBG := ScreenSing.AddStatic(Theme.Sing.InfoMessageBG);
   ScreenSing.InfoMessageText := ScreenSing.AddText(Theme.Sing.InfoMessageText);
+  TempoBackgroundStyle := Theme.Sing.InfoMessageBG;
+  TempoStyle := Theme.Sing.InfoMessageText;
+  TempoBackgroundStyle.Y := TempoBackgroundStyle.Y + TempoBackgroundStyle.H + 3;
+  TempoStyle.Y := TempoStyle.Y + TempoBackgroundStyle.H + 3;
+  TempoStyle.Text := '';
+  TempoBackground := ScreenSing.AddStatic(TempoBackgroundStyle);
+  TempoText := ScreenSing.AddText(TempoStyle);
+  ScreenSing.Statics[TempoBackground].Visible := false;
+  ScreenSing.Text[TempoText].Visible := false;
+  AudienceStyle := Theme.Sing.InfoMessageText;
+  AudienceStyle.X := 8;
+  AudienceStyle.Y := 4;
+  AudienceStyle.W := 784;
+  AudienceStyle.H := 20;
+  AudienceStyle.Size := 14;
+  AudienceStyle.Align := 0;
+  AudienceStyle.Reflection := false;
+  AudienceStyle.Text := '';
+  AudienceText := ScreenSing.AddText(AudienceStyle);
 
   if Theme.Sing.HasLanePanel then
   begin
@@ -672,6 +694,7 @@ var
   DisplaySec:             integer;
   CurLyricsTime:          real;
   VideoFrameTime:         Extended;
+  TempoMessage: UTF8String;
   ScorePlayerIndex:       integer;
   VoiceIndex:             integer;
   medley_end:             boolean;
@@ -889,7 +912,8 @@ begin
         VideoFrameTime := CurrentSong.VideoGAP;
       end;
       try
-        ScreenSing.fCurrentVideo.GetFrame(VideoFrameTime);
+        ScreenSing.fCurrentVideo.GetFrame(VideoFrameTime,
+          LyricsState.Tempo.RateAt(VideoFrameTime - CurrentSong.VideoGAP));
       except
       end;
     end;
@@ -995,6 +1019,20 @@ begin
      not ScreenSing.PerformanceNotesHidden then GoldenRec.SpawnRec;
 
   FadeMessage();
+  TempoMessage := ScreenSing.PartyTempoCaption;
+  if TempoMessage <> '' then
+  begin
+    ScreenSing.Statics[TempoBackground].Visible := true;
+    ScreenSing.Text[TempoText].Visible := true;
+    ScreenSing.Text[TempoText].Text := TempoMessage;
+    ScreenSing.Statics[TempoBackground].Draw;
+    ScreenSing.Text[TempoText].Draw;
+    ScreenSing.Statics[TempoBackground].Visible := false;
+    ScreenSing.Text[TempoText].Visible := false;
+  end;
+
+  ScreenSing.Text[AudienceText].Text := ScreenSing.AudienceCaption;
+  if ScreenSing.Text[AudienceText].Text <> '' then ScreenSing.Text[AudienceText].Draw;
 
   // draw pausepopup
   // FIXME: this is a workaround that the static is drawn over the lyrics, lines, scores and effects

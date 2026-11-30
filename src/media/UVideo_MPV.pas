@@ -127,7 +127,7 @@ type
       function GetLoop(): boolean; override;
       procedure SetPosition(Time: real); override;
       function GetPosition: real; override;
-      procedure GetFrame(Time: Extended); override;
+      procedure GetFrame(Time: Extended; NominalRate: double = 1); override;
       function Finished: boolean; override;
       procedure Draw; override;
   end;
@@ -1222,7 +1222,7 @@ begin
   Result := fOpened and (fFailed or (fEndReached and not fLoop));
 end;
 
-procedure TVideo_MPV.GetFrame(Time: Extended);
+procedure TVideo_MPV.GetFrame(Time: Extended; NominalRate: double = 1);
 var
   now: double;
   decision: TVideoSyncDecision;
@@ -1238,7 +1238,7 @@ begin
   begin
     decision := fSync.Update(Time, fPlaybackPosition, now, fDuration,
       fHavePosition and not fSeekPending and not fSeeking and not fSeekWanted,
-      fLoop, fPaused or fStopped, fEndReached);
+      fLoop, fPaused or fStopped, fEndReached, NominalRate);
     fPosition := decision.Position;
     fDesiredPause := decision.Paused;
     fDesiredSpeed := decision.Speed;

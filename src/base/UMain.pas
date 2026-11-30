@@ -97,7 +97,7 @@ uses
 {$ENDIF}
   UPhoneAudio,
   fpjson,
-  URemoteBridgeIPC,
+  URemoteBridgeIPC, UPartyAudience,
   URemoteSongLibrary,
   URemoteControl,
   UBeatTimer,
@@ -142,6 +142,7 @@ procedure RemoteBridgeCommandReceived(PlayerIndex: integer; const PlayerId: UTF8
   ArgsIndex: integer; ArgsItemIndex: integer); forward;
 procedure RemoteSeatClaimReceived(Claim: TJSONObject); forward;
 procedure RemotePartyQuizReceived(MessageObject: TJSONObject); forward;
+procedure RemotePartyAudienceReceived(MessageObject: TJSONObject); forward;
 procedure RemotePartyFormationReceived(MessageObject: TJSONObject); forward;
 procedure DoQuit; forward;
 
@@ -374,13 +375,6 @@ begin
     LuaCore.RegisterModule('Party', ULuaParty_Lib_f);
     LuaCore.RegisterModule('ScreenSing', ULuaScreenSing_Lib_f);
 
-    LuaCore.LoadPlugins;
-
-    LuaCore.DumpPlugins;
-
-    { prepare software cursor }
-    Display.SetCursor;
-
     if (GetEnvironmentVariable('USCE_RAW_AUDIO') = '1') or (Ini.RemoteBridgeEnabled = 1) then
     begin
       if Ini.RemoteBridgeEnabled = 1 then
@@ -397,12 +391,19 @@ begin
         Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
     end;
 
+    LuaCore.LoadPlugins;
+    LuaCore.DumpPlugins;
+
+    { prepare software cursor }
+    Display.SetCursor;
+
     if (Ini.RemoteBridgeEnabled = 1) then
     begin
       Log.LogStatus('Remote Bridge IPC', 'Initialization');
       RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
       RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
       RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
+      RemoteBridgeIPC.OnPartyAudience := RemotePartyAudienceReceived;
       RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
       RemoteBridgeIPC.Start;
       // Seed generic song/media queries before any screen is opened.
@@ -959,6 +960,23 @@ end;
 procedure RemotePartyFormationReceived(MessageObject: TJSONObject);
 begin
   MainThreadExec(ProcessPartyFormation, MessageObject.Clone);
+end;
+
+procedure ProcessPartyAudienceMessage(Data: Pointer);
+var
+  Message: TJSONObject;
+begin
+  Message := TJSONObject(Data);
+  try
+    ReceiveAudience(Message);
+  finally
+    Message.Free;
+  end;
+end;
+
+procedure RemotePartyAudienceReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyAudienceMessage, MessageObject.Clone);
 end;
 
 procedure ProcessPartyQuizMessage(Data: Pointer);

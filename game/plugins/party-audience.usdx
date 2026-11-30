@@ -1,0 +1,8 @@
+function plugin_init()
+  register("party mode: audience", "1.0", "USCE contributors", "https://github.com/UltraStar-CE/USCE")
+  require("Usdx.Party")
+  Usdx.Party.Register({Name="AudienceChoice", CanParty=true, SessionOption="audience_choice"})
+  Usdx.Party.Register({Name="RapidTap", CanParty=true, SessionOption="rapid_tap"})
+  Usdx.Party.Register({Name="SpectatorChallenge", CanParty=true, SessionOption="spectator_challenge"})
+  return true
+end
