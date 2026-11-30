@@ -128,6 +128,7 @@ uses
   UDraw,
   UGraphic,
   ULanguage,
+  UMenuText,
   UNote,
   URecord,
   UInputSource,
@@ -1238,6 +1239,10 @@ end;
 procedure TScreenSingView.FadeMessage();
 var
   factor: real;
+  Progress: double;
+  X, Y, W, H, BarZ, BarHeight, Inset: single;
+  Background: TTexture;
+  Caption: TText;
 begin
   if not ScreenSing.PerformanceMessageVisible and
      ((SDL_GetTicks - ScreenSing.MessageTime)/1000 > MAX_MESSAGE) then
@@ -1255,6 +1260,24 @@ begin
 
   ScreenSing.Statics[ScreenSing.InfoMessageBG].Draw;
   ScreenSing.Text[ScreenSing.InfoMessageText].Draw;
+  Progress := ScreenSing.PerformanceMessageProgress;
+  if (Progress < 0) or not ScreenSing.Statics[ScreenSing.InfoMessageBG].Visible then Exit;
+  Background := ScreenSing.Statics[ScreenSing.InfoMessageBG].Texture;
+  X := Background.X;
+  Y := Background.Y;
+  W := Background.W;
+  H := Background.H;
+  BarZ := Background.Z;
+  ResolveLayoutRect(X, Y, W, H, Background.ScaleMode);
+  if (W <= 0) or (H <= 1) then Exit;
+  Inset := Min(7, W * 0.06);
+  BarHeight := Min(2, H * 0.12);
+  Caption := ScreenSing.Text[ScreenSing.InfoMessageText];
+  Renderer.DrawQuad(X + Inset, Y + H + 1, BarZ, W - 2 * Inset, BarHeight,
+    Caption.ColR, Caption.ColG, Caption.ColB, 0.25 * Caption.Alpha);
+  if Progress > 0 then
+    Renderer.DrawQuad(X + Inset, Y + H + 1, BarZ,
+      (W - 2 * Inset) * Progress, BarHeight, Caption.ColR, Caption.ColG, Caption.ColB, Caption.Alpha);
 end;
 
 procedure TScreenSingView.CloseMessage();

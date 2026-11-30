@@ -411,11 +411,13 @@ begin
   end;
 end;
 
-{ The current Party mode can show or clear its themed performance message. }
+{ The current Party mode can show or clear its themed performance message.
+  A warning may have an end time and duration in song seconds. }
 function ULuaScreenSing_ShowMessage(L: Plua_State): integer; cdecl;
 var
   Owner: TLuaPlugin;
   Caption: UTF8String;
+  WarningEnd, WarningDuration: double;
 begin
   Result := 0;
   if not Assigned(ScreenSing) or not Assigned(Display.CurrentScreen) or
@@ -427,7 +429,15 @@ begin
   else if (lua_type(L, 1) = LUA_TSTRING) and (lua_objlen(L, 1) <= 192) then
   begin
     SetString(Caption, lua_tostring(L, 1), lua_objlen(L, 1));
-    if Pos(#0, Caption) = 0 then ScreenSing.SetPerformanceMessage(Caption);
+    if Pos(#0, Caption) <> 0 then Exit;
+    WarningEnd := 0;
+    WarningDuration := 0;
+    if (lua_type(L, 2) = LUA_TNUMBER) and (lua_type(L, 3) = LUA_TNUMBER) then
+    begin
+      WarningEnd := lua_tonumber(L, 2);
+      WarningDuration := lua_tonumber(L, 3);
+    end;
+    ScreenSing.SetPerformanceMessage(Caption, WarningEnd, WarningDuration);
   end;
 end;
 

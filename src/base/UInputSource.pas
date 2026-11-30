@@ -9,14 +9,16 @@ procedure DrawInputSourceBadge(Source: TPlayerInputSource; X, Y, W, H: single;
   Screen: TInputBadgeScreen = ibsSetup; Opacity: single = 1;
   LayoutMode: TLayoutScaleMode = lsStretch; MicConflict: boolean = false);
 procedure DrawMicConflictBadge(X, Y, Size, Opacity: single);
+procedure DrawPartyHandoffBadge(Phone: boolean; Slot: integer; X, Y, Size: single);
 procedure ReleaseInputSourceBadges;
 implementation
 uses Math, SysUtils, Types, UIni, URecord, URemoteInput, UPhoneAudio, URenderer,
-  UThemes, USkins, USong, UGraphic, UParty, UPath, fpjson, jsonparser;
+  UCommon, UThemes, USkins, USong, UGraphic, UParty, UPath, fpjson, jsonparser;
 var CachedAt: array[0..IMaxPlayerCount-1] of QWord;
     CachedSource: array[0..IMaxPlayerCount-1] of TPlayerInputSource;
     Glyphs: array[pisLocal..pisServer] of TTexture;
     MicConflictGlyph: TTexture;
+    HandsetGlyph: TTexture;
 function PlayerInputSource(PlayerIndex: integer; LocalCount: integer): TPlayerInputSource;
 var Local: TBooleanDynArray; Data: TJSONData; ExpectedOwner: UTF8String;
 begin
@@ -73,7 +75,7 @@ begin
     Hypot(X-CX-Cos(B)*Radius,Y-CY-Sin(B)*Radius));
 end;
 
-function CreateBadgeGlyph(Source: TPlayerInputSource): TTexture;
+function CreateBadgeGlyph(Source: TPlayerInputSource; Handset: boolean = false): TTexture;
 const Resolution=96;
 var Pixels: array[0..Resolution*Resolution*4-1] of byte;
   PX,PY,I,Offset: integer; X,Y,D,Coverage: double;
@@ -84,7 +86,12 @@ begin
     for PX:=0 to Resolution-1 do
     begin
       X:=(PX+0.5)*24/Resolution; Y:=(PY+0.5)*24/Resolution;
-      if Source=pisLocal then
+      if Handset then
+      begin
+        D := Abs(Hypot(Max(Abs(X - 12) - 4, 0), Max(Abs(Y - 12) - 7, 0)) - 2) - 0.8;
+        D := Min(D, Hypot(X - 12, Y - 18) - 1);
+      end
+      else if Source=pisLocal then
       begin
         D:=SegmentDistance(X,Y,10,6,10,11)-2.5;
         D:=Min(D,ArcDistance(X,Y,10,11,5,0,Pi)-0.8);
@@ -119,6 +126,44 @@ var Source: TPlayerInputSource;
 begin
   for Source:=pisLocal to pisServer do FreeAndNil(Glyphs[Source]);
   FreeAndNil(MicConflictGlyph);
+  FreeAndNil(HandsetGlyph);
+end;
+
+procedure DrawPartyHandoffBadge(Phone: boolean; Slot: integer; X, Y, Size: single);
+var
+  Texture: TTexture;
+  Col: TRGB;
+begin
+  if Size <= 0 then Exit;
+  Col := Theme.InputSourceBadges[Ord(ibsSetup)].Color;
+  if Phone then
+  begin
+    if HandsetGlyph = nil then HandsetGlyph := CreateBadgeGlyph(pisDirect, true);
+    Texture := HandsetGlyph;
+  end
+  else
+  begin
+    if Glyphs[pisLocal] = nil then Glyphs[pisLocal] := CreateBadgeGlyph(pisLocal);
+    Texture := Glyphs[pisLocal];
+    if (Slot >= 0) and (Slot < IMaxPlayerCount) then
+    begin
+      Col := GetPlayerColor(Ini.PlayerColor[Slot]);
+      Col.R := 0.35 + 0.65 * Col.R;
+      Col.G := 0.35 + 0.65 * Col.G;
+      Col.B := 0.35 + 0.65 * Col.B;
+    end;
+  end;
+  Texture.X := X;
+  Texture.Y := Y;
+  Texture.Z := 1;
+  Texture.W := Size;
+  Texture.H := Size;
+  Texture.ScaleMode := lsUniform;
+  Texture.Alpha := 1;
+  Texture.ColR := Col.R;
+  Texture.ColG := Col.G;
+  Texture.ColB := Col.B;
+  Renderer.DrawTexture(Texture);
 end;
 
 function CreateMicConflictGlyph: TTexture;
