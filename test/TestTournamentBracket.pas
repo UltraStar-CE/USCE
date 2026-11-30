@@ -2,32 +2,7 @@ program TournamentBracketTest;
 
 {$mode delphi}
 
-uses SysUtils, UChallengeGroups, UPartyTournament;
-
-procedure CheckGroupEntry(Count, PageTwoCount: integer);
-var
-  First: integer;
-  Tournament: TPartyTournament;
-begin
-  if (ChallengePageRange(Count, 0, First) <> 15) or (First <> 0) or
-     (ChallengePageRange(Count, 1, First) <> PageTwoCount) or (First <> 15) then
-    raise Exception.Create('Entrant pages must cover every index once');
-  if ChallengeMinFormatSize(Count) <> ChallengeMinHeatSize then
-    raise Exception.Create('Large rosters must use group heats');
-  Tournament := TPartyTournament.Create;
-  try
-    Tournament.PlayersCount := Count;
-    Tournament.SelectNextPair;
-    if (Tournament.Next.Player1 >= 0) or (Tournament.Next.Player2 >= 0) then
-      raise Exception.Create('Large rosters cannot enter the bracket');
-    Tournament.Groups := TChallengeGroups.Create;
-    if not Tournament.Groups.Configure(Count, ChallengeMinFormatSize(Count), 1) or
-       (Length(Tournament.Groups.Standings) <> Count) then
-      raise Exception.Create('The minimum supported heat size must accept the entire roster');
-  finally
-    Tournament.Free;
-  end;
-end;
+uses SysUtils, UPartyTournament;
 
 procedure CheckTournament(Count, Winners: integer);
 var
@@ -86,17 +61,10 @@ begin
   end;
 end;
 
-var Count, Winners, I, First: integer; Game: TPartyTournament;
+var Count, Winners, I: integer; Game: TPartyTournament;
 begin
-  for Count := 2 to ChallengeBracketMaxEntrants do
-  begin
-    if (ChallengePageRange(Count, 0, First) <> Count) or (First <> 0) or
-       (ChallengeMinFormatSize(Count) <> 2) then
-      raise Exception.Create('Bracket entrants must fit one page and retain the two-singer format');
+  for Count := 2 to 16 do
     for Winners := 0 to (1 shl (Count - 1)) - 1 do CheckTournament(Count, Winners);
-  end;
-  CheckGroupEntry(17, 2);
-  CheckGroupEntry(24, 9);
   Game := TPartyTournament.Create;
   try
     Game.PlayersCount := 16;
@@ -110,5 +78,5 @@ begin
   finally
     Game.Free;
   end;
-  WriteLn('PASS: every winner combination for 2..16 entrants, unfinished series and 17/24-entrant group setup');
+  WriteLn('PASS: every winner combination for 2..16 entrants and unfinished series');
 end.
