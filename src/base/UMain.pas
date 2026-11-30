@@ -938,7 +938,8 @@ begin
   MessageObject := TJSONObject(Data);
   try
     Reason := 'lobby_closed';
-    if Assigned(ScreenPartyPlayer) and (Display.CurrentScreen = @ScreenPartyPlayer) and
+    if Assigned(ScreenPartyPlayer) and
+       ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore)) and
        not Assigned(Display.NextScreen) then
       Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
     if MessageObject.Get('type', '') <> 'party.formation.ready' then Exit;
