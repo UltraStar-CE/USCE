@@ -41,6 +41,33 @@ choir.update(state, 7, 2, record)
 choir.clear(state, record)
 assert(table.concat(seen, ",") == "ready,sing,clear,sing,clear")
 
+local phones = {{id="blue", team=1, slot=3}, {id="red-a", team=2, slot=4}, {id="red-b", team=2, slot=5}}
+local bonus = choir.newBonus(phones, 2, 2, 500)
+assert(not choir.settle(bonus, 0, {blue=true}))
+assert(choir.settle(bonus, 1, {blue=true, ["red-a"]=true, ["red-b"]=true, spectator=true, activeSinger=true}))
+assert(choir.points(bonus, 1) == 250 and choir.points(bonus, 2) == 250)
+assert(not choir.settle(bonus, 1, {blue=true}))
+assert(choir.settle(bonus, 2, {["red-a"]=true, ["red-b"]=false, spectator=true}))
+assert(choir.points(bonus, 1) == 250 and choir.points(bonus, 2) == 375, "missing phone stays in denominator")
+
+local measured = {phones=phones, samples={{time=3.1,tone=21,first=3}}, bonus=choir.newBonus(phones, 2, 1, 500)}
+local function read(id, slot, time)
+  if id == "blue" then return time < 3 and 20 or 110, 9 end
+  if id == "red-a" then return 100, 9 end  -- same pitch in ambient baseline
+  return nil                          -- disconnected
+end
+choir.observe(measured, 3.31, 1, read)
+assert(choir.points(measured.bonus, 1) == 0)
+choir.observe(measured, 3.40, 1, read)
+assert(choir.points(measured.bonus, 1) == 500, "quiet measured singing may qualify")
+assert(choir.points(measured.bonus, 2) == 0, "steady same-pitch bleed and missing audio carry no credit")
+choir.observe(measured, 3.40, 2, read)
+assert(measured.bonus == nil and measured.invalid, "seeking cannot carry a choir bonus")
+local mapped = choir.pitchSamples({{
+  Start=10, End=14, Notes={{NoteType=1,Tone=9,Start=10,Length=2},{NoteType=0,Tone=3,Start=12,Length=2}}
+}}, {{first=6,last=8,warning=4.25,chartIndex=1}})
+assert(#mapped == 4 and mapped[1].time > 6 and mapped[4].time < 7 and mapped[4].tone == 9)
+
 local options, mode, now, playback, show, remote, rank, draws, reads = {}, nil, 0, 1, {}, {}, nil, 0, 0
 function register() end
 function require() end
