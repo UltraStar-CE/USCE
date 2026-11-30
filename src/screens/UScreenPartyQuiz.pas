@@ -225,7 +225,7 @@ begin
     FFields[1] := 'title';
   end;
   FreeAndNil(FRules);
-  FRules := TPartyQuizRules.Create(Party.Modes[Mode]);
+  FRules := TPartyQuizRules.Create;
   SetLength(FPoints, Length(Party.RoundTeams));
   FCandidates := PlaylistMan.PartySongFiles;
   FState := pqPrepare;
@@ -549,7 +549,7 @@ begin
           end
           else
           begin
-            Clue := FRules.ClueFor(Elapsed, FMedia.HasInstrumental);
+            Clue := FRules.ClueFor(Elapsed);
             if (Clue = '') or not FMedia.PlayClue(Clue, Elapsed) then Unavailable
             else
             begin

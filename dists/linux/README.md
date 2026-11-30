@@ -10,7 +10,7 @@ How to use
 
 First you need to install a few dependencies:
 
-`curl chrpath build-essential fpc liblua5.3-dev`
+`curl chrpath build-essential fpc`
 
 To build the game, run `make`.
 

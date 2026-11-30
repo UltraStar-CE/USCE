@@ -6,7 +6,6 @@ For linking and running the game, the following libraries are also required:
 - SQLite 3
 - some fonts like DejaVu
 - PortAudio (not on Windows, where SDL is used for audio input)
-- Lua 5.1, 5.2, 5.3, 5.4, or 5.5
 - OpenCV if you want webcam support
 - projectM 4,x if you want audio visualisation support
 
@@ -14,8 +13,8 @@ For linking and running the game, the following libraries are also required:
 ### Install prequisites
 #### Linux/BSD
 Required libraries:
-- Debian/Ubuntu: `git automake make gcc fpc libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev liblua5.3-dev libopencv-videoio-dev fonts-dejavu`
-- Fedora: `git automake make gcc fpc SDL2_image-devel ffmpeg-devel sqlite-devel freetype-devel portaudio-devel lua-devel opencv-devel`
+- Debian/Ubuntu: `git automake make gcc fpc libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev libopencv-videoio-dev fonts-dejavu`
+- Fedora: `git automake make gcc fpc SDL2_image-devel ffmpeg-devel sqlite-devel freetype-devel portaudio-devel opencv-devel`
 - Archlinux: see the dependencies in the [ultrastardx-git](https://aur.archlinux.org/packages/ultrastardx-git) AUR package
 
 Optional libraries:
@@ -26,7 +25,7 @@ Optional libraries:
 - Install Homebrew. Follow instructions from [brew.sh](http://brew.sh)
 - `brew install fpc` or get it from [freepascal.org](http://www.freepascal.org/down/i386/macosx.var)
 - `xcode-select --install`
-- `brew install sdl2 sdl2_image automake portaudio binutils sqlite freetype lua libtiff pkg-config ffmpeg opencv`
+- `brew install sdl2 sdl2_image automake portaudio binutils sqlite freetype libtiff pkg-config ffmpeg opencv`
 
 #### Windows using MSYS2
 - Install [MSYS2](https://www.msys2.org). Use the UCRT64 environment

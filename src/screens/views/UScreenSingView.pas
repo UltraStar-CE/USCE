@@ -39,7 +39,6 @@ uses
   UText,
   UCommon,
   UGraphicClasses,
-  UHookableEvent,
   UIni,
   ULog,
   ULyrics,
@@ -115,9 +114,6 @@ type
 
     procedure DrawInfoLyricBar();
   end;
-var
-  lastVolume: single;
-
 implementation
 
 uses
@@ -503,7 +499,6 @@ var
     end;
   end;
 begin
-  lastVolume:= -1;
   //too dangerous, a mouse button is quickly pressed by accident
   ScreenSing.RightMbESC := false;
 
@@ -568,8 +563,6 @@ begin
 
   SongNameStatic := ScreenSing.AddStatic(Theme.Sing.StaticSongName);;
   SongNameText := ScreenSing.AddText(Theme.Sing.TextSongName);
-
-  ScreenSing.eSongLoaded := THookableEvent.Create('ScreenSing.SongLoaded');
 
   // Info Message
   ScreenSing.InfoMessageBG := ScreenSing.AddStatic(Theme.Sing.InfoMessageBG);
@@ -851,18 +844,6 @@ var
   end;
 begin
   ScreenSing.Background.Draw;
-
-  // sound enabled/disabled (Party plugins)
-  if not(ScreenSing.Settings.SoundEnabled) and not(lastVolume=0) then
-  begin
-    AudioPlayback.SetVolume(0);
-    lastVolume:=0;
-  end
-  else if not(lastVolume=1) and not(lastVolume=0) then
-  begin //changing volume is slow, so do not reset volume every frame
-    AudioPlayback.SetVolume(1);
-    lastVolume:=1;
-  end;
 
   // swap static textures to current screen ones
   SwapToScreen(ScreenAct);

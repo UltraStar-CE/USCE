@@ -356,7 +356,7 @@ begin
   end
   else
   begin // no modes found
-    ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_PLUGINS'));
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_NO_AVAILABLE_ROUNDS'));
     Display.AbortScreenChange;
   end;
 end;
