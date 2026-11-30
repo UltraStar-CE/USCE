@@ -239,7 +239,6 @@ type
        *}
       function CheckPlayersConfig(PlayerCount: cardinal): integer; overload;
       procedure CountPhysicalChannels(var Counts: array of integer);
-      function ConsecutiveInputCount: integer;
       function ConfiguredPlayerCount(LocalCount: integer; out Slots: cardinal): integer;
 
       {**
@@ -1375,18 +1374,6 @@ begin
           if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < Length(Counts)) then
             Inc(Counts[Slot]);
         end;
-end;
-
-function TAudioInputProcessor.ConsecutiveInputCount: integer;
-var Counts: array[0..UIni.IMaxPlayerCount-1] of integer;
-begin
-  CountPhysicalChannels(Counts);
-  Result := 0;
-  while Result < Length(Counts) do
-  begin
-    if (Counts[Result] <> 1) and not RemoteInputProcessor.HasAssignedPlayer(Result) then Break;
-    Inc(Result);
-  end;
 end;
 
 function TAudioInputProcessor.CheckPlayersConfig(PlayerCount: cardinal;

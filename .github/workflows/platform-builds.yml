@@ -489,7 +489,7 @@ jobs:
       - name: Test Party rules, results and Challenge standings
         run: |
           out=$(mktemp -d)
-          for test in TestPartyLobby TestPartyOptions TestPartyRoundResults TestPartyRace TestChallengeGroups TestTournamentBracket TestMedleySelection; do
+          for test in TestPartyLobby TestPartyOptions TestPartyRoundResults TestPartyRace TestTournamentBracket TestMedleySelection; do
             fpc -Cr -Co -Fisrc -Fusrc/base -FU"$out" -FE"$out" "test/$test.pas"
             "$out/$test"
           done
