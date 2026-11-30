@@ -238,7 +238,7 @@ install-strip:
                 install
 
 .PHONY: install-all
-install-all: install-exec install-plugins install-data
+install-all: install-exec install-data
 
 .PHONY: install-exec
 install-exec:
@@ -257,11 +257,6 @@ install-exec:
 # FPC target platform and processor
 PPLATFORM  := @FPC_PLATFORM@
 PPROCESSOR := @FPC_PROCESSOR@
-
-.PHONY: install-plugins
-install-plugins:
-	$(MKDIR) "$(DESTDIR)$(INSTALL_DATADIR)/plugins"
-	$(INSTALL) "$(USCE_GAME_DIR)/plugins"/* "$(DESTDIR)$(INSTALL_DATADIR)/plugins"
 
 .PHONY: install-data
 install-data:
@@ -316,7 +311,7 @@ install-data-recursive:
 uninstall: uninstall-all
 
 .PHONY: uninstall-all
-uninstall-all: uninstall-data uninstall-exec uninstall-plugins
+uninstall-all: uninstall-data uninstall-exec
 
 .PHONY: uninstall-data
 uninstall-data:
@@ -336,10 +331,6 @@ uninstall-data:
 .PHONY: uninstall-exec
 uninstall-exec:
 	$(RM) "$(DESTDIR)$(bindir)/$(USCE_BIN_NAME)"
-
-.PHONY: uninstall-plugins
-uninstall-plugins:
-	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/plugins"
 
 #################################################
 # Debian package
@@ -399,9 +390,6 @@ macos-app: all
 
 # Copy the resources. 
 	$(MAKE) install-all INSTALL_DATADIR=$(macos_bundle_path)/Resources bindir=$(macos_bundle_path)/MacOS
-
-# Copy the lua plugins. 
-	$(MAKE) install-plugins INSTALL_DATADIR=$(macos_bundle_path)/Resources bindir=$(macos_bundle_path)/MacOS
 
 # Create the song directory. 
 	$(MKDIR) $(macos_bundle_path)/Resources/songs
