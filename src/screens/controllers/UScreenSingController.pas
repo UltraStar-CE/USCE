@@ -222,7 +222,7 @@ type
     PictureAspectCorrection: TAspectCorrection;
     FadeOut: boolean;
 
-    procedure SendAudienceCue(const Phase, Caption: UTF8String);
+    procedure SendAudienceCue(const Phase, Caption: UTF8String; OnlyTeam: integer);
     procedure SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
     property PerformanceNotesHidden: boolean read FHidePerformanceNotes;
     function ShowsLyrics: boolean;
@@ -2322,7 +2322,7 @@ begin
   //
 end;
 
-procedure TScreenSingController.SendAudienceCue(const Phase, Caption: UTF8String);
+procedure TScreenSingController.SendAudienceCue(const Phase, Caption: UTF8String; OnlyTeam: integer);
 var
   Id: UTF8String;
   Packet: TJSONObject;
@@ -2336,13 +2336,14 @@ begin
     Choir := Party.ScoredChoirRoster;
     for Phone in Choir do
     begin
+      if (OnlyTeam <> 0) and (Phone.Team <> OnlyTeam) then Continue;
       Packet.Strings['targetPlayerId'] := Phone.Id;
       Packet.Strings['team'] := Party.RoundTeams[Phone.Team - 1].Name;
       Packet.Booleans['scored'] := true;
       RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
     end;
     if Length(Choir) > 0 then Exit;
-    for Id in Party.AudienceCueTargets do
+    for Id in Party.AudienceCueTargets(OnlyTeam) do
     begin
       Packet.Strings['targetPlayerId'] := Id;
       RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);

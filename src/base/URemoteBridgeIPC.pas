@@ -99,6 +99,7 @@ type
     procedure SendJsonMessage(const JsonMessage: string);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
     function PartyAudienceSupported: boolean;
+    function HasPartyClientsForAudience: boolean;
     function PartyQuizSupported: boolean;
     function PartyFormationSupported: boolean;
     function PartyRosterEditSupported: boolean;
@@ -399,6 +400,21 @@ begin
   EnterCriticalSection(FStatusLock);
   try
     FPartyAudienceSupported := FConnected and Supported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.HasPartyClientsForAudience: boolean;
+var
+  Player: TRemoteBridgePlayer;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if FConnected and FPartyAudienceSupported then
+      for Player in FPlayers do
+        if Player.Connected then Exit(true);
+    Result := false;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
