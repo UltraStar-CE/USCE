@@ -9,7 +9,7 @@ uses
   fpjson, sdl2, UMenu, UCommon, UPath, UPartyQuizMedia, UPartyQuizRules;
 
 type
-  TPartyQuizState = (pqPrepare, pqOpening, pqOpen, pqClosing, pqReveal, pqUnavailable);
+  TPartyQuizState = (pqPrepare, pqOpening, pqOpen, pqTyping, pqClosing, pqReveal, pqUnavailable);
 
   TScreenPartyQuiz = class(TMenu)
   private
@@ -21,12 +21,21 @@ type
     FPoints: TQuizTeamPoints;
     FCandidates: TPathDynArray;
     FTitle, FDetails, FClock: integer;
+    FTeamRows: array[0..2] of integer;
     FVideoMode, FQuestion, FQuestionCount, FRoundId: integer;
-    FAllowInstrumental: boolean;
+    FAllowInstrumental, FPhoneQuiz: boolean;
+    FAttempted: array of boolean;
+    FTeamPage, FBuzzTeam, FBuzzElapsed, FFieldIndex, FTeamsRemaining: integer;
+    FGuess: array of UTF8String;
+    FTypingDeadline: QWord;
     FId, FRoom: UTF8String;
     FStartedAt, FAckDeadline, FRevealAt: QWord;
     function CanUseRoom: boolean;
-    function ReadParticipants: boolean;
+    function ReadPhoneParticipants: boolean;
+    procedure UseLocalParticipants;
+    procedure BeginLocalGuess(Team: integer);
+    procedure EndLocalGuess(Submit: boolean);
+    procedure UpdateLocalPrompt;
     procedure TryNextQuestion;
     procedure SendState(const Phase: UTF8String);
     procedure CloseQuestion;
@@ -48,16 +57,19 @@ type
 implementation
 
 uses
-  Math, SysUtils, UDisplay, UGraphic, ULanguage, UMenuBackground, UMusic, UParty,
-  UPartyOptions, UPartyPhoneIdentity, URemoteBridgeIPC, UPlaylist, URenderer, UThemes;
+  Math, SysUtils, UDisplay, UGraphic, ULanguage, UMain, UMenuBackground, UMusic, UParty,
+  UPartyOptions, UPartyPhoneIdentity, URemoteBridgeIPC, UPlaylist, URenderer, UThemes,
+  UUnicodeUtils;
 
 const
   GuessWindowMs = 60000;
   AckTimeoutMs = 5000;
+  TypingWindowMs = 20000;
 
 constructor TScreenPartyQuiz.Create;
 var
   Style: TThemeText;
+  I: integer;
 begin
   inherited;
   AddBackground(Theme.PartyNewRound.Background);
@@ -77,6 +89,13 @@ begin
   Style.Y := 480;
   Style.Size := 20;
   FDetails := AddText(Style);
+  Style.Size := 18;
+  for I := 0 to High(FTeamRows) do
+  begin
+    Style.Y := 330 + I * 25;
+    FTeamRows[I] := AddText(Style);
+    Text[FTeamRows[I]].SingleLineWidth := 680;
+  end;
   FMedia := TPartyQuizMedia.Create;
 end;
 
@@ -99,18 +118,23 @@ begin
   if Result then FRoom := Code;
 end;
 
-function TScreenPartyQuiz.ReadParticipants: boolean;
+function TScreenPartyQuiz.ReadPhoneParticipants: boolean;
 var
   Room: TPartyMicOwners;
+  Roster: TPartyTeams;
   Person: TParty_PlayerInfo;
   Entry: TPartyMicOwner;
   Team, I: integer;
+  Represented: boolean;
 begin
   Result := false;
   FParticipants := nil;
   if not RemoteBridgeIPC.PartyMicOwners(Room) then Exit;
-  for Team := 0 to High(Party.Teams) do
-    for Person in Party.RoundTeams[Team].Players do
+  Roster := Party.RoundTeams;
+  for Team := 0 to High(Roster) do
+  begin
+    Represented := false;
+    for Person in Roster[Team].Players do
       if Person.ParticipantId <> '' then
         for Entry in Room do
           if Entry.PlayerId = Person.ParticipantId then
@@ -119,19 +143,36 @@ begin
             SetLength(FParticipants, I + 1);
             FParticipants[I].Id := Entry.PlayerId;
             FParticipants[I].Team := Team;
-            Result := Result or Entry.Connected;
+            Represented := Represented or Entry.Connected;
             Break;
           end;
+    if not Represented then Exit;
+  end;
+  Result := Length(Roster) > 0;
+end;
+
+procedure TScreenPartyQuiz.UseLocalParticipants;
+var
+  Team: integer;
+begin
+  FRoom := '';
+  SetLength(FParticipants, Length(Party.RoundTeams));
+  for Team := 0 to High(FParticipants) do
+  begin
+    FParticipants[Team].Id := 'local-team-' + IntToStr(Team + 1);
+    FParticipants[Team].Team := Team;
+  end;
 end;
 
 procedure TScreenPartyQuiz.OnShow;
 var
-  Mode, Option, Value: integer;
+  Mode, Option, Value, Row: integer;
   Settings: TPartyOptionValues;
   Options: TPartyModeOptions;
 begin
   inherited;
   AudioPlayback.Stop;
+  SetTextInput(false);
   FId := '';
   FRoom := '';
   FRoundId := Party.CurrentRound;
@@ -144,11 +185,15 @@ begin
   Text[FTitle].Text := Language.Translate('MODE_GUESSSONG_NAME');
   Text[FClock].Text := '';
   Text[FDetails].Text := '';
-  if not Party.IsPrivateQuiz or not CanUseRoom or not ReadParticipants then
+  for Row in FTeamRows do Text[Row].Visible := false;
+  FPhoneQuiz := false;
+  if not Party.IsPrivateQuiz then
   begin
     Unavailable;
     Exit;
   end;
+  FPhoneQuiz := CanUseRoom and ReadPhoneParticipants;
+  if not FPhoneQuiz then UseLocalParticipants;
   Mode := Party.Rounds[Party.CurrentRound].Mode;
   Settings := Party.Rounds[Party.CurrentRound].Options;
   Options := Party.Modes[Mode].Options;
@@ -188,6 +233,8 @@ end;
 
 procedure TScreenPartyQuiz.OnHide;
 begin
+  if FState = pqTyping then SetTextInput(false);
+  FGuess := nil;
   CloseQuestion;
   FreeAndNil(FRules);
   inherited;
@@ -200,7 +247,7 @@ var
 begin
   if Length(FCandidates) = 0 then
   begin
-    if FQuestion = 0 then Unavailable else FinishRound;
+    if FQuestion = 0 then Unavailable('PARTY_QUIZ_NO_SONGS') else FinishRound;
     Exit;
   end;
   I := Random(Length(FCandidates));
@@ -211,6 +258,16 @@ begin
   if not FRules.Start(FMedia.Song.Artist, FMedia.Song.Title, FFields,
     FParticipants, FMedia.HasInstrumental) then Exit;
   Inc(FQuestion);
+  if not FPhoneQuiz then
+  begin
+    FAttempted := nil;
+    SetLength(FAttempted, Length(FParticipants));
+    FTeamsRemaining := Length(FParticipants);
+    FTeamPage := 0;
+    FStartedAt := GetTickCount64;
+    FState := pqOpen;
+    Exit;
+  end;
   FId := IntToHex(GetTickCount64, 16) + '-' + IntToStr(FQuestion);
   FState := pqOpening;
   FAckDeadline := GetTickCount64 + AckTimeoutMs;
@@ -224,7 +281,7 @@ var
   Field: UTF8String;
   Participant: TQuizParticipant;
 begin
-  if (FId = '') or not CanUseRoom then Exit;
+  if not FPhoneQuiz or (FId = '') or not CanUseRoom then Exit;
   Packet := TJSONObject.Create(['type', 'party.quiz.state', 'quizId', FId, 'phase', Phase]);
   try
     if Phase <> 'clear' then
@@ -275,6 +332,7 @@ end;
 
 procedure TScreenPartyQuiz.Unavailable(const Reason: UTF8String);
 begin
+  if FState = pqTyping then SetTextInput(false);
   CloseQuestion;
   FState := pqUnavailable;
   Text[FClock].Text := '';
@@ -283,7 +341,7 @@ end;
 
 function TScreenPartyQuiz.CancelInterrupted(const QuizId: UTF8String): boolean;
 begin
-  Result := (QuizId <> '') and (FId = QuizId) and CanUseRoom;
+  Result := FPhoneQuiz and (QuizId <> '') and (FId = QuizId) and CanUseRoom;
   if Result then Unavailable('PARTY_QUIZ_CONNECTION_LOST');
 end;
 
@@ -311,7 +369,7 @@ var
   end;
 
 begin
-  if (FId = '') or (MessageObject.Get('quizId', '') <> FId) or not CanUseRoom then Exit;
+  if not FPhoneQuiz or (FId = '') or (MessageObject.Get('quizId', '') <> FId) or not CanUseRoom then Exit;
   if MessageObject.Get('type', '') = 'party.quiz.ack' then
   begin
     Phase := MessageObject.Get('phase', '');
@@ -368,15 +426,109 @@ begin
   if Party.CompleteQuizRound(FRoundId, FPoints) then FadeTo(@ScreenPartyScore);
 end;
 
+procedure TScreenPartyQuiz.BeginLocalGuess(Team: integer);
+var
+  NowTick: QWord;
+begin
+  if (Team < 0) or (Team > High(FAttempted)) or FAttempted[Team] then Exit;
+  NowTick := GetTickCount64;
+  if NowTick - FStartedAt >= GuessWindowMs then Exit;
+  FAttempted[Team] := true;
+  Dec(FTeamsRemaining);
+  FBuzzTeam := Team;
+  FBuzzElapsed := NowTick - FStartedAt;
+  FTypingDeadline := NowTick + TypingWindowMs;
+  FFieldIndex := 0;
+  FGuess := nil;
+  SetLength(FGuess, Length(FFields));
+  FMedia.PauseClue;
+  FState := pqTyping;
+  SetTextInput(true);
+end;
+
+procedure TScreenPartyQuiz.EndLocalGuess(Submit: boolean);
+var
+  I: integer;
+  Artist, Title: UTF8String;
+begin
+  SetTextInput(false);
+  if Submit then
+  begin
+    Artist := '';
+    Title := '';
+    for I := 0 to High(FFields) do
+      if FFields[I] = 'artist' then Artist := FGuess[I]
+      else if FFields[I] = 'title' then Title := FGuess[I];
+    FRules.Guess(FParticipants[FBuzzTeam].Id, Artist, Title, FBuzzElapsed);
+  end;
+  FGuess := nil;
+  if FTeamsRemaining = 0 then
+  begin
+    FMedia.StopAudio;
+    Reveal;
+  end
+  else
+  begin
+    FStartedAt := GetTickCount64 - QWord(FBuzzElapsed);
+    FMedia.ResumeClue;
+    FState := pqOpen;
+  end;
+end;
+
+procedure TScreenPartyQuiz.UpdateLocalPrompt;
+var
+  I, Team: integer;
+  NowTick: QWord;
+  Roster: TPartyTeams;
+  Field: UTF8String;
+begin
+  Roster := Party.RoundTeams;
+  if FState = pqTyping then
+  begin
+    NowTick := GetTickCount64;
+    if NowTick >= FTypingDeadline then
+    begin
+      EndLocalGuess(true);
+      Exit;
+    end;
+    if FFields[FFieldIndex] = 'artist' then Field := Language.Translate('PARTY_QUIZ_ARTIST')
+    else Field := Language.Translate('PARTY_QUIZ_TITLE');
+    Text[FClock].Text := Format(Language.Translate('PARTY_QUIZ_CLOCK'),
+      [(FTypingDeadline - NowTick + 999) div 1000]);
+    Text[FDetails].Text := Language.Translate('PARTY_QUIZ_TYPE');
+    Text[FTeamRows[1]].Text := Format('%s - %s  %s', [Roster[FBuzzTeam].Name, Field,
+      StringOfChar('*', Min(32, LengthUTF8(FGuess[FFieldIndex])))]);
+    Text[FTeamRows[1]].Visible := true;
+    Exit;
+  end;
+  if Length(FFields) = 2 then Field := Language.Translate('PARTY_QUIZ_BOTH')
+  else if FFields[0] = 'artist' then Field := Language.Translate('PARTY_QUIZ_ARTIST')
+  else Field := Language.Translate('PARTY_QUIZ_TITLE');
+  Text[FClock].Text := Field + '  -  ' + Text[FClock].Text;
+  Text[FDetails].Text := Language.Translate('PARTY_QUIZ_BUZZ');
+  if Length(Roster) > Length(FTeamRows) then
+    Text[FDetails].Text := Text[FDetails].Text + '  ' + Language.Translate('PARTY_QUIZ_MORE_TEAMS');
+  for I := 0 to High(FTeamRows) do
+  begin
+    Team := FTeamPage * Length(FTeamRows) + I;
+    if Team > High(Roster) then Break;
+    if FAttempted[Team] then
+      Text[FTeamRows[I]].Text := Format(Language.Translate('PARTY_QUIZ_ATTEMPTED'), [Roster[Team].Name])
+    else Text[FTeamRows[I]].Text := Format('%d  %s', [I + 1, Roster[Team].Name]);
+    Text[FTeamRows[I]].Visible := true;
+  end;
+end;
+
 function TScreenPartyQuiz.Draw: boolean;
 var
-  Elapsed: integer;
+  Elapsed, Row: integer;
   Clue: UTF8String;
 begin
   Elapsed := 0;
+  for Row in FTeamRows do Text[Row].Visible := false;
   if ShowFinish and (ScreenAct = 1) and (FState <> pqUnavailable) then
   begin
-    if not CanUseRoom then Unavailable('PARTY_QUIZ_CONNECTION_LOST')
+    if FPhoneQuiz and not CanUseRoom then Unavailable('PARTY_QUIZ_CONNECTION_LOST')
     else case FState of
       pqPrepare: TryNextQuestion;
       pqOpening, pqClosing:
@@ -387,9 +539,13 @@ begin
           if Elapsed >= GuessWindowMs then
           begin
             FMedia.StopAudio;
-            FState := pqClosing;
-            FAckDeadline := GetTickCount64 + AckTimeoutMs;
-            SendState('closed');
+            if not FPhoneQuiz then Reveal
+            else
+            begin
+              FState := pqClosing;
+              FAckDeadline := GetTickCount64 + AckTimeoutMs;
+              SendState('closed');
+            end;
           end
           else
           begin
@@ -399,11 +555,17 @@ begin
             begin
               Text[FClock].Text := Format(Language.Translate('PARTY_QUIZ_CLOCK'),
                 [(GuessWindowMs - Elapsed + 999) div 1000]);
-              Text[FDetails].Text := Language.Translate('PARTY_QUIZ_WAIT');
+              if FPhoneQuiz then Text[FDetails].Text := Language.Translate('PARTY_QUIZ_WAIT')
+              else UpdateLocalPrompt;
               if FVideoMode in [1, 2] then
                 Text[FDetails].Text := Text[FDetails].Text + '  ' + Language.Translate('PARTY_QUIZ_SKIP_VIDEO');
             end;
           end;
+        end;
+      pqTyping:
+        begin
+          Elapsed := FBuzzElapsed;
+          UpdateLocalPrompt;
         end;
     end;
   end;
@@ -413,22 +575,66 @@ begin
     Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
   end;
   DrawBG;
-  if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqReveal]) then
+  if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
   begin
     if FState = pqReveal then Elapsed := Min(GuessWindowMs, integer(GetTickCount64 - FRevealAt));
     FMedia.DrawVideo(FVideoMode, Elapsed, FState = pqReveal);
   end;
   Renderer.DrawQuad(255, 40, 0, 290, 43, 0, 0, 0, 0.75);
   Renderer.DrawQuad(42, 420, 0, 716, 88, 0, 0, 0, 0.75);
+  if not FPhoneQuiz and (FState in [pqOpen, pqTyping]) then
+    Renderer.DrawQuad(42, 322, 0, 716, 98, 0, 0, 0, 0.75);
   DrawFG;
   Result := true;
 end;
 
 function TScreenPartyQuiz.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
   PressedDown: boolean; Repeated: boolean): boolean;
+var
+  Team, Len: integer;
+  Character: UTF8String;
 begin
   Result := true;
   if not PressedDown or Repeated then Exit;
+  if FState = pqTyping then
+  begin
+    if GetTickCount64 >= FTypingDeadline then EndLocalGuess(true)
+    else if IsPrintableChar(CharCode) then
+    begin
+      Character := UCS4ToUTF8String(CharCode);
+      if Length(FGuess[FFieldIndex]) + Length(Character) <= 512 then
+        FGuess[FFieldIndex] := FGuess[FFieldIndex] + Character;
+    end
+    else case PressedKey of
+      SDLK_BACKSPACE:
+        begin
+          Len := Length(FGuess[FFieldIndex]);
+          while (Len > 0) and ((Ord(FGuess[FFieldIndex][Len]) and $C0) = $80) do Dec(Len);
+          SetLength(FGuess[FFieldIndex], Max(0, Len - 1));
+        end;
+      SDLK_ESCAPE: EndLocalGuess(false);
+      SDLK_RETURN:
+        if FFieldIndex = High(FFields) then EndLocalGuess(true)
+        else Inc(FFieldIndex);
+    end;
+    Exit;
+  end;
+  if not FPhoneQuiz and (FState = pqOpen) then
+  begin
+    Team := -1;
+    case PressedKey of
+      SDLK_1, SDLK_KP_1: Team := 0;
+      SDLK_2, SDLK_KP_2: Team := 1;
+      SDLK_3, SDLK_KP_3: Team := 2;
+      SDLK_LEFT: FTeamPage := Max(0, FTeamPage - 1);
+      SDLK_RIGHT: FTeamPage := Min(High(FAttempted) div Length(FTeamRows), FTeamPage + 1);
+    end;
+    if Team >= 0 then
+    begin
+      BeginLocalGuess(FTeamPage * Length(FTeamRows) + Team);
+      Exit;
+    end;
+  end;
   if (PressedKey = SDLK_V) or (CharCode = Ord('v')) or (CharCode = Ord('V')) then
   begin
     FMedia.HideVideo;
