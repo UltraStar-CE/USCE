@@ -12,6 +12,24 @@ type
   TPartyAudienceKind = (pakNone, pakVote, pakTap, pakReaction, pakChallenge, pakCheer);
   TAudienceLabels = array of UTF8String;
 
+  TSongAudience = record
+  private
+    FAudienceLine, FAudiencePending: integer;
+    FAudienceStart, FAudienceEnd: real;
+    FAudienceUsed, FAudienceHide, FReactionCaption: boolean;
+  public
+    procedure Start(StartTime: real);
+    procedure Reset;
+    procedure ToggleReactions(StartTime: real);
+    procedure Seek(Position: real);
+    procedure Pause;
+    procedure Update(Playing, PlaybackSeeked: boolean);
+    procedure Finish(Playing: boolean);
+    function Caption: UTF8String;
+    property HidesLyrics: boolean read FAudienceHide;
+  end;
+
+procedure SendSongAudienceCue(RemoteSongSeq: integer; const Phase, Caption: UTF8String; OnlyTeam: integer);
 function AudienceRoundKind: TPartyAudienceKind;
 function OpenAudience(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
   DurationMs: integer): boolean;
@@ -38,7 +56,7 @@ procedure AdvanceCheering(Position: double; Playing: boolean);
 
 implementation
 
-uses SysUtils, ULanguage, UParty, URemoteBridgeIPC;
+uses SysUtils, Math, ULanguage, UMusic, UNote, UParty, URemoteBridgeIPC;
 
 const
   KindName: array[TPartyAudienceKind] of UTF8String =
@@ -305,6 +323,177 @@ begin
   end;
   if GetTickCount64 < BurstExpiresAt then Result := Result + BurstText;
   if Result <> '' then Result := Format(Language.Translate('PARTY_REACTION_TOTAL'), [Result]);
+end;
+
+procedure TSongAudience.Start(StartTime: real);
+var
+  Targets, Performing: TAudienceLabels;
+  I: integer;
+  Voices: array of integer;
+begin
+  if AudienceRoundKind = pakCheer then
+  begin
+    SetLength(Voices, PlayersPlay);
+    for I := 0 to High(Voices) do Voices[I] := Player[I].Track;
+    RoundCheer.Start(CurrentSong.Tracks, CurrentSong, Voices, StartTime,
+      LyricsState.TotalTime, Length(Party.RoundTeams));
+    SetLength(Targets, Length(Party.RoundTeams));
+    for I := 0 to High(Targets) do Targets[I] := Party.RoundTeams[I].Name;
+    OpenAudience(pakCheer, Targets, nil, 86400000);
+    Exit;
+  end;
+  if (AudienceRoundKind = pakChallenge) or (PlayersPlay = 0) then Exit;
+  if Party.bPartyGame then
+  begin
+    if not Party.ReactionsEnabled then Exit;
+  end
+  else if not ShowReactionScore then Exit;
+  SetLength(Targets, PlayersPlay);
+  SetLength(Performing, PlayersPlay);
+  for I := 0 to High(Targets) do
+  begin
+    Targets[I] := Player[I].Name;
+    Performing[I] := Party.TeamSingerParticipantId(I);
+  end;
+  FReactionCaption := OpenAudience(pakReaction, Targets, Performing,
+    EnsureRange(Round(LyricsState.TotalTime * 1000), 1000, 600000));
+end;
+
+procedure TSongAudience.Reset;
+begin
+  CloseAudience;
+  FAudienceLine := 0;
+  FAudiencePending := -1;
+  FAudienceUsed := false;
+  FAudienceHide := false;
+  FReactionCaption := false;
+end;
+
+function TSongAudience.Caption: UTF8String;
+begin
+  Result := '';
+  if FAudienceHide then Result := Language.Translate('PARTY_SPECTATOR_CHALLENGE_ACTIVE')
+  else if FReactionCaption then Result := ReactionSummary;
+end;
+
+procedure TSongAudience.Update(Playing, PlaybackSeeked: boolean);
+var
+  Position, First, Last: real;
+  Phrase: PLine;
+  Performing, Targets: TAudienceLabels;
+  I: integer;
+begin
+  if AudienceRoundKind = pakCheer then
+  begin
+    AdvanceCheering(LyricsState.GetCurrentTime, Playing);
+    Exit;
+  end;
+  if (AudienceRoundKind <> pakChallenge) or not Playing then Exit;
+  Position := LyricsState.GetCurrentTime;
+  if FAudienceHide and (Position >= FAudienceEnd) then FAudienceHide := false;
+  if not RemoteBridgeIPC.PartyAudienceSupported then
+  begin
+    if FAudiencePending >= 0 then CloseAudience;
+    FAudiencePending := -1;
+    Exit;
+  end;
+  if Length(CurrentSong.Tracks) = 0 then Exit;
+  if FAudiencePending >= 0 then
+  begin
+    if Position < FAudienceStart then Exit;
+    if (Position < FAudienceEnd) and (AudienceCount(0) > 0) then
+    begin
+      FAudienceHide := true;
+      FAudienceUsed := true;
+    end;
+    CloseAudience;
+    FAudiencePending := -1;
+  end;
+  if FAudienceUsed or PlaybackSeeked then Exit;
+  while FAudienceLine <= CurrentSong.Tracks[0].High do
+  begin
+    Phrase := @CurrentSong.Tracks[0].Lines[FAudienceLine];
+    Inc(FAudienceLine);
+    if Phrase.HighNote < 0 then Continue;
+    First := GetTimeFromBeat(Phrase.Notes[0].StartBeat);
+    Last := GetTimeFromBeat(Phrase.Notes[Phrase.HighNote].EndBeat);
+    if (First - Position < 2.0) or (Last <= First) then Continue;
+    if First - Position > 8.0 then
+    begin
+      Dec(FAudienceLine);
+      Exit;
+    end;
+    SetLength(Targets, 1);
+    Targets[0] := Language.Translate('PARTY_SPECTATOR_CHALLENGE_HIDE');
+    SetLength(Performing, PlayersPlay);
+    for I := 0 to High(Performing) do
+      Performing[I] := Party.TeamSingerParticipantId(I);
+    if OpenAudience(pakChallenge, Targets, Performing, Round((First - Position) * 1000)) then
+    begin
+      FAudiencePending := FAudienceLine - 1;
+      FAudienceStart := First;
+      FAudienceEnd := Last;
+    end;
+    Break;
+  end;
+end;
+
+procedure TSongAudience.ToggleReactions(StartTime: real);
+begin
+  if AudienceRoundKind in [pakChallenge, pakCheer] then Exit;
+  if Party.bPartyGame then Party.ReactionsEnabled := not Party.ReactionsEnabled
+  else ShowReactionScore := not ShowReactionScore;
+  Reset;
+  Start(StartTime);
+end;
+
+procedure TSongAudience.Seek(Position: real);
+begin
+  if AudienceRoundKind = pakCheer then RoundCheer.Seek(Position) else Reset;
+end;
+
+procedure TSongAudience.Pause;
+begin
+  if FAudiencePending >= 0 then
+  begin
+    CloseAudience;
+    FAudiencePending := -1;
+  end;
+end;
+
+procedure TSongAudience.Finish(Playing: boolean);
+begin
+  if AudienceRoundKind = pakCheer then AdvanceCheering(LyricsState.GetCurrentTime, Playing);
+  Reset;
+end;
+
+procedure SendSongAudienceCue(RemoteSongSeq: integer; const Phase, Caption: UTF8String; OnlyTeam: integer);
+var
+  Id: UTF8String;
+  Packet: TJSONObject;
+  Choir: TPartyChoirPhones;
+  Phone: TPartyChoirPhone;
+begin
+  if (RemoteSongSeq <= 0) or not Assigned(RemoteBridgeIPC) then Exit;
+  Packet := TJSONObject.Create(['type', 'party.cue', 'songSeq', RemoteSongSeq,
+    'phase', Phase, 'text', Caption]);
+  try
+    Choir := Party.ScoredChoirRoster;
+    for Phone in Choir do
+    begin
+      if (OnlyTeam <> 0) and (Phone.Team <> OnlyTeam) then Continue;
+      Packet.Strings['targetPlayerId'] := Phone.Id;
+      Packet.Strings['team'] := Party.RoundTeams[Phone.Team - 1].Name;
+      Packet.Booleans['scored'] := true;
+      RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+    end;
+    if Length(Choir) > 0 then Exit;
+    for Id in Party.AudienceCueTargets(OnlyTeam) do
+    begin
+      Packet.Strings['targetPlayerId'] := Id;
+      RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+    end;
+  finally Packet.Free; end;
 end;
 
 end.
