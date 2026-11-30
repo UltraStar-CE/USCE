@@ -200,6 +200,7 @@ uses
   UFiles            in 'base\UFiles.pas',
   UGraphicClasses   in 'base\UGraphicClasses.pas',
   UPlaylist         in 'base\UPlaylist.pas',
+  UMedleySelection  in 'base\UMedleySelection.pas',
   UCommandLine      in 'base\UCommandLine.pas',
   URingBuffer       in 'base\URingBuffer.pas',
   USingScores       in 'base\USingScores.pas',
@@ -224,7 +225,12 @@ uses
   //------------------------------
   //Includes - Plugin Support
   //------------------------------
+  UPartyQuizMedia   in 'base\UPartyQuizMedia.pas',
+  UPartyQuizRules   in 'base\UPartyQuizRules.pas',
   UParty            in 'base\UParty.pas',            // TODO: rewrite Party Manager as Module, reomplent ability to offer party Mody by Plugin
+  UPartyOptions     in 'base\UPartyOptions.pas',
+  UPartyLobby       in 'base\UPartyLobby.pas',
+  UPartyPhoneIdentity in 'base\UPartyPhoneIdentity.pas',
 
   //------------------------------
   //Includes - Platform
@@ -329,6 +335,7 @@ uses
 
   //Includes - Screens PartyMode
   UScreenPartyNewRound    in 'screens\UScreenPartyNewRound.pas',
+  UScreenPartyQuiz        in 'screens\UScreenPartyQuiz.pas',
   UScreenPartyScore       in 'screens\UScreenPartyScore.pas',
   UScreenPartyPlayer      in 'screens\UScreenPartyPlayer.pas',
   UScreenPartyOptions     in 'screens\UScreenPartyOptions.pas',
@@ -349,6 +356,7 @@ uses
 
   UDLLManager             in 'base\udllmanager.pas',
 
+  UChallengeGroups              in 'base\UChallengeGroups.pas',
   UPartyTournament              in 'base\UPartyTournament.pas',
   UScreenPartyTournamentRounds  in 'screens\UScreenPartyTournamentRounds.pas',
   UScreenPartyTournamentPlayer  in 'screens\UScreenPartyTournamentPlayer.pas',

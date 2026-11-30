@@ -18,11 +18,16 @@ var CachedAt: array[0..IMaxPlayerCount-1] of QWord;
     Glyphs: array[pisLocal..pisServer] of TTexture;
     MicConflictGlyph: TTexture;
 function PlayerInputSource(PlayerIndex: integer; LocalCount: integer): TPlayerInputSource;
-var Local: TBooleanDynArray; Data: TJSONData;
+var Local: TBooleanDynArray; Data: TJSONData; ExpectedOwner: UTF8String;
 begin
   Result := pisNone;
   if (PlayerIndex < 0) or (PlayerIndex >= IMaxPlayerCount) then Exit;
-  if RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
+  ExpectedOwner := '';
+  if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(PlayerIndex);
+  if (ExpectedOwner <> '') and (not PhoneAudio.SupportsOwnerChecks or
+     (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner)) then Exit;
+  if (not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex)) and
+     RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
   begin
     if (CachedAt[PlayerIndex] = 0) or (GetTickCount64 - CachedAt[PlayerIndex] >= 100) then
     begin

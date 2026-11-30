@@ -50,7 +50,8 @@ type
 
       FRestoreNames: boolean;
       procedure UpdateInterface;
-      procedure UpdatePartyTournament;
+      procedure ConfirmPlayers;
+      procedure StartTournament;
     public
       PlayersName: array of UTF8String;
       CountPlayer:   integer;
@@ -86,6 +87,7 @@ const
 implementation
 
 uses
+  URecentNames,
   UGraphic,
   UHelp,
   ULog,
@@ -108,45 +110,41 @@ begin
 
 end;
 
-procedure TScreenPartyTournamentPlayer.UpdatePartyTournament;
+procedure OnDuplicateTournamentName(Proceed: boolean; Data: Pointer);
+begin
+  if Proceed then TScreenPartyTournamentPlayer(Data).StartTournament;
+end;
+
+procedure TScreenPartyTournamentPlayer.ConfirmPlayers;
 var
-  I, J, R: integer;
-  TMP_PlayersName: array of UTF8String;
-  TMP2_PlayersName: array of UTF8String;
+  I: integer;
+  Duplicate: UTF8String;
 begin
   SetLength(PlayersName, CountPlayer + 2);
-  SetLength(TMP_PlayersName, CountPlayer + 2);
+  for I := 0 to High(PlayersName) do PlayersName[I] := Button[I].Text[0].Text;
+  Duplicate := FirstDuplicatePlayerName(PlayersName);
+  if Duplicate = '' then StartTournament
+  else ScreenPopupCheck.ShowPopup(Format(Language.Translate('DUPLICATE_PLAYER_NAME_WARNING'),
+    [Duplicate]), OnDuplicateTournamentName, Self, false);
+end;
 
-  for I := 0 to CountPlayer + 1 do
-    TMP_PlayersName[I] := Button[I].Text[0].Text;
-
-  // random
-  for I:= 0 to CountPlayer + 1 do
+procedure TScreenPartyTournamentPlayer.StartTournament;
+var
+  I, Other: integer;
+  Name: UTF8String;
+begin
+  for I := High(PlayersName) downto 0 do Ini.RememberUsedNames([PlayersName[I]]);
+  Ini.SaveNames;
+  for I := High(PlayersName) downto 1 do
   begin
-    Randomize;
-    R := Random(Length(TMP_PlayersName));
-
-    PlayersName[I] := TMP_PlayersName[R];
-
-    // remove
-    SetLength(TMP2_PlayersName, 0);
-    for J := 0 to High(TMP_PlayersName) do
-    begin
-      if (R <> J) then
-      begin
-        SetLength(TMP2_PlayersName, Length(TMP2_PlayersName) + 1);
-        TMP2_PlayersName[High(TMP2_PlayersName)] := TMP_PlayersName[J];
-      end;
-    end;
-
-    // refresh tmp
-    SetLength(TMP_PlayersName, Length(TMP2_PlayersName));
-    for J := 0 to High(TMP2_PlayersName) do
-      TMP_PlayersName[J] := TMP2_PlayersName[J];
+    Other := Random(I + 1);
+    Name := PlayersName[I];
+    PlayersName[I] := PlayersName[Other];
+    PlayersName[Other] := Name;
   end;
-
-  PartyTournament.PlayersCount := CountPlayer + 2;
-
+  PartyTournament.PlayersCount := Length(PlayersName);
+  FRestoreNames := true;
+  FadeTo(@ScreenPartyTournamentOptions, SoundLib.Start);
 end;
 
 function TScreenPartyTournamentPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
@@ -165,7 +163,6 @@ var
   SDL_ModState:  word;
   isAlternate: boolean;
   TemplateIndex: integer;
-  NameIndex: integer;
   procedure IntNext;
   begin
     repeat
@@ -252,15 +249,7 @@ begin
         ScreenPopupHelp.ShowPopup();
       end;
 
-    SDLK_RETURN:
-      begin
-        for NameIndex := CountPlayer + 1 downto 0 do
-          Ini.RememberUsedNames([Button[NameIndex].Text[0].Text]);
-        Ini.SaveNames;
-        UpdatePartyTournament;
-        FRestoreNames := true;
-        FadeTo(@ScreenPartyTournamentOptions, SoundLib.Start);
-      end;
+    SDLK_RETURN: if not Repeated then ConfirmPlayers;
     // Up and Down could be done at the same time,
     // but I don't want to declare variables inside
     // functions like this one, called so many times

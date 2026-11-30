@@ -51,6 +51,7 @@ type
       KaraokeMusicStream: TAudioPlaybackStream;
       FOverallVolume: single;
       FVocalsShare: single;
+      FMutePerformanceMusic, FMutePerformanceVocals: boolean;
       CurrentFileName: string;
 
       function CreatePlaybackStream(): TAudioPlaybackStream; virtual; abstract;
@@ -62,6 +63,7 @@ type
       function OpenStreamBuffer(Buffer: TStream; Format: TAudioFormatInfo): TAudioPlaybackStream;
       function OpenDecodeStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): TAudioDecodeStream;
       procedure UpdateStreamVolumes;
+      procedure GetStreamVolumes(out MainVolume, InstrumentalVolume: single);
     public
       constructor Create(); virtual;
       function GetName: string; virtual; abstract;
@@ -94,6 +96,7 @@ type
       procedure SetVolume(Volume: single);
       procedure SetLoop(Enabled: boolean);
       procedure SetVocalsBalance(Balance: single);
+      procedure SetPerformanceMute(Music, Vocals: boolean);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
       function GetOverallVolume: single;
@@ -170,21 +173,28 @@ begin
     Result := '';
 end;
 
+procedure TAudioPlaybackBase.GetStreamVolumes(out MainVolume, InstrumentalVolume: single);
+begin
+  MainVolume := 0;
+  InstrumentalVolume := 0;
+  if FMutePerformanceMusic then Exit;
+  if not Assigned(KaraokeMusicStream) then
+    MainVolume := FOverallVolume
+  else if FMutePerformanceVocals then
+    InstrumentalVolume := FOverallVolume
+  else
+  begin
+    MainVolume := FOverallVolume * FVocalsShare;
+    InstrumentalVolume := FOverallVolume * (1 - FVocalsShare);
+  end;
+end;
+
 procedure TAudioPlaybackBase.UpdateStreamVolumes;
 var
   VocalsVolume: single;
   InstrumentalVolume: single;
 begin
-  if assigned(KaraokeMusicStream) then
-  begin
-    VocalsVolume := FOverallVolume * FVocalsShare;
-    InstrumentalVolume := FOverallVolume * (1 - FVocalsShare);
-  end
-  else
-  begin
-    VocalsVolume := FOverallVolume;
-    InstrumentalVolume := 0;
-  end;
+  GetStreamVolumes(VocalsVolume, InstrumentalVolume);
 
   if assigned(MusicStream) then
     MusicStream.Volume := VocalsVolume;
@@ -208,6 +218,8 @@ begin
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
   MusicStream := NewStream;
+  FMutePerformanceMusic := false;
+  FMutePerformanceVocals := false;
   CurrentFileName := Filename.ToNative;
   if (Ini.ReplayGain = 1) then
     MusicStream.ReplayGainEnabled := true;
@@ -239,6 +251,8 @@ end;
 
 procedure TAudioPlaybackBase.Close;
 begin
+  FMutePerformanceMusic := false;
+  FMutePerformanceVocals := false;
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
 end;
@@ -445,16 +459,7 @@ begin
     TargetVolume := 1;
   FOverallVolume := TargetVolume;
 
-  if assigned(KaraokeMusicStream) then
-  begin
-    VocalsTarget := FOverallVolume * FVocalsShare;
-    InstrumentalTarget := FOverallVolume * (1 - FVocalsShare);
-  end
-  else
-  begin
-    VocalsTarget := FOverallVolume;
-    InstrumentalTarget := 0;
-  end;
+  GetStreamVolumes(VocalsTarget, InstrumentalTarget);
 
   if assigned(MusicStream) then
     MusicStream.FadeIn(Time, VocalsTarget);
@@ -473,16 +478,7 @@ begin
     TargetVolume := 1;
   FOverallVolume := TargetVolume;
 
-  if assigned(KaraokeMusicStream) then
-  begin
-    VocalsTarget := FOverallVolume * FVocalsShare;
-    InstrumentalTarget := FOverallVolume * (1 - FVocalsShare);
-  end
-  else
-  begin
-    VocalsTarget := FOverallVolume;
-    InstrumentalTarget := 0;
-  end;
+  GetStreamVolumes(VocalsTarget, InstrumentalTarget);
 
   if assigned(MusicStream) then
     MusicStream.Fade(Time, VocalsTarget);
@@ -511,6 +507,15 @@ end;
 function TAudioPlaybackBase.GetVocalsBalance: single;
 begin
   Result := FVocalsShare;
+end;
+
+procedure TAudioPlaybackBase.SetPerformanceMute(Music, Vocals: boolean);
+begin
+  Vocals := Vocals and Assigned(KaraokeMusicStream);
+  if (Music = FMutePerformanceMusic) and (Vocals = FMutePerformanceVocals) then Exit;
+  FMutePerformanceMusic := Music;
+  FMutePerformanceVocals := Vocals;
+  UpdateStreamVolumes;
 end;
 
 function TAudioPlaybackBase.HasInstrumentalTrack: boolean;
