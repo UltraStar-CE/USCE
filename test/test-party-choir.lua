@@ -153,4 +153,70 @@ local exactTiming = choir.pitchSamples({{
 }}, {{first=5, last=10, warning=3.25, chartIndex=1}})
 assert(#exactTiming == 1 and math.abs(exactTiming[1].time - 7.1) < 1e-8)
 
+-- Blue's first singer is slot 4 on voice 3. Red's is slot 1 on voice 2.
+-- Neither group's target can be recovered from its team number or slot order.
+local requested, cues, scoredRows, scoredReads = {}, {}, nil, {}
+local chartBySlot = {
+  [4] = {3, {{Start=0, End=8, StartSeconds=5, EndSeconds=6,
+    Scored=true, Lyric="Blue phrase",
+    Notes={{NoteType=1, Tone=21, Start=0, Length=8, StartSeconds=5.1, EndSeconds=5.4}}}}},
+  [1] = {2, {{Start=0, End=8, StartSeconds=9, EndSeconds=10,
+    Scored=true, Lyric="Red phrase",
+    Notes={{NoteType=1, Tone=28, Start=0, Length=8, StartSeconds=9.6, EndSeconds=9.9}}}}},
+}
+Party.GetSingerGroups = function()
+  return {{name="Blue", members={4, 2}, singers={"B1", "B2"}},
+    {name="Red", members={1, 3}, singers={"R1", "R2"}}}
+end
+ScreenSing.GetSongLines = function() error("the default chart is not the main singer's track") end
+ScreenSing.GetSingerSongLines = function(slot)
+  requested[#requested + 1] = slot
+  local entry = assert(chartBySlot[slot])
+  return entry[2], entry[1]
+end
+ScreenSing.SupportsScoredChoir = function() return true end
+ScreenSing.GetChoirPhones = function() return phones end
+ScreenSing.GetScores = function() return {1000, 1000, 1000, 1000} end
+ScreenSing.SetScoreRows = function(result) scoredRows = result end
+ScreenSing.SetAudienceCue = function(phase, label, team)
+  assert(team == 1 or team == 2)
+  cues[#cues + 1] = team .. ":" .. (phase or "clear")
+end
+ScreenSing.ReadChoirWindow = function(id, slot, time)
+  scoredReads[#scoredReads + 1] = {id=id, time=time}
+  if id == "blue" then
+    assert(time > 4.7 and time < 5.4)
+    return time < 5 and 10 or 110, 9
+  end
+  assert(time > 8.7 and time < 9.9)
+  if id == "red-a" then return time < 9 and 10 or 110, 4 end
+  -- Red's other spectator sings the Blue voice at the right Red cue time.
+  return time < 9 and 10 or 110, 9
+end
+
+local function runTeamChoir(scoring)
+  options = {min_target=10000, max_target=10000, choir=scoring, team_voices=2}
+  requested, cues, scoredReads = {}, {}, {}
+  _G[mode.PrepareRound]()
+  _G[mode.BeforeSing]()
+  _G[mode.SongLoaded]()
+  assert(#requested == 0, "voice assignments are applied after SongLoaded")
+  for _, second in ipairs({3.25, 5.05, 5.54, 6, 7.25, 9.05, 9.6, 10.04}) do
+    now = second
+    _G[mode.OnSing]()
+  end
+  assert(table.concat(requested, ",") == "4,1")
+  assert(table.concat(cues, ",") == "1:ready,1:sing,1:clear,2:ready,2:sing,2:clear")
+  _G[mode.AfterSing]()
+end
+
+Party.SetTeamVoices = function(voices) assert(voices == 2) end
+runTeamChoir(1)
+assert(#scoredReads == 0)
+runTeamChoir(2)
+assert(#scoredReads == 6, "each spectator gets only a baseline and a sample from their team's track")
+assert(math.abs(scoredReads[2].time - 5.25) < 1e-8)
+assert(math.abs(scoredReads[5].time - 9.75) < 1e-8)
+assert(scoredRows[1].choirBonus == 500 and scoredRows[2].choirBonus == 250)
+
 print("Party choir planner, cue lifecycle and independent scoring passed.")

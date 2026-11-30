@@ -13,11 +13,23 @@ local function hasGoldenNote(notes)
   return false
 end
 
-function choir.plan(lines, random, shared)
+local function hasPitchOpportunity(line)
+  for _, note in ipairs(line.Notes or {}) do
+    if (note.NoteType == 1 or note.NoteType == 2) and type(note.Tone) == "number" and
+       note.StartSeconds and note.EndSeconds and
+       math.min(line.EndSeconds, note.EndSeconds) - math.max(line.StartSeconds, note.StartSeconds) >= 0.1 then
+      return true
+    end
+  end
+  return false
+end
+
+function choir.plan(lines, random, shared, pitched)
   local eligible, repeatCounts = {}, {}
   for chartIndex, line in ipairs(lines or {}) do
     if line.Scored and (not shared or lyricKey(line.Lyric) ~= "") and type(line.StartSeconds) == "number" and
-       type(line.EndSeconds) == "number" and line.EndSeconds > line.StartSeconds then
+       type(line.EndSeconds) == "number" and line.EndSeconds > line.StartSeconds and
+       (not pitched or hasPitchOpportunity(line)) then
       local key = lyricKey(line.Lyric)
       repeatCounts[key] = (repeatCounts[key] or 0) + 1
       eligible[#eligible + 1] = {
@@ -106,9 +118,9 @@ end
 
 -- Identities are a frozen, host-validated roster. Every planned sample counts
 -- in the denominator, including silence, missing input and later disconnects.
-function choir.newBonus(roster, teamCount, sampleCount, cap)
+function choir.newBonus(roster, teamCount, sampleCount, cap, onlyTeam)
   local state = {teamById = {}, counts = {}, hits = {}, next = 1, samples = sampleCount, cap = cap}
-  for team = 1, teamCount do state.counts[team], state.hits[team] = 0, 0 end
+  for team = onlyTeam or 1, onlyTeam or teamCount do state.counts[team], state.hits[team] = 0, 0 end
   for _, phone in ipairs(roster) do
     local team = phone.team
     if state.counts[team] and not state.teamById[phone.id] then
@@ -116,7 +128,7 @@ function choir.newBonus(roster, teamCount, sampleCount, cap)
       state.counts[team] = state.counts[team] + 1
     end
   end
-  for _, count in ipairs(state.counts) do
+  for _, count in pairs(state.counts) do
     if count == 0 then return nil end
   end
   return state

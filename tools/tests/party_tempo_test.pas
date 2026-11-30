@@ -188,12 +188,13 @@ var
   Marked, Before: real;
   I: integer;
   SawFast, SawSlow: boolean;
+  CaptureRate: double;
 
-  procedure WaitForSongTime(Expected: real);
+  procedure WaitForSongTime(Expected: real; Timeout: cardinal = 2000);
   var Actual: real;
     Deadline: cardinal;
   begin
-    Deadline := SDL_GetTicks + 2000;
+    Deadline := SDL_GetTicks + Timeout;
     repeat
       SDL_Delay(5);
       Actual := Player.Position;
@@ -209,8 +210,26 @@ begin
   SoundPath := Path(ExtractFilePath(ParamStr(1)));
   InitializeSound;
   Player := AudioPlayback;
-  Check(Assigned(Player) and (Player.GetName = 'SDL_Playback'), 'SDL dummy output opened');
+  Check(Assigned(Player) and (Player.GetName = 'SDL_Playback'), 'SDL output opened');
   try
+    if ParamCount = 3 then
+    begin
+      CaptureRate := StrToInt(ParamStr(3)) / 100;
+      RandSeed := 1;
+      for I := 1 to 32 do
+      begin
+        Check(Player.Open(Path(ParamStr(1)), nil, nil, nil, true, 0, SourceLength), 'capture PCM opens');
+        Plan := Player.TempoPlan;
+        if Abs(Plan.Rate - CaptureRate) < 0.001 then Break;
+      end;
+      Check(Abs(Plan.Rate - CaptureRate) < 0.001, 'capture uses the requested tempo');
+      Player.Position := Plan.ToSong(Plan.Start + 3);
+      Player.Play;
+      WaitForSongTime(Plan.ToSong(Plan.Start + 5.5), 5000);
+      Check(Plan.RateAt(Player.Position) = Plan.Rate, 'capture remains inside the variation');
+      Player.Close;
+      Exit;
+    end;
     Check(Player.Open(Path(ParamStr(1)), nil), 'normal PCM opens');
     Plan := Player.TempoPlan;
     Check(not Plan.Active, 'default open has no tempo processing');
@@ -250,6 +269,9 @@ begin
     Check(Player.Open(Path(ParamStr(2)), nil, nil, nil, true, 0, SourceLength), 'short PCM opens');
     Plan := Player.TempoPlan;
     Check(not Plan.Active, 'actual decoder length prevents a change in a short file');
+    Check(Player.Open(Path(ParamStr(1)), Path(ParamStr(1) + '.missing'), nil, nil, true, 0, SourceLength),
+      'main mix still opens with a missing karaoke mix');
+    Check(not Player.TempoPlan.Active, 'missing karaoke mix falls back to normal speed');
   finally
     Player := nil;
     FinalizeMedia;
@@ -261,14 +283,18 @@ end;
 var
   Short: TPartyTempo;
 begin
-  Short := PlanPartyTempo(0, 20, 0, true);
-  Check(not Short.Active, 'Short songs do not schedule a variation');
-  TestRate(true, 8000, 1);
-  TestRate(false, 48000, 2);
-  WriteLn('Party tempo pitch, seeks, duration and microphone timeline passed');
-  if ParamCount = 2 then
+  if ParamCount < 3 then
+  begin
+    Short := PlanPartyTempo(0, 20, 0, true);
+    Check(not Short.Active, 'Short songs do not schedule a variation');
+    TestRate(true, 8000, 1);
+    TestRate(false, 48000, 2);
+    WriteLn('Party tempo pitch, seeks, duration and microphone timeline passed');
+  end;
+  if ParamCount >= 2 then
   begin
     TestDecodedPlayback;
-    WriteLn('FFmpeg/SDL dummy playback, pause, boundaries and short clips passed');
+    if ParamCount = 2 then
+      WriteLn('FFmpeg/SDL dummy playback, pause, boundaries and normal-speed fallback passed');
   end;
 end.
