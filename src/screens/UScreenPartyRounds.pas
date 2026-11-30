@@ -170,6 +170,16 @@ begin
     Result := IntToStr(Value);
 end;
 
+function RoundOptionsMode(Mode: integer): integer;
+var
+  I: integer;
+begin
+  if Mode = Party_Round_Random then
+    for I := 0 to High(Party.Modes) do
+      if Party.Modes[I].Name = Party_Formation_Mode then Exit(I);
+  Result := Mode;
+end;
+
 procedure TScreenPartyRounds.UpdateRoundSlide(Row: integer);
 var
   RoundIndex, Entry, Mode, Value: integer;
@@ -182,6 +192,7 @@ begin
   begin
     Mode := IModeIDs[Entry];
     if Mode = RoundMode[RoundIndex] then Round[Row] := Entry;
+    Mode := RoundOptionsMode(Mode);
     if (Mode < 0) or (Length(Party.Modes[Mode].Options) = 0) then Continue;
     if Length(Party.Modes[Mode].Options) = 1 then
     begin
@@ -204,7 +215,7 @@ var
   Candidate: TPartyOptionValues;
 begin
   RoundIndex := Actual + EditingRow;
-  Mode := RoundMode[RoundIndex];
+  Mode := RoundOptionsMode(RoundMode[RoundIndex]);
   if ContinueLegend >= 0 then
     if EditingOption < High(Party.Modes[Mode].Options) then
       Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_NEXT')
@@ -240,8 +251,13 @@ begin
   if Accept then
   begin
     RoundIndex := Actual + EditingRow;
-    RoundSettingsMode[RoundIndex] := RoundMode[RoundIndex];
-    RoundSettings[RoundIndex] := EditingSettings;
+    if RoundMode[RoundIndex] = Party_Round_Random then
+      Party.FormationDefaults := Copy(EditingSettings)
+    else
+    begin
+      RoundSettingsMode[RoundIndex] := RoundMode[RoundIndex];
+      RoundSettings[RoundIndex] := EditingSettings;
+    end;
   end;
   EditingSettings := nil;
   EditingValues := nil;
@@ -330,7 +346,7 @@ begin
   begin
     if not PressedDown then Exit;
     RoundIndex := Actual + EditingRow;
-    Mode := RoundMode[RoundIndex];
+    Mode := RoundOptionsMode(RoundMode[RoundIndex]);
     case PressedKey of
       SDLK_LEFT, SDLK_RIGHT:
         begin
@@ -379,13 +395,15 @@ begin
       SDLK_TAB:
       begin
         if Repeated then Exit;
-        Mode := SelectedPartyModeId;
+        if (Interaction <= 0) or (Interaction > Length(SelectRound)) or
+           (Actual + Interaction - 1 >= RoundCount + 2) then Exit;
+        Mode := RoundOptionsMode(SelectedPartyModeId);
         if (Mode >= 0) and (Length(Party.Modes[Mode].Options) > 0) then
         begin
           EditingRow := Interaction - 1;
           EditingOption := 0;
           RoundIndex := Actual + EditingRow;
-          if RoundSettingsMode[RoundIndex] = Mode then
+          if (RoundMode[RoundIndex] <> Party_Round_Random) and (RoundSettingsMode[RoundIndex] = Mode) then
             EditingSettings := Copy(RoundSettings[RoundIndex])
           else
             EditingSettings := DefaultSettings(Mode);
