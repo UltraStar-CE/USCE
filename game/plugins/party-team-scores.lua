@@ -40,6 +40,7 @@ function TeamScores.values(source, rows)
       end
       scores[team] = math.floor(sum / #group.members)
     end
+    if source.bonusScore then scores[team] = scores[team] + source.bonusScore(team) end
   end
   return scores
 end
