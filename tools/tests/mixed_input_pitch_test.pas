@@ -181,6 +181,12 @@ begin
         Check((Length(CueTargets) = 2) and
           (CueTargets[0] = 'waiting-phone') and (CueTargets[1] = 'waiting-controller'),
           'Only inactive enrolled participants may receive choir cues');
+        CueTargets := Party.AudienceCueTargets(1);
+        Check((Length(CueTargets) = 1) and (CueTargets[0] = 'waiting-phone'),
+          'The first team receives only its assigned choir cue');
+        CueTargets := Party.AudienceCueTargets(2);
+        Check((Length(CueTargets) = 1) and (CueTargets[0] = 'waiting-controller'),
+          'The second team receives only its assigned choir cue');
         Check((Party.Teams[0].Players[0].ParticipantId = 'controller') and
           (Party.TeamSingerParticipantId(0) = 'controller') and
           (Party.TeamSingerPhoneId(0) = '') and Party.LocalTeamSingerSlot(0),

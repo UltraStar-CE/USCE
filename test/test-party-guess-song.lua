@@ -37,6 +37,19 @@ round = assert(Quiz.new(song, {"artist"}, teams, false))
 submit("phone1", song, 29000, "artist")
 assert(Quiz.scores(round).Blue == 3 and Quiz.scores(round).Red == 0)
 assert(not Quiz.new({title = "!!"}, {"title"}, teams, true))
+
+-- Each couch team uses one local participant ID and its time at the buzzer.
+-- Masked text is submitted through the same fields as phone answers.
+local couch = assert(Quiz.new(song, fields, {["local-team-1"] = 1, ["local-team-2"] = 2}, true))
+assert(table.concat(Quiz.guess(couch, "local-team-1", {title = "tnt"}, 14999), ",") == "title")
+assert(table.concat(Quiz.guess(couch, "local-team-2", {artist = "AC DC"}, 14999), ",") == "artist")
+assert(Quiz.scores(couch)[1] == 3 and Quiz.scores(couch)[2] == 3)
+-- A new song clears both per-field locks and the per-song awards.
+couch = assert(Quiz.new(song, fields, {["local-team-1"] = 1, ["local-team-2"] = 2}, true))
+assert(Quiz.scores(couch)[1] == 0 and Quiz.scores(couch)[2] == 0)
+assert(Quiz.guess(couch, "local-team-1", song, 30000)[1] == "artist")
+assert(Quiz.scores(couch)[1] == 2 and Quiz.scores(couch)[2] == 0)
+
 if native then
   round = assert(Quiz.new({artist = "Beyoncé"}, {"artist"}, teams, false))
   submit("phone1", {artist = "BEYONCE"}, 0, "artist")
