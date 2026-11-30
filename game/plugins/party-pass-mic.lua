@@ -34,7 +34,8 @@ function pass.at(starts, time)
     if starts[middle] <= time then low = middle + 1 else high = middle - 1 end
   end
   local nextTime = starts[high + 1]
-  return math.max(1, high), high >= 1 and nextTime ~= nil and time >= nextTime - pass.warningSeconds
+  local warning = high >= 1 and nextTime ~= nil and time >= nextTime - pass.warningSeconds
+  return math.max(1, high), warning, warning and nextTime or nil
 end
 
 return pass

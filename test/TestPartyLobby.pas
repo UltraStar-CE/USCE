@@ -43,6 +43,35 @@ begin
   Check((Owner = ExpectedOwner) and (Mic = ExpectedMic), 'Wrong seat owner or microphone intent');
 end;
 
+procedure CheckExpandedRoster;
+const
+  MaxTeams = 24;
+  MaxMembers = 24;
+var
+  Team, Member: integer;
+begin
+  SetLength(Roster, MaxTeams * MaxMembers);
+  for Team := 0 to MaxTeams - 1 do
+    for Member := 0 to MaxMembers - 1 do
+      SetSeat(Team * MaxMembers + Member, Team, Member, 'Local', 'Team ' + IntToStr(Team + 1));
+  Check(Lobby.Update(Roster, true, true, 'MAX', 1), 'Publish every team and member across setup pages');
+  Check(Lobby.Claim(Lobby.Revision, '24/24', 'phone-last', 'Last singer', true, Edits) = '',
+    'The last offscreen member can claim a seat');
+  Check((Length(Edits) = 1) and (Edits[0].Team = 23) and (Edits[0].Singer = 23),
+    'A claim refers to the full roster, not the visible page');
+  Apply;
+  Check(Lobby.Update(Roster, true, true, 'MAX', 1), 'Publish the offscreen edit');
+  ClaimIs(23, 23, 'phone-last', true);
+  Check(Lobby.Claim(Lobby.Revision, '1/1', 'phone-last', 'Moved singer', false, Edits) = '',
+    'Move a claim across opposite pages');
+  Apply;
+  Check((Roster[0].Name = 'Moved singer') and (Roster[High(Roster)].Name = 'Local'),
+    'A cross-page move restores the prior local name');
+  Check(Lobby.Update(Roster, true, true, 'MAX', 1), 'Publish the cross-page edit');
+  ClaimIs(0, 0, 'phone-last', false);
+  ClaimIs(23, 23, '', false);
+end;
+
 begin
   Lobby := TPartyLobby.Create;
   try
@@ -139,6 +168,7 @@ begin
     Roster[0].Name := 'New singer';
     Check(not Lobby.Update(Roster, true, false, '', 4), 'An offline local edit must stay local');
     ClaimIs(0, 0, '', false);
+    CheckExpandedRoster;
     Writeln('Party lobby tests passed.');
   finally
     Lobby.Free;
