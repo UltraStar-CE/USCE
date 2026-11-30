@@ -187,11 +187,11 @@ begin
      not Party.OwnsCurrentRound(Lua_GetOwner(L).Id) or not Assigned(RemoteBridgeIPC) or
      not PhoneAudio.SupportsOwnerChecks or not PhoneAudio.SupportsCaptureTimestamps or
      not RemoteBridgeIPC.PartyMicOwners(Owners) then Exit;
-  SingingSlots := Length(Party.Teams) * Party.TeamVoiceCount;
-  for Team := 0 to High(Party.Teams) do
-    for Member := 0 to High(Party.Teams[Team].Players) do
+  SingingSlots := Length(Party.RoundTeams) * Party.TeamVoiceCount;
+  for Team := 0 to High(Party.RoundTeams) do
+    for Member := 0 to High(Party.RoundTeams[Team].Players) do
     begin
-      PartyMember := Party.Teams[Team].Players[Member];
+      PartyMember := Party.RoundTeams[Team].Players[Member];
       if not PartyMember.PhoneMic or (PartyMember.ParticipantId = '') then Continue;
       Active := false;
       for Voice := 0 to Party.TeamVoiceCount - 1 do

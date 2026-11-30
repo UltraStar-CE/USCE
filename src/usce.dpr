@@ -356,6 +356,8 @@ uses
 
   UDLLManager             in 'base\udllmanager.pas',
 
+  UPartyRoundResults            in 'base\UPartyRoundResults.pas',
+  UPartyRace                    in 'base\UPartyRace.pas',
   UChallengeGroups              in 'base\UChallengeGroups.pas',
   UPartyTournament              in 'base\UPartyTournament.pas',
   UScreenPartyTournamentRounds  in 'screens\UScreenPartyTournamentRounds.pas',
