@@ -238,6 +238,8 @@ type
        * Same as the array version but it does not output a state for each player.
        *}
       function CheckPlayersConfig(PlayerCount: cardinal): integer; overload;
+      procedure CountPhysicalChannels(var Counts: array of integer);
+      function ConsecutiveInputCount: integer;
       function ConfiguredPlayerCount(LocalCount: integer; out Slots: cardinal): integer;
 
       {**
@@ -1357,48 +1359,49 @@ begin
   Result := 0;
 end;
 
+procedure TAudioInputProcessor.CountPhysicalChannels(var Counts: array of integer);
+var
+  Slot, Channel: integer;
+  Device: TAudioInputDevice;
+begin
+  for Slot := 0 to High(Counts) do Counts[Slot] := 0;
+  for Device in DeviceList do
+    if Assigned(Device) and (Device.CfgIndex >= 0) and
+       (Device.CfgIndex < Length(Ini.InputDeviceConfig)) then
+      with Ini.InputDeviceConfig[Device.CfgIndex] do
+        for Channel := 0 to High(ChannelToPlayerMap) do
+        begin
+          Slot := ChannelToPlayerMap[Channel] - 1;
+          if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < Length(Counts)) then
+            Inc(Counts[Slot]);
+        end;
+end;
+
+function TAudioInputProcessor.ConsecutiveInputCount: integer;
+var Counts: array[0..UIni.IMaxPlayerCount-1] of integer;
+begin
+  CountPhysicalChannels(Counts);
+  Result := 0;
+  while Result < Length(Counts) do
+  begin
+    if (Counts[Result] <> 1) and not RemoteInputProcessor.HasAssignedPlayer(Result) then Break;
+    Inc(Result);
+  end;
+end;
+
 function TAudioInputProcessor.CheckPlayersConfig(PlayerCount: cardinal;
   var PlayerState: TBooleanDynArray): integer;
 var
-  DeviceIndex:  integer;
-  ChannelIndex: integer;
-  Device:       TAudioInputDevice;
-  DeviceCfg:    PInputDeviceConfig;
-  PlayerIndex:  integer;
+  Counts: array[0..UIni.IMaxPlayerCount-1] of integer;
   I: integer;
 begin
+  CountPhysicalChannels(Counts);
   SetLength(PlayerState, PlayerCount);
-  // set all entries to "not configured"
-  for I := 0 to High(PlayerState) do
-  begin
-    PlayerState[I] := false;
-  end;
-
-  // check each used device
-  for DeviceIndex := 0 to High(AudioInputProcessor.DeviceList) do
-  begin
-    Device := AudioInputProcessor.DeviceList[DeviceIndex];
-    if not assigned(Device) then
-      continue;
-    DeviceCfg := @Ini.InputDeviceConfig[Device.CfgIndex];
-
-    // check if device is used
-    for ChannelIndex := 0 to High(DeviceCfg.ChannelToPlayerMap) do
-    begin
-      PlayerIndex := DeviceCfg.ChannelToPlayerMap[ChannelIndex] - 1;
-      if (PlayerIndex >= 0) and (PlayerIndex < PlayerCount) then
-        PlayerState[PlayerIndex] := true;
-    end;
-  end;
-
   Result := 0;
   for I := 0 to High(PlayerState) do
   begin
-    if (PlayerState[I] = false) then
-    begin
-      Result := I + 1;
-      Break;
-    end;
+    PlayerState[I] := (I < Length(Counts)) and (Counts[I] > 0);
+    if not PlayerState[I] and (Result = 0) then Result := I + 1;
   end;
 end;
 

@@ -1477,24 +1477,6 @@ begin
       if TeamSingerName(Team, Voice) = '' then Exit('PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE');
 end;
 
-procedure CountPartyPhysicalChannels(var Counts: array of integer);
-var
-  Slot, Channel: integer;
-  Device: TAudioInputDevice;
-begin
-  for Slot := 0 to High(Counts) do Counts[Slot] := 0;
-  for Device in AudioInputProcessor.DeviceList do
-    if Assigned(Device) and (Device.CfgIndex >= 0) and
-       (Device.CfgIndex < Length(Ini.InputDeviceConfig)) then
-      with Ini.InputDeviceConfig[Device.CfgIndex] do
-        for Channel := 0 to High(ChannelToPlayerMap) do
-        begin
-          Slot := ChannelToPlayerMap[Channel] - 1;
-          if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < Length(Counts)) then
-            Inc(Counts[Slot]);
-        end;
-end;
-
 function TPartyGame.TeamInputsReady: boolean;
 var
   Slot, SingerCount, Previous: integer;
@@ -1505,7 +1487,7 @@ begin
   Result := false;
   SingerCount := Length(Teams) * TeamVoiceCount;
   if TeamRosterBlockReason <> '' then Exit;
-  CountPartyPhysicalChannels(Counts);
+  AudioInputProcessor.CountPhysicalChannels(Counts);
   for Slot := 0 to SingerCount - 1 do
   begin
     PhoneId := TeamSingerPhoneId(Slot);
@@ -1593,7 +1575,7 @@ begin
   for Slot := 0 to High(Enrolled) do
     for Occupant in Room do
       if Occupant.PlayerId = Enrolled[Slot].PlayerId then Enrolled[Slot] := Occupant;
-  CountPartyPhysicalChannels(LocalCounts);
+  AudioInputProcessor.CountPhysicalChannels(LocalCounts);
   RemoteBridgeIPC.PublishPartyMicInputs(SingerCount, LocalCounts, Desired);
   for Slot := Low(Reserved) to High(Reserved) do
     Reserved[Slot] := (Slot <= SingerCount) or (LocalCounts[Slot - 1] <> 0);
