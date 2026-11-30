@@ -185,6 +185,7 @@ type
 
     property CurrentRound: Integer read CurRound;
 
+    function IsPassMicRound: boolean;
     constructor Create;
 
     { set the attributes of Info to default values }
@@ -1164,6 +1165,7 @@ end;
 function TPartyGame.LocalHighscoresEnabled: boolean;
 var Mode: integer;
 begin
+  if IsPassMicRound then Exit(false);
   Result := false;
   if (Ini.PartyHighscores = 0) or not bPartyGame or not bPartyStarted or
     (CurRound < 0) or (CurRound >= Length(Rounds)) then Exit;
@@ -1269,11 +1271,20 @@ begin
   Result := (Mode >= 0) and (Modes[Mode].Parent = Owner);
 end;
 
+function TPartyGame.IsPassMicRound: boolean;
+var
+  Mode, Value: integer;
+begin
+  Mode := ActiveMode;
+  Result := bPartyGame and (Mode >= 0) and
+    CurrentModeOption(Modes[Mode].Parent, 'pass_mic', Value) and (Value = 1);
+end;
+
 function TPartyGame.RequiresTeamInputPreflight: boolean;
 var
   Slot: integer;
 begin
-  if TeamVoiceCount > 1 then Exit(true);
+  if IsPassMicRound or (TeamVoiceCount > 1) then Exit(true);
   for Slot := 0 to High(Teams) do
     if TeamSingerParticipantId(Slot) <> '' then Exit(true);
   Result := false;
@@ -1303,9 +1314,18 @@ end;
 
 function TPartyGame.TeamRosterBlockReason: UTF8String;
 var Team, Voice: integer;
+    Roster: TParty_TeamInfo;
+    Singer: TParty_PlayerInfo;
 begin
   Result := '';
   if not RequiresTeamInputPreflight then Exit;
+  if IsPassMicRound then
+  begin
+    if TeamVoiceCount <> 1 then Exit('PARTY_PASS_MIC_ONE_VOICE');
+    for Roster in Teams do
+      for Singer in Roster.Players do
+        if Singer.PhoneMic then Exit('PARTY_PASS_MIC_PHONE_BOUND');
+  end;
   if Length(Teams) * TeamVoiceCount > UIni.IMaxPlayerCount then Exit('PARTY_TEAM_VOICE_CAPACITY_UNAVAILABLE');
   for Team := 0 to High(Teams) do
     for Voice := 0 to TeamVoiceCount - 1 do
@@ -1348,7 +1368,7 @@ begin
     if PhoneId = '' then
     begin
       if (Counts[Slot] <> 1) or
-         ((AssignedId <> '') and (AssignedId <> TeamSingerParticipantId(Slot))) then Exit;
+         ((AssignedId <> '') and (IsPassMicRound or (AssignedId <> TeamSingerParticipantId(Slot)))) then Exit;
     end
     else
     begin
@@ -1453,6 +1473,11 @@ begin
   if Result = '' then Result := TeamRosterBlockReason;
   if Result <> '' then Exit;
   if IsPrivateQuiz then Exit;
+  if IsPassMicRound then
+  begin
+    if not TeamInputsReady then Result := 'PARTY_PASS_MIC_CABLE_REQUIRED';
+    Exit;
+  end;
   HandoffReady := RefreshMicHandoff;
   HasParticipant := false;
   for Team := 0 to High(Teams) do

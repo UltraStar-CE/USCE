@@ -84,12 +84,13 @@ function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
+function ULuaParty_GetPassMicRoster(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..12] of lual_reg = (
+  ULuaParty_Lib_f: array [0..13] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -101,6 +102,7 @@ const
     (name:'SetTeamVoices'; func:ULuaParty_SetTeamVoices),
     (name:'GetMaxTeamVoices'; func:ULuaParty_GetMaxTeamVoices),
     (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
+    (name:'GetPassMicRoster'; func:ULuaParty_GetPassMicRoster),
     (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable),
     (name:'SupportsPrivateQuiz'; func:ULuaParty_SupportsPrivateQuiz)
   );
@@ -299,6 +301,31 @@ begin
       lua_settable(L, -3);
     end;
     lua_setfield(L, -2, 'singers');
+    lua_settable(L, -3);
+  end;
+  Result := 1;
+end;
+
+function ULuaParty_GetPassMicRoster(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Team, Singer, Count: integer;
+begin
+  Result := 0;
+  Owner := Lua_GetOwner(L);
+  if not Assigned(Owner) or not Party.OwnsCurrentRound(Owner.Id) or not Party.IsPassMicRound then Exit;
+  lua_createtable(L, Length(Party.Teams), 0);
+  for Team := 0 to High(Party.Teams) do
+  begin
+    Count := Length(Party.Teams[Team].Players);
+    lua_pushinteger(L, Team + 1);
+    lua_createtable(L, Count, 0);
+    for Singer := 0 to Count - 1 do
+    begin
+      lua_pushinteger(L, Singer + 1);
+      lua_pushstring(L, PChar(Party.TeamSingerName(Team, Singer)));
+      lua_settable(L, -3);
+    end;
     lua_settable(L, -3);
   end;
   Result := 1;
