@@ -33,8 +33,8 @@ interface
 
 {$I switches.inc}
 
-uses
-  UIni;
+const
+  BracketSeedOrder: array[0..15] of byte = (0, 8, 4, 12, 3, 11, 7, 15, 1, 9, 5, 13, 2, 10, 6, 14);
 
 type
 
@@ -70,25 +70,16 @@ type
 
     TournamentFinish: boolean;
 
+    procedure SelectNextPair;
     constructor Create;
     procedure Clear;
-    destructor  Destroy; override;
+
   end;
 
 var
   PartyTournament: TPartyTournament;
 
 implementation
-
-uses
-  UGraphic,
-  ULanguage,
-  ULog,
-  ULuaCore,
-  UDisplay,
-  USong,
-  UNote,
-  SysUtils;
 
 //-------------
 // Just the constructor
@@ -100,9 +91,57 @@ begin
   Clear;
 end;
 
-destructor TPartyTournament.Destroy;
+procedure TPartyTournament.SelectNextPair;
+var
+  Active: set of byte;
+  I, Slot, GroupSize: integer;
+
+  function FindPair(AfterSlot: integer): boolean;
+  var
+    First, Left, Right, Pos: integer;
+  begin
+    First := 0;
+    while First < Length(BracketSeedOrder) do
+    begin
+      if First > AfterSlot then
+      begin
+        Left := -1;
+        Right := -1;
+        for Pos := First to First + GroupSize - 1 do
+          if Pos in Active then
+            if Pos < First + GroupSize div 2 then Left := Pos else Right := Pos;
+        if (Left >= 0) and (Right >= 0) then
+        begin
+          Next.Player1 := Left;
+          Next.Player2 := Right;
+          Exit(true);
+        end;
+      end;
+      Inc(First, GroupSize);
+    end;
+    Result := false;
+  end;
+
 begin
-  inherited;
+  if TournamentFinish then Exit;
+  Active := [];
+  for I := 0 to PlayersCount - 1 do Include(Active, BracketSeedOrder[I]);
+  for Slot in EliminatedPlayers do Exclude(Active, Slot);
+  while Phase <= High(Rounds) do
+  begin
+    GroupSize := 2 shl Phase;
+    if FindPair(LastPlayer) then Exit;
+    // A best-of series can need another pass through this phase.
+    if LastPlayer >= 0 then
+    begin
+      LastPlayer := -1;
+      if FindPair(LastPlayer) then Exit;
+    end;
+    if Phase = High(Rounds) then Break;
+    Inc(Phase);
+  end;
+  Next.Player1 := -1;
+  Next.Player2 := -1;
 end;
 
 { clears all party specific data previously stored }
