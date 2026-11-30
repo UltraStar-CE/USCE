@@ -283,13 +283,13 @@ var
     Voice, Singer, Slot: integer;
     Source: UTF8String;
   begin
-    if ActiveOnly then SetLength(Names, Min(Party.TeamVoiceCount, Length(Party.Teams[TeamIndex].Players)))
-    else SetLength(Names, Length(Party.Teams[TeamIndex].Players));
+    if ActiveOnly then SetLength(Names, Min(Party.TeamVoiceCount, Length(Party.RoundTeams[TeamIndex].Players)))
+    else SetLength(Names, Length(Party.RoundTeams[TeamIndex].Players));
     if ActiveOnly then
       for Voice := 0 to High(Names) do Names[Voice] := Party.TeamSingerName(TeamIndex, Voice)
     else
     begin
-      for Singer := 0 to High(Names) do Names[Singer] := Party.Teams[TeamIndex].Players[Singer].Name;
+      for Singer := 0 to High(Names) do Names[Singer] := Party.RoundTeams[TeamIndex].Players[Singer].Name;
       if not PrivateQuiz and Party.RequiresTeamInputPreflight then
         for Voice := 0 to Party.TeamVoiceCount - 1 do
         begin
@@ -329,7 +329,7 @@ begin
 
   for Team := 0 to High(TextScoreTeam) do
   begin
-    Visible := Team < Length(Party.Teams);
+    Visible := Team < Length(Party.RoundTeams);
     Text[TextScoreTeam[Team]].Visible := Visible;
     Text[TextNameTeam[Team]].Visible := Visible;
     Text[TextTeamPlayers[Team]].Visible := Visible;
@@ -338,7 +338,7 @@ begin
     Statics[StaticNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
     if not Visible then Continue;
     Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Team].Score);
-    Text[TextNameTeam[Team]].Text := UTF8String(Party.Teams[Team].Name);
+    Text[TextNameTeam[Team]].Text := UTF8String(Party.RoundTeams[Team].Name);
     Text[TextTeamPlayers[Team]].Text := SingerNames(Team, false);
     if not PrivateQuiz then
     begin
