@@ -217,6 +217,7 @@ uses
   UVoiceAssignments in 'base\UVoiceAssignments.pas',
   UNote             in 'base\UNote.pas',
   UBeatTimer        in 'base\UBeatTimer.pas',
+  UPartyTempo       in 'base\UPartyTempo.pas',
   UPlayerLayout     in 'base\UPlayerLayout.pas',
 
   UText             in 'base\UText.pas',
@@ -261,6 +262,7 @@ uses
   UMusic                    in 'base\UMusic.pas',
   UVideoPresenter           in 'media\UVideoPresenter.pas',
   UAudioPlaybackBase        in 'media\UAudioPlaybackBase.pas',
+  UPartyTempoStream         in 'media\UPartyTempoStream.pas',
 {$IF Defined(UsePortaudioPlayback) or Defined(UseSDLPlayback)}
   UFFT                      in 'lib\fft\UFFT.pas',
   UAudioPlayback_SoftMixer  in 'media\UAudioPlayback_SoftMixer.pas',
@@ -368,6 +370,7 @@ uses
   UDLLManager             in 'base\udllmanager.pas',
 
   UPartyRoundResults            in 'base\UPartyRoundResults.pas',
+  UPartyAudience                in 'base\UPartyAudience.pas',
   UPartyRace                    in 'base\UPartyRace.pas',
   UChallengeGroups              in 'base\UChallengeGroups.pas',
   UPartyTournament              in 'base\UPartyTournament.pas',

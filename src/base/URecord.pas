@@ -880,7 +880,7 @@ begin
   for Sample in Window do Energy := Energy + Int64(Sample) * Sample;
   Rms := Round(Sqrt(Energy / Length(Window)));
   // The browser gate is useful for ordinary singing controls, but only the
-  // host's sample assessment is used for these prototype bonus measurements.
+  // host's sample assessment is used for choir bonuses.
   if Rms >= 96 then
   begin
     AnalyzeSamples(Window, Length(Window), PhonePcmSampleRate, 1, PhoneGateAbove);

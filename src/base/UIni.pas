@@ -135,7 +135,7 @@ type
       
       Name:           array[0..(IMaxPlayerCount-1)] of UTF8String;
       PlayerColor:    array[0..(IMaxPlayerCount-1)] of integer;
-      TeamColor:      array[0..2] of integer;
+      TeamColor:      array[0..IMaxPlayerCount-1] of integer;
       SlotDelay:    array[0..(IMaxPlayerCount-1)] of integer;
 
       PlayerAvatar:   array[0..(IMaxPlayerCount-1)] of UTF8String;
@@ -245,7 +245,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyHighscores, PartyTeamSaveAction: integer;
+      PartyHighscores, PartyTeamSaveAction, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
@@ -1794,8 +1794,8 @@ begin
   LoadSlotDelays(IniFile);
 
   // Color Team
-  for I := 0 to 2 do
-    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), I + 1);
+  for I := 0 to High(TeamColor) do
+    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), GetDefaultPlayerColor(I));
 
   // Templates for Names Mod
   for I := 0 to 2 do
@@ -2022,6 +2022,7 @@ begin
   PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
   PartyTeamSaveAction := ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveTeamScores',
     ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveScores', 1));
+  PartyReactions := Ord(IniFile.ReadBool('Party', 'Reactions', false));
 
   // SingScores
   SingScores := ReadArrayIndex(ISingScores, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'On');
@@ -2294,6 +2295,7 @@ begin
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);
     IniFile.WriteString('Party', 'SaveTeamScores', IPartyTeamSaveActions[PartyTeamSaveAction]);
+    IniFile.WriteBool('Party', 'Reactions', PartyReactions = 1);
 
     //SingScores
     IniFile.WriteString('Advanced', 'SingScores', ISingScores[SingScores]);
