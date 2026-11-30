@@ -47,6 +47,7 @@ uses
   ULyrics,
   UMenu,
   UMusic,
+  UPartyTempo,
   UPath,
   URenderer,
   UScreenSingView,
@@ -97,9 +98,16 @@ type
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
+    FPartySpeedRound, FPartySpeedHighscores: boolean;
     FClippedMedleySong: TSong;
     FOriginalMedleyEnd: integer;
     FPerformanceMessageVisible: boolean;
+    FAudienceLine, FAudiencePending: integer;
+    FAudienceStart, FAudienceEnd: real;
+    FAudienceUsed, FAudienceHide, FReactionCaption: boolean;
+    procedure UpdateAudience;
+    procedure ResetAudience;
+    procedure StartReactions;
     procedure RestoreMedleyRange;
     procedure CaptureTeamResults;
 
@@ -223,12 +231,15 @@ type
     procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
     property PreparingLyrics: boolean read FPreparingLyrics;
     property PlaybackRevision: cardinal read FPlaybackRevision;
+    function AudienceCaption: UTF8String;
     property PerformanceMessageVisible: boolean read FPerformanceMessageVisible;
     procedure SetPerformanceMessage(const Caption: UTF8String);
     property SongRevision: cardinal read FSongRevision;
     property ScoringSeekStartBeat: integer read fScoringSeekStartBeat;
     function LastPracticeBeat: integer;
     function LocalHighscoresAllowed: boolean;
+    function PartyTempoCaption: UTF8String;
+    function PartySpeedHighscoresAllowed: boolean;
     procedure ClearSettings;
     procedure UpdatePlayerVisibility;
     procedure AllNotesVisible(visible: boolean);
@@ -301,7 +312,7 @@ uses
   URemoteInput,
   UPhoneAudio,
   UInputSource,
-  UParty,
+  UParty, UPartyAudience,
   UPathUtils,
   UUnicodeUtils,
   UWebcam,
@@ -658,6 +669,16 @@ begin
 
       end;
 
+      SDLK_F10:
+        if not Repeated and (AudienceRoundKind <> pakChallenge) then
+        begin
+          if Party.bPartyGame then
+            Party.ReactionsEnabled := not Party.ReactionsEnabled
+          else
+            ShowReactionScore := not ShowReactionScore;
+          ResetAudience;
+          StartReactions;
+        end;
       SDLK_TAB:
       begin
         if (SDL_ModState = KMOD_LCTRL) then // change visualization preset
@@ -764,11 +785,108 @@ begin
   FPerformanceMessageVisible := Caption <> '';
 end;
 
+procedure TScreenSingController.StartReactions;
+var
+  Targets, Performing: TAudienceLabels;
+  I: integer;
+begin
+  if (AudienceRoundKind = pakChallenge) or (PlayersPlay = 0) then Exit;
+  if Party.bPartyGame then
+  begin
+    if not Party.ReactionsEnabled then Exit;
+  end
+  else if not ShowReactionScore then Exit;
+  SetLength(Targets, PlayersPlay);
+  SetLength(Performing, PlayersPlay);
+  for I := 0 to High(Targets) do
+  begin
+    Targets[I] := Player[I].Name;
+    Performing[I] := Party.TeamSingerParticipantId(I);
+  end;
+  FReactionCaption := OpenAudience(pakReaction, Targets, Performing,
+    EnsureRange(Round(LyricsState.TotalTime * 1000), 1000, 600000));
+end;
+
+procedure TScreenSingController.ResetAudience;
+begin
+  CloseAudience;
+  FAudienceLine := 0;
+  FAudiencePending := -1;
+  FAudienceUsed := false;
+  FAudienceHide := false;
+  FReactionCaption := false;
+end;
+
+function TScreenSingController.AudienceCaption: UTF8String;
+begin
+  Result := '';
+  if FAudienceHide then Result := Language.Translate('PARTY_SPECTATOR_CHALLENGE_ACTIVE')
+  else if FReactionCaption then Result := ReactionSummary;
+end;
+
+procedure TScreenSingController.UpdateAudience;
+var
+  Position, First, Last: real;
+  Phrase: PLine;
+  Performing, Targets: TAudienceLabels;
+  I: integer;
+begin
+  if (AudienceRoundKind <> pakChallenge) or Paused or FadeOut then Exit;
+  Position := LyricsState.GetCurrentTime;
+  if FAudienceHide and (Position >= FAudienceEnd) then FAudienceHide := false;
+  if not RemoteBridgeIPC.PartyAudienceSupported then
+  begin
+    if FAudiencePending >= 0 then CloseAudience;
+    FAudiencePending := -1;
+    Exit;
+  end;
+  if Length(CurrentSong.Tracks) = 0 then Exit;
+  if FAudiencePending >= 0 then
+  begin
+    if Position < FAudienceStart then Exit;
+    if (Position < FAudienceEnd) and (AudienceCount(0) > 0) then
+    begin
+      FAudienceHide := true;
+      FAudienceUsed := true;
+    end;
+    CloseAudience;
+    FAudiencePending := -1;
+  end;
+  if FAudienceUsed or PlaybackSeeked then Exit;
+  while FAudienceLine <= CurrentSong.Tracks[0].High do
+  begin
+    Phrase := @CurrentSong.Tracks[0].Lines[FAudienceLine];
+    Inc(FAudienceLine);
+    if Phrase.HighNote < 0 then Continue;
+    First := GetTimeFromBeat(Phrase.Notes[0].StartBeat);
+    Last := GetTimeFromBeat(Phrase.Notes[Phrase.HighNote].EndBeat);
+    if (First - Position < 2.0) or (Last <= First) then Continue;
+    if First - Position > 8.0 then
+    begin
+      Dec(FAudienceLine);
+      Exit;
+    end;
+    SetLength(Targets, 1);
+    Targets[0] := Language.Translate('PARTY_SPECTATOR_CHALLENGE_HIDE');
+    SetLength(Performing, PlayersPlay);
+    for I := 0 to High(Performing) do
+      Performing[I] := Party.TeamSingerParticipantId(I);
+    if OpenAudience(pakChallenge, Targets, Performing, Round((First - Position) * 1000)) then
+    begin
+      FAudiencePending := FAudienceLine - 1;
+      FAudienceStart := First;
+      FAudienceEnd := Last;
+    end;
+    Break;
+  end;
+end;
+
 procedure TScreenSingController.SeekTo(Position: real; DisqualifyScore, KeepScoreFeedback: boolean);
 var I: integer; Color: TRGB;
 begin
   SetPerformanceEffects(false, false, false, false);
   SetPerformanceMessage('');
+  ResetAudience;
   Inc(FPlaybackRevision);
   ResetSungPitchReference;
   fScoringSeekStartBeat := ScoringBeatAtOrAfter(Position);
@@ -981,6 +1099,8 @@ begin
   PlaybackSeeked := false;
   TeamResult := nil;
   FPartyHighscoreDecision := false;
+  FPartySpeedRound := Party.SpeedChangesEnabled;
+  FPartySpeedHighscores := Party.SpeedHighscoresEnabled;
   TeamAskPending := false;
 
   ClearSettings;
@@ -995,7 +1115,7 @@ begin
     begin
       Player[I].Name := Party.TeamSingerName(I div TeamVoices, I mod TeamVoices);
       Player[I].Level := Ini.Difficulty;
-      Player[I].Track := I mod TeamVoices;
+      Player[I].Track := Party.TeamSingerTrack(I);
       PlayerNames[I + 1] := Player[I].Name;
       PlayerDuetNames[I + 1] := Player[I].Name;
     end;
@@ -1078,6 +1198,8 @@ procedure TScreenSingController.onShowFinish;
 var
   PlayerIndex, TeamVoices: integer;
   BlockReason: UTF8String;
+  TempoLast: real;
+  KaraokePath: IPath;
 begin
   BlockReason := Party.RoundBlockReason;
   if BlockReason <> '' then
@@ -1106,7 +1228,7 @@ begin
       LastSentencePerfect := false;
 
       if TeamVoices > 1 then
-        VoiceAssignments.SetVoice(PlayerIndex, PlayerIndex mod TeamVoices, CurrentSong.VoiceCount);
+        VoiceAssignments.SetVoice(PlayerIndex, Party.TeamSingerTrack(PlayerIndex), CurrentSong.VoiceCount);
       Track := VoiceAssignments.VoiceForPlayer(PlayerIndex, CurrentSong.VoiceCount);
     end;
 
@@ -1117,10 +1239,16 @@ begin
   PlayMidi := false;
   MidiFadeIn := false;
 
-  if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil)
-  else
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), CurrentSong.Path.Append(CurrentSong.Karaoke));
+  KaraokePath := nil;
+  if Assigned(CurrentSong.Karaoke) and (CurrentSong.Karaoke <> PATH_NONE) then
+    KaraokePath := CurrentSong.Path.Append(CurrentSong.Karaoke);
+  TempoLast := AudioPlayback.Length;
+  if CurrentSong.Finish > 0 then TempoLast := CurrentSong.Finish / 1000;
+  if FPartySpeedRound then TempoLast := Party.SpeedChangeWindowEnd(CurrentSong.Start, TempoLast);
+  AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), KaraokePath, nil, nil,
+    FPartySpeedRound and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
+    Max(fFirstNote, fStartTime), TempoLast);
+  LyricsState.Tempo := AudioPlayback.TempoPlan;
 
   if ScreenContinuousPlayback.Session.Active and (AudioPlayback.Length <= 0) then
   begin
@@ -1155,8 +1283,8 @@ begin
     AudioPlayback.SetSyncSource(nil);
 
   // synchronize lyrics (do not set this before AudioPlayback is initialized)
-  if Ini.SyncTo = Ord(stMusic) then
-    LyricsState.SetSyncSource(fMusicSync)
+  if LyricsState.Tempo.Active or (Ini.SyncTo = Ord(stMusic)) then
+    LyricsState.SetSyncSource(fMusicSync, LyricsState.Tempo.Active)
   else
     LyricsState.SetSyncSource(nil);
 
@@ -1392,8 +1520,8 @@ begin
     Exit;
   end;
 
-  TeamVoices := Party.TeamVoiceCount;
-  if TeamVoices > 1 then
+  TeamVoices := Party.TeamChartVoiceCount;
+  if (TeamVoices > 1) or Party.HasSharedLines then
   begin
     success := Length(CurrentSong.Tracks) = TeamVoices;
     for TrackIndex := 0 to High(CurrentSong.Tracks) do
@@ -1874,6 +2002,7 @@ procedure TScreenSingController.AnnounceRemoteSongStarted;
 var I: integer;
 begin
   for I := 0 to High(Player) do Player[I].InputSource := Ord(PlayerInputSource(I));
+  ResetAudience;
   Inc(RemoteSongSeq);
   LastRemoteScoreSnapshotTick := 0;
   RemoteBridgeIPC.SendSongStarted(
@@ -1889,10 +2018,16 @@ begin
   SendRemoteScoreSheet;
   SendRemoteLyrics;
   SendRemoteScoreSnapshot(true);
+  StartReactions;
 end;
 
 procedure TScreenSingController.AnnounceRemoteSongPaused;
 begin
+  if FAudiencePending >= 0 then
+  begin
+    CloseAudience;
+    FAudiencePending := -1;
+  end;
   if (RemoteSongSeq > 0) then
   begin
     RemoteInputProcessor.AcceptingInput := false;
@@ -2204,11 +2339,22 @@ procedure TScreenSingController.SendAudienceCue(const Phase, Caption: UTF8String
 var
   Id: UTF8String;
   Packet: TJSONObject;
+  Choir: TPartyChoirPhones;
+  Phone: TPartyChoirPhone;
 begin
   if (RemoteSongSeq <= 0) or not Assigned(RemoteBridgeIPC) then Exit;
   Packet := TJSONObject.Create(['type', 'party.cue', 'songSeq', RemoteSongSeq,
     'phase', Phase, 'text', Caption]);
   try
+    Choir := Party.ScoredChoirRoster;
+    for Phone in Choir do
+    begin
+      Packet.Strings['targetPlayerId'] := Phone.Id;
+      Packet.Strings['team'] := Party.RoundTeams[Phone.Team - 1].Name;
+      Packet.Booleans['scored'] := true;
+      RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+    end;
+    if Length(Choir) > 0 then Exit;
     for Id in Party.AudienceCueTargets do
     begin
       Packet.Strings['targetPlayerId'] := Id;
@@ -2228,7 +2374,7 @@ end;
 
 function TScreenSingController.ShowsLyrics: boolean;
 begin
-  Result := Settings.LyricsVisible and not FHidePerformanceLyrics;
+  Result := Settings.LyricsVisible and not FHidePerformanceLyrics and not FAudienceHide;
 end;
 
 function TScreenSingController.ShowsNotes(PlayerIndex: integer): boolean;
@@ -2252,6 +2398,13 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  ResetAudience;
+  if LyricsState.Tempo.Active then
+  begin
+    if AudioPlayback.TempoPlan.Active then AudioPlayback.Close;
+    LyricsState.SetSyncSource(nil);
+    LyricsState.Tempo := Default(TPartyTempo);
+  end;
   RestoreMedleyRange;
   if (ScreenSong.Mode = smMedley) and Party.bPartyGame then
     ScreenSong.Mode := smPartyClassic;
@@ -2284,6 +2437,7 @@ var
   ErrorKey: string;
 begin
   RepeatPracticePhrase;
+  UpdateAudience;
   if fShowWebcam then
   begin
     ErrorKey := Webcam.CaptureErrorKey;
@@ -2302,6 +2456,25 @@ begin
     Result := screenSingViewRef.Draw();
   if Display.CurrentScreen = @ScreenSing then ScreenContinuousPlayback.Update;
 
+end;
+
+function TScreenSingController.PartyTempoCaption: UTF8String;
+var
+  Seconds: integer;
+  Key, Rate: UTF8String;
+begin
+  Result := '';
+  if FadeOut or ScoringTailActive or not LyricsState.Tempo.Active then Exit;
+  case LyricsState.Tempo.Status(LyricsState.GetCurrentTime, Seconds) of
+    1: if LyricsState.Tempo.Rate > 1 then Key := 'PARTY_SPEED_FASTER'
+       else Key := 'PARTY_SPEED_SLOWER';
+    2: Key := 'PARTY_SPEED_ACTIVE';
+  else
+    Exit;
+  end;
+  if LyricsState.Tempo.Rate > 1 then Rate := '1.15' else Rate := '0.85';
+  Result := StringReplace(Language.Translate(Key), '{seconds}', IntToStr(Seconds), [rfReplaceAll]);
+  Result := StringReplace(Result, '{rate}', Rate, [rfReplaceAll]);
 end;
 
 function TScreenSingController.FinishedMusic: boolean;
@@ -2392,6 +2565,7 @@ begin
         if not Player[PlayerIndex].SentenceFinalized[Track][LineIndex] then
           OnSentenceEnd(Track, LineIndex, PlayerIndex, false);
         Points := Points + Player[PlayerIndex].SentenceBonus[Track][LineIndex];
+        Singers[I].ExactScore := Max(0, Points);
         Singers[I].Score := EnsureRange(Round(Points), 0, Maximum);
         Singers[I].Perfect := Player[PlayerIndex].FullyHitLine(Track, LineIndex);
       end;
@@ -2406,7 +2580,8 @@ procedure TScreenSingController.ResumeAfterScoringTail;
 begin
   if not ScoringTailActive then Exit;
   ScoringTailActive := false;
-  if Ini.SyncTo = Ord(stMusic) then LyricsState.SetSyncSource(fMusicSync);
+  if LyricsState.Tempo.Active or (Ini.SyncTo = Ord(stMusic)) then
+    LyricsState.SetSyncSource(fMusicSync, LyricsState.Tempo.Active);
   if Ini.SyncTo = Ord(stLyrics) then AudioPlayback.SetSyncSource(fLyricsSync);
   if not Paused then AudioPlayback.Play;
 end;
@@ -2464,9 +2639,16 @@ begin
   Sing(Self);
 end;
 
+function TScreenSingController.PartySpeedHighscoresAllowed: boolean;
+begin
+  Result := not FPartySpeedRound or (FPartySpeedHighscores and PerformanceComplete);
+end;
+
 function TScreenSingController.LocalHighscoresAllowed: boolean;
 begin
+  if AudienceRoundKind = pakChallenge then Exit(false);
   if FPartyHighscoreDecision then Exit(FPartyHighscoreAllowed);
+  if not PartySpeedHighscoresAllowed then Exit(false);
   if Length(TeamResult) > 0 then Exit(false);
   Result := (PlayersPlay > 0) and SungToEnd and not PlaybackSeeked and
     ((ScreenSong.Mode = smNormal) or
@@ -2480,6 +2662,7 @@ end;
 procedure TScreenSingController.CaptureTeamResults;
 var
   Team, Singer, Members, TeamVoices: integer;
+  Row: TPartyScoreRow;
   Rows: TPartyScoreRows;
   UseRawScores: boolean;
 begin
@@ -2499,7 +2682,7 @@ begin
     for Singer := 0 to High(Player) do
       if Singer in Rows[Team].Members then
       begin
-        if (Singer div TeamVoices <> Team) or (Player[Singer].Track <> Singer mod TeamVoices) then Exit;
+        if (Singer div TeamVoices <> Team) or (Player[Singer].Track <> Party.TeamSingerTrack(Singer)) then Exit;
         TeamNames[Singer] := Player[Singer].Name;
         if UseRawScores then
           with Rows[Team].Contributions[Members] do
@@ -2512,6 +2695,11 @@ begin
     if Members <> TeamVoices then Exit;
   end;
   TeamResult := Rows;
+  // Shared-line and choir team totals are specific to this round.
+  if Party.HasSharedLines or not PartySpeedHighscoresAllowed or
+     (AudienceRoundKind = pakChallenge) then Exit;
+  for Row in Rows do
+    if Row.HasChoirBonus then Exit;
   TeamAskPending := Ini.PartyTeamSaveAction <> 2;
   if Ini.PartyTeamSaveAction = 0 then DecideTeamSave(true);
 end;
@@ -2553,6 +2741,7 @@ begin
   if ScreenContinuousPlayback.Session.Active and
     (ScreenContinuousPlayback.Session.Stage <> psSong) then Exit;
   if FadeOut then Exit;
+  ResetAudience;
   SetPerformanceEffects(false, false, false, false);
   AnnounceRemoteSongEnded;
   Log.LogStatus('TScreenSingController.Finish', 'TScreenSingController.Finish');

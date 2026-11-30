@@ -9,7 +9,7 @@ function plugin_init()
   require("table")
   quiz = assert(Usdx.LoadPluginModule("party-guess-song"))
   Party.Register({
-    Name = "GuessSong", CanParty = true, PrivateQuiz = true,
+    Name = "GuessSong", SessionOption = "guess_song", CanParty = true, PrivateQuiz = true,
     QuizStart = "QuizStart", QuizGuess = "QuizGuess", QuizScores = "QuizScores", QuizPhase = "QuizPhase",
     Options = {
       {key = "songs", label = "PARTY_QUIZ_SONGS", values = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, default = 3},

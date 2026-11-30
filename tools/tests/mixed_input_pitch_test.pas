@@ -69,6 +69,7 @@ begin
   for Team := 0 to High(Party.Teams) do
   begin
     Party.Teams[Team].NextPlayer := 3;
+    Party.RefreshRoundRoster;
     Check((Party.TeamSingerIndex(Team, 0) = 3) and (Party.TeamSingerIndex(Team, 1) = 0) and
       (Party.TeamSingerIndex(Team, 2) = 1), 'Three-singer groups wrap around each roster');
   end;
@@ -175,6 +176,7 @@ begin
         Check(Party.StartGame(Rounds), 'Start the real Party roster');
         Party.Teams[0].NextPlayer := 0;
         Party.Teams[1].NextPlayer := 0;
+        Party.RefreshRoundRoster;
         CueTargets := Party.AudienceCueTargets;
         Check((Length(CueTargets) = 2) and
           (CueTargets[0] = 'waiting-phone') and (CueTargets[1] = 'waiting-controller'),
@@ -261,6 +263,7 @@ begin
           'The same phone ID can reconnect and resume its original scoring slot');
         WriteLn('PASS: roster-bound timestamped capture, replacement rejection, and same-ID reconnect.');
         Party.Teams[0].NextPlayer := 1;
+        Party.RefreshRoundRoster;
         CueTargets := Party.AudienceCueTargets;
         Check((Length(CueTargets) = 2) and
           (CueTargets[0] = 'controller') and (CueTargets[1] = 'waiting-controller'),

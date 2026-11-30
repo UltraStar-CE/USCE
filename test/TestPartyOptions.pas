@@ -12,6 +12,8 @@ end;
 var
   Options: TPartyModeOptions;
   Settings: TPartyOptionValues;
+  I: integer;
+  SawMedley, SawDuet, SawSurvival: boolean;
 begin
   SetLength(Options, 3);
   Options[0].Key := 'min';
@@ -52,5 +54,26 @@ begin
   Options[2].MaximumKey := '';
   Options[0].MaximumKey := 'unknown';
   Check(not PartyOptionsValid(Options), 'Missing endpoint keys must be rejected');
+  SetLength(Options, 4);
+  Options[0].Key := 'pass_medley';
+  Options[1].Key := 'team_voices';
+  Options[2].Key := 'perfect_lines';
+  Options[3].Key := 'cues';
+  SawMedley := false;
+  SawDuet := false;
+  SawSurvival := false;
+  RandSeed := 411;
+  for I := 1 to 100 do
+  begin
+    Settings := [2, 2, 1, 3];
+    DrawCompatibleSingingOptions(Options, Settings);
+    Check(Ord(Settings[0] > 0) + Ord(Settings[1] > 1) + Ord(Settings[2] > 0) = 1,
+      'Draw one of the incompatible rules');
+    Check(Settings[3] = 3, 'Keep independent hidden cues');
+    SawMedley := SawMedley or (Settings[0] = 2);
+    SawDuet := SawDuet or (Settings[1] = 2);
+    SawSurvival := SawSurvival or (Settings[2] = 1);
+  end;
+  Check(SawMedley and SawDuet and SawSurvival, 'Every enabled rule can be drawn');
   WriteLn('Party option tests passed');
 end.

@@ -19,6 +19,8 @@ assert(pass.singer({"A", "B"}, 3) == "A" and pass.singer({"X", "Y", "Z"}, 3) == 
 local currentMode, scores, ranked
 local captions, messages = {}, {}
 local time, revision = 0, 1
+local song, clip, count, ending = 1
+local roster = {{"A", "B"}, {"X", "Y", "Z"}}
 local options = {pass_mic = 1, min_target = 10000, max_target = 10000}
 function register() end
 function require() end
@@ -30,12 +32,12 @@ Party = {
   Register = function(mode) if mode.Name == "RandomTargetTeam" then currentMode = mode end end,
   GetOption = function(key) return options[key] end,
   GetTeams = function() return {{Name = "Blue"}, {Name = "Red"}} end,
-  GetPassMicRoster = function() return {{"A", "B"}, {"X", "Y", "Z"}} end,
+  GetPassMicRoster = function() return roster end,
   SetRoundRanking = function(result) ranked = result end,
 }
 ScreenSing = {
   ShowMessage = function(message) messages[#messages+1] = message or "clear" end,
-  GetPerformancePosition = function() return time, revision, 1, time end,
+  GetPerformancePosition = function() return time, revision, song, time, 0, ending, clip, count end,
   GetSongLines = function() return chart end,
   GetPerformanceComplete = function() return true end,
   GetScores = function() return {321,123} end,
@@ -72,4 +74,24 @@ assert(captions[1] == "Blue / A" and captions[2] == "Red / X")
 assert(scores[1] == 321 and scores[2] == 123)
 _G[currentMode.AfterSing]()
 assert(ranked[1] == 1 and ranked[2] == 2)
-print("Pass the Mic phrase timing, independent team rotation, restart and team ranking passed.")
+roster = {{"A", "B"}, {"Phone owner"}}
+options.pass_mic = 0
+for medley = 1, 2 do
+  options.pass_medley = medley
+  song, clip, count, ending, time = 1, 1, 3, 10, 0
+  _G[currentMode.PrepareRound]()
+  _G[currentMode.BeforeSing]()
+  _G[currentMode.SongLoaded]()
+  _G[currentMode.OnSing]()
+  assert(captions[1] == "Blue / A" and captions[2] == "Red / Phone owner")
+  time = 9.5
+  _G[currentMode.OnSing]()
+  assert(messages[#messages] == "Next: B")
+  song, clip, time = 2, 2, 0
+  _G[currentMode.SongLoaded]()
+  _G[currentMode.OnSing]()
+  assert(captions[1] == "Blue / B" and captions[2] == "Red / Phone owner")
+  assert(messages[#messages] == "clear")
+  _G[currentMode.AfterSing]()
+end
+print("Pass the Mic phrase timing and mixed phone/cable rotations for both medleys passed.")

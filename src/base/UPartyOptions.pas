@@ -11,7 +11,7 @@ type
   TPartyRoundOptionValues = array of TPartyOptionValues;
   TPartyOptionLabels = array of UTF8String;
   TPartyModeOption = record
-    Key, LabelText, MaximumKey: UTF8String;
+    Key, LabelText, MaximumKey, ActivityKey: UTF8String;
     Values: TPartyOptionValues;
     ValueLabels: TPartyOptionLabels;
     DefaultValue: integer;
@@ -24,6 +24,8 @@ function ResolvePartyOptions(const Options: TPartyModeOptions;
   const Settings: TPartyOptionValues): TPartyOptionValues;
 function SetPartyOptionValue(const Options: TPartyModeOptions; var Settings: TPartyOptionValues;
   Index, Value: integer): boolean;
+
+procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues);
 
 implementation
 
@@ -127,6 +129,58 @@ begin
   end;
   Settings[Index] := Value;
   Result := true;
+end;
+
+// The host enables a pool for the evening. Keep independent rules together,
+// and draw between rules that require different singers or different endings.
+procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues);
+  function Value(const Key: UTF8String): integer;
+  var I: integer;
+  begin
+    for I := 0 to High(Schema) do
+      if Schema[I].Key = Key then Exit(Values[I]);
+    Result := 0;
+  end;
+  procedure ClearRule(const Key: UTF8String; DefaultValue: integer = 0);
+  var I: integer;
+  begin
+    for I := 0 to High(Schema) do
+      if Schema[I].Key = Key then
+      begin
+        Values[I] := DefaultValue;
+        Exit;
+      end;
+  end;
+var
+  Handoff, Multipart, Survival: boolean;
+begin
+  Multipart := Value('team_voices') > 1;
+  Survival := (Value('hold_the_line') <> 0) or (Value('perfect_lines') <> 0);
+  Handoff := (Value('pass_medley') <> 0) or (Value('pass_mic') <> 0);
+  if Handoff and (Multipart or Survival or (Value('shared_lines') <> 0) or
+     (Value('handicap') <> 0) or (Value('short_song') <> 0) or (Value('choir') = 2)) then
+  begin
+    if Random(2) = 0 then
+    begin
+      ClearRule('team_voices', 1);
+      ClearRule('shared_lines');
+      ClearRule('hold_the_line');
+      ClearRule('perfect_lines');
+      ClearRule('handicap');
+      ClearRule('short_song');
+      if Value('choir') = 2 then ClearRule('choir');
+      Exit;
+    end;
+    ClearRule('pass_medley');
+    ClearRule('pass_mic');
+  end;
+  if Survival and Multipart then
+    if Random(2) = 0 then ClearRule('team_voices', 1)
+    else
+    begin
+      ClearRule('hold_the_line');
+      ClearRule('perfect_lines');
+    end;
 end;
 
 end.

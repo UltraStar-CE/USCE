@@ -82,17 +82,19 @@ function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
 function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
+function ULuaParty_SetSharedLines(L: Plua_State): Integer; cdecl;
 function ULuaParty_ConfigureSingingRules(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetPassMicRoster(L: Plua_State): Integer; cdecl;
 function ULuaParty_SupportsPassMedley(L: Plua_State): Integer; cdecl;
+function ULuaParty_SupportsSpeedChanges(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..15] of lual_reg = (
+  ULuaParty_Lib_f: array [0..17] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -102,17 +104,19 @@ const
     (name:'VoidRound'; func:ULuaParty_VoidRound),
     (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled),
     (name:'SetTeamVoices'; func:ULuaParty_SetTeamVoices),
+    (name:'SetSharedLines'; func:ULuaParty_SetSharedLines),
     (name:'ConfigureSingingRules'; func:ULuaParty_ConfigureSingingRules),
     (name:'GetMaxTeamVoices'; func:ULuaParty_GetMaxTeamVoices),
     (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
     (name:'GetPassMicRoster'; func:ULuaParty_GetPassMicRoster),
     (name:'SupportsPassMedley'; func:ULuaParty_SupportsPassMedley),
+    (name:'SupportsSpeedChanges'; func:ULuaParty_SupportsSpeedChanges),
     (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable),
     (name:'SupportsPrivateQuiz'; func:ULuaParty_SupportsPrivateQuiz)
   );
 
 implementation
-uses ULuaCore, ULuaUtils, UParty, UPartyOptions, UPartyRace, UVoiceParts, SysUtils;
+uses ULuaCore, ULuaUtils, UCommon, UParty, UPartyOptions, UPartyRace, UVoiceParts, SysUtils;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 begin
@@ -269,6 +273,18 @@ begin
   Result := 1;
 end;
 
+function ULuaParty_SetSharedLines(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+begin
+  Owner := Lua_GetOwner(L);
+  if Assigned(Owner) and Party.SetSharedLines(Owner.Id) then
+    lua_pushinteger(L, Party.TeamVoiceCount)
+  else
+    lua_pushnil(L);
+  Result := 1;
+end;
+
 { ConfigureSingingRules(voices, cues, target, handicap[, legacyRanking])
   Call in PrepareRound. Target 0 leaves scoring and ranking to Lua. }
 function ULuaParty_ConfigureSingingRules(L: Plua_State): Integer; cdecl;
@@ -334,7 +350,8 @@ end;
 function ULuaParty_GetPassMicRoster(L: Plua_State): Integer; cdecl;
 var
   Owner: TLuaPlugin;
-  Team, Singer, Count: integer;
+  Team, Singer: integer;
+  Names: TUTF8StringDynArray;
 begin
   Result := 0;
   Owner := Lua_GetOwner(L);
@@ -342,17 +359,23 @@ begin
   lua_createtable(L, Length(Party.RoundTeams), 0);
   for Team := 0 to High(Party.RoundTeams) do
   begin
-    Count := Length(Party.RoundTeams[Team].Players);
+    Names := Party.PassMicRoster(Team);
     lua_pushinteger(L, Team + 1);
-    lua_createtable(L, Count, 0);
-    for Singer := 0 to Count - 1 do
+    lua_createtable(L, Length(Names), 0);
+    for Singer := 0 to High(Names) do
     begin
       lua_pushinteger(L, Singer + 1);
-      lua_pushstring(L, PChar(Party.TeamSingerName(Team, Singer)));
+      lua_pushstring(L, PChar(Names[Singer]));
       lua_settable(L, -3);
     end;
     lua_settable(L, -3);
   end;
+  Result := 1;
+end;
+
+function ULuaParty_SupportsSpeedChanges(L: Plua_State): Integer; cdecl;
+begin
+  lua_pushboolean(L, true);
   Result := 1;
 end;
 
@@ -462,6 +485,8 @@ begin
     end
     else if (Key = 'rawhighscores') and lua_isBoolean(L, -1) then
       Info.RawHighscores := lua_toBoolean(L, -1)
+    else if (Key = 'sessionoption') and lua_isString(L, -1) then
+      Info.SessionOption := lua_tostring(L, -1)
     else if (Key = 'privatequiz') and lua_isBoolean(L, -1) then
       Info.PrivateQuiz := lua_toboolean(L, -1)
     else if (Key = 'quizstart') and lua_isString(L, -1) then
