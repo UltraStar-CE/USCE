@@ -995,6 +995,7 @@ begin
       // keyboard/mouse/joystick events
       CheckDisplayWindows;
       CheckEvents;
+      RefreshActiveScoreLayout;
       CheckLocalCaptureDevices;
       UpdatePhoneAudio((Display.CurrentScreen <> @ScreenSing) and
         (Display.NextScreen <> @ScreenSing));
@@ -1070,7 +1071,7 @@ var
   SimKey: LongWord;
   mouseDown: boolean;
   mouseBtn:  integer;
-  mouseX, mouseY, View: integer;
+  mouseX, mouseY, LogicalX, LogicalY, WindowW, WindowH, View: integer;
   MouseWindow: UInt32;
   KeepGoing: boolean;
   SuppressKey: boolean;
@@ -1150,13 +1151,19 @@ begin
                 mouseY := Event.button.y;
               end;
           end;
+          LogicalX := mouseX;
+          LogicalY := mouseY;
           if not MapMouseToDisplay(MouseWindow, mouseX, mouseY) then Continue;
           try
             if UpdateMouse then
             begin
-              // used to update mouse coords and allow the relative mouse emulated by joystick axis motion
-              if assigned(Joy) then Joy.OnMouseMove(EnsureRange(mouseX, 0, 799),
-                                                    EnsureRange(mouseY, 0,599));
+              // Joystick mouse events use the primary window's logical SDL coordinates.
+              if Assigned(Joy) and (InputScreen = 1) then
+              begin
+                SDL_GetWindowSize(Screen, @WindowW, @WindowH);
+                Joy.OnMouseMove(EnsureRange(LogicalX, 0, Max(0, WindowW - 1)),
+                                EnsureRange(LogicalY, 0, Max(0, WindowH - 1)));
+              end;
 
               Display.MoveCursor(InputScreen, mouseX * RenderW / ScreenW,
                                  mouseY * RenderH / ScreenH);

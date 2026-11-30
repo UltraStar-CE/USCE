@@ -171,6 +171,7 @@ type
       procedure StartVoice;
 
       procedure MapPlayersToPosition;
+      procedure ApplyPlayerLayout;
 
       procedure FillPlayerItems(PlayerNumber: integer);
 
@@ -211,6 +212,7 @@ const
   ID='ID_023';   //for help system
 
 procedure PrepareScoreScreen;
+procedure RefreshActiveScoreLayout;
 
 implementation
 
@@ -933,6 +935,38 @@ begin
   ScreenScore := TScreenScore.Create;
 end;
 
+procedure RefreshActiveScoreLayout;
+var
+  Previous: TScreenScore;
+begin
+  if not Assigned(ScreenScore) or (Theme.Score.LayoutScreens = Screens) then Exit;
+  if (Display.CurrentScreen <> @ScreenScore) and (Display.NextScreen <> @ScreenScore) then Exit;
+
+  // Display transitions keep a pointer to the ScreenScore variable. Replace its
+  // view while keeping the selected round and the current audio playback.
+  Previous := ScreenScore;
+  Theme.ThemeScoreLoad(PlayersPlay);
+  ScreenScore := TScreenScore.Create;
+  try
+    if Length(Previous.PlayerPositionMap) > 0 then
+    begin
+      ScreenScore.CurrentRound := Previous.CurrentRound;
+      ScreenScore.PreviewEnd := Previous.PreviewEnd;
+      ScreenScore.Voice := Previous.Voice;
+      ScreenScore.FinishScreenDraw := Previous.FinishScreenDraw;
+      ScreenScore.ShowFinish := Previous.ShowFinish;
+      ScreenScore.Statics[ScreenScore.StaticNavigate].Visible :=
+        Previous.Statics[Previous.StaticNavigate].Visible;
+      ScreenScore.Text[ScreenScore.TextNavigate].Visible :=
+        Previous.Text[Previous.TextNavigate].Visible;
+      ScreenScore.ApplyPlayerLayout;
+      ScreenScore.RefreshTexts;
+    end;
+  finally
+    Previous.Free;
+  end;
+end;
+
 constructor TScreenScore.Create;
 var
   Player:  integer;
@@ -1158,43 +1192,11 @@ begin
   end;
 end;
 
-procedure TScreenScore.OnShow;
+procedure TScreenScore.ApplyPlayerLayout;
 var
-  P: integer;  // player
-  I: integer;
-  V: array[1..UIni.IMaxPlayerCount] of boolean; // visibility array
-  EntriesJson: string;
+  P, I: integer;
+  V: array[1..UIni.IMaxPlayerCount] of boolean;
 begin
-  AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
-  if not Help.SetHelpID(ID) then
-    Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenScore');
-
-  FinishScreenDraw := false;
-  PreviewEnd := 0;
-
-  {**
-   * Turn backgroundmusic on
-   *}
-  //SoundLib.StartBgMusic; -- now play current song
-
-  inherited;
-
-  // intially show total score
-  CurrentRound := Length(PlaylistMedley.Stats)-1;
-  if (ScreenSong.Mode = smMedley) then
-  begin
-    StartPreview;
-    for P := 0 to PlayersPlay - 1 do
-      Player[P] := PlaylistMedley.Stats[CurrentRound].Player[P];
-
-    Statics[StaticNavigate].Visible := true;
-    Text[TextNavigate].Visible := true;
-  end else
-  begin
-    Statics[StaticNavigate].Visible := false;
-    Text[TextNavigate].Visible := false;
-  end;
-
   MapPlayersToPosition;
 
   FillChar(V, SizeOf(V), 0);
@@ -1231,7 +1233,44 @@ begin
   end;
 
   Interaction := -1;
+end;
 
+procedure TScreenScore.OnShow;
+var
+  P: integer;  // player
+  EntriesJson: string;
+begin
+  AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
+  if not Help.SetHelpID(ID) then
+    Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenScore');
+
+  FinishScreenDraw := false;
+  PreviewEnd := 0;
+
+  {**
+   * Turn backgroundmusic on
+   *}
+  //SoundLib.StartBgMusic; -- now play current song
+
+  inherited;
+
+  // intially show total score
+  CurrentRound := Length(PlaylistMedley.Stats)-1;
+  if (ScreenSong.Mode = smMedley) then
+  begin
+    StartPreview;
+    for P := 0 to PlayersPlay - 1 do
+      Player[P] := PlaylistMedley.Stats[CurrentRound].Player[P];
+
+    Statics[StaticNavigate].Visible := true;
+    Text[TextNavigate].Visible := true;
+  end else
+  begin
+    Statics[StaticNavigate].Visible := false;
+    Text[TextNavigate].Visible := false;
+  end;
+
+  ApplyPlayerLayout;
   RefreshTexts;
 
   if not (Ini.SavePlayback = 1) then
