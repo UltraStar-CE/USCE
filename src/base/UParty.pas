@@ -186,6 +186,8 @@ type
     function OwnsCurrentRound(Owner: integer): boolean;
     function IsPrivateQuiz: boolean;
     function RequiresTeamInputPreflight: boolean;
+    function IsPassMicRound: boolean;
+    function PassMedleyOptions(out SongCount, ClipSeconds: integer): boolean;
     function SetTeamVoices(Owner, Voices: integer): boolean;
     function TeamInputsReady: boolean;
     function SetRoundUnavailable(Owner: integer; const Reason: UTF8String): boolean;
@@ -194,7 +196,6 @@ type
 
     property CurrentRound: Integer read CurRound;
 
-    function IsPassMicRound: boolean;
     constructor Create;
 
     { set the attributes of Info to default values }
@@ -1418,11 +1419,28 @@ end;
 
 function TPartyGame.IsPassMicRound: boolean;
 var
-  Mode, Value: integer;
+  Mode, Value, SongCount, ClipSeconds: integer;
 begin
   Mode := ActiveMode;
   Result := bPartyGame and (Mode >= 0) and
-    CurrentModeOption(Modes[Mode].Parent, 'pass_mic', Value) and (Value = 1);
+    (PassMedleyOptions(SongCount, ClipSeconds) or
+     (CurrentModeOption(Modes[Mode].Parent, 'pass_mic', Value) and (Value = 1)));
+end;
+
+function TPartyGame.PassMedleyOptions(out SongCount, ClipSeconds: integer): boolean;
+var
+  Mode, Kind: integer;
+begin
+  SongCount := 0;
+  ClipSeconds := 0;
+  Mode := ActiveMode;
+  if not bPartyGame or (Mode < 0) then Exit(false);
+  if not CurrentModeOption(Modes[Mode].Parent, 'pass_medley', Kind) or (Kind = 0) then Exit(false);
+  if not CurrentModeOption(Modes[Mode].Parent, 'medley_songs', SongCount) then Exit(false);
+  if Kind = 2 then
+    if not CurrentModeOption(Modes[Mode].Parent, 'micro_seconds', ClipSeconds) then Exit(false);
+  Result := (SongCount >= 2) and (SongCount <= 5) and
+    ((Kind = 1) or ((Kind = 2) and (ClipSeconds >= 8) and (ClipSeconds <= 16)));
 end;
 
 function TPartyGame.RequiresTeamInputPreflight: boolean;

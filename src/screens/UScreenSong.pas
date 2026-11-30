@@ -46,6 +46,7 @@ uses
   UFiles,
   UIni,
   ULanguage,
+  UMedleySelection,
   UMenu,
   UMenuEqualizer,
   UMenuInteract,
@@ -147,6 +148,7 @@ type
       TextYear:     integer;
 
       MakeMedley:   boolean;
+      PreparedPartyMedley: TMedleySongIndices;
 
       //Video Icon Mod
       VideoIcon: cardinal;
@@ -349,6 +351,8 @@ type
 
       //Medley
       function  EnsureMedleyData(SongIndex: integer): boolean;
+      function  PartyMedleySongEligible(SongIndex: integer): boolean;
+      function  DrawPartyMedley(SongCount: integer; var Selected: TMedleySongIndices): boolean;
       procedure StartMedley(NumSongs: integer);
 
       procedure ColorDuetNameSingers;
@@ -393,7 +397,6 @@ uses
   UMain,
   UMenuButton,
   UMenuStatic,
-  UMedleySelection,
   UNote,
   UParty,
   UPlaylist,
@@ -459,6 +462,43 @@ function TScreenSong.HasSelection: boolean;
 begin
   Result := (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) and
     CatSongs.Song[Interaction].Visible;
+end;
+
+function TScreenSong.PartyMedleySongEligible(SongIndex: integer): boolean;
+var
+  Song, PreviousSong: TSong;
+  SongCount, ClipSeconds, EndBeat: integer;
+begin
+  if not Party.PassMedleyOptions(SongCount, ClipSeconds) then Exit(false);
+  Song := CatSongs.Song[SongIndex];
+  if Song.VoiceCount <> 1 then Exit(false);
+  PreviousSong := CurrentSong;
+  try
+    Result := Song.Analyse(false, false, false, 0, true) and
+      Assigned(Song.Audio) and Song.Path.Append(Song.Audio).IsFile and
+      Song.TryMedleyClipEnd(ClipSeconds, EndBeat);
+  finally
+    CurrentSong := PreviousSong;
+  end;
+end;
+
+function TScreenSong.DrawPartyMedley(SongCount: integer; var Selected: TMedleySongIndices): boolean;
+var
+  Candidates: TMedleySongIndices;
+  I, Count: integer;
+  AllCategories: boolean;
+begin
+  AllCategories := (PlaylistMan.Mode = smAll) and (Ini.TabsAtStartup = 1);
+  Count := 0;
+  SetLength(Candidates, Length(CatSongs.Song));
+  for I := 0 to High(CatSongs.Song) do
+    if not CatSongs.Song[I].Main and (AllCategories or CatSongs.Song[I].Visible) then
+    begin
+      Candidates[Count] := I;
+      Inc(Count);
+    end;
+  SetLength(Candidates, Count);
+  Result := DrawRandomMedley(Candidates, SongCount, true, PartyMedleySongEligible, Selected);
 end;
 
 function TScreenSong.FreeListMode: boolean;
@@ -3380,6 +3420,7 @@ begin
 
   // reset Medley-Playlist
   SetLength(PlaylistMedley.Song, 0);
+  PreparedPartyMedley := nil;
   MakeMedley := false;
 
   if Mode = smMedley then
@@ -5115,7 +5156,7 @@ end;
 
 function TScreenSong.SelectRandomSong: boolean;
 var
-  I, Target: integer;
+  I, Target, SongCount, ClipSeconds: integer;
   AllCategories: boolean;
   Candidates: CardinalArray;
 begin
@@ -5138,6 +5179,18 @@ begin
       end;
   end;
 
+  PreparedPartyMedley := nil;
+  if (Mode = smPartyClassic) and Party.PassMedleyOptions(SongCount, ClipSeconds) then
+  begin
+    if not DrawPartyMedley(SongCount, PreparedPartyMedley) then
+    begin
+      ScreenPopupError.ShowPopup(Language.Translate('PARTY_MEDLEY_POOL_TOO_SMALL'));
+      Exit;
+    end;
+    Target := PreparedPartyMedley[0];
+  end
+  else
+  begin
   SetLength(Candidates, Length(CatSongs.Song));
   Target := 0;
   for I := 0 to High(CatSongs.Song) do
@@ -5149,6 +5202,7 @@ begin
     end;
   SetLength(Candidates, Target);
   Target := Party.NextRandomSong(Candidates);
+  end;
   if Target < 0 then
   begin
     ScreenPopupError.ShowPopup(Language.Translate('SONG_JUMPTO_NOSONGSFOUND'));
@@ -5359,7 +5413,7 @@ end;
 
 procedure TScreenSong.StartSong;
 var
-  I: integer;
+  I, SongCount, ClipSeconds: integer;
   Heat: TChallengeHeat;
   BlockReason: UTF8String;
 begin
@@ -5393,6 +5447,17 @@ begin
   begin
     SelectPlayers;
     Exit;
+  end;
+  if (Mode = smPartyClassic) and Party.PassMedleyOptions(SongCount, ClipSeconds) then
+  begin
+    if Length(PreparedPartyMedley) <> SongCount then
+    begin
+      ScreenPopupError.ShowPopup(Language.Translate('PARTY_MEDLEY_POOL_TOO_SMALL'));
+      Exit;
+    end;
+    PlaylistMedley.Song := PreparedPartyMedley;
+    PlaylistMedley.NumMedleySongs := SongCount;
+    Mode := smMedley;
   end;
   CatSongs.Selected := Interaction;
 

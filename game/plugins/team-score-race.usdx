@@ -93,6 +93,18 @@ function plugin_init()
       labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
     }
   end
+  if Party.SupportsPassMedley and Party.SupportsPassMedley() then
+    randomOptions[#randomOptions + 1] = {
+      key = "pass_medley", label = "PARTY_OPTION_MEDLEY", values = {0, 1, 2}, default = 0,
+      labels = {[0] = "OPTION_VALUE_OFF", [1] = "PARTY_PASS_MEDLEY", [2] = "PARTY_PASS_MICRO_MEDLEY"},
+    }
+    randomOptions[#randomOptions + 1] = {
+      key = "medley_songs", label = "PARTY_MEDLEY_CLIPS", values = {2, 3, 4, 5}, default = 3,
+    }
+    randomOptions[#randomOptions + 1] = {
+      key = "micro_seconds", label = "PARTY_MEDLEY_CLIP_SECONDS", values = {8, 12, 16}, default = 12,
+    }
+  end
   Party.Register({
     Name = "RandomTargetTeam",
     CanParty = true,
@@ -148,7 +160,8 @@ end
 
 function PrepareRandomRace()
   choir = nil
-  passMic = Party.GetOption("pass_mic") == 1 and {} or nil
+  local medley = Party.GetOption("pass_medley") or 0
+  passMic = (Party.GetOption("pass_mic") == 1 or medley > 0) and {medley = medley} or nil
   local rules = {}
   for _, rule in ipairs(survivalRules) do
     if Party.GetOption(rule.option) == 1 then rules[#rules + 1] = rule end
@@ -160,6 +173,10 @@ function PrepareRandomRace()
   teamVoices = Party.GetOption("team_voices") or 1
   roundCues = Party.GetOption("cues") or 0
   local choirOption = Party.GetOption("choir") or 0
+  if medley > 0 and (teamVoices > 1 or survivalRule or useHandicap or shortSong or choirOption == 2) then
+    Party.SetRoundUnavailable("PARTY_MEDLEY_RULE_INCOMPATIBLE")
+    return Usdx.Translate("PARTY_MEDLEY_RULE_INCOMPATIBLE")
+  end
   if choirOption > 0 and type(ScreenSing.ShowMessage) == "function" then
     choir = {}
   end
@@ -186,13 +203,17 @@ function PrepareRandomRace()
     end
     choir.phones = phones
   end
-  randomTarget = survivalRule and full or
+  randomTarget = (medley > 0 or survivalRule) and full or
     finishRule.drawTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
   local names
   challenges, names = lineEffects.choose()
   if #names > 0 or teamVoices > 1 or useHandicap or roundCues > 0 or choir or shortSong or passMic then
     local goal
-    if survivalRule then
+    if medley > 0 then
+      local name = Usdx.Translate(medley == 2 and "PARTY_PASS_MICRO_MEDLEY" or "PARTY_PASS_MEDLEY")
+      goal = Usdx.Translate("PARTY_MEDLEY_INTRO"):gsub("{mode}", function() return name end)
+        :gsub("{count}", tostring(Party.GetOption("medley_songs")))
+    elseif survivalRule then
       goal = Usdx.Translate(survivalRule.name)
     elseif randomTarget == full and shortSong then
       goal = Usdx.Translate("MODE_SHORTSONG_NAME")
@@ -212,7 +233,7 @@ function PrepareRandomRace()
       goal = goal .. " + " .. Usdx.Translate(({"PARTY_CUES_NO_LYRICS", "PARTY_CUES_NO_NOTES", "PARTY_CUES_NONE"})[roundCues])
     end
     if choir then goal = goal .. " + " .. Usdx.Translate(choir.phones and "PARTY_CHOIR_SCORED" or "PARTY_OPTION_CHOIR") end
-    if passMic then goal = goal .. " + " .. Usdx.Translate("PARTY_PASS_MIC") end
+    if passMic and medley == 0 then goal = goal .. " + " .. Usdx.Translate("PARTY_PASS_MIC") end
     if #names == 0 then return goal end
     return (Usdx.Translate("PARTY_RACE_CHALLENGES_INTRO"):gsub("{goal}", function() return goal end)
       :gsub("{challenges}", function() return table.concat(names, ", ") end))
@@ -265,7 +286,7 @@ function PrepareRaceSong()
     survival.rangeChecked = true
   end
   if not challenges and not choir and not passMic then return end
-  local _, _, song = ScreenSing.GetPerformancePosition()
+  local _, _, song, _, _, _, clip = ScreenSing.GetPerformancePosition()
   if song == nil then return end
   local needsChallenges = challenges and challenges.song ~= song
   local needsChoir = choir and choir.song ~= song
@@ -273,7 +294,11 @@ function PrepareRaceSong()
   if not needsChallenges and not needsChoir and not needsPass then return end
   local chart = ScreenSing.GetSongLines() or {}
   if needsChallenges then lineEffects.prepare(challenges, song, chart) end
-  if needsPass then passMic.starts, passMic.song = passMicRule.phraseStarts(chart), song end
+  if needsPass then
+    passMic.starts = not clip and passMicRule.phraseStarts(chart) or nil
+    passMic.song = song
+    if clip then passMic.phrase, passMic.refresh = clip, true end
+  end
   if needsChoir then
     choirRule.clear(choir, SetChoirCue)
     choir.timeline, choir.song = choirRule.plan(chart, math.random), song
@@ -315,9 +340,16 @@ local function ShowRaceScores(scores, changed)
   if changed then ScreenSing.SetScoreRows(rows) end
 end
 
-local function UpdatePassMic(time, playback)
-  if not passMic.starts or not passMic.names then return end
-  local phrase, warning = passMicRule.at(passMic.starts, time)
+local function UpdatePassMic(time, playback, ending, clip, count)
+  if not passMic.names then return end
+  local phrase, warning
+  if clip then
+    phrase, warning = clip, clip < count and ending - time <= passMicRule.warningSeconds
+  elseif passMic.starts then
+    phrase, warning = passMicRule.at(passMic.starts, time)
+  else
+    return
+  end
   local caption
   if warning then
     local nextNames = {}
@@ -458,10 +490,14 @@ function CheckRandomTarget()
     end
   end
   if passMic and rows and not places then
-    local _, playback, song, time = ScreenSing.GetPerformancePosition()
+    local _, playback, song, time, _, ending, clip, count = ScreenSing.GetPerformancePosition()
     if time ~= nil and song ~= nil then
       if passMic.song ~= song then PrepareRaceSong() end
-      UpdatePassMic(time, playback)
+      UpdatePassMic(time, playback, ending, clip, count)
+      if passMic.refresh then
+        ShowRaceScores(teamScoring.values(scoreSource, rows), true)
+        passMic.refresh = false
+      end
     end
   end
   if survival then
