@@ -233,6 +233,7 @@ type
     constructor Create;
 
     { set the attributes of Info to default values }
+    procedure RegisterStockPresets;
     procedure DefaultModeInfo(var Info: TParty_ModeInfo);
 
     { registers a new mode, returns true on success
@@ -530,6 +531,38 @@ begin
   Info.Functions.OnSing           := '';
   Info.Functions.OnLine           := '';
   Info.Functions.AfterSing        := '';
+end;
+
+procedure TPartyGame.RegisterStockPresets;
+  procedure Add(const Name: string; Target, Cues: integer);
+  var
+    Mode: TParty_ModeInfo;
+  begin
+    DefaultModeInfo(Mode);
+    Mode.Name := Name;
+    Mode.CanParty := true;
+    Mode.CanNonParty := true;
+    Mode.DefaultTarget := Target;
+    Mode.DefaultCues := Cues;
+    Mode.ThresholdRanking := Target > 0;
+    RegisterMode(Mode);
+  end;
+const
+  HideLyrics = 1;
+  HideNotes = 2;
+  Targets: array[0..2] of integer = (2000, 5000, 7000);
+var
+  I: integer;
+begin
+  Add('Duel', 0, 0);
+  Add('Blind', 0, HideNotes);
+  Add('BlindLyrics', 0, HideLyrics);
+  Add('BlindTotal', 0, HideLyrics or HideNotes);
+  for I := Low(Targets) to High(Targets) do
+  begin
+    Add(IntToStr(Targets[I]) + 'points', Targets[I], 0);
+    Add(IntToStr(Targets[I]) + 'PointsBlind', Targets[I], HideNotes);
+  end;
 end;
 
 procedure AddActivityOption(var Options: TPartyModeOptions; const Activity: TParty_ModeInfo);
