@@ -15,14 +15,14 @@ end
 
 function choir.plan(lines, random)
   local eligible, repeatCounts = {}, {}
-  for _, line in ipairs(lines or {}) do
+  for chartIndex, line in ipairs(lines or {}) do
     if line.Scored and type(line.StartSeconds) == "number" and
        type(line.EndSeconds) == "number" and line.EndSeconds > line.StartSeconds then
       local key = lyricKey(line.Lyric)
       repeatCounts[key] = (repeatCounts[key] or 0) + 1
       eligible[#eligible + 1] = {
         first = line.StartSeconds, last = line.EndSeconds, key = key,
-        golden = hasGoldenNote(line.Notes), occurrence = repeatCounts[key],
+        golden = hasGoldenNote(line.Notes), occurrence = repeatCounts[key], chartIndex = chartIndex,
       }
     end
   end
@@ -48,12 +48,105 @@ function choir.plan(lines, random)
       if warning < other.last and line.last > other.warning then overlaps = true; break end
     end
     if not overlaps then
-      selected[#selected + 1] = {warning = warning, first = line.first, last = line.last}
+      selected[#selected + 1] = {warning = warning, first = line.first, last = line.last,
+        chartIndex = line.chartIndex}
       if #selected == count then break end
     end
   end
   table.sort(selected, function(a, b) return a.warning < b.warning end)
   return selected
+end
+
+function choir.pitchSamples(lines, timeline)
+  local samples = {}
+  local interval, margin = 0.25, 0.05
+  for _, cue in ipairs(timeline) do
+    local line = lines[cue.chartIndex]
+    local secondsPerBeat = (cue.last - cue.first) / (line.End - line.Start)
+    for _, note in ipairs(line.Notes or {}) do
+      if (note.NoteType == 1 or note.NoteType == 2) and type(note.Tone) == "number" then
+        local first = cue.first + (note.Start - line.Start) * secondsPerBeat
+        local last = math.min(cue.last, first + note.Length * secondsPerBeat)
+        first = math.max(cue.first, first)
+        if last - first >= margin * 2 then
+          local count = math.max(1, math.floor((last - first) / interval))
+          for index = 1, count do
+            samples[#samples + 1] = {time = first + (index - 0.5) * (last - first) / count,
+              tone = note.Tone, warning = cue.warning, first = cue.first}
+          end
+        end
+      end
+    end
+  end
+  table.sort(samples, function(a, b) return a.time < b.time end)
+  return samples
+end
+
+-- Identities are a frozen, host-validated roster. Every planned sample counts
+-- in the denominator, including silence, missing input and later disconnects.
+function choir.newBonus(roster, teamCount, sampleCount, cap)
+  local state = {teamById = {}, counts = {}, hits = {}, next = 1, samples = sampleCount, cap = cap}
+  for team = 1, teamCount do state.counts[team], state.hits[team] = 0, 0 end
+  for _, phone in ipairs(roster) do
+    local team = phone.team
+    if state.counts[team] and not state.teamById[phone.id] then
+      state.teamById[phone.id] = team
+      state.counts[team] = state.counts[team] + 1
+    end
+  end
+  return state
+end
+
+-- The caller supplies only host-measured hits. Several phones may report the
+-- same sample, but it is settled once and each frozen owner votes once.
+function choir.settle(state, sample, hits)
+  if sample ~= state.next or sample > state.samples then return false end
+  state.next = state.next + 1
+  for id, hit in pairs(hits) do
+    local team = state.teamById[id]
+    if team and hit == true then state.hits[team] = state.hits[team] + 1 end
+  end
+  return true
+end
+
+function choir.points(state, team)
+  if not state or not state.counts[team] or state.counts[team] == 0 or state.samples == 0 then return 0 end
+  return math.floor(state.cap * state.hits[team] / (state.counts[team] * state.samples))
+end
+
+function choir.observe(plan, time, playback, read)
+  local state = plan.bonus
+  if not state or plan.invalid or not plan.samples then return end
+  if plan.capturePlayback ~= nil and plan.capturePlayback ~= playback then
+    plan.invalid = true
+    plan.bonus = nil
+    return
+  end
+  plan.capturePlayback = playback
+  local sample = plan.samples[state.next]
+  -- Allow the synchronized capture to arrive, while it remains in history.
+  while sample and sample.time <= time - 0.28 do
+    local hits = {}
+    if time - sample.time < 0.85 then
+      if plan.floorFor ~= sample.first then
+        plan.floorFor, plan.floors = sample.first, {}
+        for _, phone in ipairs(plan.phones) do
+          plan.floors[phone.id] = read(phone.id, phone.slot, sample.first - 0.24)
+        end
+      end
+      for _, phone in ipairs(plan.phones) do
+        local floor = plan.floors[phone.id]
+        if floor ~= nil then
+          local rms, pitch = read(phone.id, phone.slot, sample.time)
+          if rms and pitch == sample.tone % 12 and rms >= math.max(96, floor * 2.5) then
+            hits[phone.id] = true
+          end
+        end
+      end
+    end
+    choir.settle(state, state.next, hits)
+    sample = plan.samples[state.next]
+  end
 end
 
 function choir.clear(state, emit)
