@@ -146,6 +146,7 @@ implementation
 uses
   math,
   UScreenSingController,
+  UAudioCalibrationSessions,
   UNote,
   USong,
   UDisplay,
@@ -155,74 +156,27 @@ uses
   ULuaUtils,
   ULuaCore,
   UParty,
-  UPartyPhoneIdentity,
-  UPhoneAudio,
   URecord,
-  URemoteBridgeIPC,
   UScreenSong,
   USingScores,
   SysUtils;
 
-const ScoredChoirPrototype = {$IFDEF PARTY_CHOIR_POINTS_PROTOTYPE} true {$ELSE} false {$ENDIF};
-
-type
-  TChoirPhone = record
-    Id: UTF8String;
-    Team, Slot: integer;
-  end;
-  TChoirPhones = array of TChoirPhone;
-
 var ChoirAnalysis: TCaptureBuffer;
-
-function ChoirPhones(L: Plua_State): TChoirPhones;
-var
-  Owners: TPartyMicOwners;
-  Owner: TPartyMicOwner;
-  PartyMember: TParty_PlayerInfo;
-  Team, Member, Voice, Count, SingingSlots: integer;
-  Active: boolean;
-begin
-  Result := nil;
-  if not ScoredChoirPrototype or not Assigned(Party) or not Assigned(Lua_GetOwner(L)) or
-     not Party.OwnsCurrentRound(Lua_GetOwner(L).Id) or not Assigned(RemoteBridgeIPC) or
-     not PhoneAudio.SupportsOwnerChecks or not PhoneAudio.SupportsCaptureTimestamps or
-     not RemoteBridgeIPC.PartyMicOwners(Owners) then Exit;
-  SingingSlots := Length(Party.RoundTeams) * Party.TeamVoiceCount;
-  for Team := 0 to High(Party.RoundTeams) do
-    for Member := 0 to High(Party.RoundTeams[Team].Players) do
-    begin
-      PartyMember := Party.RoundTeams[Team].Players[Member];
-      if not PartyMember.PhoneMic or (PartyMember.ParticipantId = '') then Continue;
-      Active := false;
-      for Voice := 0 to Party.TeamVoiceCount - 1 do
-        if Party.TeamSingerIndex(Team, Voice) = Member then Active := true;
-      if Active then Continue;
-      for Owner in Owners do
-        if Owner.Connected and (Owner.PlayerId = PartyMember.ParticipantId) and
-           (Owner.Slot > SingingSlots) and (Owner.Slot <= 12) then
-        begin
-          Count := Length(Result);
-          SetLength(Result, Count + 1);
-          Result[Count].Id := Owner.PlayerId;
-          Result[Count].Team := Team + 1;
-          Result[Count].Slot := Owner.Slot;
-          Break;
-        end;
-    end;
-end;
 
 function ULuaScreenSing_SupportsScoredChoir(L: Plua_State): integer; cdecl;
 begin
-  lua_pushboolean(L, ScoredChoirPrototype);
+  lua_pushboolean(L, PartyScoredChoirSupported);
   Result := 1;
 end;
 
 function ULuaScreenSing_GetChoirPhones(L: Plua_State): integer; cdecl;
 var
-  Phones: TChoirPhones;
+  Phones: TPartyChoirPhones;
   I: integer;
 begin
-  Phones := ChoirPhones(L);
+  Phones := nil;
+  if Assigned(Party) and Assigned(Lua_GetOwner(L)) then
+    Phones := Party.FreezeChoirRoster(Lua_GetOwner(L).Id);
   lua_createtable(L, Length(Phones), 0);
   for I := 0 to High(Phones) do
   begin
@@ -241,21 +195,25 @@ end;
 
 function ULuaScreenSing_ReadChoirWindow(L: Plua_State): integer; cdecl;
 var
-  Phone: TChoirPhone;
+  Phone: TPartyChoirPhone;
   Id: UTF8String;
-  Slot, Rms, Pitch: integer;
+  Slot, Rms, Pitch, CaptureTrimMs: integer;
   Offset: double;
 begin
   Result := 0;
-  if not ScoredChoirPrototype or not Assigned(ScreenSing) or not ScreenSing.ShowFinish or ScreenSing.Paused or
+  if not PartyScoredChoirSupported or not Assigned(ScreenSing) or not ScreenSing.ShowFinish or ScreenSing.Paused or
      not Assigned(Display.CurrentScreen) or (Display.CurrentScreen^ <> ScreenSing) or
      (lua_type(L, 1) <> LUA_TSTRING) or (lua_type(L, 2) <> LUA_TNUMBER) or
      (lua_type(L, 3) <> LUA_TNUMBER) then Exit;
   Id := lua_tostring(L, 1);
   Slot := lua_tointeger(L, 2);
-  Offset := lua_tonumber(L, 3) - LyricsState.FrameTime;
-  if not ((Offset >= -1) and (Offset <= 0)) then Exit;
-  for Phone in ChoirPhones(L) do
+  Offset := LyricsState.Tempo.ToPlayback(lua_tonumber(L, 3)) - LyricsState.Tempo.ToPlayback(LyricsState.FrameTime);
+  if not ((Offset >= -1) and (Offset <= 0)) or (Slot < 1) or (Slot > 12) then Exit;
+  CaptureTrimMs := ConfiguredPhoneCaptureOffsetMs(Slot - 1);
+  if CaptureTrimMs <> UnavailablePhoneCaptureOffset then Offset := Offset + CaptureTrimMs / 1000;
+  if Offset > 0 then Exit;
+  if not Assigned(Party) or not Assigned(Lua_GetOwner(L)) or not Party.OwnsCurrentRound(Lua_GetOwner(L).Id) then Exit;
+  for Phone in Party.ChoirPhones(false) do
     if (Phone.Id = Id) and (Phone.Slot = Slot) then
     begin
       if not Assigned(ChoirAnalysis) then ChoirAnalysis := TCaptureBuffer.Create;
@@ -363,7 +321,7 @@ begin
        not ReadField('value', 0, Rows[I].Maximum, Rows[I].Value) then Exit;
     lua_getfield(L, -1, 'choirBonus');
     Rows[I].HasChoirBonus := not lua_isnil(L, -1);
-    if Rows[I].HasChoirBonus and (not ScoredChoirPrototype or
+    if Rows[I].HasChoirBonus and (not PartyScoredChoirSupported or
        not ReadInteger(0, Rows[I].Value, Rows[I].ChoirBonus)) then Exit;
     lua_pop(L, 1);
     lua_getfield(L, -1, 'color');
@@ -878,7 +836,7 @@ end;
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
   var
-    I, J, EndBeat: Integer;
+    I, J, LineEndBeat: Integer;
 begin
   Result := 1;
   if Assigned(CurrentSong) and (Length(CurrentSong.Tracks) >= 1) then
@@ -903,14 +861,14 @@ begin
       lua_PushInteger(L, StartBeat);
       lua_SetField(L, -2, PChar('Start'));
 
-      EndBeat := StartBeat;
+      LineEndBeat := StartBeat;
       for J := 0 to High(Notes) do
-        EndBeat := Max(EndBeat, Notes[J].StartBeat + Notes[J].Duration);
-      lua_pushinteger(L, EndBeat);
+        LineEndBeat := Max(LineEndBeat, Notes[J].StartBeat + Notes[J].Duration);
+      lua_pushinteger(L, LineEndBeat);
       lua_setfield(L, -2, 'End');
       lua_pushnumber(L, GetTimeFromBeat(StartBeat));
       lua_setfield(L, -2, 'StartSeconds');
-      lua_pushnumber(L, GetTimeFromBeat(EndBeat));
+      lua_pushnumber(L, GetTimeFromBeat(LineEndBeat));
       lua_setfield(L, -2, 'EndSeconds');
       lua_pushboolean(L, ScoreValue > 0);
       lua_setfield(L, -2, 'Scored');
@@ -927,7 +885,11 @@ begin
         lua_PushInteger(L, J + 1);
 
         // note struct table
-        lua_CreateTable(L, 0, 5);
+        lua_CreateTable(L, 0, 7);
+        lua_pushnumber(L, GetTimeFromBeat(Notes[J].StartBeat));
+        lua_setfield(L, -2, 'StartSeconds');
+        lua_pushnumber(L, GetTimeFromBeat(Notes[J].StartBeat + Notes[J].Duration));
+        lua_setfield(L, -2, 'EndSeconds');
 
         // Notes[J+1].Start
         lua_PushInteger(L, Notes[J].StartBeat);

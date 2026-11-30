@@ -317,6 +317,7 @@ type
 
       //Party Mode
       function SelectRandomSong: boolean;
+      procedure ShowPartyPoolError(const Reason: UTF8String);
       procedure SetJoker;
       procedure SetStatics;
       procedure FilterDuetsInPartyMode;
@@ -1602,7 +1603,7 @@ begin
               // Duets Warning
               if not PartySongEligible(CatSongs.Song[Interaction]) then
               begin
-                if Party.TeamVoiceCount > 1 then
+                if Party.TeamChartVoiceCount > 1 then
                   ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'))
                 else
                   ScreenPopupError.ShowPopup(Language.Translate('SING_ERROR_DUET_MODE_PARTY'));
@@ -5152,6 +5153,21 @@ begin
   end;
 end;
 
+procedure AcceptPoolFallback(Proceed: boolean; Data: Pointer);
+begin
+  if Proceed and Party.OfferRegularRound(true) then
+    TScreenSong(Data).FadeTo(@ScreenPartyNewRound);
+end;
+
+procedure TScreenSong.ShowPartyPoolError(const Reason: UTF8String);
+begin
+  if (Mode = smPartyClassic) and Party.OfferRegularRound(false) then
+    ScreenPopupCheck.ShowPopup(Language.Translate(Reason) + ' ' +
+      Language.Translate('PARTY_OFFER_DUEL'), AcceptPoolFallback, Self, false)
+  else
+    ScreenPopupError.ShowPopup(Language.Translate(Reason));
+end;
+
 function TScreenSong.SelectRandomSong: boolean;
 var
   I, Target, SongCount, ClipSeconds: integer;
@@ -5182,7 +5198,7 @@ begin
   begin
     if not DrawPartyMedley(SongCount, PreparedPartyMedley) then
     begin
-      ScreenPopupError.ShowPopup(Language.Translate('PARTY_MEDLEY_POOL_TOO_SMALL'));
+      ShowPartyPoolError('PARTY_MEDLEY_POOL_TOO_SMALL');
       Exit;
     end;
     Target := PreparedPartyMedley[0];
@@ -5203,7 +5219,7 @@ begin
   end;
   if Target < 0 then
   begin
-    ScreenPopupError.ShowPopup(Language.Translate('SONG_JUMPTO_NOSONGSFOUND'));
+    ShowPartyPoolError('SONG_JUMPTO_NOSONGSFOUND');
     Exit;
   end;
 
@@ -5336,8 +5352,8 @@ end;
 
 function TScreenSong.PartySongEligible(Song: TSong): boolean;
 begin
-  if (Mode in [smPartyClassic, smPartyFree]) and (Party.TeamVoiceCount > 1) then
-    Exit(Song.VoiceCount = Party.TeamVoiceCount);
+  if (Mode in [smPartyClassic, smPartyFree]) and (Party.TeamChartVoiceCount > 1) then
+    Exit(Song.VoiceCount = Party.TeamChartVoiceCount);
   Result := not (Mode in [smPartyClassic, smPartyFree, smPartyTournament]) or not Song.isDuet;
 end;
 
@@ -5348,7 +5364,7 @@ var
 begin
   Voices := 0;
   if Mode = smPartyTournament then Voices := 1
-  else if Mode in [smPartyClassic, smPartyFree] then Voices := Party.TeamVoiceCount;
+  else if Mode in [smPartyClassic, smPartyFree] then Voices := Party.TeamChartVoiceCount;
   if (PartyFilteredVoiceCount > 0) and (PartyFilteredVoiceCount <> Voices) then
   begin
     PartyFilteredVoiceCount := 0;
@@ -5450,7 +5466,7 @@ begin
   begin
     if Length(PreparedPartyMedley) <> SongCount then
     begin
-      ScreenPopupError.ShowPopup(Language.Translate('PARTY_MEDLEY_POOL_TOO_SMALL'));
+      ShowPartyPoolError('PARTY_MEDLEY_POOL_TOO_SMALL');
       Exit;
     end;
     PlaylistMedley.Song := PreparedPartyMedley;

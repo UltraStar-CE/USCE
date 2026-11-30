@@ -1155,26 +1155,39 @@ var
       Screen.OnSentenceEnd(CP, SentenceDetected, PlayerIndex, false);
   end;
 
-  function NoteWindowCenterUs(Beat: integer): int64;
-  var NoteStartUs, NoteEndUs, HalfWindowUs: int64;
+  function NotePlaybackCenterUs(Beat: integer): int64;
+  var
+    SecondsPerBeat, ChartStart, Center, NoteStart, NoteEnd: real;
+    HalfWindowUs: int64;
   begin
-    Result := Round((Beat + 0.5) * 60000000 / CurrentSong.BPM);
-    if not Assigned(CurrentLineFragment) or (WindowRate <= 0) then Exit;
-    NoteStartUs := Round(CurrentLineFragment.StartBeat * 60000000.0 / CurrentSong.BPM);
-    NoteEndUs := NoteStartUs + Round(CurrentLineFragment.Duration * 60000000.0 / CurrentSong.BPM);
+    SecondsPerBeat := 60 / CurrentSong.BPM;
+    ChartStart := LyricsState.StartTime / 1000;
+    Center := ChartStart + (Beat + 0.5) * SecondsPerBeat;
+    if not Assigned(CurrentLineFragment) or (WindowRate <= 0) then
+      Exit(Round(LyricsState.Tempo.ToPlayback(Center) * 1000000));
+    NoteStart := ChartStart + CurrentLineFragment.StartBeat * SecondsPerBeat;
+    NoteEnd := NoteStart + CurrentLineFragment.Duration * SecondsPerBeat;
     HalfWindowUs := Round(WindowSamples * 500000.0 / WindowRate) + 3000;
-    // Keep the window inside a note where it can fit, on either input path.
-    if NoteEndUs - NoteStartUs >= 2 * HalfWindowUs then
-      Result := EnsureRange(Result, NoteStartUs + HalfWindowUs, NoteEndUs - HalfWindowUs);
+    // The capture buffer has a physical duration, even at a changed tempo.
+    Result := LyricsState.Tempo.CaptureCenterUs(Center, NoteStart, NoteEnd, HalfWindowUs);
   end;
 
   function CaptureCenterForBeat(Beat: integer): int64;
   begin
-    Result := LyricsState.FrameHostUs +
-      Round((GetTimeFromBeat(Beat) + LyricsState.StartTime / 1000 -
-        CurrentSong.GAP / 1000 + 30 / CurrentSong.BPM - LyricsState.FrameTime) * 1000000) +
-      Int64(CaptureOffsetMs) * 1000 + NoteWindowCenterUs(Beat) -
-      Round((Beat + 0.5) * 60000000 / CurrentSong.BPM);
+    Result := LyricsState.FrameHostUs + NotePlaybackCenterUs(Beat) -
+      Round(LyricsState.Tempo.ToPlayback(LyricsState.FrameTime) * 1000000) +
+      Int64(CaptureOffsetMs) * 1000;
+  end;
+
+  function DelayInBeats(DelayMs: integer; IncludeMicDelay: boolean): real;
+  var
+    SongTime: real;
+  begin
+    if not LyricsState.Tempo.Active then Exit(GetBeats(CurrentSong.BPM, DelayMs / 1000));
+    SongTime := LyricsState.FrameTime;
+    if IncludeMicDelay then SongTime := LyricsState.Tempo.ShiftSongTime(SongTime, -Ini.MicDelay / 1000);
+    Result := GetBeats(CurrentSong.BPM, SongTime -
+      LyricsState.Tempo.ShiftSongTime(SongTime, -DelayMs / 1000));
   end;
 begin
   ActualTone := 0;
@@ -1182,7 +1195,7 @@ begin
   LastPracticeBeat := Screen.LastPracticeBeat;
   if not Screen.ScoringTailActive and Assigned(AudioPlayback) then
   begin
-    LocalPlaybackPosition := AudioPlayback.Position;
+    LocalPlaybackPosition := LyricsState.Tempo.ToPlayback(AudioPlayback.Position);
     LocalClockUs := MonotonicMicroseconds;
     if LocalPlaybackPosition >= 0 then
       ScoringPlaybackOriginUs := ScoringPlaybackPhase.Observe(LocalClockUs, LocalPlaybackPosition);
@@ -1225,7 +1238,7 @@ begin
       end;
 
       // delay in beats (Ini.SlotDelay or compensated remote game delay are ms)
-      DelayBeats := GetBeats(CurrentSong.BPM, PlayerDelayMs / 1000);
+      DelayBeats := DelayInBeats(PlayerDelayMs, true);
       if IsRemotePlayer then
       begin
         Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
@@ -1248,7 +1261,7 @@ begin
         begin
           Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
           Player[PlayerIndex].DetectionReady := true;
-          DelayBeats := GetBeats(CurrentSong.BPM, Player[PlayerIndex].DetectionDelay / 1000);
+          DelayBeats := DelayInBeats(Player[PlayerIndex].DetectionDelay, true);
           Player[PlayerIndex].DetectionBeat := Floor(LyricsState.MidBeatD - DelayBeats) - 1;
           if ScoreWhenReady then
             Player[PlayerIndex].DetectionBeat := Max(-1, Player[PlayerIndex].DetectionBeat);
@@ -1259,13 +1272,13 @@ begin
         end;
         if ScoreWhenReady then
           Player[PlayerIndex].DetectionDelay := Max(Player[PlayerIndex].DetectionDelay, PlayerDelayMs);
-        DelayBeats := GetBeats(CurrentSong.BPM, Player[PlayerIndex].DetectionDelay / 1000);
+        DelayBeats := DelayInBeats(Player[PlayerIndex].DetectionDelay, true);
         PlayerOldBeat := Player[PlayerIndex].DetectionBeat;
         PlayerCurBeat := Floor(LyricsState.MidBeatD - DelayBeats);
         DeadlineBeat := PlayerCurBeat;
         if ScoreWhenReady then
           PlayerCurBeat := Max(PlayerCurBeat,
-            Floor(LyricsState.MidBeat - 0.5 - GetBeats(CurrentSong.BPM, CaptureOffsetMs / 1000)));
+            Floor(LyricsState.MidBeat - 0.5 - DelayInBeats(CaptureOffsetMs, false)));
         if Screen.ScoringTailActive then
           PlayerCurBeat := Min(PlayerCurBeat, Screen.ScoringTailEndBeat);
         // Timing history can become available or reset during the song.
@@ -1380,7 +1393,7 @@ begin
         end;
         if UseLocalClock and not UsedTimedWindow then
         begin
-          BeatMediaUs := Round(LyricsState.StartTime * 1000) + NoteWindowCenterUs(ActualBeat);
+          BeatMediaUs := NotePlaybackCenterUs(ActualBeat);
           CaptureCenterHostUs := ScoringPlaybackOriginUs + BeatMediaUs +
             Int64(Ini.MicDelay + Player[PlayerIndex].DetectionDelay) * 1000;
           UsedTimedWindow := CurrentSound.AnalyzeLocalWindow(CaptureCenterHostUs, WindowSamples, LocalWindowWaitUntilUs);

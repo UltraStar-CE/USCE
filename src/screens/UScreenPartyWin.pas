@@ -44,7 +44,9 @@ uses
 type
   TScreenPartyWin = class(TMenu)
     private
+      FirstTeam: integer;
       RankDecoration: array[1..3, 1..3] of cardinal;
+      procedure ShowTeamPage;
     public
       TextScoreTeam1:    cardinal;
       TextScoreTeam2:    cardinal;
@@ -85,6 +87,14 @@ begin
   Result := true;
   if (PressedDown) then
   begin // Key Down
+    if (PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) then
+    begin
+      if (PressedKey = SDLK_LEFT) and (FirstTeam >= 3) then Dec(FirstTeam, 3)
+      else if (PressedKey = SDLK_RIGHT) and (FirstTeam + 3 < Length(Party.StandingsTeams)) then Inc(FirstTeam, 3)
+      else Exit;
+      ShowTeamPage;
+      Exit;
+    end;
     // check normal keys
     case PressedKey of
       SDLK_Q:
@@ -171,6 +181,13 @@ begin
 end;
 
 procedure TScreenPartyWin.OnShow;
+begin
+  inherited;
+  FirstTeam := 0;
+  ShowTeamPage;
+end;
+
+procedure TScreenPartyWin.ShowTeamPage;
 var
   Standings: TPartyTeams;
   TieCaption: UTF8String;
@@ -187,7 +204,7 @@ var
   end;
 
 begin
-  inherited;
+
 
   if not Help.SetHelpID(ID) then
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyWin');
@@ -199,7 +216,7 @@ begin
   for Row := 1 to High(RankDecoration) do
     for Rank := 1 to Row do
       Statics[RankDecoration[Row, Rank]].Visible :=
-        (Row <= Length(Ranking)) and (Ranking[Row - 1].Rank = Rank);
+        (FirstTeam = 0) and (Row <= Length(Ranking)) and (Ranking[Row - 1].Rank = Rank);
 
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(-1)]);
@@ -213,10 +230,10 @@ begin
   end
   else if TieCaption <> '' then
     Text[TextWinner].Text := TieCaption;
-  if (Length(Standings) >= 1) then
+  if (Length(Standings) >= FirstTeam + 1) then
   begin
-    Text[TextScoreTeam1].Text := IntToStr(Standings[Ranking[0].Team].Score);
-    Text[TextNameTeam1].Text := Standings[Ranking[0].Team].Name;
+    Text[TextScoreTeam1].Text := IntToStr(Standings[Ranking[FirstTeam + 0].Team].Score);
+    Text[TextNameTeam1].Text := Standings[Ranking[FirstTeam + 0].Team].Name;
 
     Text[TextScoreTeam1].Visible := true;
     Text[TextNameTeam1].Visible := true;
@@ -226,7 +243,7 @@ begin
     //Set Static Color to Team Color
     if (Theme.PartyWin.StaticTeam1BG.Color = 'TeamColor') then
     begin
-      I := GetTeamColor(Ranking[0].Team);
+      I := GetTeamColor(Ranking[FirstTeam + 0].Team);
       if (I <> -1) then
       begin
         Statics[StaticTeam1BG].Texture.ColR := Color[I].RGB.R;
@@ -237,7 +254,7 @@ begin
 
     if (Theme.PartyWin.StaticTeam1.Color = 'TeamColor') then
     begin
-      I := GetTeamColor(Ranking[0].Team);
+      I := GetTeamColor(Ranking[FirstTeam + 0].Team);
       if (I <> -1) then
       begin
         Statics[StaticTeam1].Texture.ColR := Color[I].RGB.R;
@@ -254,10 +271,10 @@ begin
     Statics[StaticTeam1BG].Visible := false;
   end;
 
-  if (Length(Standings) >= 2) then
+  if (Length(Standings) >= FirstTeam + 2) then
   begin
-    Text[TextScoreTeam2].Text := IntToStr(Standings[Ranking[1].Team].Score);
-    Text[TextNameTeam2].Text := Standings[Ranking[1].Team].Name;
+    Text[TextScoreTeam2].Text := IntToStr(Standings[Ranking[FirstTeam + 1].Team].Score);
+    Text[TextNameTeam2].Text := Standings[Ranking[FirstTeam + 1].Team].Name;
 
     Text[TextScoreTeam2].Visible := true;
     Text[TextNameTeam2].Visible := true;
@@ -267,7 +284,7 @@ begin
     //Set Static Color to Team Color
     if (Theme.PartyWin.StaticTeam2BG.Color = 'TeamColor') then
     begin
-      I := GetTeamColor(Ranking[1].Team);
+      I := GetTeamColor(Ranking[FirstTeam + 1].Team);
       if (I <> -1) then
       begin
         Statics[StaticTeam2BG].Texture.ColR := Color[I].RGB.R;
@@ -278,7 +295,7 @@ begin
 
     if (Theme.PartyWin.StaticTeam2.Color = 'TeamColor') then
     begin
-      I := GetTeamColor(Ranking[1].Team);
+      I := GetTeamColor(Ranking[FirstTeam + 1].Team);
       if (I <> -1) then
       begin
         Statics[StaticTeam2].Texture.ColR := Color[I].RGB.R;
@@ -295,10 +312,10 @@ begin
     Statics[StaticTeam2BG].Visible := false;
   end;
 
-  if (Length(Standings) >= 3) then
+  if (Length(Standings) >= FirstTeam + 3) then
   begin
-    Text[TextScoreTeam3].Text := IntToStr(Standings[Ranking[2].Team].Score);
-    Text[TextNameTeam3].Text := Standings[Ranking[2].Team].Name;
+    Text[TextScoreTeam3].Text := IntToStr(Standings[Ranking[FirstTeam + 2].Team].Score);
+    Text[TextNameTeam3].Text := Standings[Ranking[FirstTeam + 2].Team].Name;
 
     Text[TextScoreTeam3].Visible := true;
     Text[TextNameTeam3].Visible := true;
@@ -308,7 +325,7 @@ begin
     //Set Static Color to Team Color
     if (Theme.PartyWin.StaticTeam3BG.Color = 'TeamColor') then
     begin
-      I := GetTeamColor(Ranking[2].Team);
+      I := GetTeamColor(Ranking[FirstTeam + 2].Team);
       if (I <> -1) then
       begin
         Statics[StaticTeam3BG].Texture.ColR := Color[I].RGB.R;
@@ -319,7 +336,7 @@ begin
 
     if (Theme.PartyWin.StaticTeam3.Color = 'TeamColor') then
     begin
-      I := GetTeamColor(Ranking[2].Team);
+      I := GetTeamColor(Ranking[FirstTeam + 2].Team);
       if (I <> -1) then
       begin
         Statics[StaticTeam3].Texture.ColR := Color[I].RGB.R;
@@ -335,6 +352,10 @@ begin
     Statics[StaticTeam3].Visible := false;
     Statics[StaticTeam3BG].Visible := false;
   end;
+  if Length(Party.StandingsTeams) > 3 then
+    Text[TextWinner].Text := Text[TextWinner].Text + Format('  < %d/%d >',
+      [FirstTeam div 3 + 1, (Length(Party.StandingsTeams) + 2) div 3]);
+
 end;
 
 end.
