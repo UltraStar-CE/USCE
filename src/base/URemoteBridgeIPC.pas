@@ -49,11 +49,12 @@ type
     FThread: TThread;
     FOnCommand: TRemoteBridgeCommandEvent;
     FOnPartySeat: TRemotePartySeatEvent;
+    FOnPartyAudience: TRemotePartyQuizEvent;
     FOnPartyQuiz: TRemotePartyQuizEvent;
     FOnPartyFormation: TRemotePartyFormationEvent;
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
-    FPartyQuizSupported: boolean;
+    FPartyQuizSupported, FPartyAudienceSupported: boolean;
     FPartyFormationSupported, FPartyRosterEditSupported: boolean;
     FDisplayCode: UTF8String;
     FStatusSeq: integer;
@@ -70,6 +71,7 @@ type
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
+    procedure SetPartyAudienceSupported(Supported: boolean);
     procedure SetPartyQuizSupported(Supported: boolean);
     procedure SetPartyFormationSupported(Supported, RosterEdit: boolean);
     procedure ClearPlayers;
@@ -96,6 +98,7 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
+    function PartyAudienceSupported: boolean;
     function PartyQuizSupported: boolean;
     function PartyFormationSupported: boolean;
     function PartyRosterEditSupported: boolean;
@@ -110,6 +113,7 @@ type
       out StatusSeq: integer; out ConnectedPlayers: integer);
 
     property OnPartySeat: TRemotePartySeatEvent read FOnPartySeat write FOnPartySeat;
+    property OnPartyAudience: TRemotePartyQuizEvent read FOnPartyAudience write FOnPartyAudience;
     property OnPartyQuiz: TRemotePartyQuizEvent read FOnPartyQuiz write FOnPartyQuiz;
     property OnPartyFormation: TRemotePartyFormationEvent read FOnPartyFormation write FOnPartyFormation;
     property OnCommand: TRemoteBridgeCommandEvent read FOnCommand write FOnCommand;
@@ -377,6 +381,7 @@ begin
     begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
+      FPartyAudienceSupported := false;
       FPartyQuizSupported := false;
       FPartyFormationSupported := false;
       FPartyRosterEditSupported := false;
@@ -384,6 +389,26 @@ begin
       FPartyMicRequestStatus := pmrsUnknown;
       Inc(FStatusSeq);
     end;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+procedure TRemoteBridgeIPC.SetPartyAudienceSupported(Supported: boolean);
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    FPartyAudienceSupported := FConnected and Supported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyAudienceSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyAudienceSupported;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -1102,6 +1127,7 @@ begin
     if (DisplayCode <> '') then
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
         JsonGetBool(Obj, 'partyRosterEditV1', false));
@@ -1114,6 +1140,7 @@ begin
     if (DisplayCode <> '') then
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       if Assigned(FOwner.OnPartyQuiz) and (Obj.Get('interruptedQuizId', '') <> '') then
         FOwner.OnPartyQuiz(Obj);
@@ -1164,6 +1191,10 @@ begin
   else if MessageType = 'party.seat.claim' then
   begin
     if Assigned(FOwner.OnPartySeat) then FOwner.OnPartySeat(Obj);
+  end
+  else if MessageType = 'party.audience.result' then
+  begin
+    if Assigned(FOwner.OnPartyAudience) then FOwner.OnPartyAudience(Obj);
   end
   else if (MessageType = 'party.quiz.guess') or (MessageType = 'party.quiz.ack') then
   begin

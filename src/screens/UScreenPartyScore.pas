@@ -45,7 +45,9 @@ uses
 type
   TScreenPartyScore = class(TMenu)
     private
-      FRosterHint: integer;
+      FirstTeam: integer;
+      FRosterHint, FAudienceHint: integer;
+      procedure ShowTeamPage;
     public
       TextScoreTeam:    array[0..2] of integer;
       TextRoundPoints:  array[0..2] of integer;
@@ -74,7 +76,7 @@ uses
   ULanguage,
   ULog,
   UMain,
-  UParty, URemoteBridgeIPC,
+  UParty, UPartyAudience, UPartyRoundResults, URemoteBridgeIPC,
   USkins,
   USong,
   UUnicodeUtils;
@@ -99,6 +101,14 @@ begin
       end;
       if (PressedKey = SDLK_RETURN) and not ScreenPartyPlayer.RosterEditReady then Exit;
     end;
+    if (PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) then
+    begin
+      if (PressedKey = SDLK_LEFT) and (FirstTeam >= 3) then Dec(FirstTeam, 3)
+      else if (PressedKey = SDLK_RIGHT) and (FirstTeam + 3 < Length(Party.RoundTeams)) then Inc(FirstTeam, 3)
+      else Exit;
+      ShowTeamPage;
+      Exit;
+    end;
     // check normal keys
     case PressedKey of
       SDLK_Q:
@@ -114,6 +124,7 @@ begin
       SDLK_BACKSPACE,
       SDLK_RETURN:
         begin
+          if AudienceOpen then Exit;
           AudioPlayback.PlaySound(SoundLib.Start);
 
           Party.NextRound; //< go to next round
@@ -205,6 +216,8 @@ begin
   HintStyle.Align := 1;
   HintStyle.Text := '';
   FRosterHint := AddText(HintStyle);
+  HintStyle.Y := 471;
+  FAudienceHint := AddText(HintStyle);
   WinnerCaption := -1;
   for CaptionIndex := 0 to High(Theme.PartyScore.Text) do
     if Theme.PartyScore.Text[CaptionIndex].Text = Language.Translate('PARTY_SCORE_WINS2') then
@@ -234,26 +247,54 @@ begin
   else if Party.CanEditRoster and RemoteBridgeIPC.PartyRosterEditSupported then
     Caption := Language.Translate('PARTY_ROSTER_EDIT');
   if Text[FRosterHint].Text <> Caption then Text[FRosterHint].Text := Caption;
+  Caption := AudienceSummary;
+  if (Caption = '') and (AudienceRoundKind in [pakVote, pakTap]) and
+     not RemoteBridgeIPC.PartyAudienceSupported then
+    Caption := Language.Translate('PARTY_AUDIENCE_UNAVAILABLE');
+  if Text[FAudienceHint].Text <> Caption then Text[FAudienceHint].Text := Caption;
   Result := inherited Draw;
 end;
 
 procedure TScreenPartyScore.OnHide;
 begin
+  CloseAudience;
   if ScreenPartyPlayer.RosterEditOpen then ScreenPartyPlayer.CloseFormation;
   inherited;
 end;
 
 procedure TScreenPartyScore.OnShow;
 var
+  Team: integer;
+  Targets, Performing: TAudienceLabels;
+  Kind: TPartyAudienceKind;
+begin
+  inherited;
+  FirstTeam := 0;
+  Kind := AudienceRoundKind;
+  if (Kind in [pakVote, pakTap]) and
+     (Party.Rounds[Party.CurrentRound].CommittedResult.Outcome = proCompleted) then
+  begin
+    SetLength(Targets, Length(Party.RoundTeams));
+    for Team := 0 to High(Party.RoundTeams) do Targets[Team] := Party.RoundTeams[Team].Name;
+    SetLength(Performing, Length(Party.RoundTeams) * Party.TeamVoiceCount);
+    for Team := 0 to High(Performing) do Performing[Team] := Party.TeamSingerParticipantId(Team);
+    OpenAudience(Kind, Targets, Performing, 8000);
+  end;
+  SoundLib.StartBgMusic;
+  ShowTeamPage;
+end;
+
+procedure TScreenPartyScore.ShowTeamPage;
+var
   TieCaption: UTF8String;
   Ranking: AParty_TeamRanking;
   RoundTeams: TPartyTeams;
-  Team, RoundPoints, TextIndex, Rank: integer;
+  Index, Team, RoundPoints, TextIndex, Rank: integer;
   Decoration: TTexture;
   HasTeam: boolean;
   Total, Gain: UTF8String;
 begin
-  inherited;
+
 
   if not Help.SetHelpID(ID) then
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyScore');
@@ -267,7 +308,8 @@ begin
   RoundTeams := Party.RoundTeams;
   for Team := 0 to High(TextRoundPoints) do
   begin
-    HasTeam := Team < Length(RoundTeams);
+    Index := FirstTeam + Team;
+    HasTeam := Index < Length(RoundTeams);
     Text[TextScoreTeam[Team]].Visible := HasTeam;
     TextIndex := TextRoundPoints[Team];
     if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam;
@@ -275,13 +317,13 @@ begin
     Statics[StaticTeam[Team]].Visible := HasTeam;
     Statics[StaticTeamBG[Team]].Visible := HasTeam;
     Statics[StaticTeamDeco[Team]].Visible := HasTeam and
-      (not Theme.PartyScore.DecoTextures.ChangeTextures or (Team < Length(Ranking)));
+      (not Theme.PartyScore.DecoTextures.ChangeTextures or (Index < Length(Ranking)));
     if not HasTeam then Continue;
 
-    Text[TextNameTeam[Team]].Text := UTF8String(RoundTeams[Team].Name);
-    if Theme.PartyScore.DecoTextures.ChangeTextures and (Team < Length(Ranking)) then
+    Text[TextNameTeam[Team]].Text := UTF8String(RoundTeams[Index].Name);
+    if Theme.PartyScore.DecoTextures.ChangeTextures and (Index < Length(Ranking)) then
     begin
-      Rank := Ranking[Team].Rank - 1;
+      Rank := Ranking[Index].Rank - 1;
       if (Rank >= 0) and (Rank < Length(DecoTex)) and Assigned(DecoTex[Rank]) then
       begin
         Decoration := DecoTex[Rank].Clone;
@@ -296,8 +338,8 @@ begin
         end;
       end;
     end;
-    RoundPoints := Party.CurrentRoundPoints(Team);
-    Total := IntToStr(RoundTeams[Team].Score);
+    RoundPoints := Party.CurrentRoundPoints(Index);
+    Total := IntToStr(RoundTeams[Index].Score);
     Gain := Format(Language.Translate('PARTY_SCORE_ROUND_POINTS'), [RoundPoints]);
     if TextIndex >= 0 then
       Text[TextIndex].Text := Gain
@@ -320,7 +362,11 @@ begin
     Text[TextWinner].Text := TieCaption;
 
   //start Background-Music
-  SoundLib.StartBgMusic;
+
+  if Length(Party.RoundTeams) > 3 then
+    Text[TextWinner].Text := Text[TextWinner].Text + Format('  < %d/%d >',
+      [FirstTeam div 3 + 1, (Length(Party.RoundTeams) + 2) div 3]);
+
 end;
 
 end.

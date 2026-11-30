@@ -327,11 +327,11 @@ begin
   if not Result then Exit;
   for I := 0 to High(Party.Teams) do
   begin
-    Ini.SingColor[I] := Num[I];
-    Ini.TeamColor[I] := Num[I];
+    if I <= High(Num) then Ini.TeamColor[I] := Num[I];
+    Ini.SingColor[I] := Ini.TeamColor[I];
     AvatarPlayerTextures[I + 1] := NoAvatarTexture[I + 1];
 
-    Col := GetPlayerColor(Num[I]);
+    Col := GetPlayerColor(Ini.TeamColor[I]);
 
     if Skin.ColorizeDefaultAvatars then
     begin
@@ -866,6 +866,21 @@ begin
   Result := nil;
 end;
 
+function FormationSettings(BetweenRounds: boolean): TPartyModeOptions;
+begin
+  Result := nil;
+  if not BetweenRounds then Result := Copy(FormationOptions);
+  SetLength(Result, Length(Result) + 1);
+  with Result[High(Result)] do
+  begin
+    Key := 'audience_reactions';
+    LabelText := 'PARTY_OPTION_AUDIENCE_REACTIONS';
+    Values := TPartyOptionValues.Create(0, 1);
+    ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'OPTION_VALUE_ON');
+    DefaultValue := Ord(Party.ReactionsEnabled);
+  end;
+end;
+
 function FormationSchema(Options: TPartyModeOptions): TJSONObject;
 var
   Entries, Choices: TJSONArray;
@@ -875,7 +890,7 @@ var
   Caption: UTF8String;
 begin
   Entries := TJSONArray.Create;
-  Result := TJSONObject.Create(['label', Language.Translate('MODE_RANDOMTARGETTEAM_NAME'),
+  Result := TJSONObject.Create(['label', Language.Translate('PARTY_HOST_SETTINGS'),
     'options', Entries]);
   for Option in Options do
   begin
@@ -883,6 +898,7 @@ begin
     Entry := TJSONObject.Create(['key', Option.Key, 'label', Language.Translate(Option.LabelText),
       'default', Option.DefaultValue, 'values', Choices]);
     if Option.MaximumKey <> '' then Entry.Add('maximum', Option.MaximumKey);
+    if Option.ActivityKey <> '' then Entry.Add('activity', Option.ActivityKey);
     Entries.Add(Entry);
     for I := 0 to High(Option.Values) do
     begin
@@ -944,15 +960,12 @@ begin
   Inc(FFormationSerial);
   FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
   Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
-    'requestId', FFormationId + '-open', 'maxTeams', Length(CountPlayer),
-    'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', Length(CountPlayer) * IMaxPlayerCount]);
+    'requestId', FFormationId + '-open', 'maxTeams', IMaxPlayerCount,
+    'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', IMaxPlayerCount * IMaxPlayerCount]);
   try
-    if Assigned(Seed) then Packet.Add('betweenRounds', Seed)
-    else
-    begin
-      Options := FormationOptions;
-      if Length(Options) > 0 then Packet.Add('roundSchema', FormationSchema(Options));
-    end;
+    Options := FormationSettings(Assigned(Seed));
+    Packet.Add('roundSchema', FormationSchema(Options));
+    if Assigned(Seed) then Packet.Add('betweenRounds', Seed);
     RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
   finally
     Packet.Free;
@@ -1138,7 +1151,7 @@ var
   TeamId, PlayerId, TeamName, PlayerName: UTF8String;
   I, J, K, ExistingTeam, ExpectedCount, AddedCount: integer;
   ExistingMember: TParty_PlayerInfo;
-  PhoneMic: boolean;
+  PhoneMic, ReactionsEnabled: boolean;
   UsedIds, UsedTeams: TStringList;
   function MatchEntry(Entries: TJSONData; const Key, Id: UTF8String): TJSONObject;
   var Index: integer;
@@ -1155,19 +1168,25 @@ begin
   if not Assigned(FFormationState) or
      (Draft.Get('revision', -1) <> FFormationState.Get('revision', -1) + 1) or
      (Draft.Get('hostPlayerId', '') <> FFormationState.Get('hostPlayerId', '')) then Exit;
-  Options := FormationOptions;
+  Options := FormationSettings(FBetweenRounds);
   if not ReadFormationDefaults(Draft.Find('roundDefaults'), Options, Defaults) or
      not ReadFormationDefaults(FFormationState.Find('roundDefaults'), Options, PublishedDefaults) or
      (Length(Defaults) <> Length(PublishedDefaults)) then Exit('invalid_round_options');
   for I := 0 to High(Defaults) do
     if Defaults[I] <> PublishedDefaults[I] then Exit('invalid_round_options');
+  ReactionsEnabled := Party.ReactionsEnabled;
+  if Length(Defaults) > 0 then
+  begin
+    ReactionsEnabled := Defaults[High(Defaults)] = 1;
+    SetLength(Defaults, Length(Defaults) - 1);
+  end;
   if not FormationRoomMatches or not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
   if FBetweenRounds and (not Party.CanEditRoster or not Draft.Get('betweenRounds', false)) then Exit('lobby_closed');
   PublishedTeams := FFormationState.Find('teams');
   PublishedPeople := FFormationState.Find('participants');
   TeamList := Draft.Find('teams');
   if not (TeamList is TJSONArray) or not (PublishedPeople is TJSONArray) or
-     (TeamList.Count < Party_Teams_Min) or (TeamList.Count > Length(CountPlayer)) then Exit('invalid_roster');
+     (TeamList.Count < Party_Teams_Min) or (TeamList.Count > IMaxPlayerCount) then Exit('invalid_roster');
 
   ExpectedCount := 0;
   for I := 0 to PublishedPeople.Count - 1 do
@@ -1178,7 +1197,7 @@ begin
       if Person.Get('teamId', '') = '' then Exit('choose_teams');
       Inc(ExpectedCount);
     end;
-  if ExpectedCount > Length(CountPlayer) * IMaxPlayerCount then Exit('invalid_roster');
+  if ExpectedCount > IMaxPlayerCount * IMaxPlayerCount then Exit('invalid_roster');
   AddedCount := 0;
   Candidate := TPartyGame.Create;
   UsedIds := TStringList.Create;
@@ -1245,6 +1264,7 @@ begin
             if ExistingMember.ParticipantId = '' then Exit;
       if not Party.RemainingRoundsAllow(Candidate) then Exit('round_roster_incompatible');
       FFormationOrganizer := Draft.Get('hostPlayerId', '');
+      Party.ReactionsEnabled := ReactionsEnabled;
       Party.ReplaceCompletedRoster(Candidate.Teams);
       Exit('');
     end;
@@ -1254,6 +1274,7 @@ begin
     SetLength(Party.Teams, Length(Candidate.Teams));
     for K := 0 to High(Candidate.Teams) do Party.Teams[K] := Candidate.Teams[K];
     Party.FormationDefaults := Defaults;
+    Party.ReactionsEnabled := ReactionsEnabled;
     if FinishParty(false) then Result := ''
     else
     begin
