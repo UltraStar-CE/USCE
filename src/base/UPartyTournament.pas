@@ -31,8 +31,6 @@ interface
   {$MODE DELPHI}
 {$ENDIF}
 
-{$I switches.inc}
-
 uses UChallengeGroups;
 
 const

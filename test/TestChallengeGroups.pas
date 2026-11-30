@@ -2,7 +2,7 @@ program TestChallengeGroups;
 
 {$IFDEF FPC}{$MODE Delphi}{$ENDIF}
 
-uses SysUtils, UChallengeGroups;
+uses SysUtils, UChallengeGroups, UPartyRoundResults;
 
 procedure Check(Condition: boolean; const Failure: string);
 begin
@@ -61,6 +61,7 @@ begin
   Check(not Groups.RecordHeat(Heat.Id, [900, 900, 850, 800, -1], true), 'Reject invalid results');
   Rows := Groups.Standings;
   Check(Rows[0].Played = 0, 'Rejected results cannot partially commit');
+  Check(Groups.LastResult.Outcome = proPending, 'An abort leaves the heat open for retry');
   Check(not Groups.Configure(2, 3, 1), 'Two players use the existing knockout');
   Check(not Groups.Configure(5, 25, 1), 'Unsupported input count is rejected');
   Check(not Groups.Configure(5, 5, 0), 'At least one cycle is required');
@@ -68,6 +69,9 @@ begin
     (Retry.Entrants[0] = Heat.Entrants[0]), 'Retries reuse the same heat');
   Check(Groups.RecordHeat(Heat.Id, [900, 900, 850, 800, 800], true), 'Accept a finished tied heat');
   Check(not Groups.RecordHeat(Heat.Id, [900, 900, 850, 800, 800], true), 'Reject duplicate finish');
+  Check((Groups.LastResult.Id = Heat.Id) and
+    (Groups.LastResult.RawScores[2] = 850) and (Groups.LastResult.Points[2] = 1),
+    'The committed result retains singer scores independently of standings points');
   Rows := Groups.Standings;
   Check((Rows[0].Points = 3) and (Rows[0].Rank = 1) and
     (Rows[1].Points = 3) and (Rows[1].Rank = 1), 'Tied first receives three points each');
