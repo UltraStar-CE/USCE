@@ -303,6 +303,8 @@ uses
   ULog,
   UNote,
   UGraphic,
+  UParty,
+  UPartyAudience, UPartyRoundResults,
   USkins,
   UScale,
   UDataBase;
@@ -1055,6 +1057,7 @@ var
   TextSize: integer;
   MaxTextW, LeftEdge, RightEdge: real;
   Scale: real;
+  Score: integer;
 begin
   Drawing := false;
 
@@ -1084,9 +1087,14 @@ begin
     Renderer.DrawTexture(Background);
 
     if PartyRow >= 0 then
-      ScoreStr := IntToStr(PartyRows[PartyRow].Value)
+      Score := PartyRows[PartyRow].Value
     else
-      ScoreStr := IntToStr(Max(0, Players[Index].ScoreDisplayed));
+    begin
+      Score := Max(0, Players[Index].ScoreDisplayed);
+      if AudienceRoundKind = pakCheer then
+        Score := CombinePartyCheerScore(Score, CheerPoints(Index), true).Total;
+    end;
+    ScoreStr := IntToStr(Score);
     while (Length(ScoreStr) < Theme.Sing.ScoreDigits) do
       ScoreStr := '0' + ScoreStr;
     if PartyRow >= 0 then

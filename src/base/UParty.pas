@@ -293,6 +293,7 @@ type
     function RemainingRoundsAllow(Candidate: TPartyGame): boolean;
     procedure ReplaceCompletedRoster(const NewTeams: TPartyTeams);
     function StandingsTeams: TPartyTeams;
+    function CheerScore(Team, RawSinging: integer): TPartyCheerBreakdown;
     function CurrentRoundPoints(Team: integer): integer;
 
     { true if in a Party Game (not in standard mode) }
@@ -378,6 +379,7 @@ uses
   USong,
   USongs,
   UNote,
+  UPartyAudience,
   UPartyTournament,
   UScreenScore,
   USingScores,
@@ -658,6 +660,7 @@ function TPartyGame.ModePlayable(I: integer): boolean;
     J: integer;
 begin
   if NeedsRemoteAudience(Modes[I].SessionOption) and (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then Exit(false);
+  if (Modes[I].SessionOption = 'rapid_tap') and not RemoteBridgeIPC.PartyCheerSupported then Exit(false);
   if (Length(Teams) = 0) then
     Result := true
   else
@@ -1151,10 +1154,16 @@ begin
   Result := CommitCurrentRound(Candidate);
 end;
 
+function TPartyGame.CheerScore(Team, RawSinging: integer): TPartyCheerBreakdown;
+begin
+  Result := CombinePartyCheerScore(RawSinging, CheerPoints(Team), HasRoundCheers);
+end;
+
 procedure TPartyGame.CompleteSingingRound;
 var
   Mode, Lane: integer;
-  Scores: TPartyRoundScores;
+  Scores, CheerTotals: TPartyRoundScores;
+  CheerScores: TPartyCheerBreakdowns;
   Candidate: TPartyRoundResult;
   Outcome: TPartyRoundOutcome;
   Eligible: boolean;
@@ -1176,11 +1185,24 @@ begin
   Outcome := proVoid;
   if Eligible then
   begin
-    if not Rounds[CurRound].RankingSet and (Length(Scores) = Length(RoundTeams)) then
+    if (AudienceRoundKind = pakCheer) and (Length(Scores) = Length(RoundTeams)) then
+    begin
+      SetLength(CheerScores, Length(Scores));
+      SetLength(CheerTotals, Length(Scores));
+      // Rapid Tap has one singing lane per team, in the same order as RoundTeams.
+      for Lane := 0 to High(Scores) do
+      begin
+        CheerScores[Lane] := CheerScore(Lane, Scores[Lane]);
+        CheerTotals[Lane] := CheerScores[Lane].Total;
+      end;
+      SetRanking(RankPartyScores(CheerTotals, prmDense));
+    end
+    else if not Rounds[CurRound].RankingSet and (Length(Scores) = Length(RoundTeams)) then
       SetRanking(RankPartyScores(Scores, prmDense));
     if Length(Rounds[CurRound].Ranking) > 0 then Outcome := proCompleted;
   end;
   Candidate := MakePartyRoundResult(CurRound, prkSinging, Scores, Rounds[CurRound].Ranking, Outcome);
+  Candidate.CheerScores := CheerScores;
   CommitCurrentRound(Candidate);
 end;
 
@@ -2124,7 +2146,10 @@ begin
   Result := Rounds[CurRound].UnavailableReason;
   if Result = '' then Result := TeamRosterBlockReason;
   if Result <> '' then Exit;
-  if NeedsRemoteAudience(Modes[ActiveMode].SessionOption) and (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then
+  // A scheduled Rapid Tap round can still run as a singing round if its audience leaves.
+  if (Modes[ActiveMode].SessionOption <> 'rapid_tap') and
+     NeedsRemoteAudience(Modes[ActiveMode].SessionOption) and
+     (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then
     Exit('PARTY_AUDIENCE_UNAVAILABLE');
   if IsPrivateQuiz then Exit;
   HandoffReady := RefreshMicHandoff;

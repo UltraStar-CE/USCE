@@ -14,16 +14,23 @@ type
   end;
   AParty_TeamRanking = array of TParty_TeamRanking;
   TPartyRoundScores = array of integer;
+  TPartyCheerBreakdown = record
+    Singing, Audience, Total: integer;
+  end;
+  TPartyCheerBreakdowns = array of TPartyCheerBreakdown;
 
   TPartyRoundResult = record
     Id: integer;
     Kind: TPartyRoundKind;
     Outcome: TPartyRoundOutcome;
     RawScores: TPartyRoundScores; // Singer slots for singing and heats, team slots for quiz.
+    CheerScores: TPartyCheerBreakdowns; // Rapid Tap breakdown by team slot.
     Ranking: AParty_TeamRanking; // In team or entrant slot order.
     Points: TPartyRoundScores; // Standings points by team or entrant slot.
   end;
 
+function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
+  HasRoundCheers: boolean): TPartyCheerBreakdown;
 function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
 function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
   const RawScores: array of integer; const Ranking: AParty_TeamRanking;
@@ -32,6 +39,21 @@ function TryCommitPartyRound(var Target: TPartyRoundResult; ExpectedId: integer;
   ExpectedKind: TPartyRoundKind; const Candidate: TPartyRoundResult): boolean;
 
 implementation
+
+uses Math;
+
+function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
+  HasRoundCheers: boolean): TPartyCheerBreakdown;
+begin
+  Result.Singing := RawSinging;
+  Result.Audience := 0;
+  if HasRoundCheers then
+  begin
+    Result.Singing := EnsureRange(RawSinging, 0, 10000) div 2;
+    Result.Audience := EnsureRange(AudiencePoints, 0, 5000);
+  end;
+  Result.Total := Result.Singing + Result.Audience;
+end;
 
 function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
 var
@@ -90,6 +112,7 @@ begin
   if not Result then Exit;
   Target := Candidate;
   Target.RawScores := Copy(Candidate.RawScores);
+  Target.CheerScores := Copy(Candidate.CheerScores);
   Target.Ranking := Copy(Candidate.Ranking);
   Target.Points := Copy(Candidate.Points);
 end;
