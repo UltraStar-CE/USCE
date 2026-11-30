@@ -57,6 +57,10 @@ type
   end;
 
   TScreenPartyTournamentRounds = class(TMenu)
+    private
+      ResultPos: array[0..3, 0..15] of record X, Y: real end;
+      procedure ShowGroupStandings;
+
     public
 
       TextNamePlayer: array[0..1, 0..7] of cardinal;
@@ -98,14 +102,6 @@ type
       procedure DrawGridBlock1();
       procedure DrawGridBlock2();
 
-      function EliminatedPlayer(Id: integer): boolean;
-      function ExistPlayers(Phase: integer): boolean;
-
-      function GetPlayers8Final(): NextPlayers;
-      function GetPlayers4Final(): NextPlayers;
-      function GetPlayers2Final(): NextPlayers;
-      function GetPlayersFinal(): NextPlayers;
-
       procedure PlayerColorButton(K: integer; Interact: integer);
       function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
   end;
@@ -116,7 +112,7 @@ const
 implementation
 
 uses
-  UGraphic,
+  UGraphic, UChallengeGroups,
   UHelp,
   ULanguage,
   ULog,
@@ -152,6 +148,10 @@ begin
         end;
     end;
 
+    if Assigned(PartyTournament.Groups) then
+      case PressedKey of
+        SDLK_RIGHT, SDLK_LEFT, SDLK_DOWN, SDLK_UP: Exit;
+      end;
     SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
@@ -169,15 +169,18 @@ begin
       SDLK_RETURN :
         begin
 
-          if (PartyTournament.TournamentFinish) then
+          if PartyTournament.TournamentFinish or (Assigned(PartyTournament.Groups) and PartyTournament.Groups.Finished) then
           begin
             OnFinish(true, nil);
           end
           else
           begin
 
-            Ini.SingColor[0] := Num[0];
-            Ini.SingColor[1] := Num[1];
+            if not Assigned(PartyTournament.Groups) then
+            begin
+              Ini.SingColor[0] := Num[0];
+              Ini.SingColor[1] := Num[1];
+            end;
 
             LoadPlayersColors;
 
@@ -390,6 +393,29 @@ begin
 
 end;
 
+procedure TScreenPartyTournamentRounds.ShowGroupStandings;
+var Rows: TChallengeStandings; Heat: TChallengeHeat; I, Lane: integer;
+begin
+  Rows := PartyTournament.Groups.Standings;
+  if PartyTournament.Groups.CurrentHeat(Heat) then
+    Text[TextWinner].Text := Format(Language.Translate('CHALLENGE_HEAT'), [Heat.Id, PartyTournament.Groups.HeatCount])
+  else Text[TextWinner].Text := Language.Translate('CHALLENGE_FINAL_STANDINGS');
+  for I := 0 to High(NextPlayersMark) do
+  begin
+    Button[I].Visible := I < Length(Rows);
+    Button[I].Selectable := Button[I].Visible;
+    Button[I].SetSelect(false);
+    Button[I].Texture.Alpha := 1;
+    Text[NextPlayersMark[I]].Text := '';
+    if not Button[I].Visible then Continue;
+    Button[I].Text[0].Text := Format('%d. %s (%d)', [Rows[I].Rank,
+      ScreenPartyTournamentPlayer.PlayersName[Rows[I].Entrant], Rows[I].Points]);
+    for Lane := 0 to High(Heat.Entrants) do
+      if Rows[I].Entrant = Heat.Entrants[Lane] then
+        Text[NextPlayersMark[I]].Text := 'P' + IntToStr(Lane + 1);
+  end;
+end;
+
 procedure TScreenPartyTournamentRounds.OnShow;
 var
   I, J, Count: integer;
@@ -400,6 +426,11 @@ begin
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentRounds)');
 
+  if Assigned(PartyTournament.Groups) then
+  begin
+    ShowGroupStandings;
+    Exit;
+  end;
   CountPlayer := PartyTournament.PlayersCount;
 
   for I := 0 to 1 do
@@ -420,94 +451,13 @@ begin
     end;
   end;
 
-  if (CountPlayer >= 2) then
+  for I := 0 to CountPlayer - 1 do
   begin
-    Button[TextNamePlayer[0, 0]].Visible := true;
-    Button[TextNamePlayer[1, 0]].Visible := true;
+    J := BracketSeedOrder[I];
+    Button[TextNamePlayer[J div 8, J mod 8]].Visible := true;
   end;
-
-  if (CountPlayer >= 3) then
-    Button[TextNamePlayer[0, 4]].Visible := true;
-
-  if (CountPlayer >= 4) then
-    Button[TextNamePlayer[1, 4]].Visible := true;
-
-  if (CountPlayer >= 5) then
-    Button[TextNamePlayer[0, 3]].Visible := true;
-
-  if (CountPlayer >= 6) then
-    Button[TextNamePlayer[1, 3]].Visible := true;
-
-  if (CountPlayer >= 7) then
-    Button[TextNamePlayer[0, 7]].Visible := true;
-
-  if (CountPlayer >= 8) then
-    Button[TextNamePlayer[1, 7]].Visible := true;
-
-  if (CountPlayer >= 9) then
-    Button[TextNamePlayer[0, 1]].Visible := true;
-
-  if (CountPlayer >= 10) then
-    Button[TextNamePlayer[1, 1]].Visible := true;
-
-  if (CountPlayer >= 11) then
-    Button[TextNamePlayer[0, 5]].Visible := true;
-
-  if (CountPlayer >= 12) then
-    Button[TextNamePlayer[1, 5]].Visible := true;
-
-  if (CountPlayer >= 13) then
-    Button[TextNamePlayer[0, 2]].Visible := true;
-
-  if (CountPlayer >= 14) then
-    Button[TextNamePlayer[1, 2]].Visible := true;
-
-  if (CountPlayer >= 15) then
-    Button[TextNamePlayer[0, 6]].Visible := true;
-
-  if (CountPlayer = 16) then
-    Button[TextNamePlayer[1, 6]].Visible := true;
-
   Count := 0;
-
-  if (PartyTournament.Phase = 0) then
-    PartyTournament.Next := GetPlayers8Final();
-
-  if (PartyTournament.Next.Player1 = PartyTournament.Next.Player2) and (ExistPlayers(PartyTournament.Phase)) then
-  begin
-    PartyTournament.LastPlayer := -1;
-    PartyTournament.Next := GetPlayers8Final();
-  end;
-
-  if (PartyTournament.Phase = 0) and (PartyTournament.Next.Player1 = PartyTournament.Next.Player2) then
-    PartyTournament.Phase := 1;
-
-  if (PartyTournament.Phase = 1) then
-    PartyTournament.Next := GetPlayers4Final();
-
-  if (PartyTournament.Next.Player1 = PartyTournament.Next.Player2) and (ExistPlayers(PartyTournament.Phase)) then
-  begin
-    PartyTournament.LastPlayer := -1;
-    PartyTournament.Next := GetPlayers4Final();
-  end;
-
-  if (PartyTournament.Phase = 1) and (PartyTournament.Next.Player1 = PartyTournament.Next.Player2) then
-    PartyTournament.Phase := 2;
-
-  if (PartyTournament.Phase = 2) then
-    PartyTournament.Next := GetPlayers2Final();
-
-  if (PartyTournament.Next.Player1 = PartyTournament.Next.Player2) and (ExistPlayers(PartyTournament.Phase)) then
-  begin
-    PartyTournament.LastPlayer := -1;
-    PartyTournament.Next := GetPlayers2Final();
-  end;
-
-  if (PartyTournament.Phase = 2) and (PartyTournament.Next.Player1 = PartyTournament.Next.Player2) then
-    PartyTournament.Phase := 3;
-
-  if (PartyTournament.Phase = 3) then
-    PartyTournament.Next := GetPlayersFinal();
+  PartyTournament.SelectNextPair;
 
   for I := 0 to 15 do
   begin
@@ -595,359 +545,10 @@ begin
 
 end;
 
-function TScreenPartyTournamentRounds.EliminatedPlayer(Id: integer): boolean;
-var
-  I: integer;
-  Find: boolean;
-begin
-
-  Find := false;
-
-  for I := 0 to High(PartyTournament.EliminatedPlayers) do
-  begin
-    if (PartyTournament.EliminatedPlayers[I] = Id) then
-      Find := true;
-  end;
-
-  Result := Find;
-end;
-
-function TScreenPartyTournamentRounds.ExistPlayers(Phase: integer): boolean;
-var
-  I, CountV, CountE, Total, Valor: integer;
-begin
-  CountV := 0;
-
-  for I := 0 to 15 do
-  begin
-    if not(Button[I].Visible) then
-        CountV := CountV + 1;
-  end;
-
-  CountE := Length(PartyTournament.EliminatedPlayers);
-  Total := CountV + CountE;
-
-  case Phase of
-    0: Valor := 8;
-    1: Valor := 12;
-    2: Valor := 14;
-  end;
-
-  if (Total < Valor) then
-    Result := true
-  else
-    Result := false;
-
-end;
-
-function TScreenPartyTournamentRounds.GetPlayers8Final(): NextPlayers;
-var
-  Count: integer;
-  _Next: NextPlayers;
-  Find: boolean;
-begin
-  _Next.Player1 := 0;
-  _Next.Player2 := 0;
-
-  Count := 0;
-  Find := false;
-
-  while (Count < 15) and (Find = false) do
-  begin
-
-    if (Count > PartyTournament.LastPlayer) and (Button[Count].Visible) and (Button[Count + 1].Visible)
-      and not(EliminatedPlayer(Count)) and not(EliminatedPlayer(Count + 1)) then
-    begin
-      _Next.Player1 := Count;
-      _Next.Player2 := Count + 1;
-
-      Find:= true;
-    end;
-
-    Count := Count + 2;
-  end;
-
-  Result := _Next;
-end;
-
-function TScreenPartyTournamentRounds.GetPlayers4Final(): NextPlayers;
-var
-  _Next: NextPlayers;
-  Find: boolean;
-begin
-  _Next.Player1 := -1;
-  _Next.Player2 := -1;
-
-  Find := false;
-
-  if (PartyTournament.LastPlayer < 1) then
-  begin
-    if (Button[0].Visible) and not EliminatedPlayer(0) then
-      _Next.Player1 := 0;
-
-    if (Button[1].Visible) and not EliminatedPlayer(1) then
-      _Next.Player1 := 1;
-  end;
-
-  if (PartyTournament.LastPlayer < 3) then
-  begin
-    if (Button[2].Visible) and not EliminatedPlayer(2) then
-      _Next.Player2 := 2;
-
-    if (Button[3].Visible) and not EliminatedPlayer(3) then
-      _Next.Player2 := 3;
-  end;
-
-  if (_Next.Player1 <> -1) and (_Next.Player2 <> -1) then
-    Find := true;
-
-  if not Find then
-  begin
-    _Next.Player1 := -1;
-    _Next.Player2 := -1;
-
-    if (PartyTournament.LastPlayer < 5) then
-    begin
-      if (Button[4].Visible) and not EliminatedPlayer(4) then
-        _Next.Player1 := 4;
-
-      if (Button[5].Visible) and not EliminatedPlayer(5) then
-        _Next.Player1 := 5;
-    end;
-
-    if (PartyTournament.LastPlayer < 7) then
-    begin
-      if (Button[6].Visible) and not EliminatedPlayer(6) then
-        _Next.Player2 := 6;
-
-      if (Button[7].Visible) and not EliminatedPlayer(7) then
-        _Next.Player2 := 7;
-    end;
-
-    if (_Next.Player1 <> -1) and (_Next.Player2 <> -1) then
-        Find := true;
-  end;
-
-  if not Find then
-  begin
-    _Next.Player1 := -1;
-    _Next.Player2 := -1;
-
-    if (PartyTournament.LastPlayer < 9) then
-    begin
-      if (Button[8].Visible) and not EliminatedPlayer(8) then
-        _Next.Player1 := 8;
-
-      if (Button[9].Visible) and not EliminatedPlayer(9) then
-        _Next.Player1 := 9;
-    end;
-
-    if (PartyTournament.LastPlayer < 11) then
-    begin
-      if (Button[10].Visible) and not EliminatedPlayer(10) then
-        _Next.Player2 := 10;
-
-      if (Button[11].Visible) and not EliminatedPlayer(11) then
-        _Next.Player2 := 11;
-    end;
-
-    if (_Next.Player1 <> -1) and (_Next.Player2 <> -1) then
-        Find := true;
-  end;
-
-  if not Find then
-  begin
-    _Next.Player1 := -1;
-    _Next.Player2 := -1;
-
-    if (PartyTournament.LastPlayer < 13) then
-    begin
-      if (Button[12].Visible) and not EliminatedPlayer(12) then
-        _Next.Player1 := 12;
-
-      if (Button[13].Visible) and not EliminatedPlayer(13) then
-        _Next.Player1 := 13;
-    end;
-
-    if (PartyTournament.LastPlayer < 15) then
-    begin
-      if (Button[14].Visible) and not EliminatedPlayer(14) then
-        _Next.Player2 := 14;
-
-      if (Button[15].Visible) and not EliminatedPlayer(15) then
-        _Next.Player2 := 15;
-    end;
-
-    if (_Next.Player1 <> -1) and (_Next.Player2 <> -1) then
-        Find := true;
-  end;
-
-  if not Find then
-  begin
-    _Next.Player1 := 0;
-    _Next.Player2 := 0;
-  end;
-
-  Result := _Next;
-end;
-
-function TScreenPartyTournamentRounds.GetPlayers2Final(): NextPlayers;
-var
-  _Next: NextPlayers;
-  Find: boolean;
-begin
-
-  _Next.Player1 := -1;
-  _Next.Player2 := -1;
-
-  Find := false;
-
-  if (PartyTournament.LastPlayer < 3) then
-  begin
-    if (Button[0].Visible) and not EliminatedPlayer(0) then
-      _Next.Player1 := 0;
-
-    if (Button[1].Visible) and not EliminatedPlayer(1) then
-      _Next.Player1 := 1;
-
-    if (Button[2].Visible) and not EliminatedPlayer(2) then
-      _Next.Player1 := 2;
-
-    if (Button[3].Visible) and not EliminatedPlayer(3) then
-      _Next.Player1 := 3;
-  end;
-
-  if (PartyTournament.LastPlayer < 7) then
-  begin
-    if (Button[4].Visible) and not EliminatedPlayer(4)  then
-      _Next.Player2 := 4;
-
-    if (Button[5].Visible) and not EliminatedPlayer(5) then
-      _Next.Player2 := 5;
-
-    if (Button[6].Visible) and not EliminatedPlayer(6) then
-      _Next.Player2 := 6;
-
-    if (Button[7].Visible) and not EliminatedPlayer(7) then
-      _Next.Player2 := 7;
-  end;
-
-  if (_Next.Player1 <> -1) and (_Next.Player2 <> -1) then
-      Find := true;
-
-  if not Find then
-  begin
-    _Next.Player1 := -1;
-    _Next.Player2 := -1;
-
-    if (PartyTournament.LastPlayer < 11) then
-    begin
-      if (Button[8].Visible) and not EliminatedPlayer(8) then
-        _Next.Player1 := 8;
-
-      if (Button[9].Visible) and not EliminatedPlayer(9) then
-        _Next.Player1 := 9;
-
-      if (Button[10].Visible) and not EliminatedPlayer(10) then
-        _Next.Player1 := 10;
-
-      if (Button[11].Visible) and not EliminatedPlayer(11) then
-        _Next.Player1 := 11;
-    end;
-
-    if (PartyTournament.LastPlayer < 15) then
-    begin
-      if (Button[12].Visible) and not EliminatedPlayer(12) then
-        _Next.Player2 := 12;
-
-      if (Button[13].Visible) and not EliminatedPlayer(13) then
-        _Next.Player2 := 13;
-
-      if (Button[14].Visible) and not EliminatedPlayer(14) then
-        _Next.Player2 := 14;
-
-      if (Button[15].Visible) and not EliminatedPlayer(15) then
-        _Next.Player2 := 15;
-    end;
-
-    if (_Next.Player1 <> -1) and (_Next.Player2 <> -1) then
-        Find := true;
-  end;
-
-  if not Find then
-  begin
-    _Next.Player1 := 0;
-    _Next.Player2 := 0;
-  end;
-
-  Result := _Next;
-
-end;
-
-function TScreenPartyTournamentRounds.GetPlayersFinal: NextPlayers;
-var
-  _Next: NextPlayers;
-begin
-
-  _Next.Player1 := -1;
-  _Next.Player2 := -1;
-
-  if (Button[0].Visible) and not EliminatedPlayer(0) then
-      _Next.Player1 := 0;
-
-  if (Button[1].Visible) and not EliminatedPlayer(1) then
-      _Next.Player1 := 1;
-
-  if (Button[2].Visible) and not EliminatedPlayer(2) then
-      _Next.Player1 := 2;
-
-  if (Button[3].Visible) and not EliminatedPlayer(3) then
-      _Next.Player1 := 3;
-
-  if (Button[4].Visible) and not EliminatedPlayer(4) then
-      _Next.Player1 := 4;
-
-  if (Button[5].Visible) and not EliminatedPlayer(5) then
-      _Next.Player1 := 5;
-
-  if (Button[6].Visible) and not EliminatedPlayer(6) then
-      _Next.Player1 := 6;
-
-  if (Button[7].Visible) and not EliminatedPlayer(7) then
-      _Next.Player1 := 7;
-
-  if (Button[8].Visible) and not EliminatedPlayer(8) then
-      _Next.Player2 := 8;
-
-  if (Button[9].Visible) and not EliminatedPlayer(9) then
-      _Next.Player2 := 9;
-
-  if (Button[10].Visible) and not EliminatedPlayer(10) then
-      _Next.Player2 := 10;
-
-  if (Button[11].Visible) and not EliminatedPlayer(11) then
-      _Next.Player2 := 11;
-
-  if (Button[12].Visible) and not EliminatedPlayer(12) then
-      _Next.Player2 := 12;
-
-  if (Button[13].Visible) and not EliminatedPlayer(13) then
-      _Next.Player2 := 13;
-
-  if (Button[14].Visible) and not EliminatedPlayer(14) then
-      _Next.Player2 := 14;
-
-  if (Button[15].Visible) and not EliminatedPlayer(15) then
-      _Next.Player2 := 15;
-
-  Result := _Next;
-
-end;
-
 function TScreenPartyTournamentRounds.Draw: boolean;
 begin
   DrawBG;
-  DrawGrid();
+  if not Assigned(PartyTournament.Groups) then DrawGrid();
   Result := DrawFG;
 end;
 
@@ -973,8 +574,9 @@ begin
   begin
     for J := 0 to 15 do
     begin
-      SetFontPos(PartyTournament.ResultPlayer[I, J].X, PartyTournament.ResultPlayer[I, J].Y);
-      PrintText (PartyTournament.ResultPlayer[I, J].Text);
+      SetFontPos(ResultPos[I, J].X, ResultPos[I, J].Y);
+      if PartyTournament.Wins(I, J) >= 0 then
+        PrintText(IntToStr(PartyTournament.Wins(I, J)));
     end;
   end;
 
@@ -1047,11 +649,11 @@ begin
         Lines[0, I - 1, 1].W := H;
         Lines[0, I - 1, 1].H := (Y2 - Y1 + H)/2;
 
-        PartyTournament.ResultPlayer[0, I - 2].X := X + W + H + XResult;
-        PartyTournament.ResultPlayer[0, I - 2].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+        ResultPos[0, I - 2].X := X + W + H + XResult;
+        ResultPos[0, I - 2].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-        PartyTournament.ResultPlayer[0, I - 1].X := X + W + H + XResult;
-        PartyTournament.ResultPlayer[0, I - 1].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+        ResultPos[0, I - 1].X := X + W + H + XResult;
+        ResultPos[0, I - 1].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
         if (YQ1 = 0) then
           YQ1 := (Y2 - Y1)/2 + Y1
@@ -1087,11 +689,11 @@ begin
   Lines[0, 7, 1].W := H;
   Lines[0, 7, 1].H := (Y2 - Y1 + H)/2;
 
-  PartyTournament.ResultPlayer[0, 6].X := X + W + H + XResult;
-  PartyTournament.ResultPlayer[0, 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+  ResultPos[0, 6].X := X + W + H + XResult;
+  ResultPos[0, 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[0, 7].X := X + W + H + XResult;
-  PartyTournament.ResultPlayer[0, 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+  ResultPos[0, 7].X := X + W + H + XResult;
+  ResultPos[0, 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
   // 4Final block 1
   DrawLine(X + W + H, YQ1, W - H, H);
@@ -1164,17 +766,17 @@ begin
   Lines[1, 3, 1].W := H;
   Lines[1, 3, 1].H := (YQ2 - YQ1 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 0].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 0].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 0].X := X + W * 2 + H + XResult;
+  ResultPos[1, 0].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 1].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 1].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 1].X := X + W * 2 + H + XResult;
+  ResultPos[1, 1].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 2].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 2].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 2].X := X + W * 2 + H + XResult;
+  ResultPos[1, 2].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 3].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 3].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 3].X := X + W * 2 + H + XResult;
+  ResultPos[1, 3].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
   DrawLine(X + W * 2, YQ3, H, YQ4 - YQ3 + H);
 
@@ -1198,17 +800,17 @@ begin
   Lines[1, 7, 1].W := H;
   Lines[1, 7, 1].H := (YQ4 - YQ3 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 4].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 4].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 4].X := X + W * 2 + H + XResult;
+  ResultPos[1, 4].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 5].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 5].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 5].X := X + W * 2 + H + XResult;
+  ResultPos[1, 5].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 6].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 6].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 6].X := X + W * 2 + H + XResult;
+  ResultPos[1, 6].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 7].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 7].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 7].X := X + W * 2 + H + XResult;
+  ResultPos[1, 7].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
   // 2FinaL block 1
   YS1 := (YQ2 - YQ1)/2 + YQ1;
@@ -1300,29 +902,29 @@ begin
   Lines[2, 7, 1].W := H;
   Lines[2, 7, 1].H := (YS2 - YS1 + H)/2;
 
-  PartyTournament.ResultPlayer[2, 0].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 0].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 0].X := X + W * 3 + H + XResult;
+  ResultPos[2, 0].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 1].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 1].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 1].X := X + W * 3 + H + XResult;
+  ResultPos[2, 1].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 2].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 2].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 2].X := X + W * 3 + H + XResult;
+  ResultPos[2, 2].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 3].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 3].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 3].X := X + W * 3 + H + XResult;
+  ResultPos[2, 3].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 4].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 4].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 4].X := X + W * 3 + H + XResult;
+  ResultPos[2, 4].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[2, 5].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 5].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 5].X := X + W * 3 + H + XResult;
+  ResultPos[2, 5].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[2, 6].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 6].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 6].X := X + W * 3 + H + XResult;
+  ResultPos[2, 6].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[2, 7].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 7].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 7].X := X + W * 3 + H + XResult;
+  ResultPos[2, 7].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
   // Final block 1
   YF1 := (YS2 - YS1)/2 + YS1;
@@ -1395,11 +997,11 @@ begin
         Lines[0, I + 7, 1].W := H;
         Lines[0, I + 7, 1].H := (Y2 - Y1 + H)/2;
 
-        PartyTournament.ResultPlayer[0, I + 6].X := X + H - SizeResult - XResult;
-        PartyTournament.ResultPlayer[0, I + 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+        ResultPos[0, I + 6].X := X + H - SizeResult - XResult;
+        ResultPos[0, I + 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-        PartyTournament.ResultPlayer[0, I + 7].X := X + H - SizeResult - XResult;
-        PartyTournament.ResultPlayer[0, I + 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+        ResultPos[0, I + 7].X := X + H - SizeResult - XResult;
+        ResultPos[0, I + 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
         if (YQ1 = 0) then
           YQ1 := (Y2 - Y1)/2 + Y1
@@ -1435,11 +1037,11 @@ begin
   Lines[0, 15, 1].W := H;
   Lines[0, 15, 1].H := (Y2 - Y1 + H)/2;
 
-  PartyTournament.ResultPlayer[0, 14].X := X + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[0, 14].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+  ResultPos[0, 14].X := X + H - SizeResult - XResult;
+  ResultPos[0, 14].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[0, 15].X := X + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[0, 15].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+  ResultPos[0, 15].X := X + H - SizeResult - XResult;
+  ResultPos[0, 15].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
   // 4Final block 2
   DrawLine(X - W, YQ1, W - H, H);
@@ -1512,17 +1114,17 @@ begin
   Lines[1, 11, 1].W := H;
   Lines[1, 11, 1].H := (YQ2 - YQ1 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 8].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 8].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 8].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 8].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 9].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 9].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 9].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 9].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 10].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 10].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 10].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 10].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 11].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 11].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 11].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 11].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
   DrawLine(X - W - H, YQ3, H, YQ4 - YQ3 + H);
 
@@ -1546,17 +1148,17 @@ begin
   Lines[1, 15, 1].W := H;
   Lines[1, 15, 1].H := (YQ4 - YQ3 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 12].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 12].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 12].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 12].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 13].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 13].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 13].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 13].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 14].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 14].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 14].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 14].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 15].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 15].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 15].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 15].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
   // 2FinaL block 2
   YS1 := (YQ2 - YQ1)/2 + YQ1;
@@ -1614,8 +1216,8 @@ begin
     Lines[2, I, 1].W := H;
     Lines[2, I, 1].H := (YS2 - YS1 + H)/2;
 
-    PartyTournament.ResultPlayer[2, I].X := X - W * 2 + H - SizeResult - XResult;
-    PartyTournament.ResultPlayer[2, I].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+    ResultPos[2, I].X := X - W * 2 + H - SizeResult - XResult;
+    ResultPos[2, I].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
   end;
 
   for I := 12 to 15 do
@@ -1625,8 +1227,8 @@ begin
     Lines[2, I, 1].W := H;
     Lines[2, I, 1].H := (YS2 - YS1 + H)/2;
 
-    PartyTournament.ResultPlayer[2, I].X := X - W * 2 + H - SizeResult - XResult;
-    PartyTournament.ResultPlayer[2, I].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+    ResultPos[2, I].X := X - W * 2 + H - SizeResult - XResult;
+    ResultPos[2, I].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
   end;
 
   // Final block 2

@@ -77,11 +77,12 @@ type
     _ScoreGoldenInt: integer;
     _ScoreTotalInt:  integer;
     ScoredBeatCount: integer;
+    FEvaluatedNotePotential: real;
     procedure SetScore(newScore: real);
     procedure SetScoreLine(newScoreLine: real);
     procedure SetScoreGolden(newScoreGolden: real);
     procedure UpdateIntScores;
-    function ScoredBeatIndex(Track, Beat: integer): integer;
+    function ScoredBeatIndex(Track, Beat: integer; Insert: boolean = true): integer;
 
   public
     Name:           UTF8String;
@@ -127,6 +128,8 @@ type
     property ScoreLineInt:   integer read _ScoreLineInt;
     property ScoreGoldenInt: integer read _ScoreGoldenInt;
     property ScoreTotalInt:  integer read _ScoreTotalInt;
+    property EvaluatedNotePotential: real read FEvaluatedNotePotential;
+    function FullyHitLine(Track, SentenceIndex: integer): boolean;
     procedure ResetScores;
     function ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
     function ConsumeBeatPotential(Track, Beat: integer; ForLine: boolean): boolean;
@@ -172,6 +175,7 @@ const
   MAX_SONG_SCORE = 10000;     // max. achievable points per song
   MAX_SONG_LINE_BONUS = 1000; // max. achievable line bonus per song
   REMOTE_INPUT_LATE_BEAT_WINDOW = 8;
+  RelativeMidiPitchOffset = 60;
 
 procedure Sing(Screen: TScreenSingController);
 procedure NewSentence(CP: integer; Screen: TScreenSingController);
@@ -186,6 +190,8 @@ function  GetMidBeat(Time: real): real;
 function  GetTimeFromBeat(Beat: integer; SelfSong: TSong = nil): real;
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
 function ConfiguredPlayerDelayMs(PlayerIndex: integer): integer;
+function ChartMidiPitchOffset(MinTone, MaxTone: integer): integer;
+function ChartMidiPitch(Tone, Offset: integer): byte;
 function  ScoringBeatAtOrAfter(Position: real): integer;
 function  GetPlayerSentenceScore(PlayerIndex, Track, SentenceIndex: integer; out Points: real): boolean;
 function  CalculateLinePerfection(LineScore, MaxLineScore: real): real;
@@ -208,6 +214,7 @@ uses
   UJoystick,
   ULanguage,
   MidiOut,
+  UParty,
   UPathUtils,
   UPlatform,
   UPlaylist,
@@ -287,6 +294,7 @@ begin
 end;
 procedure TPlayer.ResetScores();
 begin
+  FEvaluatedNotePotential := 0;
   DetectionReady := false;
   LocalCaptureWindowPending := false;
   PhonePitchedMs := 0;
@@ -332,7 +340,7 @@ begin
 end;
 
 // Sorted by track and beat: normal playback appends, retries find the old result.
-function TPlayer.ScoredBeatIndex(Track, Beat: integer): integer;
+function TPlayer.ScoredBeatIndex(Track, Beat: integer; Insert: boolean): integer;
 var L, R, M, I: integer;
 begin
   L := 0;
@@ -349,6 +357,7 @@ begin
   Result := L;
   if (L < ScoredBeatCount) and
      (ScoredBeats[L].Track = Track) and (ScoredBeats[L].Beat = Beat) then Exit;
+  if not Insert then Exit(-1);
   if ScoredBeatCount = Length(ScoredBeats) then
     SetLength(ScoredBeats, Max(64, 2 * ScoredBeatCount));
   for I := ScoredBeatCount downto L + 1 do ScoredBeats[I] := ScoredBeats[I - 1];
@@ -356,6 +365,29 @@ begin
   ScoredBeats[L] := Default(TScoredBeat);
   ScoredBeats[L].Track := Track;
   ScoredBeats[L].Beat := Beat;
+end;
+
+function TPlayer.FullyHitLine(Track, SentenceIndex: integer): boolean;
+var
+  NoteIndex, Beat, ScoreIndex: integer;
+  ChartNote: PLineFragment;
+begin
+  Result := false;
+  with CurrentSong.Tracks[Track].Lines[SentenceIndex] do
+    for NoteIndex := 0 to HighNote do
+    begin
+      ChartNote := @Notes[NoteIndex];
+      if ChartNote.ScoreExcluded or (ChartNote.Duration <= 0) or
+         (ScoreFactor[ChartNote.NoteType] <= 0) then Continue;
+      for Beat := ChartNote.StartBeat to ChartNote.EndBeat - 1 do
+      begin
+        ScoreIndex := ScoredBeatIndex(Track, Beat, false);
+        // The native scorer credits either the entire beat or zero.
+        if (ScoreIndex < 0) or (ScoredBeats[ScoreIndex].SentenceIndex <> SentenceIndex) or
+           (ScoredBeats[ScoreIndex].Points <= 0) then Exit(false);
+      end;
+      Result := true;
+    end;
 end;
 
 function TPlayer.ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
@@ -418,15 +450,35 @@ begin
   Result := BPM * msTime / 60;
 end;
 
+function RemoteSingerAssigned(PlayerIndex: integer): boolean;
+var
+  ExpectedOwner: UTF8String;
+begin
+  if Assigned(Party) then
+  begin
+    ExpectedOwner := Party.TeamSingerPhoneId(PlayerIndex);
+    if ExpectedOwner <> '' then
+      Exit(PhoneAudio.SupportsOwnerChecks and
+        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = ExpectedOwner));
+  end;
+  Result := (not Assigned(Party) or not Party.LocalTeamSingerSlot(PlayerIndex)) and
+    RemoteInputProcessor.HasAssignedPlayer(PlayerIndex);
+end;
+
 function ConfiguredInputTrimMs(PlayerIndex: integer): integer;
 begin
-  Result := Ini.SlotDelay[PlayerIndex] + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex);
+  Result := Ini.SlotDelay[PlayerIndex];
+  if RemoteSingerAssigned(PlayerIndex) then
+    Result := Result + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex);
 end;
 
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
 begin
   Result := UnavailablePhoneCaptureOffset;
-  if not PhoneAudio.SupportsCaptureTimestamps then Exit;
+  if not PhoneAudio.SupportsCaptureTimestamps or
+     (Assigned(Party) and Party.LocalTeamSingerSlot(PlayerIndex)) then Exit;
+  if Assigned(Party) and (Party.TeamSingerPhoneId(PlayerIndex) <> '') and
+     not RemoteSingerAssigned(PlayerIndex) then Exit;
   Result := PhoneAudio.Calibration.CaptureOffset(
     RemoteInputProcessor.AssignedPlayerId(PlayerIndex, true), ConfiguredInputTrimMs(PlayerIndex));
 end;
@@ -440,7 +492,7 @@ var
   CaptureOffset: integer;
 begin
   Result := ConfiguredInputTrimMs(PlayerIndex);
-  if PhoneAudio.Enabled and RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
+  if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) then
     Result := PhoneAudio.Calibration.EffectivePlayerDelay(PlayerIndex, Ini.MicDelay, Result);
   CaptureOffset := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
   if CaptureOffset <> UnavailablePhoneCaptureOffset then
@@ -500,6 +552,22 @@ begin
     Result := 0;
 end;
 
+function ChartMidiPitchOffset(MinTone, MaxTone: integer): integer;
+begin
+  // Some charts already use absolute MIDI pitches in the vocal range.
+  if (MinTone <= MaxTone) and (MinTone >= 0) and (MaxTone <= 127) and
+     ((MaxTone > 127 - RelativeMidiPitchOffset) or
+      ((MinTone >= 36) and (MaxTone <= 96) and (MaxTone > 96 - RelativeMidiPitchOffset))) then
+    Result := 0
+  else
+    Result := RelativeMidiPitchOffset;
+end;
+
+function ChartMidiPitch(Tone, Offset: integer): byte;
+begin
+  Result := EnsureRange(Int64(Tone) + Offset, 0, 127);
+end;
+
 function ScoringBeatAtOrAfter(Position: real): integer;
 begin
   Result := Ceil(GetMidBeat(Position - CurrentSong.GAP / 1000) - 0.000001);
@@ -543,7 +611,10 @@ begin
 
   // make some operations when detecting new voice pitch
   if (PlayersPlay > 0) and ShouldRunNoteDetection then
+  begin
     NewBeatDetect(Screen);
+    Screen.DispatchPartyLines;
+  end;
 end;
 
 procedure NewSentence(CP: integer; Screen: TScreenSingController);
@@ -604,11 +675,7 @@ begin
         MinTone := Min(MinTone, Tone);
         MaxTone := Max(MaxTone, Tone);
       end;
-  // Match the editor's relative-tone and already-absolute-MIDI handling.
-  PitchOffset := 60;
-  if (MinTone >= 0) and (MaxTone <= 127) and
-     ((MaxTone + 60 > 127) or ((MinTone >= 36) and (MaxTone <= 96) and
-      (MaxTone + 60 > 96))) then PitchOffset := 0;
+  PitchOffset := ChartMidiPitchOffset(MinTone, MaxTone);
   for LineIndex := 0 to CurrentSong.Tracks[Track].High do
     for NoteIndex := 0 to CurrentSong.Tracks[Track].Lines[LineIndex].HighNote do
       with CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
@@ -618,9 +685,9 @@ begin
         if (Ini.ClickAssist in [2, 3]) and (NoteEnd > Origin) and
            (ClickTime < EndTime) and (NoteType in [ntNormal, ntGolden]) then
         begin
-          BeatClickOutput.QueueNoteOn(EnsureRange(Tone + PitchOffset, 0, 127),
+          BeatClickOutput.QueueNoteOn(ChartMidiPitch(Tone, PitchOffset),
             127, Max(0, ClickTime - Origin));
-          BeatClickOutput.QueueNoteOff(EnsureRange(Tone + PitchOffset, 0, 127),
+          BeatClickOutput.QueueNoteOff(ChartMidiPitch(Tone, PitchOffset),
             NoteEnd - Origin);
         end;
       end;
@@ -762,6 +829,8 @@ begin
     begin
       Player[PlayerIndex].ScorePerfectRemaining :=
         Player[PlayerIndex].ScorePerfectRemaining - PotentialPassed;
+      Player[PlayerIndex].FEvaluatedNotePotential :=
+        Player[PlayerIndex].FEvaluatedNotePotential + NotePotential;
       if Player[PlayerIndex].ScorePerfectRemaining < 0 then
         Player[PlayerIndex].ScorePerfectRemaining := 0;
     end;
@@ -776,7 +845,7 @@ begin
   for PlayerIndex := 0 to PlayersPlay - 1 do
   begin
     if ((not CurrentSong.isDuet) or (PlayerIndex mod 2 = Track)) and
-       RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) then
+       RemoteSingerAssigned(PlayerIndex) then
     begin
       Result := true;
       Exit;
@@ -1135,11 +1204,13 @@ begin
     if (not CurrentSong.isDuet) or (Player[PlayerIndex].Track = CP) then
     begin
       Player[PlayerIndex].LocalCaptureWindowPending := false;
-      IsRemotePlayer := RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
+      IsRemotePlayer := RemoteSingerAssigned(PlayerIndex) and
         not PhoneAudio.Enabled;
       SlotAbsent := (not IsRemotePlayer) and Screen.UsesSelectedLocalRoster and
         (PlayerIndex >= ScreenName.LocalPlayerCount) and
-        not RemoteInputProcessor.HasAssignedPlayer(PlayerIndex);
+        not RemoteSingerAssigned(PlayerIndex);
+      if Assigned(Party) and (Party.TeamSingerPhoneId(PlayerIndex) <> '') and
+         not RemoteSingerAssigned(PlayerIndex) then SlotAbsent := true;
       CaptureOffsetMs := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
       ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
       DeadlineBeat := 0;
@@ -1283,7 +1354,7 @@ begin
 
         WindowSamples := CurrentSound.AnalysisBufferSize;
         MeasurePhoneBoost := PhoneAudio.SupportsPhoneThreshold and
-          RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
+          RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
           not IsUnpitchedNote(CurrentNoteType);
         WindowRate := 0;
         if ScoreWhenReady then WindowRate := PhonePcmSampleRate
@@ -1394,7 +1465,7 @@ begin
           end;
           if (Ini.PitchTrace <> 0) and not NoteAvailable and CurrentSound.ToneValid then
             AddGapSungNote(PlayerIndex, ActualBeat, CurrentSound.Tone);
-          if PhoneAudio.Enabled and RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
+          if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) and
             (GetEnvironmentVariable('USCE_AUDIO_ALIGNMENT_TRACE') = '1') then
           begin
             ActualTone := -100;

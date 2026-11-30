@@ -1,0 +1,6 @@
+-- The shared team-score-race plugin now registers the TeamHandicap mode.
+-- Keep this file inert so overlay upgrades replace the old registration.
+function plugin_init()
+  register("party mode: team handicap compatibility", "1.01", "USCE", "")
+  return true
+end

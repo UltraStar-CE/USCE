@@ -93,6 +93,7 @@ type
       property BaseName: IPath read pBaseName;
 
       procedure Load;
+      function ReadLocalModule(const Name: RawByteString; out Source, ChunkName: RawByteString): boolean;
 
       procedure Register(Name, Version, Author, Url: string);
       function  HasRegistered: boolean;
@@ -677,12 +678,43 @@ begin
   inherited;
 end;
 
+function ReadLuaFile(const SourceFile: IPath; out Source: RawByteString): boolean;
+var
+  FileHandle: TFileHandle;
+  FileSize: int64;
+begin
+  Result := false;
+  FileHandle := SourceFile.Open(fmOpenRead or fmShareDenyNone);
+  if FileHandle = TFileHandle(-1) then Exit;
+  try
+    FileSize := FileSeek(FileHandle, 0, 2);
+    if (FileSize < 0) or (FileSize > High(LongInt)) or (FileSeek(FileHandle, 0, 0) <> 0) then Exit;
+    SetLength(Source, FileSize);
+    if (FileSize > 0) and (FileRead(FileHandle, Source[1], Length(Source)) <> FileSize) then Exit;
+    Result := true;
+  finally
+    FileClose(FileHandle);
+  end;
+end;
+
+function TLuaPlugin.ReadLocalModule(const Name: RawByteString; out Source, ChunkName: RawByteString): boolean;
+var
+  Ch: AnsiChar;
+  ModulePath: IPath;
+begin
+  Result := false;
+  if Name = '' then Exit;
+  for Ch in Name do
+    if not (Ch in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-']) then Exit;
+  ModulePath := Filename.GetPath.Append(Name + '.lua');
+  Result := ReadLuaFile(ModulePath, Source);
+  if Result then ChunkName := '@' + ModulePath.ToUTF8;
+end;
+
 { does the main loading part
   can not be called by create, because Plugins[Id] isn't defined there }
 procedure TLuaPlugin.Load;
 var
-  FileHandle: TFileHandle;
-  FileSize: int64;
   Source: RawByteString;
 begin
   // create Lua state for this plugin
@@ -692,24 +724,8 @@ begin
   // we don't expect
   lua_atPanic(State, TLua_CustomPanic);
 
-  FileHandle := Filename.Open(fmOpenRead or fmShareDenyNone);
-  if (FileHandle <> TFileHandle(-1)) then
-  begin
-    FileSize := FileSeek(FileHandle, 0, 2);
-    FileSeek(FileHandle, 0, 0);
-    SetLength(Source, FileSize);
-    if (Length(Source) = 0) or
-       (FileRead(FileHandle, Source[1], Length(Source)) = Length(Source)) then
-      FileSize := Length(Source)
-    else
-      FileSize := -1;
-    FileClose(FileHandle);
-  end
-  else
-    FileSize := -1;
-
-  if (FileSize >= 0) and
-     (luaL_loadbuffer(State, PChar(Source), FileSize, PChar(Filename.ToUTF8)) = 0) then
+  if ReadLuaFile(Filename, Source) and
+     (luaL_loadbuffer(State, PChar(Source), Length(Source), PChar(Filename.ToUTF8)) = 0) then
   begin // file loaded successful
     { note: we run the file here, but the environment isn't
             set up now. it just causes the functions to

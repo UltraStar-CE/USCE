@@ -39,6 +39,58 @@ begin
   try Assert(Adapter.FromGame(TJSONObject(Data))); finally Data.Free; end;
 end;
 
+procedure VerifyLyricLine(LineIndex: integer; const Text: UTF8String; Concealed: boolean);
+var
+  Notes: TRemoteLyricNotes;
+  Event, Outgoing, Track: TJSONObject;
+  Tracks: TJSONArray;
+  I: integer;
+begin
+  SetLength(Notes, 2);
+  Notes[0].Text := 'first "part"';
+  Notes[0].StartUs := 1100000;
+  Notes[0].EndUs := 1300000;
+  Notes[0].Pitched := true;
+  Notes[1].Text := 'second part';
+  Notes[1].StartUs := 1300000;
+  Notes[1].EndUs := 1400000;
+  Notes[1].Pitched := false;
+  Event := TJSONObject.Create(['type', 'song.lyrics', 'songSeq', 1, 'mediaStartUs', 2000000]);
+  try
+    Tracks := TJSONArray.Create;
+    Event.Add('tracks', Tracks);
+    Tracks.Add(RemoteLyricTrack(0, LineIndex, 2100000, Text, Notes, Concealed));
+    Game(Event.AsJSON);
+  finally
+    Event.Free;
+  end;
+  Outgoing := TJSONObject(Probe.Sent.Items[Probe.Sent.Count - 1]);
+  Assert(Outgoing.Get('type', '') = 'song.lyrics');
+  Assert(Outgoing.Get('songSeq', 0) = 1);
+  Assert(Outgoing.Get('mediaStartUs', int64(0)) = 2000000);
+  Track := Outgoing.Arrays['tracks'].Objects[0];
+  Assert(Track.Get('track', -1) = 0);
+  Assert(Track.Get('line', -1) = LineIndex);
+  Assert(Track.Get('restUntilUs', int64(0)) = 2100000);
+  Assert(Track.Arrays['notes'].Count = Length(Notes));
+  if Concealed then
+    Assert(Track.Get('text', 'missing') = '', 'Hidden current line must carry no lyric text')
+  else
+    Assert(Track.Get('text', 'missing') = Text, 'Ordinary lyrics must remain visible');
+  for I := 0 to High(Notes) do
+    with Track.Arrays['notes'].Objects[I] do
+    begin
+      if Concealed then
+        Assert(Get('text', 'missing') = '', 'Hidden note must carry no syllable text')
+      else
+        Assert(Get('text', 'missing') = Notes[I].Text);
+      Assert(Get('startUs', int64(0)) = Notes[I].StartUs);
+      Assert(Get('endUs', int64(0)) = Notes[I].EndUs);
+      Assert(Find('pitched') <> nil);
+      Assert(Get('pitched', not Notes[I].Pitched) = Notes[I].Pitched);
+    end;
+end;
+
 begin
   Adapter := TRemoteRelayProtocol.Create;
   Probe := TProbe.Create;
@@ -123,7 +175,9 @@ begin
 
     Game('{"type":"song.started","songSeq":1,"mediaStartUs":2000000}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('hostSongStartUs', int64(0)) = TestClock - 2000000);
-    Game('{"type":"song.lyrics","songSeq":1,"lines":[]}');
+    VerifyLyricLine(0, 'Ordinary first lyric', false);
+    VerifyLyricLine(1, 'Selected concealed lyric', true);
+    VerifyLyricLine(2, 'Ordinary lyric returns', false);
     Game('{"type":"song.position","songSeq":1,"mediaStartUs":3000000,"hostStateUs":120000000,"scoringSongTimeUs":2980000}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('hostStateUs', int64(0)) = 120000000,
       'I/O processing must preserve the game-thread clock capture');

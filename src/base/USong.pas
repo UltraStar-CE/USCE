@@ -233,7 +233,7 @@ type
     constructor Create(); overload;
     constructor Create(const aFileName : IPath); overload;
     destructor  Destroy; override;
-    function    LoadSong(DuetChange: boolean): boolean;
+    function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
     procedure   SetMedleyMode();
@@ -632,7 +632,7 @@ begin
 end;
 
 //Load TXT Song
-function TSong.LoadSong(DuetChange: boolean): boolean;
+function TSong.LoadSong(DuetChange: boolean; MakeCurrent: boolean): boolean;
 var
   SongFile:     TTextFileStream;
   FileNamePath: IPath;
@@ -647,9 +647,12 @@ begin
     Exit;
   end;
 
-  CurrentSong := self;
-  Result := LoadOpenedSong(SongFile, FileNamePath, DuetChange, false, 0);
-  SongFile.Free;
+  try
+    if MakeCurrent then CurrentSong := self;
+    Result := LoadOpenedSong(SongFile, FileNamePath, DuetChange, false, 0);
+  finally
+    SongFile.Free;
+  end;
 end;
 
 function TSong.LoadOpenedSong(SongFile: TTextFileStream; FileNamePath: IPath; DuetChange: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real): boolean;
