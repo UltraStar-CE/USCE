@@ -237,14 +237,6 @@ var
   Tex_ScoreBG: array [0..UIni.IMaxPlayerCount-1] of TTexture;
 
   //Score Screen Textures
-    Tex_Score_NoteBarLevel_Dark     : array [1..UIni.IMaxPlayerCount] of TTexture;
-    Tex_Score_NoteBarRound_Dark     : array [1..UIni.IMaxPlayerCount] of TTexture;
-
-    Tex_Score_NoteBarLevel_Light    : array [1..UIni.IMaxPlayerCount] of TTexture;
-    Tex_Score_NoteBarRound_Light    : array [1..UIni.IMaxPlayerCount] of TTexture;
-
-    Tex_Score_NoteBarLevel_Lightest : array [1..UIni.IMaxPlayerCount] of TTexture;
-    Tex_Score_NoteBarRound_Lightest : array [1..UIni.IMaxPlayerCount] of TTexture;
 
     Tex_Score_Ratings               : array [0..7] of TTexture;  //stores all possible rating result images
 

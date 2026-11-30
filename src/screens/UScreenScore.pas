@@ -1027,28 +1027,22 @@ begin
 
     //NoteBar ScoreBar
     ColDark := GetPlayerColor(Ini.PlayerColor[Player - 1]);
-    Tex_Score_NoteBarLevel_Dark[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
-    Tex_Score_NoteBarRound_Dark[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Dark := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Dark := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
 
     //LineBonus ScoreBar
     ColLight := GetPlayerLightColor(Ini.PlayerColor[Player - 1]);
-    Tex_Score_NoteBarLevel_Light[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
-    Tex_Score_NoteBarRound_Light[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Light := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Light := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
 
     //GoldenNotes ScoreBar
     ColLightest := ColorSqrt(ColLight);
-    Tex_Score_NoteBarLevel_Lightest[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
-    Tex_Score_NoteBarRound_Lightest[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Lightest := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Lightest := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
 
     //textures
-    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Dark     := Tex_Score_NoteBarLevel_Dark[Player];
-    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Dark     := Tex_Score_NoteBarRound_Dark[Player];
 
-    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Light    := Tex_Score_NoteBarLevel_Light[Player];
-    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Light    := Tex_Score_NoteBarRound_Light[Player];
 
-    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Lightest := Tex_Score_NoteBarLevel_Lightest[Player];
-    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Lightest := Tex_Score_NoteBarRound_Lightest[Player];
   end;
 
   MapPlayersToPosition;
@@ -1089,12 +1083,12 @@ var
 begin
   for I := 1 to UIni.IMaxPlayerCount do
   begin
-    Tex_Score_NoteBarLevel_Dark[I].Free;
-    Tex_Score_NoteBarRound_Dark[I].Free;
-    Tex_Score_NoteBarLevel_Light[I].Free;
-    Tex_Score_NoteBarRound_Light[I].Free;
-    Tex_Score_NoteBarLevel_Lightest[I].Free;
-    Tex_Score_NoteBarRound_Lightest[I].Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarLevel_Dark.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarRound_Dark.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarLevel_Light.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarRound_Light.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarLevel_Lightest.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarRound_Lightest.Free;
   end;
 
   // Cached variants own their textures; screen statics hold separate clones.
