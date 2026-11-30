@@ -12,7 +12,7 @@ function Finish.drawTarget(minimum, maximum)
     draw = (draw - fullChance) / (1 - fullChance)
     last = full - step
   end
-  local count = (last - first) / step + 1
+  local count = math.floor((last - first) / step) + 1
   return first + step * math.min(count - 1, math.floor(draw * count))
 end
 
