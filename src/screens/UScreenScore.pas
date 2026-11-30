@@ -39,6 +39,7 @@ uses
   UIni,
   UMenu,
   UMusic,
+  UPartyResultPresenter,
   URenderer,
   USongs,
   UThemes,
@@ -49,7 +50,6 @@ uses
   SysUtils;
 
 const
-  TeamMemberRows = 3;
   ZBars:            real = 0.8;   // Z value for the bars
   ZRatingPic:       real = 0.8;   // Z value for the rating pictures
 
@@ -119,16 +119,7 @@ type
 
       TeamResults:            boolean;
       TeamMemberPage:         integer;
-      TeamMemberPageCount:    integer;
-      TeamCards: array of record
-        Title: UTF8String;
-        TitleSize: single;
-        TitleLines, RowsPerPage, Pages: integer;
-        TitleX, TitleY, HeaderRight, AvatarShift, RowTop, RowPitch: real;
-        UnderAvatar: boolean;
-      end;
-      TeamHeaderHeight:       real;
-      TeamTitleTruncated:     boolean;
+      TeamLayout:             TPartyResultLayout;
       TextArtistTitle:        integer;
       ResultSongTitle:        UTF8String;
 
@@ -202,15 +193,10 @@ type
       procedure Initialize;
       procedure DrawTeamResults;
       procedure DrawTeamMembers(Team, Slot: integer);
-      procedure LayoutTeamRows(Team, Slot: integer);
-      procedure TeamHeaderLayout(Slot: integer; out TitleX, TitleWidth, HeaderRight: real;
-        out UnderAvatar: boolean);
-      function TeamTitleTheme(Slot: integer): TThemeText;
       procedure ShowFullTeamNames;
       procedure ContinueTeamResults;
       procedure ResetTeamMemberPages;
       procedure SetTeamMemberPage(Page: integer);
-      function TeamTitleForDisplay(Team: integer): UTF8String;
 
       {****
        * helpers for rating picture
@@ -249,7 +235,6 @@ uses
   ULanguage,
   ULog,
   UMenuList,
-  UMenuStatic,
   UMenuText,
   UNote,
   UParty,
@@ -315,7 +300,7 @@ begin
 
   if ScreenScore.TeamResults and (Pos('P1', ThemeColor) = 1) then
   begin
-    with ScreenSing.TeamResult[TargetPlayer - 1] do
+    with ScreenSing.TeamOutcome.Rows[TargetPlayer - 1] do
     begin
       if HasColor then
       begin
@@ -482,7 +467,7 @@ begin
   end;
 
   if ScreenScore.TeamResults then
-    ApplyTextColor(ScreenScore.TextName[SlotIndex], ScreenScore.TeamTitleTheme(SlotIndex).Color)
+    ApplyTextColor(ScreenScore.TextName[SlotIndex], PartyResultTitleTheme(SlotIndex).Color)
   else
   ApplyTextColor(ScreenScore.TextName[SlotIndex], Theme.Score.TextName[SlotIndex].Color);
   ApplyTextColor(ScreenScore.TextScore[SlotIndex], Theme.Score.TextScore[SlotIndex].Color);
@@ -669,206 +654,20 @@ begin
   Party.CallAfterSing(true);
 end;
 
-procedure TScreenScore.LayoutTeamRows(Team, Slot: integer);
-var
-  RowHeight, LastRow, HeaderBottom: real;
-  SlotY: integer;
-begin
-  with TeamCards[Team] do
-  begin
-    RowHeight := Theme.Score.TextNotes[Slot].Size;
-    SlotY := Theme.Score.SlotBounds[Slot].Y;
-    TitleY := TeamTitleTheme(Slot).Y;
-    if not Theme.Score.HasTeamTitle and UnderAvatar then
-      TitleY := SlotY + RowHeight / 4;
-    HeaderBottom := TitleY + TeamHeaderHeight + RowHeight / 3;
-    AvatarShift := 0;
-    if UnderAvatar then
-      AvatarShift := Max(0, HeaderBottom - Theme.Score.AvatarStatic[Slot].Y);
-    RowTop := Max(Theme.Score.AvatarStatic[Slot].Y + AvatarShift, HeaderBottom);
-    RowPitch := Theme.Score.TextLineBonus[Slot].Y - Theme.Score.TextNotes[Slot].Y;
-    RowsPerPage := 1;
-    if RowPitch <= 0 then Exit;
-    LastRow := Theme.Score.TextGoldenNotes[Slot].Y;
-    if Theme.Score.HorizontalBars then
-    begin
-      // Keep contribution rows below the full-width themed score track.
-      with Theme.Score.StaticBackLevel[Slot] do
-        RowTop := Max(RowTop, Y + H + RowHeight / 2);
-      with Theme.Score.SlotBounds[Slot] do
-        LastRow := Max(LastRow, Y + H - RowHeight * 2);
-    end;
-    RowsPerPage := Max(1, 1 + Floor((LastRow - RowTop) / RowPitch));
-  end;
-end;
-
-function TScreenScore.TeamTitleTheme(Slot: integer): TThemeText;
-begin
-  if Theme.Score.HasTeamTitle then
-    Result := Theme.Score.TeamTitle[Slot]
-  else
-  begin
-    Result := Theme.Score.TextName[Slot];
-    // Automatic team headings are positioned at the left edge of their available space.
-    Result.Align := 0;
-  end;
-end;
-
-procedure TScreenScore.TeamHeaderLayout(Slot: integer;
-  out TitleX, TitleWidth, HeaderRight: real; out UnderAvatar: boolean);
-var
-  I: integer;
-  AvatarLeft, AvatarRight, AwardX, Gutter, RectX, RectY, RectW, RectH: real;
-begin
-  with Theme.Score.AvatarStatic[Slot] do
-  begin
-    UnderAvatar := (W > 0) and (H > 0) and (Theme.Score.TextName[Slot].Y >= Y + H);
-    RectX := X;
-    RectY := Y;
-    RectW := W;
-    RectH := H;
-    ResolveLayoutRect(RectX, RectY, RectW, RectH, ScaleMode);
-    AvatarLeft := RectX;
-    AvatarRight := RectX + RectW;
-  end;
-  TitleX := Theme.Score.TextName[Slot].X;
-  AwardX := Theme.Score.TextNotesScore[Slot].X;
-  Gutter := Max(1, Theme.Score.TextNotes[Slot].Size);
-  if UnderAvatar then
-  begin
-    for I := 0 to High(Theme.Score.PlayerStatic[Slot]) do
-      with Theme.Score.PlayerStatic[Slot, I] do
-        if (Tex = 'AvatarFrame2') and (W > 0) then
-        begin
-          RectX := X;
-          RectY := Y;
-          RectW := W;
-          RectH := H;
-          ResolveLayoutRect(RectX, RectY, RectW, RectH, ScaleMode);
-          AvatarLeft := RectX;
-          AvatarRight := RectX + RectW;
-          Break;
-        end;
-    TitleX := AvatarLeft;
-    HeaderRight := AvatarRight;
-  end
-  else
-  begin
-    // Keep a stable right edge for the header, leaving the rest of the slot for contributions.
-    HeaderRight := AvatarRight + (AwardX - AvatarRight) * 0.32;
-  end;
-  if (Theme.Score.StaticBackLevel[Slot].W > 0) and
-     (Theme.Score.StaticBackLevel[Slot].X > TitleX) and
-     not Theme.Score.HorizontalBars then
-    AwardX := Theme.Score.StaticBackLevel[Slot].X;
-  TitleWidth := Max(1, AwardX - TitleX - Gutter / 2);
-  if Theme.Score.HasTeamTitle then
-    with Theme.Score.TeamTitle[Slot] do
-    begin
-      TitleX := X;
-      case Align of
-        1: TitleWidth := 2 * Min(TitleX - Theme.Score.SlotBounds[Slot].X, AwardX - TitleX);
-        2: TitleWidth := TitleX - Theme.Score.SlotBounds[Slot].X;
-        else TitleWidth := AwardX - TitleX - Gutter / 2;
-      end;
-      if W > 0 then TitleWidth := Min(TitleWidth, W);
-      TitleWidth := Max(1, TitleWidth);
-    end;
-end;
-
-function TScreenScore.TeamTitleForDisplay(Team: integer): UTF8String;
-begin
-  Result := StringReplace(TeamCards[Team].Title, '\n', ' ', [rfReplaceAll]);
-end;
-
 procedure TScreenScore.ResetTeamMemberPages;
 var
-  Team, MemberCount, Slot: integer;
-  TitleWidth: real;
-
-  procedure FitTeamTitle(Team, Slot: integer; Width: real);
-  var
-    Caption, FirstLine, SecondLine: UTF8String;
-    FontIndex, BreakAt, BestBreak: integer;
-    BaseSize, FullWidth, FirstWidth, SecondWidth, Balance, BestBalance: real;
-  begin
-    Caption := ScreenSing.TeamResult[Team].Caption;
-    BaseSize := TeamTitleTheme(Slot).Size;
-    TeamCards[Team].TitleSize := BaseSize;
-    TeamCards[Team].TitleLines := 1;
-    with Text[TextName[Slot]] do
-    begin
-      FontIndex := ResolveThemeFont(FontFile, Font);
-      SetFontFamily(FontIndex);
-      SetFontStyle(Style);
-      SetFontSize(BaseSize);
-      SetFontItalic(false);
-      FullWidth := TextWidth(Caption);
-      if FullWidth > Width then
-      begin
-        TeamCards[Team].TitleSize := BaseSize * EnsureRange(Width / FullWidth, 0.80, 1.0);
-        SetFontSize(TeamCards[Team].TitleSize);
-      end;
-      if TextWidth(Caption) <= Width then
-      begin
-        TeamCards[Team].Title := Caption;
-        Exit;
-      end;
-
-      BestBreak := 0;
-      BestBalance := Width;
-      for BreakAt := 2 to Length(Caption) - 1 do
-        if Caption[BreakAt] = ' ' then
-        begin
-          FirstWidth := TextWidth(Copy(Caption, 1, BreakAt - 1));
-          if FirstWidth > Width then Break;
-          SecondWidth := TextWidth(Copy(Caption, BreakAt + 1, MaxInt));
-          Balance := Abs(FirstWidth - SecondWidth);
-          if (SecondWidth <= Width) and (Balance < BestBalance) then
-          begin
-            BestBreak := BreakAt;
-            BestBalance := Balance;
-          end;
-        end;
-      if BestBreak > 0 then
-      begin
-        FirstLine := Copy(Caption, 1, BestBreak - 1);
-        SecondLine := Copy(Caption, BestBreak + 1, MaxInt);
-        TeamCards[Team].Title := FirstLine + '\n' + SecondLine;
-        TeamCards[Team].TitleLines := 2;
-      end
-      else
-        TeamCards[Team].Title := FitTextToWidth(Caption, Width, FontIndex, Style, TeamCards[Team].TitleSize);
-    end;
-  end;
+  Team: integer;
+  Slots: array of TPartyResultSlot;
 begin
-  SetLength(TeamCards, Length(ScreenSing.TeamResult));
-  TeamHeaderHeight := 0;
-  TeamTitleTruncated := false;
-  TeamMemberPageCount := 1;
-  for Team := 0 to High(TeamCards) do
+  SetLength(Slots, Length(ScreenSing.TeamOutcome.Rows));
+  for Team := 0 to High(Slots) do
   begin
-    Slot := PlayerPositionMap[Team].Position;
-    with TeamCards[Team] do
-      TeamHeaderLayout(Slot, TitleX, TitleWidth, HeaderRight, UnderAvatar);
-    FitTeamTitle(Team, Slot, TitleWidth);
-    with TeamCards[Team] do
-      TeamHeaderHeight := Max(TeamHeaderHeight, TitleSize * TitleLines);
-    TeamTitleTruncated := TeamTitleTruncated or
-      (TeamTitleForDisplay(Team) <> ScreenSing.TeamResult[Team].Caption);
+    Slots[Team].ThemeSlot := PlayerPositionMap[Team].Position;
+    Slots[Team].TitleText := Text[TextName[Slots[Team].ThemeSlot]];
   end;
-  for Team := 0 to High(TeamCards) do
-  begin
-    MemberCount := Length(ScreenSing.TeamResult[Team].Contributions);
-    LayoutTeamRows(Team, PlayerPositionMap[Team].Position);
-    with TeamCards[Team] do
-    begin
-      Pages := Max(1, (MemberCount + RowsPerPage - 1) div RowsPerPage);
-      TeamMemberPageCount := Max(TeamMemberPageCount, Pages);
-    end;
-  end;
-  Statics[StaticNavigate].Visible := TeamMemberPageCount > 1;
-  Text[TextNavigate].Visible := (TeamMemberPageCount > 1) or TeamTitleTruncated;
+  TeamLayout := BuildPartyResultLayout(ScreenSing.TeamOutcome.Rows, Slots);
+  Statics[StaticNavigate].Visible := TeamLayout.PageCount > 1;
+  Text[TextNavigate].Visible := (TeamLayout.PageCount > 1) or TeamLayout.TitleTruncated;
   SetTeamMemberPage(0);
 end;
 
@@ -876,12 +675,12 @@ procedure TScreenScore.SetTeamMemberPage(Page: integer);
 var
   Hint: UTF8String;
 begin
-  TeamMemberPage := EnsureRange(Page, 0, TeamMemberPageCount - 1);
+  TeamMemberPage := EnsureRange(Page, 0, TeamLayout.PageCount - 1);
   Hint := '';
-  if TeamMemberPageCount > 1 then
+  if TeamLayout.PageCount > 1 then
     Hint := Format('%s %d/%d', [
-      Language.Translate('SING_LEGEND_NAVIGATE'), TeamMemberPage + 1, TeamMemberPageCount]);
-  if TeamTitleTruncated then
+      Language.Translate('SING_LEGEND_NAVIGATE'), TeamMemberPage + 1, TeamLayout.PageCount]);
+  if TeamLayout.TitleTruncated then
   begin
     if Hint <> '' then Hint := Hint + '   ';
     Hint := Hint + 'Tab ' + Language.Translate('PARTY_TEAM_NAMES');
@@ -895,10 +694,10 @@ var
   Names: UTF8String;
 begin
   Names := '';
-  for Team := 0 to High(ScreenSing.TeamResult) do
+  for Team := 0 to High(ScreenSing.TeamOutcome.Rows) do
   begin
     if Team > 0 then Names := Names + '\n';
-    Names := Names + ScreenSing.TeamResult[Team].Caption;
+    Names := Names + ScreenSing.TeamOutcome.Rows[Team].Caption;
   end;
   ScreenPopupInfo.ShowPopup(Names);
 end;
@@ -913,9 +712,9 @@ begin
         SDLK_LEFT: SetTeamMemberPage(TeamMemberPage - 1);
         SDLK_RIGHT: SetTeamMemberPage(TeamMemberPage + 1);
         SDLK_TAB:
-          if TeamTitleTruncated then ShowFullTeamNames;
+          if TeamLayout.TitleTruncated then ShowFullTeamNames;
         SDLK_RETURN, SDLK_ESCAPE, SDLK_BACKSPACE:
-          if ScreenSing.TeamAskPending then
+          if ScreenSing.TeamOutcome.SavePending then
             ScreenPopupCheck.ShowPopup('PARTY_TEAM_PROMPT', OnTeamScoreDecision, Pointer(Self), false)
           else
             ContinueTeamResults;
@@ -1254,7 +1053,7 @@ begin
   // Phone assignments can increase PlayersPlay after the setup screen was built.
   TeamCount := 0;
   if Assigned(ScreenSing) then
-    TeamCount := Length(ScreenSing.TeamResult);
+    TeamCount := Length(ScreenSing.TeamOutcome.Rows);
   LayoutCount := PlayersPlay;
   if TeamCount > 0 then
     LayoutCount := TeamCount;
@@ -1313,7 +1112,7 @@ begin
       PlayerTexts[Player, Counter]       := AddText(Theme.Score.PlayerTexts[Player, Counter]);
 
     if TeamResults then
-      TextName[Player]           := AddText(TeamTitleTheme(Player))
+      TextName[Player]           := AddText(PartyResultTitleTheme(Player))
     else
     TextName[Player]             := AddText(Theme.Score.TextName[Player]);
     TextScore[Player]            := AddText(Theme.Score.TextScore[Player]);
@@ -1344,7 +1143,7 @@ begin
 
     //NoteBar ScoreBar
     ColDark := GetPlayerColor(Ini.PlayerColor[Player - 1]);
-    if TeamResults and (Player <= Length(ScreenSing.TeamResult)) then
+    if TeamResults and (Player <= Length(ScreenSing.TeamOutcome.Rows)) then
       ResolvePlayerThemeColor(Self, 'P1Dark', Player, ColDark);
     Tex_Score_NoteBarLevel_Dark[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
     Tex_Score_NoteBarRound_Dark[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
@@ -1696,7 +1495,7 @@ var
 begin
   inherited;
   SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
-  if TeamResults and (Length(TeamCards) > 0) then
+  if TeamResults and (Length(TeamLayout.Cards) > 0) then
   begin
     Page := TeamMemberPage;
     ResetTeamMemberPages;
@@ -1714,115 +1513,25 @@ end;
 
 procedure TScreenScore.DrawTeamMembers(Team, Slot: integer);
 var
-  Member, FirstMember, Capacity: integer;
-  Labels, Values, Boxes: array[0..TeamMemberRows - 1] of integer;
-
-  function MeasureText(Item: UMenuText.TText; const Value: UTF8String): real;
-  begin
-    SetFontFamily(ResolveThemeFont(Item.FontFile, Item.Font));
-    SetFontStyle(Item.Style);
-    SetFontSize(Item.Size);
-    SetFontItalic(false);
-    Result := TextWidth(Value);
-  end;
-
-  procedure DrawMemberRow(Row: integer; const Caption: UTF8String; Points: integer;
-    HasRaw: boolean; Raw: integer);
-  var
-    NameText, ScoreText: UMenuText.TText;
-    BoxStatic: TStatic;
-    Font, Template: integer;
-    NameX, NameY, ValueY, BoxX, BoxY, ShiftX, ShiftY, NameSize, ScoreSize: real;
-    LabelWidth, RawWidth, FullWidth: real;
-    NameReflection, ScoreReflection: boolean;
-    RawSuffix: UTF8String;
-
-  begin
-    Template := Row mod TeamMemberRows;
-    NameText := Text[Labels[Template]];
-    ScoreText := Text[Values[Template]];
-    BoxStatic := Statics[Boxes[Template]];
-    NameX := NameText.X;
-    NameY := NameText.Y;
-    ValueY := ScoreText.Y;
-    BoxX := BoxStatic.Texture.X;
-    BoxY := BoxStatic.Texture.Y;
-    NameSize := NameText.Size;
-    ScoreSize := ScoreText.Size;
-    NameReflection := NameText.Reflection;
-    ScoreReflection := ScoreText.Reflection;
-    NameText.Reflection := false;
-    ScoreText.Reflection := false;
-
-    ShiftY := TeamCards[Team].RowTop + Row * TeamCards[Team].RowPitch - NameY;
-    if Theme.Score.HorizontalBars then
-      ShiftX := 0
-    else if TeamCards[Team].UnderAvatar then
-      ShiftX := Max(0, TeamCards[Team].HeaderRight + NameSize / 6 - BoxX)
-    else
-      ShiftX := Max(0, TeamCards[Team].HeaderRight + NameSize - BoxX);
-    NameText.X := BoxX + ShiftX + BoxStatic.Texture.W + NameSize / 6;
-    ScoreText.Size := ScoreSize * 0.90;
-
-    NameText.Y := NameY + ShiftY;
-    ScoreText.Y := ValueY + ShiftY;
-    BoxStatic.Texture.X := BoxX + ShiftX;
-    BoxStatic.Texture.Y := BoxY + ShiftY;
-    ScoreText.Text := IntToStr(Points);
-    LabelWidth := ScoreText.X - NameText.X - MeasureText(ScoreText, ScoreText.Text) - NameSize / 4;
-    RawSuffix := '';
-    if HasRaw then RawSuffix := ' (' + IntToStr(Raw) + ')';
-    FullWidth := MeasureText(NameText, Caption + RawSuffix);
-    if FullWidth > LabelWidth then
-      NameText.Size := NameSize * EnsureRange(LabelWidth / FullWidth, 0.74, 1.0);
-    Font := ResolveThemeFont(NameText.FontFile, NameText.Font);
-    RawWidth := MeasureText(NameText, RawSuffix);
-    NameText.Text := FitTextToWidth(Caption, Max(1, LabelWidth - RawWidth),
-      Font, NameText.Style, NameText.Size) + RawSuffix;
-
-    NameText.Visible := true;
-    ScoreText.Visible := true;
-    BoxStatic.Visible := true;
-    BoxStatic.Draw;
-    NameText.Draw;
-    ScoreText.Draw;
-    NameText.Visible := false;
-    ScoreText.Visible := false;
-    BoxStatic.Visible := false;
-
-    NameText.X := NameX;
-    NameText.Y := NameY;
-    ScoreText.Y := ValueY;
-    NameText.Size := NameSize;
-    ScoreText.Size := ScoreSize;
-    NameText.Reflection := NameReflection;
-    ScoreText.Reflection := ScoreReflection;
-    BoxStatic.Texture.X := BoxX;
-    BoxStatic.Texture.Y := BoxY;
-  end;
-
+  Rows: TPartyResultMemberRows;
 begin
-  Labels[0] := TextNotes[Slot];
-  Labels[1] := TextLineBonus[Slot];
-  Labels[2] := TextGoldenNotes[Slot];
-  Values[0] := TextNotesScore[Slot];
-  Values[1] := TextLineBonusScore[Slot];
-  Values[2] := TextGoldenNotesScore[Slot];
-  Boxes[0] := StaticBoxDark[Slot];
-  Boxes[1] := StaticBoxLight[Slot];
-  Boxes[2] := StaticBoxLightest[Slot];
-  Capacity := TeamCards[Team].RowsPerPage;
-  FirstMember := Min(TeamMemberPage, TeamCards[Team].Pages - 1) * Capacity;
-  with ScreenSing.TeamResult[Team] do
-    for Member := FirstMember to Min(High(Contributions), FirstMember + Capacity - 1) do
-      with Contributions[Member] do
-        DrawMemberRow(Member - FirstMember, LabelText, Points, HasRaw, Raw);
+  Rows[0].NameText := Text[TextNotes[Slot]];
+  Rows[0].ScoreText := Text[TextNotesScore[Slot]];
+  Rows[0].Background := Statics[StaticBoxDark[Slot]];
+  Rows[1].NameText := Text[TextLineBonus[Slot]];
+  Rows[1].ScoreText := Text[TextLineBonusScore[Slot]];
+  Rows[1].Background := Statics[StaticBoxLight[Slot]];
+  Rows[2].NameText := Text[TextGoldenNotes[Slot]];
+  Rows[2].ScoreText := Text[TextGoldenNotesScore[Slot]];
+  Rows[2].Background := Statics[StaticBoxLightest[Slot]];
+  DrawPartyResultMembers(TeamLayout.Cards[Team], TeamMemberPage,
+    ScreenSing.TeamOutcome.Rows[Team].Contributions, Rows);
 end;
 
 procedure TScreenScore.DrawTeamResults;
 var
   Team, Slot, I: integer;
-  Fraction, TotalWidth: real;
+  Fraction: real;
 begin
   SwapToScreen(ScreenAct);
   DrawBG;
@@ -1836,42 +1545,16 @@ begin
     if PlayerPositionMap[Team].Screen <> ScreenAct then Continue;
     Slot := PlayerPositionMap[Team].Position;
     SetScoreSlotVisible(Self, Slot, true);
-    Statics[AvatarStaticRef[Team + 1]].Texture.Y := Theme.Score.AvatarStatic[Slot].Y + TeamCards[Team].AvatarShift;
+    Statics[AvatarStaticRef[Team + 1]].Texture.Y := Theme.Score.AvatarStatic[Slot].Y + TeamLayout.Cards[Team].AvatarShift;
     for I := 0 to High(PlayerStatic[Slot]) do
       with Theme.Score.PlayerStatic[Slot, I] do
         if Tex = 'ScoreLine' then
           Statics[PlayerStatic[Slot, I]].Visible := false
         else if Tex = 'AvatarFrame2' then
-          Statics[PlayerStatic[Slot, I]].Texture.Y := Y + TeamCards[Team].AvatarShift;
+          Statics[PlayerStatic[Slot, I]].Texture.Y := Y + TeamLayout.Cards[Team].AvatarShift;
     Text[TextScore[Slot]].Visible := false;
-    with Text[TextName[Slot]] do
-    begin
-      X := TeamCards[Team].TitleX;
-      Y := TeamCards[Team].TitleY;
-      W := 0;
-      H := 0;
-      Size := TeamCards[Team].TitleSize;
-      Text := TeamCards[Team].Title;
-      Reflection := false;
-    end;
-    with Text[TextTotalScore[Slot]] do
-    begin
-      Size := Theme.Score.TextTotalScore[Slot].Size;
-      Text := IntToStr(ScreenSing.TeamResult[Team].Value);
-      if not TeamCards[Team].UnderAvatar and (Align = 0) then
-      begin
-        SetFontFamily(ResolveThemeFont(FontFile, Font));
-        SetFontStyle(Style);
-        SetFontSize(Size);
-        SetFontItalic(false);
-        TotalWidth := TextWidth(Text);
-        if TotalWidth > Max(1, TeamCards[Team].HeaderRight - X) then
-        begin
-          Size := Size * Max(1, TeamCards[Team].HeaderRight - X) / TotalWidth;
-          Text := IntToStr(ScreenSing.TeamResult[Team].Value);
-        end;
-      end;
-    end;
+    ApplyPartyResultHeading(TeamLayout.Cards[Team], Slot, ScreenSing.TeamOutcome.Rows[Team].Value,
+      Text[TextName[Slot]], Text[TextTotalScore[Slot]]);
     Text[TextNotes[Slot]].Visible := false;
     Text[TextNotesScore[Slot]].Visible := false;
     Text[TextLineBonus[Slot]].Visible := false;
@@ -1882,7 +1565,7 @@ begin
     Statics[StaticBoxLight[Slot]].Visible := false;
     Statics[StaticBoxLightest[Slot]].Visible := false;
 
-    with ScreenSing.TeamResult[Team] do
+    with ScreenSing.TeamOutcome.Rows[Team] do
       Fraction := EnsureRange(Value / Max(1, Maximum), 0.0, 1.0);
     if Fraction > 0 then
       with Theme.Score.StaticBackLevel[Slot] do
