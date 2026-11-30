@@ -101,6 +101,7 @@ type
     FClippedMedleySong: TSong;
     FOriginalMedleyEnd: integer;
     FPerformanceMessageVisible: boolean;
+    FPerformanceMessageEnd, FPerformanceMessageDuration: double;
     FAudienceLine, FAudiencePending: integer;
     FAudienceStart, FAudienceEnd: real;
     FAudienceUsed, FAudienceHide, FReactionCaption: boolean;
@@ -232,7 +233,9 @@ type
     property PlaybackRevision: cardinal read FPlaybackRevision;
     function AudienceCaption: UTF8String;
     property PerformanceMessageVisible: boolean read FPerformanceMessageVisible;
-    procedure SetPerformanceMessage(const Caption: UTF8String);
+    procedure SetPerformanceMessage(const Caption: UTF8String; WarningEnd: double = 0;
+      WarningDuration: double = 0);
+    function PerformanceMessageProgress: double;
     property SongRevision: cardinal read FSongRevision;
     property ScoringSeekStartBeat: integer read fScoringSeekStartBeat;
     function LastPracticeBeat: integer;
@@ -775,13 +778,30 @@ begin
     fCurrentVideo.Position := CurrentSong.VideoGAP + AudioPlayback.Position;
 end;
 
-procedure TScreenSingController.SetPerformanceMessage(const Caption: UTF8String);
+procedure TScreenSingController.SetPerformanceMessage(const Caption: UTF8String;
+  WarningEnd, WarningDuration: double);
 begin
   if Caption <> '' then
     screenSingViewRef.WriteMessage(Caption)
   else if FPerformanceMessageVisible then
     screenSingViewRef.CloseMessage;
   FPerformanceMessageVisible := Caption <> '';
+  FPerformanceMessageEnd := WarningEnd;
+  FPerformanceMessageDuration := 0;
+  if FPerformanceMessageVisible and not IsNan(WarningDuration) and not IsInfinite(WarningDuration) and
+     (WarningDuration > 0) and not IsNan(WarningEnd) and not IsInfinite(WarningEnd) then
+    FPerformanceMessageDuration := WarningDuration;
+end;
+
+function TScreenSingController.PerformanceMessageProgress: double;
+var
+  Remaining: double;
+begin
+  Result := -1;
+  if not FPerformanceMessageVisible or (FPerformanceMessageDuration <= 0) then Exit;
+  Remaining := FPerformanceMessageEnd - LyricsState.FrameTime;
+  if (Remaining > 0) and (Remaining <= FPerformanceMessageDuration) then
+    Result := 1 - Remaining / FPerformanceMessageDuration;
 end;
 
 procedure TScreenSingController.StartReactions;
@@ -2706,8 +2726,8 @@ begin
      (AudienceRoundKind = pakChallenge) then Exit;
   for Row in Rows do
     if Row.HasChoirBonus then Exit;
-  TeamAskPending := Ini.PartyTeamSaveAction <> 2;
-  if Ini.PartyTeamSaveAction = 0 then DecideTeamSave(true);
+  TeamAskPending := Party.TeamHighscorePolicy <> 2;
+  if Party.TeamHighscorePolicy = 0 then DecideTeamSave(true);
 end;
 
 procedure TScreenSingController.DecideTeamSave(Allowed: boolean);

@@ -59,6 +59,8 @@ type
   TScreenPartyTournamentRounds = class(TMenu)
     private
       ResultPos: array[0..3, 0..15] of record X, Y: real end;
+      FStandingsPage: integer;
+      procedure ChangeStandingsPage(Page: integer);
       procedure ShowGroupStandings;
 
     public
@@ -153,6 +155,23 @@ begin
     if Assigned(PartyTournament.Groups) then
       case PressedKey of
         SDLK_RIGHT, SDLK_LEFT, SDLK_DOWN, SDLK_UP: Exit;
+        SDLK_PAGEUP:
+          begin
+            ChangeStandingsPage(0);
+            Exit;
+          end;
+        SDLK_PAGEDOWN:
+          begin
+            ChangeStandingsPage(1);
+            Exit;
+          end;
+        SDLK_RETURN:
+          if (PartyTournament.PlayersCount > ChallengeBracketMaxEntrants) and
+             (Interaction = ChallengePageFields) then
+          begin
+            if not Repeated then ChangeStandingsPage(1 - FStandingsPage);
+            Exit;
+          end;
       end;
     SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
@@ -395,26 +414,49 @@ begin
 
 end;
 
+procedure TScreenPartyTournamentRounds.ChangeStandingsPage(Page: integer);
+begin
+  if (PartyTournament.PlayersCount <= ChallengeBracketMaxEntrants) or
+     (Page = FStandingsPage) then Exit;
+  FStandingsPage := Page;
+  Interaction := -1;
+  ShowGroupStandings;
+end;
+
 procedure TScreenPartyTournamentRounds.ShowGroupStandings;
-var Rows: TChallengeStandings; Heat: TChallengeHeat; I, Lane: integer;
+var
+  Rows: TChallengeStandings;
+  Heat: TChallengeHeat;
+  I, Lane, First, VisibleCount, OtherFirst, OtherCount: integer;
+  HasPages: boolean;
 begin
   Rows := PartyTournament.Groups.Standings;
+  HasPages := Length(Rows) > ChallengeBracketMaxEntrants;
+  VisibleCount := ChallengePageRange(Length(Rows), FStandingsPage, First);
   if PartyTournament.Groups.CurrentHeat(Heat) then
     Text[TextWinner].Text := Format(Language.Translate('CHALLENGE_HEAT'), [Heat.Id, PartyTournament.Groups.HeatCount])
   else Text[TextWinner].Text := Language.Translate('CHALLENGE_FINAL_STANDINGS');
   for I := 0 to High(NextPlayersMark) do
   begin
-    Button[I].Visible := I < Length(Rows);
+    Button[I].Visible := (I < VisibleCount) or (HasPages and (I = ChallengePageFields));
     Button[I].Selectable := Button[I].Visible;
     Button[I].SetSelect(false);
     Button[I].Texture.Alpha := 1;
     Text[NextPlayersMark[I]].Text := '';
-    if not Button[I].Visible then Continue;
-    Button[I].Text[0].Text := Format('%d. %s (%d)', [Rows[I].Rank,
-      ScreenPartyTournamentPlayer.PlayersName[Rows[I].Entrant], Rows[I].Points]);
-    for Lane := 0 to High(Heat.Entrants) do
-      if Rows[I].Entrant = Heat.Entrants[Lane] then
-        Text[NextPlayersMark[I]].Text := 'P' + IntToStr(Lane + 1);
+    if I < VisibleCount then
+    begin
+      Button[I].Text[0].Text := Format('%d. %s (%d)', [Rows[First + I].Rank,
+        ScreenPartyTournamentPlayer.PlayersName[Rows[First + I].Entrant], Rows[First + I].Points]);
+      for Lane := 0 to High(Heat.Entrants) do
+        if Rows[First + I].Entrant = Heat.Entrants[Lane] then
+          Text[NextPlayersMark[I]].Text := 'P' + IntToStr(Lane + 1);
+    end;
+  end;
+  if HasPages then
+  begin
+    OtherCount := ChallengePageRange(Length(Rows), 1 - FStandingsPage, OtherFirst);
+    Button[ChallengePageFields].Text[0].Text := Format(Language.Translate('CHALLENGE_STANDINGS_PAGE'),
+      [OtherFirst + 1, OtherFirst + OtherCount]);
   end;
 end;
 
@@ -430,6 +472,8 @@ begin
 
   if Assigned(PartyTournament.Groups) then
   begin
+    FStandingsPage := 0;
+    Interaction := -1;
     ShowGroupStandings;
     Exit;
   end;

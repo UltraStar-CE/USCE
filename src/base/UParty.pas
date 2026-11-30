@@ -152,6 +152,7 @@ type
     FMicRequestId: UTF8String;
     FMicRetryAt: QWord;
     FMicNeedsAck: boolean;
+    FHostedHighscorePolicy, FHostedTeamHighscorePolicy: integer;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
@@ -191,6 +192,9 @@ type
     NextShuffleIndex: cardinal;
     function NextRandomSong(const Candidates: CardinalArray): integer;
     function LocalHighscoresEnabled: boolean;
+    function HighscorePolicy: integer;
+    function TeamHighscorePolicy: integer;
+    procedure SetHostedHighscorePolicies(Individual, Team: integer);
     function CurrentSingerName(Team: integer): UTF8String;
     function TeamVoiceCount: integer;
     function HasSharedLines: boolean;
@@ -419,6 +423,8 @@ begin
 
   FormationDefaults := nil;
   ReactionsEnabled := Assigned(Ini) and (Ini.PartyReactions = 1);
+  FHostedHighscorePolicy := -1;
+  FHostedTeamHighscorePolicy := -1;
   FRetiredTeams := nil;
   FRetiredMicOwners := nil;
   SetLength(Teams, 0); //remove team info
@@ -937,7 +943,7 @@ var
   Mode: integer;
 begin
   Mode := ActiveMode;
-  Result := (Ini.PartyHighscores = 2) and (Mode >= 0) and Modes[Mode].RawHighscores;
+  Result := (HighscorePolicy = 2) and (Mode >= 0) and Modes[Mode].RawHighscores;
 end;
 
 function TPartyGame.VoidRound(Owner: integer): boolean;
@@ -1216,7 +1222,7 @@ function TPartyGame.RemainingRoundsAllow(Candidate: TPartyGame): boolean;
 var
   RoundIndex: integer;
 begin
-  if not CanEditRoster then Exit(false);
+  if not CanEditRoster or (Length(Candidate.Teams) < Party_Teams_Min) then Exit(false);
   Candidate.Modes := Modes;
   for RoundIndex := CurRound + 1 to High(Rounds) do
     if not Candidate.ModePlayable(Rounds[RoundIndex].Mode) then Exit(false);
@@ -1230,6 +1236,17 @@ var
   OldMember, NewMember: TParty_PlayerInfo;
   Active, StillOnMic: boolean;
   I, Count, OldIndex, LocalIndex: integer;
+  function PlayedRound(const TeamId: UTF8String): boolean;
+  var
+    Round: integer;
+    Team: TParty_TeamInfo;
+  begin
+    for Round := 0 to CurRound do
+      if Rounds[Round].AlreadyPlayed then
+        for Team in Rounds[Round].Teams do
+          if Team.FormationId = TeamId then Exit(true);
+    Result := false;
+  end;
 begin
   if not CanEditRoster then Exit;
   Updated := Copy(NewTeams);
@@ -1237,7 +1254,7 @@ begin
   begin
     Active := false;
     for NewTeam in NewTeams do Active := Active or (NewTeam.FormationId = OldTeam.FormationId);
-    if not Active then
+    if not Active and PlayedRound(OldTeam.FormationId) then
     begin
       Count := Length(FRetiredTeams);
       SetLength(FRetiredTeams, Count + 1);
@@ -1270,14 +1287,17 @@ begin
         OldIndex := Count;
         Break;
       end;
-    if OldIndex < 0 then Continue;
-    Updated[I].Score := Teams[OldIndex].Score;
-    Updated[I].JokersLeft := Teams[OldIndex].JokersLeft;
+    if OldIndex >= 0 then
+    begin
+      Updated[I].Score := Teams[OldIndex].Score;
+      Updated[I].JokersLeft := Teams[OldIndex].JokersLeft;
+    end;
     Updated[I].Players := Copy(Updated[I].Players);
     LocalIndex := 0;
     for Count := 0 to High(Updated[I].Players) do
       if Updated[I].Players[Count].ParticipantId = '' then
       begin
+        if OldIndex < 0 then Continue;
         while (LocalIndex < Length(Teams[OldIndex].Players)) and
               (Teams[OldIndex].Players[LocalIndex].ParticipantId <> '') do Inc(LocalIndex);
         if LocalIndex < Length(Teams[OldIndex].Players) then
@@ -1472,19 +1492,39 @@ begin
     with Modes[Mode] do CallLua(Parent, Functions.OnSing);
 end;
 
+function TPartyGame.HighscorePolicy: integer;
+begin
+  if FHostedHighscorePolicy >= 0 then Exit(FHostedHighscorePolicy);
+  if Assigned(Ini) then Exit(Ini.PartyHighscores);
+  Result := 0;
+end;
+
+function TPartyGame.TeamHighscorePolicy: integer;
+begin
+  if FHostedTeamHighscorePolicy >= 0 then Exit(FHostedTeamHighscorePolicy);
+  if Assigned(Ini) then Exit(Ini.PartyTeamSaveAction);
+  Result := 1;
+end;
+
+procedure TPartyGame.SetHostedHighscorePolicies(Individual, Team: integer);
+begin
+  if (Individual >= 0) and (Individual <= 2) then FHostedHighscorePolicy := Individual;
+  if (Team >= 0) and (Team <= 2) then FHostedTeamHighscorePolicy := Team;
+end;
+
 function TPartyGame.LocalHighscoresEnabled: boolean;
 var Mode: integer;
 begin
   if IsPassMicRound then Exit(false);
   Result := false;
-  if (Ini.PartyHighscores = 0) or not bPartyGame or not bPartyStarted or
+  if (HighscorePolicy = 0) or not bPartyGame or not bPartyStarted or
     (CurRound < 0) or (CurRound >= Length(Rounds)) then Exit;
   Mode := Rounds[CurRound].Mode; // random rounds already contain their resolved mode
   Result := (Mode >= 0) and (Mode < Length(Modes));
   if not Result then Exit;
   // Shared-singer modes cannot produce an individual highscore.
   Result := (Modes[Mode].PlayerCount and 1 <> 0) and
-    ((Ini.PartyHighscores = 2) or SameText(Modes[Mode].Name, 'Duel'));
+    ((HighscorePolicy = 2) or SameText(Modes[Mode].Name, 'Duel'));
 end;
 
 function TPartyGame.CurrentSingerName(Team: integer): UTF8String;
@@ -1729,7 +1769,7 @@ begin
   if not CurrentModeOption(Modes[Mode].Parent, 'medley_songs', SongCount) then Exit(false);
   if Kind = 2 then
     if not CurrentModeOption(Modes[Mode].Parent, 'micro_seconds', ClipSeconds) then Exit(false);
-  Result := (SongCount >= 2) and (SongCount <= 5) and
+  Result := (SongCount >= 2) and
     ((Kind = 1) or ((Kind = 2) and (ClipSeconds >= 8) and (ClipSeconds <= 16)));
 end;
 
@@ -2198,7 +2238,8 @@ procedure TPartyGame.CallAfterSing(FromTeamResults: boolean);
     Scores: array of integer;
     Lane: integer;
 begin
-  ShowHighscores := bPartyGame and not FromTeamResults and ScreenSing.LocalHighscoresAllowed;
+  ShowHighscores := bPartyGame and not FromTeamResults and (AudienceRoundKind <> pakVote) and
+    ScreenSing.LocalHighscoresAllowed;
   ExecuteDefault := true;
   if bPartyStarted and (CurRound >= 0) and (CurRound <= High(Rounds)) then
   begin

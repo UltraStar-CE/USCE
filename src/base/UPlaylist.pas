@@ -36,6 +36,7 @@ interface
 uses
   Classes,
   UIni,
+  UMedleySelection,
   USong,
   UPath,
   UPathUtils;
@@ -82,6 +83,7 @@ type
 
       constructor Create;
       procedure ReindexAllPlaylists;
+      function PartySongIndices: TMedleySongIndices;
       function PartySongFiles: TPathDynArray;
       procedure   LoadPlayLists;
       function    LoadPlayList(Index: Cardinal; const Filename: IPath): Boolean;
@@ -134,7 +136,7 @@ uses
 //----------
 // Snapshot the host's Party selection without moving the song browser cursor.
 //----------
-function TPlayListManager.PartySongFiles: TPathDynArray;
+function TPlayListManager.PartySongIndices: TMedleySongIndices;
 var
   I, Count: integer;
   Folder: UTF8String;
@@ -170,10 +172,23 @@ begin
     Song := CatSongs.Song[I];
     if Song.Main or ((Mode = smPlaylist) and not Selected[I]) or
        ((Mode = smCategory) and not MatchesFolderPath(Song.FolderPath, Folder)) then Continue;
-    Result[Count] := Song.Path.Append(Song.FileName);
+    Result[Count] := I;
     Inc(Count);
   end;
   SetLength(Result, Count);
+end;
+
+function TPlayListManager.PartySongFiles: TPathDynArray;
+var
+  Indices: TMedleySongIndices;
+  I: integer;
+begin
+  Indices := PartySongIndices;
+  Result := nil;
+  SetLength(Result, Length(Indices));
+  for I := 0 to High(Indices) do
+    with CatSongs.Song[Indices[I]] do
+      Result[I] := Path.Append(FileName);
 end;
 
 constructor TPlayListManager.Create;
