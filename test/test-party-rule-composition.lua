@@ -174,3 +174,37 @@ end
 modes.TeamHandicap = nil
 dofile("game/plugins/team-handicap.usdx")
 assert(plugin_init() and not modes.TeamHandicap)
+
+-- Modern hosts run the score target, handicap and presentation rules directly.
+dofile("game/plugins/team-score-race.usdx")
+local nativeConfig
+Party.ConfigureSingingRules = function(count, cues, goal, handicap)
+  nativeConfig = {count, cues, goal, handicap}
+  voices = count
+  return true
+end
+assert(plugin_init())
+local fixed, handicapMode = modes.Until5000Team, modes.TeamHandicap
+assert(fixed.PrepareRound and not fixed.OnSing)
+assert(handicapMode.PrepareRound and not handicapMode.OnLine)
+selectRound(0, 0, 0)
+options.target = 7000
+_G[fixed.PrepareRound]()
+assert(nativeConfig[3] == 7000 and not nativeConfig[4])
+_G[handicapMode.PrepareRound]()
+assert(nativeConfig[3] == 10000 and nativeConfig[4])
+
+selectRound(1, 1, 3)
+assert(prepare():find("5000", 1, true))
+assert(nativeConfig[1] == 2 and nativeConfig[2] == 3 and nativeConfig[3] == 5000 and nativeConfig[4])
+local getTeams = Party.GetTeams
+Party.GetTeams = function() error("Native race does not create Lua score rows") end
+start()
+Party.GetTeams = getTeams
+
+selectRound(1, 1, 3)
+options.short_song = 1
+prepare()
+assert(nativeConfig[1] == 2 and nativeConfig[2] == 3 and nativeConfig[3] == 0 and not nativeConfig[4])
+start()
+assert(settings == nil) -- Lua keeps score rules while the native host handles cues.
