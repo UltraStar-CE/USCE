@@ -197,7 +197,10 @@ begin
   LoadFromTheme(Theme.PartyScore);
   HintStyle := Theme.PartyScore.TextWinner;
   HintStyle.X := 400;
-  HintStyle.Y := 544;
+  HintStyle.Y := 497;
+  HintStyle.W := 690;
+  HintStyle.H := 24;
+  HintStyle.Reflection := false;
   HintStyle.Size := 18;
   HintStyle.Align := 1;
   HintStyle.Text := '';
