@@ -110,13 +110,6 @@ uses
   UThemes,
   UParty,
   UPartyTournament,
-  ULuaCore,
-  ULuaRenderer,
-  ULuaLog,
-  ULuaTexture,
-  ULuaText,
-  ULuaParty,
-  ULuaScreenSing,
   UTime,
   UFramePacer,
   UWebcam,
@@ -289,8 +282,6 @@ begin
     SDL_Init(SDL_INIT_VIDEO or SDL_INIT_TIMER);
     //SDL_EnableUnicode(1);  //not necessary in SDL2 any more
 
-    // create luacore first so other classes can register their events
-    LuaCore := TLuaCore.Create;
 
 
     USTime := TTime.Create;
@@ -366,16 +357,10 @@ begin
     //Log.LogStatus('WebCam', 'Initialization');
     Webcam := TWebcam.Create;
 
-    // Lua
     Party := TPartyGame.Create;
     Party.RegisterStockPresets;
     PartyTournament := TPartyTournament.Create;
 
-    LuaCore.RegisterModule('Log', ULuaLog_Lib_f);
-    LuaCore.RegisterModule('Renderer', ULuaRenderer_Lib_f);
-    LuaCore.RegisterModule('Text', ULuaText_Lib_f);
-    LuaCore.RegisterModule('Party', ULuaParty_Lib_f);
-    LuaCore.RegisterModule('ScreenSing', ULuaScreenSing_Lib_f);
 
     if (GetEnvironmentVariable('USCE_RAW_AUDIO') = '1') or (Ini.RemoteBridgeEnabled = 1) then
     begin
@@ -393,8 +378,6 @@ begin
         Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
     end;
 
-    LuaCore.LoadPlugins;
-    LuaCore.DumpPlugins;
 
     { prepare software cursor }
     Display.SetCursor;

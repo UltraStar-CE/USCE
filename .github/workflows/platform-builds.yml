@@ -256,7 +256,7 @@ jobs:
             homebrew-downloads-v1-${{ steps.homebrew-downloads.outputs.image }}-${{ runner.arch }}-
       - name: Install Homebrew Dependencies
         run: |
-          brew install fpc sdl2-compat sdl2_image automake portaudio lua ffmpeg opencv cmake ninja openssl@3
+          brew install fpc sdl2-compat sdl2_image automake portaudio ffmpeg opencv cmake ninja openssl@3
       - name: Test native library notifications
         run: python3 -m unittest discover -s tools -p "test_library*.py" -v
       - name: Cache ProjectM
@@ -485,15 +485,14 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fpc automake build-essential cmake ninja-build libssl-dev pkg-config libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev liblua5.3-dev lua5.3 fonts-dejavu-core dpkg-dev desktop-file-utils libjpeg-dev libgl-dev patchelf
+          sudo apt-get install -y fpc automake build-essential cmake ninja-build libssl-dev pkg-config libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev fonts-dejavu-core dpkg-dev desktop-file-utils libjpeg-dev libgl-dev patchelf
       - name: Test Party rules, results and Challenge standings
         run: |
           out=$(mktemp -d)
-          for test in TestPartyLobby TestPartyOptions TestPartyRoundResults TestPartyRace TestTournamentBracket TestMedleySelection TestPartyMicHandoff; do
+          for test in TestPartyLobby TestPartyOptions TestPartyRoundResults TestPartyRace TestTournamentBracket TestMedleySelection TestPartyMicHandoff TestPartyConfiguredRules; do
             fpc -Cr -Co -Fisrc -Fusrc/base -FU"$out" -FE"$out" "test/$test.pas"
             "$out/$test"
           done
-          for test in test/test-party*.lua; do lua5.3 "$test"; done
       - name: Build projectM 4
         env:
           PROJECTM_VERSION: 4.1.7

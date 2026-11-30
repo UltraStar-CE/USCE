@@ -4,7 +4,6 @@
 
 ; Remove dirs
 
- RMDir /r "$INSTDIR\plugins"
  RMDir /r "$INSTDIR\themes"
  RMDir /r "$INSTDIR\fonts"
  RMDir /r "$INSTDIR\languages"

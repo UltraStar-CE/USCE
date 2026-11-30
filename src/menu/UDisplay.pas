@@ -42,15 +42,11 @@ uses
   UPath,
   UMusic,
   URenderer,
-  UHookableEvent,
   UMenuText, USong, USongProblems;
 
 type
   TDisplay = class
     private
-      ePreDraw: THookableEvent;
-      eDraw: THookableEvent;
-
       // fade-to-black
       BlackScreen:   boolean;
 
@@ -264,10 +260,6 @@ constructor TDisplay.Create;
 begin
   inherited Create;
 
-  // create events for plugins
-  ePreDraw := THookableEvent.Create('Display.PreDraw');
-  eDraw := THookableEvent.Create('Display.Draw');
-
   // init popup
   CheckOK             := false;
   NextScreen          := nil;
@@ -381,7 +373,6 @@ begin
 
     if (not assigned(NextScreen)) and (not BlackScreen) then
     begin
-      ePreDraw.CallHookChain(false);
       CurrentScreen.Draw;
 
       // popup
@@ -409,8 +400,6 @@ begin
         FadeEnabled := true
       else
         FadeEnabled := false;
-
-      eDraw.CallHookChain(false);
     end
     else
     begin
@@ -447,10 +436,8 @@ begin
             TMenuBackground.SuppressDrawing := true;
           end;
           try
-            ePreDraw.CallHookChain(false);
             // An aborted destination may not have finished initialization.
             if CurrentScreen.ShowFinish then CurrentScreen.Draw;
-            eDraw.CallHookChain(false);
           finally
             TMenuBackground.SuppressDrawing := false;
             if FadeForeground[S-1] then Renderer.EndTextureCapture;
@@ -481,7 +468,6 @@ begin
 
         if not BlackScreen then
         begin
-          ePreDraw.CallHookChain(false);
           DrawnScreen := NextScreen;
           DrawnScreen.Draw; // draw next screen
           if NextScreen <> DrawnScreen then
@@ -490,7 +476,6 @@ begin
             FadeStartTime := 0;
             Exit;
           end;
-          eDraw.CallHookChain(false);
         end
         else if ScreenAct = 1 then
         begin
@@ -839,8 +824,7 @@ begin
   // this is some kind of "hack" it is based on the
   // code that is used to change the screens in TDisplay.Draw
   // we should rewrite this whole behaviour, as it is not well
-  // structured and not well extendable. Also we should offer
-  // a possibility to change screens to plugins
+  // structured and not well extendable.
   // change this code when restructuring is done
   if (assigned(NextScreen)) then
   begin

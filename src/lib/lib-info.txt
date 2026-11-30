@@ -62,8 +62,3 @@ anyascii:
 Pascal port of anyascii 0.3.2 (https://github.com/anyascii/anyascii)
 - license: ISC, Copyright (c) 2020-2023 Hunter WB (full text in anyascii.pas)
 - anyascii_c_to_pas.c (converter for the data tables): CC0-1.0
-
-Lua:
-ULua.pas, Pascal wrapper for the Lua C API by Geo Massar (2006), adapted up to Lua 5.5
-- license: "Distributed as free/open source", no license named
-- Lua itself is MIT-licensed

@@ -1,6 +1,6 @@
 program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
-uses SysUtils, UIni, UPartyOptions, ULua, ULuaParty, UParty;
+uses SysUtils, UIni, UPartyOptions, UParty;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
@@ -21,12 +21,11 @@ var
       if Mode.Name = Name then
       begin
         Inc(Count);
-        Check((Mode.Parent = -1) and Mode.CanParty and (Mode.CanNonParty <> TeamDuel) and
+        Check(Mode.CanParty and (Mode.CanNonParty <> TeamDuel) and
           (Mode.DefaultTarget = Target) and (Mode.DefaultCues = Cues) and
           (Mode.ThresholdRanking = (Target > 0)), 'Wrong stock rules for ' + Name);
         if TeamDuel then
-          Check((Mode.PlayerCount = $3E) and (Mode.Functions.OnSing = '') and
-            (Mode.Functions.BeforeSing = ''), 'Team Duel uses the native multi-member handoff');
+          Check(Mode.PlayerCount = $3E, 'Team Duel uses the native multi-member handoff');
       end;
     Check(Count = 1, 'Expected exactly one stock preset named ' + Name);
   end;
@@ -103,7 +102,6 @@ end;
 
 procedure CheckFrozenRoster;
 var
-  Lua: Plua_State;
   Quiz: TParty_ModeInfo;
   QuizRounds: ARounds;
   Audience: TPartyAudienceTargets;
@@ -124,26 +122,21 @@ begin
   QuizRounds[0] := High(Party.Modes);
   QuizRounds[1] := QuizRounds[0];
   Check(Party.StartGame(QuizRounds), 'Start roster fixture');
-  Lua := luaL_newstate;
-  try
-    lua_register(Lua, 'SetTeams', @ULuaParty_SetTeams);
-    Check(luaL_dostring(Lua, 'return SetTeams({[0] = {CurrentPlayer = 1}})') = 0,
-      'Run pre-play legacy setter');
-    Check(lua_toboolean(Lua, -1) and (Party.CurrentSingerName(0) = 'Phone singer') and
-      (Party.TeamSingerPhoneId(0) = 'phone-participant'), 'Resolve phone singer from updated roster');
-    Party.LockRoundRoster;
-    Check(luaL_dostring(Lua, 'return SetTeams({[0] = {CurrentPlayer = 0, Name = "Renamed team",' +
-      ' Players = {[1] = {Name = "Renamed singer"}}}})') = 0,
-      'Run locked legacy setter');
-    Check(not lua_toboolean(Lua, -1), 'Reject change to active singer during playback');
-    Check((Party.RoundTeams[0].Name = 'First team') and (Party.CurrentSingerName(0) = 'Phone singer'),
-      'Preserve team and singer names during playback');
-    Audience := Party.AudienceCueTargets;
-    Check((Length(Audience) = 1) and (Audience[0] = 'physical-participant'),
-      'Exclude the active singer from the audience cue');
-  finally
-    lua_close(Lua);
-  end;
+  Party.Teams[0].NextPlayer := 1;
+  Party.RefreshRoundRoster;
+  Check((Party.CurrentSingerName(0) = 'Phone singer') and
+    (Party.TeamSingerPhoneId(0) = 'phone-participant'), 'Resolve phone singer from updated roster');
+  Party.LockRoundRoster;
+  Party.Teams[0].NextPlayer := 0;
+  Party.Teams[0].Name := 'Renamed team';
+  Party.Teams[0].Players[1].Name := 'Renamed singer';
+  Party.RefreshRoundRoster;
+  Check((Party.RoundTeams[0].Name = 'First team') and (Party.CurrentSingerName(0) = 'Phone singer'),
+    'Keep the playing roster frozen when the lobby roster changes');
+  Party.Teams[0].NextPlayer := 1;
+  Audience := Party.AudienceCueTargets;
+  Check((Length(Audience) = 1) and (Audience[0] = 'physical-participant'),
+    'Exclude the active singer from the audience cue');
   Check(Party.CompleteQuizRound(0, [10, 0]), 'Complete frozen round');
   Points := Party.CurrentRoundPoints(0);
   Check((Points > 0) and (Party.Teams[0].Score = Points), 'Commit quiz points once');

@@ -286,49 +286,6 @@ PKG_HAVE([freetype], [freetype2], yes)
 # find sqlite3
 PKG_HAVE([sqlite3], [sqlite3], yes)
 
-# find lua 5.5, 5.4, 5.3, 5.2 or 5.1
-# (K)Ubuntu uses lua5.2.pc and lua5.1.pc, 
-# macOS and other linux distributions use lua.pc
-# Archlinux aur package for 5.3 use lua5.3.pc in order
-# to make it work alongside the 5.2 version.
-
-for i in 5.5 5.4 5.3 5.2 5.1 ; do
-    PKG_HAVE([lua], [lua$i], check)
-    if [[ x$lua_HAVE = xyes ]]; then
-        lua_LIB_NAME="lua$i"
-        PKG_VERSION([lua], [lua$i])
-        break
-    fi
-done
-
-if [[ x$lua_HAVE != xyes ]]; then
-    PKG_HAVE([lua], [lua >= 5.1], yes)
-    lua_LIB_NAME="lua"
-    PKG_VERSION([lua], [lua])
-fi
-AS_CASE([$lua_VERSION_MAJOR.$lua_VERSION_MINOR],
-    [5.1|5.2|5.3|5.4|5.5], [],
-    [AC_MSG_ERROR([The selected Lua package reports version $lua_VERSION. USCE requires Lua API 5.1 through 5.5. Check PKG_CONFIG_PATH for a different toolchain or LuaJIT package. On Windows, finish make -C dists/windows install before configuring.])])
-
-AC_MSG_CHECKING([size of lua_Integer])
-PKG_VALUE([lua],[CFLAGS],[cflags],[$lua_LIB_NAME],[C compiler flags for Lua])
-old_CFLAGS="$CFLAGS"
-CFLAGS="$CFLAGS $lua_CFLAGS"
-AC_COMPUTE_INT([LUA_INTEGER_BITS],[(long)sizeof(lua_Integer)*8],[#include <lua.h>])
-CFLAGS="$old_CFLAGS"
-AC_SUBST(LUA_INTEGER_BITS)
-AC_MSG_RESULT([$LUA_INTEGER_BITS bits])
-lua_lib_candidates=
-for i in $lua_LIBS ; do
-	case "$i" in
-	-l*) lua_lib_candidates="$lua_lib_candidates ${i#-l}"
-	esac
-done
-old_LIBS=$LIBS
-AC_SEARCH_LIBS([luaL_newstate], [$lua_lib_candidates], [lua_LIB_NAME=${ac_cv_search_luaL_newstate#-l}], [], [])
-LIBS=$old_LIBS
-AC_SUBST(lua_LIB_NAME)
-
 # find FFMpeg
 # Note: do not use the min/max version parameters with ffmpeg
 # otherwise it might fail in ubuntu due to a wrong version number 

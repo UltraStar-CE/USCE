@@ -41,7 +41,6 @@ uses
   UCommon,
   UFiles,
   UGraphicClasses,
-  UHookableEvent,
   UIni,
   ULyrics,
   UMenu,
@@ -97,7 +96,6 @@ type
     fScoringSeekStartBeat: integer;
     PartyLineCheckpoints: TPartyLineCheckpoints;
     FHidePerformanceLyrics, FHidePerformanceNotes: boolean;
-    FPreparingLyrics: boolean;
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
@@ -140,7 +138,6 @@ type
     ScoringTailActive: boolean;
     ScoringTailEndBeat: integer;
     CheckPlayerConfigOnNextSong: boolean;
-    eSongLoaded: THookableEvent; //< event is called after lyrics of a song are loaded on OnShow
     Paused:     boolean; //pause Mod
     NumEmptySentences: array of integer;
     // views
@@ -176,7 +173,7 @@ type
     //the song was sung to the end
     SungToEnd: boolean;
 
-    // some settings to be set by plugins
+    // Performance display settings
     Settings: record
       Finish: Boolean; //< if true, screen will finish on next draw
 
@@ -189,9 +186,6 @@ type
       TimeBarVisible:      Boolean; //< shows or hides timebar
       InputVisible:        Boolean; //< shows or hides input (sung notes)
 
-      PlayerEnabled:  Integer; //< defines whether a player can score atm
-
-      SoundEnabled:   Boolean; //< mute or unmute sound
     end;
 
     // MIDI
@@ -227,7 +221,6 @@ type
     function ShowsLyrics: boolean;
     function ShowsNotes(PlayerIndex: integer): boolean;
     procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
-    property PreparingLyrics: boolean read FPreparingLyrics;
     property PlaybackRevision: cardinal read FPlaybackRevision;
     function AudienceCaption: UTF8String;
     property PerformanceMessageVisible: boolean read FPerformanceMessageVisible;
@@ -376,10 +369,10 @@ begin
         PlaybackSeeked := false;
         SungToEnd := false;
         PartyLineCheckpoints.Reset;
-        if Party.HasLineCallback then
+        if Party.HasSingingRules then
         begin
           ClearSettings;
-          Party.CallBeforeSing;
+          Party.CallBeforeSing(true);
         end;
         AnnounceRemoteSongStarted;
 
@@ -976,7 +969,6 @@ begin
   ClearVoiceLyrics;
   fLyricsSync.Free;
   fMusicSync.Free;
-  eSongLoaded.Free;
   Scores.Free;
   Tex_Background.Free;
   inherited;
@@ -1676,13 +1668,7 @@ begin
 
   screenSingViewRef.PrepareGapCountdown;
   FPartyHandoff.Prepare(CurrentSong, ScreenSong.Mode);
-  FPreparingLyrics := true;
-  try
-    Party.CallSongLoaded;
-    eSongLoaded.CallHookChain(false);
-  finally
-    FPreparingLyrics := false;
-  end;
+  Party.CallSongLoaded;
 
   if (ScreenSong.Mode = smMedley) and (PlaylistMedley.CurrentMedleySong>1) then
     onShowFinish;
@@ -2198,8 +2184,6 @@ begin
   Settings.Finish := False;
   Settings.LyricsVisible := True;
   Settings.TimeBarVisible := True;
-  Settings.PlayerEnabled := high(Integer);
-  Settings.SoundEnabled := True;
   UpdatePlayerVisibility;
   if Assigned(ScreenContinuousPlayback) and (ScreenSong.Mode = smNormal) then
   begin

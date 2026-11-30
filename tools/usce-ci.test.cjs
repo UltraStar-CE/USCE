@@ -24,7 +24,7 @@ test('README, policy, translation and banner changes need no build workflow', as
 });
 test('code, build files, resources and deleted code require platform validation', () => {
   for (const file of ['src/base/UMain.pas', 'new-code.pas', 'configure.ac', 'Makefile.in',
-    'dists/linux/Makefile', 'CMakeLists.txt', 'sub/CMakeLists.txt', 'LICENSE', 'icons/usce.ico', 'game/plugins/test.usdx']) {
+    'dists/linux/Makefile', 'CMakeLists.txt', 'sub/CMakeLists.txt', 'LICENSE', 'icons/usce.ico']) {
     assert(requiredWorkflows([file]).includes('main.yml'), file);
   }
   assert.deepEqual(requiredWorkflows(['src/deleted.pas', 'doc/renamed.md']), ['main.yml']);

@@ -157,16 +157,15 @@ IfFileExists $INSTDIR\swscale-9.dll 0 +2
 Delete "$INSTDIR\swscale-9.dll"
 IfFileExists $INSTDIR\lua54.dll 0 +2
 Delete "$INSTDIR\lua54.dll"
+Delete "$INSTDIR\lua55.dll"
 
 RMDir /r "$INSTDIR\Themes"
 RMDir /r "$INSTDIR\Skins"
-RMDir /r "$INSTDIR\Plugins"
 RMDir /r "$INSTDIR\Languages"
 RMDir /r "$INSTDIR\Webs"
 
 ; Create Directories:
 
-CreateDirectory $INSTDIR\plugins
 CreateDirectory $INSTDIR\covers
 CreateDirectory $INSTDIR\songs
 CreateDirectory $INSTDIR\avatars
@@ -216,7 +215,6 @@ File .\dependencies\dll\*.dll
 
 ;File ..\ChangeLog.txt
 ;File ..\ChangeLog.GERMAN.txt
-File ..\game\LuaCommands.odt
 File ..\README.md
 File ..\ASSETS.md
 File .\dependencies\documents\license.txt
@@ -234,10 +232,5 @@ IfFileExists $INSTDIR\covers\covers.ini +2 0
 File ..\game\covers\covers.ini
 File ..\game\covers\NoCover.jpg
 File "..\game\covers\*.*"
-
-; Plugins dir:
-
-SetOutPath "$INSTDIR\plugins\"
-File "..\game\plugins\*.*"
 
 SetOutPath "$INSTDIR"
