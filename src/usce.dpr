@@ -359,6 +359,7 @@ uses
   UDLLManager             in 'base\udllmanager.pas',
 
   UPartyRoundResults            in 'base\UPartyRoundResults.pas',
+  UPartyCheer                   in 'base\UPartyCheer.pas',
   UPartyAudience                in 'base\UPartyAudience.pas',
   UPartyRace                    in 'base\UPartyRace.pas',
   UChallengeGroups              in 'base\UChallengeGroups.pas',
