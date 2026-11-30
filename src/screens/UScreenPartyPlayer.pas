@@ -67,14 +67,16 @@ type
       FCachedSetupValid: boolean;
       FCachedTeamNames: array[0..SetupTeamRows-1] of UTF8String;
       FCachedPlayerNames: array[0..SetupTeamRows-1, 0..SetupPlayersPerTeam-1] of UTF8String;
-      FFormationId: UTF8String;
+      FFormationId, FFormationRoom, FFormationOrganizer: UTF8String;
+      FBetweenRounds: boolean;
       FFormationState: TJSONObject;
       FFormationSerial: QWord;
       FFormationHint: integer;
       FFormationBack: integer;
       procedure ToggleFormation;
-      procedure CloseFormation;
-      procedure TransferFormation;
+      function FormationRoomMatches: boolean;
+      procedure SendFormationOpen(Seed: TJSONObject);
+
       procedure RefreshFormationHint;
       procedure UpdateFormationPreview;
       procedure ShowClassicLegend(Visible: boolean);
@@ -101,6 +103,11 @@ type
       Player12Name: cardinal;
 
       function ClaimSeat(Claim: TJSONObject): string;
+      procedure CloseFormation;
+      procedure TransferFormation;
+      procedure ToggleRosterEdit;
+      function RosterEditOpen: boolean;
+      function RosterEditReady: boolean;
       function ReceiveFormation(MessageObject: TJSONObject): string;
       function Draw: boolean; override;
       constructor Create; override;
@@ -794,6 +801,8 @@ begin
     'requestId', FFormationId + '-close']);
   try RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON); finally Packet.Free; end;
   FFormationId := '';
+  FBetweenRounds := false;
+  FFormationRoom := '';
   FreeAndNil(FFormationState);
   RestoreCachedSetup;
   ShowClassicLegend(true);
@@ -909,10 +918,93 @@ begin
   Result := true;
 end;
 
-procedure TScreenPartyPlayer.ToggleFormation;
+function TScreenPartyPlayer.FormationRoomMatches: boolean;
+var
+  Connected: boolean;
+  Code: UTF8String;
+  Revision, Players: integer;
+begin
+  RemoteBridgeIPC.GetRoomStatus(Connected, Code, Revision, Players);
+  Result := Connected and (Code = FFormationRoom);
+end;
+
+procedure TScreenPartyPlayer.SendFormationOpen(Seed: TJSONObject);
 var
   Packet: TJSONObject;
   Options: TPartyModeOptions;
+  Connected: boolean;
+  Revision, Players: integer;
+begin
+  RemoteBridgeIPC.GetRoomStatus(Connected, FFormationRoom, Revision, Players);
+  if not Connected or (FFormationRoom = '') then
+  begin
+    Seed.Free;
+    Exit;
+  end;
+  Inc(FFormationSerial);
+  FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
+  Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
+    'requestId', FFormationId + '-open', 'maxTeams', Length(CountPlayer),
+    'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', Length(CountPlayer) * IMaxPlayerCount]);
+  try
+    if Assigned(Seed) then Packet.Add('betweenRounds', Seed)
+    else
+    begin
+      Options := FormationOptions;
+      if Length(Options) > 0 then Packet.Add('roundSchema', FormationSchema(Options));
+    end;
+    RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+  finally
+    Packet.Free;
+  end;
+end;
+
+function TScreenPartyPlayer.RosterEditOpen: boolean;
+begin
+  Result := FBetweenRounds and (FFormationId <> '');
+end;
+
+function TScreenPartyPlayer.RosterEditReady: boolean;
+begin
+  Result := RosterEditOpen and Assigned(FFormationState) and
+    (FFormationState.Get('status', '') = 'ready');
+end;
+
+procedure TScreenPartyPlayer.ToggleRosterEdit;
+var
+  Seed, Entry: TJSONObject;
+  TeamList, PhoneMembers: TJSONArray;
+  Member: TParty_PlayerInfo;
+  Team, LocalCount: integer;
+begin
+  if RosterEditOpen then
+  begin
+    CloseFormation;
+    Exit;
+  end;
+  if not Party.CanEditRoster or not RemoteBridgeIPC.PartyRosterEditSupported then Exit;
+  TeamList := TJSONArray.Create;
+  Seed := TJSONObject.Create(['teams', TeamList, 'organizer', FFormationOrganizer]);
+  for Team := 0 to High(Party.Teams) do
+  begin
+    if Party.Teams[Team].FormationId = '' then
+      Party.Teams[Team].FormationId := 'team-' + IntToStr(Team + 1);
+    LocalCount := 0;
+    PhoneMembers := TJSONArray.Create;
+    Entry := TJSONObject.Create(['id', Party.Teams[Team].FormationId, 'name', Party.Teams[Team].Name,
+      'players', PhoneMembers]);
+    TeamList.Add(Entry);
+    for Member in Party.Teams[Team].Players do
+      if Member.ParticipantId = '' then Inc(LocalCount)
+      else PhoneMembers.Add(TJSONObject.Create(['playerId', Member.ParticipantId, 'phoneMic', Member.PhoneMic]));
+    Entry.Add('localCount', LocalCount);
+  end;
+  FBetweenRounds := true;
+  SendFormationOpen(Seed);
+end;
+
+procedure TScreenPartyPlayer.ToggleFormation;
+var
   I: integer;
 begin
   if FFormationId <> '' then
@@ -931,17 +1023,13 @@ begin
   CacheCurrentSetup;
   FLobbyOpen := false;
   PublishSeats(true);
-  Inc(FFormationSerial);
-  FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
-  Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
-    'requestId', FFormationId + '-open', 'maxTeams', Length(CountPlayer),
-    'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', Length(CountPlayer) * IMaxPlayerCount]);
-  try
-    Options := FormationOptions;
-    if Length(Options) > 0 then Packet.Add('roundSchema', FormationSchema(Options));
-    RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
-  finally
-    Packet.Free;
+  FBetweenRounds := false;
+  SendFormationOpen(nil);
+  if FFormationId = '' then
+  begin
+    FLobbyOpen := true;
+    PublishSeats(true);
+    Exit;
   end;
   SelectsS[SelectTeams].Visible := false;
   for I := 0 to High(SelectPlayers) do SelectsS[SelectPlayers[I]].Visible := false;
@@ -1048,7 +1136,8 @@ var
   TeamList, PublishedTeams, PublishedPeople, Players: TJSONData;
   TeamEntry, Person, KnownTeam, KnownPerson: TJSONObject;
   TeamId, PlayerId, TeamName, PlayerName: UTF8String;
-  I, J, K, ExpectedCount, AddedCount: integer;
+  I, J, K, ExistingTeam, ExpectedCount, AddedCount: integer;
+  ExistingMember: TParty_PlayerInfo;
   PhoneMic: boolean;
   UsedIds, UsedTeams: TStringList;
   function MatchEntry(Entries: TJSONData; const Key, Id: UTF8String): TJSONObject;
@@ -1072,7 +1161,8 @@ begin
      (Length(Defaults) <> Length(PublishedDefaults)) then Exit('invalid_round_options');
   for I := 0 to High(Defaults) do
     if Defaults[I] <> PublishedDefaults[I] then Exit('invalid_round_options');
-  if not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
+  if not FormationRoomMatches or not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
+  if FBetweenRounds and (not Party.CanEditRoster or not Draft.Get('betweenRounds', false)) then Exit('lobby_closed');
   PublishedTeams := FFormationState.Find('teams');
   PublishedPeople := FFormationState.Find('participants');
   TeamList := Draft.Find('teams');
@@ -1109,8 +1199,21 @@ begin
          (UsedTeams.IndexOf(TeamId) >= 0) then Exit;
       UsedTeams.Add(TeamId);
       Players := TeamEntry.Find('players');
-      if not (Players is TJSONArray) or (Players.Count = 0) or (Players.Count > IMaxPlayerCount) or
+      if not (Players is TJSONArray) or (Players.Count > IMaxPlayerCount) or
          (Candidate.AddTeam(TeamName) <> I) then Exit;
+      Candidate.Teams[I].FormationId := TeamId;
+      if FBetweenRounds then
+      begin
+        ExistingTeam := -1;
+        for K := 0 to High(Party.Teams) do
+          if Party.Teams[K].FormationId = TeamId then ExistingTeam := K;
+        if (ExistingTeam < 0) or (Party.Teams[ExistingTeam].Name <> TeamName) then Exit;
+        for ExistingMember in Party.Teams[ExistingTeam].Players do
+          if ExistingMember.ParticipantId = '' then
+            Candidate.AddPlayer(I, ExistingMember.Name, '', false);
+      end;
+      if (Length(Candidate.Teams[I].Players) + Players.Count < 1) or
+         (Length(Candidate.Teams[I].Players) + Players.Count > IMaxPlayerCount) then Exit;
       for J := 0 to Players.Count - 1 do
       begin
         if not (Players.Items[J] is TJSONObject) then Exit;
@@ -1127,14 +1230,26 @@ begin
           if ConnectedPlayer.Connected and (ConnectedPlayer.PlayerId = PlayerId) then
             PlayerName := ConnectedPlayer.Name;
         if PlayerName = '' then Exit('player_disconnected');
-        if (PlayerName <> Person.Get('name', '')) or (Candidate.AddPlayer(I, PlayerName, PlayerId, PhoneMic) <> J) then Exit;
+        if (PlayerName <> Person.Get('name', '')) or (Candidate.AddPlayer(I, PlayerName, PlayerId, PhoneMic) < 0) then Exit;
         UsedIds.Add(PlayerId);
         Inc(AddedCount);
       end;
     end;
     if AddedCount <> ExpectedCount then Exit;
+    if FBetweenRounds then
+    begin
+      for ExistingTeam := 0 to High(Party.Teams) do
+        if UsedTeams.IndexOf(Party.Teams[ExistingTeam].FormationId) < 0 then
+          for ExistingMember in Party.Teams[ExistingTeam].Players do
+            if ExistingMember.ParticipantId = '' then Exit;
+      if not Party.RemainingRoundsAllow(Candidate) then Exit('round_roster_incompatible');
+      FFormationOrganizer := Draft.Get('hostPlayerId', '');
+      Party.ReplaceCompletedRoster(Candidate.Teams);
+      Exit('');
+    end;
     Candidate.Modes := Party.Modes;
     if not Candidate.ModesAvailable then Exit('no_modes');
+    FFormationOrganizer := Draft.Get('hostPlayerId', '');
     SetLength(Party.Teams, Length(Candidate.Teams));
     for K := 0 to High(Candidate.Teams) do Party.Teams[K] := Candidate.Teams[K];
     Party.FormationDefaults := Defaults;
@@ -1157,25 +1272,36 @@ var
 begin
   Result := 'lobby_closed';
   if (FFormationId = '') or (MessageObject.Get('lobbyId', '') <> FFormationId) then Exit;
+  if not FormationRoomMatches then
+  begin
+    CloseFormation;
+    Exit;
+  end;
   Kind := MessageObject.Get('type', '');
   if Kind = 'party.formation.ready' then Exit(ImportFormation(MessageObject));
   if Kind = 'party.formation.state' then
   begin
-    if MessageObject.Get('status', '') = 'closed' then ToggleFormation
+    if MessageObject.Get('status', '') = 'closed' then
+    begin
+      if FBetweenRounds then CloseFormation else ToggleFormation;
+    end
     else if not Assigned(FFormationState) or
         (MessageObject.Get('revision', -1) >= FFormationState.Get('revision', -1)) then
     begin
       FreeAndNil(FFormationState);
       FFormationState := MessageObject.Clone as TJSONObject;
-      UpdateFormationPreview;
-      RefreshFormationHint;
+      if not FBetweenRounds then
+      begin
+        UpdateFormationPreview;
+        RefreshFormationHint;
+      end;
     end;
   end
   else if (Kind = 'party.formation.ack') and
       (MessageObject.Get('requestId', '') = FFormationId + '-open') and
       not MessageObject.Get('accepted', false) then
   begin
-    ToggleFormation;
+    if FBetweenRounds then CloseFormation else ToggleFormation;
     ScreenPopupError.ShowPopup(Language.Translate('PARTY_FORMATION_FAILED'));
   end;
   Result := '';
@@ -1254,6 +1380,7 @@ begin
     // Templates for Names Mod end
   end;
 
+  FFormationOrganizer := '';
   Party.Clear;
   FLobbyOpen := true;
   PublishSeats(true);
