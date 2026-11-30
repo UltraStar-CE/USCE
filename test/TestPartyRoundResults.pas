@@ -2,7 +2,7 @@ program TestPartyRoundResults;
 
 {$IFDEF FPC}{$MODE Delphi}{$ENDIF}
 
-uses SysUtils, UPartyRoundResults;
+uses SysUtils, UPartyRoundResults, UPartyLegacyRules;
 
 procedure Check(Condition: boolean; const Failure: string);
 begin
@@ -89,8 +89,77 @@ begin
     'Snapshot the breakdown and keep the original singing scores');
 end;
 
+procedure CheckLegacyRules;
+var
+  State: TPartyLegacyState;
+  Ranking: AParty_TeamRanking;
+begin
+  Check(BlindLeadHiddenMask([499, 0], 500) = 0, 'Blind lead below threshold stays visible');
+  Check(BlindLeadHiddenMask([500, 0], 500) = 1, 'Blind lead includes an exact 500-point margin');
+  Check(BlindLeadHiddenMask([900, 1000, 0], 500) = 3, 'Either opponent can trigger hiding in a three-way round');
+  Check(BlindLeadHiddenMask([900, 1000, 0], 1000) = 2, 'Only the 1000-point margin hides the lane');
+  Check(BlindLeadHiddenMask([1000, 800, 100, 0], 500) = 0, 'The legacy blind lead leaves four-team rounds open');
+
+  State.Start(plrDeaf, 0, nil, nil, 0);
+  Check(not State.AdvanceMute(1000) and not State.Muted, 'Deaf starts audible');
+  Check(not State.AdvanceMute(10999) and not State.Muted, 'Keep the initial audible interval');
+  Check(State.AdvanceMute(15000) and State.Muted, 'Mute once the first interval ends');
+  Check(not State.AdvanceMute(18999) and State.Muted, 'Keep the accompaniment muted for the minimum interval');
+  Check(State.AdvanceMute(21000) and not State.Muted, 'Restore the accompaniment after the mute window');
+  Check(not State.AdvanceMute(26999) and not State.Muted, 'Keep the accompaniment audible for the minimum interval');
+  Check(State.AdvanceMute(29000) and State.Muted, 'Deaf repeats the mute interval');
+  State.Start(plrDeaf, 0, nil, nil, 0);
+  Check(not State.Muted and not State.AdvanceMute(29000), 'Starting a song resets the mute state');
+
+  State.Start(plrShortSong, 0, nil, TPartyRoundScores.Create(20, 41, 56, 100), 100);
+  State.Advance(50, [], []);
+  Check(not State.Reached, 'Short Song does not cut a line at halfway');
+  State.Advance(55.99, [], []);
+  Check(not State.Reached, 'Wait through the last note of the line');
+  State.Advance(56, [], []);
+  Check(State.Reached and (Length(State.Ranking) = 0), 'End at the line boundary and leave ranking to the normal scores');
+  State.Start(plrShortSong, 0, nil, TPartyRoundScores.Create(50, 100), 100);
+  State.Advance(50, [], []);
+  Check(State.Reached, 'A line ending exactly halfway can end the song');
+  State.Start(plrShortSong, 0, nil, nil, 0);
+  State.Advance(100, [], []);
+  Check(not State.Reached, 'An empty chart has no halfway line boundary');
+
+  State.Start(plrMissedLines, 3, TPartyRoundScores.Create(0, 0),
+    TPartyRoundScores.Create(4, 8, 12, 16, 20), 20);
+  State.Advance(3.9, [0, 0], []);
+  Check(State.NextLine = 0, 'Do not count a line before its end');
+  State.Advance(4, [0, 0], []);
+  State.Advance(8, [100, 0], []);
+  State.Advance(12, [100, 100], []);
+  State.Advance(16, [100, 100], []);
+  Check((State.Misses[0] = 3) and (State.Misses[1] = 3) and not State.Reached,
+    'Hardcore retains cumulative misses across successes and waits for an unequal count');
+  State.Advance(20, [100, 200], []);
+  Ranking := State.Ranking;
+  Check(State.Reached and (Ranking[0].Rank = 2) and (Ranking[1].Rank = 1),
+    'Hardcore ranks the team with fewer missed lines first');
+
+  State.Start(plrHoldRating, 75, TPartyRoundScores.Create(0, 0, 0, 0), nil, 100);
+  State.Advance(-1, [], [0, 0, 0, 0]);
+  Check((State.RatingLimit = 0) and not State.Reached, 'Hold the Line starts at zero before chart time');
+  State.Advance(37.5, [], [0.5, 0.49, 1, 0.49]);
+  Check((State.RatingLimit = 0.5) and (State.Eliminated[1] = 1) and
+    (State.Eliminated[3] = 1) and not State.Reached,
+    'Use the inclusive rating threshold and group simultaneous dismissals');
+  State.Advance(75, [], [1, 1, 0.99, 1]);
+  Ranking := State.Ranking;
+  Check(State.Reached and (State.RatingLimit = 1) and (Ranking[0].Rank = 1) and
+    (Ranking[1].Rank = 4) and (Ranking[2].Rank = 3) and (Ranking[3].Rank = 4),
+    'Reach full rating at 75 percent of the chart and rank by dismissal order');
+  State.Start(plrHoldRating, 75, TPartyRoundScores.Create(0, 0), nil, 100);
+  State.Advance(100, [], [1, 1]);
+  Check(Length(State.Ranking) = 0, 'A full song with two survivors keeps the singing-score fallback');
+end;
+
 begin
   CheckCustomRound;
   CheckRapidTapRound;
+  CheckLegacyRules;
   WriteLn('Party round results passed');
 end.

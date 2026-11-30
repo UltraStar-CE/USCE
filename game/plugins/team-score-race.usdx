@@ -436,7 +436,7 @@ function PrepareRaceSong()
   if song == nil then return end
   local needsChallenges = challenges and challenges.song ~= song
   local needsChoir = choir and not ScreenSing.GetSingerSongLines and choir.song ~= song
-  local needsPass = passMic and passMic.song ~= song
+  local needsPass = passMic and not ScreenSing.GetPassMicTiming and passMic.song ~= song
   local needsShared = sharedLines and sharedLines.song ~= song
   if not needsChallenges and not needsChoir and not needsPass and not needsShared then return end
   local chart = ScreenSing.GetSongLines() or {}
@@ -495,7 +495,11 @@ end
 local function UpdatePassMic(time, playback, ending, clip, count)
   if not passMic.names then return end
   local phrase, warning, warningEnd, warningDuration
-  if clip then
+  if ScreenSing.GetPassMicTiming then
+    phrase, warningEnd, warningDuration = ScreenSing.GetPassMicTiming()
+    if not phrase then return end
+    warning = warningEnd ~= nil
+  elseif clip then
     phrase = clip
     if clip < count and ending > time and ending - time <= passMicRule.warningSeconds then
       warning, warningEnd, warningDuration = true, ending, passMicRule.warningSeconds
@@ -661,7 +665,7 @@ function CheckRandomTarget()
   if passMic and rows and not places then
     local _, playback, song, time, _, ending, clip, count = ScreenSing.GetPerformancePosition()
     if time ~= nil and song ~= nil then
-      if passMic.song ~= song then PrepareRaceSong() end
+      if not ScreenSing.GetPassMicTiming and passMic.song ~= song then PrepareRaceSong() end
       UpdatePassMic(time, playback, ending, clip, count)
       if passMic.refresh then
         ShowRaceScores(teamScoring.values(scoreSource, rows), true)

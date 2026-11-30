@@ -50,6 +50,8 @@ uses
   UPartyTeamOutcome,
   UPartyAudience,
   UPartyLineCheckpoints,
+  UPartyMicHandoff,
+  UPartyHandoffPresenter,
   UPartyTempo,
   UPath,
   URenderer,
@@ -106,6 +108,7 @@ type
     FOriginalMedleyEnd: integer;
     FPerformanceMessageVisible: boolean;
     FPerformanceMessageEnd, FPerformanceMessageDuration: double;
+    FPartyHandoff: TPartyHandoffPresenter;
     Audience: TSongAudience;
     procedure RestoreMedleyRange;
 
@@ -233,6 +236,7 @@ type
     procedure SetPerformanceMessage(const Caption: UTF8String; WarningEnd: double = 0;
       WarningDuration: double = 0);
     function PerformanceMessageProgress: double;
+    function PassMicTiming(Position: double): TPartyHandoffState;
     property SongRevision: cardinal read FSongRevision;
     property ScoringSeekStartBeat: integer read fScoringSeekStartBeat;
     function LastPracticeBeat: integer;
@@ -788,6 +792,11 @@ begin
     FPerformanceMessageDuration := WarningDuration;
 end;
 
+function TScreenSingController.PassMicTiming(Position: double): TPartyHandoffState;
+begin
+  Result := FPartyHandoff.Timing(Position, MedleyEnd, ScreenSong.Mode);
+end;
+
 function TScreenSingController.PerformanceMessageProgress: double;
 var
   Remaining: double;
@@ -804,6 +813,7 @@ var I: integer; Color: TRGB; VideoPosition: real;
 begin
   SetPerformanceEffects(false, false, false, false);
   SetPerformanceMessage('');
+  FPartyHandoff.ResetWarning;
   Audience.Seek(Position);
   Inc(FPlaybackRevision);
   ResetSungPitchReference;
@@ -1683,6 +1693,7 @@ begin
   end;
 
   screenSingViewRef.PrepareGapCountdown;
+  FPartyHandoff.Prepare(CurrentSong, ScreenSong.Mode);
   FPreparingLyrics := true;
   try
     Party.CallSongLoaded;
@@ -2342,6 +2353,8 @@ var
   ErrorKey: string;
 begin
   RepeatPracticePhrase;
+  if ShowFinish and not FadeOut and not Settings.Finish and Party.IsLegacyTeamDuel then
+    FPartyHandoff.AdvanceLegacy(LyricsState.GetCurrentTime, Scores, SetPerformanceMessage);
   Audience.Update(not (Paused or FadeOut), PlaybackSeeked);
   if fShowWebcam then
   begin
