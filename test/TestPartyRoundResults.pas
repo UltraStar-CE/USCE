@@ -2,7 +2,7 @@ program TestPartyRoundResults;
 
 {$IFDEF FPC}{$MODE Delphi}{$ENDIF}
 
-uses SysUtils, UPartyRoundResults, UPartyLegacyRules;
+uses SysUtils, UPartyRoundResults, UPartyLegacyRules, UPartyChoirRules;
 
 procedure Check(Condition: boolean; const Failure: string);
 begin
@@ -157,9 +157,74 @@ begin
   Check(Length(State.Ranking) = 0, 'A full song with two survivors keeps the singing-score fallback');
 end;
 
+function FirstDraw: double;
+begin
+  Result := 0;
+end;
+
+procedure CheckChoirAndSharedPhrases;
+var
+  Chart: TPartyCueChart;
+  Timeline: TPartyPhraseCues;
+  Samples: TPartyChoirSamples;
+  Credit: TPartyChoirCredit;
+  Totals: TPartySharedScores;
+  Index: integer;
+begin
+  SetLength(Chart, 3);
+  for Index := 0 to High(Chart) do
+  begin
+    Chart[Index].First := 5 + Index * 5;
+    Chart[Index].Last := Chart[Index].First + 2;
+    Chart[Index].Scored := true;
+  end;
+  Chart[0].Lyric := 'Sing, together!';
+  Chart[1].Lyric := 'SING together';
+  Chart[2].Lyric := 'Golden';
+  Chart[2].Golden := true;
+  Timeline := PlanPartyPhrases(Chart, @FirstDraw, false, false);
+  Check((Length(Timeline) = 1) and (Timeline[0].Line = 1),
+    'Choir prefers a familiar version of a repeated refrain over a golden line');
+  Check((PartyCueAt(Timeline, 8.24) = pcpNone) and (PartyCueAt(Timeline, 8.25) = pcpReady) and
+    (PartyCueAt(Timeline, 10) = pcpSing) and (PartyCueAt(Timeline, 12) = pcpNone),
+    'Choir warns 1.75 seconds ahead, sings at the phrase start and clears at the end');
+  Timeline := PlanPartyPhrases(Chart, @FirstDraw, true, false);
+  Check((Length(Timeline) = 2) and (Timeline[0].Line = 0) and (Timeline[1].Line = 1),
+    'Shared lines keep both non-overlapping refrains');
+
+  SetLength(Chart[1].Notes, 1);
+  Chart[1].Notes[0].First := 10.1;
+  Chart[1].Notes[0].Last := 10.4;
+  Chart[1].Notes[0].Tone := 21;
+  Timeline := PlanPartyPhrases(Chart, @FirstDraw, false, true);
+  Samples := BuildPartyChoirSamples(Chart, Timeline);
+  Check((Length(Samples) = 1) and (Abs(Samples[0].Time - 10.25) < 0.00001) and
+    (Samples[0].Tone = 21), 'Pitch samples follow the real note window of the assigned track');
+
+  Credit.Start(2, 2);
+  Check(not Credit.Settle(1, 2), 'Do not credit a sample before the preceding sample');
+  Check(Credit.Settle(0, 2) and (Credit.Points = 250), 'Two phones contribute against all scheduled samples');
+  Check(not Credit.Settle(0, 2), 'The same sample cannot be credited twice');
+  Check(Credit.Settle(1, 1) and (Credit.Points = 375), 'Disconnected phones stay in the denominator');
+  Credit.Valid := false;
+  Check(Credit.Points = 0, 'A playback revision change clears the scored choir bonus');
+  Check(ChoirCaptureMatches(20, 110, 9, 21) and not ChoirCaptureMatches(100, 100, 9, 21) and
+    not ChoirCaptureMatches(-1, 300, 9, 21) and not ChoirCaptureMatches(20, 110, 8, 21),
+    'Require host-measured pitch above the ambient floor for eligible phone samples');
+
+  SetLength(Totals, 2);
+  Check(SettlePartySharedPhrase(Totals, 2, false, [100, -1, 200, -1]),
+    'A solo phrase scores only the lead singer per team');
+  Check(not SettlePartySharedPhrase(Totals, 2, true, [100, 200, 300, -1]) and
+    (Totals[0] = 100) and (Totals[1] = 200), 'A shared phrase requires every lane, with no partial credit');
+  Check(SettlePartySharedPhrase(Totals, 2, true, [99.5, 200, 300, 400]) and
+    (Totals[0] = 249.75) and (Totals[1] = 550), 'Shared phrases average exact lane scores before rounding');
+end;
+
 begin
   CheckCustomRound;
   CheckRapidTapRound;
   CheckLegacyRules;
+  CheckChoirAndSharedPhrases;
   WriteLn('Party round results passed');
 end.

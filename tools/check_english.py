@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check English fallback coverage without running the game or its plugins."""
+"""Check English fallback coverage without running the game."""
 import argparse
 import re
 from collections import defaultdict
@@ -7,7 +7,6 @@ from pathlib import Path
 
 KEY = re.compile(r"[A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9]\Z")
 PASCAL = re.compile(r"'(?:''|[^'])*'|//[^\n]*|\{.*?\}|\(\*.*?\*\)", re.S)
-LUA = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|--\[\[.*?\]\]|--[^\n]*", re.S)
 
 
 def without_comments(text, pattern):
@@ -76,12 +75,16 @@ def audit(root, extra_themes=(), english_path=None):
             for player in range(1, int(limit[1]) + 1):
                 add(f'OPTION_PLAYER_{player}', 'src/base/UIni.pas', 'generated')
 
-    for path in sorted((root / 'game/plugins').rglob('*.usdx')):
-        text = without_comments(path.read_text(encoding='utf-8-sig', errors='replace'), LUA)
-        for match in re.finditer(r"\bMode\.Name\s*=\s*(['\"])([A-Za-z0-9_]+)\1", text):
+    for unit in ('UParty', 'UPartyAudience', 'UPartyQuizRules'):
+        relative = f'src/base/{unit}.pas'
+        text = sources.get(relative, '')
+        pattern = r"\bMode\.Name\s*:=\s*'([A-Za-z0-9_]+)'"
+        if unit in ('UParty', 'UPartyAudience'):
+            pattern += r"|(?m:^\s*Add(?:Legacy)?)\('([A-Za-z0-9_]+)',"
+        for match in re.finditer(pattern, text):
+            name = match[1] or match[2]
             for suffix in ('NAME', 'DESC'):
-                add(f'MODE_{match[2].upper()}_{suffix}', path.relative_to(root),
-                    text.count('\n', 0, match.start()) + 1)
+                add(f'MODE_{name.upper()}_{suffix}', relative, text.count('\n', 0, match.start()) + 1)
 
     local_themes = root / 'game/themes'
     # Release builds scan the pinned external checkout instead of a local setup.
@@ -138,7 +141,7 @@ def main():
         print(error)
     print(f'Checked {count} English keys from source literals, generated player labels, '
           f'bundled party modes and theme text; {len(errors)} errors.')
-    print('Arbitrary runtime/plugin-generated text still needs an in-game check.')
+    print('Arbitrary runtime-generated text still needs an in-game check.')
     return bool(errors)
 
 

@@ -27,27 +27,6 @@ build-options:
   cflags: -gdwarf-3
   cxxflags: -gdwarf-3
 modules:
-  - name: lua
-    buildsystem: simple
-    build-commands:
-      - |
-        cd src
-        for source in *.c; do
-          case "$source" in lua.c|luac.c|onelua.c) continue ;; esac
-          cc $CPPFLAGS $CFLAGS -DLUA_USE_LINUX -fPIC -c "$source"
-        done
-        cc $LDFLAGS -shared -Wl,-soname,liblua5.4.so.0 -o liblua5.4.so.0 *.o -lm -ldl
-        install -Dm755 liblua5.4.so.0 /app/lib/liblua5.4.so.0
-        ln -s liblua5.4.so.0 /app/lib/liblua5.4.so
-        install -Dm644 lua.h luaconf.h lualib.h lauxlib.h -t /app/include/lua5.4
-        install -d /app/lib/pkgconfig
-        printf '%s\n' 'Name: Lua' 'Description: Lua programming language' 'Version: 5.4.9' 'Libs: -L/app/lib -llua5.4' 'Cflags: -I/app/include/lua5.4' > /app/lib/pkgconfig/lua5.4.pc
-        install -Dm644 ../doc/readme.html /app/share/licenses/io.github.ultrastar_ce.USCE/lua/readme.html
-    sources:
-      - type: archive
-        url: https://www.lua.org/ftp/lua-5.4.9.tar.gz
-        sha256: 2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
-
   - name: SDL2_image
     buildsystem: cmake-ninja
     builddir: true
