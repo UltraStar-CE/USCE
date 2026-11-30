@@ -108,8 +108,10 @@ function plugin_init()
       key = "pass_medley", label = "PARTY_OPTION_MEDLEY", values = {0, 1, 2}, default = 0,
       labels = {[0] = "OPTION_VALUE_OFF", [1] = "PARTY_PASS_MEDLEY", [2] = "PARTY_PASS_MICRO_MEDLEY"},
     }
+    local lengths = {}
+    for count = 2, 99 do lengths[#lengths + 1] = count end
     randomOptions[#randomOptions + 1] = {
-      key = "medley_songs", label = "PARTY_MEDLEY_CLIPS", values = {2, 3, 4, 5}, default = 3,
+      key = "medley_songs", label = "PARTY_MEDLEY_CLIPS", values = lengths, default = 3,
     }
     randomOptions[#randomOptions + 1] = {
       key = "micro_seconds", label = "PARTY_MEDLEY_CLIP_SECONDS", values = {8, 12, 16}, default = 12,
@@ -177,7 +179,11 @@ function StartRace()
 end
 
 local function SyncSingingMessage()
-  ScreenSing.ShowMessage(passMicCaption or sharedCaption or choirCaption)
+  if passMicCaption and passMic then
+    ScreenSing.ShowMessage(passMicCaption, passMic.warningEnd, passMic.warningDuration)
+  else
+    ScreenSing.ShowMessage(sharedCaption or choirCaption)
+  end
 end
 
 local function ChoirLabel(phase)
@@ -488,11 +494,15 @@ end
 
 local function UpdatePassMic(time, playback, ending, clip, count)
   if not passMic.names then return end
-  local phrase, warning
+  local phrase, warning, warningEnd, warningDuration
   if clip then
-    phrase, warning = clip, clip < count and ending - time <= passMicRule.warningSeconds
+    phrase = clip
+    if clip < count and ending > time and ending - time <= passMicRule.warningSeconds then
+      warning, warningEnd, warningDuration = true, ending, passMicRule.warningSeconds
+    end
   elseif passMic.starts then
-    phrase, warning = passMicRule.at(passMic.starts, time)
+    phrase, warning, warningEnd = passMicRule.at(passMic.starts, time)
+    if warning then warningDuration = math.min(passMicRule.warningSeconds, warningEnd - passMic.starts[phrase]) end
   else
     return
   end
@@ -508,9 +518,10 @@ local function UpdatePassMic(time, playback, ending, clip, count)
     end
   end
   passMic.phrase = phrase
-  if passMicCaption ~= caption or passMic.playback ~= playback then
+  if passMicCaption ~= caption or passMic.playback ~= playback or passMic.warningEnd ~= warningEnd then
     local hadCaption = passMicCaption ~= nil
     passMicCaption, passMic.playback = caption, playback
+    passMic.warningEnd, passMic.warningDuration = warningEnd, warningDuration
     if caption or hadCaption then SyncSingingMessage() end
   end
 end

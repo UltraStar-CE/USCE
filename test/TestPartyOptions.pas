@@ -13,7 +13,7 @@ var
   Options: TPartyModeOptions;
   Settings: TPartyOptionValues;
   I: integer;
-  SawMedley, SawDuet, SawSurvival: boolean;
+  SawMedley, SawDuet, SawSurvival, SawShared, SawHandicap: boolean;
 begin
   SetLength(Options, 3);
   Options[0].Key := 'min';
@@ -75,5 +75,30 @@ begin
     SawSurvival := SawSurvival or (Settings[2] = 1);
   end;
   Check(SawMedley and SawDuet and SawSurvival, 'Every enabled rule can be drawn');
+
+  SetLength(Options, 8);
+  Options[4].Key := 'shared_lines';
+  Options[5].Key := 'handicap';
+  Options[6].Key := 'short_song';
+  Options[7].Key := 'hold_the_line';
+  SawShared := false;
+  SawHandicap := false;
+  RandSeed := 196;
+  for I := 1 to 100 do
+  begin
+    Settings := [0, 2, 1, 3, 1, 1, 1, 1];
+    DrawCompatibleSingingOptions(Options, Settings);
+    if Settings[4] <> 0 then
+      Check((Settings[1] = 1) and (Settings[2] = 0) and (Settings[5] = 0) and (Settings[7] = 0),
+        'A shared-lines round needs one voice and no handicap or survival')
+    else
+      Check((Settings[5] = 1) and ((Settings[1] > 1) <> (Settings[2] <> 0)),
+        'Preserve compatible rules when another mode is drawn');
+    Check((Settings[3] = 3) and (Settings[6] = 1),
+      'Keep independent hidden cues and short-song rules');
+    SawShared := SawShared or (Settings[4] = 1);
+    SawHandicap := SawHandicap or (Settings[5] = 1);
+  end;
+  Check(SawShared and SawHandicap, 'Shared lines and handicap can both be drawn from the same pool');
   WriteLn('Party option tests passed');
 end.

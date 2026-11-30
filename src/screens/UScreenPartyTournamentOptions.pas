@@ -47,6 +47,7 @@ type
     private
       SelectHeatSize: integer;
       HeatChoice: integer;
+      FMinFormatSize: integer;
       SelectRoundsFinal: cardinal;
       SelectRounds2Final: cardinal;
       SelectRounds4Final: cardinal;
@@ -58,9 +59,9 @@ type
       Round8FinalCount: integer;
 
       procedure UpdateRows;
+      function UpdateTournament: boolean;
     public
       constructor Create; override;
-      procedure UpdateTournament;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
   end;
@@ -72,7 +73,7 @@ const
 implementation
 
 uses
-  UGraphic, URecord, UChallengeGroups,
+  UGraphic, URecord, UChallengeGroups, Math,
   UHelp,
   UIni,
   ULanguage,
@@ -85,16 +86,28 @@ uses
   USongs,
   UUnicodeUtils;
 
-procedure TScreenPartyTournamentOptions.UpdateTournament();
+function TScreenPartyTournamentOptions.UpdateTournament: boolean;
+var
+  FormatSize: integer;
 begin
-  if HeatChoice > 0 then
+  FormatSize := FMinFormatSize + HeatChoice;
+  if FormatSize >= ChallengeMinHeatSize then
   begin
+    if AudioInputProcessor.ConsecutiveInputCount < FormatSize then
+    begin
+      ScreenPopupError.ShowPopup(Format(Language.Translate('CHALLENGE_HEAT_NEEDS_MICS'), [FormatSize]));
+      Exit(false);
+    end;
+    FreeAndNil(PartyTournament.Groups);
     PartyTournament.Groups := TChallengeGroups.Create;
-    PartyTournament.Groups.Configure(PartyTournament.PlayersCount, HeatChoice + 2,
+    Result := PartyTournament.Groups.Configure(PartyTournament.PlayersCount, FormatSize,
       StrToInt(IRoundCount[RoundFinalCount]));
+    if not Result then FreeAndNil(PartyTournament.Groups);
     Exit;
   end;
 
+  if PartyTournament.PlayersCount > ChallengeBracketMaxEntrants then Exit(false);
+  FreeAndNil(PartyTournament.Groups);
   if (SelectsS[SelectRounds8Final].Visible) then
     PartyTournament.Rounds[0] := StrToInt(IRoundCount[Round8FinalCount]);
 
@@ -105,7 +118,7 @@ begin
     PartyTournament.Rounds[2] := StrToInt(IRoundCount[Round2FinalCount]);
 
   PartyTournament.Rounds[3] := StrToInt(IRoundCount[RoundFinalCount]);
-
+  Result := true;
 end;
 
 function TScreenPartyTournamentOptions.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -140,8 +153,8 @@ begin
 
       SDLK_RETURN:
       begin
-        UpdateTournament;
-        FadeTo(@ScreenPartyTournamentRounds, SoundLib.Start);
+        if not Repeated and UpdateTournament then
+          FadeTo(@ScreenPartyTournamentRounds, SoundLib.Start);
       end;
 
       // Up and Down could be done at the same time,
@@ -205,11 +218,10 @@ begin
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentOptions)');
 
-  Count := AudioInputProcessor.ConsecutiveInputCount;
-  if Count > PartyTournament.PlayersCount then Count := PartyTournament.PlayersCount;
-  if Count < 2 then Count := 2;
-  SetLength(Choices, Count - 1);
-  for I := 0 to High(Choices) do Choices[I] := IntToStr(I + 2);
+  FMinFormatSize := ChallengeMinFormatSize(PartyTournament.PlayersCount);
+  Count := EnsureRange(AudioInputProcessor.ConsecutiveInputCount, FMinFormatSize, PartyTournament.PlayersCount);
+  SetLength(Choices, Count - FMinFormatSize + 1);
+  for I := 0 to High(Choices) do Choices[I] := IntToStr(I + FMinFormatSize);
   HeatChoice := 0;
   UpdateSelectSlideOptions(SelectHeatSize, Choices, HeatChoice);
   SelectsS[SelectHeatSize].Visible := Count >= 3;
@@ -231,14 +243,17 @@ begin
 end;
 
 procedure TScreenPartyTournamentOptions.UpdateRows;
+var
+  IsBracket: boolean;
 begin
-  if HeatChoice > 0 then
+  IsBracket := FMinFormatSize + HeatChoice = 2;
+  if not IsBracket then
     SelectsS[SelectRoundsFinal].Text.Text := Language.Translate('CHALLENGE_SONGS_PER_SINGER')
   else
     SelectsS[SelectRoundsFinal].Text.Text := Language.Translate('PARTY_MODE_TOURNAMENT_ROUNDS_FINAL');
-  SelectsS[SelectRounds2Final].Visible := (HeatChoice = 0) and (PartyTournament.PlayersCount > 2);
-  SelectsS[SelectRounds4Final].Visible := (HeatChoice = 0) and (PartyTournament.PlayersCount > 4);
-  SelectsS[SelectRounds8Final].Visible := (HeatChoice = 0) and (PartyTournament.PlayersCount > 8);
+  SelectsS[SelectRounds2Final].Visible := IsBracket and (PartyTournament.PlayersCount > 2);
+  SelectsS[SelectRounds4Final].Visible := IsBracket and (PartyTournament.PlayersCount > 4);
+  SelectsS[SelectRounds8Final].Visible := IsBracket and (PartyTournament.PlayersCount > 8);
 end;
 
 end.

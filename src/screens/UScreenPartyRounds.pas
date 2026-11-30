@@ -54,14 +54,14 @@ type
       SelectRoundCount: cardinal;
       SelectRound: array [0..6] of cardinal;
 
-      RoundCount: integer;
+      RoundCount, RoundCountChoice: integer;
       Round: array [0..6] of integer;
-      RoundMode: array [0..98] of integer;
+      RoundMode: array of integer;
 
       IModeNames: array of UTF8String;
       IModeIDs: array of integer;
-      RoundSettings: array[0..98] of TPartyOptionValues;
-      RoundSettingsMode: array[0..98] of integer;
+      RoundSettings: array of TPartyOptionValues;
+      RoundSettingsMode: array of integer;
       EditingSettings, EditingValues: TPartyOptionValues;
       EditingRow, EditingOption, OptionIndex, ContinueLegend: integer;
 
@@ -86,7 +86,7 @@ const
 implementation
 
 uses
-  URecentNames,
+  Math, URecentNames,
   UGraphic,
   UHelp,
   UIni,
@@ -104,7 +104,7 @@ var
   I: integer;
 begin
 
-  if (Interaction = high(Theme.PartyRounds.SelectRound) + 1) and (Actual + high(Theme.PartyRounds.SelectRound) <= RoundCount) then
+  if (Interaction = high(Theme.PartyRounds.SelectRound) + 1) and (Actual + Length(SelectRound) < RoundCount) then
   begin
     Actual := Actual + 1;
 
@@ -139,13 +139,27 @@ end;
 
 procedure TScreenPartyRounds.UpdateInterface;
   var
-    I: integer;
-    ActualRounds: integer;
+    I, OldLength, FirstChoice: integer;
 begin
-  ActualRounds := RoundCount + 2;
+  OldLength := Length(RoundMode);
+  if RoundCount > OldLength then
+  begin
+    SetLength(RoundMode, RoundCount);
+    SetLength(RoundSettings, RoundCount);
+    SetLength(RoundSettingsMode, RoundCount);
+    for I := OldLength to RoundCount - 1 do
+    begin
+      RoundMode[I] := Party_Round_Random;
+      RoundSettingsMode[I] := Party_Round_Random;
+    end;
+  end;
+  Actual := Min(Actual, Max(0, RoundCount - Length(SelectRound)));
+  FirstChoice := Max(1, RoundCount - 1);
+  RoundCountChoice := RoundCount - FirstChoice;
+  UpdateSelectSlideOptions(SelectRoundCount, CreateNumericOptionArray(FirstChoice, RoundCount + 1), RoundCountChoice);
 
   for I := 0 to High(SelectRound) do
-    SelectsS[SelectRound[I]].Visible := (I < ActualRounds);
+    SelectsS[SelectRound[I]].Visible := (Actual + I < RoundCount);
 end;
 
 function TScreenPartyRounds.SelectedPartyModeId: integer;
@@ -155,7 +169,7 @@ begin
   Result := Party_Round_Random;
   if (Interaction <= 0) or (Interaction > Length(SelectRound)) then Exit;
   RoundIndex := Actual + Interaction - 1;
-  if RoundIndex < RoundCount + 2 then Result := RoundMode[RoundIndex];
+  if RoundIndex < RoundCount then Result := RoundMode[RoundIndex];
 end;
 
 function PartyOptionCaption(const Option: TPartyModeOption; Value: integer): UTF8String;
@@ -186,6 +200,7 @@ var
   Captions: array of UTF8String;
 begin
   RoundIndex := Actual + Row;
+  if RoundIndex >= RoundCount then Exit;
   Captions := Copy(IModeNames);
   Round[Row] := 0;
   for Entry := 0 to High(Captions) do
@@ -313,7 +328,7 @@ begin
       [Duplicate]), OnDuplicatePartyName, Self, false);
     Exit;
   end;
-  SetLength(GameRounds, RoundCount + 2);
+  SetLength(GameRounds, RoundCount);
   SetLength(Settings, Length(GameRounds));
 
   for I := 0 to High(GameRounds) do
@@ -396,7 +411,7 @@ begin
       begin
         if Repeated then Exit;
         if (Interaction <= 0) or (Interaction > Length(SelectRound)) or
-           (Actual + Interaction - 1 >= RoundCount + 2) then Exit;
+           (Actual + Interaction - 1 >= RoundCount) then Exit;
         Mode := RoundOptionsMode(SelectedPartyModeId);
         if (Mode >= 0) and (Length(Party.Modes[Mode].Options) > 0) then
         begin
@@ -424,11 +439,18 @@ begin
       SDLK_RIGHT, SDLK_LEFT:
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
-          if PressedKey = SDLK_RIGHT then InteractInc else InteractDec;
           if Interaction = 0 then
-            UpdateInterface
+          begin
+            if PressedKey = SDLK_RIGHT then Inc(RoundCount)
+            else if RoundCount > 1 then Dec(RoundCount);
+            UpdateInterface;
+            for Mode := 0 to High(SelectRound) do UpdateRoundSlide(Mode);
+          end
           else
+          begin
+            if PressedKey = SDLK_RIGHT then InteractInc else InteractDec;
             RoundMode[Actual + Interaction - 1] := IModeIDs[Round[Interaction - 1]];
+          end;
         end;
     end;
   end;
@@ -437,14 +459,12 @@ end;
 constructor TScreenPartyRounds.Create;
 var
   I: integer;
-  IRoundCount:  array[0..97] of UTF8String;
+
 begin
   inherited Create;
-  RoundCount := 5;
+  RoundCount := 7;
   EditingRow := -1;
 
-  for I := 0 to 97 do
-    IRoundCount[I] := IntToStr(I + 2);
 
   //Load Screen From Theme
   LoadFromTheme(Theme.PartyRounds);
@@ -458,7 +478,7 @@ begin
 
   Theme.PartyRounds.SelectRoundCount.oneItemOnly := true;
   Theme.PartyRounds.SelectRoundCount.showArrows := true;
-  SelectRoundCount := AddSelectSlide(Theme.PartyRounds.SelectRoundCount, RoundCount, IRoundCount);
+  SelectRoundCount := AddSelectSlide(Theme.PartyRounds.SelectRoundCount, RoundCountChoice, ['7']);
 
   SetLength(IModeNames, 1);
   IModeNames[0] := '---';
@@ -470,11 +490,7 @@ begin
     SelectsS[SelectRound[I]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [(I + 1)]);
   end;
 
-  for I := 0 to High(RoundMode) do
-  begin
-    RoundMode[I] := Party_Round_Random;
-    RoundSettingsMode[I] := Party_Round_Random;
-  end;
+  UpdateInterface;
 
   Interaction := 0;
   Actual := 0;

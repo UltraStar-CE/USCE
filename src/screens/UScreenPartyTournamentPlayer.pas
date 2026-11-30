@@ -35,6 +35,7 @@ interface
 
 uses
   UDisplay,
+  UChallengeGroups,
   UFiles,
   UMenu,
   UMusic,
@@ -49,6 +50,13 @@ type
       SelectPlayers: cardinal;
 
       FRestoreNames: boolean;
+      FNameDraft: array[0..ChallengeMaxEntrants - 1] of UTF8String;
+      FPage, FPageFirst, FPageCount: integer;
+      FMouseInput: boolean;
+      function EditingName: boolean;
+      function OnPageButton: boolean;
+      procedure StorePage;
+      procedure ChangePage(Page: integer);
       procedure UpdateInterface;
       procedure ConfirmPlayers;
       procedure StartTournament;
@@ -92,22 +100,66 @@ uses
   UHelp,
   ULog,
   UMain,
-  UIni,
+  UIni, URecord,
   UUnicodeUtils,
   UScreenPartyOptions,
   ULanguage, Math;
 
+function TScreenPartyTournamentPlayer.EditingName: boolean;
+begin
+  Result := (Interaction >= 0) and (Interactions[Interaction].Typ = iButton) and
+    (Interactions[Interaction].Num < FPageCount);
+end;
+
+function TScreenPartyTournamentPlayer.OnPageButton: boolean;
+begin
+  Result := (CountPlayer + 2 > ChallengeBracketMaxEntrants) and (Interaction >= 0) and
+    (Interactions[Interaction].Typ = iButton) and (Interactions[Interaction].Num = ChallengePageFields);
+end;
+
+procedure TScreenPartyTournamentPlayer.StorePage;
+var
+  I: integer;
+begin
+  for I := 0 to FPageCount - 1 do
+  begin
+    Button[I].Text[0].AcceptNameSuggestion;
+    FNameDraft[FPageFirst + I] := Button[I].Text[0].Text;
+  end;
+end;
+
+procedure TScreenPartyTournamentPlayer.ChangePage(Page: integer);
+begin
+  if (CountPlayer + 2 <= ChallengeBracketMaxEntrants) or (Page = FPage) then Exit;
+  StorePage;
+  FPage := Page;
+  UpdateInterface;
+  Interaction := 1;
+  SetTextInput(true);
+end;
+
 procedure TScreenPartyTournamentPlayer.UpdateInterface;
 var
-    I: integer;
+  I, OtherFirst, OtherCount: integer;
+  HasPages: boolean;
 begin
-
-  for I := 0 to CountPlayer do
-    Button[I + 1].Visible := true;
-
-  for I := CountPlayer + 1 to 14 do
-    Button[I + 1].Visible := false;
-
+  HasPages := CountPlayer + 2 > ChallengeBracketMaxEntrants;
+  if not HasPages then FPage := 0;
+  FPageCount := ChallengePageRange(CountPlayer + 2, FPage, FPageFirst);
+  for I := 0 to High(Button) do
+  begin
+    Button[I].Visible := (I < FPageCount) or (HasPages and (I = ChallengePageFields));
+    Button[I].Selectable := Button[I].Visible;
+    Button[I].Text[0].Writable := I < FPageCount;
+    Button[I].Text[0].NameEntryField := I < FPageCount;
+    if I < FPageCount then Button[I].Text[0].Text := FNameDraft[FPageFirst + I];
+  end;
+  if HasPages then
+  begin
+    OtherCount := ChallengePageRange(CountPlayer + 2, 1 - FPage, OtherFirst);
+    Button[ChallengePageFields].Text[0].Text := Format(Language.Translate('CHALLENGE_NAME_PAGE'),
+      [OtherFirst + 1, OtherFirst + OtherCount]);
+  end;
 end;
 
 procedure OnDuplicateTournamentName(Proceed: boolean; Data: Pointer);
@@ -117,11 +169,21 @@ end;
 
 procedure TScreenPartyTournamentPlayer.ConfirmPlayers;
 var
-  I: integer;
+  I, MicCount: integer;
   Duplicate: UTF8String;
 begin
+  if CountPlayer + 2 > ChallengeBracketMaxEntrants then
+  begin
+    MicCount := AudioInputProcessor.ConsecutiveInputCount;
+    if MicCount < ChallengeMinHeatSize then
+    begin
+      ScreenPopupError.ShowPopup(Language.Translate('CHALLENGE_LARGE_NEEDS_MICS'));
+      Exit;
+    end;
+  end;
+  StorePage;
   SetLength(PlayersName, CountPlayer + 2);
-  for I := 0 to High(PlayersName) do PlayersName[I] := Button[I].Text[0].Text;
+  for I := 0 to High(PlayersName) do PlayersName[I] := FNameDraft[I];
   Duplicate := FirstDuplicatePlayerName(PlayersName);
   if Duplicate = '' then StartTournament
   else ScreenPopupCheck.ShowPopup(Format(Language.Translate('DUPLICATE_PLAYER_NAME_WARNING'),
@@ -152,7 +214,7 @@ begin
   Result := inherited;
   // only suppress special keys for now
   if GetNameTemplateIndexFromKey(PressedKey) <> -1 then
-    if (Button[Interactions[Interaction].Num].Selected) then
+    if EditingName then
       SuppressKey := true
     else
       Result := false;
@@ -170,7 +232,7 @@ var
     until ((Interactions[Interaction].Typ = iSelectS) and
       SelectsS[Interactions[Interaction].Num].Visible) or
       (Button[Interactions[Interaction].Num].Visible);
-    SetTextInput(Interactions[Interaction].Typ = iButton);
+    SetTextInput(EditingName);
   end;
   procedure IntPrev;
   begin
@@ -179,7 +241,7 @@ var
     until ((Interactions[Interaction].Typ = iSelectS) and
       SelectsS[Interactions[Interaction].Num].Visible) or
       (Button[Interactions[Interaction].Num].Visible);
-    SetTextInput(Interactions[Interaction].Typ = iButton);
+    SetTextInput(EditingName);
   end;
 begin
   Result := true;
@@ -194,7 +256,7 @@ begin
 
   // Key Down
   // check normal keys
-  if (Interactions[Interaction].Typ = iButton) then
+  if EditingName then
   begin
 
     // check normal keys
@@ -249,7 +311,12 @@ begin
         ScreenPopupHelp.ShowPopup();
       end;
 
-    SDLK_RETURN: if not Repeated then ConfirmPlayers;
+    SDLK_PAGEUP: ChangePage(0);
+    SDLK_PAGEDOWN: ChangePage(1);
+    SDLK_RETURN:
+      if not Repeated then
+        if OnPageButton then ChangePage(1 - FPage)
+        else if not (FMouseInput and EditingName) then ConfirmPlayers;
     // Up and Down could be done at the same time,
     // but I don't want to declare variables inside
     // functions like this one, called so many times
@@ -258,25 +325,35 @@ begin
     SDLK_RIGHT:
       begin
         AudioPlayback.PlaySound(SoundLib.Option);
-        InteractInc;
-
-        UpdateInterface;
+        if not EditingName and not OnPageButton then
+        begin
+          StorePage;
+          InteractInc;
+          UpdateInterface;
+        end;
       end;
     SDLK_LEFT:
       begin
         AudioPlayback.PlaySound(SoundLib.Option);
-        InteractDec;
-
-        UpdateInterface;
+        if not EditingName and not OnPageButton then
+        begin
+          StorePage;
+          InteractDec;
+          UpdateInterface;
+        end;
       end;
   end;
 end;
 
 function TScreenPartyTournamentPlayer.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 begin
-  Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
-  SetTextInput((Interaction >= 0) and (Interaction <= High(Interactions)) and
-    (Interactions[Interaction].Typ = iButton));
+  FMouseInput := true;
+  try
+    Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
+  finally
+    FMouseInput := false;
+  end;
+  SetTextInput(EditingName);
 end;
 
 constructor TScreenPartyTournamentPlayer.Create;
@@ -288,7 +365,7 @@ begin
 
   LoadFromTheme(Theme.PartyTournamentPlayer);
 
-  TournamentPlayerOptions := CreateNumericOptionArray(2, 16);
+  TournamentPlayerOptions := CreateNumericOptionArray(2, ChallengeMaxEntrants);
 
   Theme.PartyTournamentPlayer.SelectPlayers.oneItemOnly := true;
   Theme.PartyTournamentPlayer.SelectPlayers.showArrows := true;
@@ -345,18 +422,18 @@ begin
   begin
     Interaction := 0;
     // Translate untouched legacy defaults, while retaining actual player names.
-    for I := 0 to 15 do
+    FPage := 0;
+    for I := 0 to High(FNameDraft) do
       if (Ini.Name[I] = 'Player' + IntToStr(I + 1)) or
         (Ini.Name[I] = 'Player ' + IntToStr(I + 1)) then
-        Button[I].Text[0].Text := IPlayerTranslated[I]
-      else Button[I].Text[0].Text := Ini.Name[I];
+        FNameDraft[I] := IPlayerTranslated[I]
+      else FNameDraft[I] := Ini.Name[I];
 
   end;
   FRestoreNames := false;
 
   UpdateInterface;
-  SetTextInput((Interaction >= 0) and (Interaction <= High(Interactions)) and
-      (Interactions[Interaction].Typ = iButton));
+  SetTextInput(EditingName);
 
 end;
 

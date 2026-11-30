@@ -49,6 +49,7 @@ var
   CurrentId: UTF8String;
   Serial: QWord;
   ExpiresAt: QWord;
+  ReceivedFinal: boolean;
   Labels: TAudienceLabels;
   Counts: array of integer;
   BurstText: UTF8String;
@@ -156,6 +157,7 @@ begin
   end;
   CurrentId := '';
   CurrentKind := pakNone;
+  ReceivedFinal := false;
   Labels := nil;
   Counts := nil;
   BurstText := '';
@@ -222,7 +224,11 @@ begin
     N := Values.Integers[I];
     if N >= Counts[I] then Counts[I] := N;
   end;
-  if Message.Get('closed', false) then ExpiresAt := 0;
+  if Message.Get('closed', false) then
+  begin
+    ReceivedFinal := true;
+    ExpiresAt := 0;
+  end;
   if CurrentKind = pakReaction then
   begin
     Burst := Message.Objects['burst'];
@@ -261,6 +267,7 @@ begin
     if CurrentKind = pakVote then Exit(Language.Translate('PARTY_AUDIENCE_VOTE_OPEN'));
     Exit(Language.Translate('PARTY_AUDIENCE_TAP_OPEN'));
   end;
+  if not ReceivedFinal then Exit(Language.Translate('PARTY_AUDIENCE_UNAVAILABLE'));
   Maximum := 0;
   Winners := '';
   Tied := false;

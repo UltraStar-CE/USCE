@@ -49,6 +49,13 @@ type
       VisibleRound:  Integer;
       RoundPrompt: integer;
       OriginalRoundPrompt: UTF8String;
+      PoolBlockReason: UTF8String;
+      HandoffPage, HandoffPages: integer;
+      HandoffHint: cardinal;
+      HandoffSource: array[0..2] of cardinal;
+      HandoffSlot: array[0..2] of integer;
+      HandoffPhone: array[0..2] of boolean;
+      HandoffName: array[0..2] of cardinal;
 
       procedure ShowTeamPage;
     public
@@ -77,7 +84,9 @@ type
 
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
+      function DrawFG: boolean; override;
       procedure OnShow; override;
+      procedure OnShowFinish; override;
       procedure Refresh;
       procedure ShowBlockedRound(const Reason: UTF8String);
   end;
@@ -89,13 +98,18 @@ implementation
 
 uses
   Math,
+  UCommon,
   UGraphic,
   UHelp,
   UIni,
+  UInputSource,
   ULanguage,
   ULog,
   UMain,
+  UMenuInteract,
   UParty,
+  UPlaylist,
+  UScale,
   USong,
   UUnicodeUtils;
 
@@ -126,6 +140,7 @@ begin
       if (PressedKey = SDLK_LEFT) and (FirstTeam >= 3) then Dec(FirstTeam, 3)
       else if (PressedKey = SDLK_RIGHT) and (FirstTeam + 3 < Length(Party.RoundTeams)) then Inc(FirstTeam, 3)
       else Exit;
+      HandoffPage := 0;
       ShowTeamPage;
       Exit;
     end;
@@ -140,6 +155,14 @@ begin
 
     // check special keys
     case PressedKey of
+      SDLK_PAGEUP, SDLK_PAGEDOWN:
+        begin
+          if (PressedKey = SDLK_PAGEUP) and (HandoffPage > 0) then Dec(HandoffPage)
+          else if (PressedKey = SDLK_PAGEDOWN) and (HandoffPage + 1 < HandoffPages) then Inc(HandoffPage)
+          else Exit;
+          ShowTeamPage;
+        end;
+
       SDLK_ESCAPE,
       SDLK_BACKSPACE :
         begin
@@ -154,7 +177,17 @@ begin
 
       SDLK_RETURN:
         begin
-          BlockReason := Party.RoundBlockReason;
+          // A blocked host can edit the selected playlist and retry without
+          // reparsing a large unchanged medley pool on each Continue.
+          if (PoolBlockReason <> '') and (PlaylistMan.Mode = smPlaylist) and
+             (PlaylistMan.CurPlayList >= 0) and
+             PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList) then
+          begin
+            PoolBlockReason := ScreenSong.PreparePartySongPool;
+            ShowTeamPage;
+          end;
+          BlockReason := PoolBlockReason;
+          if BlockReason = '' then BlockReason := Party.RoundBlockReason;
           if BlockReason <> '' then
           begin
             ShowBlockedRound(BlockReason);
@@ -295,12 +328,30 @@ begin
       OriginalRoundPrompt := Text[I].Text;
       Break;
     end;
+
+  HandoffHint := AddText(Theme.PartyNewRound.TextNextPlayer1);
+  for I := 0 to High(HandoffName) do
+  begin
+    HandoffName[I] := AddText(Theme.PartyNewRound.TextNextPlayer1);
+    HandoffSource[I] := AddText(Theme.PartyNewRound.TextNextPlayer1);
+    Text[HandoffName[I]].Align := 0;
+    Text[HandoffSource[I]].Align := 0;
+    Text[HandoffName[I]].Reflection := false;
+    Text[HandoffSource[I]].Reflection := false;
+    Text[HandoffName[I]].Visible := false;
+    Text[HandoffSource[I]].Visible := false;
+  end;
+  Text[HandoffHint].Align := 1;
+  Text[HandoffHint].Reflection := false;
+  Text[HandoffHint].Visible := false;
 end;
 
 procedure TScreenPartyNewRound.OnShow;
 begin
   inherited;
+  PoolBlockReason := ScreenSong.PreparePartySongPool;
   FirstTeam := 0;
+  HandoffPage := 0;
   if (Party.CurrentRound > 0) then
   begin
     if (Party.CurrentRound > 1) then
@@ -313,43 +364,31 @@ begin
   ShowTeamPage;
 end;
 
+procedure TScreenPartyNewRound.OnShowFinish;
+begin
+  inherited;
+  if PoolBlockReason <> '' then ShowBlockedRound(PoolBlockReason);
+end;
+
 procedure TScreenPartyNewRound.ShowTeamPage;
 var
   Mode: TParty_ModeInfo;
   Option, Team, Index: integer;
-  Visible, PrivateQuiz: boolean;
+  Visible, PrivateQuiz, ShowHandoff, PassMic: boolean;
+  HandoffRosters: array[0..2] of TUTF8StringDynArray;
+  Singer, Source: UTF8String;
 
   function SingerNames(TeamIndex: integer; ActiveOnly: boolean): UTF8String;
   var
     Names: array of UTF8String;
-    Voice, Singer, Slot: integer;
-    Source: UTF8String;
+    Voice, Singer: integer;
   begin
-    if ActiveOnly and Party.IsPassMicRound then
-    begin
-      Result := Language.Implode(Party.PassMicRoster(TeamIndex));
-      Exit;
-    end;
     if ActiveOnly then SetLength(Names, Min(Party.TeamVoiceCount, Length(Party.RoundTeams[TeamIndex].Players)))
     else SetLength(Names, Length(Party.RoundTeams[TeamIndex].Players));
     if ActiveOnly then
       for Voice := 0 to High(Names) do Names[Voice] := Party.TeamSingerName(TeamIndex, Voice)
     else
-    begin
       for Singer := 0 to High(Names) do Names[Singer] := Party.RoundTeams[TeamIndex].Players[Singer].Name;
-      if not PrivateQuiz and Party.RequiresTeamInputPreflight then
-        for Voice := 0 to Party.TeamVoiceCount - 1 do
-        begin
-          Singer := Party.TeamSingerIndex(TeamIndex, Voice);
-          if (Singer < 0) or (Singer > High(Names)) then Continue;
-          Slot := TeamIndex * Party.TeamVoiceCount + Voice;
-          if Party.TeamSingerPhoneId(Slot) <> '' then
-            Source := Language.Translate('PARTY_HANDOFF_PHONE')
-          else
-            Source := Format(Language.Translate('PARTY_HANDOFF_MIC'), [Slot + 1]);
-          Names[Singer] := Format('%s (%s)', [Names[Singer], Source]);
-        end;
-    end;
     Result := Language.Implode(Names);
   end;
 begin
@@ -359,6 +398,24 @@ begin
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyNewRound');
 
   PrivateQuiz := Party.IsPrivateQuiz;
+  ShowHandoff := not PrivateQuiz and Party.RequiresTeamInputPreflight;
+  PassMic := ShowHandoff and Party.IsPassMicRound;
+  if PassMic then
+  begin
+    HandoffPages := 1;
+    for Team := 0 to High(HandoffRosters) do
+      if FirstTeam + Team < Length(Party.RoundTeams) then
+      begin
+        HandoffRosters[Team] := Party.PassMicRoster(FirstTeam + Team);
+        HandoffPages := Max(HandoffPages, Length(HandoffRosters[Team]));
+      end;
+  end
+  else if ShowHandoff then HandoffPages := Party.TeamVoiceCount
+  else HandoffPages := 1;
+  HandoffPage := EnsureRange(HandoffPage, 0, HandoffPages - 1);
+  Text[HandoffHint].Visible := HandoffPages > 1;
+  if Text[HandoffHint].Visible then
+    Text[HandoffHint].Text := Format(Language.Translate('PARTY_HANDOFF_PAGE'), [HandoffPage + 1, HandoffPages]);
   if RoundPrompt >= 0 then
   begin
     if PrivateQuiz then Text[RoundPrompt].Text := Language.Translate('MODE_GUESSSONG_NAME')
@@ -372,19 +429,45 @@ begin
     Text[TextScoreTeam[Team]].Visible := Visible;
     Text[TextNameTeam[Team]].Visible := Visible;
     Text[TextTeamPlayers[Team]].Visible := Visible;
-    Text[TextNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
+    Text[TextNextPlayer[Team]].Visible := Visible and not PrivateQuiz and not ShowHandoff;
+    Text[HandoffName[Team]].Visible := false;
+    Text[HandoffSource[Team]].Visible := false;
     Statics[StaticTeam[Team]].Visible := Visible;
     Statics[StaticNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
     if not Visible then Continue;
     Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Index].Score);
     Text[TextNameTeam[Team]].Text := UTF8String(Party.RoundTeams[Index].Name);
+    Text[TextTeamPlayers[Team]].SingleLineWidth := Max(0, Statics[StaticTeam[Team]].Texture.W - 20);
     Text[TextTeamPlayers[Team]].Text := SingerNames(Index, false);
-    if not PrivateQuiz then
+    if ShowHandoff then
     begin
-      if Party.TeamVoiceCount > 1 then
-        Text[TextNextPlayer[Team]].SingleLineWidth := Max(0, Statics[StaticNextPlayer[Team]].Texture.W - 12)
+      if PassMic then
+      begin
+        if HandoffPage >= Length(HandoffRosters[Team]) then Continue;
+        Singer := HandoffRosters[Team][HandoffPage];
+        HandoffSlot[Team] := Index;
+      end
       else
-        Text[TextNextPlayer[Team]].SingleLineWidth := 0;
+      begin
+        Singer := Party.TeamSingerName(Index, HandoffPage);
+        HandoffSlot[Team] := Index * Party.TeamVoiceCount + HandoffPage;
+      end;
+      if Singer = '' then Continue;
+      HandoffPhone[Team] := Party.TeamSingerPhoneId(HandoffSlot[Team]) <> '';
+      if HandoffPhone[Team] then Source := Language.Translate('PARTY_HANDOFF_PHONE')
+      else Source := Format(Language.Translate('PARTY_HANDOFF_MIC'), [HandoffSlot[Team] + 1]);
+      if PassMic and (HandoffPages > 1) then
+        Source := Format(Language.Translate('PARTY_HANDOFF_TURN'), [HandoffPage + 1]) + ' / ' + Source
+      else if Party.TeamVoiceCount > 1 then
+        Source := Format(Language.Translate('SING_VOICE_NUMBER'), [HandoffPage + 1]) + ' / ' + Source;
+      Text[HandoffName[Team]].Text := Singer;
+      Text[HandoffName[Team]].Visible := true;
+      Text[HandoffSource[Team]].Text := Source;
+      Text[HandoffSource[Team]].Visible := true;
+    end
+    else if Text[TextNextPlayer[Team]].Visible then
+    begin
+      Text[TextNextPlayer[Team]].SingleLineWidth := Max(0, Statics[StaticNextPlayer[Team]].Texture.W - 12);
       Text[TextNextPlayer[Team]].Text := SingerNames(Index, true);
     end;
   end;
@@ -398,12 +481,67 @@ begin
 
   if Party.Rounds[Party.CurrentRound].Instruction <> '' then
     Text[TextNextRound].Text := Party.Rounds[Party.CurrentRound].Instruction;
+  if PoolBlockReason <> '' then Text[TextNextRound].Text := Language.Translate(PoolBlockReason);
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
 
   if Length(Party.RoundTeams) > 3 then
     Text[TextNextRoundNo].Text := Text[TextNextRoundNo].Text + Format('  < %d/%d >',
       [FirstTeam div 3 + 1, (Length(Party.RoundTeams) + 2) div 3]);
 
+end;
+
+function TScreenPartyNewRound.DrawFG: boolean;
+var
+  Team: integer;
+  Tile: array[0..2] of TMouseOverRect;
+  Badge: array[0..2] of single;
+  Left, Right, Bottom, TextLeft, TextWidth: single;
+begin
+  Left := 800;
+  Right := 0;
+  Bottom := 0;
+  for Team := 0 to High(Tile) do
+  begin
+    if not Statics[StaticNextPlayer[Team]].Visible then Continue;
+    with Statics[StaticNextPlayer[Team]].Texture do
+    begin
+      Tile[Team].X := X;
+      Tile[Team].Y := Y;
+      Tile[Team].W := W;
+      Tile[Team].H := H;
+      with Tile[Team] do ResolveLayoutRect(X, Y, W, H, ScaleMode);
+    end;
+    with Tile[Team] do
+    begin
+      Left := Min(Left, X);
+      Right := Max(Right, X + W);
+      Bottom := Max(Bottom, Y + H);
+      if not Text[HandoffName[Team]].Visible then Continue;
+      Badge[Team] := Min(26, Min(H * 0.6, W * 0.2));
+      TextLeft := X + W * 0.08 + Badge[Team];
+      TextWidth := Max(1, X + W * 0.96 - TextLeft);
+      Text[HandoffName[Team]].X := TextLeft;
+      Text[HandoffName[Team]].Y := Y + H * 0.1;
+      Text[HandoffName[Team]].Size := Min(22, H * 0.4);
+      Text[HandoffName[Team]].SingleLineWidth := TextWidth;
+      Text[HandoffSource[Team]].X := TextLeft;
+      Text[HandoffSource[Team]].Y := Y + H * 0.54;
+      Text[HandoffSource[Team]].Size := Min(15, H * 0.32);
+      Text[HandoffSource[Team]].SingleLineWidth := TextWidth;
+    end;
+  end;
+  if Text[HandoffHint].Visible then
+  begin
+    Text[HandoffHint].X := (Left + Right) / 2;
+    Text[HandoffHint].Y := Bottom + 5;
+    Text[HandoffHint].Size := 15;
+  end;
+  Result := inherited DrawFG;
+  for Team := 0 to High(Tile) do
+    if Text[HandoffName[Team]].Visible then
+      with Tile[Team] do
+        DrawPartyHandoffBadge(HandoffPhone[Team], HandoffSlot[Team], X + W * 0.035,
+          Y + (H - Badge[Team]) / 2, Badge[Team]);
 end;
 
 end.
