@@ -293,6 +293,8 @@ type
       procedure Draw(RenderScores: boolean = true; RenderFeedback: boolean = true);
   end;
 
+function GetScorePositionForPlayer(const PlayerIndex: integer): TScorePosition;
+
 implementation
 
 uses

@@ -105,6 +105,7 @@ function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetPassMicTiming(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_ShowMessage(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetAudienceCue(L: Plua_State): integer; cdecl;
@@ -115,7 +116,7 @@ function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..25] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..26] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
     (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
@@ -134,6 +135,7 @@ const
     (name:'SetPerformanceEffects';func:ULuaScreenSing_SetPerformanceEffects),
     (name:'HasInstrumentalTrack';func:ULuaScreenSing_HasInstrumentalTrack),
     (name:'GetPerformancePosition';func:ULuaScreenSing_GetPerformancePosition),
+    (name:'GetPassMicTiming';func:ULuaScreenSing_GetPassMicTiming),
     (name:'ShowMessage';func:ULuaScreenSing_ShowMessage),
     (name:'SetHiddenLyricLines';func:ULuaScreenSing_SetHiddenLyricLines),
     (name:'SetAudienceCue';func:ULuaScreenSing_SetAudienceCue),
@@ -148,6 +150,7 @@ implementation
 uses
   math,
   UScreenSingController,
+  UPartyMicHandoff,
   UAudioCalibrationSessions,
   UNote,
   USong,
@@ -409,6 +412,26 @@ begin
     lua_pushinteger(L, PlaylistMedley.NumMedleySongs);
     Result := 8;
   end;
+end;
+
+{ The current handoff turn and an optional warning in song seconds. }
+function ULuaScreenSing_GetPassMicTiming(L: Plua_State): integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  State: TPartyHandoffState;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(CurrentSong) then Exit;
+  Owner := Lua_GetOwner(L);
+  if not Assigned(Party) or not Assigned(Owner) or not Party.OwnsCurrentRound(Owner.Id) or
+     not Party.IsPassMicRound then Exit;
+  State := ScreenSing.PassMicTiming(LyricsState.FrameTime);
+  lua_pushinteger(L, State.Turn);
+  Result := 1;
+  if State.WarningDuration <= 0 then Exit;
+  lua_pushnumber(L, State.WarningEnd);
+  lua_pushnumber(L, State.WarningDuration);
+  Result := 3;
 end;
 
 { The current Party mode can show or clear its themed performance message.

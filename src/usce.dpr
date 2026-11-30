@@ -236,8 +236,10 @@ uses
   //------------------------------
   UPartyTeamOutcome in 'base\UPartyTeamOutcome.pas',
   UPartySongPool      in 'base\UPartySongPool.pas',
+  UPartyMicHandoff   in 'base\UPartyMicHandoff.pas',
   UPartyQuizMedia   in 'base\UPartyQuizMedia.pas',
   UPartyQuizRules   in 'base\UPartyQuizRules.pas',
+  UPartyLegacyRules in 'base\UPartyLegacyRules.pas',
   UParty            in 'base\UParty.pas',            // TODO: rewrite Party Manager as Module, reomplent ability to offer party Mody by Plugin
   UPartyOptions     in 'base\UPartyOptions.pas',
   UPartyLobby       in 'base\UPartyLobby.pas',
@@ -328,6 +330,7 @@ uses
   UScreenSingController   in 'screens\controllers\UScreenSingController.pas',
   UScreenSingView         in 'screens\views\UScreenSingView.pas',
   UPartyResultPresenter in 'screens\UPartyResultPresenter.pas',
+  UPartyHandoffPresenter in 'screens\UPartyHandoffPresenter.pas',
   UScreenScore            in 'screens\UScreenScore.pas',
   UScreenOptions          in 'screens\UScreenOptions.pas',
   UScreenOptionsGame      in 'screens\UScreenOptionsGame.pas',

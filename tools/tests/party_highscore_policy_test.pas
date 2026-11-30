@@ -11,19 +11,24 @@ procedure CheckStockPresets;
 var
   Game: TPartyGame;
   I: integer;
-  procedure Expect(const Name: string; Target, Cues: integer);
+  procedure Expect(const Name: string; Target, Cues: integer; TeamDuel: boolean = false);
   var
     Mode: TParty_ModeInfo;
+    Count: integer;
   begin
+    Count := 0;
     for Mode in Game.Modes do
       if Mode.Name = Name then
       begin
-        Check((Mode.Parent = -1) and Mode.CanParty and Mode.CanNonParty and
+        Inc(Count);
+        Check((Mode.Parent = -1) and Mode.CanParty and (Mode.CanNonParty <> TeamDuel) and
           (Mode.DefaultTarget = Target) and (Mode.DefaultCues = Cues) and
           (Mode.ThresholdRanking = (Target > 0)), 'Wrong stock rules for ' + Name);
-        Exit;
+        if TeamDuel then
+          Check((Mode.PlayerCount = $3E) and (Mode.Functions.OnSing = '') and
+            (Mode.Functions.BeforeSing = ''), 'Team Duel uses the native multi-member handoff');
       end;
-    Check(false, 'Missing stock preset ' + Name);
+    Check(Count = 1, 'Expected exactly one stock preset named ' + Name);
   end;
 const
   Targets: array[0..2] of integer = (2000, 5000, 7000);
@@ -31,8 +36,8 @@ begin
   Game := TPartyGame.Create;
   try
     Game.RegisterStockPresets;
-    Check(Length(Game.Modes) = 10, 'Register each stock preset once');
     Expect('Duel', 0, 0);
+    Expect('teamduel', 0, 0, true);
     Expect('BlindLyrics', 0, 1);
     Expect('Blind', 0, 2);
     Expect('BlindTotal', 0, 3);

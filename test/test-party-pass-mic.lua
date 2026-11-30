@@ -116,4 +116,26 @@ for medley = 1, 2 do
   assert(messages[#messages] == "clear" and warningEnd == nil)
   _G[currentMode.AfterSing]()
 end
+
+-- New hosts supply the authored handoff timeline. The Lua composer combines
+-- its warning with other cues and refreshes presentation without reading the chart.
+local nativePhrase, nativeEnd, nativeDuration = 1
+ScreenSing.GetPassMicTiming = function() return nativePhrase, nativeEnd, nativeDuration end
+ScreenSing.GetSongLines = function() error("Native handoff should not request a second timeline") end
+roster = {{"A", "B"}, {"Phone owner"}}
+options.pass_medley, options.pass_mic = 0, 1
+song, clip, time = 4, nil, 0
+_G[currentMode.PrepareRound]()
+_G[currentMode.BeforeSing]()
+_G[currentMode.SongLoaded]()
+_G[currentMode.OnSing]()
+assert(captions[1] == "Blue / A" and captions[2] == "Red / Phone owner")
+nativeEnd, nativeDuration = 12.25, 1.75
+_G[currentMode.OnSing]()
+assert(messages[#messages] == "Next: B" and warningEnd == 12.25 and warningDuration == 1.75)
+nativePhrase, nativeEnd, nativeDuration = 2, nil, nil
+_G[currentMode.OnSing]()
+assert(captions[1] == "Blue / B" and captions[2] == "Red / Phone owner")
+assert(messages[#messages] == "clear")
+_G[currentMode.AfterSing]()
 print("Pass the Mic phrase timing and mixed phone/cable rotations for both medleys passed.")
