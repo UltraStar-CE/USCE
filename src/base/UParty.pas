@@ -1226,6 +1226,7 @@ end;
 
 procedure TPartyGame.CallBeforeSing;
   var
+    Lane: integer;
     ExecuteDefault: boolean;
 begin
   if not bPartyStarted then
@@ -1242,8 +1243,26 @@ begin
   if (bPartyGame) then
     PlayersPlay := Length(Teams) * TeamVoiceCount;
 
-  if (ScreenSong.Mode = smPartyTournament) then
+  if ScreenSong.Mode = smPartyTournament then
+  begin
     PlayersPlay := 2;
+    if Assigned(PartyTournament.Groups) then
+    begin
+      PartyTournament.Groups.CurrentHeat(PartyTournament.PlayingHeat);
+      PlayersPlay := Length(PartyTournament.PlayingHeat.Entrants);
+    end;
+    SetLength(Player, PlayersPlay);
+    for Lane := 0 to PlayersPlay - 1 do
+    begin
+      if Assigned(PartyTournament.Groups) then
+        Player[Lane].Name := ScreenPartyTournamentPlayer.PlayersName[PartyTournament.PlayingHeat.Entrants[Lane]]
+      else if Lane = 0 then Player[Lane].Name := PartyTournament.Next.NamePlayer1
+      else Player[Lane].Name := PartyTournament.Next.NamePlayer2;
+      Player[Lane].Level := Ini.Difficulty;
+      ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
+      ScreenSing.PlayerDuetNames[Lane + 1] := Player[Lane].Name;
+    end;
+  end;
 
   // execute default function:
   if ExecuteDefault then
@@ -1629,6 +1648,8 @@ end;
 procedure TPartyGame.CallAfterSing(FromTeamResults: boolean);
   var
     ExecuteDefault, ShowHighscores: boolean;
+    Scores: array of integer;
+    Lane: integer;
 begin
   if not bPartyStarted then
     ExecuteDefault := true
@@ -1662,6 +1683,14 @@ begin
     begin
       if (ScreenSong.Mode = smPartyTournament) then
       begin
+        if Assigned(PartyTournament.Groups) then
+        begin
+          SetLength(Scores, Length(Player));
+          for Lane := 0 to High(Player) do Scores[Lane] := Player[Lane].ScoreTotalInt;
+          PartyTournament.Groups.RecordHeat(PartyTournament.PlayingHeat.Id, Scores, ScreenSing.SungToEnd);
+          Display.FadeTo(@ScreenPartyTournamentRounds);
+          Exit;
+        end;
         PartyTournament.RecordSong(Player[0].ScoreTotalInt, Player[1].ScoreTotalInt, ScreenSing.SungToEnd);
         Display.FadeTo(@ScreenPartyTournamentWin);
       end

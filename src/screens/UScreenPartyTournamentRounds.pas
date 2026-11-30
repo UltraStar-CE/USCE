@@ -59,6 +59,7 @@ type
   TScreenPartyTournamentRounds = class(TMenu)
     private
       ResultPos: array[0..3, 0..15] of record X, Y: real end;
+      procedure ShowGroupStandings;
 
     public
 
@@ -111,7 +112,7 @@ const
 implementation
 
 uses
-  UGraphic,
+  UGraphic, UChallengeGroups,
   UHelp,
   ULanguage,
   ULog,
@@ -147,6 +148,10 @@ begin
         end;
     end;
 
+    if Assigned(PartyTournament.Groups) then
+      case PressedKey of
+        SDLK_RIGHT, SDLK_LEFT, SDLK_DOWN, SDLK_UP: Exit;
+      end;
     SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
@@ -164,15 +169,18 @@ begin
       SDLK_RETURN :
         begin
 
-          if (PartyTournament.TournamentFinish) then
+          if PartyTournament.TournamentFinish or (Assigned(PartyTournament.Groups) and PartyTournament.Groups.Finished) then
           begin
             OnFinish(true, nil);
           end
           else
           begin
 
-            Ini.SingColor[0] := Num[0];
-            Ini.SingColor[1] := Num[1];
+            if not Assigned(PartyTournament.Groups) then
+            begin
+              Ini.SingColor[0] := Num[0];
+              Ini.SingColor[1] := Num[1];
+            end;
 
             LoadPlayersColors;
 
@@ -385,6 +393,29 @@ begin
 
 end;
 
+procedure TScreenPartyTournamentRounds.ShowGroupStandings;
+var Rows: TChallengeStandings; Heat: TChallengeHeat; I, Lane: integer;
+begin
+  Rows := PartyTournament.Groups.Standings;
+  if PartyTournament.Groups.CurrentHeat(Heat) then
+    Text[TextWinner].Text := Format(Language.Translate('CHALLENGE_HEAT'), [Heat.Id, PartyTournament.Groups.HeatCount])
+  else Text[TextWinner].Text := Language.Translate('CHALLENGE_FINAL_STANDINGS');
+  for I := 0 to High(NextPlayersMark) do
+  begin
+    Button[I].Visible := I < Length(Rows);
+    Button[I].Selectable := Button[I].Visible;
+    Button[I].SetSelect(false);
+    Button[I].Texture.Alpha := 1;
+    Text[NextPlayersMark[I]].Text := '';
+    if not Button[I].Visible then Continue;
+    Button[I].Text[0].Text := Format('%d. %s (%d)', [Rows[I].Rank,
+      ScreenPartyTournamentPlayer.PlayersName[Rows[I].Entrant], Rows[I].Points]);
+    for Lane := 0 to High(Heat.Entrants) do
+      if Rows[I].Entrant = Heat.Entrants[Lane] then
+        Text[NextPlayersMark[I]].Text := 'P' + IntToStr(Lane + 1);
+  end;
+end;
+
 procedure TScreenPartyTournamentRounds.OnShow;
 var
   I, J, Count: integer;
@@ -395,6 +426,11 @@ begin
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentRounds)');
 
+  if Assigned(PartyTournament.Groups) then
+  begin
+    ShowGroupStandings;
+    Exit;
+  end;
   CountPlayer := PartyTournament.PlayersCount;
 
   for I := 0 to 1 do
@@ -512,7 +548,7 @@ end;
 function TScreenPartyTournamentRounds.Draw: boolean;
 begin
   DrawBG;
-  DrawGrid();
+  if not Assigned(PartyTournament.Groups) then DrawGrid();
   Result := DrawFG;
 end;
 

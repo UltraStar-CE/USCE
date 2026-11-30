@@ -33,6 +33,8 @@ interface
 
 {$I switches.inc}
 
+uses UChallengeGroups;
+
 const
   BracketSeedOrder: array[0..15] of byte = (0, 8, 4, 12, 3, 11, 7, 15, 1, 9, 5, 13, 2, 10, 6, 14);
 
@@ -49,6 +51,8 @@ type
   private
     SeriesWins: array[0..3, 0..15] of integer;
   public
+    Groups: TChallengeGroups;
+    PlayingHeat: TChallengeHeat;
     PlayersCount: integer;
     Rounds: array[0..3] of integer;
     Winner: UTF8String;
@@ -64,6 +68,7 @@ type
 
     procedure SelectNextPair;
     constructor Create;
+    destructor Destroy; override;
     procedure Clear;
 
   end;
@@ -81,6 +86,12 @@ begin
   inherited;
 
   Clear;
+end;
+
+destructor TPartyTournament.Destroy;
+begin
+  Groups.Free;
+  inherited;
 end;
 
 procedure TPartyTournament.SelectNextPair;
@@ -183,6 +194,9 @@ var
   I, J: Integer;
 begin
 
+  Groups.Free;
+  Groups := nil;
+  PlayingHeat := Default(TChallengeHeat);
   Next.Player1 := -1;
   Next.Player2 := -1;
 
