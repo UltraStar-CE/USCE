@@ -1,5 +1,5 @@
 local pass = {}
-local warningSeconds = 1.75
+pass.warningSeconds = 1.75
 
 function pass.phraseStarts(chart)
   local starts, used = {}, {}
@@ -34,7 +34,7 @@ function pass.at(starts, time)
     if starts[middle] <= time then low = middle + 1 else high = middle - 1 end
   end
   local nextTime = starts[high + 1]
-  return math.max(1, high), high >= 1 and nextTime ~= nil and time >= nextTime - warningSeconds
+  return math.max(1, high), high >= 1 and nextTime ~= nil and time >= nextTime - pass.warningSeconds
 end
 
 return pass
