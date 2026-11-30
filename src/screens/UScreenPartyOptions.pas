@@ -74,7 +74,6 @@ type
       procedure OnShow; override;
 
       procedure InitClassic;
-      procedure InitFree;
       procedure InitTournament;
   end;
 
@@ -143,8 +142,7 @@ begin
 
           case Mode of
             0: InitClassic;
-            1: InitFree;
-            2: InitTournament;
+            1: InitTournament;
           end;
 
         end;
@@ -410,16 +408,6 @@ begin
 
   AudioPlayback.PlaySound(SoundLib.Start);
   //Go to Player Screen
-  FadeTo(@ScreenPartyPlayer);
-end;
-
-procedure TScreenPartyOptions.InitFree;
-begin
-  if not ApplyPlaylistRestriction then
-    Exit;
-
-  ScreenSong.Mode := smPartyFree;
-  AudioPlayback.PlaySound(SoundLib.Start);
   FadeTo(@ScreenPartyPlayer);
 end;
 
