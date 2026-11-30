@@ -328,6 +328,7 @@ uses
   USong,
   USongs,
   UNote,
+  UPartyTournament,
   UScreenScore,
   SysUtils;
 
@@ -1521,7 +1522,10 @@ begin
     else //display standard score screen
     begin
       if (ScreenSong.Mode = smPartyTournament) then
-        Display.FadeTo(@ScreenPartyTournamentWin)
+      begin
+        PartyTournament.RecordSong(Player[0].ScoreTotalInt, Player[1].ScoreTotalInt, ScreenSing.SungToEnd);
+        Display.FadeTo(@ScreenPartyTournamentWin);
+      end
       else
       begin
         PrepareScoreScreen;

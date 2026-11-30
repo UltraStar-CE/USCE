@@ -57,6 +57,9 @@ type
   end;
 
   TScreenPartyTournamentRounds = class(TMenu)
+    private
+      ResultPos: array[0..3, 0..15] of record X, Y: real end;
+
     public
 
       TextNamePlayer: array[0..1, 0..7] of cardinal;
@@ -537,8 +540,9 @@ begin
   begin
     for J := 0 to 15 do
     begin
-      SetFontPos(PartyTournament.ResultPlayer[I, J].X, PartyTournament.ResultPlayer[I, J].Y);
-      PrintText (PartyTournament.ResultPlayer[I, J].Text);
+      SetFontPos(ResultPos[I, J].X, ResultPos[I, J].Y);
+      if PartyTournament.Wins(I, J) >= 0 then
+        PrintText(IntToStr(PartyTournament.Wins(I, J)));
     end;
   end;
 
@@ -611,11 +615,11 @@ begin
         Lines[0, I - 1, 1].W := H;
         Lines[0, I - 1, 1].H := (Y2 - Y1 + H)/2;
 
-        PartyTournament.ResultPlayer[0, I - 2].X := X + W + H + XResult;
-        PartyTournament.ResultPlayer[0, I - 2].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+        ResultPos[0, I - 2].X := X + W + H + XResult;
+        ResultPos[0, I - 2].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-        PartyTournament.ResultPlayer[0, I - 1].X := X + W + H + XResult;
-        PartyTournament.ResultPlayer[0, I - 1].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+        ResultPos[0, I - 1].X := X + W + H + XResult;
+        ResultPos[0, I - 1].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
         if (YQ1 = 0) then
           YQ1 := (Y2 - Y1)/2 + Y1
@@ -651,11 +655,11 @@ begin
   Lines[0, 7, 1].W := H;
   Lines[0, 7, 1].H := (Y2 - Y1 + H)/2;
 
-  PartyTournament.ResultPlayer[0, 6].X := X + W + H + XResult;
-  PartyTournament.ResultPlayer[0, 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+  ResultPos[0, 6].X := X + W + H + XResult;
+  ResultPos[0, 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[0, 7].X := X + W + H + XResult;
-  PartyTournament.ResultPlayer[0, 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+  ResultPos[0, 7].X := X + W + H + XResult;
+  ResultPos[0, 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
   // 4Final block 1
   DrawLine(X + W + H, YQ1, W - H, H);
@@ -728,17 +732,17 @@ begin
   Lines[1, 3, 1].W := H;
   Lines[1, 3, 1].H := (YQ2 - YQ1 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 0].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 0].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 0].X := X + W * 2 + H + XResult;
+  ResultPos[1, 0].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 1].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 1].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 1].X := X + W * 2 + H + XResult;
+  ResultPos[1, 1].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 2].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 2].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 2].X := X + W * 2 + H + XResult;
+  ResultPos[1, 2].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 3].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 3].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 3].X := X + W * 2 + H + XResult;
+  ResultPos[1, 3].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
   DrawLine(X + W * 2, YQ3, H, YQ4 - YQ3 + H);
 
@@ -762,17 +766,17 @@ begin
   Lines[1, 7, 1].W := H;
   Lines[1, 7, 1].H := (YQ4 - YQ3 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 4].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 4].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 4].X := X + W * 2 + H + XResult;
+  ResultPos[1, 4].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 5].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 5].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 5].X := X + W * 2 + H + XResult;
+  ResultPos[1, 5].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 6].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 6].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 6].X := X + W * 2 + H + XResult;
+  ResultPos[1, 6].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 7].X := X + W * 2 + H + XResult;
-  PartyTournament.ResultPlayer[1, 7].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 7].X := X + W * 2 + H + XResult;
+  ResultPos[1, 7].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
   // 2FinaL block 1
   YS1 := (YQ2 - YQ1)/2 + YQ1;
@@ -864,29 +868,29 @@ begin
   Lines[2, 7, 1].W := H;
   Lines[2, 7, 1].H := (YS2 - YS1 + H)/2;
 
-  PartyTournament.ResultPlayer[2, 0].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 0].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 0].X := X + W * 3 + H + XResult;
+  ResultPos[2, 0].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 1].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 1].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 1].X := X + W * 3 + H + XResult;
+  ResultPos[2, 1].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 2].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 2].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 2].X := X + W * 3 + H + XResult;
+  ResultPos[2, 2].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 3].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 3].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+  ResultPos[2, 3].X := X + W * 3 + H + XResult;
+  ResultPos[2, 3].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[2, 4].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 4].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 4].X := X + W * 3 + H + XResult;
+  ResultPos[2, 4].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[2, 5].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 5].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 5].X := X + W * 3 + H + XResult;
+  ResultPos[2, 5].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[2, 6].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 6].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 6].X := X + W * 3 + H + XResult;
+  ResultPos[2, 6].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[2, 7].X := X + W * 3 + H + XResult;
-  PartyTournament.ResultPlayer[2, 7].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+  ResultPos[2, 7].X := X + W * 3 + H + XResult;
+  ResultPos[2, 7].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
 
   // Final block 1
   YF1 := (YS2 - YS1)/2 + YS1;
@@ -959,11 +963,11 @@ begin
         Lines[0, I + 7, 1].W := H;
         Lines[0, I + 7, 1].H := (Y2 - Y1 + H)/2;
 
-        PartyTournament.ResultPlayer[0, I + 6].X := X + H - SizeResult - XResult;
-        PartyTournament.ResultPlayer[0, I + 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+        ResultPos[0, I + 6].X := X + H - SizeResult - XResult;
+        ResultPos[0, I + 6].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-        PartyTournament.ResultPlayer[0, I + 7].X := X + H - SizeResult - XResult;
-        PartyTournament.ResultPlayer[0, I + 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+        ResultPos[0, I + 7].X := X + H - SizeResult - XResult;
+        ResultPos[0, I + 7].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
         if (YQ1 = 0) then
           YQ1 := (Y2 - Y1)/2 + Y1
@@ -999,11 +1003,11 @@ begin
   Lines[0, 15, 1].W := H;
   Lines[0, 15, 1].H := (Y2 - Y1 + H)/2;
 
-  PartyTournament.ResultPlayer[0, 14].X := X + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[0, 14].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
+  ResultPos[0, 14].X := X + H - SizeResult - XResult;
+  ResultPos[0, 14].Y := Y1 + (Y2 - Y1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[0, 15].X := X + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[0, 15].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
+  ResultPos[0, 15].X := X + H - SizeResult - XResult;
+  ResultPos[0, 15].Y := Y1 + (Y2 - Y1 + H)/2 + YResult;
 
   // 4Final block 2
   DrawLine(X - W, YQ1, W - H, H);
@@ -1076,17 +1080,17 @@ begin
   Lines[1, 11, 1].W := H;
   Lines[1, 11, 1].H := (YQ2 - YQ1 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 8].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 8].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 8].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 8].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 9].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 9].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 9].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 9].Y := YQ1 + (YQ2 - YQ1 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 10].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 10].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 10].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 10].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 11].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 11].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
+  ResultPos[1, 11].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 11].Y := YQ1 + (YQ2 - YQ1 + H)/2 + YResult;
 
   DrawLine(X - W - H, YQ3, H, YQ4 - YQ3 + H);
 
@@ -1110,17 +1114,17 @@ begin
   Lines[1, 15, 1].W := H;
   Lines[1, 15, 1].H := (YQ4 - YQ3 + H)/2;
 
-  PartyTournament.ResultPlayer[1, 12].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 12].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 12].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 12].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 13].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 13].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
+  ResultPos[1, 13].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 13].Y := YQ3 + (YQ4 - YQ3 + H)/2 - YResult - SizeResult;
 
-  PartyTournament.ResultPlayer[1, 14].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 14].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 14].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 14].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
-  PartyTournament.ResultPlayer[1, 15].X := X - W + H - SizeResult - XResult;
-  PartyTournament.ResultPlayer[1, 15].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
+  ResultPos[1, 15].X := X - W + H - SizeResult - XResult;
+  ResultPos[1, 15].Y := YQ3 + (YQ4 - YQ3 + H)/2 + YResult;
 
   // 2FinaL block 2
   YS1 := (YQ2 - YQ1)/2 + YQ1;
@@ -1178,8 +1182,8 @@ begin
     Lines[2, I, 1].W := H;
     Lines[2, I, 1].H := (YS2 - YS1 + H)/2;
 
-    PartyTournament.ResultPlayer[2, I].X := X - W * 2 + H - SizeResult - XResult;
-    PartyTournament.ResultPlayer[2, I].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
+    ResultPos[2, I].X := X - W * 2 + H - SizeResult - XResult;
+    ResultPos[2, I].Y := YS1 + (YS2 - YS1 + H)/2 - YResult - SizeResult;
   end;
 
   for I := 12 to 15 do
@@ -1189,8 +1193,8 @@ begin
     Lines[2, I, 1].W := H;
     Lines[2, I, 1].H := (YS2 - YS1 + H)/2;
 
-    PartyTournament.ResultPlayer[2, I].X := X - W * 2 + H - SizeResult - XResult;
-    PartyTournament.ResultPlayer[2, I].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
+    ResultPos[2, I].X := X - W * 2 + H - SizeResult - XResult;
+    ResultPos[2, I].Y := YS1 + (YS2 - YS1 + H)/2 + YResult;
   end;
 
   // Final block 2
