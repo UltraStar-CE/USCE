@@ -31,15 +31,8 @@ interface
   {$MODE DELPHI}
 {$ENDIF}
 
-uses UChallengeGroups;
-
 const
   BracketSeedOrder: array[0..15] of byte = (0, 8, 4, 12, 3, 11, 7, 15, 1, 9, 5, 13, 2, 10, 6, 14);
-  ChallengeBracketMaxEntrants = Length(BracketSeedOrder);
-  ChallengePageFields = ChallengeBracketMaxEntrants - 1;
-
-function ChallengePageRange(EntrantCount, Page: integer; out First: integer): integer;
-function ChallengeMinFormatSize(EntrantCount: integer): integer;
 
 type
 
@@ -54,8 +47,6 @@ type
   private
     SeriesWins: array[0..3, 0..15] of integer;
   public
-    Groups: TChallengeGroups;
-    PlayingHeat: TChallengeHeat;
     PlayersCount: integer;
     Rounds: array[0..3] of integer;
     Winner: UTF8String;
@@ -71,7 +62,6 @@ type
 
     procedure SelectNextPair;
     constructor Create;
-    destructor Destroy; override;
     procedure Clear;
 
   end;
@@ -81,21 +71,6 @@ var
 
 implementation
 
-function ChallengePageRange(EntrantCount, Page: integer; out First: integer): integer;
-begin
-  First := 0;
-  if EntrantCount <= ChallengeBracketMaxEntrants then Exit(EntrantCount);
-  if Page = 0 then Exit(ChallengePageFields);
-  First := ChallengePageFields;
-  Result := EntrantCount - First;
-end;
-
-function ChallengeMinFormatSize(EntrantCount: integer): integer;
-begin
-  if EntrantCount > ChallengeBracketMaxEntrants then Exit(ChallengeMinHeatSize);
-  Result := 2;
-end;
-
 //-------------
 // Just the constructor
 //-------------
@@ -104,12 +79,6 @@ begin
   inherited;
 
   Clear;
-end;
-
-destructor TPartyTournament.Destroy;
-begin
-  Groups.Free;
-  inherited;
 end;
 
 procedure TPartyTournament.SelectNextPair;
@@ -145,9 +114,7 @@ var
 
 begin
   if TournamentFinish then Exit;
-  Next.Player1 := -1;
-  Next.Player2 := -1;
-  if (PlayersCount < 2) or (PlayersCount > ChallengeBracketMaxEntrants) then Exit;
+  if (PlayersCount < 2) or (PlayersCount > Length(BracketSeedOrder)) then Exit;
   Active := [];
   for I := 0 to PlayersCount - 1 do Include(Active, BracketSeedOrder[I]);
   for Slot in EliminatedPlayers do Exclude(Active, Slot);
@@ -215,9 +182,6 @@ var
   I, J: Integer;
 begin
 
-  Groups.Free;
-  Groups := nil;
-  PlayingHeat := Default(TChallengeHeat);
   Next.Player1 := -1;
   Next.Player2 := -1;
 
