@@ -1349,7 +1349,7 @@ end;
 
 procedure TPartyGame.CallAfterSongSelect;
   var
-    ExecuteDefault: boolean; 
+    ExecuteDefault: boolean;
 begin
   if not bPartyStarted then
     ExecuteDefault := true
