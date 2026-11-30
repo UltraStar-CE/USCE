@@ -148,6 +148,12 @@ type
     UserList: array of TUserInfo;
   end;
 
+  TTeamScoreEntry = record
+    Name: UTF8String;
+    Score, Level, TrackMask: integer;
+  end;
+  TTeamScoreEntries = array of TTeamScoreEntry;
+
   TDataBaseSystem = class
     private
       ScoreDB:      TSQLiteDatabase;
@@ -175,6 +181,7 @@ type
       procedure ReadScore(Song: TSong; Count: integer = 5);
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
+      function SaveTeamScores(Song: TSong; const Entries: TTeamScoreEntries): boolean;
 
       procedure ReadUsers;
       procedure UpdateUsers;
@@ -763,10 +770,47 @@ begin
   TableData.Free;
 end;
 
-(**
- * Not needed with new system.
- * Used to increment played count
- *)
+function TDataBaseSystem.SaveTeamScores(Song: TSong; const Entries: TTeamScoreEntries): boolean;
+var
+  ID, PlayedAt: int64;
+  Entry: TTeamScoreEntry;
+begin
+  Result := false;
+  if not Assigned(ScoreDB) or (Length(Entries) = 0) then Exit;
+  PlayedAt := DateTimeToUnix(Now());
+  try
+    ScoreDB.BeginTransaction;
+    try
+      ID := ScoreDB.GetTableValue(
+        'SELECT [ID] FROM [' + cUS_Songs + '] WHERE [Artist] = ? AND [Title] = ?',
+        [Song.Artist, Song.Title]);
+      if ID = 0 then
+      begin
+        ScoreDB.ExecSQL(
+          'INSERT INTO [' + cUS_Songs + '] ([Artist], [Title], [TimesPlayed]) VALUES (?, ?, 0)',
+          [Song.Artist, Song.Title]);
+        ID := ScoreDB.GetLastInsertRowID();
+      end;
+      for Entry in Entries do
+        ScoreDB.ExecSQL(
+          'INSERT INTO [' + cUS_Scores + '] ' +
+          '([SongID], [Difficulty], [TrackCount], [TrackMask], [Player], [Score], [Date]) ' +
+          'VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [ID, Entry.Level, Length(Song.Tracks), Entry.TrackMask, Entry.Name, Entry.Score, PlayedAt]);
+      ScoreDB.ExecSQL(
+        'UPDATE [' + cUS_Songs + '] SET [TimesPlayed] = [TimesPlayed] + 1 WHERE [ID] = ?', [ID]);
+      ScoreDB.Commit;
+      Result := true;
+    except
+      ScoreDB.Rollback;
+      raise;
+    end;
+  except on E: Exception do
+    Log.LogError(E.Message, 'TDataBaseSystem.SaveTeamScores');
+  end;
+end;
+
+(** Increments the played count for an existing song. *)
 procedure TDataBaseSystem.WriteScore(Song: TSong);
 begin
   if not Assigned(ScoreDB) then
