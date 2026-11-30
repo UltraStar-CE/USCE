@@ -7,6 +7,45 @@ begin
   if not Value then raise Exception.Create(Message_);
 end;
 
+procedure CheckStockPresets;
+var
+  Game: TPartyGame;
+  I: integer;
+  procedure Expect(const Name: string; Target, Cues: integer);
+  var
+    Mode: TParty_ModeInfo;
+  begin
+    for Mode in Game.Modes do
+      if Mode.Name = Name then
+      begin
+        Check((Mode.Parent = -1) and Mode.CanParty and Mode.CanNonParty and
+          (Mode.DefaultTarget = Target) and (Mode.DefaultCues = Cues) and
+          (Mode.ThresholdRanking = (Target > 0)), 'Wrong stock rules for ' + Name);
+        Exit;
+      end;
+    Check(false, 'Missing stock preset ' + Name);
+  end;
+const
+  Targets: array[0..2] of integer = (2000, 5000, 7000);
+begin
+  Game := TPartyGame.Create;
+  try
+    Game.RegisterStockPresets;
+    Check(Length(Game.Modes) = 10, 'Register each stock preset once');
+    Expect('Duel', 0, 0);
+    Expect('BlindLyrics', 0, 1);
+    Expect('Blind', 0, 2);
+    Expect('BlindTotal', 0, 3);
+    for I := Low(Targets) to High(Targets) do
+    begin
+      Expect(IntToStr(Targets[I]) + 'points', Targets[I], 0);
+      Expect(IntToStr(Targets[I]) + 'PointsBlind', Targets[I], 2);
+    end;
+  finally
+    Game.Free;
+  end;
+end;
+
 procedure CheckSessionDraw;
 var
   Item: TParty_ModeInfo;
@@ -238,6 +277,7 @@ end;
 
 begin
   Ini := TIni.Create;
+  CheckStockPresets;
   Party := TPartyGame.Create;
   try
     Party.DefaultModeInfo(Info);

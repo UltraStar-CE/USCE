@@ -367,6 +367,7 @@ begin
 
     // Lua
     Party := TPartyGame.Create;
+    Party.RegisterStockPresets;
     PartyTournament := TPartyTournament.Create;
 
     LuaCore.RegisterModule('Log', ULuaLog_Lib_f);
