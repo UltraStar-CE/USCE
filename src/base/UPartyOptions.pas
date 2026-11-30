@@ -152,12 +152,13 @@ procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Valu
       end;
   end;
 var
-  Handoff, Multipart, Survival: boolean;
+  Handoff, Multipart, Survival, SharedLines: boolean;
 begin
   Multipart := Value('team_voices') > 1;
   Survival := (Value('hold_the_line') <> 0) or (Value('perfect_lines') <> 0);
   Handoff := (Value('pass_medley') <> 0) or (Value('pass_mic') <> 0);
-  if Handoff and (Multipart or Survival or (Value('shared_lines') <> 0) or
+  SharedLines := Value('shared_lines') <> 0;
+  if Handoff and (Multipart or Survival or SharedLines or
      (Value('handicap') <> 0) or (Value('short_song') <> 0) or (Value('choir') = 2)) then
   begin
     if Random(2) = 0 then
@@ -173,6 +174,18 @@ begin
     end;
     ClearRule('pass_medley');
     ClearRule('pass_mic');
+  end;
+  if SharedLines and (Multipart or Survival or (Value('handicap') <> 0)) then
+  begin
+    if Random(2) = 0 then
+    begin
+      ClearRule('team_voices', 1);
+      ClearRule('hold_the_line');
+      ClearRule('perfect_lines');
+      ClearRule('handicap');
+      Exit;
+    end;
+    ClearRule('shared_lines');
   end;
   if Survival and Multipart then
     if Random(2) = 0 then ClearRule('team_voices', 1)

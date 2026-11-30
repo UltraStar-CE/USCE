@@ -46,6 +46,8 @@ type
   TScreenPartyScore = class(TMenu)
     private
       FirstTeam: integer;
+      Voting: boolean;
+      FResumingDesktopRoster: boolean;
       FRosterHint, FAudienceHint: integer;
       FCheerBreakdown: array[0..2] of integer;
       procedure ShowTeamPage;
@@ -83,13 +85,19 @@ uses
   UUnicodeUtils;
 
 function TScreenPartyScore.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
+var
+  PreferPhone: boolean;
 begin
   Result := true;
   if (PressedDown) then
   begin // Key Down
-    if not Repeated and (PressedKey = SDLK_F8) and Party.CanEditRoster then
+    if not Repeated and (PressedKey = SDLK_F8) and not AudienceOpen and Party.CanEditRoster then
     begin
-      ScreenPartyPlayer.ToggleRosterEdit;
+      if AudienceOpen then Exit;
+      PreferPhone := (SDL_GetModState and KMOD_SHIFT) <> 0;
+      FResumingDesktopRoster := not PreferPhone and not ScreenPartyPlayer.RosterEditOpen and
+        ScreenPartyPlayer.DesktopRosterEditAvailable;
+      ScreenPartyPlayer.ToggleRosterEdit(PreferPhone);
       Exit;
     end;
     if ScreenPartyPlayer.RosterEditOpen then
@@ -258,7 +266,10 @@ begin
     ScreenPartyPlayer.CloseFormation;
   if ScreenPartyPlayer.RosterEditReady then Caption := Language.Translate('PARTY_ROSTER_READY')
   else if ScreenPartyPlayer.RosterEditOpen then Caption := Language.Translate('PARTY_ROSTER_OPEN')
-  else if Party.CanEditRoster and RemoteBridgeIPC.PartyRosterEditSupported then
+  else if ScreenPartyPlayer.DesktopRosterEditAvailable and RemoteBridgeIPC.PartyRosterEditSupported then
+    Caption := Language.Translate('PARTY_ROSTER_EDIT_BOTH')
+  else if Party.CanEditRoster and (RemoteBridgeIPC.PartyRosterEditSupported or
+    ScreenPartyPlayer.DesktopRosterEditAvailable) then
     Caption := Language.Translate('PARTY_ROSTER_EDIT');
   if Text[FRosterHint].Text <> Caption then Text[FRosterHint].Text := Caption;
   Caption := AudienceSummary;
@@ -266,12 +277,17 @@ begin
      not RemoteBridgeIPC.PartyAudienceSupported then
     Caption := Language.Translate('PARTY_AUDIENCE_UNAVAILABLE');
   if Text[FAudienceHint].Text <> Caption then Text[FAudienceHint].Text := Caption;
+  if Voting and not AudienceOpen then
+  begin
+    Voting := false;
+    ShowTeamPage;
+  end;
   Result := inherited Draw;
 end;
 
 procedure TScreenPartyScore.OnHide;
 begin
-  CloseAudience;
+  if not FResumingDesktopRoster then CloseAudience;
   if ScreenPartyPlayer.RosterEditOpen then ScreenPartyPlayer.CloseFormation;
   inherited;
 end;
@@ -283,17 +299,19 @@ var
   Kind: TPartyAudienceKind;
 begin
   inherited;
-  FirstTeam := 0;
+  if not FResumingDesktopRoster then FirstTeam := 0;
+  Voting := false;
   Kind := AudienceRoundKind;
-  if (Kind = pakVote) and
+  if not FResumingDesktopRoster and (Kind = pakVote) and
      (Party.Rounds[Party.CurrentRound].CommittedResult.Outcome = proCompleted) then
   begin
     SetLength(Targets, Length(Party.RoundTeams));
     for Team := 0 to High(Party.RoundTeams) do Targets[Team] := Party.RoundTeams[Team].Name;
     SetLength(Performing, Length(Party.RoundTeams) * Party.TeamVoiceCount);
     for Team := 0 to High(Performing) do Performing[Team] := Party.TeamSingerParticipantId(Team);
-    OpenAudience(Kind, Targets, Performing, 8000);
+    Voting := OpenAudience(Kind, Targets, Performing, 8000);
   end;
+  FResumingDesktopRoster := false;
   SoundLib.StartBgMusic;
   ShowTeamPage;
 end;
@@ -328,13 +346,13 @@ begin
     HasTeam := Index < Length(RoundTeams);
     HasCheerScore := HasTeam and (Index < Length(CheerScores));
     Text[FCheerBreakdown[Team]].Visible := HasCheerScore;
-    Text[TextScoreTeam[Team]].Visible := HasTeam;
+    Text[TextScoreTeam[Team]].Visible := HasTeam and not Voting;
     TextIndex := TextRoundPoints[Team];
-    if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam;
+    if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam and not Voting;
     Text[TextNameTeam[Team]].Visible := HasTeam;
     Statics[StaticTeam[Team]].Visible := HasTeam;
     Statics[StaticTeamBG[Team]].Visible := HasTeam;
-    Statics[StaticTeamDeco[Team]].Visible := HasTeam and
+    Statics[StaticTeamDeco[Team]].Visible := HasTeam and not Voting and
       (not Theme.PartyScore.DecoTextures.ChangeTextures or (Index < Length(Ranking)));
     if not HasTeam then Continue;
 
@@ -370,6 +388,8 @@ begin
     Text[TextScoreTeam[Team]].Text := Total;
   end;
 
+  Text[TextWinner].Visible := not Voting;
+  if WinnerCaption >= 0 then Text[WinnerCaption].Visible := not Voting;
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(Party.CurrentRound)]);
   TieCaption := Party.GetTieCaption(Ranking);
