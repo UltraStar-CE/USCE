@@ -618,6 +618,9 @@ type
 
     TextArtistTitle:  TThemeText;
     PlayerLayoutArea: TPlayerSlotRect;
+    SlotBounds: array[1..UIni.IMaxPlayerCount] of TPlayerSlotRect;
+    HasTeamTitle: boolean;
+    TeamTitle: array[1..UIni.IMaxPlayerCount] of TThemeText;
     PlayerLayoutExtraColsBias: integer;
     HorizontalBars: boolean;
     LayoutPlayers: integer;
@@ -1798,6 +1801,7 @@ begin
     ScoreTheme.PlayerLayoutExtraColsBias);
   SlotRect := GetPlayerSlotRect(LayoutPlayerIndex, Grid, LayoutBounds.X, LayoutBounds.Y, LayoutBounds.W, LayoutBounds.H);
 
+  ScoreTheme.SlotBounds[TargetSlotIndex] := SlotRect;
   ScoreTheme.PlayerStatic[TargetSlotIndex] := TransformScoreStatics(Template.PlayerStatic, SourceBounds, SlotRect);
   ScoreTheme.PlayerTexts[TargetSlotIndex] := TransformScoreTexts(Template.PlayerTexts, SourceBounds, SlotRect);
   ScoreTheme.TextName[TargetSlotIndex] := TransformScoreText(Template.TextName, SourceBounds, SlotRect);
@@ -5214,6 +5218,14 @@ begin
   LayoutBounds := GetThemePlayerScoreLayoutBounds(BaseBounds, Score.PlayerLayoutArea, LayoutPlayerCount);
   for LayoutPlayerIndex := 0 to LayoutPlayerCount - 1 do
     AssignScoreThemeSlot(Score, BaseTemplate, BaseBounds, LayoutBounds, LayoutPlayerCount, LayoutPlayerIndex, LayoutPlayerIndex + 1);
+  Score.HasTeamTitle := Length(GetSectionList('ScoreTeamTemplateTextName')) > 0;
+  if Score.HasTeamTitle then
+  begin
+    ThemeLoadText(BaseTemplate.TextName, 'ScoreTeamTemplateTextName');
+    for LayoutPlayerIndex := 1 to LayoutPlayerCount do
+      Score.TeamTitle[LayoutPlayerIndex] := TransformScoreText(BaseTemplate.TextName, BaseBounds,
+        Score.SlotBounds[LayoutPlayerIndex]);
+  end;
 end;
 
 procedure TTheme.ThemeScoreLoad(PlayerCount: integer);

@@ -16,16 +16,22 @@ interface
 {$I switches.inc}
 
 uses
-  Classes,
+  Classes, fpjson,
   SysUtils,
+  UPartyPhoneIdentity,
   URemoteControl,
   URemoteInput;
 
 type
+  TPartyMicRequestStatus = (pmrsUnknown, pmrsPending, pmrsAccepted, pmrsRejected);
   TRemoteBridgeCommandEvent = procedure(PlayerIndex: integer;
     const PlayerId: UTF8String; Command: TRemoteControlCommand;
     CommandId: integer; const ArgsText: UTF8String; ArgsIndex: integer;
     ArgsItemIndex: integer);
+
+  TRemotePartySeatEvent = procedure(Claim: TJSONObject);
+  TRemotePartyQuizEvent = procedure(MessageObject: TJSONObject);
+  TRemotePartyFormationEvent = procedure(MessageObject: TJSONObject);
 
   TRemoteBridgePlayer = record
     PlayerId: UTF8String;
@@ -36,23 +42,36 @@ type
     Difficulty: integer;
     AvatarId, AvatarFile: UTF8String;
   end;
+  TRemoteBridgePlayers = array of TRemoteBridgePlayer;
 
   TRemoteBridgeIPC = class
   private
     FThread: TThread;
     FOnCommand: TRemoteBridgeCommandEvent;
+    FOnPartySeat: TRemotePartySeatEvent;
+    FOnPartyQuiz: TRemotePartyQuizEvent;
+    FOnPartyFormation: TRemotePartyFormationEvent;
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
+    FPartyQuizSupported: boolean;
+    FPartyFormationSupported, FPartyRosterEditSupported: boolean;
     FDisplayCode: UTF8String;
     FStatusSeq: integer;
     FGameStateSeq: integer;
     FCompanionViews: LongInt;
     FProfilesDirty: boolean;
-    FPlayers: array of TRemoteBridgePlayer;
+    FPlayers: TRemoteBridgePlayers;
     FLastInputState: string;
     FLastInputTick: QWord;
+    FPartyInputStatusSeq: integer;
+    FPartyMicRequestNumber: QWord;
+    FPartyMicRequestId: UTF8String;
+    FPartyMicRequestStatus: TPartyMicRequestStatus;
+    procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
+    procedure SetPartyQuizSupported(Supported: boolean);
+    procedure SetPartyFormationSupported(Supported, RosterEdit: boolean);
     procedure ClearPlayers;
     procedure UpsertPlayer(const PlayerId, Name, Role: UTF8String; Slot, Difficulty: integer;
       const AvatarId, AvatarFile: UTF8String);
@@ -76,11 +95,23 @@ type
     procedure SendSongEnded(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
+    function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
+    function PartyQuizSupported: boolean;
+    function PartyFormationSupported: boolean;
+    function PartyRosterEditSupported: boolean;
+    function PartyFormationPlayers(out Players: TRemoteBridgePlayers): boolean;
+    procedure PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
+      const PhoneOwners: TPartyMicOwners);
+    function RequestPartyMicAssignment(const Assignments: TPartyMicAssignments): UTF8String;
+    function PartyMicRequestStatus(const RequestId: UTF8String): TPartyMicRequestStatus;
     function SendGameState(const State: UTF8String; SongSeq: integer;
       PlaylistSize: integer): integer;
     procedure GetRoomStatus(out Connected: boolean; out DisplayCode: UTF8String;
       out StatusSeq: integer; out ConnectedPlayers: integer);
 
+    property OnPartySeat: TRemotePartySeatEvent read FOnPartySeat write FOnPartySeat;
+    property OnPartyQuiz: TRemotePartyQuizEvent read FOnPartyQuiz write FOnPartyQuiz;
+    property OnPartyFormation: TRemotePartyFormationEvent read FOnPartyFormation write FOnPartyFormation;
     property OnCommand: TRemoteBridgeCommandEvent read FOnCommand write FOnCommand;
     property GameStateSeq: integer read FGameStateSeq;
   end;
@@ -98,7 +129,6 @@ uses
   URemoteRelayProtocol,
   UConfig,
   UMusic,
-  fpjson,
   jsonparser,
   ULog,
   UIni,
@@ -347,8 +377,76 @@ begin
     begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
+      FPartyQuizSupported := false;
+      FPartyFormationSupported := false;
+      FPartyRosterEditSupported := false;
+      FPartyMicRequestId := '';
+      FPartyMicRequestStatus := pmrsUnknown;
       Inc(FStatusSeq);
     end;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+procedure TRemoteBridgeIPC.SetPartyQuizSupported(Supported: boolean);
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    FPartyQuizSupported := FConnected and Supported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+procedure TRemoteBridgeIPC.SetPartyFormationSupported(Supported, RosterEdit: boolean);
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    FPartyFormationSupported := FConnected and Supported;
+    FPartyRosterEditSupported := FPartyFormationSupported and RosterEdit;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyFormationSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyFormationSupported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyRosterEditSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyRosterEditSupported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyFormationPlayers(out Players: TRemoteBridgePlayers): boolean;
+begin
+  Players := nil;
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyFormationSupported;
+    if Result then Players := Copy(FPlayers);
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyQuizSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyQuizSupported;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -402,7 +500,8 @@ begin
           FPlayers[I].Name := Name;
         if (Role <> '') then
           FPlayers[I].Role := Role;
-        if (FPlayers[I].Slot > 0) and (FPlayers[I].Slot <> Slot) then
+        if (FPlayers[I].Slot > 0) and (FPlayers[I].Slot <> Slot) and
+           (RemoteInputProcessor.AssignedPlayerId(SlotToPlayerIndex(FPlayers[I].Slot)) = PlayerId) then
           RemoteInputProcessor.ClearPlayerSlot(SlotToPlayerIndex(FPlayers[I].Slot));
         if (Slot >= 0) then
           FPlayers[I].Slot := Slot;
@@ -443,7 +542,8 @@ begin
       begin
         FPlayers[I].Connected := Connected;
         FProfilesDirty := true;
-        if not Connected and (FPlayers[I].Slot > 0) then
+        if not Connected and (FPlayers[I].Slot > 0) and
+           (RemoteInputProcessor.AssignedPlayerId(SlotToPlayerIndex(FPlayers[I].Slot)) = PlayerId) then
           RemoteInputProcessor.ClearPlayerSlot(SlotToPlayerIndex(FPlayers[I].Slot));
         Exit;
       end;
@@ -467,7 +567,8 @@ begin
     begin
       if (FPlayers[I].PlayerId = PlayerId) then
       begin
-        if (FPlayers[I].Slot > 0) then
+        if (FPlayers[I].Slot > 0) and
+           (RemoteInputProcessor.AssignedPlayerId(SlotToPlayerIndex(FPlayers[I].Slot)) = PlayerId) then
           RemoteInputProcessor.ClearPlayerSlot(SlotToPlayerIndex(FPlayers[I].Slot));
         for J := I to High(FPlayers) - 1 do
           FPlayers[J] := FPlayers[J + 1];
@@ -594,6 +695,118 @@ procedure TRemoteBridgeIPC.SendJsonMessage(const JsonMessage: string);
 begin
   if (FThread <> nil) and (FThread is TRemoteBridgeIPCThread) and (JsonMessage <> '') then
     TRemoteBridgeIPCThread(FThread).SendLine(JsonMessage + #10);
+end;
+
+function TRemoteBridgeIPC.PartyMicOwners(out Owners: TPartyMicOwners): boolean;
+var I: integer;
+begin
+  Owners := nil;
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected;
+    if not Result then Exit;
+    SetLength(Owners, Length(FPlayers));
+    for I := 0 to High(FPlayers) do
+    begin
+      Owners[I].PlayerId := FPlayers[I].PlayerId;
+      Owners[I].Slot := FPlayers[I].Slot;
+      Owners[I].Connected := FPlayers[I].Connected;
+    end;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+procedure TRemoteBridgeIPC.PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
+  const PhoneOwners: TPartyMicOwners);
+var
+  Message: TJSONObject;
+  Entries: TJSONArray;
+  Slot, StatusSeq: integer;
+  Owner: TPartyMicOwner;
+  PhoneSlot: boolean;
+  State: string;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected then Exit;
+    StatusSeq := FStatusSeq;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+  Message := TJSONObject.Create(['type', 'input.state', 'playerCount', SingerCount]);
+  try
+    Entries := TJSONArray.Create;
+    Message.Add('inputs', Entries);
+    for Slot := 1 to Length(LocalCounts) do
+    begin
+      if LocalCounts[Slot - 1] = 0 then Continue;
+      PhoneSlot := false;
+      for Owner in PhoneOwners do
+        if Owner.Slot = Slot then PhoneSlot := true;
+      if not PhoneSlot then
+        Entries.Add(TJSONObject.Create(['slot', Slot, 'local', true, 'source', 'local', 'name', '']));
+    end;
+    State := Message.AsJSON;
+  finally
+    Message.Free;
+  end;
+  if (State = FLastInputState) and (StatusSeq = FPartyInputStatusSeq) then Exit;
+  FLastInputState := State;
+  FPartyInputStatusSeq := StatusSeq;
+  SendJsonMessage(State);
+end;
+
+function TRemoteBridgeIPC.RequestPartyMicAssignment(const Assignments: TPartyMicAssignments): UTF8String;
+var Message: TJSONObject; Entries: TJSONArray; Entry: TPartyMicAssignment;
+begin
+  Result := '';
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected then Exit;
+    Inc(FPartyMicRequestNumber);
+    Result := 'party-mic-' + UIntToStr(FPartyMicRequestNumber);
+    FPartyMicRequestId := Result;
+    FPartyMicRequestStatus := pmrsPending;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+  Message := TJSONObject.Create(['type', 'party.mic.assign', 'requestId', string(Result)]);
+  try
+    Entries := TJSONArray.Create;
+    Message.Add('assignments', Entries);
+    for Entry in Assignments do
+      Entries.Add(TJSONObject.Create(['playerId', string(Entry.PlayerId),
+        'fromSlot', Entry.FromSlot, 'slot', Entry.Slot]));
+    SendJsonMessage(Message.AsJSON);
+  finally
+    Message.Free;
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyMicRequestStatus(const RequestId: UTF8String): TPartyMicRequestStatus;
+begin
+  Result := pmrsUnknown;
+  EnterCriticalSection(FStatusLock);
+  try
+    if FConnected and (RequestId <> '') and (RequestId = FPartyMicRequestId) then
+      Result := FPartyMicRequestStatus;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+procedure TRemoteBridgeIPC.AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if (RequestId <> '') and (RequestId = FPartyMicRequestId) and
+       (FPartyMicRequestStatus = pmrsPending) then
+      if Accepted then FPartyMicRequestStatus := pmrsAccepted
+      else FPartyMicRequestStatus := pmrsRejected;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
 end;
 
 function TRemoteBridgeIPC.SendGameState(const State: UTF8String; SongSeq: integer;
@@ -889,6 +1102,9 @@ begin
     if (DisplayCode <> '') then
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
+      FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
+        JsonGetBool(Obj, 'partyRosterEditV1', false));
       if NativeRelayRequested then Log.LogStatus('Room code: ' + DisplayCode, 'Remote relay');
     end;
   end
@@ -896,7 +1112,14 @@ begin
   begin
     DisplayCode := JsonGetString(Obj, 'displayCode', '');
     if (DisplayCode <> '') then
+    begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
+      if Assigned(FOwner.OnPartyQuiz) and (Obj.Get('interruptedQuizId', '') <> '') then
+        FOwner.OnPartyQuiz(Obj);
+      FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
+        JsonGetBool(Obj, 'partyRosterEditV1', false));
+    end;
   end
   else if (MessageType = 'remote.players.snapshot') then
     HandlePlayersSnapshot(Obj)
@@ -933,6 +1156,22 @@ begin
     HandlePitchBatch(Obj)
   else if (MessageType = 'pitch.beats') then
     HandlePitchBeats(Obj)
+  else if (MessageType = 'party.formation.state') or (MessageType = 'party.formation.ready') or
+    (MessageType = 'party.formation.ack') then
+  begin
+    if Assigned(FOwner.OnPartyFormation) then FOwner.OnPartyFormation(Obj);
+  end
+  else if MessageType = 'party.seat.claim' then
+  begin
+    if Assigned(FOwner.OnPartySeat) then FOwner.OnPartySeat(Obj);
+  end
+  else if (MessageType = 'party.quiz.guess') or (MessageType = 'party.quiz.ack') then
+  begin
+    if Assigned(FOwner.OnPartyQuiz) then FOwner.OnPartyQuiz(Obj);
+  end
+  else if MessageType = 'party.mic.ack' then
+    FOwner.AcceptPartyMicAck(UTF8String(JsonGetString(Obj, 'requestId', '')),
+      JsonGetBool(Obj, 'accepted', false))
   else if (MessageType = 'control.command') then
     HandleControlCommand(Obj)
   else if (MessageType = 'bridge.disconnected') then
@@ -953,7 +1192,12 @@ var
   Remote, LocalInput: boolean;
   Profiles: array of TRemoteBridgePlayer;
 begin
-  if Assigned(Party) and Party.bPartyGame then Exit;
+  if Assigned(Party) and Party.bPartyGame then
+  begin
+    if Assigned(Display) and (Display.CurrentScreen = @ScreenPartyNewRound) then
+      Party.RefreshMicHandoff;
+    Exit;
+  end;
   EnterCriticalSection(FStatusLock);
   try
     if FProfilesDirty or RefreshProfiles then

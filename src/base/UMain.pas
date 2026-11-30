@@ -96,6 +96,7 @@ uses
   UAudioInput_SDL,
 {$ENDIF}
   UPhoneAudio,
+  fpjson,
   URemoteBridgeIPC,
   URemoteSongLibrary,
   URemoteControl,
@@ -140,6 +141,9 @@ procedure EnqueueRemoteCommand(Data: Pointer); forward;
 procedure RemoteBridgeCommandReceived(PlayerIndex: integer; const PlayerId: UTF8String;
   Command: TRemoteControlCommand; CommandId: integer; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer); forward;
+procedure RemoteSeatClaimReceived(Claim: TJSONObject); forward;
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject); forward;
+procedure RemotePartyFormationReceived(MessageObject: TJSONObject); forward;
 procedure DoQuit; forward;
 
 const
@@ -398,6 +402,9 @@ begin
     begin
       Log.LogStatus('Remote Bridge IPC', 'Initialization');
       RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
+      RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
+      RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
+      RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
       RemoteBridgeIPC.Start;
       // Seed generic song/media queries before any screen is opened.
       RemoteBridgeIPC.SendJsonMessage(
@@ -897,6 +904,96 @@ begin
     AckRemoteCommand(CommandData, false, 'remote_command_stale');
     FreeRemoteCommandData(CommandData);
   end;
+end;
+
+procedure ProcessPartySeatClaim(Data: Pointer);
+var
+  Claim, Ack: TJSONObject;
+  Reason: string;
+begin
+  Claim := TJSONObject(Data);
+  try
+    Reason := 'lobby_closed';
+    if Assigned(ScreenPartyPlayer) and (Display.CurrentScreen = @ScreenPartyPlayer) and
+       not Assigned(Display.NextScreen) then
+      Reason := ScreenPartyPlayer.ClaimSeat(Claim);
+    Ack := TJSONObject.Create(['type', 'party.seat.ack',
+      'targetPlayerId', Claim.Get('playerId', ''), 'requestId', Claim.Get('requestId', ''),
+      'seatId', Claim.Get('seatId', ''), 'accepted', Reason = '', 'reason', Reason]);
+    try RemoteBridgeIPC.SendJsonMessage(Ack.AsJSON); finally Ack.Free; end;
+  finally
+    Claim.Free;
+  end;
+end;
+
+procedure RemoteSeatClaimReceived(Claim: TJSONObject);
+begin
+  MainThreadExec(ProcessPartySeatClaim, Claim.Clone);
+end;
+
+procedure ProcessPartyFormation(Data: Pointer);
+var
+  MessageObject, Response: TJSONObject;
+  Reason: string;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    Reason := 'lobby_closed';
+    if Assigned(ScreenPartyPlayer) and
+       ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore)) and
+       not Assigned(Display.NextScreen) then
+      Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
+    if MessageObject.Get('type', '') <> 'party.formation.ready' then Exit;
+    Response := TJSONObject.Create(['type', 'party.formation.result',
+      'lobbyId', MessageObject.Get('lobbyId', ''), 'requestId', MessageObject.Get('requestId', ''),
+      'accepted', Reason = '', 'reason', Reason]);
+    try
+      RemoteBridgeIPC.SendJsonMessage(Response.AsJSON);
+    finally
+      Response.Free;
+    end;
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyFormationReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyFormation, MessageObject.Clone);
+end;
+
+procedure ProcessPartyQuizMessage(Data: Pointer);
+var
+  MessageObject, Reply: TJSONObject;
+  QuizId, Code: UTF8String;
+  Connected: boolean;
+  Sequence, Players: integer;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    if MessageObject.Get('type', '') = 'room.resumed' then
+    begin
+      if not Assigned(RemoteBridgeIPC) then Exit;
+      QuizId := MessageObject.Get('interruptedQuizId', '');
+      RemoteBridgeIPC.GetRoomStatus(Connected, Code, Sequence, Players);
+      if not Connected or (QuizId = '') or (Code <> MessageObject.Get('displayCode', '')) then Exit;
+      if Assigned(ScreenPartyQuiz) and ScreenPartyQuiz.CancelInterrupted(QuizId) then Exit;
+      // The quiz screen may already have closed while the game was offline.
+      Reply := TJSONObject.Create(['type', 'party.quiz.state', 'quizId', QuizId, 'phase', 'clear']);
+      try RemoteBridgeIPC.SendJsonMessage(Reply.AsJSON); finally Reply.Free; end;
+      Exit;
+    end;
+    if Assigned(ScreenPartyQuiz) and (Display.CurrentScreen = @ScreenPartyQuiz) and
+       not Assigned(Display.NextScreen) then
+      ScreenPartyQuiz.Receive(MessageObject);
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyQuizMessage, MessageObject.Clone);
 end;
 
 procedure ProcessRemoteCommandQueue;
