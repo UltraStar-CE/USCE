@@ -1,9 +1,0 @@
-function plugin_init()
-  register('party mode: blindLyrics', '1.00', 'zup3r_vock', 'http://www.ultrastar-es.org')
-  require('Usdx.Party')
-  Party.Register({
-    Name = 'BlindLyrics', CanNonParty = true, CanParty = true,
-    SingingRules = {hideLyrics = true}
-  })
-  return true
-end

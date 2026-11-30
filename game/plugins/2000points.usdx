@@ -1,9 +1,0 @@
-function plugin_init()
-  register('party mode: 2000points', '1.00', 'infanf', 'http://www.UltrastarDeluxe.org')
-  require('Usdx.Party')
-  Party.Register({
-    Name = '2000points', CanNonParty = true, CanParty = true,
-    SingingRules = {target = 2000, ranking = "threshold"}
-  })
-  return true
-end
