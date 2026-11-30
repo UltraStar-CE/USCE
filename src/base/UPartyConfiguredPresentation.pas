@@ -136,6 +136,7 @@ function ReadChoir(const Id: UTF8String; Slot: integer; SongTime: double;
 var
   Offset: double;
   CaptureTrimMs: integer;
+  Phone: TPartyChoirPhone;
 begin
   Result := false;
   if (Slot < 1) or (Slot > 12) or not ScreenSing.ShowFinish or ScreenSing.Paused then Exit;
@@ -144,9 +145,15 @@ begin
   CaptureTrimMs := ConfiguredPhoneCaptureOffsetMs(Slot - 1);
   if CaptureTrimMs <> UnavailablePhoneCaptureOffset then Offset := Offset + CaptureTrimMs / 1000;
   if Offset > 0 then Exit;
-  if not Assigned(CaptureAnalysis) then CaptureAnalysis := TCaptureBuffer.Create;
-  Result := CaptureAnalysis.AnalyzeOwnedChoirWindow(Slot - 1, Id,
-    LyricsState.FrameHostUs + Round(Offset * 1000000), Rms, Pitch);
+  // The frozen roster determines the denominator. Current connection and ownership
+  // still determine whether this phone can contribute a hit to the sample.
+  for Phone in Party.ChoirPhones(false) do
+    if (Phone.Id = Id) and (Phone.Slot = Slot) then
+    begin
+      if not Assigned(CaptureAnalysis) then CaptureAnalysis := TCaptureBuffer.Create;
+      Exit(CaptureAnalysis.AnalyzeOwnedChoirWindow(Slot - 1, Id,
+        LyricsState.FrameHostUs + Round(Offset * 1000000), Rms, Pitch));
+    end;
 end;
 
 procedure TPartyConfiguredPresentation.ClearSingingCues;
