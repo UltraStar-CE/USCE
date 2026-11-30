@@ -236,6 +236,7 @@ type
     function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
+    function    TryMedleyClipEnd(MaxSeconds: integer; out EndBeat: integer): boolean;
     procedure   SetMedleyMode();
     procedure   Clear();
     function    MD5SongFile(SongFileR: TTextFileStream): string;
@@ -2086,6 +2087,37 @@ begin
     if self.Medley.Source = msCalculated then
       self.PreviewStart := GetTimeFromBeat(self.Medley.StartBeat, self);
   end;
+end;
+
+function TSong.TryMedleyClipEnd(MaxSeconds: integer; out EndBeat: integer): boolean;
+var
+  LineIndex, NoteIndex, PhraseEnd: integer;
+  Deadline: double;
+  HasPoints: boolean;
+begin
+  EndBeat := Medley.StartBeat;
+  if (Medley.Source < msCalculated) or (Length(Tracks) <> 1) or
+     (Medley.EndBeat <= Medley.StartBeat) then Exit(false);
+  Deadline := GetTimeFromBeat(Medley.EndBeat, Self);
+  if MaxSeconds > 0 then
+    Deadline := Min(Deadline, GetTimeFromBeat(Medley.StartBeat, Self) + MaxSeconds);
+  for LineIndex := 0 to High(Tracks[0].Lines) do
+    with Tracks[0].Lines[LineIndex] do
+    begin
+      HasPoints := false;
+      PhraseEnd := Medley.StartBeat;
+      for NoteIndex := 0 to High(Notes) do
+        with Notes[NoteIndex] do
+        begin
+          if (StartBeat >= Medley.StartBeat) and (Duration > 0) and
+             not ScoreExcluded and (ScoreFactor[NoteType] > 0) then HasPoints := true;
+          PhraseEnd := Max(PhraseEnd, StartBeat + Duration);
+        end;
+      if HasPoints and (GetTimeFromBeat(PhraseEnd, Self) <= Deadline) then
+        EndBeat := Max(EndBeat, PhraseEnd);
+    end;
+  Result := EndBeat > Medley.StartBeat;
+  if Result and (MaxSeconds = 0) then EndBeat := Medley.EndBeat;
 end;
 
 //sets a song to medley-mode:

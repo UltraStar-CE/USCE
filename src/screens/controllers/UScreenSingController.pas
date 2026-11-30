@@ -51,6 +51,7 @@ uses
   UScreenSingView,
   USingScores,
   USkins,
+  USong,
   USongs,
   UThemes,
   UTime,
@@ -93,7 +94,11 @@ type
     FPreparingLyrics: boolean;
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
+    FPartyMedleyComplete, FPartyMedleyFailed: boolean;
+    FClippedMedleySong: TSong;
+    FOriginalMedleyEnd: integer;
     FPerformanceMessageVisible: boolean;
+    procedure RestoreMedleyRange;
     procedure CaptureTeamResults;
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
@@ -294,7 +299,6 @@ uses
   UInputSource,
   UParty,
   UPathUtils,
-  USong,
   UUnicodeUtils,
   UWebcam,
   UWebSDK,
@@ -993,6 +997,8 @@ begin
   //Reset Player Medley stats
   if (ScreenSong.Mode = smMedley) then
   begin
+    FPartyMedleyComplete := false;
+    FPartyMedleyFailed := false;
     PlaylistMedley.CurrentMedleySong:=1;
 
     PlaylistMedley.NumPlayer := PlayersPlay;
@@ -1171,6 +1177,22 @@ var
   I, len:  integer;
 
 begin
+  if (ScreenSong.Mode = smMedley) and Party.IsPassMicRound then
+  begin
+    RestoreMedleyRange;
+    if PlaylistMedley.CurrentMedleySong = 1 then
+    begin
+      ScreenSong.Mode := smPartyClassic;
+      Display.AbortScreenChange;
+      ScreenPopupError.ShowPopup(Language.Translate('PARTY_MEDLEY_CLIP_UNAVAILABLE'));
+    end
+    else
+    begin
+      FPartyMedleyFailed := true;
+      Finish;
+    end;
+    Exit;
+  end;
   if ScreenContinuousPlayback.Session.Active then
   begin
     ScreenContinuousPlayback.SongFailed;
@@ -1250,9 +1272,16 @@ begin
   end;
 end;
 
+procedure TScreenSingController.RestoreMedleyRange;
+begin
+  if not Assigned(FClippedMedleySong) then Exit;
+  FClippedMedleySong.Medley.EndBeat := FOriginalMedleyEnd;
+  FClippedMedleySong := nil;
+end;
+
 procedure TScreenSingController.LoadNextSong();
 var
-  PlayerIndex, TeamVoices, TrackIndex: integer;
+  PlayerIndex, TeamVoices, TrackIndex, SongCount, ClipSeconds, ClipEnd: integer;
   Color:      TRGB;
   Index:      integer;
   VideoFile:  IPath;
@@ -1281,6 +1310,7 @@ var
   end;
 
 begin
+  RestoreMedleyRange;
   SetPerformanceEffects(false, false, false, false);
   Inc(FPlaybackRevision);
   SetPerformanceMessage('');
@@ -1407,6 +1437,21 @@ begin
   // Set up Medley timings
   if ScreenSong.Mode = smMedley then
   begin
+    if Party.PassMedleyOptions(SongCount, ClipSeconds) then
+    begin
+      if not CurrentSong.TryMedleyClipEnd(ClipSeconds, ClipEnd) or
+         (GetTimeFromBeat(ClipEnd) > AudioEnd) then
+      begin
+        SongError;
+        Exit;
+      end;
+      if ClipEnd <> CurrentSong.Medley.EndBeat then
+      begin
+        FClippedMedleySong := CurrentSong;
+        FOriginalMedleyEnd := CurrentSong.Medley.EndBeat;
+        CurrentSong.Medley.EndBeat := ClipEnd;
+      end;
+    end;
     CurrentSong.SetMedleyMode();
 
     if (PlaylistMedley.NumMedleySongs > 1) then
@@ -2190,6 +2235,9 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  RestoreMedleyRange;
+  if (ScreenSong.Mode = smMedley) and Party.bPartyGame then
+    ScreenSong.Mode := smPartyClassic;
   SetPerformanceEffects(false, false, false, false);
   SetPerformanceMessage('');
   SetHiddenLyricLines(nil);
@@ -2246,6 +2294,7 @@ end;
 
 function TScreenSingController.PerformanceComplete: boolean;
 begin
+  if (ScreenSong.Mode = smMedley) and Party.bPartyGame then Exit(FPartyMedleyComplete);
   Result := SungToEnd and not PlaybackSeeked and not Settings.Finish and not PracticeLoop.HasEnd and
     (FinishedMusic or ((CurrentSong.Finish > 0) and
       (LyricsState.GetCurrentTime * 1000 >= CurrentSong.Finish)));
@@ -2523,6 +2572,13 @@ begin
   begin
     if not FadeOut then
     begin
+      if Party.bPartyGame and (FPartyMedleyFailed or PlaybackSeeked or Settings.Finish or
+         (LyricsState.GetCurrentTime < GetTimeFromBeat(CurrentSong.Medley.EndBeat))) then
+      begin
+        Party.CallAfterSing;
+        FadeOut := true;
+        Exit;
+      end;
       if Length(PlaylistMedley.Stats) = 0 then
         UpdateMedleyStats(false);
 
@@ -2585,6 +2641,11 @@ begin
             PlaylistMedley.Stats[len].Player[I].ScoreGolden / len);
         end;
 
+        if Party.bPartyGame then
+        begin
+          for I := 0 to num - 1 do Player[I] := PlaylistMedley.Stats[len].Player[I];
+          FPartyMedleyComplete := true;
+        end;
         Party.CallAfterSing;
         FadeOut:=true;
       end;
