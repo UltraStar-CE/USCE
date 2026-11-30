@@ -47,14 +47,14 @@ begin
       Option := Game.Modes[I].SessionOption;
       if Option = 'guess_song' then Mode := I
       else if ((Option = 'audience_choice') or (Option = 'rapid_tap') or (Option = 'spectator_challenge')) and
-              Game.Modes[I].CanParty and (Game.Modes[I].Parent < 0) then Inc(AudienceModes);
+              Game.Modes[I].CanParty then Inc(AudienceModes);
     end;
     Check(AudienceModes = 3, 'Register all audience modes natively');
-    Check((Mode >= 0) and Game.Modes[Mode].PrivateQuiz and (Game.Modes[Mode].Parent < 0), 'Register native quiz');
+    Check((Mode >= 0) and Game.Modes[Mode].PrivateQuiz, 'Register native quiz');
     Check((Length(Game.Modes[Mode].Options) = 4) and
       (Game.Modes[Mode].Options[0].DefaultValue = 3) and
       (Game.Modes[Mode].Options[3].ValueLabels[0] = 'PARTY_QUIZ_REVEAL'), 'Preserve quiz options');
-    Rules := TPartyQuizRules.Create(Game.Modes[Mode]);
+    Rules := TPartyQuizRules.Create;
     try
       Fields := ['artist', 'title'];
       SetLength(Participants, 3);
@@ -63,11 +63,11 @@ begin
       Participants[2].Id := 'local-team-2';
       Participants[2].Team := 1;
       Check(Rules.Start('Beyoncé', 'T.N.T.', Fields, Participants, true), 'Open quiz');
-      Check(Rules.ClueFor(-1, true) = '', 'Ignore invalid start time');
-      Check(Rules.ClueFor(14999, true) = 'melody', 'First phase');
-      Check(Rules.ClueFor(15000, true) = 'instrumental', 'Backing at 15 seconds');
-      Check(Rules.ClueFor(30000, true) = 'full', 'Full song at 30 seconds');
-      Check(Rules.ClueFor(60000, true) = '', 'Close at 60 seconds');
+      Check(Rules.ClueFor(-1) = '', 'Ignore invalid start time');
+      Check(Rules.ClueFor(14999) = 'melody', 'First phase');
+      Check(Rules.ClueFor(15000) = 'instrumental', 'Backing at 15 seconds');
+      Check(Rules.ClueFor(30000) = 'full', 'Full song at 30 seconds');
+      Check(Rules.ClueFor(60000) = '', 'Close at 60 seconds');
       CheckGuess('spectator', 'Beyonce', 'TNT', 1000, '');
       CheckGuess('phone1', 'wrong', 't n t', 14999, 'title');
       CheckGuess('phone2', '', 'TNT', 14999, 'title');
@@ -81,7 +81,7 @@ begin
       Fields := ['artist'];
       Check(Rules.Start('AC/DC', 'T.N.T.', Fields, Participants, false), 'Start a fresh question');
       Check(Rules.Scores(2, Points) and (Points[0] = 0) and (Points[1] = 0), 'Reset question scores');
-      Check(Rules.ClueFor(29999, false) = 'melody', 'No backing phase without a track');
+      Check(Rules.ClueFor(29999) = 'melody', 'No backing phase without a track');
       CheckGuess('phone1', 'AC DC', 'TNT', 29000, 'artist');
       Check(Rules.Scores(2, Points) and (Points[0] = 3) and (Points[1] = 0), 'Reset locks and use three-point melody');
       Check(not Rules.Start('?!', '', Fields, Participants, false), 'Reject unmatchable answer');

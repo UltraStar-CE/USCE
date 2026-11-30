@@ -103,20 +103,6 @@ uses
   {$ENDIF}
 
   //------------------------------
-  //Includes - Lua Support
-  //------------------------------
-  ULua           in 'lib\Lua\ULua.pas',
-  ULuaUtils      in 'lua\ULuaUtils.pas',
-  ULuaRenderer   in 'lua\ULuaRenderer.pas',
-  ULuaLog        in 'lua\ULuaLog.pas',
-  ULuaText       in 'lua\ULuaText.pas',
-  UHookableEvent in 'lua\UHookableEvent.pas',
-  ULuaCore       in 'lua\ULuaCore.pas',
-  ULuaUsdx       in 'lua\ULuaUsdx.pas',
-  ULuaParty      in 'lua\ULuaParty.pas',
-  ULuaScreenSing in 'lua\ULuaScreenSing.pas',
-
-  //------------------------------
   //Includes - Menu System
   //------------------------------
   UDisplay               in 'menu\UDisplay.pas',
@@ -224,7 +210,7 @@ uses
   UHelp             in 'base\UHelp.pas',
 
   //------------------------------
-  //Includes - Plugin Support
+  //Includes - Party Rules
   //------------------------------
   UPartyTeamOutcome in 'base\UPartyTeamOutcome.pas',
   UPartySongPool      in 'base\UPartySongPool.pas',
@@ -232,7 +218,10 @@ uses
   UPartyQuizMedia   in 'base\UPartyQuizMedia.pas',
   UPartyQuizRules   in 'base\UPartyQuizRules.pas',
   UPartyLegacyRules in 'base\UPartyLegacyRules.pas',
-  UParty            in 'base\UParty.pas',            // TODO: rewrite Party Manager as Module, reomplent ability to offer party Mody by Plugin
+  UPartyConfiguredRules in 'base\UPartyConfiguredRules.pas',
+  UPartyChoirRules  in 'base\UPartyChoirRules.pas',
+  UPartyConfiguredPresentation in 'base\UPartyConfiguredPresentation.pas',
+  UParty            in 'base\UParty.pas',
   UPartyOptions     in 'base\UPartyOptions.pas',
   UPartyLobby       in 'base\UPartyLobby.pas',
   UPartyPhoneIdentity in 'base\UPartyPhoneIdentity.pas',
@@ -320,6 +309,7 @@ uses
   UScreenSingView         in 'screens\views\UScreenSingView.pas',
   UPartyResultPresenter in 'screens\UPartyResultPresenter.pas',
   UPartyHandoffPresenter in 'screens\UPartyHandoffPresenter.pas',
+  UPartyConfiguredPlayback in 'screens\UPartyConfiguredPlayback.pas',
   UScreenScore            in 'screens\UScreenScore.pas',
   UScreenOptions          in 'screens\UScreenOptions.pas',
   UScreenOptionsGame      in 'screens\UScreenOptionsGame.pas',

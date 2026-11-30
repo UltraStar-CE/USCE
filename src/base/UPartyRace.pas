@@ -29,7 +29,9 @@ type
   end;
 
 procedure QueueRaceCheckpoint(var Race: TPartyRace; EndBeat: integer; const Scores: TPartyRaceScores);
-function ApplyRaceCheckpoint(var Race: TPartyRace; Voices: integer): TPartyRaceScores;
+function ApplyRaceCheckpoint(var Race: TPartyRace; Voices: integer): TPartyRaceScores; overload;
+function ApplyRaceCheckpoint(var Race: TPartyRace; Voices: integer;
+  const Eliminated: array of integer): TPartyRaceScores; overload;
 function PartyRaceTargetReached(const Scores: TPartyRaceScores; Target: integer): boolean;
 function RankPartyRace(const Scores: TPartyRaceScores; Target: integer; LegacyRanking: boolean): AParty_TeamRanking;
 
@@ -60,12 +62,20 @@ begin
 end;
 
 function ApplyRaceCheckpoint(var Race: TPartyRace; Voices: integer): TPartyRaceScores;
+begin
+  Result := ApplyRaceCheckpoint(Race, Voices, []);
+end;
+
+function ApplyRaceCheckpoint(var Race: TPartyRace; Voices: integer;
+  const Eliminated: array of integer): TPartyRaceScores;
 var
   Team, Leader, Lead, Rate: integer;
 begin
   Leader := -1;
   Lead := -1;
   for Team := 0 to High(Race.Points) do
+  begin
+    if (Team <= High(Eliminated)) and (Eliminated[Team] > 0) then Continue;
     if Race.Points[Team] > Lead then
     begin
       Leader := Team;
@@ -73,6 +83,7 @@ begin
     end
     else if Race.Points[Team] = Lead then
       Leader := -1;
+  end;
 
   Result := nil;
   SetLength(Result, Length(Race.Points));
