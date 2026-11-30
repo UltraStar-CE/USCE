@@ -1192,7 +1192,8 @@ begin
       if not (TeamList.Items[I] is TJSONObject) then Exit;
       TeamEntry := TJSONObject(TeamList.Items[I]);
       TeamId := TeamEntry.Get('id', '');
-      TeamName := Trim(TeamEntry.Get('name', ''));
+      TeamName := TeamEntry.Get('name', '');
+      if not FBetweenRounds then TeamName := Trim(TeamName);
       KnownTeam := MatchEntry(PublishedTeams, 'id', TeamId);
       if (TeamId = '') or not Assigned(KnownTeam) or (KnownTeam.Get('name', '') <> TeamName) or
          (TeamName = '') or (Length(TeamName) > 128) or (Pos(#0, TeamName) > 0) or
