@@ -85,12 +85,13 @@ function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetPassMicRoster(L: Plua_State): Integer; cdecl;
+function ULuaParty_SupportsPassMedley(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..13] of lual_reg = (
+  ULuaParty_Lib_f: array [0..14] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -103,6 +104,7 @@ const
     (name:'GetMaxTeamVoices'; func:ULuaParty_GetMaxTeamVoices),
     (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
     (name:'GetPassMicRoster'; func:ULuaParty_GetPassMicRoster),
+    (name:'SupportsPassMedley'; func:ULuaParty_SupportsPassMedley),
     (name:'SetRoundUnavailable'; func:ULuaParty_SetRoundUnavailable),
     (name:'SupportsPrivateQuiz'; func:ULuaParty_SupportsPrivateQuiz)
   );
@@ -328,6 +330,12 @@ begin
     end;
     lua_settable(L, -3);
   end;
+  Result := 1;
+end;
+
+function ULuaParty_SupportsPassMedley(L: Plua_State): Integer; cdecl;
+begin
+  lua_pushboolean(L, true);
   Result := 1;
 end;
 

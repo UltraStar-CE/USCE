@@ -159,6 +159,7 @@ uses
   UPhoneAudio,
   URecord,
   URemoteBridgeIPC,
+  UScreenSong,
   USingScores,
   SysUtils;
 
@@ -442,6 +443,12 @@ begin
   lua_pushnumber(L, CurrentSong.Start);
   lua_pushnumber(L, LyricsState.TotalTime);
   Result := 6;
+  if (ScreenSong.Mode = smMedley) and Party.bPartyGame then
+  begin
+    lua_pushinteger(L, PlaylistMedley.CurrentMedleySong);
+    lua_pushinteger(L, PlaylistMedley.NumMedleySongs);
+    Result := 8;
+  end;
 end;
 
 { The current Party mode can show or clear its themed performance message. }
