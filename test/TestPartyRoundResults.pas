@@ -15,6 +15,7 @@ var
   Ranking: AParty_TeamRanking;
   Candidate, Stored: TPartyRoundResult;
 begin
+  Stored := Default(TPartyRoundResult);
   SetLength(Raw, 4);
   Raw[0] := 777;
   Raw[1] := 830;
@@ -59,7 +60,37 @@ begin
   Check(not TryCommitPartyRound(Stored, 2, prkQuiz, Candidate), 'Repeated quiz finish is ignored');
 end;
 
+procedure CheckRapidTapRound;
+var
+  Cheer: TPartyCheerBreakdown;
+  CheerScores: TPartyCheerBreakdowns;
+  Candidate, Stored: TPartyRoundResult;
+begin
+  Stored := Default(TPartyRoundResult);
+  Cheer := CombinePartyCheerScore(9001, 0, false);
+  Check((Cheer.Singing = 9001) and (Cheer.Audience = 0) and (Cheer.Total = 9001),
+    'Preserve the full singing score when nobody cheers');
+  Cheer := CombinePartyCheerScore(10000, 5100, true);
+  Check((Cheer.Singing = 5000) and (Cheer.Audience = 5000) and (Cheer.Total = 10000),
+    'The singing and audience contributions are each capped at 5000');
+
+  SetLength(CheerScores, 2);
+  CheerScores[0] := CombinePartyCheerScore(9001, 0, true);
+  CheerScores[1] := CombinePartyCheerScore(6000, 1800, true);
+  Candidate := MakePartyRoundResult(0, prkSinging, [9001, 6000],
+    RankPartyScores([CheerScores[0].Total, CheerScores[1].Total], prmDense), proCompleted);
+  Candidate.CheerScores := CheerScores;
+  Check((Candidate.Ranking[0].Rank = 2) and (Candidate.Ranking[1].Rank = 1),
+    'A team can win on its combined score and teams without cheers still count half');
+  Check(TryCommitPartyRound(Stored, 0, prkSinging, Candidate), 'Commit the Rapid Tap result');
+  Candidate.CheerScores[1].Audience := 0;
+  Check((Stored.CheerScores[1].Audience = 1800) and
+    (Stored.RawScores[0] = 9001) and (Stored.RawScores[1] = 6000),
+    'Snapshot the breakdown and keep the original singing scores');
+end;
+
 begin
   CheckCustomRound;
+  CheckRapidTapRound;
   WriteLn('Party round results passed');
 end.

@@ -968,6 +968,9 @@ var
 begin
   Message := TJSONObject(Data);
   try
+    if Assigned(ScreenSing) and Assigned(Display) and (Display.CurrentScreen = @ScreenSing) and
+       Assigned(LyricsState) then
+      AdvanceCheering(LyricsState.GetCurrentTime, not (ScreenSing.Paused or ScreenSing.FadeOut));
     ReceiveAudience(Message);
   finally
     Message.Free;

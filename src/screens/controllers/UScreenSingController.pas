@@ -668,7 +668,7 @@ begin
       end;
 
       SDLK_F10:
-        if not Repeated and (AudienceRoundKind <> pakChallenge) then
+        if not Repeated and not (AudienceRoundKind in [pakChallenge, pakCheer]) then
         begin
           if Party.bPartyGame then
             Party.ReactionsEnabled := not Party.ReactionsEnabled
@@ -787,7 +787,19 @@ procedure TScreenSingController.StartReactions;
 var
   Targets, Performing: TAudienceLabels;
   I: integer;
+  Voices: array of integer;
 begin
+  if AudienceRoundKind = pakCheer then
+  begin
+    SetLength(Voices, PlayersPlay);
+    for I := 0 to High(Voices) do Voices[I] := Player[I].Track;
+    RoundCheer.Start(CurrentSong.Tracks, CurrentSong, Voices, fStartTime,
+      LyricsState.TotalTime, Length(Party.RoundTeams));
+    SetLength(Targets, Length(Party.RoundTeams));
+    for I := 0 to High(Targets) do Targets[I] := Party.RoundTeams[I].Name;
+    OpenAudience(pakCheer, Targets, nil, 86400000);
+    Exit;
+  end;
   if (AudienceRoundKind = pakChallenge) or (PlayersPlay = 0) then Exit;
   if Party.bPartyGame then
   begin
@@ -829,6 +841,11 @@ var
   Performing, Targets: TAudienceLabels;
   I: integer;
 begin
+  if AudienceRoundKind = pakCheer then
+  begin
+    AdvanceCheering(LyricsState.GetCurrentTime, not (Paused or FadeOut));
+    Exit;
+  end;
   if (AudienceRoundKind <> pakChallenge) or Paused or FadeOut then Exit;
   Position := LyricsState.GetCurrentTime;
   if FAudienceHide and (Position >= FAudienceEnd) then FAudienceHide := false;
@@ -884,7 +901,7 @@ var I: integer; Color: TRGB;
 begin
   SetPerformanceEffects(false, false, false, false);
   SetPerformanceMessage('');
-  ResetAudience;
+  if AudienceRoundKind = pakCheer then RoundCheer.Seek(Position) else ResetAudience;
   Inc(FPlaybackRevision);
   ResetSungPitchReference;
   fScoringSeekStartBeat := ScoringBeatAtOrAfter(Position);
@@ -2729,6 +2746,7 @@ begin
   if ScreenContinuousPlayback.Session.Active and
     (ScreenContinuousPlayback.Session.Stage <> psSong) then Exit;
   if FadeOut then Exit;
+  if AudienceRoundKind = pakCheer then AdvanceCheering(LyricsState.GetCurrentTime, not Paused);
   ResetAudience;
   SetPerformanceEffects(false, false, false, false);
   AnnounceRemoteSongEnded;
