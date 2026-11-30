@@ -13,10 +13,10 @@ local function hasGoldenNote(notes)
   return false
 end
 
-function choir.plan(lines, random)
+function choir.plan(lines, random, shared)
   local eligible, repeatCounts = {}, {}
   for chartIndex, line in ipairs(lines or {}) do
-    if line.Scored and type(line.StartSeconds) == "number" and
+    if line.Scored and (not shared or lyricKey(line.Lyric) ~= "") and type(line.StartSeconds) == "number" and
        type(line.EndSeconds) == "number" and line.EndSeconds > line.StartSeconds then
       local key = lyricKey(line.Lyric)
       repeatCounts[key] = (repeatCounts[key] or 0) + 1
@@ -30,7 +30,7 @@ function choir.plan(lines, random)
   local count = math.max(1, math.floor(#eligible * (0.05 + random() * 0.05) + 0.5))
   for index, line in ipairs(eligible) do
     local repeated = line.key ~= "" and repeatCounts[line.key] > 1
-    line.priority = repeated and (line.occurrence > 1 and 3 or 2) or (line.golden and 1 or 0)
+    line.priority = repeated and (line.occurrence > 1 and not shared and 3 or 2) or (line.golden and 1 or 0)
     line.pick = random()
     line.index = index
   end
@@ -40,8 +40,10 @@ function choir.plan(lines, random)
     return a.index < b.index
   end)
 
+  if shared and eligible[1].priority > 0 then count = #eligible end
   local selected = {}
   for _, line in ipairs(eligible) do
+    if shared and line.priority < eligible[1].priority then break end
     local warning = line.first - warningSeconds
     local overlaps = false
     for _, other in ipairs(selected) do
@@ -57,6 +59,26 @@ function choir.plan(lines, random)
   return selected
 end
 
+function choir.settleShared(plan, groups, event)
+  if event.track ~= 1 or event.line <= (plan.lastLine or 0) then return end
+  local facts = {}
+  for _, singer in ipairs(event.singers) do facts[singer.player] = singer.exactScore or singer.score end
+  local shared = plan.selected[event.line]
+  local scores = {}
+  for team, group in ipairs(groups) do
+    local count = shared and #group.members or 1
+    local total = 0
+    for index = 1, count do
+      local points = facts[group.members[index]]
+      if points == nil then return end
+      total = total + points
+    end
+    scores[team] = total / count
+  end
+  plan.lastLine = event.line
+  for team, points in ipairs(scores) do plan.points[team] = (plan.points[team] or 0) + points end
+end
+
 function choir.pitchSamples(lines, timeline)
   local samples = {}
   local interval, margin = 0.25, 0.05
@@ -65,8 +87,8 @@ function choir.pitchSamples(lines, timeline)
     local secondsPerBeat = (cue.last - cue.first) / (line.End - line.Start)
     for _, note in ipairs(line.Notes or {}) do
       if (note.NoteType == 1 or note.NoteType == 2) and type(note.Tone) == "number" then
-        local first = cue.first + (note.Start - line.Start) * secondsPerBeat
-        local last = math.min(cue.last, first + note.Length * secondsPerBeat)
+        local first = note.StartSeconds or (cue.first + (note.Start - line.Start) * secondsPerBeat)
+        local last = math.min(cue.last, note.EndSeconds or (first + note.Length * secondsPerBeat))
         first = math.max(cue.first, first)
         if last - first >= margin * 2 then
           local count = math.max(1, math.floor((last - first) / interval))
@@ -94,6 +116,9 @@ function choir.newBonus(roster, teamCount, sampleCount, cap)
       state.counts[team] = state.counts[team] + 1
     end
   end
+  for _, count in ipairs(state.counts) do
+    if count == 0 then return nil end
+  end
   return state
 end
 
@@ -114,6 +139,14 @@ function choir.points(state, team)
   return math.floor(state.cap * state.hits[team] / (state.counts[team] * state.samples))
 end
 
+local function readFloor(plan, sample, time, read)
+  if plan.floorFor == sample.first or time < sample.first + 0.04 then return end
+  plan.floorFor, plan.floors = sample.first, {}
+  for _, phone in ipairs(plan.phones) do
+    plan.floors[phone.id] = read(phone.id, phone.slot, sample.first - 0.24)
+  end
+end
+
 function choir.observe(plan, time, playback, read)
   local state = plan.bonus
   if not state or plan.invalid or not plan.samples then return end
@@ -124,18 +157,14 @@ function choir.observe(plan, time, playback, read)
   end
   plan.capturePlayback = playback
   local sample = plan.samples[state.next]
+  if sample then readFloor(plan, sample, time, read) end
   -- Allow the synchronized capture to arrive, while it remains in history.
   while sample and sample.time <= time - 0.28 do
     local hits = {}
     if time - sample.time < 0.85 then
-      if plan.floorFor ~= sample.first then
-        plan.floorFor, plan.floors = sample.first, {}
-        for _, phone in ipairs(plan.phones) do
-          plan.floors[phone.id] = read(phone.id, phone.slot, sample.first - 0.24)
-        end
-      end
+      readFloor(plan, sample, time, read)
       for _, phone in ipairs(plan.phones) do
-        local floor = plan.floors[phone.id]
+        local floor = plan.floors and plan.floors[phone.id]
         if floor ~= nil then
           local rms, pitch = read(phone.id, phone.slot, sample.time)
           if rms and pitch == sample.tone % 12 and rms >= math.max(96, floor * 2.5) then

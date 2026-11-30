@@ -17,7 +17,6 @@ type
     FInstrumental: boolean;
     FAudioOpen, FVideoSkipped: boolean;
     FCurrentClue: string;
-    function FindMelody(out Track, FirstBeat, PitchOffset: integer): boolean;
   public
     destructor Destroy; override;
     function Prepare(const Filename: IPath; AllowInstrumental: boolean): boolean;
@@ -28,6 +27,9 @@ type
     property Song: TSong read FSong;
     property HasInstrumental: boolean read FInstrumental;
   end;
+
+function FindQuizMelody(const Tracks: array of TLines; out Track, FirstBeat, PitchOffset: integer): boolean;
+function QuizVideoCropScale(Mode, ElapsedMs: integer; Revealed, Skipped, HasVideo: boolean): double;
 
 implementation
 
@@ -46,32 +48,49 @@ begin
   inherited;
 end;
 
-function TPartyQuizMedia.FindMelody(out Track, FirstBeat, PitchOffset: integer): boolean;
+function FindQuizMelody(const Tracks: array of TLines; out Track, FirstBeat, PitchOffset: integer): boolean;
 var
-  CandidateTrack, Line, Note, LowTone, HighTone: integer;
+  CandidateTrack, Line, Note, LowTone, HighTone, CandidateBeat: integer;
 begin
-  for CandidateTrack := 0 to High(FSong.Tracks) do
+  Track := -1;
+  FirstBeat := High(integer);
+  PitchOffset := 0;
+  for CandidateTrack := 0 to High(Tracks) do
   begin
-    FirstBeat := High(Integer);
-    LowTone := High(Integer);
-    HighTone := Low(Integer);
-    for Line := 0 to System.High(FSong.Tracks[CandidateTrack].Lines) do
-      for Note := 0 to System.High(FSong.Tracks[CandidateTrack].Lines[Line].Notes) do
-        with FSong.Tracks[CandidateTrack].Lines[Line].Notes[Note] do
-            if (Duration > 0) and (NoteType in [ntNormal, ntGolden]) then
-            begin
-              FirstBeat := Min(FirstBeat, StartBeat);
-              LowTone := Min(LowTone, Tone);
-              HighTone := Max(HighTone, Tone);
-            end;
-    if FirstBeat <> High(Integer) then
+    CandidateBeat := High(integer);
+    LowTone := High(integer);
+    HighTone := Low(integer);
+    for Line := 0 to System.High(Tracks[CandidateTrack].Lines) do
+      for Note := 0 to System.High(Tracks[CandidateTrack].Lines[Line].Notes) do
+        with Tracks[CandidateTrack].Lines[Line].Notes[Note] do
+          if (Duration > 0) and (NoteType in [ntNormal, ntGolden]) then
+          begin
+            CandidateBeat := Min(CandidateBeat, StartBeat);
+            LowTone := Min(LowTone, Tone);
+            HighTone := Max(HighTone, Tone);
+          end;
+    if CandidateBeat < FirstBeat then
     begin
+      FirstBeat := CandidateBeat;
       Track := CandidateTrack;
       PitchOffset := ChartMidiPitchOffset(LowTone, HighTone);
-      Exit(true);
     end;
   end;
-  Result := false;
+  Result := Track >= 0;
+end;
+
+function QuizVideoCropScale(Mode, ElapsedMs: integer; Revealed, Skipped, HasVideo: boolean): double;
+var
+  Progress: double;
+begin
+  if Skipped or not HasVideo or (Mode = 3) or ((Mode = 0) and not Revealed) or
+     ((Mode = 2) and (ElapsedMs < FinalClueSeconds * 1000) and not Revealed) then Exit(0);
+  Result := 1;
+  if (Mode = 1) and not Revealed then
+  begin
+    Progress := EnsureRange(ElapsedMs / (FinalClueSeconds * 1000), 0, 1);
+    Result := 1 / (1 + 4 * Sqr(1 - Progress));
+  end;
 end;
 
 function TPartyQuizMedia.Prepare(const Filename: IPath; AllowInstrumental: boolean): boolean;
@@ -89,7 +108,7 @@ begin
   FSong := TSong.Create(Filename);
   if not FSong.Analyse then Exit;
   if not FSong.LoadSong(false, false) then Exit;
-  if not FindMelody(Track, FirstBeat, PitchOffset) then Exit;
+  if not FindQuizMelody(FSong.Tracks, Track, FirstBeat, PitchOffset) then Exit;
   FOrigin := Max(0, GetTimeFromBeat(FirstBeat, FSong));
 
   if not Assigned(FSong.Audio) or not AudioPlayback.Open(FSong.Path.Append(FSong.Audio), nil) then Exit;
@@ -168,17 +187,13 @@ end;
 procedure TPartyQuizMedia.DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean);
 var
   Frame: TRectCoords;
-  Scale, Progress, Position: double;
+  Scale, Position: double;
 begin
-  if FVideoSkipped or (Mode = 3) or ((Mode = 0) and not Revealed) or
-     ((Mode = 2) and (ElapsedMs < FinalClueSeconds * 1000) and not Revealed) then Exit;
+  Scale := QuizVideoCropScale(Mode, ElapsedMs, Revealed, FVideoSkipped,
+    (Ini.VideoEnabled <> 0) and Assigned(FSong.Video) and FSong.Video.IsSet);
+  if Scale = 0 then Exit;
   if not Assigned(FVideo) then
   begin
-    if (Ini.VideoEnabled = 0) or not Assigned(FSong.Video) or not FSong.Video.IsSet then
-    begin
-      HideVideo;
-      Exit;
-    end;
     FVideo := VideoPlayback.Open(FSong.Path.Append(FSong.Video));
     if not Assigned(FVideo) then
     begin
@@ -190,12 +205,6 @@ begin
     FVideo.SetScreenPosition(0, 0);
     FVideo.AspectCorrection := acoCrop;
     FVideo.Play;
-  end;
-  Scale := 1;
-  if (Mode = 1) and not Revealed then
-  begin
-    Progress := EnsureRange(ElapsedMs / (FinalClueSeconds * 1000), 0, 1);
-    Scale := 1 / (1 + 4 * Sqr(1 - Progress));
   end;
   Frame.Left := (1 - Scale) / 2;
   Frame.Right := 1 - Frame.Left;

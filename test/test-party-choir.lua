@@ -129,4 +129,28 @@ assert(table.concat(remote, ",") == "ready,sing,clear,sing,clear")
 assert(table.concat(show, ",") == "PARTY_CHOIR_READY,PARTY_CHOIR_SING,clear,PARTY_CHOIR_SING,clear")
 assert(rank == withoutChoir and rank == "1,2")
 math.random = savedRandom
+assert(not choir.newBonus({phones[1]}, 2, 1, 500), "every team needs phones when the bonus roster freezes")
+local lateNote = {
+  phones = phones,
+  samples = {{time=4.2,tone=21,first=3}},
+  bonus = choir.newBonus(phones, 2, 1, 500),
+}
+local function capture(id, slot, sampleTime)
+  if slot ~= 3 or id ~= "blue" then return end
+  if sampleTime < 3 then return 0 end
+  return 100, 9
+end
+choir.observe(lateNote, 3.1, 1, capture)
+choir.observe(lateNote, 4.5, 1, function(id, slot, sampleTime)
+  assert(sampleTime >= 3, "capture the baseline before it leaves history")
+  return capture(id, slot, sampleTime)
+end)
+assert(choir.points(lateNote.bonus, 1) == 500 and choir.points(lateNote.bonus, 2) == 0)
+
+local exactTiming = choir.pitchSamples({{
+  Start=0, End=10,
+  Notes={{Start=5, Length=3, Tone=20, NoteType=1, StartSeconds=7, EndSeconds=7.2}},
+}}, {{first=5, last=10, warning=3.25, chartIndex=1}})
+assert(#exactTiming == 1 and math.abs(exactTiming[1].time - 7.1) < 1e-8)
+
 print("Party choir planner, cue lifecycle and independent scoring passed.")

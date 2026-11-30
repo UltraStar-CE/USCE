@@ -202,6 +202,15 @@ begin
     decision := sync.Update(11.9, 9.5, 2.9, 12, true, false, false, true);
     Check(not decision.Seek and decision.Paused,
       'Keep holding a short video track until the clock passes the file duration');
+    sync.Reset;
+    decision := sync.Update(7, 7, 1.0, 30, true, false, false, false, 1.15);
+    Check(Abs(decision.Speed - 1.15) < 0.000001, 'Adopt the intentional faster song clock');
+    decision := sync.Update(7.115, 7.115, 1.1, 30, true, false, false, false, 1.15);
+    Check(not decision.Seek and not decision.Paused, 'Keep playing through the faster section');
+    decision := sync.Update(7.2, 7.2, 1.2, 30, true, false, false, false, 0.85);
+    Check(Abs(decision.Speed - 0.85) < 0.000001, 'Adopt the intentional slower song clock');
+    decision := sync.Update(7.3, 7.3, 1.3, 30, true, false, false, false, 1);
+    Check(Abs(decision.Speed - 1) < 0.000001, 'Restore normal video speed');
   finally
     sync.Free;
   end;

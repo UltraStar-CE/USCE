@@ -51,6 +51,8 @@ type
       SelectPlayList:  cardinal;
       SelectPlayList2: cardinal;
       SelectHighscores: cardinal;
+      SelectReactions: cardinal;
+      ReactionChoice: integer;
 
       ILevel:     array of UTF8String;
       IPlaylist:  array of UTF8String;
@@ -134,6 +136,8 @@ begin
 
           //Save Difficulty
           Ini.Difficulty := SelectsS[SelectLevel].SelectedOption;
+          Ini.PartyReactions := ReactionChoice;
+          Party.ReactionsEnabled := ReactionChoice = 1;
           Ini.SaveLevel;
           Ini.Save;
 
@@ -240,6 +244,12 @@ begin
   Choices[2] := Language.Translate('SONG_MENU_NO');
   AddSelectSlide(SaveControl, Ini.PartyTeamSaveAction, Choices);
 
+  Inc(SaveControl.Y, SaveControl.H + 10);
+  SaveControl.Text := Language.Translate('PARTY_OPTION_AUDIENCE_REACTIONS');
+  ReactionChoice := Ini.PartyReactions;
+  SelectReactions := AddSelectSlide(SaveControl, ReactionChoice,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
+
   FillLevel;
 
   Interaction := 0;
@@ -334,6 +344,9 @@ begin
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyOptions');
 
   Party.Clear;
+  ReactionChoice := Ini.PartyReactions;
+  UpdateSelectSlideOptions(SelectReactions,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')], ReactionChoice);
 
   SetPlaylists;
 

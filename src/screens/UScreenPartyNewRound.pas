@@ -45,10 +45,12 @@ uses
 type
   TScreenPartyNewRound = class(TMenu)
     private
+      FirstTeam: integer;
       VisibleRound:  Integer;
       RoundPrompt: integer;
       OriginalRoundPrompt: UTF8String;
 
+      procedure ShowTeamPage;
     public
       //Texts:
       TextRound: array [0..6] of cardinal;
@@ -77,6 +79,7 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
       procedure Refresh;
+      procedure ShowBlockedRound(const Reason: UTF8String);
   end;
 
 const
@@ -96,6 +99,21 @@ uses
   USong,
   UUnicodeUtils;
 
+procedure UseRegularRound(Proceed: boolean; Data: Pointer);
+begin
+  if Proceed and Party.OfferRegularRound(true) then
+    TScreenPartyNewRound(Data).OnShow;
+end;
+
+procedure TScreenPartyNewRound.ShowBlockedRound(const Reason: UTF8String);
+begin
+  if (Reason <> 'PARTY_ROSTER_PHONE_HANDOFF_PENDING') and Party.OfferRegularRound(false) then
+    ScreenPopupCheck.ShowPopup(Language.Translate(Reason) + ' ' +
+      Language.Translate('PARTY_OFFER_DUEL'), UseRegularRound, Self, false)
+  else
+    ScreenPopupError.ShowPopup(Language.Translate(Reason));
+end;
+
 function TScreenPartyNewRound.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 var
   BlockReason: UTF8String;
@@ -103,6 +121,14 @@ begin
   Result := true;
   if (PressedDown) then
   begin // Key Down
+    if (PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) then
+    begin
+      if (PressedKey = SDLK_LEFT) and (FirstTeam >= 3) then Dec(FirstTeam, 3)
+      else if (PressedKey = SDLK_RIGHT) and (FirstTeam + 3 < Length(Party.RoundTeams)) then Inc(FirstTeam, 3)
+      else Exit;
+      ShowTeamPage;
+      Exit;
+    end;
     // check normal keys
     case PressedKey of
       SDLK_Q:
@@ -131,7 +157,7 @@ begin
           BlockReason := Party.RoundBlockReason;
           if BlockReason <> '' then
           begin
-            ScreenPopupError.ShowPopup(Language.Translate(BlockReason));
+            ShowBlockedRound(BlockReason);
             Exit;
           end;
           AudioPlayback.PlaySound(SoundLib.Start);
@@ -272,9 +298,25 @@ begin
 end;
 
 procedure TScreenPartyNewRound.OnShow;
+begin
+  inherited;
+  FirstTeam := 0;
+  if (Party.CurrentRound > 0) then
+  begin
+    if (Party.CurrentRound > 1) then
+      VisibleRound := Party.CurrentRound - 2
+    else
+      VisibleRound := Party.CurrentRound - 1;
+  end;
+
+  Refresh;
+  ShowTeamPage;
+end;
+
+procedure TScreenPartyNewRound.ShowTeamPage;
 var
   Mode: TParty_ModeInfo;
-  Option, Team: integer;
+  Option, Team, Index: integer;
   Visible, PrivateQuiz: boolean;
 
   function SingerNames(TeamIndex: integer; ActiveOnly: boolean): UTF8String;
@@ -283,6 +325,11 @@ var
     Voice, Singer, Slot: integer;
     Source: UTF8String;
   begin
+    if ActiveOnly and Party.IsPassMicRound then
+    begin
+      Result := Language.Implode(Party.PassMicRoster(TeamIndex));
+      Exit;
+    end;
     if ActiveOnly then SetLength(Names, Min(Party.TeamVoiceCount, Length(Party.RoundTeams[TeamIndex].Players)))
     else SetLength(Names, Length(Party.RoundTeams[TeamIndex].Players));
     if ActiveOnly then
@@ -306,20 +353,11 @@ var
     Result := Language.Implode(Names);
   end;
 begin
-  inherited;
+
 
   if not Help.SetHelpID(ID) then
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyNewRound');
 
-  if (Party.CurrentRound > 0) then
-  begin
-    if (Party.CurrentRound > 1) then
-      VisibleRound := Party.CurrentRound - 2
-    else
-      VisibleRound := Party.CurrentRound - 1;
-  end;
-
-  Refresh;
   PrivateQuiz := Party.IsPrivateQuiz;
   if RoundPrompt >= 0 then
   begin
@@ -329,7 +367,8 @@ begin
 
   for Team := 0 to High(TextScoreTeam) do
   begin
-    Visible := Team < Length(Party.RoundTeams);
+    Index := FirstTeam + Team;
+    Visible := Index < Length(Party.RoundTeams);
     Text[TextScoreTeam[Team]].Visible := Visible;
     Text[TextNameTeam[Team]].Visible := Visible;
     Text[TextTeamPlayers[Team]].Visible := Visible;
@@ -337,16 +376,16 @@ begin
     Statics[StaticTeam[Team]].Visible := Visible;
     Statics[StaticNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
     if not Visible then Continue;
-    Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Team].Score);
-    Text[TextNameTeam[Team]].Text := UTF8String(Party.RoundTeams[Team].Name);
-    Text[TextTeamPlayers[Team]].Text := SingerNames(Team, false);
+    Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Index].Score);
+    Text[TextNameTeam[Team]].Text := UTF8String(Party.RoundTeams[Index].Name);
+    Text[TextTeamPlayers[Team]].Text := SingerNames(Index, false);
     if not PrivateQuiz then
     begin
       if Party.TeamVoiceCount > 1 then
         Text[TextNextPlayer[Team]].SingleLineWidth := Max(0, Statics[StaticNextPlayer[Team]].Texture.W - 12)
       else
         Text[TextNextPlayer[Team]].SingleLineWidth := 0;
-      Text[TextNextPlayer[Team]].Text := SingerNames(Team, true);
+      Text[TextNextPlayer[Team]].Text := SingerNames(Index, true);
     end;
   end;
 
@@ -360,6 +399,10 @@ begin
   if Party.Rounds[Party.CurrentRound].Instruction <> '' then
     Text[TextNextRound].Text := Party.Rounds[Party.CurrentRound].Instruction;
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
+
+  if Length(Party.RoundTeams) > 3 then
+    Text[TextNextRoundNo].Text := Text[TextNextRoundNo].Text + Format('  < %d/%d >',
+      [FirstTeam div 3 + 1, (Length(Party.RoundTeams) + 2) div 3]);
 
 end;
 
