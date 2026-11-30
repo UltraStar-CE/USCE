@@ -45,18 +45,9 @@ type
     NamePlayer2: UTF8String;
   end;
 
-  PosResult = record
-    X: real;
-    Y: real;
-    Text: string;
-  end;
-
-type
   TPartyTournament = class
-
   private
-
-
+    SeriesWins: array[0..3, 0..15] of integer;
   public
     PlayersCount: integer;
     Rounds: array[0..3] of integer;
@@ -66,9 +57,10 @@ type
     Phase:      integer;
     EliminatedPlayers: array of integer;
     Next: NextPlayers;
-    ResultPlayer: array [0..3, 0..15] of PosResult;
-
     TournamentFinish: boolean;
+
+    function Wins(Stage, Slot: integer): integer;
+    procedure RecordSong(Score1, Score2: integer; SungToEnd: boolean);
 
     procedure SelectNextPair;
     constructor Create;
@@ -144,6 +136,47 @@ begin
   Next.Player2 := -1;
 end;
 
+function TPartyTournament.Wins(Stage, Slot: integer): integer;
+begin
+  Result := SeriesWins[Stage, Slot];
+end;
+
+procedure TPartyTournament.RecordSong(Score1, Score2: integer; SungToEnd: boolean);
+var
+  A, B, WinSlot, LoseSlot: integer;
+begin
+  A := Next.Player1;
+  B := Next.Player2;
+  if TournamentFinish or (A < 0) or (B < 0) then Exit;
+  LastPlayer := B;
+  if SeriesWins[Phase, A] < 0 then SeriesWins[Phase, A] := 0;
+  if SeriesWins[Phase, B] < 0 then SeriesWins[Phase, B] := 0;
+  if not SungToEnd or (Score1 = Score2) then Exit;
+
+  if Score1 > Score2 then
+  begin
+    WinSlot := A;
+    LoseSlot := B;
+  end
+  else
+  begin
+    WinSlot := B;
+    LoseSlot := A;
+  end;
+  Inc(SeriesWins[Phase, WinSlot]);
+  if SeriesWins[Phase, WinSlot] <= Rounds[Phase] div 2 then Exit;
+  if Phase = High(Rounds) then
+  begin
+    TournamentFinish := true;
+    if WinSlot = A then Winner := Next.NamePlayer1 else Winner := Next.NamePlayer2;
+  end
+  else
+  begin
+    SetLength(EliminatedPlayers, Length(EliminatedPlayers) + 1);
+    EliminatedPlayers[High(EliminatedPlayers)] := LoseSlot;
+  end;
+end;
+
 { clears all party specific data previously stored }
 procedure TPartyTournament.Clear;
 var
@@ -163,7 +196,7 @@ begin
   begin
     for J := 0 to 15 do
     begin
-      ResultPlayer[I, J].Text := '';
+      SeriesWins[I, J] := -1;
     end;
   end;
 end;
