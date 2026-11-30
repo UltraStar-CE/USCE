@@ -8,7 +8,7 @@ assert(#pass.phraseStarts({}) == 0)
 assert(#pass.phraseStarts({line(0, 0, 0)}) == 0)
 local chart = {line(12, 6, 4), line(0, 0, 1), line(8, 4, 0), line(6, 3, 2), line(6, 3, 1)}
 local starts = pass.phraseStarts(chart)
-assert(table.concat(starts, ",") == "1,4,7")
+assert(#starts == 3 and starts[1] == 1 and starts[2] == 4 and starts[3] == 7)
 local phrase, warning = pass.at(starts, 0.9)
 assert(phrase == 1 and not warning)
 phrase, warning = pass.at(starts, 3)
