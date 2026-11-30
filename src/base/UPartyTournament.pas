@@ -31,8 +31,6 @@ interface
   {$MODE DELPHI}
 {$ENDIF}
 
-{$I switches.inc}
-
 const
   BracketSeedOrder: array[0..15] of byte = (0, 8, 4, 12, 3, 11, 7, 15, 1, 9, 5, 13, 2, 10, 6, 14);
 
