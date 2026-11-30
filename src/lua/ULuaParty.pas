@@ -82,6 +82,7 @@ function ULuaParty_GetOption(L: Plua_State): Integer; cdecl;
 function ULuaParty_VoidRound(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetLineCheckpointEnabled(L: Plua_State): Integer; cdecl;
 function ULuaParty_SetTeamVoices(L: Plua_State): Integer; cdecl;
+function ULuaParty_ConfigureSingingRules(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetSingerGroups(L: Plua_State): Integer; cdecl;
 function ULuaParty_GetPassMicRoster(L: Plua_State): Integer; cdecl;
@@ -91,7 +92,7 @@ function ULuaParty_SetRoundUnavailable(L: Plua_State): Integer; cdecl;
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 
 const
-  ULuaParty_Lib_f: array [0..14] of lual_reg = (
+  ULuaParty_Lib_f: array [0..15] of lual_reg = (
     (name:'Register'; func:ULuaParty_Register),
     (name:'GameFinished'; func:ULuaParty_GameFinished),
     (name:'SetRoundRanking'; func:ULuaParty_SetRoundRanking),
@@ -101,6 +102,7 @@ const
     (name:'VoidRound'; func:ULuaParty_VoidRound),
     (name:'SetLineCheckpointEnabled'; func:ULuaParty_SetLineCheckpointEnabled),
     (name:'SetTeamVoices'; func:ULuaParty_SetTeamVoices),
+    (name:'ConfigureSingingRules'; func:ULuaParty_ConfigureSingingRules),
     (name:'GetMaxTeamVoices'; func:ULuaParty_GetMaxTeamVoices),
     (name:'GetSingerGroups'; func:ULuaParty_GetSingerGroups),
     (name:'GetPassMicRoster'; func:ULuaParty_GetPassMicRoster),
@@ -110,7 +112,7 @@ const
   );
 
 implementation
-uses ULuaCore, ULuaUtils, UParty, UPartyOptions, UVoiceParts, SysUtils;
+uses ULuaCore, ULuaUtils, UParty, UPartyOptions, UPartyRace, UVoiceParts, SysUtils;
 
 function ULuaParty_SupportsPrivateQuiz(L: Plua_State): Integer; cdecl;
 begin
@@ -267,6 +269,27 @@ begin
   Result := 1;
 end;
 
+{ ConfigureSingingRules(voices, cues, target, handicap[, legacyRanking])
+  Call in PrepareRound. Target 0 leaves scoring and ranking to Lua. }
+function ULuaParty_ConfigureSingingRules(L: Plua_State): Integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Voices, Cues, Target: lua_Number;
+begin
+  Owner := Lua_GetOwner(L);
+  Voices := luaL_checknumber(L, 1);
+  Cues := luaL_checknumber(L, 2);
+  Target := luaL_checknumber(L, 3);
+  luaL_checktype(L, 4, LUA_TBOOLEAN);
+  if lua_gettop(L) >= 5 then luaL_checktype(L, 5, LUA_TBOOLEAN);
+  lua_pushboolean(L, Assigned(Owner) and (Voices >= 1) and (Voices <= SupportedSongVoices) and
+    (Cues >= 0) and (Cues <= 3) and (Target >= 0) and (Target <= PartyRaceFull) and
+    (Voices = Trunc(Voices)) and (Cues = Trunc(Cues)) and (Target = Trunc(Target)) and
+    Party.ConfigureSingingRules(Owner.Id, Trunc(Voices), Trunc(Cues), Trunc(Target),
+      lua_toboolean(L, 4), lua_toboolean(L, 5)));
+  Result := 1;
+end;
+
 function ULuaParty_GetMaxTeamVoices(L: Plua_State): Integer; cdecl;
 begin
   lua_pushinteger(L, SupportedSongVoices);
@@ -279,12 +302,12 @@ var
   Singer: UTF8String;
 begin
   Voices := Party.TeamVoiceCount;
-  lua_createtable(L, Length(Party.Teams), 0);
-  for Team := 0 to High(Party.Teams) do
+  lua_createtable(L, Length(Party.RoundTeams), 0);
+  for Team := 0 to High(Party.RoundTeams) do
   begin
     lua_pushinteger(L, Team + 1);
     lua_createtable(L, 0, 3);
-    lua_pushstring(L, PChar(Party.Teams[Team].Name));
+    lua_pushstring(L, PChar(Party.RoundTeams[Team].Name));
     lua_setfield(L, -2, 'name');
     lua_createtable(L, Voices, 0);
     for Voice := 0 to Voices - 1 do
@@ -316,10 +339,10 @@ begin
   Result := 0;
   Owner := Lua_GetOwner(L);
   if not Assigned(Owner) or not Party.OwnsCurrentRound(Owner.Id) or not Party.IsPassMicRound then Exit;
-  lua_createtable(L, Length(Party.Teams), 0);
-  for Team := 0 to High(Party.Teams) do
+  lua_createtable(L, Length(Party.RoundTeams), 0);
+  for Team := 0 to High(Party.RoundTeams) do
   begin
-    Count := Length(Party.Teams[Team].Players);
+    Count := Length(Party.RoundTeams[Team].Players);
     lua_pushinteger(L, Team + 1);
     lua_createtable(L, Count, 0);
     for Singer := 0 to Count - 1 do
@@ -366,6 +389,39 @@ end;
                    OnLine: String             //< optional per-finalized-line checkpoint callback
                    RawHighscores: Boolean     //< allow eligible solo singer scores for line modes
                    AfterSing: String          //< name of global that will be called before song select screen is shown (if nil, not callable or returns true, default action will be executed)}
+function ReadSingingPreset(L: Plua_State; var Mode: TParty_ModeInfo): boolean;
+var Key: string; Target: lua_Number;
+begin
+  Result := false;
+  if not lua_isTable(L, -1) then Exit;
+  lua_pushnil(L);
+  while lua_next(L, -2) <> 0 do
+  begin
+    if lua_type(L, -2) <> LUA_TSTRING then Exit;
+    Key := lua_tostring(L, -2);
+    if (Key = 'target') and (lua_type(L, -1) = LUA_TNUMBER) then
+    begin
+      Target := lua_tonumber(L, -1);
+      if not ((Target >= 1) and (Target <= 10000)) then Exit;
+      if Trunc(Target) <> Target then Exit;
+      Mode.DefaultTarget := Trunc(Target);
+    end
+    else if (Key = 'hideLyrics') and lua_isboolean(L, -1) then
+    begin
+      if lua_toboolean(L, -1) then Mode.DefaultCues := Mode.DefaultCues or 1;
+    end
+    else if (Key = 'hideNotes') and lua_isboolean(L, -1) then
+    begin
+      if lua_toboolean(L, -1) then Mode.DefaultCues := Mode.DefaultCues or 2;
+    end
+    else if (Key = 'ranking') and (lua_type(L, -1) = LUA_TSTRING) and
+            (lua_tostring(L, -1) = 'threshold') then Mode.ThresholdRanking := true
+    else Exit;
+    lua_pop(L, 1);
+  end;
+  Result := not Mode.ThresholdRanking or (Mode.DefaultTarget > 0);
+end;
+
 function ULuaParty_Register(L: Plua_State): Integer; cdecl;
   var
     Info: TParty_ModeInfo;
@@ -400,6 +456,10 @@ begin
       Info.CanNonParty := lua_toBoolean(L, -1)
     else if (Key = 'canparty') and lua_isBoolean(L, -1) then
       Info.CanParty := lua_toBoolean(L, -1)
+    else if Key = 'singingrules' then
+    begin
+      if not ReadSingingPreset(L, Info) then Exit(luaL_error(L, 'Invalid singing rule preset'));
+    end
     else if (Key = 'rawhighscores') and lua_isBoolean(L, -1) then
       Info.RawHighscores := lua_toBoolean(L, -1)
     else if (Key = 'privatequiz') and lua_isBoolean(L, -1) then
@@ -586,8 +646,12 @@ begin
 end;
 
 { Party.SetTeams - changes all fields from TPartyGame.Teams that have been
-  set in the table given as first argument}
+  set in the table given as first argument. Returns false if playback has
+  already locked a requested current player change.}
 function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
+
+var
+  CurrentPlayerChangeRejected: boolean;
 
   procedure Do_Player(Team, Player: Integer);
     var
@@ -646,7 +710,10 @@ function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
         else if (Key = 'jokersleft') and lua_isNumber(L, -1) then
           Party.Teams[Team].JokersLeft := lua_toInteger(L, -1)
         else if (Key = 'currentplayer') and lua_isNumber(L, -1) then
-          Party.Teams[Team].NextPlayer := lua_toInteger(L, -1)
+        begin
+          if Party.RoundRosterLocked then CurrentPlayerChangeRejected := true
+          else Party.Teams[Team].NextPlayer := lua_toInteger(L, -1);
+        end
         else if (Key = 'players') and lua_isTable(L, -1) then
           Do_Players(Team);
 
@@ -656,8 +723,8 @@ function ULuaParty_SetTeams(L: Plua_State): Integer; cdecl;
     end;
   end;
 begin
-  Result := 0;
-  
+  CurrentPlayerChangeRejected := false;
+
   // check for table on stack
   luaL_checkType(L, 1, LUA_TTABLE);
 
@@ -674,8 +741,9 @@ begin
     lua_pop(L, 1);
   end;
 
-  // clear stack from table
-  lua_pop(L, lua_gettop(L));
+  Party.RefreshRoundRoster;
+  lua_pushboolean(L, not CurrentPlayerChangeRejected);
+  Result := 1;
 end;
 
 end.

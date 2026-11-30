@@ -4,6 +4,8 @@ unit UChallengeGroups;
 
 interface
 
+uses UPartyRoundResults;
+
 const
   ChallengeMinHeatSize = 3;
   ChallengeMaxHeatSize = 24;
@@ -29,6 +31,7 @@ type
   TChallengeGroups = class
   private
     FStandings: TChallengeStandings;
+    FLastResult: TPartyRoundResult;
     FCycleCount, FHeatsPerCycle, FCompletedHeats, FHeatCount: integer;
     function GetFinished: boolean;
   public
@@ -41,6 +44,7 @@ type
     property HeatCount: integer read FHeatCount;
     property CompletedHeats: integer read FCompletedHeats;
     property Finished: boolean read GetFinished;
+    property LastResult: TPartyRoundResult read FLastResult;
   end;
 
 implementation
@@ -63,6 +67,7 @@ begin
   FHeatsPerCycle := NewHeatsPerCycle;
   FHeatCount := Cycles * NewHeatsPerCycle;
   FCompletedHeats := 0;
+  FLastResult := Default(TPartyRoundResult);
   Result := true;
 end;
 
@@ -106,7 +111,8 @@ end;
 function TChallengeGroups.RecordHeat(HeatId: integer; const Scores: array of integer; SungToEnd: boolean): boolean;
 var
   Heat: TChallengeHeat;
-  Index, Other, Rank, Entrant: integer;
+  Index, Entrant: integer;
+  Candidate: TPartyRoundResult;
 begin
   Result := false;
   if not SungToEnd or not CurrentHeat(Heat) or (Heat.Id <> HeatId) or
@@ -114,17 +120,19 @@ begin
   for Index := 0 to High(Scores) do
     if Scores[Index] < 0 then Exit;
 
+  Candidate := MakePartyRoundResult(HeatId, prkChallengeHeat, Scores,
+    RankPartyScores(Scores, prmCompetition), proCompleted);
+  for Index := 0 to High(Candidate.Ranking) do
+    case Candidate.Ranking[Index].Rank of
+      1: Candidate.Points[Index] := 3;
+      2, 3: Candidate.Points[Index] := 1;
+    end;
+  if not TryCommitPartyRound(FLastResult, Heat.Id, prkChallengeHeat, Candidate) then Exit;
   for Index := 0 to High(Scores) do
   begin
-    Rank := 1;
-    for Other := 0 to High(Scores) do
-      if Scores[Other] > Scores[Index] then Inc(Rank);
     Entrant := Heat.Entrants[Index];
     Inc(FStandings[Entrant].Played);
-    case Rank of
-      1: Inc(FStandings[Entrant].Points, 3);
-      2, 3: Inc(FStandings[Entrant].Points);
-    end;
+    Inc(FStandings[Entrant].Points, Candidate.Points[Index]);
   end;
   Inc(FCompletedHeats);
   Result := true;
