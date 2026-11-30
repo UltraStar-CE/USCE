@@ -13,6 +13,7 @@ local teamVoices, useHandicap, roundCues
 local shortSong, halfReached
 local handicapRule
 local choirRule, choir
+local choirBonusCap = 500
 
 function plugin_init()
   register("party mode: team score race", "1.0", "USCE", "")
@@ -73,8 +74,12 @@ function plugin_init()
   }
   randomOptions[#randomOptions + 1] = {
     key = "choir", label = "PARTY_OPTION_CHOIR", values = {0, 1}, default = 0,
-    labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
+    labels = {[0] = "OPTION_VALUE_OFF", [1] = "PARTY_CHOIR_REHEARSAL"},
   }
+  if ScreenSing.SupportsScoredChoir and ScreenSing.SupportsScoredChoir() then
+    local option = randomOptions[#randomOptions]
+    option.values[3], option.labels[2] = 2, "PARTY_CHOIR_SCORED"
+  end
   randomOptions[#randomOptions + 1] = {
     key = "short_song", label = "MODE_SHORTSONG_NAME", values = {0, 1}, default = 0,
     labels = {[0] = "OPTION_VALUE_OFF", [1] = "OPTION_VALUE_ON"},
@@ -139,7 +144,8 @@ function PrepareRandomRace()
   shortSong = Party.GetOption("short_song") == 1
   teamVoices = Party.GetOption("team_voices") or 1
   roundCues = Party.GetOption("cues") or 0
-  if Party.GetOption("choir") == 1 and type(ScreenSing.ShowMessage) == "function" then
+  local choirOption = Party.GetOption("choir") or 0
+  if choirOption > 0 and type(ScreenSing.ShowMessage) == "function" then
     choir = {}
   end
   if teamVoices > 1 and survivalRule then
@@ -152,6 +158,18 @@ function PrepareRandomRace()
     Party.SetTeamVoices(teamVoices)
   elseif teamVoices > 1 then
     return Usdx.Translate("PARTY_TEAM_INPUTS_UNAVAILABLE")
+  end
+  if choirOption == 2 then
+    local phones = ScreenSing.GetChoirPhones and ScreenSing.GetChoirPhones() or {}
+    local represented = {}
+    for _, phone in ipairs(phones) do represented[phone.team] = true end
+    for team in ipairs(Party.GetTeams()) do
+      if not represented[team] then
+        Party.SetRoundUnavailable("PARTY_CHOIR_INPUTS_UNAVAILABLE")
+        return Usdx.Translate("PARTY_CHOIR_INPUTS_UNAVAILABLE")
+      end
+    end
+    choir.phones = phones
   end
   randomTarget = survivalRule and full or
     finishRule.drawTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
@@ -178,7 +196,7 @@ function PrepareRandomRace()
     if roundCues > 0 then
       goal = goal .. " + " .. Usdx.Translate(({"PARTY_CUES_NO_LYRICS", "PARTY_CUES_NO_NOTES", "PARTY_CUES_NONE"})[roundCues])
     end
-    if choir then goal = goal .. " + " .. Usdx.Translate("PARTY_OPTION_CHOIR") end
+    if choir then goal = goal .. " + " .. Usdx.Translate(choir.phones and "PARTY_CHOIR_SCORED" or "PARTY_OPTION_CHOIR") end
     if #names == 0 then return goal end
     return (Usdx.Translate("PARTY_RACE_CHALLENGES_INTRO"):gsub("{goal}", function() return goal end)
       :gsub("{challenges}", function() return table.concat(names, ", ") end))
@@ -204,6 +222,12 @@ function StartRandomRace()
     ScreenSing.SetSettings(settings)
   end
   BeginRace(randomTarget or full, teamVoices, useHandicap)
+  if choir and choir.phones then
+    local plan = choir
+    plan.invalid, plan.capturePlayback, plan.floorFor = nil, nil, nil
+    if plan.samples then plan.bonus = choirRule.newBonus(plan.phones, #rows, #plan.samples, choirBonusCap) end
+    scoreSource.bonusScore = function(team) return choirRule.points(plan.bonus, team) end
+  end
   survival = survivalRule and {active = #rows, eliminated = {}, frozen = {}, checkpoint = 0}
   if type(Party.SetLineCheckpointEnabled) == "function" then
     Party.SetLineCheckpointEnabled(shortSong or useHandicap or survivalRule == survivalRules[2])
@@ -227,15 +251,33 @@ function PrepareRaceSong()
   if needsChoir then
     choirRule.clear(choir, SetChoirCue)
     choir.timeline, choir.song = choirRule.plan(chart, math.random), song
+    if choir.phones then
+      choir.samples = choirRule.pitchSamples(chart, choir.timeline)
+      choir.bonus = choirRule.newBonus(choir.phones, #rows, #choir.samples, choirBonusCap)
+    end
   end
 end
 local function ShowRaceScores(scores, changed)
   if not scores then return end
+  local raw = scoreSource.bonusScore and ScreenSing.GetScores()
   for slot, row in ipairs(rows) do
     local value = survival and survival.frozen[slot] or scores[slot]
     if value ~= nil then
       if row.value ~= value then changed = true end
       row.value, row.maximum = value, math.max(full, value)
+      if raw and (not survival or survival.frozen[slot] == nil) then
+        local group = scoreSource.groups[slot]
+        local bonus = scoreSource.bonusScore(slot)
+        if row.choirBonus ~= bonus then changed = true end
+        row.choirBonus = bonus
+        row.contributions = row.contributions or {}
+        for index, singer in ipairs(group.members) do
+          local points = raw[singer] or 0
+          if not row.contributions[index] or row.contributions[index].points ~= points then changed = true end
+          row.contributions[index] = {label = group.singers[index], points = points}
+        end
+        row.contributions[#group.members + 1] = {label = Usdx.Translate("PARTY_CHOIR_BONUS"), points = bonus}
+      end
     end
   end
   if changed then ScreenSing.SetScoreRows(rows) end
@@ -358,6 +400,7 @@ function CheckRandomTarget()
     if time ~= nil and song ~= nil then
       if choir.song ~= song then PrepareRaceSong() end
       if choir.timeline then choirRule.update(choir, time, playback, SetChoirCue) end
+      if choir.phones then choirRule.observe(choir, time, playback, ScreenSing.ReadChoirWindow) end
     end
   end
   if survival then
