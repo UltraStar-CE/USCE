@@ -380,7 +380,6 @@ uses
   UPartyAudience                in 'base\UPartyAudience.pas',
   UPartyLineCheckpoints         in 'base\UPartyLineCheckpoints.pas',
   UPartyRace                    in 'base\UPartyRace.pas',
-  UChallengeGroups              in 'base\UChallengeGroups.pas',
   UPartyTournament              in 'base\UPartyTournament.pas',
   UScreenPartyTournamentRounds  in 'screens\UScreenPartyTournamentRounds.pas',
   UScreenPartyTournamentPlayer  in 'screens\UScreenPartyTournamentPlayer.pas',
