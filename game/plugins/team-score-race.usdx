@@ -10,6 +10,7 @@ local survivalRules = {
 }
 local survivalRule, survival
 local teamVoices, useHandicap, roundCues
+local nativeCues, nativeRace
 local shortSong, halfReached
 local handicapRule
 local choirRule, choir
@@ -39,7 +40,10 @@ function plugin_init()
       values = shorterTargets,
       default = 5000
     }},
-    BeforeSing = "StartRace", OnSing = "CheckTarget", AfterSing = "RankTeams"
+    PrepareRound = Party.ConfigureSingingRules and "PrepareFixedRace" or nil,
+    BeforeSing = not Party.ConfigureSingingRules and "StartRace" or nil,
+    OnSing = not Party.ConfigureSingingRules and "CheckTarget" or nil,
+    AfterSing = not Party.ConfigureSingingRules and "RankTeams" or nil
   })
   local randomOptions = {
       {key = "min_target", label = "PARTY_OPTION_MIN_TARGET_SCORE",
@@ -117,8 +121,11 @@ function plugin_init()
      type(ScreenSing.GetPerformanceComplete) == "function" and type(ScreenSing.SetScoreRows) == "function" then
     Party.Register({
       Name = "TeamHandicap", CanParty = true, TeamCount = {2}, RawHighscores = true,
-      BeforeSing = "HandicapBeforeSing", OnSing = "HandicapOnSing",
-      OnLine = "HandicapOnLine", AfterSing = "HandicapAfterSing"
+      PrepareRound = Party.ConfigureSingingRules and "PrepareHandicap" or nil,
+      BeforeSing = not Party.ConfigureSingingRules and "HandicapBeforeSing" or nil,
+      OnSing = not Party.ConfigureSingingRules and "HandicapOnSing" or nil,
+      OnLine = not Party.ConfigureSingingRules and "HandicapOnLine" or nil,
+      AfterSing = not Party.ConfigureSingingRules and "HandicapAfterSing" or nil
     })
   end
   return true
@@ -140,6 +147,14 @@ local function BeginRace(goal, voices, handicap)
   return true
 end
 
+function PrepareFixedRace()
+  Party.ConfigureSingingRules(1, 0, Party.GetOption("target") or 5000, false)
+end
+
+function PrepareHandicap()
+  Party.ConfigureSingingRules(1, 0, full, true)
+end
+
 function StartRace()
   survival = nil
   return BeginRace(Party.GetOption("target") or 5000)
@@ -159,7 +174,7 @@ local function SetChoirCue(phase)
 end
 
 function PrepareRandomRace()
-  choir = nil
+  choir, nativeCues, nativeRace = nil, false, false
   local medley = Party.GetOption("pass_medley") or 0
   passMic = (Party.GetOption("pass_mic") == 1 or medley > 0) and {medley = medley} or nil
   local rules = {}
@@ -186,10 +201,24 @@ function PrepareRandomRace()
     end
     return Usdx.Translate("PARTY_DUET_SURVIVAL_INCOMPATIBLE")
   end
-  if type(Party.SetTeamVoices) == "function" then
-    Party.SetTeamVoices(teamVoices)
-  elseif teamVoices > 1 then
-    return Usdx.Translate("PARTY_TEAM_INPUTS_UNAVAILABLE")
+  randomTarget = (medley > 0 or survivalRule) and full or
+    finishRule.drawTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
+  local names
+  challenges, names = lineEffects.choose()
+  -- The engine can run these rules alone. Lua keeps the callbacks for rounds
+  -- with survival, timed effects, choir, short-song or microphone handoffs.
+  if Party.ConfigureSingingRules then
+    nativeRace = not (challenges or survivalRule or choir or shortSong or passMic)
+    nativeCues = Party.ConfigureSingingRules(teamVoices, roundCues,
+      nativeRace and randomTarget or 0, nativeRace and useHandicap)
+    nativeRace = nativeRace and nativeCues
+  end
+  if not nativeCues then
+    if type(Party.SetTeamVoices) == "function" then
+      Party.SetTeamVoices(teamVoices)
+    elseif teamVoices > 1 then
+      return Usdx.Translate("PARTY_TEAM_INPUTS_UNAVAILABLE")
+    end
   end
   if choirOption == 2 then
     local phones = ScreenSing.GetChoirPhones and ScreenSing.GetChoirPhones() or {}
@@ -203,10 +232,6 @@ function PrepareRandomRace()
     end
     choir.phones = phones
   end
-  randomTarget = (medley > 0 or survivalRule) and full or
-    finishRule.drawTarget(Party.GetOption("min_target") or 0, Party.GetOption("max_target") or full)
-  local names
-  challenges, names = lineEffects.choose()
   if #names > 0 or teamVoices > 1 or useHandicap or roundCues > 0 or choir or shortSong or passMic then
     local goal
     if medley > 0 then
@@ -246,6 +271,7 @@ function PrepareRandomRace()
 end
 
 function StartRandomRace()
+  if nativeRace then return true end
   halfReached = false
   if passMic then
     passMic.names = Party.GetPassMicRoster()
@@ -260,7 +286,7 @@ function StartRandomRace()
     choirRule.clear(choir, SetChoirCue)
     choir.playback = nil
   end
-  if (roundCues or 0) > 0 then
+  if not nativeCues and (roundCues or 0) > 0 then
     local settings = {}
     if roundCues % 2 == 1 then settings.LyricsVisible = false end
     if roundCues >= 2 then settings.NotesVisible = {} end
@@ -281,6 +307,7 @@ function StartRandomRace()
 end
 
 function PrepareRaceSong()
+  if nativeRace then return end
   if survival and survivalRule == survivalRules[1] then
     survival.first, survival.last = ScreenSing.GetScoredChartRange()
     survival.rangeChecked = true

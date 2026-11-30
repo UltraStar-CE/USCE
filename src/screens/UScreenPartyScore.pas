@@ -247,6 +247,7 @@ procedure TScreenPartyScore.OnShow;
 var
   TieCaption: UTF8String;
   Ranking: AParty_TeamRanking;
+  RoundTeams: TPartyTeams;
   Team, RoundPoints, TextIndex, Rank: integer;
   Decoration: TTexture;
   HasTeam: boolean;
@@ -261,24 +262,23 @@ begin
   //if (ScreenSong.Mode = smPartyTournament) then
   //  ScreenSong.CurrentPartyTime := 0;
 
-  // indicate that round is finished
-  Party.RoundPlayed;
-
   // get rankings for current round
-  Ranking := Party.Rounds[Party.CurrentRound].Ranking;
+  Ranking := Party.Rounds[Party.CurrentRound].CommittedResult.Ranking;
+  RoundTeams := Party.RoundTeams;
   for Team := 0 to High(TextRoundPoints) do
   begin
-    HasTeam := Team < Length(Party.Teams);
+    HasTeam := Team < Length(RoundTeams);
     Text[TextScoreTeam[Team]].Visible := HasTeam;
     TextIndex := TextRoundPoints[Team];
     if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam;
     Text[TextNameTeam[Team]].Visible := HasTeam;
     Statics[StaticTeam[Team]].Visible := HasTeam;
     Statics[StaticTeamBG[Team]].Visible := HasTeam;
-    Statics[StaticTeamDeco[Team]].Visible := HasTeam;
+    Statics[StaticTeamDeco[Team]].Visible := HasTeam and
+      (not Theme.PartyScore.DecoTextures.ChangeTextures or (Team < Length(Ranking)));
     if not HasTeam then Continue;
 
-    Text[TextNameTeam[Team]].Text := UTF8String(Party.Teams[Team].Name);
+    Text[TextNameTeam[Team]].Text := UTF8String(RoundTeams[Team].Name);
     if Theme.PartyScore.DecoTextures.ChangeTextures and (Team < Length(Ranking)) then
     begin
       Rank := Ranking[Team].Rank - 1;
@@ -297,7 +297,7 @@ begin
       end;
     end;
     RoundPoints := Party.CurrentRoundPoints(Team);
-    Total := IntToStr(Party.Teams[Team].Score + RoundPoints);
+    Total := IntToStr(RoundTeams[Team].Score);
     Gain := Format(Language.Translate('PARTY_SCORE_ROUND_POINTS'), [RoundPoints]);
     if TextIndex >= 0 then
       Text[TextIndex].Text := Gain
