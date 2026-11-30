@@ -99,6 +99,7 @@ function ULuaScreenSing_SetSettings(L: Plua_State): Integer; cdecl;
       | NoteType: integer - 0 freestyle, 1 normal, 2 golden, 3 rap, 4 golden rap
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
+function ULuaScreenSing_GetSingerSongLines(L: Plua_State): Integer; cdecl;
 function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
@@ -114,7 +115,7 @@ function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
 function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..24] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..25] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
     (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
@@ -128,6 +129,7 @@ const
     (name:'GetSettings';func:ULuaScreenSing_GetSettings),
     (name:'SetSettings';func:ULuaScreenSing_SetSettings),
     (name:'GetSongLines';func:ULuaScreenSing_GetSongLines),
+    (name:'GetSingerSongLines';func:ULuaScreenSing_GetSingerSongLines),
     (name:'GetPerformanceComplete';func:ULuaScreenSing_GetPerformanceComplete),
     (name:'SetPerformanceEffects';func:ULuaScreenSing_SetPerformanceEffects),
     (name:'HasInstrumentalTrack';func:ULuaScreenSing_HasInstrumentalTrack),
@@ -432,6 +434,8 @@ end;
 function ULuaScreenSing_SetAudienceCue(L: Plua_State): integer; cdecl;
 var
   Phase, Caption: UTF8String;
+  Team: integer;
+  TeamNumber: lua_Number;
 begin
   Result := 0;
   if not Assigned(ScreenSing) or not Assigned(Party) or not Assigned(Lua_GetOwner(L)) then Exit;
@@ -444,7 +448,16 @@ begin
     Caption := lua_tostring(L, 2);
     if ((Phase <> 'ready') and (Phase <> 'sing')) or (Length(Caption) > 240) then Exit;
   end;
-  ScreenSing.SendAudienceCue(Phase, Caption);
+  Team := 0;
+  if not lua_isnoneornil(L, 3) then
+  begin
+    if lua_type(L, 3) <> LUA_TNUMBER then Exit;
+    TeamNumber := lua_tonumber(L, 3);
+    if not ((TeamNumber >= 1) and (TeamNumber <= Length(Party.RoundTeams))) then Exit;
+    Team := Trunc(TeamNumber);
+    if Team <> TeamNumber then Exit;
+  end;
+  ScreenSing.SendAudienceCue(Phase, Caption, Team);
 end;
 
 function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
@@ -834,12 +847,11 @@ end;
       | Tone: integer     - pitch that has to be sung, full range
       | NoteType: integer - 0 freestyle, 1 normal, 2 golden, 3 rap, 4 golden rap
       | Text: string      - text of this fragment }
-function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
+procedure PushSongLines(L: Plua_State; Track: integer);
   var
     I, J, LineEndBeat: Integer;
 begin
-  Result := 1;
-  if Assigned(CurrentSong) and (Length(CurrentSong.Tracks) >= 1) then
+  if Assigned(CurrentSong) and (Track >= 0) and (Track < Length(CurrentSong.Tracks)) then
   begin
     lua_ClearStack(L);
 
@@ -847,10 +859,10 @@ begin
       luaL_Error(L, PChar('can''t allocate enough stack space in ULuaScreenSing_GetSongLines'));
 
     // lines array table
-    lua_CreateTable(L, Length(CurrentSong.Tracks[0].Lines), 0);
+    lua_CreateTable(L, Length(CurrentSong.Tracks[Track].Lines), 0);
 
-    for I := 0 to High(CurrentSong.Tracks[0].Lines) do
-    with CurrentSong.Tracks[0].Lines[I] do
+    for I := 0 to High(CurrentSong.Tracks[Track].Lines) do
+    with CurrentSong.Tracks[Track].Lines[I] do
     begin
       lua_pushInteger(L, I+1);
 
@@ -925,6 +937,32 @@ begin
     lua_ClearStack(L);
     lua_pushNil(L);
   end;
+end;
+
+function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
+begin
+  PushSongLines(L, 0);
+  Result := 1;
+end;
+
+{ During singing, return the chart and its one-based track for this singer slot. }
+function ULuaScreenSing_GetSingerSongLines(L: Plua_State): Integer; cdecl;
+var
+  Slot, Track: integer;
+  SlotNumber: lua_Number;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not ScreenSing.ShowFinish or not Assigned(CurrentSong) or
+     (lua_type(L, 1) <> LUA_TNUMBER) then Exit;
+  SlotNumber := lua_tonumber(L, 1);
+  if not ((SlotNumber >= 1) and (SlotNumber <= Length(Player))) then Exit;
+  Slot := Trunc(SlotNumber);
+  if Slot <> SlotNumber then Exit;
+  Track := Player[Slot - 1].Track;
+  if (Track < 0) or (Track >= Length(CurrentSong.Tracks)) then Exit;
+  PushSongLines(L, Track);
+  lua_pushinteger(L, Track + 1);
+  Result := 2;
 end;
 
 finalization

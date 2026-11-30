@@ -21,6 +21,8 @@ type
     destructor Destroy; override;
     function Prepare(const Filename: IPath; AllowInstrumental: boolean): boolean;
     function PlayClue(const Clue: string; ElapsedMs: integer): boolean;
+    procedure PauseClue;
+    procedure ResumeClue;
     procedure StopAudio;
     procedure HideVideo;
     procedure DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean);
@@ -175,6 +177,18 @@ begin
     AudioPlayback.Close;
     FAudioOpen := false;
   end;
+end;
+
+procedure TPartyQuizMedia.PauseClue;
+begin
+  if FAudioOpen then AudioPlayback.Pause
+  else if Assigned(FMelody) then FMelody.Pause;
+end;
+
+procedure TPartyQuizMedia.ResumeClue;
+begin
+  if FAudioOpen then AudioPlayback.Play
+  else if (FCurrentClue = 'melody') and Assigned(FMelody) then FMelody.Play;
 end;
 
 procedure TPartyQuizMedia.HideVideo;

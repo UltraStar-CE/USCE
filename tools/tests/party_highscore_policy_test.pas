@@ -16,6 +16,7 @@ begin
   Party.Clear;
   Party.DefaultModeInfo(Item);
   Item.Name := 'FixtureSubset';
+  Item.PrivateQuiz := true;
   Item.SessionOption := 'fixture_bonus';
   SetLength(Item.Options, 1);
   Item.Options[0].Key := 'songs';

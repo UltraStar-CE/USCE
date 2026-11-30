@@ -89,7 +89,7 @@ function plugin_init()
     key = "choir", label = "PARTY_OPTION_CHOIR", values = {0, 1}, default = 0,
     labels = {[0] = "OPTION_VALUE_OFF", [1] = "PARTY_CHOIR_REHEARSAL"},
   }
-  if ScreenSing.SupportsScoredChoir and ScreenSing.SupportsScoredChoir() then
+  if ScreenSing.GetSingerSongLines and ScreenSing.SupportsScoredChoir and ScreenSing.SupportsScoredChoir() then
     local option = randomOptions[#randomOptions]
     option.values[3], option.labels[2] = 2, "PARTY_CHOIR_SCORED"
   end
@@ -180,13 +180,96 @@ local function SyncSingingMessage()
   ScreenSing.ShowMessage(passMicCaption or sharedCaption or choirCaption)
 end
 
-local function SetChoirCue(phase)
-  local label
-  if phase == "ready" then label = Usdx.Translate("PARTY_CHOIR_READY") end
-  if phase == "sing" then label = Usdx.Translate("PARTY_CHOIR_SING") end
+local function ChoirLabel(phase)
+  if phase == "ready" then return Usdx.Translate("PARTY_CHOIR_READY") end
+  if phase == "sing" then return Usdx.Translate("PARTY_CHOIR_SING") end
+end
+
+local function SendChoirCue(phase, team)
+  if type(ScreenSing.SetAudienceCue) == "function" then
+    ScreenSing.SetAudienceCue(phase, ChoirLabel(phase), team)
+  end
+end
+
+local function SetChoirCaption(phase)
+  local label = ChoirLabel(phase)
+  if choirCaption == label then return end
   choirCaption = label
   SyncSingingMessage()
-  if type(ScreenSing.SetAudienceCue) == "function" then ScreenSing.SetAudienceCue(phase, label) end
+end
+
+local function SetChoirCue(phase)
+  SetChoirCaption(phase)
+  SendChoirCue(phase)
+end
+
+local function ClearChoir()
+  if choir.teams then
+    for _, plan in ipairs(choir.teams) do
+      choirRule.clear(plan, plan.emit)
+    end
+    SetChoirCaption(nil)
+  else
+    choirRule.clear(choir, SetChoirCue)
+  end
+end
+
+local function PrepareTeamChoir(song)
+  ClearChoir()
+  choir.teams = nil
+  if not teamScoring.bind(scoreSource, rows) then return end
+  local teamCharts = {}
+  for team, group in ipairs(scoreSource.groups) do
+    local chart, track = ScreenSing.GetSingerSongLines(group.members[1])
+    if chart == nil or track == nil then return end
+    teamCharts[team] = {chart = chart, track = track}
+  end
+
+  local plans, phonesByTeam = {}, {}
+  local scoreChoir = choir.phones ~= nil
+  if scoreChoir then
+    for team = 1, #teamCharts do phonesByTeam[team] = {} end
+    for _, phone in ipairs(choir.phones) do
+      local teamPhones = phonesByTeam[phone.team]
+      if teamPhones then teamPhones[#teamPhones + 1] = phone end
+    end
+    for _, teamPhones in ipairs(phonesByTeam) do
+      if #teamPhones == 0 then
+        scoreChoir = false
+        break
+      end
+    end
+  end
+  choir.teams, choir.song = {}, song
+  for team, assigned in ipairs(teamCharts) do
+    local chartPlan = plans[assigned.track]
+    if not chartPlan then
+      local timeline = choirRule.plan(assigned.chart, math.random, false, true)
+      chartPlan = {timeline = timeline, samples = choirRule.pitchSamples(assigned.chart, timeline)}
+      plans[assigned.track] = chartPlan
+    end
+    local plan = {timeline = chartPlan.timeline, samples = chartPlan.samples,
+      emit = function(phase) SendChoirCue(phase, team) end}
+    if scoreChoir then
+      plan.phones = phonesByTeam[team]
+      plan.bonus = choirRule.newBonus(plan.phones, #rows, #plan.samples, choirBonusCap, team)
+    end
+    choir.teams[team] = plan
+  end
+end
+
+local function UpdateChoir(time, playback)
+  if not choir.teams then
+    if choir.timeline then choirRule.update(choir, time, playback, SetChoirCue) end
+    return
+  end
+  local phase
+  for _, plan in ipairs(choir.teams) do
+    choirRule.update(plan, time, playback, plan.emit)
+    if plan.phase == "sing" or not phase then phase = plan.phase end
+    if plan.phones then choirRule.observe(plan, time, playback, ScreenSing.ReadChoirWindow) end
+  end
+  SetChoirCaption(phase)
 end
 
 local function SetSharedCue(phase)
@@ -306,8 +389,9 @@ function StartRandomRace()
   end
   if challenges then challenges.applied, challenges.playback = 0, nil end
   if choir then
-    choirRule.clear(choir, SetChoirCue)
+    ClearChoir()
     choir.playback = nil
+    if ScreenSing.GetSingerSongLines then choir.teams, choir.song = nil, nil end
   end
   if not nativeCues and (roundCues or 0) > 0 then
     local settings = {}
@@ -324,9 +408,9 @@ function StartRandomRace()
   if choir and choir.scored then
     local plan = choir
     plan.phones = ScreenSing.GetChoirPhones()
-    plan.invalid, plan.capturePlayback, plan.floorFor = nil, nil, nil
-    if plan.samples then plan.bonus = choirRule.newBonus(plan.phones, #rows, #plan.samples, choirBonusCap) end
-    scoreSource.bonusScore = function(team) return choirRule.points(plan.bonus, team) end
+    scoreSource.bonusScore = function(team)
+      return choirRule.points(plan.teams and plan.teams[team].bonus, team)
+    end
   end
   survival = survivalRule and {active = #rows, eliminated = {}, frozen = {}, checkpoint = 0}
   if type(Party.SetLineCheckpointEnabled) == "function" then
@@ -345,7 +429,7 @@ function PrepareRaceSong()
   local _, _, song, _, _, _, clip = ScreenSing.GetPerformancePosition()
   if song == nil then return end
   local needsChallenges = challenges and challenges.song ~= song
-  local needsChoir = choir and choir.song ~= song
+  local needsChoir = choir and not ScreenSing.GetSingerSongLines and choir.song ~= song
   local needsPass = passMic and passMic.song ~= song
   local needsShared = sharedLines and sharedLines.song ~= song
   if not needsChallenges and not needsChoir and not needsPass and not needsShared then return end
@@ -368,10 +452,6 @@ function PrepareRaceSong()
   if needsChoir then
     choirRule.clear(choir, SetChoirCue)
     choir.timeline, choir.song = choirRule.plan(chart, math.random), song
-    if choir.phones then
-      choir.samples = choirRule.pitchSamples(chart, choir.timeline)
-      choir.bonus = choirRule.newBonus(choir.phones, #rows, #choir.samples, choirBonusCap)
-    end
   end
 end
 local function ShowRaceScores(scores, changed)
@@ -560,9 +640,11 @@ function CheckRandomTarget()
   if choir and rows and not places then
     local _, playback, song, time = ScreenSing.GetPerformancePosition()
     if time ~= nil and song ~= nil then
-      if choir.song ~= song then PrepareRaceSong() end
-      if choir.timeline then choirRule.update(choir, time, playback, SetChoirCue) end
-      if choir.phones then choirRule.observe(choir, time, playback, ScreenSing.ReadChoirWindow) end
+      -- Native singer tracks are finalized after the song-loaded callback.
+      if choir.song ~= song then
+        if ScreenSing.GetSingerSongLines then PrepareTeamChoir(song) else PrepareRaceSong() end
+      end
+      UpdateChoir(time, playback)
     end
   end
   if passMic and rows and not places then
@@ -595,7 +677,7 @@ function CheckRandomTarget()
     end
   end
   if challenges and places then lineEffects.clear(challenges) end
-  if choir and places then choirRule.clear(choir, SetChoirCue) end
+  if choir and places then ClearChoir() end
   if sharedLines and places then choirRule.clear(sharedLines, SetSharedCue) end
   return true
 end
@@ -603,7 +685,7 @@ end
 function RankRandomTeams()
   if challenges then lineEffects.clear(challenges) end
   challenges = nil
-  if choir then choirRule.clear(choir, SetChoirCue) end
+  if choir then ClearChoir() end
   choir = nil
   if sharedLines then choirRule.clear(sharedLines, SetSharedCue) end
   sharedLines = nil

@@ -202,7 +202,7 @@ type
     function TeamSingerIndex(Team, Voice: integer): integer;
     function LocalTeamSingerSlot(Slot: integer): boolean;
     function TeamSingerParticipantId(Slot: integer): UTF8String;
-    function AudienceCueTargets: TPartyAudienceTargets;
+    function AudienceCueTargets(OnlyTeam: integer = 0): TPartyAudienceTargets;
     function TeamSingerPhoneId(Slot: integer): UTF8String;
     function OwnsCurrentRound(Owner: integer): boolean;
     function IsPrivateQuiz: boolean;
@@ -592,9 +592,6 @@ begin
           Break;
         end;
     if not Enabled or not ModePlayable(I) or (TimesPlayed[I] > Fewest) then Continue;
-    if Modes[I].PrivateQuiz and not RemoteBridgeIPC.PartyQuizSupported then Continue;
-    if ((Modes[I].SessionOption = 'audience_choice') or (Modes[I].SessionOption = 'rapid_tap') or
-       (Modes[I].SessionOption = 'spectator_challenge')) and not RemoteBridgeIPC.PartyAudienceSupported then Continue;
     if TimesPlayed[I] < Fewest then Count := 0;
     Fewest := TimesPlayed[I];
     Candidates[Count] := I;
@@ -642,10 +639,17 @@ begin
 end;
 
 { returns true if a mode is playable with current playerconfig }
+function NeedsRemoteAudience(const Option: string): boolean;
+begin
+  Result := (Option = 'audience_choice') or (Option = 'rapid_tap') or
+    (Option = 'spectator_challenge');
+end;
+
 function TPartyGame.ModePlayable(I: integer): boolean;
   var
     J: integer;
 begin
+  if NeedsRemoteAudience(Modes[I].SessionOption) and (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then Exit(false);
   if (Length(Teams) = 0) then
     Result := true
   else
@@ -1602,7 +1606,7 @@ begin
   if Index >= 0 then Result := RoundTeams[Team].Players[Index].ParticipantId;
 end;
 
-function TPartyGame.AudienceCueTargets: TPartyAudienceTargets;
+function TPartyGame.AudienceCueTargets(OnlyTeam: integer): TPartyAudienceTargets;
 var
   Team, Member, Voice, Count: integer;
   Id: UTF8String;
@@ -1611,6 +1615,8 @@ begin
   Result := nil;
   if (not bPartyGame) or (ActiveMode < 0) then Exit;
   for Team := 0 to High(RoundTeams) do
+  begin
+    if (OnlyTeam <> 0) and (Team + 1 <> OnlyTeam) then Continue;
     for Member := 0 to High(RoundTeams[Team].Players) do
     begin
       Id := RoundTeams[Team].Players[Member].ParticipantId;
@@ -1623,6 +1629,7 @@ begin
       SetLength(Result, Count + 1);
       Result[Count] := Id;
     end;
+  end;
 end;
 
 function TPartyGame.TeamSingerPhoneId(Slot: integer): UTF8String;
@@ -2109,6 +2116,8 @@ begin
   Result := Rounds[CurRound].UnavailableReason;
   if Result = '' then Result := TeamRosterBlockReason;
   if Result <> '' then Exit;
+  if NeedsRemoteAudience(Modes[ActiveMode].SessionOption) and (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then
+    Exit('PARTY_AUDIENCE_UNAVAILABLE');
   if IsPrivateQuiz then Exit;
   HandoffReady := RefreshMicHandoff;
   HasParticipant := false;

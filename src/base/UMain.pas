@@ -1179,7 +1179,7 @@ var
   KeyCharUnicode: UCS4Char;
   KeyTextUnicode: UCS4String;
   KeyTextIndex: integer;
-  ContinueSearchText: boolean;
+  ContinueTextInput: boolean;
   SimKey: LongWord;
   mouseDown: boolean;
   mouseBtn:  integer;
@@ -1381,17 +1381,19 @@ begin
             else if (Display.ShouldHandleInput(LongWord(SimKey), KeyCharUnicode, true, SuppressKey)) then
             begin
               // check if screen wants to exit
-              ContinueSearchText := (Event.type_ = SDL_TEXTINPUT) and
-                (Display.CurrentScreen = @ScreenSong) and (Ini.SongKeyboard = 0) and
-                not ScreenSongMenu.Visible and not ScreenSongJumpto.Visible;
+              ContinueTextInput := (Event.type_ = SDL_TEXTINPUT) and
+                ((Display.CurrentScreen = @ScreenPartyQuiz) or
+                ((Display.CurrentScreen = @ScreenSong) and (Ini.SongKeyboard = 0) and
+                not ScreenSongMenu.Visible and not ScreenSongJumpto.Visible));
               ControllerKeyInput := ShouldSimulateJoystickKeyInput(Event);
               try
-                KeepGoing := Display.ParseInput(SimKey, KeyCharUnicode, true, Event.key._repeat > 0);
+                KeepGoing := Display.ParseInput(SimKey, KeyCharUnicode, true,
+                  (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat > 0));
               finally
                 ControllerKeyInput := false;
               end;
               // SDL can deliver several composed Unicode characters in one event.
-              if ContinueSearchText and KeepGoing then
+              if ContinueTextInput and KeepGoing then
                 for KeyTextIndex := 1 to High(KeyTextUnicode)-1 do
                   if Display.ShouldHandleInput(0, KeyTextUnicode[KeyTextIndex], true, SuppressKey) then
                   begin
