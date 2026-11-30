@@ -54,7 +54,7 @@ type
     FOnPartyFormation: TRemotePartyFormationEvent;
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
-    FPartyQuizSupported, FPartyAudienceSupported: boolean;
+    FPartyQuizSupported, FPartyAudienceSupported, FPartyCheerSupported: boolean;
     FPartyFormationSupported, FPartyRosterEditSupported: boolean;
     FDisplayCode: UTF8String;
     FStatusSeq: integer;
@@ -71,7 +71,7 @@ type
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
-    procedure SetPartyAudienceSupported(Supported: boolean);
+    procedure SetPartyAudienceSupported(Supported, Cheer: boolean);
     procedure SetPartyQuizSupported(Supported: boolean);
     procedure SetPartyFormationSupported(Supported, RosterEdit: boolean);
     procedure ClearPlayers;
@@ -99,6 +99,7 @@ type
     procedure SendJsonMessage(const JsonMessage: string);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
     function PartyAudienceSupported: boolean;
+    function PartyCheerSupported: boolean;
     function HasPartyClientsForAudience: boolean;
     function PartyQuizSupported: boolean;
     function PartyFormationSupported: boolean;
@@ -383,6 +384,7 @@ begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
       FPartyAudienceSupported := false;
+      FPartyCheerSupported := false;
       FPartyQuizSupported := false;
       FPartyFormationSupported := false;
       FPartyRosterEditSupported := false;
@@ -395,11 +397,12 @@ begin
   end;
 end;
 
-procedure TRemoteBridgeIPC.SetPartyAudienceSupported(Supported: boolean);
+procedure TRemoteBridgeIPC.SetPartyAudienceSupported(Supported, Cheer: boolean);
 begin
   EnterCriticalSection(FStatusLock);
   try
     FPartyAudienceSupported := FConnected and Supported;
+    FPartyCheerSupported := FPartyAudienceSupported and Cheer;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -415,6 +418,16 @@ begin
       for Player in FPlayers do
         if Player.Connected then Exit(true);
     Result := false;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyCheerSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyCheerSupported;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -1143,7 +1156,7 @@ begin
     if (DisplayCode <> '') then
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
-      FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false));
+      FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false), JsonGetBool(Obj, 'partyCheerV1', false));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
         JsonGetBool(Obj, 'partyRosterEditV1', false));
@@ -1156,7 +1169,7 @@ begin
     if (DisplayCode <> '') then
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
-      FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false));
+      FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false), JsonGetBool(Obj, 'partyCheerV1', false));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       if Assigned(FOwner.OnPartyQuiz) and (Obj.Get('interruptedQuizId', '') <> '') then
         FOwner.OnPartyQuiz(Obj);
