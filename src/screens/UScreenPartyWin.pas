@@ -172,6 +172,7 @@ end;
 
 procedure TScreenPartyWin.OnShow;
 var
+  Standings: TPartyTeams;
   TieCaption: UTF8String;
  I, Row, Rank: integer;
  Ranking: AParty_TeamRanking;
@@ -193,6 +194,7 @@ begin
 
   // get team ranking
   // Ranking is sorted by score
+  Standings := Party.StandingsTeams;
   Ranking := Party.GetTeamRanking;
   for Row := 1 to High(RankDecoration) do
     for Rank := 1 to Row do
@@ -211,10 +213,10 @@ begin
   end
   else if TieCaption <> '' then
     Text[TextWinner].Text := TieCaption;
-  if (Length(Party.Teams) >= 1) then
+  if (Length(Standings) >= 1) then
   begin
-    Text[TextScoreTeam1].Text := IntToStr(Party.Teams[Ranking[0].Team].Score);
-    Text[TextNameTeam1].Text := Party.Teams[Ranking[0].Team].Name;
+    Text[TextScoreTeam1].Text := IntToStr(Standings[Ranking[0].Team].Score);
+    Text[TextNameTeam1].Text := Standings[Ranking[0].Team].Name;
 
     Text[TextScoreTeam1].Visible := true;
     Text[TextNameTeam1].Visible := true;
@@ -252,10 +254,10 @@ begin
     Statics[StaticTeam1BG].Visible := false;
   end;
 
-  if (Length(Party.Teams) >= 2) then
+  if (Length(Standings) >= 2) then
   begin
-    Text[TextScoreTeam2].Text := IntToStr(Party.Teams[Ranking[1].Team].Score);
-    Text[TextNameTeam2].Text := Party.Teams[Ranking[1].Team].Name;
+    Text[TextScoreTeam2].Text := IntToStr(Standings[Ranking[1].Team].Score);
+    Text[TextNameTeam2].Text := Standings[Ranking[1].Team].Name;
 
     Text[TextScoreTeam2].Visible := true;
     Text[TextNameTeam2].Visible := true;
@@ -293,10 +295,10 @@ begin
     Statics[StaticTeam2BG].Visible := false;
   end;
 
-  if (Length(Party.Teams) >= 3) then
+  if (Length(Standings) >= 3) then
   begin
-    Text[TextScoreTeam3].Text := IntToStr(Party.Teams[Ranking[2].Team].Score);
-    Text[TextNameTeam3].Text := Party.Teams[Ranking[2].Team].Name;
+    Text[TextScoreTeam3].Text := IntToStr(Standings[Ranking[2].Team].Score);
+    Text[TextNameTeam3].Text := Standings[Ranking[2].Team].Name;
 
     Text[TextScoreTeam3].Visible := true;
     Text[TextNameTeam3].Visible := true;

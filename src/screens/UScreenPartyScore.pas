@@ -44,6 +44,8 @@ uses
 
 type
   TScreenPartyScore = class(TMenu)
+    private
+      FRosterHint: integer;
     public
       TextScoreTeam:    array[0..2] of integer;
       TextRoundPoints:  array[0..2] of integer;
@@ -57,6 +59,8 @@ type
       destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
+      procedure OnHide; override;
+      function Draw: boolean; override;
   end;
 
 const
@@ -70,7 +74,7 @@ uses
   ULanguage,
   ULog,
   UMain,
-  UParty,
+  UParty, URemoteBridgeIPC,
   USkins,
   USong,
   UUnicodeUtils;
@@ -80,6 +84,21 @@ begin
   Result := true;
   if (PressedDown) then
   begin // Key Down
+    if not Repeated and (PressedKey = SDLK_F8) and Party.CanEditRoster then
+    begin
+      ScreenPartyPlayer.ToggleRosterEdit;
+      Exit;
+    end;
+    if ScreenPartyPlayer.RosterEditOpen then
+    begin
+      if not Repeated and (PressedKey = SDLK_F9) then ScreenPartyPlayer.TransferFormation;
+      if (PressedKey = SDLK_ESCAPE) or (PressedKey = SDLK_BACKSPACE) then
+      begin
+        ScreenPartyPlayer.CloseFormation;
+        Exit;
+      end;
+      if (PressedKey = SDLK_RETURN) and not ScreenPartyPlayer.RosterEditReady then Exit;
+    end;
     // check normal keys
     case PressedKey of
       SDLK_Q:
@@ -120,6 +139,7 @@ constructor TScreenPartyScore.Create;
 var
   CaptionIndex, TextOffset: integer;
   Team: integer;
+  HintStyle: TThemeText;
 
   function LoadDecoration(const TextureName, ColorName: string; TextureType: TTextureType): TTexture;
   var
@@ -175,6 +195,13 @@ begin
 
   TextOffset := Length(Text);
   LoadFromTheme(Theme.PartyScore);
+  HintStyle := Theme.PartyScore.TextWinner;
+  HintStyle.X := 400;
+  HintStyle.Y := 544;
+  HintStyle.Size := 18;
+  HintStyle.Align := 1;
+  HintStyle.Text := '';
+  FRosterHint := AddText(HintStyle);
   WinnerCaption := -1;
   for CaptionIndex := 0 to High(Theme.PartyScore.Text) do
     if Theme.PartyScore.Text[CaptionIndex].Text = Language.Translate('PARTY_SCORE_WINS2') then
@@ -189,6 +216,27 @@ begin
   DecoTex[0].Free;
   DecoTex[1].Free;
   Decotex[2].Free;
+  inherited;
+end;
+
+function TScreenPartyScore.Draw: boolean;
+var
+  Caption: UTF8String;
+begin
+  Caption := '';
+  if ScreenPartyPlayer.RosterEditOpen and not RemoteBridgeIPC.PartyRosterEditSupported then
+    ScreenPartyPlayer.CloseFormation;
+  if ScreenPartyPlayer.RosterEditReady then Caption := Language.Translate('PARTY_ROSTER_READY')
+  else if ScreenPartyPlayer.RosterEditOpen then Caption := Language.Translate('PARTY_ROSTER_OPEN')
+  else if Party.CanEditRoster and RemoteBridgeIPC.PartyRosterEditSupported then
+    Caption := Language.Translate('PARTY_ROSTER_EDIT');
+  if Text[FRosterHint].Text <> Caption then Text[FRosterHint].Text := Caption;
+  Result := inherited Draw;
+end;
+
+procedure TScreenPartyScore.OnHide;
+begin
+  if ScreenPartyPlayer.RosterEditOpen then ScreenPartyPlayer.CloseFormation;
   inherited;
 end;
 

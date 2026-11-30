@@ -54,7 +54,7 @@ type
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
     FPartyQuizSupported: boolean;
-    FPartyFormationSupported: boolean;
+    FPartyFormationSupported, FPartyRosterEditSupported: boolean;
     FDisplayCode: UTF8String;
     FStatusSeq: integer;
     FGameStateSeq: integer;
@@ -71,7 +71,7 @@ type
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
     procedure SetPartyQuizSupported(Supported: boolean);
-    procedure SetPartyFormationSupported(Supported: boolean);
+    procedure SetPartyFormationSupported(Supported, RosterEdit: boolean);
     procedure ClearPlayers;
     procedure UpsertPlayer(const PlayerId, Name, Role: UTF8String; Slot, Difficulty: integer;
       const AvatarId, AvatarFile: UTF8String);
@@ -98,6 +98,7 @@ type
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
     function PartyQuizSupported: boolean;
     function PartyFormationSupported: boolean;
+    function PartyRosterEditSupported: boolean;
     function PartyFormationPlayers(out Players: TRemoteBridgePlayers): boolean;
     procedure PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
       const PhoneOwners: TPartyMicOwners);
@@ -378,6 +379,7 @@ begin
       FDisplayCode := DisplayCode;
       FPartyQuizSupported := false;
       FPartyFormationSupported := false;
+      FPartyRosterEditSupported := false;
       FPartyMicRequestId := '';
       FPartyMicRequestStatus := pmrsUnknown;
       Inc(FStatusSeq);
@@ -397,11 +399,12 @@ begin
   end;
 end;
 
-procedure TRemoteBridgeIPC.SetPartyFormationSupported(Supported: boolean);
+procedure TRemoteBridgeIPC.SetPartyFormationSupported(Supported, RosterEdit: boolean);
 begin
   EnterCriticalSection(FStatusLock);
   try
     FPartyFormationSupported := FConnected and Supported;
+    FPartyRosterEditSupported := FPartyFormationSupported and RosterEdit;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -412,6 +415,16 @@ begin
   EnterCriticalSection(FStatusLock);
   try
     Result := FConnected and FPartyFormationSupported;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PartyRosterEditSupported: boolean;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FPartyRosterEditSupported;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -1090,7 +1103,8 @@ begin
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
-      FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false));
+      FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
+        JsonGetBool(Obj, 'partyRosterEditV1', false));
       if NativeRelayRequested then Log.LogStatus('Room code: ' + DisplayCode, 'Remote relay');
     end;
   end
@@ -1103,7 +1117,8 @@ begin
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       if Assigned(FOwner.OnPartyQuiz) and (Obj.Get('interruptedQuizId', '') <> '') then
         FOwner.OnPartyQuiz(Obj);
-      FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false));
+      FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
+        JsonGetBool(Obj, 'partyRosterEditV1', false));
     end;
   end
   else if (MessageType = 'remote.players.snapshot') then
