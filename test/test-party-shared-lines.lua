@@ -15,6 +15,16 @@ assert(#timeline == 1 and timeline[1].chartIndex == 2)
 assert(#phrases.plan({chart[1], chart[5]}, function() error("No eligible phrases") end, true) == 0)
 assert(#phrases.plan({chart[6]}, function() return 0 end, true) == 1)
 
+local ordinary = {}
+for index = 1, 20 do ordinary[index] = line(index, "Ordinary " .. index) end
+assert(#phrases.plan(ordinary, function() return 0 end, true) == 1)
+timeline = phrases.plan(ordinary, function() return 0.99 end, true)
+assert(#timeline == 2 and timeline[1].chartIndex ~= timeline[2].chartIndex)
+
+-- Golden rap is golden for sharing, even though it has no target pitch for choir.
+timeline = phrases.plan({chart[6], line(7, "Gold rap", 4)}, function() return 0 end, true)
+assert(#timeline == 1 and timeline[1].chartIndex == 2)
+
 local options, mode, rows, rank, now, cues, finished = {shared_lines=1}, nil, nil, nil, 0, {}, false
 local assigned = 2
 function register() end

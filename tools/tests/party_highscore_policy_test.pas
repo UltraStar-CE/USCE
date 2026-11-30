@@ -40,7 +40,7 @@ begin
   SetLength(Party.FormationDefaults, 3);
   Party.FormationDefaults[1] := 3;
   Party.FormationDefaults[0] := 1;
-  SetLength(Planned, 10);
+  SetLength(Planned, 102);
   for I := 0 to High(Planned) do Planned[I] := Party_Round_Random;
   Check(Party.StartGame(Planned), 'Start configured random session');
   Chosen := 0;
@@ -51,7 +51,7 @@ begin
       Check(Party.Rounds[I].Options[0] = 3, 'Carry the organizer setting into the drawn activity');
     end
     else Check(Party.Rounds[I].Mode = Custom, 'Exclude disabled activities and legacy presets');
-  Check(Chosen = 5, 'Both enabled activities get equal turns');
+  Check(Chosen = Length(Planned) div 2, 'Both enabled activities get equal turns');
   Check(Party.OfferRegularRound(true), 'Switch a preflight round to regular singing');
   Check(Party.Modes[Party.Rounds[0].Mode].Name = 'Duel', 'Use regular singing only for this round');
   Party.Clear;
@@ -114,6 +114,70 @@ begin
   Check(Party.Rounds[0].Teams[0].Name = 'First team', 'Keep completed roster after advancing');
 end;
 
+procedure CheckRosterTeamReplacement;
+var
+  Item: TParty_ModeInfo;
+  Planned: ARounds;
+  Draft: TPartyGame;
+  Standings: TPartyTeams;
+  RetiredScore, RetainedScore: integer;
+begin
+  Party.Clear;
+  Party.DefaultModeInfo(Item);
+  Item.Name := 'ReplacementFixture';
+  Item.PrivateQuiz := true;
+  Check(Party.RegisterMode(Item), 'Register the replacement fixture');
+  Party.AddTeam('Gold');
+  Party.AddPlayer(0, 'Gold singer');
+  Party.AddTeam('Blue');
+  Party.AddPlayer(1, 'Blue singer', 'moving-phone', true);
+  Party.AddTeam('Green');
+  Party.AddPlayer(2, 'Green singer');
+  SetLength(Planned, 2);
+  Planned[0] := High(Party.Modes);
+  Planned[1] := Planned[0];
+  Check(Party.StartGame(Planned), 'Start with three teams');
+  Check(Party.CompleteQuizRound(0, [0, 20, 10]), 'Commit the round before editing');
+  RetiredScore := Party.Teams[1].Score;
+  RetainedScore := Party.Teams[2].Score;
+  Party.Teams[1].Players[0].TimesPlayed := 3;
+
+  Draft := TPartyGame.Create;
+  try
+    Draft.AddTeam('Gold');
+    Draft.AddPlayer(0, 'Gold singer');
+    Draft.AddTeam('Green');
+    Draft.Teams[1].FormationId := Party.Teams[2].FormationId;
+    Draft.AddPlayer(1, 'Green singer');
+    Draft.AddTeam('New team');
+    Draft.Teams[2].FormationId := 'party-new-team';
+    Draft.AddPlayer(2, 'Blue singer', 'moving-phone', true);
+    Check(Party.RemainingRoundsAllow(Draft), 'Permit a compatible add/remove draft');
+    Party.ReplaceCompletedRoster(Draft.Teams);
+    Check((Party.Teams[1].Name = 'Green') and (Party.Teams[1].Score = RetainedScore),
+      'Retain points with the stable team ID after a slot shifts');
+    Check((Party.Teams[2].Score = 0) and
+      (Party.Teams[2].Players[0].ParticipantId = 'moving-phone') and
+      (Party.Teams[2].Players[0].TimesPlayed = 3),
+      'A new team starts fresh while a moved singer retains phone identity and history');
+    Draft.AddTeam('Temporary team');
+    Draft.Teams[3].FormationId := 'party-temporary-team';
+    Draft.AddPlayer(3, 'Temporary singer');
+    Party.ReplaceCompletedRoster(Draft.Teams);
+    SetLength(Draft.Teams, 3);
+    Party.ReplaceCompletedRoster(Draft.Teams);
+    Standings := Party.StandingsTeams;
+    Check((Length(Standings) = 4) and (Standings[3].Name = 'Blue') and
+      (Standings[3].Score = RetiredScore), 'Keep the retired team that appears in historical standings');
+    Check(Party.NextRound = 1, 'Advance after editing the roster');
+    Check((Party.Rounds[0].Teams[1].Name = 'Blue') and
+      (Party.RoundTeams[1].Name = 'Green') and (Party.RoundTeams[2].Name = 'New team'),
+      'Past and future rounds use their own team snapshots');
+  finally
+    Draft.Free;
+  end;
+end;
+
 procedure CheckMixedPassMic;
 var
   Activity, SongCount, ClipSeconds: integer;
@@ -129,7 +193,7 @@ begin
     Info.Options[1].Key := 'pass_medley';
     Info.Options[1].DefaultValue := Activity;
     Info.Options[2].Key := 'medley_songs';
-    Info.Options[2].DefaultValue := 3;
+    Info.Options[2].DefaultValue := 24;
     Info.Options[3].Key := 'micro_seconds';
     Info.Options[3].DefaultValue := 12;
     for Team := 0 to High(Info.Options) do
@@ -148,7 +212,7 @@ begin
     Party.Rounds[0].Teams[1].NextPlayer := 0;
     Check(Party.IsPassMicRound, 'Recognize handoff activity');
     Check(Party.PassMedleyOptions(SongCount, ClipSeconds) = (Activity > 0), 'Use the selected medley mode');
-    if Activity > 0 then Check(SongCount = 3, 'Carry the medley clip count');
+    if Activity > 0 then Check(SongCount = 24, 'Carry a medley longer than five clips');
     Check(not Party.LocalHighscoresEnabled, 'Shared microphone cannot credit one singer');
     Check(Length(Party.PassMicRoster(0)) = 2, 'Neither phone is added to the cable rotation');
     Check((Party.PassMicRoster(0)[0] = 'Cable A') and (Party.PassMicRoster(0)[1] = 'Cable B'),
@@ -178,7 +242,7 @@ begin
   try
     Party.DefaultModeInfo(Info);
     Info.Name := 'Duel'; Party.RegisterMode(Info);
-    Info.Name := 'CustomFullSong'; Party.RegisterMode(Info);
+    Info.Name := 'CustomFullSong'; Info.RawHighscores := true; Party.RegisterMode(Info);
     Info.Name := 'SharedSingers'; Info.PlayerCount := 2; Party.RegisterMode(Info);
     for Team := 0 to 1 do
     begin
@@ -195,15 +259,34 @@ begin
     Check(not Party.LocalHighscoresEnabled, 'Duels-only must reject other modes');
     Ini.PartyHighscores := 2;
     Check(Party.LocalHighscoresEnabled, 'Full songs need no plugin opt-in');
+    Check(Party.RawHighscoresEnabled, 'Recognize an opted-in raw-score mode');
     Check(Party.CurrentSingerName(0) = 'Singer 0', 'Credit the actual singer');
+    Ini.PartyTeamSaveAction := 1;
+    Check(Party.TeamHighscorePolicy = 1, 'Unhosted parties use the desktop team setting');
+    Party.SetHostedHighscorePolicies(0, 2);
+    Check(not Party.LocalHighscoresEnabled and not Party.RawHighscoresEnabled and
+      (Party.TeamHighscorePolicy = 2), 'Phone host can disable both score types');
+    Party.SetHostedHighscorePolicies(1, 0);
+    Check(not Party.LocalHighscoresEnabled and (Party.TeamHighscorePolicy = 0),
+      'Duels-only and automatic team scoring are independent');
+    Party.Rounds[0].Mode := 0;
+    Check(Party.LocalHighscoresEnabled, 'The hosted Duels policy accepts a regular duel');
+    Party.Rounds[0].Mode := 1;
+    Party.SetHostedHighscorePolicies(2, -1);
+    Check(Party.LocalHighscoresEnabled and Party.RawHighscoresEnabled and
+      (Party.TeamHighscorePolicy = 0), 'A missing legacy option preserves the other hosted policy');
+    Check((Ini.PartyHighscores = 2) and (Ini.PartyTeamSaveAction = 1),
+      'Hosted settings never modify desktop configuration');
     Party.Rounds[0].Mode := 2;
     Check(not Party.LocalHighscoresEnabled, 'Shared singers are not individual scores');
     Party.Rounds[0].Mode := -1;
     Check(not Party.LocalHighscoresEnabled, 'Invalid mode must not save');
     Party.Clear;
     Check(not Party.LocalHighscoresEnabled, 'Inactive Party must not save');
+    Check(Party.TeamHighscorePolicy = 1, 'A new session restores the desktop team policy');
     CheckMixedPassMic;
     CheckFrozenRoster;
+    CheckRosterTeamReplacement;
     CheckSessionDraw;
     WriteLn('PASS: three Party highscore policies, custom modes and singer identity');
   finally
