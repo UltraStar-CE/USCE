@@ -45,6 +45,8 @@ uses
 type
   TScreenPartyTournamentOptions = class(TMenu)
     private
+      SelectHeatSize: integer;
+      HeatChoice: integer;
       SelectRoundsFinal: cardinal;
       SelectRounds2Final: cardinal;
       SelectRounds4Final: cardinal;
@@ -55,6 +57,7 @@ type
       Round4FinalCount: integer;
       Round8FinalCount: integer;
 
+      procedure UpdateRows;
     public
       constructor Create; override;
       procedure UpdateTournament;
@@ -69,7 +72,7 @@ const
 implementation
 
 uses
-  UGraphic,
+  UGraphic, URecord, UChallengeGroups,
   UHelp,
   UIni,
   ULanguage,
@@ -84,6 +87,13 @@ uses
 
 procedure TScreenPartyTournamentOptions.UpdateTournament();
 begin
+  if HeatChoice > 0 then
+  begin
+    PartyTournament.Groups := TChallengeGroups.Create;
+    PartyTournament.Groups.Configure(PartyTournament.PlayersCount, HeatChoice + 2,
+      StrToInt(IRoundCount[RoundFinalCount]));
+    Exit;
+  end;
 
   if (SelectsS[SelectRounds8Final].Visible) then
     PartyTournament.Rounds[0] := StrToInt(IRoundCount[Round8FinalCount]);
@@ -143,17 +153,20 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
           InteractInc;
+          UpdateRows;
         end;
       SDLK_LEFT:
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
           InteractDec;
+          UpdateRows;
         end;
     end;
   end;
 end;
 
 constructor TScreenPartyTournamentOptions.Create;
+var Control: TThemeSelectSlide;
 begin
   inherited Create;
 
@@ -163,6 +176,11 @@ begin
   Theme.PartyTournamentOptions.SelectRoundsFinal.oneItemOnly := true;
   Theme.PartyTournamentOptions.SelectRoundsFinal.showArrows := true;
   SelectRoundsFinal := AddSelectSlide(Theme.PartyTournamentOptions.SelectRoundsFinal, RoundFinalCount, IRoundCount);
+
+  Control := Theme.PartyTournamentOptions.SelectRoundsFinal;
+  Control.Text := Language.Translate('CHALLENGE_SINGERS_PER_HEAT');
+  Control.Y := Theme.PartyTournamentOptions.SelectRounds2Final.Y;
+  SelectHeatSize := AddSelectSlide(Control, HeatChoice, ['2']);
 
   Theme.PartyTournamentOptions.SelectRounds2Final.oneItemOnly := true;
   Theme.PartyTournamentOptions.SelectRounds2Final.showArrows := true;
@@ -180,25 +198,47 @@ begin
 end;
 
 procedure TScreenPartyTournamentOptions.OnShow;
+var Count, I: integer; Choices: array of UTF8String;
 begin
   inherited;
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentOptions)');
 
-  SelectsS[SelectRounds2Final].Visible := false;
-  SelectsS[SelectRounds4Final].Visible := false;
-  SelectsS[SelectRounds8Final].Visible := false;
+  Count := AudioInputProcessor.ConsecutiveInputCount;
+  if Count > PartyTournament.PlayersCount then Count := PartyTournament.PlayersCount;
+  if Count < 2 then Count := 2;
+  SetLength(Choices, Count - 1);
+  for I := 0 to High(Choices) do Choices[I] := IntToStr(I + 2);
+  HeatChoice := 0;
+  UpdateSelectSlideOptions(SelectHeatSize, Choices, HeatChoice);
+  SelectsS[SelectHeatSize].Visible := Count >= 3;
+  with Theme.PartyTournamentOptions do
+    if Count >= 3 then
+    begin
+      SelectsS[Self.SelectRounds2Final].SetY(SelectRounds4Final.Y);
+      SelectsS[Self.SelectRounds4Final].SetY(SelectRounds8Final.Y);
+      SelectsS[Self.SelectRounds8Final].SetY(2 * SelectRounds8Final.Y - SelectRounds4Final.Y);
+    end
+    else
+    begin
+      SelectsS[Self.SelectRounds2Final].SetY(SelectRounds2Final.Y);
+      SelectsS[Self.SelectRounds4Final].SetY(SelectRounds4Final.Y);
+      SelectsS[Self.SelectRounds8Final].SetY(SelectRounds8Final.Y);
+    end;
+  Interaction := 0;
+  UpdateRows;
+end;
 
-  if (PartyTournament.PlayersCount > 2) then
-    SelectsS[SelectRounds2Final].Visible := true;
-
-  if (PartyTournament.PlayersCount > 4) then
-    SelectsS[SelectRounds4Final].Visible := true;
-
-  if (PartyTournament.PlayersCount > 8) then
-    SelectsS[SelectRounds8Final].Visible := true;
-
+procedure TScreenPartyTournamentOptions.UpdateRows;
+begin
+  if HeatChoice > 0 then
+    SelectsS[SelectRoundsFinal].Text.Text := Language.Translate('CHALLENGE_SONGS_PER_SINGER')
+  else
+    SelectsS[SelectRoundsFinal].Text.Text := Language.Translate('PARTY_MODE_TOURNAMENT_ROUNDS_FINAL');
+  SelectsS[SelectRounds2Final].Visible := (HeatChoice = 0) and (PartyTournament.PlayersCount > 2);
+  SelectsS[SelectRounds4Final].Visible := (HeatChoice = 0) and (PartyTournament.PlayersCount > 4);
+  SelectsS[SelectRounds8Final].Visible := (HeatChoice = 0) and (PartyTournament.PlayersCount > 8);
 end;
 
 end.

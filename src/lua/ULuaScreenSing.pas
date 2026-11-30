@@ -87,20 +87,36 @@ function ULuaScreenSing_SetSettings(L: Plua_State): Integer; cdecl;
   structure of returned table:
     array [1.."count of lines"]
      \
-     | Start: integer - beat the line is displayed at (on top of lyrics display)
+     | Start, End: integer - first beat and exclusive end beat
+     | StartSeconds, EndSeconds: number - same positions on the song clock
+     | Scored: boolean - the line contains notes worth points
      | Lyric: string  - full lyric of the line
      | Notes: array [1.."count notes of this line"]
      \
       | Start: integer    - beat the note starts at
       | Length: integer   - length in beats
       | Tone: integer     - pitch that has to be sung, full range
-      | NoteType: integer - 0 for freestyle, 1 for normal, 2 for golden
+      | NoteType: integer - 0 freestyle, 1 normal, 2 golden, 3 rap, 4 golden rap
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
+function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_ShowMessage(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SetAudienceCue(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_SupportsScoredChoir(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetChoirPhones(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_ReadChoirWindow(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
+function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
 
 const
-  ULuaScreenSing_Lib_f: array [0..11] of lual_reg = (
+  ULuaScreenSing_Lib_f: array [0..24] of lual_reg = (
     (name:'GetScores';func:ULuaScreenSing_GetScores),
+    (name:'SetScoreRows';func:ULuaScreenSing_SetScoreRows),
     (name:'GetRating';func:ULuaScreenSing_GetRating),
     (name:'GetBPM';func:ULuaScreenSing_GetBPM),
     (name:'BeatsToSeconds';func:ULuaScreenSing_BeatsToSeconds),
@@ -111,7 +127,19 @@ const
     (name:'Finish';func:ULuaScreenSing_Finish),
     (name:'GetSettings';func:ULuaScreenSing_GetSettings),
     (name:'SetSettings';func:ULuaScreenSing_SetSettings),
-    (name:'GetSongLines';func:ULuaScreenSing_GetSongLines)
+    (name:'GetSongLines';func:ULuaScreenSing_GetSongLines),
+    (name:'GetPerformanceComplete';func:ULuaScreenSing_GetPerformanceComplete),
+    (name:'SetPerformanceEffects';func:ULuaScreenSing_SetPerformanceEffects),
+    (name:'HasInstrumentalTrack';func:ULuaScreenSing_HasInstrumentalTrack),
+    (name:'GetPerformancePosition';func:ULuaScreenSing_GetPerformancePosition),
+    (name:'ShowMessage';func:ULuaScreenSing_ShowMessage),
+    (name:'SetHiddenLyricLines';func:ULuaScreenSing_SetHiddenLyricLines),
+    (name:'SetAudienceCue';func:ULuaScreenSing_SetAudienceCue),
+    (name:'SupportsScoredChoir';func:ULuaScreenSing_SupportsScoredChoir),
+    (name:'GetChoirPhones';func:ULuaScreenSing_GetChoirPhones),
+    (name:'ReadChoirWindow';func:ULuaScreenSing_ReadChoirWindow),
+    (name:'GetLiveRatings';func:ULuaScreenSing_GetLiveRatings),
+    (name:'GetScoredChartRange';func:ULuaScreenSing_GetScoredChartRange)
   );
 
 implementation
@@ -123,8 +151,425 @@ uses
   UDisplay,
   UGraphic,
   UMusic,
+  ULyrics,
   ULuaUtils,
+  ULuaCore,
+  UParty,
+  UPartyPhoneIdentity,
+  UPhoneAudio,
+  URecord,
+  URemoteBridgeIPC,
+  USingScores,
   SysUtils;
+
+const ScoredChoirPrototype = {$IFDEF PARTY_CHOIR_POINTS_PROTOTYPE} true {$ELSE} false {$ENDIF};
+
+type
+  TChoirPhone = record
+    Id: UTF8String;
+    Team, Slot: integer;
+  end;
+  TChoirPhones = array of TChoirPhone;
+
+var ChoirAnalysis: TCaptureBuffer;
+
+function ChoirPhones(L: Plua_State): TChoirPhones;
+var
+  Owners: TPartyMicOwners;
+  Owner: TPartyMicOwner;
+  PartyMember: TParty_PlayerInfo;
+  Team, Member, Voice, Count, SingingSlots: integer;
+  Active: boolean;
+begin
+  Result := nil;
+  if not ScoredChoirPrototype or not Assigned(Party) or not Assigned(Lua_GetOwner(L)) or
+     not Party.OwnsCurrentRound(Lua_GetOwner(L).Id) or not Assigned(RemoteBridgeIPC) or
+     not PhoneAudio.SupportsOwnerChecks or not PhoneAudio.SupportsCaptureTimestamps or
+     not RemoteBridgeIPC.PartyMicOwners(Owners) then Exit;
+  SingingSlots := Length(Party.Teams) * Party.TeamVoiceCount;
+  for Team := 0 to High(Party.Teams) do
+    for Member := 0 to High(Party.Teams[Team].Players) do
+    begin
+      PartyMember := Party.Teams[Team].Players[Member];
+      if not PartyMember.PhoneMic or (PartyMember.ParticipantId = '') then Continue;
+      Active := false;
+      for Voice := 0 to Party.TeamVoiceCount - 1 do
+        if Party.TeamSingerIndex(Team, Voice) = Member then Active := true;
+      if Active then Continue;
+      for Owner in Owners do
+        if Owner.Connected and (Owner.PlayerId = PartyMember.ParticipantId) and
+           (Owner.Slot > SingingSlots) and (Owner.Slot <= 12) then
+        begin
+          Count := Length(Result);
+          SetLength(Result, Count + 1);
+          Result[Count].Id := Owner.PlayerId;
+          Result[Count].Team := Team + 1;
+          Result[Count].Slot := Owner.Slot;
+          Break;
+        end;
+    end;
+end;
+
+function ULuaScreenSing_SupportsScoredChoir(L: Plua_State): integer; cdecl;
+begin
+  lua_pushboolean(L, ScoredChoirPrototype);
+  Result := 1;
+end;
+
+function ULuaScreenSing_GetChoirPhones(L: Plua_State): integer; cdecl;
+var
+  Phones: TChoirPhones;
+  I: integer;
+begin
+  Phones := ChoirPhones(L);
+  lua_createtable(L, Length(Phones), 0);
+  for I := 0 to High(Phones) do
+  begin
+    lua_pushinteger(L, I + 1);
+    lua_createtable(L, 0, 3);
+    lua_pushstring(L, PChar(Phones[I].Id));
+    lua_setfield(L, -2, 'id');
+    lua_pushinteger(L, Phones[I].Team);
+    lua_setfield(L, -2, 'team');
+    lua_pushinteger(L, Phones[I].Slot);
+    lua_setfield(L, -2, 'slot');
+    lua_settable(L, -3);
+  end;
+  Result := 1;
+end;
+
+function ULuaScreenSing_ReadChoirWindow(L: Plua_State): integer; cdecl;
+var
+  Phone: TChoirPhone;
+  Id: UTF8String;
+  Slot, Rms, Pitch: integer;
+  Offset: double;
+begin
+  Result := 0;
+  if not ScoredChoirPrototype or not Assigned(ScreenSing) or not ScreenSing.ShowFinish or ScreenSing.Paused or
+     not Assigned(Display.CurrentScreen) or (Display.CurrentScreen^ <> ScreenSing) or
+     (lua_type(L, 1) <> LUA_TSTRING) or (lua_type(L, 2) <> LUA_TNUMBER) or
+     (lua_type(L, 3) <> LUA_TNUMBER) then Exit;
+  Id := lua_tostring(L, 1);
+  Slot := lua_tointeger(L, 2);
+  Offset := lua_tonumber(L, 3) - LyricsState.FrameTime;
+  if not ((Offset >= -1) and (Offset <= 0)) then Exit;
+  for Phone in ChoirPhones(L) do
+    if (Phone.Id = Id) and (Phone.Slot = Slot) then
+    begin
+      if not Assigned(ChoirAnalysis) then ChoirAnalysis := TCaptureBuffer.Create;
+      if not ChoirAnalysis.AnalyzeOwnedChoirWindow(Slot - 1, Id,
+        LyricsState.FrameHostUs + Round(Offset * 1000000), Rms, Pitch) then Exit;
+      lua_pushinteger(L, Rms);
+      lua_pushinteger(L, Pitch);
+      Exit(2);
+    end;
+end;
+
+{ SetScoreRows(nil) restores individual live scores. Rows use one-based singer slots.
+  Optional contributions list each result label, points, and optional raw score. }
+function ULuaScreenSing_SetScoreRows(L: Plua_State): integer; cdecl;
+const
+  MaxCaptionBytes = 1024;
+var
+  Rows: TPartyScoreRows;
+  UsedSingers: TPartyScoreMembers;
+  Count, MemberCount, I, J, Singer, Color, ActiveSingers: integer;
+
+  function ReadInteger(Minimum, Maximum: integer; out Value: integer): boolean;
+  var
+    Number: lua_Number;
+  begin
+    Result := false;
+    if lua_type(L, -1) <> LUA_TNUMBER then Exit;
+    Number := lua_tonumber(L, -1);
+    if not ((Number >= Minimum) and (Number <= Maximum)) then Exit;
+    if Number <> Trunc(Number) then Exit;
+    Value := Trunc(Number);
+    Result := true;
+  end;
+
+  function ReadField(const Name: PChar; Minimum, Maximum: integer; out Value: integer): boolean;
+  begin
+    lua_getfield(L, -1, Name);
+    Result := ReadInteger(Minimum, Maximum, Value);
+    lua_pop(L, 1);
+  end;
+
+  function ReadLabel(out LabelText: UTF8String): boolean;
+  var
+    LabelLength: SizeUInt;
+  begin
+    lua_getfield(L, -1, 'label');
+    LabelLength := lua_objlen(L, -1);
+    Result := (lua_type(L, -1) = LUA_TSTRING) and
+      (LabelLength > 0) and (LabelLength <= MaxCaptionBytes);
+    if Result then
+    begin
+      SetString(LabelText, lua_tostring(L, -1), LabelLength);
+      Result := Pos(#0, LabelText) = 0;
+    end;
+    lua_pop(L, 1);
+  end;
+
+  function ReadContributions(out Contributions: TPartyScoreContributions): boolean;
+  var
+    Index, LengthOfList: integer;
+  begin
+    lua_getfield(L, -1, 'contributions');
+    if not lua_isnil(L, -1) then
+    begin
+      if not lua_istable(L, -1) or (lua_objlen(L, -1) > High(integer)) then Exit(false);
+      LengthOfList := lua_objlen(L, -1);
+      SetLength(Contributions, LengthOfList);
+      for Index := 0 to LengthOfList - 1 do
+      begin
+        lua_rawgeti(L, -1, Index + 1);
+        if not lua_istable(L, -1) then Exit(false);
+        with Contributions[Index] do
+        begin
+          if not ReadLabel(LabelText) or not ReadField('points', Low(integer), High(integer), Points) then Exit(false);
+          lua_getfield(L, -1, 'raw');
+          HasRaw := not lua_isnil(L, -1);
+          if HasRaw and not ReadInteger(0, High(integer), Raw) then Exit(false);
+          lua_pop(L, 1);
+        end;
+        lua_pop(L, 1);
+      end;
+    end;
+    lua_pop(L, 1);
+    Result := true;
+  end;
+
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(ScreenSing.Scores) then Exit;
+  if lua_isnil(L, 1) then
+  begin
+    ScreenSing.Scores.SetPartyRows(nil);
+    Exit;
+  end;
+  ActiveSingers := Min(PlayersPlay, ScreenSing.Scores.PlayerCount);
+  if not lua_istable(L, 1) or (lua_objlen(L, 1) > ActiveSingers) then Exit;
+  Count := lua_objlen(L, 1);
+  SetLength(Rows, Count);
+  UsedSingers := [];
+  for I := 0 to Count - 1 do
+  begin
+    lua_rawgeti(L, 1, I + 1);
+    if not lua_istable(L, -1) then Exit;
+    if not ReadField('maximum', 1, High(integer), Rows[I].Maximum) or
+       not ReadField('value', 0, Rows[I].Maximum, Rows[I].Value) then Exit;
+    lua_getfield(L, -1, 'choirBonus');
+    Rows[I].HasChoirBonus := not lua_isnil(L, -1);
+    if Rows[I].HasChoirBonus and (not ScoredChoirPrototype or
+       not ReadInteger(0, Rows[I].Value, Rows[I].ChoirBonus)) then Exit;
+    lua_pop(L, 1);
+    lua_getfield(L, -1, 'color');
+    Rows[I].HasColor := not lua_isnil(L, -1);
+    if Rows[I].HasColor then
+    begin
+      if not ReadInteger(0, $FFFFFF, Color) then Exit;
+      Rows[I].Color := Color;
+    end;
+    lua_pop(L, 1);
+    if not ReadLabel(Rows[I].Caption) or not ReadContributions(Rows[I].Contributions) then Exit;
+    lua_getfield(L, -1, 'members');
+    if not lua_istable(L, -1) or (lua_objlen(L, -1) > ActiveSingers) then Exit;
+    MemberCount := lua_objlen(L, -1);
+    if MemberCount = 0 then Exit;
+    for J := 1 to MemberCount do
+    begin
+      lua_rawgeti(L, -1, J);
+      if not ReadInteger(1, ActiveSingers, Singer) then Exit;
+      Dec(Singer);
+      if Singer in UsedSingers then Exit;
+      Include(UsedSingers, Singer);
+      Include(Rows[I].Members, Singer);
+      lua_pop(L, 1);
+    end;
+    lua_pop(L, 2);
+  end;
+  ScreenSing.Scores.SetPartyRows(Rows);
+end;
+
+function ULuaScreenSing_GetPerformanceComplete(L: Plua_State): integer; cdecl;
+begin
+  lua_pushboolean(L, Assigned(ScreenSing) and ScreenSing.PerformanceComplete);
+  Result := 1;
+end;
+
+{ Effects apply only to the active performance. Nil or absent fields clear them. }
+function ULuaScreenSing_SetPerformanceEffects(L: Plua_State): integer; cdecl;
+var
+  HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean;
+
+  function ReadEffect(const FieldName: PChar; out Enabled: boolean): boolean;
+  begin
+    lua_getfield(L, 1, FieldName);
+    Result := lua_isnil(L, -1) or lua_isboolean(L, -1);
+    Enabled := lua_isboolean(L, -1) and lua_toboolean(L, -1);
+    lua_pop(L, 1);
+  end;
+
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(Display.CurrentScreen) or
+     (Display.CurrentScreen^ <> ScreenSing) or not ScreenSing.ShowFinish then Exit;
+  if lua_isnil(L, 1) then
+    ScreenSing.SetPerformanceEffects(false, false, false, false)
+  else if lua_istable(L, 1) and ReadEffect('hideLyrics', HideLyrics) and
+    ReadEffect('hideNotes', HideNotes) and ReadEffect('muteMusic', MuteMusic) and
+    ReadEffect('muteVocals', MuteVocals) then
+    ScreenSing.SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals);
+end;
+
+function ULuaScreenSing_HasInstrumentalTrack(L: Plua_State): integer; cdecl;
+begin
+  lua_pushboolean(L, Assigned(AudioPlayback) and AudioPlayback.HasInstrumentalTrack);
+  Result := 1;
+end;
+
+{ Beat, playback and song revisions, chart time, playable start and end in seconds. }
+function ULuaScreenSing_GetPerformancePosition(L: Plua_State): integer; cdecl;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(CurrentSong) then Exit;
+  lua_pushnumber(L, LyricsState.MidBeat);
+  lua_pushinteger(L, ScreenSing.PlaybackRevision);
+  lua_pushinteger(L, ScreenSing.SongRevision);
+  lua_pushnumber(L, LyricsState.FrameTime);
+  lua_pushnumber(L, CurrentSong.Start);
+  lua_pushnumber(L, LyricsState.TotalTime);
+  Result := 6;
+end;
+
+{ The current Party mode can show or clear its themed performance message. }
+function ULuaScreenSing_ShowMessage(L: Plua_State): integer; cdecl;
+var
+  Owner: TLuaPlugin;
+  Caption: UTF8String;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(Display.CurrentScreen) or
+     (Display.CurrentScreen^ <> ScreenSing) or not ScreenSing.ShowFinish then Exit;
+  Owner := Lua_GetOwner(L);
+  if not Assigned(Party) or not Assigned(Owner) or not Party.OwnsCurrentRound(Owner.Id) then Exit;
+  if lua_isnoneornil(L, 1) then
+    ScreenSing.SetPerformanceMessage('')
+  else if (lua_type(L, 1) = LUA_TSTRING) and (lua_objlen(L, 1) <= 192) then
+  begin
+    SetString(Caption, lua_tostring(L, 1), lua_objlen(L, 1));
+    if Pos(#0, Caption) = 0 then ScreenSing.SetPerformanceMessage(Caption);
+  end;
+end;
+
+function ULuaScreenSing_SetAudienceCue(L: Plua_State): integer; cdecl;
+var
+  Phase, Caption: UTF8String;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(Party) or not Assigned(Lua_GetOwner(L)) then Exit;
+  if not Party.OwnsCurrentRound(Lua_GetOwner(L).Id) then Exit;
+  if lua_isnoneornil(L, 1) then Phase := 'clear'
+  else
+  begin
+    if (lua_type(L, 1) <> LUA_TSTRING) or (lua_type(L, 2) <> LUA_TSTRING) then Exit;
+    Phase := lua_tostring(L, 1);
+    Caption := lua_tostring(L, 2);
+    if ((Phase <> 'ready') and (Phase <> 'sing')) or (Length(Caption) > 240) then Exit;
+  end;
+  ScreenSing.SendAudienceCue(Phase, Caption);
+end;
+
+function ULuaScreenSing_GetLiveRatings(L: Plua_State): integer; cdecl;
+var
+  I: integer;
+  Evaluated: boolean;
+  Rating: real;
+begin
+  lua_createtable(L, Length(Player), 0);
+  for I := 0 to High(Player) do
+  begin
+    Evaluated := Player[I].DetectionReady and (Player[I].EvaluatedNotePotential > 0);
+    Rating := 0;
+    if Evaluated then
+    begin
+      Rating := EnsureRange((Player[I].Score + Player[I].ScoreGolden) /
+        Player[I].EvaluatedNotePotential, 0, 1);
+      // Numerator and denominator may accumulate the same points in different chunks.
+      if Rating > 1 - 1e-10 then Rating := 1;
+    end;
+    lua_pushinteger(L, I + 1);
+    lua_createtable(L, 0, 3);
+    lua_pushnumber(L, Rating);
+    lua_setfield(L, -2, 'rating');
+    lua_pushboolean(L, Evaluated);
+    lua_setfield(L, -2, 'evaluated');
+    lua_pushinteger(L, Player[I].DetectionBeat);
+    lua_setfield(L, -2, 'beat');
+    lua_settable(L, -3);
+  end;
+  Result := 1;
+end;
+
+function ULuaScreenSing_GetScoredChartRange(L: Plua_State): integer; cdecl;
+var
+  LineIndex, NoteIndex, FirstBeat: integer;
+  Note: PLineFragment;
+begin
+  Result := 0;
+  if not Assigned(CurrentSong) or (Length(CurrentSong.Tracks) = 0) then Exit;
+  FirstBeat := High(integer);
+  with CurrentSong.Tracks[0] do
+  begin
+    for LineIndex := 0 to High do
+      for NoteIndex := 0 to Lines[LineIndex].HighNote do
+      begin
+        Note := @Lines[LineIndex].Notes[NoteIndex];
+        if not Note.ScoreExcluded and (Note.Duration > 0) and
+           (ScoreFactor[Note.NoteType] > 0) then
+          FirstBeat := Min(FirstBeat, Note.StartBeat);
+      end;
+    if FirstBeat >= HighestScoredBeat then Exit;
+    lua_pushinteger(L, FirstBeat);
+    lua_pushinteger(L, HighestScoredBeat);
+  end;
+  Result := 2;
+end;
+
+{ Chart indices from track 1, one-based, including the upcoming lyric preview. }
+function ULuaScreenSing_SetHiddenLyricLines(L: Plua_State): integer; cdecl;
+var
+  Hidden: TLyricLineMask;
+  Count, I: integer;
+  Index: lua_Number;
+begin
+  Result := 0;
+  if not Assigned(ScreenSing) or not Assigned(CurrentSong) then Exit;
+  if not ScreenSing.PreparingLyrics and (not Assigned(Display.CurrentScreen) or
+    (Display.CurrentScreen^ <> ScreenSing) or not ScreenSing.ShowFinish or ScreenSing.FadeOut) then Exit;
+  if lua_isnil(L, 1) then
+  begin
+    ScreenSing.SetHiddenLyricLines(nil);
+    Exit;
+  end;
+  if not lua_istable(L, 1) or (Length(CurrentSong.Tracks) = 0) then Exit;
+  if lua_objlen(L, 1) > Length(CurrentSong.Tracks[0].Lines) then Exit;
+  Count := lua_objlen(L, 1);
+  if Count > 0 then SetLength(Hidden, Length(CurrentSong.Tracks[0].Lines));
+  for I := 1 to Count do
+  begin
+    lua_rawgeti(L, 1, I);
+    if lua_type(L, -1) <> LUA_TNUMBER then Exit;
+    Index := lua_tonumber(L, -1);
+    if not ((Index >= 1) and (Index <= Length(Hidden))) then Exit;
+    if Index <> Trunc(Index) then Exit;
+    Hidden[Trunc(Index) - 1] := true;
+    lua_pop(L, 1);
+  end;
+  ScreenSing.SetHiddenLyricLines(Hidden);
+end;
 
 { returns a table with following structure:
     t[1..playercount] = score of player i }
@@ -413,21 +858,23 @@ end;
   structure of returned table:
     array [1.."count of lines"]
      \
-     | Start: integer - beat the line is displayed at (on top of lyrics display)
+     | Start, End: integer - first beat and exclusive end beat
+     | StartSeconds, EndSeconds: number - same positions on the song clock
+     | Scored: boolean - the line contains notes worth points
      | Lyric: string  - full lyric of the line
      | Notes: array [1.."count notes of this line"]
      \
       | Start: integer    - beat the note starts at
       | Length: integer   - length in beats
       | Tone: integer     - pitch that has to be sung, full range
-      | NoteType: integer - 0 for freestyle, 1 for normal, 2 for golden
+      | NoteType: integer - 0 freestyle, 1 normal, 2 golden, 3 rap, 4 golden rap
       | Text: string      - text of this fragment }
 function ULuaScreenSing_GetSongLines(L: Plua_State): Integer; cdecl;
   var
-    I, J: Integer;
+    I, J, EndBeat: Integer;
 begin
   Result := 1;
-  if  (Length(CurrentSong.Tracks) >= 1) then
+  if Assigned(CurrentSong) and (Length(CurrentSong.Tracks) >= 1) then
   begin
     lua_ClearStack(L);
 
@@ -443,11 +890,23 @@ begin
       lua_pushInteger(L, I+1);
 
       // line struct table
-      lua_CreateTable(L, 0, 3);
+      lua_CreateTable(L, 0, 7);
 
       // line start
       lua_PushInteger(L, StartBeat);
       lua_SetField(L, -2, PChar('Start'));
+
+      EndBeat := StartBeat;
+      for J := 0 to High(Notes) do
+        EndBeat := Max(EndBeat, Notes[J].StartBeat + Notes[J].Duration);
+      lua_pushinteger(L, EndBeat);
+      lua_setfield(L, -2, 'End');
+      lua_pushnumber(L, GetTimeFromBeat(StartBeat));
+      lua_setfield(L, -2, 'StartSeconds');
+      lua_pushnumber(L, GetTimeFromBeat(EndBeat));
+      lua_setfield(L, -2, 'EndSeconds');
+      lua_pushboolean(L, ScoreValue > 0);
+      lua_setfield(L, -2, 'Scored');
 
       // line lyric
       lua_PushString(L, PChar(Lyric));
@@ -498,5 +957,8 @@ begin
     lua_pushNil(L);
   end;
 end;
+
+finalization
+  ChoirAnalysis.Free;
 
 end.

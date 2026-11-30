@@ -107,6 +107,7 @@ type
       PlayerCurrentText:   array [0..UIni.IMaxPlayerCount-1] of integer;
       PlayerCurrentAvatar: array [0..UIni.IMaxPlayerCount-1] of integer;
 
+      FDuplicatePromptName: UTF8String;
       PlayerNames:   array [0..UIni.IMaxPlayerCount-1] of UTF8String;
       PlayerAvatars: array [0..UIni.IMaxPlayerCount-1] of integer;
       PlayerLevel:   array [0..UIni.IMaxPlayerCount-1] of integer;
@@ -129,6 +130,9 @@ type
       procedure DrawDelayButton(Index: integer);
       function DelaySlots: cardinal;
       procedure StartDelayMeasurement;
+      procedure ContinueSetup(const AcceptedDuplicate: UTF8String);
+      function DuplicatePlayerName: UTF8String;
+
       procedure CloseDelayMeasurement;
       procedure DrawDelayMeasurement;
       procedure ApplyDelayMeasurement;
@@ -206,6 +210,7 @@ implementation
 
 uses
 
+  URecentNames,
   UAudioCalibration,
   UText,
   UParty,
@@ -772,6 +777,129 @@ begin
       Result := false;
 end;
 
+function TScreenName.DuplicatePlayerName: UTF8String;
+var
+  Names: TRecentNames;
+  I: integer;
+begin
+  SetLength(Names, SelectedPlayerCount);
+  for I := 0 to High(Names) do
+    if not IsRosterGap(I) then Names[I] := PlayerNames[I];
+  Result := FirstDuplicatePlayerName(Names);
+end;
+
+procedure OnDuplicateSetupName(Proceed: boolean; Data: Pointer);
+var
+  Setup: TScreenName;
+begin
+  Setup := TScreenName(Data);
+  if Proceed then Setup.ContinueSetup(Setup.FDuplicatePromptName)
+  else SetTextInput(Setup.Button[Setup.PlayerName].Selected);
+end;
+
+procedure TScreenName.ContinueSetup(const AcceptedDuplicate: UTF8String);
+var
+  I: integer;
+  Duplicate: UTF8String;
+begin
+  StopTextInput;
+  UpdateAssignedPlayers;
+  if not Party.bPartyGame then
+  begin
+    if (CountIndex = PhonesOnlyIndex) and (HighestRemoteSlot = 0) then
+    begin
+      Interaction := PlayersCountIID;
+      ScreenPopupError.ShowPopup(Language.Translate('SING_SETUP_NO_PHONE_MIC'));
+      Exit;
+    end;
+    if ConflictingMicOwner >= 0 then
+    begin
+      PlayerIndex := MicPickerPlayer;
+      RefreshProfile;
+      Interaction := PlayerMicIID;
+      Exit;
+    end;
+    for I := 0 to SelectedLocalPlayerCount - 1 do
+      if PlayerInputSource(I, SelectedLocalPlayerCount) = pisNone then
+      begin
+        PlayerIndex := I;
+        RefreshProfile;
+        Interaction := PlayerMicIID;
+        ScreenPopupError.ShowPopup(Format(
+          Language.Translate('ERROR_PLAYER_NO_DEVICE_ASSIGNMENT'), [I + 1]));
+        Exit;
+      end;
+  end;
+  Duplicate := DuplicatePlayerName;
+  if (Duplicate <> '') and (Duplicate <> AcceptedDuplicate) then
+  begin
+    FDuplicatePromptName := Duplicate;
+    ScreenPopupCheck.ShowPopup(Format(Language.Translate('DUPLICATE_PLAYER_NAME_WARNING'),
+      [Duplicate]), OnDuplicateSetupName, Self, false);
+    Exit;
+  end;
+  if not Party.bPartyGame then
+  begin
+    ConfirmedLocalPlayerCount := SelectedLocalPlayerCount;
+    LyricsOnly := CountIndex = LyricsOnlyIndex;
+    if not LyricsOnly then Ini.SetupLocalPlayers := ConfirmedLocalPlayerCount;
+  end;
+  if SelectedPlayerCount > 0 then Ini.Players := SelectedPlayerCount - 1;
+
+  for I := 1 to SelectedPlayerCount do
+  begin
+    // TODO: is it really necessary for this screen to duplicate all these Ini. arrays?
+    Ini.Name[I-1] := PlayerNames[I-1];
+    Ini.PlayerColor[I-1] := Num[I-1];
+    Ini.SingColor[I-1] := Num[I-1];
+    Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
+
+    Ini.PlayerAvatar[I-1] := AvatarsMD5[PlayerAvatars[I-1]];
+  end;
+
+  LoadPlayersFromIni;
+
+  for I := SelectedPlayerCount - 1 downto 0 do
+    Ini.RememberUsedNames([PlayerNames[I]]);
+  Ini.SaveNumberOfPlayers;
+  Ini.SaveNames;
+  Ini.SavePlayerColors;
+  Ini.SavePlayerAvatars;
+  Ini.SavePlayerLevels;
+
+  LoadPlayersColors;
+  Theme.ThemeScoreLoad;
+
+  // Reload ScreenSing and ScreenScore because of player colors
+  // TODO: do this better  REALLY NECESSARY?
+  ScreenScore.Free;
+  ScreenSing.Free;
+
+  ScreenScore := TScreenScore.Create;
+  ScreenSing  := TScreenSingController.Create;
+  //
+
+  AudioPlayback.PlaySound(SoundLib.Start);
+
+  if GoTo_SingScreen then
+  begin
+    // if we've been in the player screen, we need to show the warning again
+    ScreenSing.CheckPlayerConfigOnNextSong := true;
+    AudioPlayback.SetVolume(1.0);
+    ScreenSong.StopMusicPreview();
+    ScreenSong.StopVideoPreview();
+    if ScreenContinuousPlayback.WaitingForPlayers then
+      ScreenContinuousPlayback.PlayersReady
+    else ScreenSong.StartSong;
+    GoTo_SingScreen := false;
+  end
+  else
+  begin
+    FadeTo(@ScreenSong);
+    GoTo_SingScreen := false;
+  end;
+end;
+
 function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
   var
     I: integer;
@@ -899,91 +1027,7 @@ begin
 
       SDLK_RETURN:
         begin
-          StopTextInput;
-          UpdateAssignedPlayers;
-          if not Party.bPartyGame then
-          begin
-            if (CountIndex = PhonesOnlyIndex) and (HighestRemoteSlot = 0) then
-            begin
-              Interaction := PlayersCountIID;
-              ScreenPopupError.ShowPopup(Language.Translate('SING_SETUP_NO_PHONE_MIC'));
-              Exit;
-            end;
-            if ConflictingMicOwner >= 0 then
-            begin
-              PlayerIndex := MicPickerPlayer;
-              RefreshProfile;
-              Interaction := PlayerMicIID;
-              Exit;
-            end;
-            for I := 0 to SelectedLocalPlayerCount - 1 do
-              if PlayerInputSource(I, SelectedLocalPlayerCount) = pisNone then
-              begin
-                PlayerIndex := I;
-                RefreshProfile;
-                Interaction := PlayerMicIID;
-                ScreenPopupError.ShowPopup(Format(
-                  Language.Translate('ERROR_PLAYER_NO_DEVICE_ASSIGNMENT'), [I + 1]));
-                Exit;
-              end;
-            ConfirmedLocalPlayerCount := SelectedLocalPlayerCount;
-            LyricsOnly := CountIndex = LyricsOnlyIndex;
-            if not LyricsOnly then Ini.SetupLocalPlayers := ConfirmedLocalPlayerCount;
-          end;
-          if SelectedPlayerCount > 0 then Ini.Players := SelectedPlayerCount - 1;
-
-          for I := 1 to SelectedPlayerCount do
-          begin
-            // TODO: is it really necessary for this screen to duplicate all these Ini. arrays?
-            Ini.Name[I-1] := PlayerNames[I-1];
-            Ini.PlayerColor[I-1] := Num[I-1];
-            Ini.SingColor[I-1] := Num[I-1];
-            Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
-
-            Ini.PlayerAvatar[I-1] := AvatarsMD5[PlayerAvatars[I-1]];
-          end;
-
-          LoadPlayersFromIni;
-
-          for I := SelectedPlayerCount - 1 downto 0 do
-            Ini.RememberUsedNames([PlayerNames[I]]);
-          Ini.SaveNumberOfPlayers;
-          Ini.SaveNames;
-          Ini.SavePlayerColors;
-          Ini.SavePlayerAvatars;
-          Ini.SavePlayerLevels;
-
-          LoadPlayersColors;
-          Theme.ThemeScoreLoad;
-
-          // Reload ScreenSing and ScreenScore because of player colors
-          // TODO: do this better  REALLY NECESSARY?
-          ScreenScore.Free;
-          ScreenSing.Free;
-
-          ScreenScore := TScreenScore.Create;
-          ScreenSing  := TScreenSingController.Create;
-          //
-
-          AudioPlayback.PlaySound(SoundLib.Start);
-
-          if GoTo_SingScreen then
-          begin
-            // if we've been in the player screen, we need to show the warning again
-            ScreenSing.CheckPlayerConfigOnNextSong := true;
-            AudioPlayback.SetVolume(1.0);
-            ScreenSong.StopMusicPreview();
-            ScreenSong.StopVideoPreview();
-            if ScreenContinuousPlayback.WaitingForPlayers then
-              ScreenContinuousPlayback.PlayersReady
-            else ScreenSong.StartSong;
-            GoTo_SingScreen := false;
-          end
-          else
-          begin
-            FadeTo(@ScreenSong);
-            GoTo_SingScreen := false;
-          end;
+          ContinueSetup('');
         end;
 
       // Up and Down could be done at the same time,
