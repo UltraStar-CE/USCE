@@ -5,7 +5,7 @@ unit UPartyRoundResults;
 interface
 
 type
-  TPartyRoundKind = (prkSinging, prkQuiz, prkChallengeHeat);
+  TPartyRoundKind = (prkSinging, prkQuiz);
   TPartyRoundOutcome = (proPending, proCompleted, proVoid);
   TPartyRankMethod = (prmDense, prmCompetition);
 
@@ -23,7 +23,7 @@ type
     Id: integer;
     Kind: TPartyRoundKind;
     Outcome: TPartyRoundOutcome;
-    RawScores: TPartyRoundScores; // Singer slots for singing and heats, team slots for quiz.
+    RawScores: TPartyRoundScores; // Singer slots for singing, team slots for quiz.
     CheerScores: TPartyCheerBreakdowns; // Rapid Tap breakdown by team slot.
     Ranking: AParty_TeamRanking; // In team or entrant slot order.
     Points: TPartyRoundScores; // Standings points by team or entrant slot.
