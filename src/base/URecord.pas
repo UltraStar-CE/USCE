@@ -148,6 +148,8 @@ type
       function HasLocalCapture: boolean;
       function AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer = 0;
         MeasurePhone: boolean = false): boolean;
+      function AnalyzeOwnedChoirWindow(PlayerIndex: integer; const ExpectedOwner: UTF8String;
+        CenterHostUs: Int64; out Rms, PitchClass: integer): boolean;
       // Experimental native phone input, mono S16 at 48 kHz. Main thread only.
       procedure SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte = nil);
       procedure LockAnalysisBuffer();
@@ -854,6 +856,34 @@ begin
     if not ReadWindow then Exit;
   end;
   AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate, MeasurePhone);
+  Result := true;
+end;
+
+function TCaptureBuffer.AnalyzeOwnedChoirWindow(PlayerIndex: integer; const ExpectedOwner: UTF8String;
+  CenterHostUs: Int64; out Rms, PitchClass: integer): boolean;
+var
+  Window: array[0..4095] of SmallInt;
+  Sample: SmallInt;
+  Energy: Int64;
+  Gate: LongInt;
+begin
+  Result := false;
+  Rms := 0;
+  PitchClass := -1;
+  if (ExpectedOwner = '') or (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) or
+     not PhoneAudio.ReadCaptureWindow(PlayerIndex,
+       CenterHostUs + Round(Length(Window) * 500000.0 / PhonePcmSampleRate),
+       @Window[0], Length(Window), Gate, ExpectedOwner) then Exit;
+  Energy := 0;
+  for Sample in Window do Energy := Energy + Int64(Sample) * Sample;
+  Rms := Round(Sqrt(Energy / Length(Window)));
+  // The browser gate is useful for ordinary singing controls, but only the
+  // host's sample assessment is used for these prototype bonus measurements.
+  if Rms >= 96 then
+  begin
+    AnalyzeSamples(Window, Length(Window), PhonePcmSampleRate, 1, PhoneGateAbove);
+    if ToneValid then PitchClass := Tone;
+  end;
   Result := true;
 end;
 

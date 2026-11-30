@@ -170,6 +170,8 @@ type
     Color: cardinal;
     HasColor: boolean;
     Contributions: TPartyScoreContributions;
+    HasChoirBonus: boolean;
+    ChoirBonus: integer;
   end;
   TPartyScoreRows = array of TPartyScoreRow;
 
