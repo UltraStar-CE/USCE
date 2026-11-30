@@ -382,7 +382,6 @@ uses
   BaseUnix,
   {$ENDIF}
   URemoteSongLibrary,
-  URecord, UPartyTournament, UChallengeGroups,
   UInputSource,
   UJoystick,
   UAudioPlaybackBase,
@@ -5367,20 +5366,9 @@ end;
 procedure TScreenSong.StartSong;
 var
   I: integer;
-  Heat: TChallengeHeat;
   BlockReason: UTF8String;
 begin
   if not HasSelection then Exit;
-  if (Mode = smPartyTournament) and Assigned(PartyTournament.Groups) then
-  begin
-    if not PartyTournament.Groups.CurrentHeat(Heat) then Exit;
-    I := AudioInputProcessor.ConsecutiveInputCount;
-    if I < Length(Heat.Entrants) then
-    begin
-      ScreenPopupError.ShowPopup(Format(Language.Translate('CHALLENGE_MIC_UNAVAILABLE'), [I + 1]));
-      Exit;
-    end;
-  end;
   if Mode in [smPartyClassic, smPartyFree] then
   begin
     BlockReason := Party.RoundBlockReason;
