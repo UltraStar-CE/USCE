@@ -5295,8 +5295,8 @@ var
   Voices: integer;
 begin
   Voices := 0;
-  if Mode in [smPartyClassic, smPartyFree, smPartyTournament] then
-    Voices := Party.TeamVoiceCount;
+  if Mode = smPartyTournament then Voices := 1
+  else if Mode in [smPartyClassic, smPartyFree] then Voices := Party.TeamVoiceCount;
   if (PartyFilteredVoiceCount > 0) and (PartyFilteredVoiceCount <> Voices) then
   begin
     PartyFilteredVoiceCount := 0;
