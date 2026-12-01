@@ -162,6 +162,7 @@ type
 
     { returns true if a mode is playable with current playerconfig }
     function ModePlayable(I: integer): boolean;
+    function RosterFitsMode(const Mode: TParty_ModeInfo): boolean;
 
     function ActiveMode: integer;
     function GetRoundTeams: TPartyTeams;
@@ -730,25 +731,22 @@ begin
 end;
 
 function TPartyGame.ModePlayable(I: integer): boolean;
-  var
-    J: integer;
 begin
   if NeedsRemoteAudience(Modes[I].SessionOption) and (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then Exit(false);
   if (Modes[I].SessionOption = 'rapid_tap') and not RemoteBridgeIPC.PartyCheerSupported then Exit(false);
-  if (Length(Teams) = 0) then
-    Result := true
-  else
-  begin
-    if (Modes[I].TeamCount and (1 shl (Length(Teams) - 1)) <> 0) then
-    begin
-      Result := true;
+  Result := RosterFitsMode(Modes[I]);
+end;
 
-      for J := 0 to High(Teams) do
-        Result := Result and (Modes[I].PlayerCount and (1 shl (Length(Teams[J].Players) - 1)) <> 0);
-    end
-    else
-      Result := false;
-  end;
+function TPartyGame.RosterFitsMode(const Mode: TParty_ModeInfo): boolean;
+var
+  Team: TParty_TeamInfo;
+begin
+  if Length(Teams) = 0 then Exit(true);
+  if Mode.TeamCount and (1 shl (Length(Teams) - 1)) = 0 then Exit(false);
+  for Team in Teams do
+    if (Length(Team.Players) = 0) or (Mode.PlayerCount and (1 shl (Length(Team.Players) - 1)) = 0) then
+      Exit(false);
+  Result := true;
 end;
 
 { returns true if modes are available for
@@ -1284,9 +1282,8 @@ var
   RoundIndex: integer;
 begin
   if not CanEditRoster or (Length(Candidate.Teams) < Party_Teams_Min) then Exit(false);
-  Candidate.Modes := Modes;
   for RoundIndex := CurRound + 1 to High(Rounds) do
-    if not Candidate.ModePlayable(Rounds[RoundIndex].Mode) then Exit(false);
+    if not Candidate.RosterFitsMode(Modes[Rounds[RoundIndex].Mode]) then Exit(false);
   Result := true;
 end;
 
