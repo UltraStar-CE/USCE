@@ -977,7 +977,7 @@ end;
 
 procedure TScreenSingController.OnShow;
 var
-  BadPlayer, I, TeamVoices: integer;
+  BadPlayer, I: integer;
   Col: TRGB;
 
 begin
@@ -1021,16 +1021,6 @@ begin
 
   // prepare players
   SetLength(Player, PlayersPlay);
-  TeamVoices := Party.TeamVoiceCount;
-  if TeamVoices > 1 then
-    for I := 0 to PlayersPlay - 1 do
-    begin
-      Player[I].Name := Party.TeamSingerName(I div TeamVoices, I mod TeamVoices);
-      Player[I].Level := Ini.Difficulty;
-      Player[I].Track := Party.TeamSingerTrack(I);
-      PlayerNames[I + 1] := Player[I].Name;
-      PlayerDuetNames[I + 1] := Player[I].Name;
-    end;
 
   //Reset Player Medley stats
   if (ScreenSong.Mode = smMedley) then

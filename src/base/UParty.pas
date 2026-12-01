@@ -217,7 +217,7 @@ type
     function ConfigureSingingRules(Voices, Cues, Target: integer; Handicap, LegacyRanking: boolean): boolean;
     function TeamInputsReady: boolean;
     function RoundBlockReason: UTF8String;
-    function OfferRegularRound(Apply: boolean): boolean;
+    function OfferRegularRound(Apply: boolean; FromUnavailableQuiz: boolean = false): boolean;
     function RefreshMicHandoff: boolean;
     procedure RefreshRoundRoster;
     procedure LockRoundRoster;
@@ -1540,7 +1540,7 @@ end;
 
 procedure TPartyGame.CallBeforeSing(Restart: boolean);
 var
-  Lane, Mode: integer;
+  Lane, Mode, Voices: integer;
 begin
   Mode := ActiveMode;
   if Mode >= 0 then
@@ -1561,9 +1561,23 @@ begin
     end;
   end;
 
-  //set correct playersplay
-  if (bPartyGame) then
-    PlayersPlay := Length(RoundTeams) * TeamVoiceCount;
+  if bPartyGame and (CurRound >= 0) then
+  begin
+    Voices := TeamVoiceCount;
+    PlayersPlay := Length(RoundTeams) * Voices;
+    SetLength(Player, PlayersPlay);
+    for Lane := 0 to PlayersPlay - 1 do
+    begin
+      Player[Lane].Name := TeamSingerName(Lane div Voices, Lane mod Voices);
+      Player[Lane].Level := Ini.Difficulty;
+      Player[Lane].Track := TeamSingerTrack(Lane);
+      if Voices = 1 then
+        ScreenSing.PlayerNames[Lane + 1] := RoundTeams[Lane].Name
+      else
+        ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
+      ScreenSing.PlayerDuetNames[Lane + 1] := ScreenSing.PlayerNames[Lane + 1];
+    end;
+  end;
 
   if ScreenSong.Mode = smPartyTournament then
   begin
@@ -1885,7 +1899,8 @@ var
   Team, Index, Voices: integer;
 begin
   Result := '';
-  if (not bPartyGame) or (ActiveMode < 0) or (Slot < 0) then Exit;
+  // Audience Choice still needs the performing IDs after the round is committed.
+  if not bPartyGame or (CurRound < 0) or (CurRound > High(Rounds)) or (Slot < 0) then Exit;
   Voices := TeamVoiceCount;
   Team := Slot div Voices;
   Index := TeamSingerIndex(Team, Slot mod Voices);
@@ -2357,18 +2372,20 @@ begin
   Result := true;
 end;
 
-function TPartyGame.OfferRegularRound(Apply: boolean): boolean;
+function TPartyGame.OfferRegularRound(Apply: boolean; FromUnavailableQuiz: boolean): boolean;
 var
   I: integer;
 begin
   Result := false;
-  if (ActiveMode < 0) or FRoundRosterLocked or SameText(Modes[ActiveMode].Name, 'Duel') then Exit;
+  if (ActiveMode < 0) or (FRoundRosterLocked and not (FromUnavailableQuiz and IsPrivateQuiz)) or
+     SameText(Modes[ActiveMode].Name, 'Duel') then Exit;
   for I := 0 to High(Modes) do
     if SameText(Modes[I].Name, 'Duel') and ModePlayable(I) then
     begin
       if Apply then
       begin
         // Keep the scheduled singers, prior standings and all later rounds.
+        FRoundRosterLocked := false;
         Rounds[CurRound].Mode := I;
         Rounds[CurRound].Options := ResolvePartyOptions(Modes[I].Options, nil);
         Rounds[CurRound].VoiceCount := 1;

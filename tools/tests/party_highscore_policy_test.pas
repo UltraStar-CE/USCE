@@ -138,6 +138,8 @@ begin
   Check((Length(Audience) = 1) and (Audience[0] = 'physical-participant'),
     'Exclude the active singer from the audience cue');
   Check(Party.CompleteQuizRound(0, [10, 0]), 'Complete frozen round');
+  Check(Party.TeamSingerParticipantId(0) = 'phone-participant',
+    'Keep the performing participant ID for the post-round ballot');
   Points := Party.CurrentRoundPoints(0);
   Check((Points > 0) and (Party.Teams[0].Score = Points), 'Commit quiz points once');
   Check(not Party.CompleteQuizRound(0, [0, 10]) and (Party.Teams[0].Score = Points),
@@ -149,6 +151,41 @@ begin
   Check(Party.LocalTeamSingerSlot(0) and (Party.TeamSingerParticipantId(0) = 'physical-participant') and
     (Party.TeamSingerPhoneId(0) = ''), 'Keep phone ownership separate from physical participant identity');
   Check(Party.Rounds[0].Teams[0].Name = 'First team', 'Keep completed roster after advancing');
+end;
+
+procedure CheckUnavailableQuizFallback;
+var
+  Item: TParty_ModeInfo;
+  Planned: ARounds;
+  QuizMode, Points: integer;
+begin
+  Party.Clear;
+  Party.DefaultModeInfo(Item);
+  Item.Name := 'Unavailable quiz';
+  Item.PrivateQuiz := true;
+  Check(Party.RegisterMode(Item), 'Register the quiz fallback fixture');
+  QuizMode := High(Party.Modes);
+  Party.AddTeam('Alpha');
+  Party.AddPlayer(0, 'First');
+  Party.AddTeam('Beta');
+  Party.AddPlayer(1, 'Second');
+  SetLength(Planned, 3);
+  Planned[0] := QuizMode;
+  Planned[1] := QuizMode;
+  Planned[2] := QuizMode;
+  Check(Party.StartGame(Planned), 'Start the quiz fallback fixture');
+  Check(Party.CompleteQuizRound(0, [20, 10]), 'Score the first round');
+  Points := Party.Teams[0].Score;
+  Check(Party.NextRound = 1, 'Enter the second quiz');
+  Party.LockRoundRoster;
+  Check(not Party.OfferRegularRound(false), 'Keep the ordinary preflight locked');
+  Check(Party.OfferRegularRound(false, true) and (Party.Rounds[1].Mode = QuizMode),
+    'Offer a Duel without changing an unavailable quiz until confirmed');
+  Check(Party.OfferRegularRound(true, true) and (Party.Modes[Party.Rounds[1].Mode].Name = 'Duel'),
+    'Replace the unavailable quiz with a playable Duel');
+  Check(not Party.RoundRosterLocked and (Party.CurrentSingerName(0) = 'First') and
+    (Party.Teams[0].Score = Points) and (Party.Rounds[2].Mode = QuizMode),
+    'Keep the singer, previous points and next scheduled quiz');
 end;
 
 procedure CheckRosterTeamReplacement;
@@ -324,6 +361,7 @@ begin
     Check(Party.TeamHighscorePolicy = 1, 'A new session restores the desktop team policy');
     CheckMixedPassMic;
     CheckFrozenRoster;
+    CheckUnavailableQuizFallback;
     CheckRosterTeamReplacement;
     CheckSessionDraw;
     WriteLn('PASS: three Party highscore policies, custom modes and singer identity');
