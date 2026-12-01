@@ -1644,6 +1644,7 @@ var
   UseAudio: boolean;
   StopLine: Integer;
 begin
+  ManualPreviewNavigation := false;
   ContinuePlayback := (SDL_ModState and KMOD_ALT) <> 0;
   RequestedVocalsPreview := AllowVocalsPreview and ((SDL_ModState and KMOD_CTRL) <> 0);
   UseVocalsPreview := RequestedVocalsPreview;
