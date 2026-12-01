@@ -11,6 +11,7 @@ type
   private
     FRows: TPartyScoreRows;
     FNames: array[0..IMaxPlayerCount - 1] of UTF8String;
+    FRawScores: array[0..IMaxPlayerCount - 1] of integer;
     FSavePending: boolean;
   public
     procedure Reset;
@@ -38,7 +39,7 @@ end;
 
 procedure TPartyTeamOutcome.Capture(Scores: TSingScores; AllowSpeedHighscores: boolean);
 var
-  Team, Singer, Members, TeamVoices: integer;
+  Team, Singer, Members, TeamVoices, RawTotal: integer;
   Row: TPartyScoreRow;
   FinalRows: TPartyScoreRows;
   UseRawScores: boolean;
@@ -53,6 +54,7 @@ begin
   for Team := 0 to High(FinalRows) do
   begin
     Members := 0;
+    RawTotal := 0;
     UseRawScores := Length(FinalRows[Team].Contributions) = 0;
     if UseRawScores then SetLength(FinalRows[Team].Contributions, TeamVoices);
     for Singer := 0 to High(Player) do
@@ -60,6 +62,7 @@ begin
       begin
         if (Singer div TeamVoices <> Team) or (Player[Singer].Track <> Party.TeamSingerTrack(Singer)) then Exit;
         FNames[Singer] := Player[Singer].Name;
+        Inc(RawTotal, Player[Singer].ScoreTotalInt);
         if UseRawScores then
           with FinalRows[Team].Contributions[Members] do
           begin
@@ -69,6 +72,7 @@ begin
         Inc(Members);
       end;
     if Members <> TeamVoices then Exit;
+    FRawScores[Team] := RawTotal div TeamVoices;
   end;
   FRows := FinalRows;
   // Shared-line and choir team totals are specific to this round.
@@ -91,7 +95,7 @@ begin
   SetLength(Entries, Length(FRows));
   for Team := 0 to High(FRows) do
   begin
-    Entries[Team].Score := FRows[Team].Value;
+    Entries[Team].Score := FRawScores[Team];
     Entries[Team].Level := High(integer);
     for Singer := 0 to High(Player) do
       if Singer in FRows[Team].Members then
