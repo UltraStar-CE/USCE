@@ -400,7 +400,9 @@ var
   Col: array [1..UIni.IMaxPlayerCount] of TRGB;
   AudienceStyle, TempoStyle: TThemeText;
   TempoBackgroundStyle: TThemeStatic;
-  I: integer;
+  I, Team, TeamVoices: integer;
+  RoundTeams: TPartyTeams;
+  InParty: boolean;
   procedure setColor(var avatarFrame: TThemeStatic; color: TRGB);
   begin
     avatarFrame.ColR := color.R;
@@ -547,11 +549,22 @@ begin
 
   InitFrameSlots(1, UIni.IMaxPlayerCount, true);
 
+  InParty := Assigned(Party) and Party.bPartyGame;
+  TeamVoices := 1;
+  if InParty then
+  begin
+    RoundTeams := Party.RoundTeams;
+    TeamVoices := Party.TeamVoiceCount;
+  end;
   for I := 1 to PlayersPlay do
   begin
-    if (Party.bPartyGame) then
+    if InParty then
     begin
-      ScreenSing.PlayerNames[I] := Ini.NameTeam[I-1];
+      Team := (I - 1) div TeamVoices;
+      if Team < Length(RoundTeams) then
+        ScreenSing.PlayerNames[I] := RoundTeams[Team].Name
+      else
+        ScreenSing.PlayerNames[I] := '';
     end
     else
     begin
