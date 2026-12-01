@@ -14,7 +14,7 @@ type
     FEditing: boolean;
     function GetSuffix: UTF8String;
   public
-    procedure Assign(const Value: UTF8String);
+    procedure Assign(const Value: UTF8String; Editing: boolean = false);
     procedure TypeText(const Input: UTF8String);
     procedure Backspace;
     procedure Suggest(const Names: TRecentNames; Enabled: boolean = true);
@@ -36,11 +36,11 @@ procedure SaveRecentNames(Ini: TCustomIniFile; const Names: TRecentNames; const 
 
 implementation
 
-procedure TNameEntryState.Assign(const Value: UTF8String);
+procedure TNameEntryState.Assign(const Value: UTF8String; Editing: boolean);
 begin
   FValue := Value;
   FPrediction := '';
-  FEditing := false;
+  FEditing := Editing;
 end;
 
 procedure TNameEntryState.TypeText(const Input: UTF8String);

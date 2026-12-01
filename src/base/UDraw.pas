@@ -43,6 +43,7 @@ uses
   UPlayerLayout;
 
 procedure SingDraw;
+procedure SingDrawLaneNotes(const Layout: TSingLaneLayout; GuideTop: real; TrackIndex, PlayerIndex: integer);
 procedure SingDrawBackground;
 procedure SingDrawOscilloscopes;
 procedure SingDrawOscilloscope(Position: TThemePosition; NrSound: integer);
@@ -1108,6 +1109,38 @@ begin
     Exit(NextLine);
 end;
 
+procedure SingDrawLaneNotes(const Layout: TSingLaneLayout; GuideTop: real; TrackIndex, PlayerIndex: integer);
+var
+  PitchAnchor, PitchStep: real;
+  TargetLine: integer;
+  OnlyGapTrace: boolean;
+begin
+  with CurrentSong.Tracks[TrackIndex] do
+  begin
+    TargetLine := GetVisibleNoteLine(CurrentSong.Tracks[TrackIndex], LyricsState.MidBeat,
+      CurrentSong.BPM, Theme.Sing.FreestyleNoteAlpha > 0);
+    PitchAnchor := Layout.RowAnchorY;
+    PitchStep := Layout.NoteLineSpacing / 2;
+    if TargetLine >= 0 then
+    begin
+      GetSingPitchGeometry(Lines[TargetLine], Layout, GuideTop, NotesH[PlayerIndex],
+        PitchAnchor, PitchStep);
+      if (Ini.NoteLines = 1) and ScreenSing.Settings.InputVisible and
+         ScreenSing.Settings.NotesVisible[PlayerIndex] then
+        DrawSingPitchGuides(Layout, GuideTop, PitchAnchor, PitchStep, Lines[TargetLine].BaseNote);
+      SingDrawPlayerBGLine(Layout.GridLeft, PitchAnchor, Layout.GridRight,
+        Lines[TargetLine], PlayerIndex, PitchStep);
+      SingDrawLine(Layout.GridLeft, PitchAnchor, Layout.GridRight,
+        Lines[TargetLine], PlayerIndex, PitchStep);
+    end;
+    // Captured bars still belong to the scoring cursor's current line.
+    OnlyGapTrace := (TargetLine < 0) or (TargetLine <> CurrentLine);
+    if not OnlyGapTrace or (Ini.PitchTrace <> 0) then
+      SingDrawPlayerLine(Layout.GridLeft, PitchAnchor, Layout.GridWidth,
+        TrackIndex, PlayerIndex, PitchStep, OnlyGapTrace, TargetLine);
+  end;
+end;
+
 procedure SingDraw;
 var
   NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
@@ -1117,10 +1150,8 @@ var
   PlayerCountOnScreen: integer;
   PlayerIndex: integer;
   LocalIndex: integer;
-  GuideTop, PitchAnchor, PitchStep: real;
+  GuideTop: real;
   TrackIndex: integer;
-  TargetLine: integer;
-  OnlyGapTrace: boolean;
   Layout: TSingLaneLayout;
   ContentScale: real;
   BaseNoteH: real;
@@ -1222,32 +1253,7 @@ begin
     if Layout.NoteLineSpacing < MinSingGuideGap then
       GuideTop := Min(GuideTop + Layout.NoteLineSpacing, Layout.RowAnchorY);
 
-    // Draw each pitch grid and its notes from the same lane and phrase.
-    TrackIndex := Player[PlayerIndex].Track;
-    with CurrentSong.Tracks[TrackIndex] do
-    begin
-      TargetLine := GetVisibleNoteLine(CurrentSong.Tracks[TrackIndex], LyricsState.MidBeat,
-        CurrentSong.BPM, Theme.Sing.FreestyleNoteAlpha > 0);
-      PitchAnchor := Layout.RowAnchorY;
-      PitchStep := Layout.NoteLineSpacing / 2;
-      if TargetLine >= 0 then
-      begin
-        GetSingPitchGeometry(Lines[TargetLine], Layout, GuideTop, NotesH[PlayerIndex],
-          PitchAnchor, PitchStep);
-        if (Ini.NoteLines = 1) and ScreenSing.Settings.InputVisible and
-           ScreenSing.Settings.NotesVisible[PlayerIndex] then
-          DrawSingPitchGuides(Layout, GuideTop, PitchAnchor, PitchStep, Lines[TargetLine].BaseNote);
-        SingDrawPlayerBGLine(Layout.GridLeft, PitchAnchor, Layout.GridRight,
-          Lines[TargetLine], PlayerIndex, PitchStep);
-        SingDrawLine(Layout.GridLeft, PitchAnchor, Layout.GridRight,
-          Lines[TargetLine], PlayerIndex, PitchStep);
-      end;
-      // Captured bars still belong to the scoring cursor's current line.
-      OnlyGapTrace := (TargetLine < 0) or (TargetLine <> CurrentLine);
-      if not OnlyGapTrace or (Ini.PitchTrace <> 0) then
-        SingDrawPlayerLine(Layout.GridLeft, PitchAnchor, Layout.GridWidth,
-          TrackIndex, PlayerIndex, PitchStep, OnlyGapTrace, TargetLine);
-    end;
+    SingDrawLaneNotes(Layout, GuideTop, Player[PlayerIndex].Track, PlayerIndex);
   end;
 end;
 

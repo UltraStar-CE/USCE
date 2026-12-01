@@ -104,7 +104,7 @@ uses
 
 procedure TScreenPartyScore.SetDocumentResults;
 var
-  I, Rank, TeamColor: integer;
+  I, Rank, TeamColor, RoundPoints: integer;
   Prefix: UTF8String;
   Ranking: AParty_TeamRanking;
   Col: TRGB;
@@ -133,7 +133,10 @@ begin
     Col := GetPlayerColor(TeamColor);
     DocumentUI.SetModel(Prefix + 'id', IntToStr(I), 1);
     DocumentUI.SetModel(Prefix + 'name', UTF8String(Party.Teams[I].Name));
-    DocumentUI.SetModel(Prefix + 'score', IntToStr(Party.Teams[I].Score), 1);
+    RoundPoints := Party.CurrentRoundPoints(I);
+    DocumentUI.SetModel(Prefix + 'score', IntToStr(Party.Teams[I].Score + RoundPoints), 1);
+    DocumentUI.SetModel(Prefix + 'roundPoints',
+      Format(Language.Translate('PARTY_SCORE_ROUND_POINTS'), [RoundPoints]));
     DocumentUI.SetModel(Prefix + 'rank', IntToStr(Rank), 1);
     DocumentUI.SetModel(Prefix + 'color', ColorText(Col));
   end;

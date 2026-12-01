@@ -232,7 +232,6 @@ uses
   ULog,
   UMain,
   UMenuButton,
-  URenderer,
   UScreenSong,
   UContinuousPlayback,
   USkins,
@@ -375,7 +374,7 @@ begin
         Modifiers := SDL_GetModState;
         if (Modifiers and (KMOD_LSHIFT or KMOD_RSHIFT or KMOD_LALT)) <> 0 then
           Ini.NameTemplate[TemplateIndex] := DocumentName.Value
-        else DocumentName.Assign(Ini.NameTemplate[TemplateIndex]);
+        else DocumentName.Assign(Ini.NameTemplate[TemplateIndex], true);
         PlayerNames[PlayerIndex] := DocumentName.Value;
         Exit;
       end;
@@ -1039,7 +1038,7 @@ function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
     end
     else
     begin
-      Button[PlayerName].Text[0].Text := Ini.NameTemplate[index];
+      Button[PlayerName].Text[0].ApplyNameTemplate(Ini.NameTemplate[index]);
       PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
     end;
   end;

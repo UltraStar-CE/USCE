@@ -92,16 +92,7 @@ type
 
     InsertButton: integer;
 
-    public
-      constructor Create; override;
-      function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
-      procedure OnShow; override;
-      procedure UpdateUsernameList(ResetIndex: boolean);
-      procedure UpdateUsernameSettings;
-      procedure UpdateSettings;
-      procedure DeleteUser;
-      procedure ShowInsertWarning(Value: boolean);
-
+    procedure ShowInsertWarning(Value: boolean);
     constructor Create; override;
     function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
     procedure OnShow; override;
