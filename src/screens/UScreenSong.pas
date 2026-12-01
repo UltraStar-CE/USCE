@@ -281,7 +281,6 @@ type
 
       procedure SendRemoteSongSelectState(Force: boolean);
       constructor Create; override;
-      destructor Destroy; override;
       procedure SetInteraction(Num: integer); override;
       function DrawBG: boolean; override;
       procedure SetScroll;
@@ -428,9 +427,6 @@ function GetSongPlayerColor(PlayerIndex: integer): TRGB;
 begin
   Result := GetPlayerColor(Ini.SingColor[PlayerIndex]);
 end;
-
-destructor TScreenSong.Destroy;
-begin LibraryUI.Free; inherited; end;
 
 procedure TScreenSong.SetInteraction(Num: integer);
 begin
@@ -4029,6 +4025,7 @@ end;
 
 destructor TScreenSong.Destroy;
 begin
+  LibraryUI.Free;
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
   if Assigned(VideoPreviewLoad) then VideoPreviewLoad.Cancel;
   AudioPreviewLoad.Free;

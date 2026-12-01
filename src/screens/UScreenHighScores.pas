@@ -179,6 +179,8 @@ begin
     if CurrentSong.IsDuet and (Track > 0) then Name := Name + ' (P' + IntToStr(Track) + ')';
     DocumentUI.SetModel(Prefix + 'id', IntToStr(I), 1);
     DocumentUI.SetModel(Prefix + 'rank', IntToStr(I + 1), 1);
+    if VisibleDifficulty = 3 then
+      Name := Name + ' (' + IDifficultyTranslated[DisplayScores[I].Difficulty] + ')';
     DocumentUI.SetModel(Prefix + 'name', Name);
     DocumentUI.SetModel(Prefix + 'score', IntToStr(DisplayScores[I].Entry.Score), 1);
     DocumentUI.SetModel(Prefix + 'date', DisplayScores[I].Entry.Date);

@@ -29,3 +29,5 @@
 .party-score-screen .hidden { display: none; }
 .party-score-continue-icon { left: 34.5vw; }
 .party-score-continue { left: 37.5vw; }
+
+.party-score-round-points { font-size: 2vh; }

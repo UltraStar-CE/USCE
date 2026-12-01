@@ -142,9 +142,8 @@ end;
 
 procedure TText.ApplyNameTemplate(const Value: UTF8String);
 begin
-  Text := Value;
-  NameEditing := true;
-  NamePrediction := '';
+  NameInput.Assign(Value, true);
+  RebuildText(Value);
 end;
 
 procedure TText.DeleteNameCharacter;

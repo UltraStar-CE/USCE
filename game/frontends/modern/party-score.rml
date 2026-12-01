@@ -20,7 +20,7 @@
         <div class="party-score-team-reflection-clip"><img class="party-score-team-background-reflection" src="../../themes/Modern/[party]playerTeamButton.png" data-style-image-color="team.color" /></div>
         <div class="party-score-points-reflection-clip"><img class="party-score-points-reflection" src="../../themes/Modern/[party]teamPoints.png" data-style-image-color="team.color" /></div>
         <span class="party-score-team-name">{{ team.name }}</span>
-        <span class="party-score-team-value">{{ team.score }}</span>
+        <span class="party-score-team-value">{{ team.score }} <span class="party-score-round-points">{{ team.roundPoints }}</span></span>
         <div class="party-score-rank" data-class-hidden="team.rank &lt; 1 || team.rank > 3" />
         <div class="party-score-rank-reflection-clip"><div class="party-score-rank party-score-rank-reflection" data-class-hidden="team.rank &lt; 1 || team.rank > 3" /></div>
       </div>

@@ -572,7 +572,8 @@ begin
 end;
 
 procedure TScreenSingView.DrawDocumentCanvases;
-var I, Track, Spacing: integer; Bounds, Guide, Anchor, NoteSize: TDocumentRegion;
+var I, Track: integer; Bounds, Guide, Anchor, NoteSize: TDocumentRegion;
+  Layout: TSingLaneLayout;
     Engine: TLyricEngine; Position: TThemePosition;
 begin
   if CurrentSong.isDuet then
@@ -617,21 +618,17 @@ begin
     if not DocumentUI.Region('singing-notes-' + IntToStr(I), Bounds) then Continue;
     if not DocumentUI.Region('singing-guide-' + IntToStr(I), Guide) then Continue;
     if not DocumentUI.Region('singing-note-anchor-' + IntToStr(I), Anchor) then Continue;
-    Spacing := Max(1, Round(Guide.H / 9));
+    Layout := Default(TSingLaneLayout);
+    Layout.GridLeft := Round(Bounds.X);
+    Layout.GridRight := Round(Bounds.X + Bounds.W);
+    Layout.GridWidth := Layout.GridRight - Layout.GridLeft;
+    Layout.RowAnchorY := Round(Anchor.Y);
+    Layout.GuideTopY := Round(Guide.Y);
+    Layout.GuideBottomY := Round(Guide.Y + Guide.H);
+    Layout.NoteLineSpacing := Max(1, Round(Guide.H / 9));
     if DocumentUI.Region('singing-note-size-' + IntToStr(I), NoteSize) then
     begin NotesW[I] := Max(1, NoteSize.W); NotesH[I] := Max(2, NoteSize.H); end;
-    if ScreenSing.Settings.InputVisible and ScreenSing.Settings.NotesVisible[I] and (Ini.NoteLines = 1) then
-      SingDrawNoteLines(Guide.X, Guide.Y, Guide.X + Guide.W, Spacing);
-    Track := Player[I].Track;
-    if CurrentSong.isDuet then Engine := ScreenSing.VoiceLyrics[Track] else Engine := ScreenSing.Lyrics;
-    if Engine.GetUpperLine.LastLine and not Engine.HasVisibleText(LyricsState.MidBeat) then
-    begin
-      if Ini.PitchTrace <> 0 then SingDrawPlayerLine(Bounds.X, Anchor.Y, Bounds.W, Track, I, Spacing, true);
-      Continue;
-    end;
-    SingDrawPlayerBGLine(Bounds.X, Anchor.Y, Bounds.X + Bounds.W, Track, I, Spacing);
-    SingDrawLine(Bounds.X, Anchor.Y, Bounds.X + Bounds.W, Track, I, Spacing);
-    SingDrawPlayerLine(Bounds.X, Anchor.Y, Bounds.W, Track, I, Spacing);
+    SingDrawLaneNotes(Layout, Guide.Y, Player[I].Track, I);
   end;
 end;
 
