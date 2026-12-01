@@ -35,7 +35,6 @@ type
     FMessage: UTF8String;
     FHandoff: TPartyHandoffState;
     FMessageEnd: double;
-    procedure ClearSingingCues;
     procedure UpdateChoir(var Choir: TTeamChoir; Position: double; Team: integer);
     function Bonus(Team: integer): integer;
   public
@@ -46,6 +45,7 @@ type
     procedure Update;
     procedure ModifyScores(var Scores: TPartyRaceScores);
     procedure Publish(const Scores: TPartyRaceScores; const Eliminated: array of integer);
+    procedure ClearSingingCues;
     procedure Clear;
   end;
 
