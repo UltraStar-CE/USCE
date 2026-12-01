@@ -188,6 +188,48 @@ begin
     'Keep the singer, previous points and next scheduled quiz');
 end;
 
+procedure CheckRosterAfterAudienceLeaves;
+var
+  Mode: TParty_ModeInfo;
+  Planned: ARounds;
+  Draft: TPartyGame;
+begin
+  Party.Clear;
+  Party.DefaultModeInfo(Mode);
+  Mode.PrivateQuiz := true;
+  Mode.Name := 'Audience edit opening quiz';
+  Check(Party.RegisterMode(Mode), 'Register the opening quiz');
+  SetLength(Planned, 2);
+  Planned[0] := High(Party.Modes);
+  Party.DefaultModeInfo(Mode);
+  Mode.Name := 'Scheduled Rapid Tap';
+  Mode.SessionOption := 'rapid_tap';
+  Mode.TeamCount := 2; // Two teams.
+  Check(Party.RegisterMode(Mode), 'Register the scheduled audience activity');
+  Planned[1] := High(Party.Modes);
+  Party.AddTeam('Alpha');
+  Party.AddPlayer(0, 'First');
+  Party.AddTeam('Beta');
+  Party.AddPlayer(1, 'Second');
+  Check(Party.StartGame(Planned) and Party.CompleteQuizRound(0, [20, 10]),
+    'Reach the results before the scheduled audience activity');
+  Draft := TPartyGame.Create;
+  try
+    Draft.AddTeam('Alpha');
+    Draft.AddPlayer(0, 'First');
+    Draft.AddPlayer(0, 'Joining singer');
+    Draft.AddTeam('Beta');
+    Draft.AddPlayer(1, 'Second');
+    Check(Party.RemainingRoundsAllow(Draft), 'An absent spectator must not prevent a compatible singer change');
+    Draft.AddTeam('Gamma');
+    Draft.AddPlayer(2, 'Third');
+    Check(not Party.RemainingRoundsAllow(Draft), 'Still enforce team-count limits on the edited roster');
+    Check((Party.NextRound = 1) and (Party.RoundBlockReason = ''), 'Play scheduled Rapid Tap without cheers');
+  finally
+    Draft.Free;
+  end;
+end;
+
 procedure CheckRosterTeamReplacement;
 var
   Item: TParty_ModeInfo;
@@ -364,6 +406,7 @@ begin
     CheckUnavailableQuizFallback;
     CheckRosterTeamReplacement;
     CheckSessionDraw;
+    CheckRosterAfterAudienceLeaves;
     WriteLn('PASS: three Party highscore policies, custom modes and singer identity');
   finally
     Party.Free; Party := nil;
