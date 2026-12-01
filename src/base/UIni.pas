@@ -2552,8 +2552,8 @@ begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveTeamColors');
   try
     //Colors for Names Mod
-    for I := 1 to 3 do
-      IniFile.WriteString('TeamColor', 'T' + IntToStr(I), IntToStr(TeamColor[I-1]));
+    for I := 0 to High(TeamColor) do
+      IniFile.WriteString('TeamColor', 'T' + IntToStr(I + 1), IntToStr(TeamColor[I]));
   finally
     IniFile.Free;
   end;
