@@ -100,7 +100,7 @@ begin
   Check(BlindLeadHiddenMask([900, 1000, 0], 1000) = 2, 'Only the 1000-point margin hides the lane');
   Check(BlindLeadHiddenMask([1000, 800, 100, 0], 500) = 3, 'Blind leads hide qualifying lanes in a four-team round');
 
-  State.Start(plrDeaf, 0, nil, nil, 0);
+  State.Start(plrDeaf, 0, 0, nil, 0);
   Check(not State.AdvanceMute(1000) and not State.Muted, 'Deaf starts audible');
   Check(not State.AdvanceMute(10999) and not State.Muted, 'Keep the initial audible interval');
   Check(State.AdvanceMute(15000) and State.Muted, 'Mute once the first interval ends');
@@ -108,24 +108,24 @@ begin
   Check(State.AdvanceMute(21000) and not State.Muted, 'Restore the accompaniment after the mute window');
   Check(not State.AdvanceMute(26999) and not State.Muted, 'Keep the accompaniment audible for the minimum interval');
   Check(State.AdvanceMute(29000) and State.Muted, 'Deaf repeats the mute interval');
-  State.Start(plrDeaf, 0, nil, nil, 0);
+  State.Start(plrDeaf, 0, 0, nil, 0);
   Check(not State.Muted and not State.AdvanceMute(29000), 'Starting a song resets the mute state');
 
-  State.Start(plrShortSong, 0, nil, TPartyRoundScores.Create(20, 41, 56, 100), 100);
+  State.Start(plrShortSong, 0, 0, TPartyRoundScores.Create(20, 41, 56, 100), 100);
   State.Advance(50, [], []);
   Check(not State.Reached, 'Short Song does not cut a line at halfway');
   State.Advance(55.99, [], []);
   Check(not State.Reached, 'Wait through the last note of the line');
   State.Advance(56, [], []);
   Check(State.Reached and (Length(State.Ranking) = 0), 'End at the line boundary and leave ranking to the normal scores');
-  State.Start(plrShortSong, 0, nil, TPartyRoundScores.Create(50, 100), 100);
+  State.Start(plrShortSong, 0, 0, TPartyRoundScores.Create(50, 100), 100);
   State.Advance(50, [], []);
   Check(State.Reached, 'A line ending exactly halfway can end the song');
-  State.Start(plrShortSong, 0, nil, nil, 0);
+  State.Start(plrShortSong, 0, 0, nil, 0);
   State.Advance(100, [], []);
   Check(not State.Reached, 'An empty chart has no halfway line boundary');
 
-  State.Start(plrMissedLines, 3, TPartyRoundScores.Create(0, 0),
+  State.Start(plrMissedLines, 3, 2,
     TPartyRoundScores.Create(4, 8, 12, 16, 20), 20);
   State.Advance(3.9, [0, 0], []);
   Check(State.NextLine = 0, 'Do not count a line before its end');
@@ -140,7 +140,7 @@ begin
   Check(State.Reached and (Ranking[0].Rank = 2) and (Ranking[1].Rank = 1),
     'Hardcore ranks the team with fewer missed lines first');
 
-  State.Start(plrHoldRating, 75, TPartyRoundScores.Create(0, 0, 0, 0), nil, 100);
+  State.Start(plrHoldRating, 75, 4, nil, 100);
   State.Advance(-1, [], [0, 0, 0, 0]);
   Check((State.RatingLimit = 0) and not State.Reached, 'Hold the Line starts at zero before chart time');
   State.Advance(37.5, [], [0.5, 0.49, 1, 0.49]);
@@ -152,7 +152,7 @@ begin
   Check(State.Reached and (State.RatingLimit = 1) and (Ranking[0].Rank = 1) and
     (Ranking[1].Rank = 4) and (Ranking[2].Rank = 3) and (Ranking[3].Rank = 4),
     'Reach full rating at 75 percent of the chart and rank by dismissal order');
-  State.Start(plrHoldRating, 75, TPartyRoundScores.Create(0, 0), nil, 100);
+  State.Start(plrHoldRating, 75, 2, nil, 100);
   State.Advance(100, [], [1, 1]);
   Check(Length(State.Ranking) = 0, 'A full song with two survivors keeps the singing-score fallback');
 end;
