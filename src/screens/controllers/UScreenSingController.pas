@@ -95,6 +95,7 @@ type
     fScoringSeekStartBeat: integer;
     PartyLineCheckpoints: TPartyLineCheckpoints;
     FHidePerformanceLyrics, FHidePerformanceNotes: boolean;
+    FRemoteLyricsVisible: boolean;
     FPreparingLyrics: boolean;
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
@@ -1991,6 +1992,7 @@ begin
   if (RemoteSongSeq <= 0) or (Length(CurrentSong.Tracks) = 0) then
     Exit;
 
+  FRemoteLyricsVisible := ShowsLyrics;
   TracksJson := '[';
   for TrackIndex := 0 to High(CurrentSong.Tracks) do
   begin
@@ -1998,7 +2000,7 @@ begin
       TracksJson := TracksJson + ',';
 
     LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
-    Concealed := not Settings.LyricsVisible or ((TrackIndex = 0) and
+    Concealed := not FRemoteLyricsVisible or ((TrackIndex = 0) and
       (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
       FHiddenLyricLines[LineIndex]);
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
@@ -2313,6 +2315,7 @@ var
 begin
   RepeatPracticePhrase;
   Audience.Update(not (Paused or FadeOut), PlaybackSeeked);
+  if not FadeOut and (FRemoteLyricsVisible <> ShowsLyrics) then SendRemoteLyrics;
   if fShowWebcam then
   begin
     ErrorKey := Webcam.CaptureErrorKey;
