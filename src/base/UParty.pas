@@ -1164,7 +1164,7 @@ begin
     try
       ConfigureSingingRules(ConfiguredPlan.Voices, ConfiguredPlan.Cues, ConfiguredPlan.Target,
         ConfiguredPlan.Handicap, false);
-      SharedFallback := ConfiguredPlan.Shared and not SetSharedLines;
+      SharedFallback := ConfiguredPlan.Shared and (not ConfiguredPlan.CanShareLines or not SetSharedLines);
       ConfiguredPlan.Shared := ConfiguredPlan.Shared and not SharedFallback;
       LineCheckpointEnabled := ConfiguredPlan.Shared or ConfiguredPlan.ShortSong or
         (ConfiguredPlan.Survival = csPerfect);
