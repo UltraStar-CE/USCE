@@ -44,6 +44,7 @@ type
       Texture:           TTexture; // Button Screen position and size
       Visible:           boolean;
       KeyCap:            UTF8String;
+      ThemeColor:        string;
 
       // for list item
       TextureSelect:     TTexture;
@@ -54,6 +55,7 @@ type
       Reflectionspacing: single;
 
       procedure Draw;
+      procedure ApplyTeamColor(Row, ColorIndex: integer);
       constructor Create(Textura: TTexture); overload;
       destructor Destroy; override;
       function GetMouseOverArea: TMouseOverRect;
@@ -61,7 +63,26 @@ type
 
 implementation
 uses
-  Math, UDisplay, UFont, UMenuText, UScale, UText;
+  Math, SysUtils, UCommon, UDisplay, UFont, UMenuText, UScale, UText, UThemes;
+
+procedure TStatic.ApplyTeamColor(Row, ColorIndex: integer);
+var
+  Prefix: string;
+  Tint: TRGB;
+begin
+  Prefix := 'P' + IntToStr(Row + 1);
+  if SameText(ThemeColor, 'TeamColor') or SameText(ThemeColor, Prefix + 'Dark') then
+    Tint := GetPlayerColor(ColorIndex)
+  else if SameText(ThemeColor, Prefix + 'Light') then
+    Tint := GetPlayerLightColor(ColorIndex)
+  else if SameText(ThemeColor, Prefix + 'Lightest') then
+    Tint := ColorSqrt(GetPlayerLightColor(ColorIndex))
+  else
+    Exit;
+  Texture.ColR := Tint.R;
+  Texture.ColG := Tint.G;
+  Texture.ColB := Tint.B;
+end;
 
 procedure DrawNavigationArrows(X, Y, Z, W, H, R, G, B, Alpha: real;
   Reflection: boolean; ReflectionSpacing: real);
