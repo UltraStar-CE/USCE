@@ -11242,9 +11242,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "usceReferences": [
+          "UltraStar-CE/USCE#367",
+          "UltraStar-CE/USCE#373"
+        ],
+        "reason": "Existing chart tags and genre filters cover the applicable filter path; related song-tool drafts cover integration. Fork-specific FX, ranking chips and automated library replacement are not adopted."
       },
       "previousHead": "d661cb6fc8b45319d2cad6f68edc9f2912e01cdf",
       "previousAssessment": {
@@ -20302,9 +20305,13 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "routed",
+        "usceReferences": [
+          "UltraStar-CE/USCE#498",
+          "UltraStar-CE/USCE#485",
+          "UltraStar-CE/USCE#496"
+        ],
+        "reason": "Alias of the USDX #1499 macOS refactor; full port, bundle compatibility and ancestry have existing follow-ups."
       },
       "previousHead": "e0b9428d7dc36d5c932587e136f3b6978a9004c4",
       "previousAssessment": {
@@ -20571,9 +20578,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "declined",
+        "usceReferences": [
+          "UltraStar-CE/USCE#350",
+          "UltraStar-CE/USCE#499"
+        ],
+        "reason": "Existing USCE busy-volume detach helper and release artifact filtering cover the packaging changes. The maintainer declined vocal separation and its external toolchain at this stage."
       },
       "previousHead": "d5989f4aacc0ecfb134f514a6435b97002b35674",
       "previousAssessment": {
@@ -20778,9 +20788,9 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "already-covered",
         "usceReferences": [],
-        "reason": ""
+        "reason": "Shared continuous playback uses the singing view, whose timeline draws every duet track. Shared playback settings expose vocals volume. No legacy jukebox screen port."
       },
       "previousHead": "77ed400918509a6289c46822387664fe90729b44",
       "previousAssessment": {
