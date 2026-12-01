@@ -44,7 +44,19 @@ begin
     (Plan.Effects[ceHideLyrics] = 100) and (Plan.Effects[ceMuteMusic] = 0),
     'Native independent options and survival-forced full target');
   Check(ConfiguredPartyBlockReason(Plan) = '', 'Single-voice survival can combine with Handicap and Short Song');
+  Plan.Handicap := false;
+  Check(not Plan.CanShareLines, 'Survival keeps one scoring lane per team');
+  Plan.Survival := csNone;
+  Plan.Handicap := true;
+  Check(not Plan.CanShareLines, 'Handicap keeps its own team scoring');
+  Plan.Handicap := false;
+  Check(Plan.CanShareLines, 'Shared lines can add singers to a one-voice round');
+  Plan.PassMic := true;
+  Check(not Plan.CanShareLines, 'Handoff keeps one singer per lane');
+  Plan.PassMic := false;
   Plan.Voices := 2;
+  Check(not Plan.CanShareLines, 'Multipart charts retain their assigned voices');
+  Plan.Survival := csHold;
   Check(ConfiguredPartyBlockReason(Plan) = 'PARTY_DUET_SURVIVAL_INCOMPATIBLE', 'Block multi-voice survival');
   Plan.Voices := 1;
   Plan.Medley := 1;
