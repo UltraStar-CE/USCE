@@ -353,7 +353,7 @@ begin
     Statics[StaticTeam[Team]].Visible := HasTeam;
     Statics[StaticTeamBG[Team]].Visible := HasTeam;
     Statics[StaticTeamDeco[Team]].Visible := HasTeam and not Voting and
-      (not Theme.PartyScore.DecoTextures.ChangeTextures or (Index < Length(Ranking)));
+      not Theme.PartyScore.DecoTextures.ChangeTextures;
     if not HasTeam then Continue;
 
     if HasCheerScore then
@@ -366,6 +366,7 @@ begin
       Rank := Ranking[Index].Rank - 1;
       if (Rank >= 0) and (Rank < Length(DecoTex)) and Assigned(DecoTex[Rank]) then
       begin
+        Statics[StaticTeamDeco[Team]].Visible := not Voting;
         Decoration := DecoTex[Rank].Clone;
         with Statics[StaticTeamDeco[Team]] do
         begin

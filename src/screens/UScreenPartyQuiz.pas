@@ -588,6 +588,16 @@ begin
   Result := true;
 end;
 
+procedure ReturnFromUnavailableQuiz(UseDuel: boolean; Data: Pointer);
+var
+  Quiz: TScreenPartyQuiz;
+begin
+  Quiz := TScreenPartyQuiz(Data);
+  if Quiz.FState <> pqUnavailable then Exit;
+  if UseDuel then Party.OfferRegularRound(true, true);
+  Quiz.FadeTo(@ScreenPartyNewRound, SoundLib.Back);
+end;
+
 function TScreenPartyQuiz.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
   PressedDown: boolean; Repeated: boolean): boolean;
 var
@@ -645,7 +655,11 @@ begin
     SDLK_Q: Result := false;
     SDLK_RETURN:
       case FState of
-        pqUnavailable: FadeTo(@ScreenPartyNewRound, SoundLib.Back);
+        pqUnavailable:
+          if Party.OfferRegularRound(false, true) then
+            ScreenPopupCheck.ShowPopup(Language.Translate('PARTY_OFFER_DUEL'), ReturnFromUnavailableQuiz, Self, false)
+          else
+            FadeTo(@ScreenPartyNewRound, SoundLib.Back);
         pqReveal:
           if FQuestion >= FQuestionCount then FinishRound
           else
