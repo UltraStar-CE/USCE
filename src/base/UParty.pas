@@ -1551,7 +1551,12 @@ begin
     begin
       FConfiguredHalfReached := false;
       FConfiguredSurvival.Start(Length(RoundTeams));
-      if Restart then FConfiguredPresentation.Restart
+      if Restart then
+      begin
+        Rounds[CurRound].RankingSet := false;
+        Rounds[CurRound].Ranking := nil;
+        FConfiguredPresentation.Restart;
+      end
       else with Rounds[CurRound].ConfiguredPlan do FConfiguredPresentation.Start(Choir, Shared, PassMic);
     end;
   end;
@@ -1683,7 +1688,7 @@ begin
   FConfiguredPlayback.ClearEffects;
   if not Finishing then
   begin
-    FConfiguredPresentation.Clear;
+    FConfiguredPresentation.ClearSingingCues;
     if not ScreenSing.PerformanceComplete then ScreenSing.EndSong;
   end;
 end;
