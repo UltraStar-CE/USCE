@@ -441,6 +441,7 @@ macos-dmg: macos-standalone-app
 	$(HDIUTIL) attach "UltraStar Community Edition.sparseimage"
 	/bin/ln -s /Applications "/Volumes/UltraStar Community Edition/Applications"
 	/usr/bin/ditto --rsrc --extattr "UltraStar Community Edition.app" "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app"
+	python3 tools/clean-macos-dmg.py "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app"
 	$(MKDIR) "/Volumes/UltraStar Community Edition/Licenses"
 	$(INSTALL_DATA) "ASSETS.md" "/Volumes/UltraStar Community Edition/Licenses/ASSETS.md"
 	find $(USCE_GAME_DIR) -name 'LICENSE.*' -maxdepth 1 -exec cp {} "/Volumes/UltraStar Community Edition/Licenses" \;
