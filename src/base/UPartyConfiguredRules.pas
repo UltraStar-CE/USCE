@@ -18,6 +18,7 @@ type
     Handicap, ShortSong, Shared, PassMic: boolean;
     Survival: TConfiguredSurvival;
     Effects: TConfiguredChances;
+    function CanShareLines: boolean;
   end;
 
   TConfiguredSurvivalState = record
@@ -60,6 +61,11 @@ function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8Strin
 implementation
 
 uses Math, SysUtils, UPartyRace;
+
+function TConfiguredPartyPlan.CanShareLines: boolean;
+begin
+  Result := (Voices = 1) and not PassMic and (Survival = csNone) and not Handicap;
+end;
 
 function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
   ScoredChoir, Speed: boolean): TPartyModeOptions;
