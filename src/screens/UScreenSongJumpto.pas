@@ -142,16 +142,8 @@ const
 
 
 function TScreenSongJumpto.CategoryCaption(Kind: TSongFilter): UTF8String;
-var Country: UTF8String;
 begin
-  if DocumentUI = nil then Exit(Theme.SongJumpto.IType[Ord(Kind)]);
-  Result := Language.Translate('SONG_JUMPTO_TYPE' + IntToStr(Ord(Kind) + 1));
-  if Kind = fltAge then
-  begin
-    Country := Ini.AgeCountry;
-    if Country = '' then Country := Language.Translate('OPTION_VALUE_AGE_DEFAULT');
-    Result := Result + ' (' + Country + ')';
-  end;
+  Result := Theme.SongJumpto.IType[Ord(Kind)];
 end;
 
 procedure TScreenSongJumpto.SyncDocument;
@@ -963,7 +955,7 @@ begin
   Help.SetHelpID(ID);
   Country := Ini.AgeCountry;
   if Country = '' then Country := Language.Translate('OPTION_VALUE_AGE_DEFAULT');
-  if DocumentUI = nil then Theme.SongJumpto.IType[9] := Language.Translate('SONG_JUMPTO_TYPE10') + ' (' + Country + ')';
+  Theme.SongJumpto.IType[Ord(fltAge)] := Language.Translate('SONG_JUMPTO_TYPE10') + ' (' + Country + ')';
   if (CatSongs.CatNumShow <> -2) and not fPending then
   begin
     ResetFilters;
