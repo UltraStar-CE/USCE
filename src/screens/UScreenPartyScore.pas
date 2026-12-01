@@ -355,6 +355,8 @@ begin
     Statics[StaticTeamDeco[Team]].Visible := HasTeam and not Voting and
       not Theme.PartyScore.DecoTextures.ChangeTextures;
     if not HasTeam then Continue;
+    Statics[StaticTeam[Team]].ApplyTeamColor(Team, RoundTeams[Index].ColorIndex);
+    Statics[StaticTeamBG[Team]].ApplyTeamColor(Team, RoundTeams[Index].ColorIndex);
 
     if HasCheerScore then
       Text[FCheerBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_CHEER_BREAKDOWN'),
