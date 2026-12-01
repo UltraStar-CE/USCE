@@ -1108,7 +1108,7 @@ end;
 
 procedure TScreenSingController.onShowFinish;
 var
-  PlayerIndex, TeamVoices: integer;
+  PlayerIndex: integer;
   BlockReason: UTF8String;
   TempoLast: real;
   KaraokePath: IPath;
@@ -1126,22 +1126,13 @@ begin
   // hide cursor on singscreen show
   Display.SetCursor;
 
-  VoiceAssignments.SelectSong(CurrentSong);
-
   // clear the scores of all players
-  TeamVoices := Party.TeamVoiceCount;
   for PlayerIndex := 0 to High(Player) do
     with Player[PlayerIndex] do
     begin
       ResetScores;
-
-      ScoreLast      := 0;
-
+      ScoreLast := 0;
       LastSentencePerfect := false;
-
-      if TeamVoices > 1 then
-        VoiceAssignments.SetVoice(PlayerIndex, Party.TeamSingerTrack(PlayerIndex), CurrentSong.VoiceCount);
-      Track := VoiceAssignments.VoiceForPlayer(PlayerIndex, CurrentSong.VoiceCount);
     end;
 
   StopSingClicks;
@@ -1668,6 +1659,14 @@ begin
   end;
 
   screenSingViewRef.PrepareGapCountdown;
+  // The choir plans its cues against each team's assigned track in CallSongLoaded.
+  VoiceAssignments.SelectSong(CurrentSong);
+  for PlayerIndex := 0 to High(Player) do
+  begin
+    if Party.TeamVoiceCount > 1 then
+      VoiceAssignments.SetVoice(PlayerIndex, Party.TeamSingerTrack(PlayerIndex), CurrentSong.VoiceCount);
+    Player[PlayerIndex].Track := VoiceAssignments.VoiceForPlayer(PlayerIndex, CurrentSong.VoiceCount);
+  end;
   FPartyHandoff.Prepare(CurrentSong, ScreenSong.Mode);
   Party.CallSongLoaded;
 
