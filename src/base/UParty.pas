@@ -1406,8 +1406,8 @@ end;
 
 procedure TPartyGame.StartLegacyRule(Mode: integer);
 var
-  InitialScores, LineEnds: TPartyRoundScores;
-  Lane, Count, Index, ChartEndBeat, Threshold: integer;
+  LineEnds: TPartyRoundScores;
+  Count, Index, ChartEndBeat, Threshold: integer;
   Rule: TPartyLegacyRule;
 begin
   FLegacyRule := Default(TPartyLegacyState);
@@ -1416,11 +1416,6 @@ begin
   Threshold := 0;
   if Length(Modes[Mode].Options) > 0 then Threshold := Modes[Mode].Options[0].DefaultValue;
   if Length(Rounds[CurRound].Options) > 0 then Threshold := Rounds[CurRound].Options[0];
-  if Rule in [plrHoldRating, plrMissedLines] then
-  begin
-    SetLength(InitialScores, Length(Player));
-    for Lane := 0 to High(Player) do InitialScores[Lane] := Player[Lane].ScoreTotalInt;
-  end;
   ChartEndBeat := 0;
   if (Rule in [plrHoldRating, plrMissedLines, plrShortSong]) and Assigned(CurrentSong) and
      (Length(CurrentSong.Tracks) > 0) then
@@ -1440,7 +1435,7 @@ begin
       end;
     SetLength(LineEnds, Count);
   end;
-  FLegacyRule.Start(Rule, Threshold, InitialScores, LineEnds, ChartEndBeat);
+  FLegacyRule.Start(Rule, Threshold, Length(Player), LineEnds, ChartEndBeat);
 end;
 
 procedure TPartyGame.AdvanceLegacyRule;
