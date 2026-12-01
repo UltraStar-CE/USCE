@@ -98,7 +98,7 @@ begin
   Check(BlindLeadHiddenMask([500, 0], 500) = 1, 'Blind lead includes an exact 500-point margin');
   Check(BlindLeadHiddenMask([900, 1000, 0], 500) = 3, 'Either opponent can trigger hiding in a three-way round');
   Check(BlindLeadHiddenMask([900, 1000, 0], 1000) = 2, 'Only the 1000-point margin hides the lane');
-  Check(BlindLeadHiddenMask([1000, 800, 100, 0], 500) = 0, 'The legacy blind lead leaves four-team rounds open');
+  Check(BlindLeadHiddenMask([1000, 800, 100, 0], 500) = 3, 'Blind leads hide qualifying lanes in a four-team round');
 
   State.Start(plrDeaf, 0, nil, nil, 0);
   Check(not State.AdvanceMute(1000) and not State.Muted, 'Deaf starts audible');
