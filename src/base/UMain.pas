@@ -358,7 +358,6 @@ begin
     Webcam := TWebcam.Create;
 
     Party := TPartyGame.Create;
-    Party.RegisterStockPresets;
     PartyTournament := TPartyTournament.Create;
 
 
@@ -378,6 +377,8 @@ begin
         Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
     end;
 
+
+    Party.RegisterStockPresets;
 
     { prepare software cursor }
     Display.SetCursor;

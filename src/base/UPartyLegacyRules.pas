@@ -40,8 +40,7 @@ var
   Team, Lowest: integer;
 begin
   Result := 0;
-  // The historical modes apply only with two or three opposing lanes.
-  if (Length(Scores) < 2) or (Length(Scores) > 3) or (Lead <= 0) then Exit;
+  if (Length(Scores) < 2) or (Length(Scores) > SizeOf(Result) * 8) or (Lead <= 0) then Exit;
   Lowest := Scores[0];
   for Team := 1 to High(Scores) do Lowest := Min(Lowest, Scores[Team]);
   for Team := 0 to High(Scores) do
