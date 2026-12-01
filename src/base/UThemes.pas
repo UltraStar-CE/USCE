@@ -2057,6 +2057,7 @@ var
   NamePlayerSelectTemplate: TNamePlayerSelectTemplate;
   NamePlayerSelectBounds: TPlayerSlotRect;
   NamePlayerSelectLayoutBounds: TPlayerSlotRect;
+  Enabled: boolean;
 begin
   Result := false;
 
@@ -2623,8 +2624,28 @@ begin
       ThemeLoadSelectSlide(EditSub.SelectVolAudio, 'EditSubSelectVolAudio');
       ThemeLoadSelectSlide(EditSub.SelectVolMidi, 'EditSubSelectVolMidi');
       ThemeLoadSelectSlide(EditSub.SelectVolClick, 'EditSubSelectVolClick');
-      ThemeLoadSelectSlide(EditSub.SelectPrerollAudio, 'EditSubSelectPrerollAudio');
-      ThemeLoadSelectSlide(EditSub.SelectPrerollMidi, 'EditSubSelectPrerollMidi');
+      if SectionExists('EditSubSelectPrerollAudio', Enabled) then
+        ThemeLoadSelectSlide(EditSub.SelectPrerollAudio, 'EditSubSelectPrerollAudio')
+      else
+      begin
+        EditSub.SelectPrerollAudio := EditSub.SelectVolAudio;
+        EditSub.SelectPrerollAudio.X := Max(0, EditSub.SelectVolAudio.X - 190);
+        EditSub.SelectPrerollAudio.SkipX := 110;
+        EditSub.SelectPrerollAudio.ShowArrows := true;
+        EditSub.SelectPrerollAudio.Text := Language.Translate('EDIT_PREROLL_AUDIO');
+        Inc(EditSub.VolumeSliderBackground.W,
+          Max(0, EditSub.VolumeSliderBackground.X - EditSub.SelectPrerollAudio.X - 10));
+        EditSub.VolumeSliderBackground.X := Min(EditSub.VolumeSliderBackground.X,
+          EditSub.SelectPrerollAudio.X + 10);
+      end;
+      if SectionExists('EditSubSelectPrerollMidi', Enabled) then
+        ThemeLoadSelectSlide(EditSub.SelectPrerollMidi, 'EditSubSelectPrerollMidi')
+      else
+      begin
+        EditSub.SelectPrerollMidi := EditSub.SelectPrerollAudio;
+        EditSub.SelectPrerollMidi.Y := EditSub.SelectVolMidi.Y;
+        EditSub.SelectPrerollMidi.Text := Language.Translate('EDIT_PREROLL_MIDI');
+      end;
       ThemeLoadSelectSlide(EditSub.SlideVideoGap, 'EditSubVideoGap');
       ThemeLoadText(EditSub.TextInfo, 'EditSubTextInfo');
       ThemeLoadText(EditSub.TextSentence, 'EditSubTextSentence');
