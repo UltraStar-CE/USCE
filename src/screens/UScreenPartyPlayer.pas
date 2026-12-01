@@ -66,6 +66,7 @@ type
       CountPlayer: array [0..SetupTeamRows-1] of integer;
       FTeamPage, FMemberPage: integer;
       FSetup, FSetupBeforeEdit: TDesktopPartySetup;
+      FLoadedTeamNames, FLoadedPlayerNames: array of UTF8String;
       FDesktopEdit: boolean;
       FTeamCountBeforeEdit, FTeamPageBeforeEdit, FMemberPageBeforeEdit: integer;
       FDesktopTeamSerial: QWord;
@@ -95,6 +96,7 @@ type
       function FinishParty(ManualSetup: boolean): boolean;
       procedure PublishSeats(Force: boolean = false);
       procedure InitializeSetup;
+      procedure LoadSharedNames;
       procedure CaptureVisibleSetup;
       procedure UpdatePageSelectors;
       procedure SelectVisibleControl;
@@ -194,9 +196,6 @@ begin
     FSetup.MemberCounts[Team] := 1;
     FSetup.TeamColors[Team] := Ini.TeamColor[Team];
     FSetup.TeamNames[Team] := Language.Translate('OPTION_VALUE_TEAM') + ' ' + IntToStr(Team + 1);
-    if (Team <= High(Ini.NameTeam)) and not IsDefaultTeamName(Ini.NameTeam[Team], Team + 1) then
-      FSetup.TeamNames[Team] := Ini.NameTeam[Team];
-
     for Member := 0 to High(FSetup.MemberNames[Team]) do
     begin
       if Member < SetupPlayersPerTeam then
@@ -205,12 +204,40 @@ begin
         NameIndex := Length(FSetup.TeamNames) * SetupPlayersPerTeam +
           Team * (IMaxPlayerCount - SetupPlayersPerTeam) + Member - SetupPlayersPerTeam;
       FSetup.MemberNames[Team, Member] := Language.Translate('OPTION_VALUE_PLAYER') + ' ' + IntToStr(NameIndex + 1);
-      if (Member < SetupPlayersPerTeam) and (NameIndex <= High(Ini.Name)) and
-         not IsDefaultPlayerName(Ini.Name[NameIndex], NameIndex + 1) then
-        FSetup.MemberNames[Team, Member] := Ini.Name[NameIndex];
     end;
   end;
   FSetupInitialized := true;
+end;
+
+procedure TScreenPartyPlayer.LoadSharedNames;
+var
+  I: integer;
+  Name: UTF8String;
+  FirstLoad: boolean;
+
+  procedure Refresh(var Draft, Previous: UTF8String; const Shared: UTF8String);
+  begin
+    if FirstLoad or (Draft = Previous) then Draft := Shared;
+    Previous := Shared;
+  end;
+begin
+  FirstLoad := Length(FLoadedPlayerNames) = 0;
+  SetLength(FLoadedTeamNames, Length(Ini.NameTeam));
+  for I := 0 to High(Ini.NameTeam) do
+  begin
+    Name := Ini.NameTeam[I];
+    if IsDefaultTeamName(Ini.NameTeam[I], I + 1) then
+      Name := Language.Translate('OPTION_VALUE_TEAM') + ' ' + IntToStr(I + 1);
+    Refresh(FSetup.TeamNames[I], FLoadedTeamNames[I], Name);
+  end;
+  SetLength(FLoadedPlayerNames, Length(Ini.Name));
+  for I := 0 to High(Ini.Name) do
+  begin
+    Name := Ini.Name[I];
+    if IsDefaultPlayerName(Ini.Name[I], I + 1) then
+      Name := Language.Translate('OPTION_VALUE_PLAYER') + ' ' + IntToStr(I + 1);
+    Refresh(FSetup.MemberNames[I div SetupPlayersPerTeam, I mod SetupPlayersPerTeam], FLoadedPlayerNames[I], Name);
+  end;
 end;
 
 procedure TScreenPartyPlayer.CaptureVisibleSetup;
@@ -238,20 +265,26 @@ var
   I, Team, Member: integer;
 begin
   CaptureVisibleSetup;
-  for I := 0 to High(Ini.NameTeam) do
+  for I := 0 to High(FLoadedTeamNames) do
+  begin
+    if FSetup.TeamNames[I] = FLoadedTeamNames[I] then Continue;
     if IsDefaultTeamName(FSetup.TeamNames[I], I + 1) then
       Ini.NameTeam[I] := 'Team' + IntToStr(I + 1)
     else
       Ini.NameTeam[I] := FSetup.TeamNames[I];
+    FLoadedTeamNames[I] := FSetup.TeamNames[I];
+  end;
 
-  for I := 0 to High(Ini.Name) do
+  for I := 0 to High(FLoadedPlayerNames) do
   begin
     Team := I div SetupPlayersPerTeam;
     Member := I mod SetupPlayersPerTeam;
+    if FSetup.MemberNames[Team, Member] = FLoadedPlayerNames[I] then Continue;
     if IsDefaultPlayerName(FSetup.MemberNames[Team, Member], I + 1) then
       Ini.Name[I] := 'Player' + IntToStr(I + 1)
     else
       Ini.Name[I] := FSetup.MemberNames[Team, Member];
+    FLoadedPlayerNames[I] := FSetup.MemberNames[Team, Member];
   end;
 end;
 
@@ -1544,6 +1577,7 @@ begin
   FLobbyOpen := not FDesktopEdit;
   if FLobbyOpen then
   begin
+    LoadSharedNames;
     FFormationOrganizer := '';
     Party.Clear;
   end;
