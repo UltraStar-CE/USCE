@@ -45,8 +45,9 @@ type
   TScreenPartyWin = class(TMenu)
     private
       FirstTeam: integer;
-      RankDecoration: array[1..3, 1..3] of cardinal;
       procedure ShowTeamPage;
+    protected
+      RankDecoration: array[1..3, 1..3] of cardinal;
     public
       TextScoreTeam1:    cardinal;
       TextScoreTeam2:    cardinal;
@@ -150,8 +151,7 @@ begin
   for Row := 1 to High(RankStyle) do
   begin
     RowDecoration := RankStyle[Row];
-    // Equal scores can give a row an earlier rank, but never a later one.
-    for Rank := 1 to Row do
+    for Rank := 1 to High(RankStyle) do
     begin
       Decoration := RankStyle[Rank];
       Decoration.X := RowDecoration.X;
@@ -220,9 +220,9 @@ begin
   Standings := Party.StandingsTeams;
   Ranking := Party.GetTeamRanking;
   for Row := 1 to High(RankDecoration) do
-    for Rank := 1 to Row do
+    for Rank := 1 to High(RankDecoration[Row]) do
       Statics[RankDecoration[Row, Rank]].Visible :=
-        (FirstTeam = 0) and (Row <= Length(Ranking)) and (Ranking[Row - 1].Rank = Rank);
+        (FirstTeam + Row <= Length(Ranking)) and (Ranking[FirstTeam + Row - 1].Rank = Rank);
 
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(-1)]);
