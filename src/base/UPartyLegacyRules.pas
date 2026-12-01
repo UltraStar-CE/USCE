@@ -22,8 +22,8 @@ type
     Muted: boolean;
     MuteDeadline: QWord;
     LastScores, Misses, Eliminated, LineEnds: TPartyRoundScores;
-    procedure Start(NewRule: TPartyLegacyRule; NewThreshold: integer;
-      const Scores, ScoredLineEnds: TPartyRoundScores; ChartEndBeat: integer);
+    procedure Start(NewRule: TPartyLegacyRule; NewThreshold, SingerCount: integer;
+      const ScoredLineEnds: TPartyRoundScores; ChartEndBeat: integer);
     procedure Advance(Beat: double; const Scores: array of integer; const Ratings: array of double);
     function AdvanceMute(NowMs: QWord): boolean;
     function Ranking: AParty_TeamRanking;
@@ -47,8 +47,8 @@ begin
     if Scores[Team] - Lowest >= Lead then Result := Result or (cardinal(1) shl Team);
 end;
 
-procedure TPartyLegacyState.Start(NewRule: TPartyLegacyRule; NewThreshold: integer;
-  const Scores, ScoredLineEnds: TPartyRoundScores; ChartEndBeat: integer);
+procedure TPartyLegacyState.Start(NewRule: TPartyLegacyRule; NewThreshold, SingerCount: integer;
+  const ScoredLineEnds: TPartyRoundScores; ChartEndBeat: integer);
 var
   LineEnd: integer;
 begin
@@ -57,14 +57,14 @@ begin
   Threshold := NewThreshold;
   if Rule = plrMissedLines then
   begin
-    LastScores := Copy(Scores);
+    SetLength(LastScores, SingerCount);
     LineEnds := Copy(ScoredLineEnds);
-    SetLength(Misses, Length(Scores));
+    SetLength(Misses, SingerCount);
   end
   else if Rule = plrHoldRating then
   begin
     FullRatingBeat := ChartEndBeat * (Threshold / 100.0);
-    SetLength(Eliminated, Length(Scores));
+    SetLength(Eliminated, SingerCount);
   end
   else if (Rule = plrShortSong) and (ChartEndBeat > 0) then
     for LineEnd in ScoredLineEnds do
