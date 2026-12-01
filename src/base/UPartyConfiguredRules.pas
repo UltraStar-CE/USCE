@@ -55,6 +55,7 @@ function DrawConfiguredPartyPlan(Kind: TConfiguredPartyKind; const Schema: TPart
 function DrawConfiguredTarget(Minimum, Maximum: integer; Draw: double): integer;
 function ConfiguredHoldThreshold(Beat, FirstBeat, LastBeat: integer): double;
 function ConfiguredPastHalfway(PhraseEnd, First, Last: double): boolean;
+function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8String;
 
 implementation
 
@@ -186,6 +187,16 @@ begin
     Chance := Option(ConfiguredEffectKeys[Effect]);
     if (Chance = 100) or ((Chance > 0) and (Random(100) < Chance)) then Result.Effects[Effect] := Chance;
   end;
+end;
+
+function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8String;
+begin
+  if (Plan.Medley <> 0) and ((Plan.Voices > 1) or (Plan.Survival <> csNone) or
+     Plan.Handicap or Plan.ShortSong or (Plan.Choir = 2)) then
+    Exit('PARTY_MEDLEY_RULE_INCOMPATIBLE');
+  if (Plan.Voices > 1) and (Plan.Survival <> csNone) then
+    Exit('PARTY_DUET_SURVIVAL_INCOMPATIBLE');
+  Result := '';
 end;
 
 procedure TConfiguredSurvivalState.Start(Teams: integer);
