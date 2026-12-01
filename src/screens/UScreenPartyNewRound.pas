@@ -437,6 +437,8 @@ begin
     Statics[StaticTeam[Team]].Visible := Visible;
     Statics[StaticNextPlayer[Team]].Visible := Visible and not PrivateQuiz;
     if not Visible then Continue;
+    Statics[StaticTeam[Team]].ApplyTeamColor(Team, Party.RoundTeams[Index].ColorIndex);
+    Statics[StaticNextPlayer[Team]].ApplyTeamColor(Team, Party.RoundTeams[Index].ColorIndex);
     Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Index].Score);
     Text[TextNameTeam[Team]].Text := UTF8String(Party.RoundTeams[Index].Name);
     Text[TextTeamPlayers[Team]].SingleLineWidth := Max(0, Statics[StaticTeam[Team]].Texture.W - 20);
