@@ -962,7 +962,7 @@ var
   Mode: integer;
 begin
   Mode := ActiveMode;
-  Result := (Mode >= 0) and ((Modes[Mode].ConfiguredKind <> cpkNone) or
+  Result := (Mode >= 0) and ((Modes[Mode].ConfiguredKind <> cpkNone) or (Modes[Mode].LegacyRule <> plrNone) or
     (Rounds[CurRound].SingingRules.Target > 0) or (Rounds[CurRound].SingingRules.Cues > 0));
 end;
 
@@ -1158,6 +1158,8 @@ begin
   with Rounds[CurRound] do
   begin
     ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
+    UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
+    if UnavailableReason <> '' then Exit;
     FPreparingRound := true;
     try
       ConfigureSingingRules(ConfiguredPlan.Voices, ConfiguredPlan.Cues, ConfiguredPlan.Target,
@@ -1468,7 +1470,6 @@ begin
   end;
   if FLegacyRule.Rule = plrBlindLead then
   begin
-    if (Length(Scores) < 2) or (Length(Scores) > 3) then Exit;
     Hidden := BlindLeadHiddenMask(Scores, FLegacyRule.Threshold);
     Changed := false;
     for Lane := 0 to High(Scores) do
@@ -1544,6 +1545,7 @@ begin
   Mode := ActiveMode;
   if Mode >= 0 then
   begin
+    if Restart then StartLegacyRule(Mode);
     StartSingingRules;
     if Modes[Mode].ConfiguredKind = cpkRandom then
     begin

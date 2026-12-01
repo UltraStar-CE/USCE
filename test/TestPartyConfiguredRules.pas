@@ -43,6 +43,17 @@ begin
     (Plan.Voices = 1) and (Plan.Target = PartyRaceFull) and
     (Plan.Effects[ceHideLyrics] = 100) and (Plan.Effects[ceMuteMusic] = 0),
     'Native independent options and survival-forced full target');
+  Check(ConfiguredPartyBlockReason(Plan) = '', 'Single-voice survival can combine with Handicap and Short Song');
+  Plan.Voices := 2;
+  Check(ConfiguredPartyBlockReason(Plan) = 'PARTY_DUET_SURVIVAL_INCOMPATIBLE', 'Block multi-voice survival');
+  Plan.Voices := 1;
+  Plan.Medley := 1;
+  Plan.Survival := csPerfect;
+  Check(ConfiguredPartyBlockReason(Plan) = 'PARTY_MEDLEY_RULE_INCOMPATIBLE', 'Block Perfect Lines in a medley');
+  Plan.Survival := csNone;
+  Plan.Handicap := false;
+  Plan.ShortSong := false;
+  Check(ConfiguredPartyBlockReason(Plan) = '', 'Allow a regular one-voice medley');
   Plan := DrawConfiguredPartyPlan(cpkFixed, nil, nil);
   Check((Plan.Target = 5000) and not Plan.Handicap, 'Fixed preset defaults');
   Plan := DrawConfiguredPartyPlan(cpkHandicap, nil, nil);
