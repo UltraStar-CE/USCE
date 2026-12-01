@@ -459,6 +459,7 @@ begin
   for I := 0 to High(Party.Teams) do
   begin
     if ManualSetup then Ini.TeamColor[I] := FSetup.TeamColors[I];
+    Party.Teams[I].ColorIndex := Ini.TeamColor[I];
     Ini.SingColor[I] := Ini.TeamColor[I];
     AvatarPlayerTextures[I + 1] := NoAvatarTexture[I + 1];
 
@@ -1098,7 +1099,7 @@ begin
   for Team := 0 to High(Party.Teams) do
   begin
     FSetup.TeamNames[Team] := Party.Teams[Team].Name;
-    FSetup.TeamColors[Team] := Ini.TeamColor[Team];
+    FSetup.TeamColors[Team] := Party.Teams[Team].ColorIndex;
     FSetup.MemberCounts[Team] := Length(Party.Teams[Team].Players);
     for Member := 0 to High(Party.Teams[Team].Players) do
       FSetup.MemberNames[Team, Member] := Party.Teams[Team].Players[Member].Name;
@@ -1120,6 +1121,7 @@ begin
     begin
       if FSetup.MemberCounts[Team] = 0 then Continue;
       Index := Candidate.AddTeam(FSetup.TeamNames[Team]);
+      Candidate.Teams[Index].ColorIndex := FSetup.TeamColors[Team];
       if Team <= High(Party.Teams) then
         Candidate.Teams[Index].FormationId := Party.Teams[Team].FormationId
       else

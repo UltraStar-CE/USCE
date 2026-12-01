@@ -98,6 +98,7 @@ type
   TParty_TeamInfo = record
     FormationId: UTF8String;
     Name:  String;        //< name of the Team
+    ColorIndex: integer;
     Score: Word;          //< current score
     JokersLeft: Integer;  //< jokers this team has left
 
@@ -812,6 +813,7 @@ begin
 
     Teams[Result].FormationId := 'team-' + IntToStr(Result + 1);
     Teams[Result].Name := Name;
+    if Assigned(Ini) then Teams[Result].ColorIndex := Ini.TeamColor[Result];
     Teams[Result].Score := 0;
     Teams[Result].JokersLeft := Party_Count_Jokers;
     Teams[Result].NextPlayer := -1;
@@ -1348,6 +1350,7 @@ begin
       end;
     if OldIndex >= 0 then
     begin
+      Updated[I].ColorIndex := Teams[OldIndex].ColorIndex;
       Updated[I].Score := Teams[OldIndex].Score;
       Updated[I].JokersLeft := Teams[OldIndex].JokersLeft;
     end;
