@@ -45,6 +45,7 @@ type
   TScreenPartyWin = class(TMenu)
     private
       FirstTeam: integer;
+      PageHint: cardinal;
       procedure ShowTeamPage;
     protected
       RankDecoration: array[1..3, 1..3] of cardinal;
@@ -128,6 +129,7 @@ var
   Row, Rank: integer;
   Decoration, RowDecoration: TThemeStatic;
   RankStyle: array[1..3] of TThemeStatic;
+  HintStyle: TThemeText;
 begin
   inherited Create;
 
@@ -178,6 +180,19 @@ begin
       WinnerCaption := TextOffset + CaptionIndex;
       Break;
     end;
+  if WinnerCaption < 0 then
+  begin
+    HintStyle := Theme.PartyWin.TextNameTeam1;
+    HintStyle.X := 400;
+    HintStyle.Y := 497;
+    HintStyle.W := 690;
+    HintStyle.H := 24;
+    HintStyle.Size := 18;
+    HintStyle.Align := 1;
+    HintStyle.Reflection := false;
+    HintStyle.Text := '';
+    PageHint := AddText(HintStyle);
+  end;
 end;
 
 procedure TScreenPartyWin.OnShow;
@@ -190,7 +205,7 @@ end;
 procedure TScreenPartyWin.ShowTeamPage;
 var
   Standings: TPartyTeams;
-  TieCaption: UTF8String;
+  TieCaption, PageCaption: UTF8String;
   Row, Rank: integer;
   Ranking: AParty_TeamRanking;
 
@@ -239,9 +254,13 @@ begin
   ShowRow(0, TextScoreTeam1, TextNameTeam1, StaticTeam1, StaticTeam1BG);
   ShowRow(1, TextScoreTeam2, TextNameTeam2, StaticTeam2, StaticTeam2BG);
   ShowRow(2, TextScoreTeam3, TextNameTeam3, StaticTeam3, StaticTeam3BG);
-  if Length(Party.StandingsTeams) > 3 then
-    Text[TextWinner].Text := Text[TextWinner].Text + Format('  < %d/%d >',
-      [FirstTeam div 3 + 1, (Length(Party.StandingsTeams) + 2) div 3]);
+  PageCaption := '';
+  if Length(Standings) > 3 then
+    PageCaption := Format('< %d/%d >', [FirstTeam div 3 + 1, (Length(Standings) + 2) div 3]);
+  if WinnerCaption < 0 then
+    Text[PageHint].Text := PageCaption
+  else if PageCaption <> '' then
+    Text[WinnerCaption].Text := Text[WinnerCaption].Text + '   ' + PageCaption;
 
 end;
 

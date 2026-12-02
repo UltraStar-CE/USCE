@@ -30,6 +30,7 @@
 
 !include "${path_settings}\variables.nsh"
 !include "${path_settings}\functions.nsh"
+!include "${path_settings}\legacy_party_plugins.nsh"
 
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 ; Export Settings

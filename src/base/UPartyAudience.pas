@@ -14,9 +14,13 @@ type
 
   TSongAudience = record
   private
+    FWindowId: UTF8String;
     FAudienceLine, FAudiencePending: integer;
     FAudienceStart, FAudienceEnd: real;
     FAudienceUsed, FAudienceHide, FReactionCaption: boolean;
+    function OpenWindow(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
+      DurationMs: integer): boolean;
+    procedure CloseWindow;
   public
     procedure Start(StartTime: real);
     procedure Reset;
@@ -57,7 +61,7 @@ procedure AdvanceCheering(Position: double; Playing: boolean);
 
 implementation
 
-uses SysUtils, Math, ULanguage, UMusic, UNote, URemoteBridgeIPC;
+uses SysUtils, Math, Generics.Collections, ULanguage, UMusic, UNote, USong, URemoteBridgeIPC;
 
 procedure RegisterStockAudience(Game: TPartyGame);
 
@@ -345,21 +349,63 @@ begin
   if Result <> '' then Result := Format(Language.Translate('PARTY_REACTION_TOTAL'), [Result]);
 end;
 
+function TSongAudience.OpenWindow(Kind: TPartyAudienceKind; const Targets,
+  Performing: TAudienceLabels; DurationMs: integer): boolean;
+begin
+  Result := OpenAudience(Kind, Targets, Performing, DurationMs);
+  FWindowId := CurrentId;
+end;
+
+procedure TSongAudience.CloseWindow;
+begin
+  if (FWindowId <> '') and (CurrentId = FWindowId) then CloseAudience;
+  FWindowId := '';
+end;
+
+function SingingNoteSpans: TPartyCheerSpans;
+var
+  Notes: TList<TPartyCheerSpan>;
+  Seen: array of boolean;
+  I, Track: integer;
+  Line: TLine;
+  Note: TLineFragment;
+  Span: TPartyCheerSpan;
+begin
+  if (CurrentSong = nil) or (CurrentSong.BPM < MIN_BPM) then Exit(nil);
+  SetLength(Seen, Length(CurrentSong.Tracks));
+  Notes := TList<TPartyCheerSpan>.Create;
+  try
+    for I := 0 to PlayersPlay - 1 do
+    begin
+      Track := Player[I].Track;
+      if (Track < 0) or (Track > High(Seen)) or Seen[Track] then Continue;
+      Seen[Track] := true;
+      for Line in CurrentSong.Tracks[Track].Lines do
+        for Note in Line.Notes do
+        begin
+          if Note.ScoreExcluded or (Note.NoteType = ntFreestyle) or (Note.Duration <= 0) then Continue;
+          Span.First := GetTimeFromBeat(Note.StartBeat);
+          Span.Last := GetTimeFromBeat(Note.EndBeat);
+          Notes.Add(Span);
+        end;
+    end;
+    Result := Notes.ToArray;
+  finally
+    Notes.Free;
+  end;
+end;
+
 procedure TSongAudience.Start(StartTime: real);
 var
   Targets, Performing: TAudienceLabels;
   I: integer;
-  Voices: array of integer;
 begin
   if AudienceRoundKind = pakCheer then
   begin
-    SetLength(Voices, PlayersPlay);
-    for I := 0 to High(Voices) do Voices[I] := Player[I].Track;
-    RoundCheer.Start(CurrentSong.Tracks, CurrentSong, Voices, StartTime,
-      LyricsState.TotalTime, Length(Party.RoundTeams));
+    RoundCheer.Start(SingingNoteSpans, StartTime, LyricsState.TotalTime, Length(Party.RoundTeams));
     SetLength(Targets, Length(Party.RoundTeams));
     for I := 0 to High(Targets) do Targets[I] := Party.RoundTeams[I].Name;
-    OpenAudience(pakCheer, Targets, nil, 86400000);
+    OpenWindow(pakCheer, Targets, nil, 86400000);
     Exit;
   end;
   if (AudienceRoundKind = pakChallenge) or (PlayersPlay = 0) then Exit;
@@ -375,13 +421,13 @@ begin
     Targets[I] := Player[I].Name;
     Performing[I] := Party.TeamSingerParticipantId(I);
   end;
-  FReactionCaption := OpenAudience(pakReaction, Targets, Performing,
+  FReactionCaption := OpenWindow(pakReaction, Targets, Performing,
     EnsureRange(Round(LyricsState.TotalTime * 1000), 1000, 600000));
 end;
 
 procedure TSongAudience.Reset;
 begin
-  CloseAudience;
+  CloseWindow;
   FAudienceLine := 0;
   FAudiencePending := -1;
   FAudienceUsed := false;
@@ -413,7 +459,7 @@ begin
   if FAudienceHide and (Position >= FAudienceEnd) then FAudienceHide := false;
   if not RemoteBridgeIPC.PartyAudienceSupported then
   begin
-    if FAudiencePending >= 0 then CloseAudience;
+    if FAudiencePending >= 0 then CloseWindow;
     FAudiencePending := -1;
     Exit;
   end;
@@ -426,7 +472,7 @@ begin
       FAudienceHide := true;
       FAudienceUsed := true;
     end;
-    CloseAudience;
+    CloseWindow;
     FAudiencePending := -1;
   end;
   if FAudienceUsed or PlaybackSeeked then Exit;
@@ -448,7 +494,7 @@ begin
     SetLength(Performing, PlayersPlay);
     for I := 0 to High(Performing) do
       Performing[I] := Party.TeamSingerParticipantId(I);
-    if OpenAudience(pakChallenge, Targets, Performing, Round((First - Position) * 1000)) then
+    if OpenWindow(pakChallenge, Targets, Performing, Round((First - Position) * 1000)) then
     begin
       FAudiencePending := FAudienceLine - 1;
       FAudienceStart := First;
@@ -476,7 +522,7 @@ procedure TSongAudience.Pause;
 begin
   if FAudiencePending >= 0 then
   begin
-    CloseAudience;
+    CloseWindow;
     FAudiencePending := -1;
   end;
 end;
