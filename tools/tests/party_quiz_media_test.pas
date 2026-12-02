@@ -3,6 +3,7 @@ program PartyQuizMediaTest;
 {$MODE Delphi}{$H+}{$codepage utf8}
 
 uses
+  {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
   SysUtils, UMusic, UParty, UPartyQuizMedia, UPartyQuizRules;
 
 var

@@ -1,6 +1,8 @@
 program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
-uses SysUtils, UIni, UPartyOptions, UParty;
+uses
+  {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
+  SysUtils, UIni, UPartyOptions, UParty;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin

@@ -3,6 +3,7 @@ program PartyConfiguredRestartTest;
 {$mode delphi}
 
 uses
+  {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
   SysUtils, UBeatTimer, UGraphic, UIni, ULanguage, UMusic, UNote, UParty,
   UPartyConfiguredRules, UPartyOptions, UScreenSingController, UScreenSong,
   USingScores, USong;

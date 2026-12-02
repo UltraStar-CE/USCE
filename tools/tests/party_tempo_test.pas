@@ -4,7 +4,7 @@ program party_tempo_test;
   {$MODE Delphi}
 {$ENDIF}
 
-uses {$IFDEF UNIX}cthreads,{$ENDIF} Math, SysUtils, SDL2, UIni, UMusic, UPath,
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Math, SysUtils, SDL2, UIni, UMusic, UPath,
   UPathUtils, UAudioDecoder_FFmpeg, UAudioPlayback_SDL, UPartyTempo, UPartyTempoStream;
 
 const
