@@ -141,6 +141,7 @@ uses
   UAvatars,
   UGraphic,
   URecord,
+  USong,
   UDisplay,
   UInputSource,
   UThemes,
@@ -1252,6 +1253,8 @@ var
   Remote, LocalInput: boolean;
   Profiles: array of TRemoteBridgePlayer;
 begin
+  // Challenge controls its own two-player roster throughout a heat.
+  if Assigned(ScreenSong) and (ScreenSong.Mode = smPartyTournament) then Exit;
   if Assigned(Party) and Party.bPartyGame then
   begin
     if Assigned(Display) and (Display.CurrentScreen = @ScreenPartyNewRound) then

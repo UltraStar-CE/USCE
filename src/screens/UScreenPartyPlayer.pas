@@ -509,7 +509,8 @@ end;
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
 begin
   Result := inherited;
-  if ((PressedKey = SDLK_F8) and not FDesktopEdit and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> ''))) or
+  if ((PressedKey = SDLK_F8) and ((SDL_GetModState and KMOD_CTRL) <> 0) and
+      not FDesktopEdit and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> ''))) or
      ((PressedKey = SDLK_F9) and (FFormationId <> '')) then
   begin
     SuppressKey := true;
@@ -548,7 +549,8 @@ function TScreenPartyPlayer.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
 begin
   Result := true;
   if not PressedDown then Exit;
-  if (PressedKey = SDLK_F8) and not FDesktopEdit and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> '')) then
+  if (PressedKey = SDLK_F8) and ((SDL_GetModState and KMOD_CTRL) <> 0) and
+     not FDesktopEdit and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> '')) then
   begin
     if not Repeated then ToggleFormation;
     Exit;
@@ -675,6 +677,13 @@ begin
 end;
 
 constructor TScreenPartyPlayer.Create;
+const
+  PageLabelWidth = 108;
+  PageValueWidth = 66;
+  PageValueGap = 3;
+  SlideGap = 12;
+  ScreenRight = 776;
+  PageSlidesWidth = 2 * (PageLabelWidth + PageValueWidth + PageValueGap + SlideGap);
 var
   ButtonID: integer;
   I: integer;
@@ -701,6 +710,12 @@ begin
   TeamSlide.oneItemOnly := true;
   TeamSlide.showArrows := true;
   TeamSlide.SBGW := 80;
+  // Reserve room on this row for both paging selectors in every theme.
+  if TeamSlide.X + TeamSlide.W + TeamSlide.SkipX + TeamSlide.SBGW +
+    PageSlidesWidth > ScreenRight then
+    TeamSlide.SkipX := Min(TeamSlide.SkipX, SlideGap);
+  TeamSlide.W := Min(TeamSlide.W, ScreenRight - TeamSlide.X - TeamSlide.SkipX -
+    TeamSlide.SBGW - PageSlidesWidth);
   SelectTeams := AddSelectSlide(TeamSlide, CountTeams, TeamOptions);
 
   Team1Name := AddButton(Theme.PartyPlayer.Team1Name);
@@ -779,14 +794,14 @@ begin
   Button[ButtonID].Text[0].NameEntryField := true;
 
   PageSlide := TeamSlide;
-  PageSlide.X := TeamSlide.X + TeamSlide.W + TeamSlide.SkipX + TeamSlide.SBGW + 12;
-  PageSlide.W := 108;
-  PageSlide.SBGW := 66;
-  PageSlide.SkipX := 3;
+  PageSlide.X := TeamSlide.X + TeamSlide.W + TeamSlide.SkipX + TeamSlide.SBGW + SlideGap;
+  PageSlide.W := PageLabelWidth;
+  PageSlide.SBGW := PageValueWidth;
+  PageSlide.SkipX := PageValueGap;
   PageSlide.TextSize := 16;
   PageSlide.Text := Language.Translate('PARTY_SETUP_TEAM_PAGE');
   SelectTeamPage := AddSelectSlide(PageSlide, FTeamPage, ['1']);
-  Inc(PageSlide.X, PageSlide.W + PageSlide.SkipX + PageSlide.SBGW + 12);
+  Inc(PageSlide.X, PageSlide.W + PageSlide.SkipX + PageSlide.SBGW + SlideGap);
   PageSlide.Text := Language.Translate('PARTY_SETUP_MEMBER_PAGE');
   SelectMemberPage := AddSelectSlide(PageSlide, FMemberPage, ['1']);
 

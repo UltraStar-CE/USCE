@@ -52,12 +52,16 @@ begin
   QuizPoints[0] := 2;
   QuizPoints[1] := 5;
   QuizPoints[2] := 5;
-  Candidate := MakePartyRoundResult(2, prkQuiz, QuizPoints,
-    RankPartyScores(QuizPoints, prmDense), proCompleted);
+  Candidate := MakePartyQuizRoundResult(2, QuizPoints);
   Check(TryCommitPartyRound(Stored, 2, prkQuiz, Candidate), 'Commit a quiz round');
   Check((Stored.Ranking[0].Rank = 2) and (Stored.Ranking[1].Rank = 1) and
     (Stored.Ranking[2].Rank = 1), 'Quiz keeps dense rankings in team-slot order');
   Check(not TryCommitPartyRound(Stored, 2, prkQuiz, Candidate), 'Repeated quiz finish is ignored');
+  Candidate := MakePartyQuizRoundResult(3, [0, 0, 0, 0]);
+  Check(TryCommitPartyRound(Stored, 3, prkQuiz, Candidate), 'Finish a quiz with no correct answers');
+  Check((Stored.Outcome = proVoid) and (Length(Stored.RawScores) = 4) and
+    (Length(Stored.Ranking) = 0) and (Length(Stored.Points) = 0),
+    'No correct answers produce no winner or standings points');
 end;
 
 procedure CheckRapidTapRound;

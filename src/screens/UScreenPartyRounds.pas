@@ -62,6 +62,7 @@ type
       IModeIDs: array of integer;
       RoundSettings: array of TPartyOptionValues;
       RoundSettingsMode: array of integer;
+      FRandomSettings: TPartyOptionValues;
       EditingSettings, EditingValues: TPartyOptionValues;
       EditingRow, EditingOption, OptionIndex, ContinueLegend: integer;
 
@@ -267,7 +268,7 @@ begin
   begin
     RoundIndex := Actual + EditingRow;
     if RoundMode[RoundIndex] = Party_Round_Random then
-      Party.FormationDefaults := Copy(EditingSettings)
+      FRandomSettings := Copy(EditingSettings)
     else
     begin
       RoundSettingsMode[RoundIndex] := RoundMode[RoundIndex];
@@ -286,7 +287,7 @@ end;
 function TScreenPartyRounds.DefaultSettings(Mode: integer): TPartyOptionValues;
 begin
   if (Mode >= 0) and (Party.Modes[Mode].Name = Party_Formation_Mode) then
-    Result := ResolvePartyOptions(Party.Modes[Mode].Options, Party.FormationDefaults)
+    Result := ResolvePartyOptions(Party.Modes[Mode].Options, FRandomSettings)
   else if Mode >= 0 then
     Result := ResolvePartyOptions(Party.Modes[Mode].Options, nil)
   else
@@ -341,6 +342,7 @@ begin
   end;
 
   // start party game
+  Party.FormationDefaults := Copy(FRandomSettings);
   if Party.StartGame(GameRounds, Settings) then
   begin
     FadeTo(@ScreenPartyNewRound, SoundLib.Start);
@@ -504,6 +506,8 @@ procedure TScreenPartyRounds.OnShow;
     I, J: integer;
 begin
   inherited;
+  if Length(Party.FormationDefaults) > 0 then
+    FRandomSettings := Copy(Party.FormationDefaults);
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyRounds)');

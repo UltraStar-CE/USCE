@@ -897,8 +897,6 @@ begin
       end;
       Self.Rounds[I].Mode := Mode;
       Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Settings);
-      if Mode = Custom then
-        DrawCompatibleSingingOptions(Modes[Mode].Options, Self.Rounds[I].Options);
 
       Self.Rounds[I].AlreadyPlayed := false;
       Self.Rounds[I].VoiceCount := 1;
@@ -1137,8 +1135,8 @@ end;
 
 procedure TPartyGame.PrepareCurrentRound;
 var
-  Mode: integer;
-  SharedFallback: boolean;
+  Mode, Team, MaxVoices: integer;
+  SharedFallback, CanPassMic: boolean;
 begin
   with Rounds[CurRound] do
   begin
@@ -1157,6 +1155,17 @@ begin
   if Modes[Mode].ConfiguredKind = cpkNone then Exit;
   with Rounds[CurRound] do
   begin
+    if Modes[Mode].ConfiguredKind = cpkRandom then
+    begin
+      MaxVoices := UIni.IMaxPlayerCount div Length(RoundTeams);
+      CanPassMic := false;
+      for Team := 0 to High(RoundTeams) do
+      begin
+        MaxVoices := Min(MaxVoices, Length(RoundTeams[Team].Players));
+        if not CanPassMic then CanPassMic := Length(PassMicRoster(Team)) > 1;
+      end;
+      DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic);
+    end;
     ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
     if UnavailableReason <> '' then Exit;
@@ -1213,8 +1222,7 @@ begin
      (Length(Points) <> Length(RoundTeams)) then Exit;
   for Score in Points do
     if Score < 0 then Exit;
-  Candidate := MakePartyRoundResult(RoundId, prkQuiz, Points,
-    RankPartyScores(Points, prmDense), proCompleted);
+  Candidate := MakePartyQuizRoundResult(RoundId, Points);
   Result := CommitCurrentRound(Candidate);
 end;
 
