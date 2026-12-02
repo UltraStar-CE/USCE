@@ -123,8 +123,8 @@ Use the source tree matching that executable; a passing source-tree check alone
 does not verify the language files in a different installation. The command
 reports missing, empty and duplicate keys and returns a failing exit status.
 
-This static check cannot evaluate arbitrary plugin-generated text. Test changed
-screens in game as well, including labels, formatting arguments and text fit.
+Test changed screens in game as well, including labels, formatting arguments
+and text fit.
 
 ### Whitespace checks
 - CI checks trailing whitespace in changed text files (excluding vendored `src/lib` and `src/webSDK`).
