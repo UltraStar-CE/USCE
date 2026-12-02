@@ -3,6 +3,7 @@ program PartyHardcoreStartTest;
 {$mode delphi}
 
 uses
+  {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
   SysUtils, UBeatTimer, UFiles, UGraphic, UIni, UMusic, UNote, UParty,
   UPartyOptions, UScreenSingController, UScreenSong, USong;
 

@@ -10,6 +10,8 @@ import statistics
 import struct
 import wave
 
+from song_test_units import unit_flags
+
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_RATE = 44100  # SDL playback's requested stereo S16 output format
 CHORD = (((330, 6500), (550, 4000)), ((440, 12000), (660, 5000)))
@@ -97,12 +99,7 @@ def main():
         command = [args.fpc, '-B', '-Si', '-Ciro', '-gl', '-v0',
                    '-Fi' + str(source), '-Fi' + str(source / 'base'),
                    '-FU' + str(out), '-FE' + str(out), '-Fl' + library]
-        if os.name == 'nt':
-            command += ['-Px86_64', '-WC']
-        directories = sorted({p.parent for p in source.rglob('*.pas')
-            if 'ctypes' not in p.parts and not any(
-                part.startswith('ffmpeg-') and part != 'ffmpeg-8.0' for part in p.parts)})
-        command += ['-Fu' + str(p) for p in directories]
+        command += unit_flags(source)
         command += [str(ROOT / 'tools/tests/party_tempo_test.pas')]
         subprocess.run(command, cwd=source, check=True)
         env = os.environ.copy()
