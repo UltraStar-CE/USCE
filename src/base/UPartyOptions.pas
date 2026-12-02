@@ -25,7 +25,8 @@ function ResolvePartyOptions(const Options: TPartyModeOptions;
 function SetPartyOptionValue(const Options: TPartyModeOptions; var Settings: TPartyOptionValues;
   Index, Value: integer): boolean;
 
-procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues);
+procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues;
+  MaxVoices: integer; CanPassMic: boolean);
 
 implementation
 
@@ -133,7 +134,8 @@ end;
 
 // The host enables a pool for the evening. Keep independent rules together,
 // and draw between rules that require different singers or different endings.
-procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues);
+procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues;
+  MaxVoices: integer; CanPassMic: boolean);
   function Value(const Key: UTF8String): integer;
   var I: integer;
   begin
@@ -154,6 +156,12 @@ procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Valu
 var
   Handoff, Multipart, Survival, SharedLines: boolean;
 begin
+  if Value('team_voices') > MaxVoices then ClearRule('team_voices', 1);
+  if not CanPassMic then
+  begin
+    ClearRule('pass_mic');
+    ClearRule('pass_medley');
+  end;
   Multipart := Value('team_voices') > 1;
   Survival := (Value('hold_the_line') <> 0) or (Value('perfect_lines') <> 0);
   Handoff := (Value('pass_medley') <> 0) or (Value('pass_mic') <> 0);

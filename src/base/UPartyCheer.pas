@@ -4,33 +4,32 @@ unit UPartyCheer;
 
 interface
 
-uses UMusic, USong;
-
 const
   PartyCheerMaxPoints = 5000;
   PartyCheerTargetShare = 0.8;
 
 type
+  TPartyCheerSpan = record
+    First, Last: Double;
+  end;
+  TPartyCheerSpans = array of TPartyCheerSpan;
+
   TPartyCheerScore = record
   private type
-    TSpan = record
-      First, Last: Double;
-    end;
     TChartSpan = record
-      Media: TSpan;
+      Media: TPartyCheerSpan;
       PreviousTime: Double;
     end;
   private
     FChart: array of TChartSpan;
-    FPlayed: array of TSpan;
+    FPlayed: TPartyCheerSpans;
     FSupportTime: array of Double;
     FTotalTime, FPlayedTime, FPosition: Double;
     function ChartTimeAt(Position: Double): Double;
     function AddPlayedTime(First, Last: Double): Double;
   public
     procedure Reset;
-    procedure Start(const Tracks: array of TLines; Song: TSong;
-      const VoiceIndices: array of Integer; StartPosition, EndPosition: Double;
+    procedure Start(const NoteSpans: array of TPartyCheerSpan; StartPosition, EndPosition: Double;
       TeamCount: Integer);
     procedure Seek(Position: Double);
     procedure Advance(Position: Double; Playing: Boolean;
@@ -41,10 +40,10 @@ type
 
 implementation
 
-uses Math, Generics.Collections, Generics.Defaults, UNote;
+uses Math, Generics.Collections, Generics.Defaults;
 
 function CompareSpan({$IFDEF FPC}constref{$ELSE}const{$ENDIF}
-  Left, Right: TPartyCheerScore.TSpan): Integer;
+  Left, Right: TPartyCheerSpan): Integer;
 begin
   if Left.First < Right.First then Result := -1
   else if Left.First > Right.First then Result := 1
@@ -61,39 +60,27 @@ begin
   FPosition := 0;
 end;
 
-procedure TPartyCheerScore.Start(const Tracks: array of TLines; Song: TSong;
-  const VoiceIndices: array of Integer; StartPosition, EndPosition: Double;
+procedure TPartyCheerScore.Start(const NoteSpans: array of TPartyCheerSpan; StartPosition, EndPosition: Double;
   TeamCount: Integer);
 var
-  Notes: TList<TSpan>;
-  Seen: array of Boolean;
-  VoiceIndex, I, Count: Integer;
-  Line: TLine;
-  Note: TLineFragment;
-  Span: TSpan;
+  Notes: TList<TPartyCheerSpan>;
+  I, Count: Integer;
+  Note, Span: TPartyCheerSpan;
 begin
   Reset;
   if not IsNan(StartPosition) and not IsInfinite(StartPosition) then
     FPosition := StartPosition;
-  if (TeamCount <= 0) or (Song = nil) or (Song.BPM < MIN_BPM) or
-     IsNan(StartPosition) or IsNan(EndPosition) or (EndPosition <= StartPosition) then Exit;
+  if (TeamCount <= 0) or IsNan(StartPosition) or IsNan(EndPosition) or
+     (EndPosition <= StartPosition) then Exit;
 
   SetLength(FSupportTime, TeamCount);
-  SetLength(Seen, Length(Tracks));
-  Notes := TList<TSpan>.Create(TComparer<TSpan>.Construct(CompareSpan));
+  Notes := TList<TPartyCheerSpan>.Create(TComparer<TPartyCheerSpan>.Construct(CompareSpan));
   try
-    for VoiceIndex in VoiceIndices do
+    for Note in NoteSpans do
     begin
-      if (VoiceIndex < 0) or (VoiceIndex > High(Tracks)) or Seen[VoiceIndex] then Continue;
-      Seen[VoiceIndex] := true;
-      for Line in Tracks[VoiceIndex].Lines do
-        for Note in Line.Notes do
-        begin
-          if Note.ScoreExcluded or (Note.NoteType = ntFreestyle) or (Note.Duration <= 0) then Continue;
-          Span.First := Max(StartPosition, GetTimeFromBeat(Note.StartBeat, Song));
-          Span.Last := Min(EndPosition, GetTimeFromBeat(Note.EndBeat, Song));
-          if Span.Last > Span.First then Notes.Add(Span);
-        end;
+      Span.First := Max(StartPosition, Note.First);
+      Span.Last := Min(EndPosition, Note.Last);
+      if Span.Last > Span.First then Notes.Add(Span);
     end;
 
     // Merge voices and overlapping notes. Each second is singable at most once.
@@ -164,7 +151,7 @@ begin
   TailCount := OldCount - J;
   if I = J then SetLength(FPlayed, OldCount + 1);
   if (TailCount > 0) and (J <> I + 1) then
-    Move(FPlayed[J], FPlayed[I + 1], TailCount * SizeOf(TSpan));
+    Move(FPlayed[J], FPlayed[I + 1], TailCount * SizeOf(TPartyCheerSpan));
   if J > I + 1 then SetLength(FPlayed, I + 1 + TailCount);
   FPlayed[I].First := First;
   FPlayed[I].Last := Last;

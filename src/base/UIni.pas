@@ -2017,8 +2017,7 @@ begin
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
   PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
-  PartyTeamSaveAction := ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveTeamScores',
-    ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveScores', 1));
+  PartyTeamSaveAction := ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveTeamScores', 1);
   PartyReactions := Ord(IniFile.ReadBool('Party', 'Reactions', false));
 
   // SingScores
