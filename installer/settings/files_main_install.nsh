@@ -158,7 +158,8 @@ Delete "$INSTDIR\swscale-9.dll"
 IfFileExists $INSTDIR\lua54.dll 0 +2
 Delete "$INSTDIR\lua54.dll"
 Delete "$INSTDIR\lua55.dll"
-!insertmacro RemoveLegacyPartyPlugins
+Delete "$INSTDIR\LuaCommands.odt"
+Delete "$INSTDIR\LICENSE.lua.txt"
 
 RMDir /r "$INSTDIR\Themes"
 RMDir /r "$INSTDIR\Skins"
