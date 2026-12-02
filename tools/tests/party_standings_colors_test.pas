@@ -2,7 +2,9 @@ program PartyStandingsColorsTest;
 
 {$mode Delphi}
 
-uses SysUtils, sdl2, UCommon, UGraphic, UHelp, UIni, ULanguage, ULog,
+uses
+  {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
+  SysUtils, sdl2, UCommon, UGraphic, UHelp, UIni, ULanguage, ULog,
   UMenuStatic, UMenuText, UParty, URenderer, UScreenPartyWin, UThemes;
 
 type
