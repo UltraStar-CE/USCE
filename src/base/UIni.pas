@@ -39,6 +39,7 @@ uses
   Math,
   URecentNames,
   UCompanionViews,
+  UDisplayRoles,
   UContinuousPlayback,
   Classes,
   IniFiles,
@@ -92,6 +93,7 @@ type
 function GetNameTemplateIndexFromKey(const Key: cardinal): integer;
 function CreateNumericOptionArray(const FirstValue, LastValue: integer): TUTF8StringArray;
 function GetPlayerColorOptionCount: integer;
+function GetDisplayNames: TDisplayNames;
 function TryGetMixedPlayerColorPair(ColorIndex: integer; out LeftColor, RightColor: integer): boolean;
 
 const
@@ -125,6 +127,8 @@ type
 
       procedure LoadPaths(IniFile: TCustomIniFile);
       procedure LoadScreenModes(IniFile: TCustomIniFile);
+      procedure LoadDisplayAssignments(IniFile: TCustomIniFile; const Names: TDisplayNames);
+      procedure WriteDisplayAssignments(IniFile: TCustomIniFile);
       procedure LoadSlotDelays(IniFile: TMemIniFile);
       procedure LoadWebcamSettings(IniFile: TCustomIniFile);
 
@@ -172,6 +176,7 @@ type
       MaxFramerate:   byte;
       MaxFramerateGet: byte;
       DisplayRoles: string;
+      DisplayRoleNames: TDisplayNames;
       Resolution:     integer;             // Resolution for windowed mode
       ResolutionFullscreen:     integer;   // Resolution for real fullscreen (changing Video mode)
       VisualizerOption: integer;
@@ -317,6 +322,7 @@ type
       function GetResolution(index: integer; out ResolutionString: string): boolean; overload;
 
       procedure SelectDesktopFullscreenResolution(DisplayIndex: integer);
+      function GetDisplayAssignments(const Names: TDisplayNames): TDisplayRoles;
       function GetResolutionFullscreen(): string; overload;
       function GetResolutionFullscreen(out w,h: integer): string; overload;
       function GetResolutionFullscreen(index: integer; out ResolutionString: string): boolean; overload;
@@ -1477,6 +1483,65 @@ begin
   Color := ReadArrayIndex(IColor, IniFile, 'Themes', 'Color', Skin.GetDefaultColor(SkinNo));
 end;
 
+function GetDisplayNames: TDisplayNames;
+var
+  I: integer;
+  Name: PAnsiChar;
+begin
+  Result := nil;
+  SetLength(Result, Max(0, SDL_GetNumVideoDisplays));
+  for I := 0 to High(Result) do
+  begin
+    Name := SDL_GetDisplayName(I);
+    if Name <> nil then Result[I] := StrPas(Name);
+  end;
+end;
+
+function TIni.GetDisplayAssignments(const Names: TDisplayNames): TDisplayRoles;
+begin
+  Result := ReadDisplayRoles(DisplayRoles, DisplayRoleNames, Names);
+  if Assigned(Params) and (Params.LegacyScreens > 0) then
+    Result := LegacyDisplayRoles(Length(Names), DisplayForRole(Result, drPlayer1), Params.LegacyScreens);
+end;
+
+procedure TIni.LoadDisplayAssignments(IniFile: TCustomIniFile; const Names: TDisplayNames);
+var
+  X, Y, I, Primary, Players, Count: integer;
+  Bounds: TSDL_Rect;
+begin
+  DisplayRoles := IniFile.ReadString('Graphics', 'DisplayRoles', '');
+  DisplayRoleNames := ReadDisplayNames(IniFile.ReadString('Graphics', 'DisplayRoleNames', ''));
+  if Length(DisplayRoleNames) = 0 then DisplayRoleNames := Names;
+  if DisplayRoles <> '' then Exit;
+
+  Players := IniFile.ReadInteger('Graphics', 'Screens', 1);
+  X := IniFile.ReadInteger('Graphics', 'PositionX', 0);
+  Y := IniFile.ReadInteger('Graphics', 'PositionY', 0);
+  Primary := 0;
+  for I := 0 to High(Names) do
+    if (SDL_GetDisplayBounds(I, @Bounds) = 0) and
+       (X >= Bounds.x) and (Int64(X) - Bounds.x < Bounds.w) and
+       (Y >= Bounds.y) and (Int64(Y) - Bounds.y < Bounds.h) then
+    begin
+      Primary := I;
+      Break;
+    end;
+  Count := Max(Length(Names), 1);
+  // Keep the second role in the saved config if its display is disconnected.
+  if Players = 2 then Count := Max(Count, 2);
+  DisplayRoles := WriteDisplayRoles(LegacyDisplayRoles(Count, Primary, Players));
+end;
+
+procedure TIni.WriteDisplayAssignments(IniFile: TCustomIniFile);
+begin
+  IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
+  IniFile.WriteString('Graphics', 'DisplayRoleNames', WriteDisplayNames(DisplayRoleNames));
+  IniFile.DeleteKey('Graphics', 'Screens');
+  IniFile.DeleteKey('Graphics', 'Split');
+  IniFile.DeleteKey('Graphics', 'PositionX');
+  IniFile.DeleteKey('Graphics', 'PositionY');
+end;
+
 procedure TIni.LoadScreenModes(IniFile: TCustomIniFile);
 
   // swap two strings
@@ -1493,10 +1558,12 @@ var
   I, Success, DisplayIndex:     integer;
   CurrentMode, ModeIter, MaxMode: TSDL_DisplayMode;
   CurrentRes, ResString: string;
+  Names: TDisplayNames;
 begin
   MaxFramerate := ReadArrayIndex(IMaxFramerate, IniFile, 'Graphics', 'MaxFramerate', IGNORE_INDEX, '60');
   MaxFramerateGet:= StrToInt(IMaxFramerate[MaxFramerate]);
-  DisplayRoles := IniFile.ReadString('Graphics', 'DisplayRoles', '1');
+  Names := GetDisplayNames;
+  LoadDisplayAssignments(IniFile, Names);
 
   // FullScreen
   FullScreen := ReadArrayIndex(IFullScreen, IniFile, 'Graphics', 'FullScreen', IGNORE_INDEX, 'Borderless');
@@ -2136,7 +2203,7 @@ begin
     // MaxFramerate
     IniFile.WriteString('Graphics', 'MaxFramerate', IMaxFramerate[MaxFramerate]);
 
-    IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
+    WriteDisplayAssignments(IniFile);
 
     // FullScreen
     IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
@@ -2576,7 +2643,7 @@ var
 begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDisplaySettings');
   try
-    IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
+    WriteDisplayAssignments(IniFile);
     IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
     IniFile.WriteString('Graphics', 'Resolution', GetResolution);
     IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);

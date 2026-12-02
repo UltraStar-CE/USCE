@@ -668,6 +668,7 @@ var
   W, H, Position, DisplayIndex: integer;
   Resolution: string;
   Roles: TDisplayRoles;
+  Names: TDisplayNames;
 begin
   Screens := 1;
   ScreenAct := 1;
@@ -693,7 +694,9 @@ begin
     RenderH := Theme.LayoutScreenH;
   end;
 
-  Roles := ReadDisplayRoles(Ini.DisplayRoles, Max(1, SDL_GetNumVideoDisplays));
+  Names := GetDisplayNames;
+  if Length(Names) = 0 then SetLength(Names, 1);
+  Roles := Ini.GetDisplayAssignments(Names);
   DisplayIndex := DisplayForRole(Roles, drPlayer1);
   Position := DisplayPosition(DisplayIndex);
   Screen := SDL_CreateWindow('UltraStar Community Edition loading...',
@@ -916,6 +919,21 @@ begin
   Result := -1;
 end;
 
+function TakeWindowOnDisplay(var Outputs: TDisplayOutputs; DisplayIndex: integer): PSDL_Window;
+var
+  I: integer;
+begin
+  for I := 0 to High(Outputs) do
+    if (Outputs[I].Window <> nil) and
+       (SDL_GetWindowDisplayIndex(Outputs[I].Window) = DisplayIndex) then
+    begin
+      Result := Outputs[I].Window;
+      Outputs[I].Window := nil;
+      Exit;
+    end;
+  Result := nil;
+end;
+
 procedure CloseDisplayWindow(WindowID: UInt32);
 var
   I: integer;
@@ -931,23 +949,26 @@ end;
 procedure UpdateDisplayWindows;
 var
   Roles: TDisplayRoles;
+  Names: TDisplayNames;
   Role: TDisplayRole;
   Previous: TDisplayOutputs;
   OldMain, Window: PSDL_Window;
-  I, Primary, Position, OldMainDisplay: integer;
+  I, J, Primary, Position, OldMainDisplay: integer;
   Icon: PSDL_Surface;
   Title: UTF8String;
 begin
-  ConnectedDisplays := SDL_GetNumVideoDisplays;
+  Names := GetDisplayNames;
+  ConnectedDisplays := Length(Names);
+  if ConnectedDisplays = 0 then SetLength(Names, 1);
   PendingDisplayCount := -1;
-  Roles := ReadDisplayRoles(Ini.DisplayRoles, Max(1, ConnectedDisplays));
+  Roles := Ini.GetDisplayAssignments(Names);
   Primary := DisplayForRole(Roles, drPlayer1);
   if Length(Roles) - CountDisplayRole(Roles, drUnused) > 1 then
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, '0')
   else
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, nil);
   OldMain := Screen;
-  OldMainDisplay := ViewOutput[drPlayer1];
+  OldMainDisplay := SDL_GetWindowDisplayIndex(OldMain);
   Previous := DisplayOutputs;
   DisplayOutputs := nil;
   SetLength(DisplayOutputs, Length(Roles));
@@ -956,12 +977,7 @@ begin
   begin
     Role := Roles[I];
     if Role = drUnused then Continue;
-    Window := nil;
-    if I <= High(Previous) then
-    begin
-      Window := Previous[I].Window;
-      Previous[I].Window := nil;
-    end;
+    Window := TakeWindowOnDisplay(Previous, I);
     if Window = nil then
     begin
       Position := DisplayPosition(I);
@@ -996,11 +1012,17 @@ begin
   // Keep the main window usable when its requested replacement cannot open.
   if DisplayOutputs[Primary].Window = nil then
   begin
-    I := EnsureRange(OldMainDisplay, 0, High(DisplayOutputs));
-    if DisplayOutputs[I].Window = nil then
+    I := 0;
+    while (I <= High(DisplayOutputs)) and (DisplayOutputs[I].Window <> OldMain) do Inc(I);
+    if I > High(DisplayOutputs) then
     begin
-      DisplayOutputs[I].Window := OldMain;
-      Previous[OldMainDisplay].Window := nil;
+      I := EnsureRange(OldMainDisplay, 0, High(DisplayOutputs));
+      if DisplayOutputs[I].Window = nil then
+      begin
+        DisplayOutputs[I].Window := OldMain;
+        for J := 0 to High(Previous) do
+          if Previous[J].Window = OldMain then Previous[J].Window := nil;
+      end;
     end;
     DisplayOutputs[I].Role := drPlayer1;
   end;

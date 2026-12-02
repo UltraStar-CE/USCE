@@ -6,6 +6,7 @@ uses
 
 var
   Roles: TDisplayRoles;
+  SavedNames, Names: TDisplayNames;
 
 procedure Check(Condition: boolean; const Scenario: string);
 begin
@@ -43,5 +44,28 @@ begin
   Check(CountDisplayRole(Roles, drVideo) = 2, 'Allow mirrored video');
   AssignDisplayRole(Roles, 0, drPlayer2);
   Check(WriteDisplayRoles(Roles) = '2166', 'Split a mirrored role into separate player screens');
+  Check(WriteDisplayRoles(LegacyDisplayRoles(2, 1, 2)) = '21', 'Move the main display to the saved point');
+  Check(WriteDisplayRoles(LegacyDisplayRoles(2, 1, 1)) = '01', 'Keep only the selected legacy display');
+  Check(WriteDisplayRoles(LegacyDisplayRoles(1, 0, 2)) = '1', 'Use the available display');
+
+  SavedNames := ReadDisplayNames('v1:Primary,Lyrics,Video');
+  Names := ReadDisplayNames('v1:Video,Primary');
+  Check(WriteDisplayRoles(ReadDisplayRoles('156', SavedNames, Names)) = '61',
+    'Video retains its role when the middle output is disconnected and indexes reorder');
+  Names := ReadDisplayNames('v1:Primary,Replacement,Video');
+  Check(WriteDisplayRoles(ReadDisplayRoles('156', SavedNames, Names)) = '106',
+    'A replacement does not inherit the unplugged named monitor role');
+
+  SavedNames := ReadDisplayNames('v1:Display,Display');
+  Check(WriteDisplayRoles(ReadDisplayRoles('12', SavedNames, SavedNames)) = '12',
+    'Identical monitors retain index assignments');
+  SavedNames := ReadDisplayNames('v1:Primary');
+  Names := ReadDisplayNames('v1:Primary,New');
+  Check(WriteDisplayRoles(ReadDisplayRoles('12', SavedNames, Names)) = '12',
+    'A legacy second display can reconnect after migration');
+  Names := ReadDisplayNames('v1:"Display, One","Panel ""Two"""');
+  SavedNames := ReadDisplayNames(WriteDisplayNames(Names));
+  Check((Length(SavedNames) = 2) and (SavedNames[0] = 'Display, One') and
+    (SavedNames[1] = 'Panel "Two"'), 'Display name punctuation survives saving');
   WriteLn('Display role tests passed');
 end.

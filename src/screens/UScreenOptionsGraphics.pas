@@ -55,6 +55,7 @@ type
       OldWindowMode: integer;
       UseDesktopFullscreenResolution: boolean;
       DisplayAssignments: TDisplayRoles;
+      DisplayNames: TDisplayNames;
       DisplaySelections: array of integer;
       DisplaySliders: array of cardinal;
       DisplayChoices: array of TDisplayRoles;
@@ -97,6 +98,7 @@ implementation
 
 uses
   UGraphic,
+  UCommandLine,
   UHelp,
   ULanguage,
   ULog,
@@ -107,18 +109,17 @@ uses
 procedure RedetectGraphicsDisplays(Data: Pointer);
 var
   OldMenu, NewMenu: TScreenOptionsGraphics;
-  Roles: string;
 begin
   if not Assigned(Display) or (Display.CurrentScreen <> @ScreenOptionsGraphics) or
      Assigned(Display.NextScreen) then Exit;
   OldMenu := ScreenOptionsGraphics;
   OldMenu.UpdateDisplayRole;
-  Roles := Ini.DisplayRoles;
-  if OldMenu.DisplayRolesChanged then Roles := WriteDisplayRoles(OldMenu.DisplayAssignments);
 
   SDL_PumpEvents;
   NewMenu := TScreenOptionsGraphics.Create;
-  NewMenu.DisplayAssignments := ReadDisplayRoles(Roles, NewMenu.DisplayCount);
+  if OldMenu.DisplayRolesChanged then
+    NewMenu.DisplayAssignments := ReadDisplayRoles(WriteDisplayRoles(OldMenu.DisplayAssignments),
+      OldMenu.DisplayNames, NewMenu.DisplayNames);
   NewMenu.DisplayRolesChanged := OldMenu.DisplayRolesChanged;
   NewMenu.OldWindowMode := OldMenu.OldWindowMode;
   NewMenu.UseDesktopFullscreenResolution := OldMenu.UseDesktopFullscreenResolution;
@@ -132,6 +133,7 @@ begin
   NewMenu.UpdateResolution;
   NewMenu.RefreshDisplayOptions;
   NewMenu.Interaction := NewMenu.DetectDisplaysButton;
+  NewMenu.TakeBackgroundFrom(OldMenu);
   ScreenOptionsGraphics := NewMenu;
   OldMenu.Free;
 end;
@@ -224,7 +226,8 @@ end;
 constructor TScreenOptionsGraphics.Create;
 begin
   inherited Create;
-  DisplayAssignments := ReadDisplayRoles(Ini.DisplayRoles, SDL_GetNumVideoDisplays);
+  DisplayNames := GetDisplayNames;
+  DisplayAssignments := Ini.GetDisplayAssignments(DisplayNames);
   SetLength(DisplaySelections, Length(DisplayAssignments));
   SetLength(DisplaySliders, Length(DisplayAssignments));
   SetLength(DisplayChoices, Length(DisplayAssignments));
@@ -249,7 +252,7 @@ end;
 
 function TScreenOptionsGraphics.DisplayCount: integer;
 begin
-  Result := Length(DisplaySliders);
+  Result := Length(DisplayNames);
 end;
 
 procedure TScreenOptionsGraphics.OnShow;
@@ -259,7 +262,7 @@ begin
   inherited;
   DisplayRolesChanged := false;
   UseDesktopFullscreenResolution := false;
-  DisplayAssignments := ReadDisplayRoles(Ini.DisplayRoles, Length(DisplaySliders));
+  DisplayAssignments := Ini.GetDisplayAssignments(DisplayNames);
   RefreshDisplayOptions;
 
   if CurrentWindowMode = Mode_Windowed then
@@ -324,7 +327,6 @@ end;
 procedure TScreenOptionsGraphics.LoadWidgets;
 var
   I: integer;
-  Name: PAnsiChar;
   Caption: UTF8String;
 begin
   SelectWindowMode := AddSelectSlide('SING_OPTIONS_GRAPHICS_FULLSCREEN', Ini.Fullscreen, IFullScreenTranslated);
@@ -335,8 +337,7 @@ begin
   begin
     DisplaySliders[I] := AddSelectSlide('SING_OPTIONS_DISPLAY', DisplaySelections[I], ['']);
     Caption := Format(Language.Translate('SING_OPTIONS_DISPLAY'), [I + 1]);
-    Name := SDL_GetDisplayName(I);
-    if (Name <> nil) and (Name^ <> #0) then Caption := Caption + ' - ' + StrPas(Name);
+    if DisplayNames[I] <> '' then Caption := Caption + ' - ' + DisplayNames[I];
     SelectsS[DisplaySliders[I]].Text.Text := Caption;
   end;
   AddButton('SING_OPTIONS_DISPLAY_APPLY');
@@ -429,6 +430,8 @@ begin
   if DisplayRolesChanged then
   begin
     Ini.DisplayRoles := WriteDisplayRoles(DisplayAssignments);
+    Ini.DisplayRoleNames := DisplayNames;
+    Params.LegacyScreens := 0;
     DisplayRolesChanged := false;
   end;
   UGraphic.UpdateDisplayWindows;

@@ -1103,17 +1103,11 @@ begin
             begin
               mouseDown := true;
               mouseBtn  := Event.button.button;
-              CheckMouseButton := true;
-              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
-                Display.OnMouseButton(true);
             end;
             SDL_MOUSEBUTTONUP:
             begin
               mouseDown := false;
               mouseBtn  := Event.button.button;
-              CheckMouseButton := false;
-              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
-                Display.OnMouseButton(false);
             end;
             SDL_MOUSEMOTION:
             begin
@@ -1153,8 +1147,25 @@ begin
           end;
           LogicalX := mouseX;
           LogicalY := mouseY;
-          if not MapMouseToDisplay(MouseWindow, mouseX, mouseY) then Continue;
+          if not MapMouseToDisplay(MouseWindow, mouseX, mouseY) then
+          begin
+            // Lyrics and video windows show no controls. A release must still
+            // clear a press that began in a player window.
+            if (Event.type_ = SDL_MOUSEBUTTONUP) and CheckMouseButton then
+            begin
+              CheckMouseButton := false;
+              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
+                Display.OnMouseButton(false);
+            end;
+            Continue;
+          end;
           try
+            if (Event.type_ = SDL_MOUSEBUTTONDOWN) or (Event.type_ = SDL_MOUSEBUTTONUP) then
+            begin
+              CheckMouseButton := mouseDown;
+              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
+                Display.OnMouseButton(mouseDown);
+            end;
             if UpdateMouse then
             begin
               // Joystick mouse events use the primary window's logical SDL coordinates.
@@ -1217,8 +1228,11 @@ begin
       end;
       SDL_KEYDOWN, SDL_TEXTINPUT:
         begin
-          View := DisplayViewForWindow(Event.key.windowID);
-          if (View = 0) or (View > Screens) then Continue;
+          if Event.type_ = SDL_TEXTINPUT then
+            View := DisplayViewForWindow(Event.text.windowID)
+          else
+            View := DisplayViewForWindow(Event.key.windowID);
+          if View = 0 then Continue;
           // translate CTRL-A (ASCII 1) - CTRL-Z (ASCII 26) to correct charcodes.
           // keysyms (SDLK_A, ...) could be used instead but they ignore the
           // current key mapping (if 'a' is pressed on a French keyboard the

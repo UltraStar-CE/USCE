@@ -62,6 +62,7 @@ type
       CheckSongs: boolean;
       IgnoreDuplicateSongs: boolean;
       ScreenMode: TScreenMode;
+      LegacyScreens: integer;
       Joypad:     boolean;
 
       // some value variables set when reading infos {-1: Not Set, others: Value}
@@ -139,6 +140,7 @@ begin
   writeln('  '+ Fmt(cCheckSongs) +' : Fully validate song files during startup');
   writeln('  --'+ cIgnoreDuplicateSongs +' : Skip the duplicate-song dialog without changing song files');
   writeln('  '+ Fmt(cSong + ' <file>') +' : Sing only the given song file, then exit');
+  writeln('  -screens <1|2> : Override the saved player displays for this run');
   writeln('  -lockdown -playlist <name> -password <password> (always repeats)');
   writeln('  -results / -highscores <manual|skip|5|10|20|30|40|50|60>');
   writeln('  -song-display <lyrics-progress|lyrics|progress|none>');
@@ -168,6 +170,7 @@ begin
   CheckSongs  := false;
   IgnoreDuplicateSongs := false;
   ScreenMode  := scmDefault;
+  LegacyScreens := 0;
   Joypad      := False;
 
   // some value variables set when reading infos {-1: Not Set, others: Value}
@@ -283,6 +286,13 @@ begin
         ScreenMode  := scmFullscreen
       else if (Command = 'window') then
         ScreenMode  := scmWindowed
+      else if Command = 'screens' then
+      begin
+        if (I < PCount) and (ParamStr(I + 1) = '1') then LegacyScreens := 1
+        else if (I < PCount) and (ParamStr(I + 1) = '2') then LegacyScreens := 2
+        else Continue;
+        SkipThrough := I + 1;
+      end
       else if (Command = 'joypad') then
         Joypad    := True
       // pseudo integer values

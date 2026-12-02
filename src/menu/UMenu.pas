@@ -131,6 +131,7 @@ type
 
       // background
       procedure AddBackground(ThemedSettings: TThemeBackground);
+      procedure TakeBackgroundFrom(Previous: TMenu);
 
       // static
       function AddStatic(ThemeStatic: TThemeStatic): integer; overload;
@@ -1857,6 +1858,14 @@ begin
   if Scrollable then
     ResetScroll;
   Background.OnShow;
+end;
+
+procedure TMenu.TakeBackgroundFrom(Previous: TMenu);
+begin
+  if Previous.Background = nil then Exit;
+  FreeAndNil(Background);
+  Background := Previous.Background;
+  Previous.Background := nil;
 end;
 
 procedure TMenu.OnShowFinish;

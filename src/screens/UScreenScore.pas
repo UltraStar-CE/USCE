@@ -948,6 +948,7 @@ begin
   Theme.ThemeScoreLoad(PlayersPlay);
   ScreenScore := TScreenScore.Create;
   try
+    ScreenScore.TakeBackgroundFrom(Previous);
     if Length(Previous.PlayerPositionMap) > 0 then
     begin
       ScreenScore.CurrentRound := Previous.CurrentRound;
