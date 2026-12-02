@@ -66,7 +66,7 @@ begin
   for I := 1 to 100 do
   begin
     Settings := [2, 2, 1, 3];
-    DrawCompatibleSingingOptions(Options, Settings);
+    DrawCompatibleSingingOptions(Options, Settings, 2, true);
     Check(Ord(Settings[0] > 0) + Ord(Settings[1] > 1) + Ord(Settings[2] > 0) = 1,
       'Draw one of the incompatible rules');
     Check(Settings[3] = 3, 'Keep independent hidden cues');
@@ -75,6 +75,10 @@ begin
     SawSurvival := SawSurvival or (Settings[2] = 1);
   end;
   Check(SawMedley and SawDuet and SawSurvival, 'Every enabled rule can be drawn');
+  Settings := [2, 2, 1, 3];
+  DrawCompatibleSingingOptions(Options, Settings, 1, false);
+  Check((Settings[0] = 0) and (Settings[1] = 1) and (Settings[2] = 1) and
+    (Settings[3] = 3), 'Remove rules the current roster cannot perform before drawing');
 
   SetLength(Options, 8);
   Options[4].Key := 'shared_lines';
@@ -87,7 +91,7 @@ begin
   for I := 1 to 100 do
   begin
     Settings := [0, 2, 1, 3, 1, 1, 1, 1];
-    DrawCompatibleSingingOptions(Options, Settings);
+    DrawCompatibleSingingOptions(Options, Settings, 2, true);
     if Settings[4] <> 0 then
       Check((Settings[1] = 1) and (Settings[2] = 0) and (Settings[5] = 0) and (Settings[7] = 0),
         'A shared-lines round needs one voice and no handicap or survival')

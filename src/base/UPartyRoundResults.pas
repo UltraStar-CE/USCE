@@ -35,6 +35,7 @@ function RankPartyScores(const Scores: array of integer; Method: TPartyRankMetho
 function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
   const RawScores: array of integer; const Ranking: AParty_TeamRanking;
   Outcome: TPartyRoundOutcome): TPartyRoundResult;
+function MakePartyQuizRoundResult(Id: integer; const Scores: array of integer): TPartyRoundResult;
 function TryCommitPartyRound(var Target: TPartyRoundResult; ExpectedId: integer;
   ExpectedKind: TPartyRoundKind; const Candidate: TPartyRoundResult): boolean;
 
@@ -101,6 +102,16 @@ begin
     Result.Ranking := Copy(Ranking);
     SetLength(Result.Points, Length(Ranking));
   end;
+end;
+
+function MakePartyQuizRoundResult(Id: integer; const Scores: array of integer): TPartyRoundResult;
+var
+  Score: integer;
+begin
+  for Score in Scores do
+    if Score > 0 then
+      Exit(MakePartyRoundResult(Id, prkQuiz, Scores, RankPartyScores(Scores, prmDense), proCompleted));
+  Result := MakePartyRoundResult(Id, prkQuiz, Scores, nil, proVoid);
 end;
 
 function TryCommitPartyRound(var Target: TPartyRoundResult; ExpectedId: integer;
