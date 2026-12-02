@@ -12,7 +12,6 @@
  RMDir /r "$INSTDIR\sounds"
  RMDir /r "$INSTDIR\webs"
  RMDir /r "$INSTDIR\soundfonts"
- !insertmacro RemoveLegacyPartyPlugins
 
 ; Delete remaining files
  Delete "$INSTDIR\${exe}.exe"
@@ -20,6 +19,7 @@
  Delete "$INSTDIR\ScoreConverter.exe"
  Delete "$INSTDIR\ChangeLog.GERMAN.txt"
  Delete "$INSTDIR\ChangeLog.txt"
+ Delete "$INSTDIR\LuaCommands.odt"
  Delete "$INSTDIR\documentation.pdf"
  Delete "$INSTDIR\license.txt"
  Delete "$INSTDIR\README.md"
