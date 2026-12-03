@@ -42,7 +42,13 @@ implementation
 
 uses Math, Generics.Collections, Generics.Defaults;
 
-function CompareSpan({$IFDEF FPC}constref{$ELSE}const{$ENDIF}
+// FPC 3.2.3 changed the parameter modifier in TComparison.
+function CompareSpan(
+  {$IFDEF FPC}
+    {$IF FPC_FULLVERSION < 30203}constref{$ELSE}const{$ENDIF}
+  {$ELSE}
+    const
+  {$ENDIF}
   Left, Right: TPartyCheerSpan): Integer;
 begin
   if Left.First < Right.First then Result := -1

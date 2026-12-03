@@ -97,7 +97,6 @@ type
     PartyLineCheckpoints: TPartyLineCheckpoints;
     FHidePerformanceLyrics, FHidePerformanceNotes: boolean;
     FRemoteLyricsVisible: boolean;
-    FPreparingLyrics: boolean;
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
