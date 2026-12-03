@@ -55,6 +55,7 @@ function SaveSong(const Song: TSong; const Tracks: array of TLines; const Name: 
 implementation
 
 uses
+  FGL,
   UText,
   UIni,
   UNote,
@@ -94,6 +95,8 @@ var
   SongFile: TTextFileStream;
   OldFile: TMemTextFileStream;
   LineBreak: RawByteString;
+  Headers: array of RawByteString;
+  HeaderIndex: Integer;
 
   function EncodeToken(const Str: UTF8String): RawByteString;
   var
@@ -104,7 +107,74 @@ var
       SaveSong := ssrEncodingError;
   end;
 
-  procedure WriteCustomTags;
+  procedure AddHeader(const Header: RawByteString);
+  begin
+    SetLength(Headers, Length(Headers) + 1);
+    Headers[High(Headers)] := Header;
+  end;
+
+  // Use the original order only when the generated header bytes are unchanged.
+  procedure PreserveHeaderOrder;
+  var
+    HeaderIndices: TFPGMap<string, Integer>;
+    OrderedHeaders: array of RawByteString;
+    Header: RawByteString;
+    Index, Match, OriginalIndex: Integer;
+    ReadOK: Boolean;
+
+    function HeaderKey(const Value: RawByteString): string;
+    var
+      Separator: Integer;
+    begin
+      Separator := Pos(':', Value);
+      if Separator > 0 then
+        Result := UpperCase(Trim(Copy(Value, 1, Separator)))
+      else
+        Result := Value; // unnamed custom header
+    end;
+
+  begin
+    HeaderIndices := TFPGMap<string, Integer>.Create;
+    try
+      HeaderIndices.OnKeyCompare := CompareStr;
+      HeaderIndices.Sorted := True;
+      HeaderIndices.Duplicates := dupIgnore;
+      for Index := 0 to High(Headers) do
+        HeaderIndices.Add(HeaderKey(Headers[Index]), Index);
+      if HeaderIndices.Count <> Length(Headers) then
+        Exit;
+
+      SetLength(OrderedHeaders, Length(Headers));
+      for Index := 0 to High(Headers) do
+      begin
+        Header := OldFile.ReadLine(ReadOK);
+        if (not ReadOK) or (Header = '') or (Header[1] <> '#') then
+          Exit;
+        Match := HeaderIndices.IndexOf(HeaderKey(Header));
+        if Match < 0 then
+          Exit;
+        OriginalIndex := HeaderIndices.Data[Match];
+        if OriginalIndex < 0 then
+          Exit;
+        if (Length(Header) <> Length(Headers[OriginalIndex])) or
+           (CompareByte(Header[1], Headers[OriginalIndex][1], Length(Header)) <> 0) then
+          Exit;
+        if (Index = 0) and (OriginalIndex <> 0) and
+           ((Pos('#VERSION:', Headers[0]) = 1) or (Pos('#ENCODING:', Headers[0]) = 1)) then
+          Exit;
+        HeaderIndices.Data[Match] := -1;
+        OrderedHeaders[Index] := Headers[OriginalIndex];
+      end;
+
+      Header := OldFile.ReadLine(ReadOK);
+      if ReadOK and ((Header = '') or (Header[1] <> '#')) then
+        Headers := OrderedHeaders;
+    finally
+      HeaderIndices.Free;
+    end;
+  end;
+
+  procedure AddCustomHeaders;
     var
       I: integer;
       Line: RawByteString;
@@ -115,7 +185,7 @@ var
       if (Length(Song.CustomTags[I].Tag) > 0) then
         Line := EncodeToken(Song.CustomTags[I].Tag) + ':' + Line;
 
-      SongFile.WriteLine('#' + Line);
+      AddHeader('#' + Line);
     end;
 
   end;
@@ -125,6 +195,69 @@ begin
   Result := ssrOK;
 
   try
+    if Song.FormatVersion.MinVersion(1,0,0,true) then
+    begin
+      // Only save version if it is at least 1.0.0
+      AddHeader('#VERSION:' + EncodeToken(Song.FormatVersion.VersionString));
+      // RELATIVE was removed in format 1.0.0
+      Relative := False;
+    end
+    else
+    begin
+      // Only save Encoding if Version is below 1.0.0
+      // do not save "auto" encoding tag
+      if (Song.Encoding <> encAuto) then
+        AddHeader('#ENCODING:' + EncodingName(Song.Encoding));
+    end;
+    AddHeader('#TITLE:'    + EncodeToken(Song.Title));
+    AddHeader('#ARTIST:'   + EncodeToken(Song.Artist));
+
+    if Song.Language    <> 'Unknown' then    AddHeader('#LANGUAGE:'  + EncodeToken(Song.Language));
+    if Song.Edition     <> 'Unknown' then    AddHeader('#EDITION:'   + EncodeToken(Song.Edition));
+    if Song.Genre       <> 'Unknown' then    AddHeader('#GENRE:'     + EncodeToken(Song.Genre));
+    if Song.Year        <> 0         then    AddHeader('#YEAR:'      + IntToStr(Song.Year));
+    if Song.Creator     <> ''        then    AddHeader('#CREATOR:'   + EncodeToken(Song.Creator));
+    if Song.Tags        <> ''        then    AddHeader('#TAGS:'      + EncodeToken(Song.Tags));
+    if Song.AgeRaw <> '' then AddHeader('#AGE:' + Song.AgeRaw);
+
+    if Song.FormatVersion.MinVersion(1,0,0) then
+      AddHeader('#AUDIO:' + EncodeToken(Song.Audio.ToUTF8));
+    if Song.FormatVersion.MaxVersion(2,0,0) then
+       AddHeader('#MP3:' + EncodeToken(Song.Audio.ToUTF8));
+    if Assigned(Song.Karaoke) and (Song.Karaoke <> PATH_NONE()) and Song.Karaoke.IsSet            then    AddHeader('#INSTRUMENTAL:'+ EncodeToken(Song.Karaoke.ToUTF8));
+    if Assigned(Song.Vocals) and (Song.Vocals <> PATH_NONE()) and Song.Vocals.IsSet               then    AddHeader('#VOCALS:'      + EncodeToken(Song.Vocals.ToUTF8));
+
+    if Song.Cover.IsSet              then    AddHeader('#COVER:'       + EncodeToken(Song.Cover.ToUTF8));
+    if Song.Background.IsSet         then    AddHeader('#BACKGROUND:'  + EncodeToken(Song.Background.ToUTF8));
+    if Song.Video.IsSet              then    AddHeader('#VIDEO:'       + EncodeToken(Song.Video.ToUTF8));
+
+    if Song.VideoGAP    <> 0.0       then    AddHeader('#VIDEOGAP:'    + FloatToStr(Song.VideoGAP));
+    if Song.NotesGAP    <> 0         then    AddHeader('#NOTESGAP:'    + IntToStr(Song.NotesGAP));
+    if Song.Start       <> 0.0       then    AddHeader('#START:'       + FloatToStr(Song.Start));
+    if Song.Finish      <> 0         then    AddHeader('#END:'         + IntToStr(Song.Finish));
+    if not Song.isDuet and Relative  then    AddHeader('#RELATIVE:yes');
+
+    if Song.HasPreview and (Song.PreviewStart >= 0.0) then // also allow writing 0.0 preview if set
+      AddHeader('#PREVIEWSTART:' + FloatToStr(Song.PreviewStart));
+
+    if (Song.Medley.Source=msTag) and not Relative and (Song.Medley.EndBeat - Song.Medley.StartBeat > 0) then
+    begin
+      AddHeader('#MEDLEYSTARTBEAT:' + IntToStr(Song.Medley.StartBeat));
+      AddHeader('#MEDLEYENDBEAT:' + IntToStr(Song.Medley.EndBeat));
+    end;
+
+    AddHeader('#BPM:' + FloatToStr(Song.BPM / 4));
+    AddHeader('#GAP:' + FloatToStr(Song.GAP));
+
+    if Song.isDuet then
+    begin
+      for CurrentTrack := 0 to High(Tracks) do
+        AddHeader('#P' + IntToStr(CurrentTrack + 1) + ':' + EncodeToken(Song.DuetNames[CurrentTrack]));
+    end;
+
+    // write custom header tags
+    AddCustomHeaders;
+
     // keep the line endings of the file we overwrite
     // (detected only here, so loading songs is not slowed down)
     LineBreak := '';
@@ -134,6 +267,7 @@ begin
         OldFile := TMemTextFileStream.Create(Name, fmOpenRead);
         try
           LineBreak := OldFile.DetectLineBreak();
+          PreserveHeaderOrder;
         finally
           OldFile.Free;
         end;
@@ -146,68 +280,8 @@ begin
     try
       if (LineBreak <> '') then
         SongFile.LineBreak := LineBreak;
-      if Song.FormatVersion.MinVersion(1,0,0,true) then
-      begin
-        // Only save version if it is at least 1.0.0
-        SongFile.WriteLine('#VERSION:' + EncodeToken(Song.FormatVersion.VersionString));
-        // RELATIVE was removed in format 1.0.0
-        Relative := False;
-      end
-      else
-      begin
-        // Only save Encoding if Version is below 1.0.0
-        // do not save "auto" encoding tag
-        if (Song.Encoding <> encAuto) then
-          SongFile.WriteLine('#ENCODING:' + EncodingName(Song.Encoding));
-      end;
-      SongFile.WriteLine('#TITLE:'    + EncodeToken(Song.Title));
-      SongFile.WriteLine('#ARTIST:'   + EncodeToken(Song.Artist));
-
-      if Song.Language    <> 'Unknown' then    SongFile.WriteLine('#LANGUAGE:'  + EncodeToken(Song.Language));
-      if Song.Edition     <> 'Unknown' then    SongFile.WriteLine('#EDITION:'   + EncodeToken(Song.Edition));
-      if Song.Genre       <> 'Unknown' then    SongFile.WriteLine('#GENRE:'     + EncodeToken(Song.Genre));
-      if Song.Year        <> 0         then    SongFile.WriteLine('#YEAR:'      + IntToStr(Song.Year));
-      if Song.Creator     <> ''        then    SongFile.WriteLine('#CREATOR:'   + EncodeToken(Song.Creator));
-      if Song.Tags        <> ''        then    SongFile.WriteLine('#TAGS:'      + EncodeToken(Song.Tags));
-      if Song.AgeRaw <> '' then SongFile.WriteLine('#AGE:' + Song.AgeRaw);
-
-      if Song.FormatVersion.MinVersion(1,0,0) then
-        SongFile.WriteLine('#AUDIO:' + EncodeToken(Song.Audio.ToUTF8));
-      if Song.FormatVersion.MaxVersion(2,0,0) then
-         SongFile.WriteLine('#MP3:' + EncodeToken(Song.Audio.ToUTF8));
-      if Assigned(Song.Karaoke) and (Song.Karaoke <> PATH_NONE()) and Song.Karaoke.IsSet            then    SongFile.WriteLine('#INSTRUMENTAL:'+ EncodeToken(Song.Karaoke.ToUTF8));
-      if Assigned(Song.Vocals) and (Song.Vocals <> PATH_NONE()) and Song.Vocals.IsSet               then    SongFile.WriteLine('#VOCALS:'      + EncodeToken(Song.Vocals.ToUTF8));
-
-      if Song.Cover.IsSet              then    SongFile.WriteLine('#COVER:'       + EncodeToken(Song.Cover.ToUTF8));
-      if Song.Background.IsSet         then    SongFile.WriteLine('#BACKGROUND:'  + EncodeToken(Song.Background.ToUTF8));
-      if Song.Video.IsSet              then    SongFile.WriteLine('#VIDEO:'       + EncodeToken(Song.Video.ToUTF8));
-
-      if Song.VideoGAP    <> 0.0       then    SongFile.WriteLine('#VIDEOGAP:'    + FloatToStr(Song.VideoGAP));
-      if Song.NotesGAP    <> 0         then    SongFile.WriteLine('#NOTESGAP:'    + IntToStr(Song.NotesGAP));
-      if Song.Start       <> 0.0       then    SongFile.WriteLine('#START:'       + FloatToStr(Song.Start));
-      if Song.Finish      <> 0         then    SongFile.WriteLine('#END:'         + IntToStr(Song.Finish));
-      if not Song.isDuet and Relative  then    SongFile.WriteLine('#RELATIVE:yes');
-
-      if Song.HasPreview and (Song.PreviewStart >= 0.0) then // also allow writing 0.0 preview if set
-        SongFile.WriteLine('#PREVIEWSTART:' + FloatToStr(Song.PreviewStart));
-
-      if (Song.Medley.Source=msTag) and not Relative and (Song.Medley.EndBeat - Song.Medley.StartBeat > 0) then
-      begin
-        SongFile.WriteLine('#MEDLEYSTARTBEAT:' + IntToStr(Song.Medley.StartBeat));
-        SongFile.WriteLine('#MEDLEYENDBEAT:' + IntToStr(Song.Medley.EndBeat));
-      end;
-
-      SongFile.WriteLine('#BPM:' + FloatToStr(Song.BPM / 4));
-      SongFile.WriteLine('#GAP:' + FloatToStr(Song.GAP));
-
-      if Song.isDuet then
-      begin
-        for CurrentTrack := 0 to High(Tracks) do
-          SongFile.WriteLine('#P' + IntToStr(CurrentTrack + 1) + ':' + EncodeToken(Song.DuetNames[CurrentTrack]));
-      end;
-
-      // write custom header tags
-      WriteCustomTags;
+      for HeaderIndex := 0 to High(Headers) do
+        SongFile.WriteLine(Headers[HeaderIndex]);
 
       RelativeSubTime := 0;
 
