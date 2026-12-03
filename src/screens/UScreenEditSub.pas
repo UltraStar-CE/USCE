@@ -1255,13 +1255,42 @@ begin
 end;
 
 procedure TScreenEditSub.ReloadSong(SDL_ModState: word);
-//reload
+var
+  TrackIndex, LineIndex, NoteIndex: Integer;
 begin
+  TrackIndex := CurrentTrack;
+  LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
+  NoteIndex := CurrentNote[TrackIndex];
+
   AudioPlayback.Stop;
   StopMidiPlayback;
   FreeAndNil(MidiOut);
 
   OnShow;
+  if Error then
+    Exit;
+
+  if TrackIndex <= High(CurrentSong.Tracks) then
+  begin
+    if (LineIndex > CurrentSong.Tracks[TrackIndex].High) or
+       (CurrentSong.Tracks[TrackIndex].Lines[LineIndex].HighNote < 0) then
+    begin
+      LineIndex := 0;
+      NoteIndex := 0;
+    end;
+    if NoteIndex > CurrentSong.Tracks[TrackIndex].Lines[LineIndex].HighNote then
+      NoteIndex := 0;
+
+    CurrentTrack := TrackIndex;
+    if LineIndex <> 0 then
+    begin
+      CurrentSong.Tracks[TrackIndex].Lines[0].Notes[0].Color := 1;
+      CurrentSong.Tracks[TrackIndex].CurrentLine := LineIndex;
+      EditorLyrics[TrackIndex].AddLine(TrackIndex, LineIndex);
+    end;
+    SelectNote(NoteIndex);
+    ShowInteractiveBackground;
+  end;
   Text[TextInfo].Text := Language.Translate('EDIT_INFO_SONG_RELOADED');
 end;
 
