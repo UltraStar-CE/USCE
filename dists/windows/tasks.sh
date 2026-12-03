@@ -539,7 +539,6 @@ if [ "$1" == "all_deps" ]; then
 	echo
 	task_ffmpeg
 	echo
-	echo
 	task_freetype
 	echo
 	task_opencv
