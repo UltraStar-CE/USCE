@@ -701,6 +701,7 @@ begin
   if Result >= 0 then
   begin
     Statics[Result].KeyCap := ThemeStatic.KeyCap;
+    Statics[Result].ThemeColor := ThemeStatic.Color;
     Statics[Result].Texture.ScaleMode := ThemeStatic.ScaleMode;
     Statics[Result].Texture.CornerRadius := ThemeStatic.CornerRadius;
   end;

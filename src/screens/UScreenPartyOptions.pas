@@ -51,6 +51,8 @@ type
       SelectPlayList:  cardinal;
       SelectPlayList2: cardinal;
       SelectHighscores: cardinal;
+      SelectReactions: cardinal;
+      ReactionChoice: integer;
 
       ILevel:     array of UTF8String;
       IPlaylist:  array of UTF8String;
@@ -72,7 +74,6 @@ type
       procedure OnShow; override;
 
       procedure InitClassic;
-      procedure InitFree;
       procedure InitTournament;
   end;
 
@@ -134,13 +135,14 @@ begin
 
           //Save Difficulty
           Ini.Difficulty := SelectsS[SelectLevel].SelectedOption;
+          Ini.PartyReactions := ReactionChoice;
+          Party.ReactionsEnabled := ReactionChoice = 1;
           Ini.SaveLevel;
           Ini.Save;
 
           case Mode of
             0: InitClassic;
-            1: InitFree;
-            2: InitTournament;
+            1: InitTournament;
           end;
 
         end;
@@ -188,6 +190,9 @@ begin
 end;
 
 constructor TScreenPartyOptions.Create;
+var
+  SaveControl: TThemeSelectSlide;
+  Choices: array[0..2] of UTF8String;
 begin
   inherited Create;
 
@@ -229,6 +234,19 @@ begin
   Theme.PartyOptions.SelectHighscores.showArrows := true;
   SelectHighscores := AddSelectSlide(Theme.PartyOptions.SelectHighscores,
     Ini.PartyHighscores, IPartyHighscoresTranslated);
+  SaveControl := Theme.PartyOptions.SelectHighscores;
+  Inc(SaveControl.Y, SaveControl.H + 10);
+  SaveControl.Text := Language.Translate('PARTY_TEAM_SAVE');
+  Choices[0] := Language.Translate('SONG_MENU_YES');
+  Choices[1] := Language.Translate('PARTY_TEAM_ASK');
+  Choices[2] := Language.Translate('SONG_MENU_NO');
+  AddSelectSlide(SaveControl, Ini.PartyTeamSaveAction, Choices);
+
+  Inc(SaveControl.Y, SaveControl.H + 10);
+  SaveControl.Text := Language.Translate('PARTY_OPTION_AUDIENCE_REACTIONS');
+  ReactionChoice := Ini.PartyReactions;
+  SelectReactions := AddSelectSlide(SaveControl, ReactionChoice,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
 
   FillLevel;
 
@@ -324,6 +342,9 @@ begin
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyOptions');
 
   Party.Clear;
+  ReactionChoice := Ini.PartyReactions;
+  UpdateSelectSlideOptions(SelectReactions,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')], ReactionChoice);
 
   SetPlaylists;
 
@@ -335,7 +356,7 @@ begin
   end
   else
   begin // no modes found
-    ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_PLUGINS'));
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_NO_AVAILABLE_ROUNDS'));
     Display.AbortScreenChange;
   end;
 end;
@@ -387,16 +408,6 @@ begin
 
   AudioPlayback.PlaySound(SoundLib.Start);
   //Go to Player Screen
-  FadeTo(@ScreenPartyPlayer);
-end;
-
-procedure TScreenPartyOptions.InitFree;
-begin
-  if not ApplyPlaylistRestriction then
-    Exit;
-
-  ScreenSong.Mode := smPartyFree;
-  AudioPlayback.PlaySound(SoundLib.Start);
   FadeTo(@ScreenPartyPlayer);
 end;
 

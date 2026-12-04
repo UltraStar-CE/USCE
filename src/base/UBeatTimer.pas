@@ -35,6 +35,7 @@ interface
 
 uses
   UIni,
+  UPartyTempo,
   UTime;
 
 type
@@ -53,6 +54,7 @@ type
       // Note: do not use Timer.GetState() to check if lyrics are paused as
       // Timer.Pause() is used for synching.
       fPaused:       boolean;
+      fDirectSync: boolean;
 
       function Synchronize(LyricTime: real): real;
     public
@@ -76,6 +78,7 @@ type
       OldLine:      integer;    // previous displayed sentence
 
       StartTime:    real;       // time till start of lyrics (= Gap)
+      Tempo: TPartyTempo;
       TotalTime:    real;       // total song time
       // Snapshot used by UpdateBeats; diagnostics must not re-run synchronization.
       property FrameTime: real read fFrameTime;
@@ -94,7 +97,7 @@ type
        * Sets a master clock for this LyricsState. If no sync-source is set
        * or SyncSource is nil the internal timer is used.
        *}
-      procedure SetSyncSource(SyncSource: TSyncSource);
+      procedure SetSyncSource(SyncSource: TSyncSource; Direct: boolean = false);
 
       {**
        * Starts the timer. This is either done
@@ -144,6 +147,7 @@ end;
 
 procedure TLyricsState.Pause();
 begin
+  if fDirectSync and Assigned(fSyncSource) then fTimer.SetTime(GetCurrentTime);
   fTimer.Pause();
   fPaused := true;
 end;
@@ -239,15 +243,18 @@ var
   LyricTime: real;
 begin
   LyricTime := fTimer.GetTime();
-  if Assigned(fSyncSource) then
+  if fDirectSync and not fPaused and Assigned(fSyncSource) then
+    Result := fSyncSource.GetClock()
+  else if Assigned(fSyncSource) then
     Result := Synchronize(LyricTime)
   else
     Result := LyricTime;
 end;
 
-procedure TLyricsState.SetSyncSource(SyncSource: TSyncSource);
+procedure TLyricsState.SetSyncSource(SyncSource: TSyncSource; Direct: boolean);
 begin
   fSyncSource := SyncSource;
+  fDirectSync := Direct;
 end;
 
 (**
@@ -260,7 +267,8 @@ begin
   Stop();
   fPaused := false;
 
-  fSyncSource := nil;
+  SetSyncSource(nil);
+  Tempo := Default(TPartyTempo);
 
   StartTime := 0;
   fFrameTime := 0;
@@ -302,7 +310,10 @@ begin
 
   OldBeatD := CurrentBeatD;
   // MidBeatD = MidBeat with additional GAP
-  MidBeatD := -0.5 + GetMidBeat(CurLyricsTime - (StartTime + Ini.MicDelay) / 1000);
+  if Tempo.Active then
+    MidBeatD := -0.5 + GetMidBeat(Tempo.ShiftSongTime(CurLyricsTime, -Ini.MicDelay / 1000) - StartTime / 1000)
+  else
+    MidBeatD := -0.5 + GetMidBeat(CurLyricsTime - (StartTime + Ini.MicDelay) / 1000);
   CurrentBeatD := Floor(MidBeatD);
 end;
 

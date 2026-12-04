@@ -36,6 +36,7 @@ interface
 uses
   Classes,
   UIni,
+  UMedleySelection,
   USong,
   UPath,
   UPathUtils;
@@ -81,6 +82,8 @@ type
 
       constructor Create;
       procedure ReindexAllPlaylists;
+      function PartySongIndices: TMedleySongIndices;
+      function PartySongFiles: TPathDynArray;
       procedure   LoadPlayLists;
       function    LoadPlayList(Index: Cardinal; const Filename: IPath): Boolean;
       function    ReloadPlayList(Index: Cardinal): Boolean;
@@ -124,13 +127,69 @@ uses
   ULog,
   UMain,
   UFilesystem,
+  UFolderFilter,
   UGraphic,
   UThemes,
   UUnicodeUtils;
 
 //----------
-//Create - Construct Class - Dummy for now
+// Snapshot the host's Party selection without moving the song browser cursor.
 //----------
+function TPlayListManager.PartySongIndices: TMedleySongIndices;
+var
+  I, Count: integer;
+  Folder: UTF8String;
+  Selected: array of boolean;
+  Item: TPlaylistItem;
+  Song: TSong;
+begin
+  Result := nil;
+  if Mode = smCategory then
+  begin
+    if (CurPlayList < 0) or (CurPlayList > High(CatSongs.Song)) or
+       not CatSongs.Song[CurPlayList].Main then Exit;
+    Folder := FolderQueryValue(NormalizeFolderPath(CatSongs.Song[CurPlayList].FolderPath));
+  end
+  else if Mode = smPlaylist then
+  begin
+    if (CurPlayList < 0) or (CurPlayList > High(Playlists)) then Exit;
+    SetLength(Selected, Length(CatSongs.Song));
+    for Item in Playlists[CurPlayList].Items do
+    begin
+      I := Item.SongID;
+      if (I < 0) or (I > High(CatSongs.Song)) or CatSongs.Song[I].Main or
+         (CatSongs.Song[I].Artist <> Item.Artist) or (CatSongs.Song[I].Title <> Item.Title) then
+        I := FindSongIndexByNames(Item.Artist, Item.Title);
+      if I >= 0 then Selected[I] := true;
+    end;
+  end;
+
+  Count := 0;
+  SetLength(Result, Length(CatSongs.Song));
+  for I := 0 to High(CatSongs.Song) do
+  begin
+    Song := CatSongs.Song[I];
+    if Song.Main or ((Mode = smPlaylist) and not Selected[I]) or
+       ((Mode = smCategory) and not MatchesFolderPath(Song.FolderPath, Folder)) then Continue;
+    Result[Count] := I;
+    Inc(Count);
+  end;
+  SetLength(Result, Count);
+end;
+
+function TPlayListManager.PartySongFiles: TPathDynArray;
+var
+  Indices: TMedleySongIndices;
+  I: integer;
+begin
+  Indices := PartySongIndices;
+  Result := nil;
+  SetLength(Result, Length(Indices));
+  for I := 0 to High(Indices) do
+    with CatSongs.Song[Indices[I]] do
+      Result[I] := Path.Append(FileName);
+end;
+
 constructor TPlayListManager.Create;
 begin
   inherited;

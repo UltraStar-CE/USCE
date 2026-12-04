@@ -41,6 +41,7 @@ uses
   Classes,
   UTime,
   UMusic,
+  UPartyTempo,
   UPath;
 
 type
@@ -54,7 +55,8 @@ type
       function Init(): boolean;
       function Finalize(): boolean;
 
-      function Open(const aFileName: IPath; const aFileNameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): boolean; // true if succeed
+      function Open(const aFileName: IPath; const aFileNameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
+      function TempoPlan: TPartyTempo;
       procedure Close;
       function  GetFileName: string;
 
@@ -91,6 +93,7 @@ type
       procedure SetAppVolume(Volume: single);
       procedure SetVolume(Volume: single);
       procedure SetVocalsBalance(Balance: single);
+      procedure SetPerformanceMute(Music, Vocals: boolean);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
       function GetOverallVolume: single;
@@ -154,7 +157,7 @@ type
       procedure SetReflectionSpacing(Spacing: double);
       function GetReflectionSpacing(): double;
 
-      procedure GetFrame(Time: Extended);
+      procedure GetFrame(Time: Extended; NominalRate: double = 1);
       function Finished: boolean;
       function HasFrame: boolean;
       procedure Draw();
@@ -201,7 +204,12 @@ begin
   Result := true;
 end;
 
-function TAudio_Dummy.Open(const aFileName : IPath; const aFileNameKaraoke : IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): boolean; // true if succeed
+function TAudio_Dummy.TempoPlan: TPartyTempo;
+begin
+  Result := Default(TPartyTempo);
+end;
+
+function TAudio_Dummy.Open(const aFileName : IPath; const aFileNameKaraoke : IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
 begin
   Result := false;
 end;
@@ -321,6 +329,10 @@ begin
 end;
 
 procedure TAudio_Dummy.SetVocalsBalance(Balance: single);
+begin
+end;
+
+procedure TAudio_Dummy.SetPerformanceMute(Music, Vocals: boolean);
 begin
 end;
 
@@ -540,7 +552,7 @@ begin
   Result := false;
 end;
 
-procedure TVideo_Dummy.GetFrame(Time: Extended);
+procedure TVideo_Dummy.GetFrame(Time: Extended; NominalRate: double = 1);
 begin
 end;
 

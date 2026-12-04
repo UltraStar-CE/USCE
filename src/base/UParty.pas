@@ -34,39 +34,46 @@ interface
 {$I switches.inc}
 
 uses
-  ULua, UCommon;
+  UCommon, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace,
+  UPartyLegacyRules, UPartyConfiguredRules, UPartyConfiguredPlayback, UPartyConfiguredPresentation;
 
 type
   { array holds ids of modes or Party_Round_Random
     its length defines the number of rounds
     it is used as argument for TPartyGame.StartParty }
   ARounds = array of integer;
+  TPartyAudienceTargets = array of UTF8String;
 
-  { element of APartyTeamRanking returned by TPartyGame.GetTeamRanking
-    and parameter for TPartyGame.SetWinner }
-  TParty_TeamRanking = record
-    Team: Integer; //< id of team
-    Rank: Integer; //< 1 to Length(Teams) e.g. 1 is for placed first
-  end;
-  AParty_TeamRanking = array of TParty_TeamRanking; //< returned by TPartyGame.GetTeamRanking
+  TParty_TeamRanking = UPartyRoundResults.TParty_TeamRanking;
+  AParty_TeamRanking = UPartyRoundResults.AParty_TeamRanking;
 
   TParty_RoundList = record
     Index: integer;
     Name: UTF8String;
   end;
   AParty_ModeList = array of TParty_RoundList;
-
-  { record used by TPartyGame to store round specific data }
-  TParty_Round = record
-    Mode:   Integer;
-    AlreadyPlayed: Boolean; //< true if round was already played
-    Ranking: AParty_TeamRanking;
-    RankingSet: Boolean; //< true if Self.Ranking is already set
+  TPartyLineSinger = record
+    ExactScore: double;
+    Player, Score: integer;
+    Perfect: boolean;
   end;
+  TPartyLineSingers = array of TPartyLineSinger;
+  TPartyChoirPhone = record
+    Id: UTF8String;
+    Team, Slot: integer;
+  end;
+  TPartyChoirPhones = array of TPartyChoirPhone;
 
   TParty_ModeInfo = record
     Name: String; // name of this mode
-    Parent: Integer;   // Id of owning plugin
+    Options: TPartyModeOptions;
+    DefaultTarget, DefaultCues: integer;
+    ThresholdRanking: boolean;
+    RawHighscores: boolean;
+    LegacyRule: TPartyLegacyRule;
+    ConfiguredKind: TConfiguredPartyKind;
+    PrivateQuiz: boolean;
+    SessionOption: UTF8String;
 
     CanNonParty: Boolean; //< is playable when not in party mode
     CanParty: Boolean;    //< is playable in party mode
@@ -77,27 +84,21 @@ type
     // TeamCount = 1 or 2 or 4 or 8 or 16 or 32 indicates that the mode is playable with 1 to 6 teams
     PlayerCount: Integer;   //< playable with one, two, three etc. players per team
     TeamCount: Integer;     //< playable with one, two, three etc. different teams
-
-
-    Functions: record // lua functions that will be called at specific events
-      BeforeSongSelect: String; // default actions are executed if functions = nil
-      AfterSongSelect: String;
-
-      BeforeSing: String;
-      OnSing: String;
-      AfterSing: String;
-    end;
   end;
 
   { used by TPartyGame to store player specific data }
   TParty_PlayerInfo = record
     Name: String;         //< Playername
+    ParticipantId: UTF8String;
+    PhoneMic: boolean;
     TimesPlayed: Integer; //< How often this Player has Sung
   end;
 
   { used by TPartyGame to store team specific data }
   TParty_TeamInfo = record
+    FormationId: UTF8String;
     Name:  String;        //< name of the Team
+    ColorIndex: integer;
     Score: Word;          //< current score
     JokersLeft: Integer;  //< jokers this team has left
 
@@ -106,45 +107,133 @@ type
     Players: array of TParty_PlayerInfo;
   end;
 
+  TPartyTeams = array of TParty_TeamInfo;
+
+  { record used by TPartyGame to store round specific data }
+  TParty_Round = record
+    Mode:   Integer;
+    Teams: TPartyTeams;
+    Options: TPartyOptionValues;
+    Instruction: UTF8String;
+    UnavailableReason: UTF8String;
+    VoiceCount: integer;
+    SharedLines: boolean;
+    ChoirRoster: TPartyChoirPhones;
+    SingingRules: TPartyRace;
+    ConfiguredPlan: TConfiguredPartyPlan;
+    LineCheckpointEnabled: boolean;
+    AlreadyPlayed: Boolean; //< true if round was already played
+    Ranking: AParty_TeamRanking;
+    CommittedResult: TPartyRoundResult;
+    WinnerSnapshot: UTF8String;
+    RankingSet: Boolean; //< true if Self.Ranking is already set
+  end;
+
   TPartyGame = class
   private
+    FRetiredTeams: TPartyTeams;
+    FRetiredMicOwners: TPartyMicOwners;
     CurRound: Integer;   //< indicates which of the elements of Rounds is played next (at the moment)
 
     bPartyStarted: Boolean;
+    FPreparingRound: boolean;
+    FRoundRosterLocked: boolean;
+    FMicRequestId: UTF8String;
+    FMicRetryAt: QWord;
+    FMicNeedsAck: boolean;
+    FLegacyRule: TPartyLegacyState;
+    FConfiguredPresentation: TPartyConfiguredPresentation;
+    FConfiguredPlayback: TConfiguredPartyPlayback;
+    FConfiguredSurvival: TConfiguredSurvivalState;
+    FConfiguredHalfReached: boolean;
+
+    FHostedHighscorePolicy, FHostedTeamHighscorePolicy: integer;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
-    procedure GenScores;
+    procedure StartLegacyRule(Mode: integer);
+    procedure AdvanceLegacyRule;
+    function CommitCurrentRound(var Candidate: TPartyRoundResult): boolean;
     function PointsForRank(Rank: integer): integer;
-    function GetRandomMode: integer;
+    function RoundWinnerString(const Ranking: AParty_TeamRanking;
+      const Standings: TPartyTeams): UTF8String;
+    function DrawSessionMode(Custom: integer; const Settings: TPartyOptionValues): integer;
     function GetRandomPlayer(Team: integer): integer;
 
     { returns true if a mode is playable with current playerconfig }
     function ModePlayable(I: integer): boolean;
+    function RosterFitsMode(const Mode: TParty_ModeInfo): boolean;
 
-    function CallLua(Parent: Integer; Func: String):Boolean;
+    function ActiveMode: integer;
+    function GetRoundTeams: TPartyTeams;
+    procedure PrepareCurrentRound;
+    function ConfiguredScores(CheckTarget: boolean): TPartyRaceScores;
+    procedure UpdateConfiguredRound(Finishing: boolean);
+    procedure CheckConfiguredHold;
 
-    procedure SetRankingByScore;
+    procedure StartSingingRules;
+    procedure QueueHandicapLine(Track, EndBeat: integer; const Singers: TPartyLineSingers);
+    function UpdateNativeRace: TPartyRaceScores;
+    procedure FinishNativeRace;
+    function TeamRosterBlockReason: UTF8String;
   public
     bPartyGame: boolean; //< are we playing party or standard mode
 
     //Teams: TTeamInfo;
     Rounds: array of TParty_Round;    //< holds info which modes are played in this party game (if started)
-    Teams: array of TParty_TeamInfo;  //< holds info of teams playing in current round (private for easy manipulation of lua functions)
+    Teams: TPartyTeams;  //< holds info of teams playing in current round
 
+    FormationDefaults: TPartyOptionValues;
+    ReactionsEnabled: boolean;
     Modes: array of TParty_ModeInfo;  //< holds info of registered party modes
 
     ShufflePool, ShuffleOrder: CardinalArray;
     NextShuffleIndex: cardinal;
     function NextRandomSong(const Candidates: CardinalArray): integer;
     function LocalHighscoresEnabled: boolean;
+    function HighscorePolicy: integer;
+    function TeamHighscorePolicy: integer;
+    procedure SetHostedHighscorePolicies(Individual, Team: integer);
     function CurrentSingerName(Team: integer): UTF8String;
+    function TeamVoiceCount: integer;
+    function HasSharedLines: boolean;
+    function TeamChartVoiceCount: integer;
+    function TeamSingerTrack(Slot: integer): integer;
+    function ChoirPhones(RequireRecentAudio: boolean): TPartyChoirPhones;
+    function FreezeChoirRoster: TPartyChoirPhones;
+    function ScoredChoirRoster: TPartyChoirPhones;
+    function TeamSingerName(Team, Voice: integer): UTF8String;
+    function TeamSingerIndex(Team, Voice: integer): integer;
+    function LocalTeamSingerSlot(Slot: integer): boolean;
+    function TeamSingerParticipantId(Slot: integer): UTF8String;
+    function AudienceCueTargets(OnlyTeam: integer = 0): TPartyAudienceTargets;
+    function TeamSingerPhoneId(Slot: integer): UTF8String;
+    function IsPrivateQuiz: boolean;
+    function RequiresTeamInputPreflight: boolean;
+    function IsPassMicRound: boolean;
+    function IsLegacyTeamDuel: boolean;
+    function PassMicRoster(Team: integer): TUTF8StringDynArray;
+    function PassMedleyOptions(out SongCount, ClipSeconds: integer): boolean;
+    function SetTeamVoices(Voices: integer): boolean;
+    function SetSharedLines: boolean;
+    function ConfigureSingingRules(Voices, Cues, Target: integer; Handicap, LegacyRanking: boolean): boolean;
+    function TeamInputsReady: boolean;
+    function RoundBlockReason: UTF8String;
+    function OfferRegularRound(Apply: boolean; FromUnavailableQuiz: boolean = false): boolean;
+    function RefreshMicHandoff: boolean;
+    procedure RefreshRoundRoster;
+    procedure LockRoundRoster;
 
     property CurrentRound: Integer read CurRound;
+    property RoundRosterLocked: boolean read FRoundRosterLocked;
+    // The round owns these records. Callers must treat them as read-only.
+    property RoundTeams: TPartyTeams read GetRoundTeams;
 
     constructor Create;
 
     { set the attributes of Info to default values }
+    procedure RegisterStockPresets;
+    procedure DrawLegacyRule;
     procedure DefaultModeInfo(var Info: TParty_ModeInfo);
 
     { registers a new mode, returns true on success
@@ -170,13 +259,24 @@ type
 
     { adds a player to the player array, returning its id
       can only be called when game is not already started }
-    function AddPlayer(Team: Integer; Name: String): Integer;
+    function AddPlayer(Team: Integer; Name: String; const PhoneId: UTF8String = ''): Integer; overload;
+    function AddPlayer(Team: Integer; Name: String; const ParticipantId: UTF8String;
+      PhoneMic: boolean): Integer; overload;
 
     { starts a new PartyGame, returns true on success
       before a call of this function teams and players
       has to be added by AddTeam and AddPlayer }
 
-    function StartGame(Rounds: ARounds): Boolean;
+    function StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues = nil): Boolean;
+    function CurrentModeOption(const Key: UTF8String; out Value: integer): boolean;
+    function HasLineCheckpoint: boolean;
+    function HasSingingRules: boolean;
+    function RawHighscoresEnabled: boolean;
+    function SpeedChangesEnabled: boolean;
+    function SpeedHighscoresEnabled: boolean;
+    function SpeedChangeWindowEnd(First, Last: real): real;
+    function VoidRound: boolean;
+    procedure CallOnLine(Track, Line, EndBeat, Maximum: integer; const Singers: TPartyLineSingers);
 
     { sets the winner(s) of current round
       returns true on success }
@@ -190,22 +290,25 @@ type
       been played }
     function NextRound: integer;
 
-    { indicates that current round has already been played }
-    procedure RoundPlayed;
+    function CompleteQuizRound(RoundId: integer; const Points: array of integer): boolean;
+    procedure CompleteSingingRound;
+    function CanEditRoster: boolean;
+    function RemainingRoundsAllow(Candidate: TPartyGame): boolean;
+    procedure ReplaceCompletedRoster(const NewTeams: TPartyTeams);
+    function StandingsTeams: TPartyTeams;
+    function CheerScore(Team, RawSinging: integer): TPartyCheerBreakdown;
     function CurrentRoundPoints(Team: integer): integer;
 
     { returns true if last round was already played }
     function GameFinished: Boolean;
 
-    { call plugins defined function and/or default procedure
-      only default procedure is called when no function is defined by plugin
-      if plugins function returns true then default is called after plugins
-      function was executed}
+    { Party lifecycle entry points called by the screens. }
     procedure CallBeforeSongSelect;
     procedure CallAfterSongSelect;
-    procedure CallBeforeSing;
+    procedure CallBeforeSing(Restart: boolean = false);
+    procedure CallSongLoaded;
     procedure CallOnSing;
-    procedure CallAfterSing;
+    procedure CallAfterSing(FromTeamResults: boolean = false);
 
     { returns an array[1..6] of TParty_TeamRanking.
       the index stands for the placing,
@@ -216,6 +319,7 @@ type
     function GetTeamRanking: AParty_TeamRanking;
 
     { returns a string like "Team 1 (and Team 2) win" }
+    function GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
     function GetWinnerString(Round: integer): UTF8String;
 
 
@@ -227,19 +331,17 @@ const
   Party_Teams_Min = 2;
 
   { maximal amount of teams for party mode }
-  Party_Teams_Max = 3;
+
 
   { minimal amount of players for party mode }
   Party_Players_Min = 1;
-
-  { maximal amount of players for party mode }
-  Party_Players_Max = 4;
 
   { amount of jokers each team gets at the beginning of the game }
   Party_Count_Jokers = 5;
 
   { to indicate that element (mode) should set randomly in ARounds array }
   Party_Round_Random = -1;
+  Party_Formation_Mode = 'RandomTargetTeam';
 
   { values for TParty_TeamRanking.Rank }
   PR_First = 1;
@@ -251,21 +353,42 @@ const
 var
   Party: TPartyGame;
 
+function PartyScoredChoirSupported: boolean;
+
 implementation
 
 uses
+  UBeatTimer,
   UDataBase,
   UIni,
   UGraphic,
   ULanguage,
   ULog,
-  ULuaCore,
+  URecord,
+  UVoiceParts,
+  URemoteInput,
+  UPhoneAudio,
+  URemoteBridgeIPC,
   UDisplay,
+  UMusic,
   USong,
   USongs,
   UNote,
+  UPartyAudience,
+  UPartyQuizRules,
+  UPartyTournament,
   UScreenScore,
+  USingScores,
+  URenderer,
+  UText,
+  Math,
   SysUtils;
+
+function PartyScoredChoirSupported: boolean;
+begin
+  Result := Assigned(Ini) and (Ini.RemoteBridgeEnabled = 1) and
+    PhoneAudio.SupportsOwnerChecks and PhoneAudio.SupportsCaptureTimestamps;
+end;
 
 //-------------
 // Just the constructor
@@ -292,8 +415,19 @@ begin
 
   bPartyStarted := false; //game not startet
 
+  FormationDefaults := nil;
+  FLegacyRule := Default(TPartyLegacyState);
+  ReactionsEnabled := Assigned(Ini) and (Ini.PartyReactions = 1);
+  FHostedHighscorePolicy := -1;
+  FHostedTeamHighscorePolicy := -1;
+  FRetiredTeams := nil;
+  FRetiredMicOwners := nil;
   SetLength(Teams, 0); //remove team info
   SetLength(Rounds, 0); //remove round info
+  FMicRequestId := '';
+  FMicRetryAt := 0;
+  FMicNeedsAck := false;
+  FRoundRosterLocked := false;
 
   // clear times played
   for I := 0 to High(TimesPlayed) do
@@ -302,56 +436,6 @@ begin
   ShufflePool := nil;
   ShuffleOrder := nil;
   NextShuffleIndex := 0;
-end;
-
-{ private: some intelligent randomnes for plugins }
-function TPartyGame.GetRandomMode: integer;
-var
-  LowestTP: integer;
-  NumPwithLTP: integer;
-  I: integer;
-  R: integer;
-begin
-  Result := 0; //If there are no matching modes, play first modus
-  LowestTP := high(Integer);
-  NumPwithLTP := 0;
-
-  // search for the plugins less played yet
-  for I := 0 to high(Modes) do
-  begin
-    if (ModePlayable(I)) then
-    begin
-      if (TimesPlayed[I] < lowestTP) then
-      begin
-        lowestTP := TimesPlayed[I];
-        NumPwithLTP := 1;
-      end
-      else if (TimesPlayed[I] = lowestTP) then
-      begin
-        Inc(NumPwithLTP);
-      end;
-    end;
-  end;
-
-  // create random number
-  R := Random(NumPwithLTP);
-
-  // select the random mode from the modes with less timesplayed
-  for I := 0 to high(Modes) do
-  begin
-    if (TimesPlayed[I] = lowestTP) and (ModePlayable(I)) then
-    begin
-      //Plugin found
-      if (R = 0) then
-      begin
-        Result := I;
-        Inc(TimesPlayed[I]);
-        Break;
-      end;
-
-      Dec(R);
-    end;
-  end;
 end;
 
 { private: GetRandomPlayer - returns a random player
@@ -404,46 +488,204 @@ begin
   Result := 0;
   case Length(Teams) of
     2: if Rank = PR_First then Result := 1;
-    3: case Rank of
+    3..UIni.IMaxPlayerCount: case Rank of
          PR_First: Result := 3;
          PR_Second: Result := 1;
+         3: if Length(Teams) > 3 then Result := 1;
        end;
   end;
 end;
 
 function TPartyGame.CurrentRoundPoints(Team: integer): integer;
-var
-  Entry: TParty_TeamRanking;
 begin
   Result := 0;
-  if (CurRound < 0) or (CurRound > High(Rounds)) then Exit;
-  for Entry in Rounds[CurRound].Ranking do
-    if Entry.Team = Team then
-      Inc(Result, PointsForRank(Entry.Rank));
-end;
-
-procedure TPartyGame.GenScores;
-var
-  Team: integer;
-begin
-  for Team := 0 to High(Teams) do
-    Inc(Teams[Team].Score, CurrentRoundPoints(Team));
+  if (CurRound < 0) or (CurRound > High(Rounds)) or (Team < 0) or
+     (Team > High(Rounds[CurRound].CommittedResult.Points)) then Exit;
+  Result := Rounds[CurRound].CommittedResult.Points[Team];
 end;
 
 { set the attributes of Info to default values }
 procedure TPartyGame.DefaultModeInfo(var Info: TParty_ModeInfo);
 begin
+  Info.DefaultTarget := 0;
+  Info.DefaultCues := 0;
+  Info.ThresholdRanking := false;
   Info.Name := 'undefined';
-  Info.Parent := -1; //< not loaded by plugin (e.g. Duell)
+  Info.Options := nil;
+  Info.RawHighscores := false;
+  Info.LegacyRule := plrNone;
+  Info.ConfiguredKind := cpkNone;
+  Info.PrivateQuiz := false;
+  Info.SessionOption := '';
   Info.CanNonParty := false;
   Info.CanParty := false;
   Info.PlayerCount := High(Integer); //< no restrictions either on player count
   Info.TeamCount := High(Integer);   //< nor on team count
-  Info.Functions.BeforeSongSelect := ''; //< use default functions
-  Info.Functions.AfterSongSelect  := '';
-  Info.Functions.BeforeSing       := '';
-  Info.Functions.OnSing           := '';
-  Info.Functions.AfterSing        := '';
+end;
+
+procedure TPartyGame.RegisterStockPresets;
+  procedure Add(const Name: string; Target, Cues: integer; Rule: TPartyLegacyRule = plrNone);
+  var
+    Mode: TParty_ModeInfo;
+  begin
+    DefaultModeInfo(Mode);
+    Mode.Name := Name;
+    Mode.CanParty := true;
+    Mode.CanNonParty := true;
+    Mode.DefaultTarget := Target;
+    Mode.DefaultCues := Cues;
+    Mode.LegacyRule := Rule;
+    Mode.ThresholdRanking := Target > 0;
+    RegisterMode(Mode);
+  end;
+  procedure AddLegacy(const Name: string; Rule: TPartyLegacyRule; Cues: integer;
+    const Key, LabelText: UTF8String; const Values: array of integer; DefaultValue: integer);
+  var
+    Mode: TParty_ModeInfo;
+    I: integer;
+  begin
+    DefaultModeInfo(Mode);
+    Mode.Name := Name;
+    Mode.CanParty := true;
+    Mode.CanNonParty := Rule <> plrHoldRating;
+    Mode.LegacyRule := Rule;
+    Mode.DefaultCues := Cues;
+    if Rule = plrMissedLines then Mode.TeamCount := 1 shl (2 - 1);
+    if Rule = plrHoldRating then Mode.PlayerCount := (1 shl 6) - 1;
+    SetLength(Mode.Options, 1);
+    Mode.Options[0].Key := Key;
+    Mode.Options[0].LabelText := LabelText;
+    Mode.Options[0].DefaultValue := DefaultValue;
+    SetLength(Mode.Options[0].Values, Length(Values));
+    for I := 0 to High(Values) do Mode.Options[0].Values[I] := Values[I];
+    RegisterMode(Mode);
+  end;
+  procedure AddConfigured(const Name: string; Kind: TConfiguredPartyKind);
+  var Mode: TParty_ModeInfo;
+  begin
+    DefaultModeInfo(Mode);
+    Mode.Name := Name;
+    Mode.CanParty := true;
+    Mode.ConfiguredKind := Kind;
+    Mode.RawHighscores := Kind <> cpkFixed;
+    if Kind = cpkHandicap then Mode.TeamCount := 1 shl (2 - 1);
+    Mode.Options := ConfiguredPartyOptions(Kind, SupportedSongVoices, PartyScoredChoirSupported, true);
+    RegisterMode(Mode);
+  end;
+const
+  HideLyrics = 1;
+  HideNotes = 2;
+  Targets: array[0..2] of integer = (2000, 5000, 7000);
+var
+  I: integer;
+  TeamDuel: TParty_ModeInfo;
+begin
+  Add('Duel', 0, 0);
+  AddConfigured('Until5000Team', cpkFixed);
+  AddConfigured('RandomTargetTeam', cpkRandom);
+  AddConfigured('TeamHandicap', cpkHandicap);
+  DefaultModeInfo(TeamDuel);
+  TeamDuel.Name := 'teamduel';
+  TeamDuel.CanParty := true;
+  TeamDuel.PlayerCount := $3E; // Two through six members on every team.
+  RegisterMode(TeamDuel);
+  Add('Blind', 0, HideNotes);
+  Add('BlindLyrics', 0, HideLyrics);
+  Add('BlindTotal', 0, HideLyrics or HideNotes);
+  Add('deaf', 0, 0, plrDeaf);
+  Add('shortsong', 0, 0, plrShortSong);
+  for I := Low(Targets) to High(Targets) do
+  begin
+    Add(IntToStr(Targets[I]) + 'points', Targets[I], 0);
+    Add(IntToStr(Targets[I]) + 'PointsBlind', Targets[I], HideNotes);
+  end;
+  AddLegacy('500blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 500);
+  AddLegacy('1000blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 1000);
+  AddLegacy('holdtheline', plrHoldRating, 0, 'full_rating_percent',
+    'PARTY_OPTION_FULL_RATING_PERCENT', [50, 60, 75, 90, 100], 75);
+  AddLegacy('holdthelineblind', plrHoldRating, HideNotes, 'full_rating_percent',
+    'PARTY_OPTION_FULL_RATING_PERCENT', [50, 60, 75, 90, 100], 75);
+  AddLegacy('hardcore', plrMissedLines, 0, 'missed_lines', 'PARTY_OPTION_MISSED_LINES', [1, 2, 3, 4, 5], 3);
+  RegisterStockQuiz(Self);
+  RegisterStockAudience(Self);
+end;
+
+procedure AddActivityOption(var Options: TPartyModeOptions; const Activity: TParty_ModeInfo);
+var
+  Index, I: integer;
+begin
+  for Index := 0 to High(Options) do
+    if Options[Index].Key = Activity.SessionOption then Exit;
+  Index := Length(Options);
+  SetLength(Options, Index + 1);
+  with Options[Index] do
+  begin
+    Key := Activity.SessionOption;
+    LabelText := 'MODE_' + UpperCase(Activity.Name) + '_NAME';
+    Values := TPartyOptionValues.Create(0, 1);
+    ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'OPTION_VALUE_ON');
+  end;
+  for I := 0 to High(Activity.Options) do
+  begin
+    Inc(Index);
+    SetLength(Options, Index + 1);
+    Options[Index] := Activity.Options[I];
+    with Options[Index] do
+    begin
+      ActivityKey := Activity.SessionOption;
+      Key := ActivityKey + '_' + Key;
+      if MaximumKey <> '' then MaximumKey := ActivityKey + '_' + MaximumKey;
+    end;
+  end;
+end;
+
+function ActivitySettings(const Activity, Custom: TParty_ModeInfo;
+  const Settings: TPartyOptionValues): TPartyOptionValues;
+var
+  I, J: integer;
+begin
+  Result := ResolvePartyOptions(Activity.Options, nil);
+  for I := 0 to High(Activity.Options) do
+    for J := 0 to High(Custom.Options) do
+      if (Custom.Options[J].ActivityKey = Activity.SessionOption) and
+         (Custom.Options[J].Key = Activity.SessionOption + '_' + Activity.Options[I].Key) then
+      begin
+        Result[I] := Settings[J];
+        Break;
+      end;
+end;
+
+function TPartyGame.DrawSessionMode(Custom: integer; const Settings: TPartyOptionValues): integer;
+var
+  Candidates: ARounds;
+  I, J, Count, Fewest: integer;
+  Enabled: boolean;
+begin
+  SetLength(Candidates, Length(Modes));
+  Count := 0;
+  Fewest := High(integer);
+  for I := 0 to High(Modes) do
+  begin
+    if Custom < 0 then
+      Enabled := not Modes[I].PrivateQuiz and (Modes[I].SessionOption = '')
+    else
+      Enabled := I = Custom;
+    if (Custom >= 0) and (Modes[I].SessionOption <> '') then
+      for J := 0 to High(Settings) do
+        if Modes[Custom].Options[J].Key = Modes[I].SessionOption then
+        begin
+          Enabled := Settings[J] = 1;
+          Break;
+        end;
+    if not Enabled or not ModePlayable(I) or (TimesPlayed[I] > Fewest) then Continue;
+    if TimesPlayed[I] < Fewest then Count := 0;
+    Fewest := TimesPlayed[I];
+    Candidates[Count] := I;
+    Inc(Count);
+  end;
+  if Count = 0 then Exit(-1);
+  Result := Candidates[Random(Count)];
+  Inc(TimesPlayed[Result]);
 end;
 
 { registers a new mode, returns true on success
@@ -456,10 +698,9 @@ function TPartyGame.RegisterMode(Info: TParty_ModeInfo): Boolean;
 begin
   Result := false;
 
-  if (Info.Name <> 'undefined') then
+  if (Info.Name <> 'undefined') and PartyOptionsValid(Info.Options) then
   begin
-    // search for a plugin w/ same name
-    LowerName := lowercase(Info.Name); // case sensitive search
+    LowerName := lowercase(Info.Name);
     for I := 0 to high(Modes) do
       if (LowerName = lowercase(Modes[I].Name)) then
         exit; //< no success (name already exist)
@@ -470,6 +711,12 @@ begin
     SetLength(TimesPlayed, Len + 1);
 
     Modes[Len] := Info;
+    // Build the organizer's choices regardless of registration order.
+    for I := 0 to Len do
+      if (Info.Name = Party_Formation_Mode) and (Modes[I].SessionOption <> '') then
+        AddActivityOption(Modes[Len].Options, Modes[I])
+      else if (Info.SessionOption <> '') and (Modes[I].Name = Party_Formation_Mode) then
+        AddActivityOption(Modes[I].Options, Info);
     TimesPlayed[Len] := 0;
 
     Result := True;
@@ -477,24 +724,29 @@ begin
 end;
 
 { returns true if a mode is playable with current playerconfig }
-function TPartyGame.ModePlayable(I: integer): boolean;
-  var
-    J: integer;
+function NeedsRemoteAudience(const Option: string): boolean;
 begin
-  if (Length(Teams) = 0) then
-    Result := true
-  else
-  begin
-    if (Modes[I].TeamCount and (1 shl (Length(Teams) - 1)) <> 0) then
-    begin
-      Result := true;
+  Result := (Option = 'audience_choice') or (Option = 'rapid_tap') or
+    (Option = 'spectator_challenge');
+end;
 
-      for J := 0 to High(Teams) do
-        Result := Result and (Modes[I].PlayerCount and (1 shl (Length(Teams[J].Players) - 1)) <> 0);
-    end
-    else
-      Result := false;
-  end;
+function TPartyGame.ModePlayable(I: integer): boolean;
+begin
+  if NeedsRemoteAudience(Modes[I].SessionOption) and (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then Exit(false);
+  if (Modes[I].SessionOption = 'rapid_tap') and not RemoteBridgeIPC.PartyCheerSupported then Exit(false);
+  Result := RosterFitsMode(Modes[I]);
+end;
+
+function TPartyGame.RosterFitsMode(const Mode: TParty_ModeInfo): boolean;
+var
+  Team: TParty_TeamInfo;
+begin
+  if Length(Teams) = 0 then Exit(true);
+  if Mode.TeamCount and (1 shl (Length(Teams) - 1)) = 0 then Exit(false);
+  for Team in Teams do
+    if (Length(Team.Players) = 0) or (Mode.PlayerCount and (1 shl (Length(Team.Players) - 1)) = 0) then
+      Exit(false);
+  Result := true;
 end;
 
 { returns true if modes are available for
@@ -552,12 +804,14 @@ end;
 function TPartyGame.AddTeam(Name: String): Integer;
 begin
   Result := -1;
-  if (not bPartyStarted) and (Length(Name) > 0) and (Length(Teams) < Party_Teams_Max) then
+  if (not bPartyStarted) and (Length(Name) > 0) and (Length(Teams) < UIni.IMaxPlayerCount) then
   begin
     Result := Length(Teams);
     SetLength(Teams, Result + 1);
 
+    Teams[Result].FormationId := 'team-' + IntToStr(Result + 1);
     Teams[Result].Name := Name;
+    if Assigned(Ini) then Teams[Result].ColorIndex := Ini.TeamColor[Result];
     Teams[Result].Score := 0;
     Teams[Result].JokersLeft := Party_Count_Jokers;
     Teams[Result].NextPlayer := -1;
@@ -566,11 +820,18 @@ end;
 
 { adds a player to the player array, returning its id
   can only be called when game is not already started }
-function TPartyGame.AddPlayer(Team: Integer; Name: String): Integer;
+function TPartyGame.AddPlayer(Team: Integer; Name: String; const PhoneId: UTF8String): Integer;
+begin
+  Result := AddPlayer(Team, Name, PhoneId, PhoneId <> '');
+end;
+
+function TPartyGame.AddPlayer(Team: Integer; Name: String; const ParticipantId: UTF8String;
+  PhoneMic: boolean): Integer;
 begin
   Result := -1;
 
-  if (not bPartyStarted) and (Team >= 0) and (Team <= High(Teams)) and (Length(Teams[Team].Players) < Party_Players_Max) and (Length(Name) > 0) then
+  if (not bPartyStarted) and (Team >= 0) and (Team <= High(Teams)) and
+     (Length(Teams[Team].Players) < UIni.IMaxPlayerCount) and (Name <> '') then
   begin
     // append element to players array
     Result := Length(Teams[Team].Players);
@@ -578,6 +839,8 @@ begin
 
     // fill w/ data
     Teams[Team].Players[Result].Name := Name;
+    Teams[Team].Players[Result].ParticipantId := ParticipantId;
+    Teams[Team].Players[Result].PhoneMic := PhoneMic and (ParticipantId <> '');
     Teams[Team].Players[Result].TimesPlayed := 0;
   end;
 end;
@@ -585,18 +848,24 @@ end;
 { starts a new PartyGame, returns true on success
   before a call of this function teams and players
   has to be added by AddTeam and AddPlayer }
-function TPartyGame.StartGame(Rounds: ARounds): Boolean;
+function TPartyGame.StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues): Boolean;
   var
-    I: integer;
+    I, Mode, Custom: integer;
+    Settings: TPartyOptionValues;
 begin
   Result := false;
 
-  if (not bPartyStarted) and (Length(Rounds) > 0) and (Length(Teams) >= Party_Teams_Min) then
+  if (not bPartyStarted) and (Length(Rounds) > 0) and (Length(Modes) > 0) and
+     (Length(Teams) >= Party_Teams_Min) then
   begin
     // check teams for minimal player count
     for I := 0 to High(Teams) do
       if (Length(Teams[I].Players) < Party_Players_Min) then
         exit;
+
+    Custom := -1;
+    for I := 0 to High(Modes) do
+      if Modes[I].Name = Party_Formation_Mode then Custom := I;
 
     // create rounds array
     SetLength(Self.Rounds, Length(Rounds));
@@ -604,13 +873,40 @@ begin
     for I := 0 to High(Rounds) do
     begin
       // copy round or select a random round
-      if (Rounds[I] <> Party_Round_Random) and (Rounds[I] >= 0) and (Rounds[I] <= High(Modes)) then
-        Self.Rounds[I].Mode := Rounds[I]
-      else
-        Self.Rounds[I].Mode := GetRandomMode;
+      Mode := Rounds[I];
+      Settings := nil;
+      if I < Length(Options) then Settings := Options[I];
+      if (Mode = Party_Round_Random) and (Custom >= 0) then
+      begin
+        Mode := Custom;
+        Settings := FormationDefaults;
+      end;
+      if (Mode >= 0) and (Mode = Custom) then
+      begin
+        Settings := ResolvePartyOptions(Modes[Custom].Options, Settings);
+        Mode := DrawSessionMode(Custom, Settings);
+        if (Mode >= 0) and (Mode <> Custom) then
+          Settings := ActivitySettings(Modes[Mode], Modes[Custom], Settings);
+      end
+      else if (Mode < 0) or (Mode > High(Modes)) then
+        Mode := DrawSessionMode(-1, nil);
+      if Mode < 0 then
+      begin
+        Self.Rounds := nil;
+        Exit;
+      end;
+      Self.Rounds[I].Mode := Mode;
+      Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Settings);
 
       Self.Rounds[I].AlreadyPlayed := false;
+      Self.Rounds[I].VoiceCount := 1;
+      Self.Rounds[I].SharedLines := false;
+      Self.Rounds[I].ChoirRoster := nil;
+      Self.Rounds[I].SingingRules := Default(TPartyRace);
+      Self.Rounds[I].LineCheckpointEnabled := false;
       Self.Rounds[I].RankingSet := false;
+      Self.Rounds[I].CommittedResult := Default(TPartyRoundResult);
+      Self.Rounds[I].WinnerSnapshot := '';
 
       SetLength(Self.Rounds[I].Ranking, 0);
     end;
@@ -627,124 +923,182 @@ begin
   end;
 end;
 
-{ sets the winner(s) of current round
-  returns true on success }
-function TPartyGame.SetRanking(Ranking: AParty_TeamRanking): Boolean;
-  var
-    I, J: Integer;
-    TeamExists: Integer;
-    Len: Integer;
-    Temp: TParty_TeamRanking;
+function TPartyGame.CurrentModeOption(const Key: UTF8String; out Value: integer): boolean;
+var
+  Mode, Option: integer;
 begin
-  if (bPartyStarted) and (CurRound >= 0) and (CurRound <= High(Rounds)) then
-  begin
-    Rounds[CurRound].Ranking := Ranking;
-    Result := true;
-
-    // look for teams that don't exist
-    TeamExists := 0;
-    for I := 0 to High(Rounds[CurRound].Ranking) do
-      TeamExists := TeamExists or (1 shl (Rounds[CurRound].Ranking[I].Team-1));
-
-    // create teams that don't exist
-    Len := Length(Rounds[CurRound].Ranking);
-    for I := 0 to High(Teams) do
-      if (TeamExists and (1 shl I) = 0) then
-      begin
-        Inc(Len);
-        SetLength(Rounds[CurRound].Ranking, Len);
-        Rounds[CurRound].Ranking[Len-1].Team := I + 1;
-        Rounds[CurRound].Ranking[Len-1].Rank := Length(Teams);
-      end;
-
-    // we may remove rankings from invalid teams here to
-    // but at the moment this is not necessary, because the
-    // functions this function is called from don't create
-    // invalid rankings
-
-    // bubble sort rankings by team
-    J := High(Rounds[CurRound].Ranking);
-    repeat
-      for I := 0 to J - 1 do
-        if (Rounds[CurRound].Ranking[I].Team > Rounds[CurRound].Ranking[I+1].Team) then
-        begin
-          Temp := Rounds[CurRound].Ranking[I];
-          Rounds[CurRound].Ranking[I] := Rounds[CurRound].Ranking[I+1];
-          Rounds[CurRound].Ranking[I+1] := Temp;
-        end;
-      Dec(J);
-    until J <= 0;
-
-    //set rounds RankingSet to true
-    Rounds[CurRound].RankingSet := true;
-  end
-  else
-    Result := false;
+  Result := false;
+  Value := 0;
+  if not bPartyStarted or (CurRound < 0) or (CurRound > High(Rounds)) then Exit;
+  Mode := Rounds[CurRound].Mode;
+  if (Mode < 0) or (Mode > High(Modes)) then Exit;
+  for Option := 0 to High(Modes[Mode].Options) do
+    if Modes[Mode].Options[Option].Key = Key then
+    begin
+      Value := Rounds[CurRound].Options[Option];
+      Exit(true);
+    end;
 end;
 
-{ sets ranking of current round by score saved in players array }
-procedure TPartyGame.SetRankingByScore;
-  var
-    I, J: Integer;
-    Rank: Integer;
-    Ranking: AParty_TeamRanking;
-    Scores: array of Integer;
-    TmpRanking: TParty_TeamRanking;
-    TmpScore: Integer;
+function TPartyGame.ActiveMode: integer;
 begin
-  if (Length(Player) = Length(Teams)) then
+  Result := -1;
+  if not bPartyStarted or (CurRound < 0) or (CurRound > High(Rounds)) then Exit;
+  if Rounds[CurRound].AlreadyPlayed then Exit;
+  if (Rounds[CurRound].Mode >= 0) and (Rounds[CurRound].Mode <= High(Modes)) then
+    Result := Rounds[CurRound].Mode;
+end;
+
+function TPartyGame.HasLineCheckpoint: boolean;
+begin
+  Result := (ActiveMode >= 0) and (Rounds[CurRound].SingingRules.Handicap or
+    Rounds[CurRound].LineCheckpointEnabled);
+end;
+
+function TPartyGame.HasSingingRules: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and ((Modes[Mode].ConfiguredKind <> cpkNone) or (Modes[Mode].LegacyRule <> plrNone) or
+    (Rounds[CurRound].SingingRules.Target > 0) or (Rounds[CurRound].SingingRules.Cues > 0));
+end;
+
+function TPartyGame.SpeedChangesEnabled: boolean;
+var
+  Mode, Value: integer;
+begin
+  Mode := ActiveMode;
+  Result := bPartyGame and (Mode >= 0) and
+    CurrentModeOption('speed_changes', Value) and (Value = 1);
+end;
+
+function TPartyGame.SpeedHighscoresEnabled: boolean;
+var
+  Mode, Value: integer;
+begin
+  Mode := ActiveMode;
+  Result := bPartyGame and (Mode >= 0) and
+    CurrentModeOption('speed_highscores', Value) and (Value = 1);
+end;
+
+function TPartyGame.SpeedChangeWindowEnd(First, Last: real): real;
+var
+  Mode, Value: integer;
+begin
+  Result := Last;
+  Mode := ActiveMode;
+  if (Mode >= 0) and CurrentModeOption('short_song', Value) and (Value = 1) then
+    Result := (First + Last) / 2;
+end;
+
+function TPartyGame.RawHighscoresEnabled: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (HighscorePolicy = 2) and (Mode >= 0) and Modes[Mode].RawHighscores;
+end;
+
+function TPartyGame.VoidRound: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0);
+  if Result then
   begin
-    SetLength(Ranking, Length(Teams));
-    SetLength(Scores, Length(Teams));
+    Rounds[CurRound].Ranking := nil;
+    Rounds[CurRound].RankingSet := true;
+  end;
+end;
 
-    // fill ranking array
-    for I := 0 to High(Ranking) do
+procedure TPartyGame.CallOnLine(Track, Line, EndBeat, Maximum: integer; const Singers: TPartyLineSingers);
+var
+  Mode, Lane: integer;
+  Singer: TPartyLineSinger;
+  ExactScores: array of double;
+  Known, Failed: array of boolean;
+  Scores: TPartyRaceScores;
+begin
+  Mode := ActiveMode;
+  if (Mode < 0) or not HasLineCheckpoint then Exit;
+  if Rounds[CurRound].SingingRules.Handicap then QueueHandicapLine(Track, EndBeat, Singers);
+  if Modes[Mode].ConfiguredKind <> cpkRandom then Exit;
+  with Rounds[CurRound].ConfiguredPlan do
+  begin
+    if Shared then
     begin
-      Ranking[I].Team := I;
-      Ranking[I].Rank := 0;
-      Scores[I] := Player[I].ScoreTotalInt;
+      SetLength(ExactScores, Length(Player));
+      for Lane := 0 to High(ExactScores) do ExactScores[Lane] := -1;
+      for Singer in Singers do
+        if (Singer.Player >= 1) and (Singer.Player <= Length(ExactScores)) then
+          ExactScores[Singer.Player - 1] := Singer.ExactScore;
+      FConfiguredPresentation.SettleLine(Track, Line, ExactScores);
     end;
-
-    // bubble sort by score
-    J := High(Ranking);
-    repeat
-      for I := 0 to J - 1 do
-        if (Scores[I] < Scores[I+1]) then
-        begin
-          TmpRanking := Ranking[I];
-          Ranking[I] := Ranking[I+1];
-          Ranking[I+1] := TmpRanking;
-
-          TmpScore := Scores[I];
-          Scores[I] := Scores[I+1];
-          Scores[I+1] := TmpScore;
-        end;
-      Dec(J);
-    until J <= 0;
-
-    // set rank field
-    Rank := 1; //first rank has id 1
-    for I := 0 to High(Ranking) do
+    if ShortSong and not FConfiguredHalfReached then
+      FConfiguredHalfReached := ConfiguredPastHalfway(GetTimeFromBeat(EndBeat),
+        CurrentSong.Start, LyricsState.TotalTime);
+    if (Survival <> csPerfect) or (Track <> 1) or (Line <= FConfiguredSurvival.LastLine) then Exit;
+  end;
+  SetLength(Known, Length(RoundTeams));
+  SetLength(Failed, Length(Known));
+  for Singer in Singers do
+    if (Singer.Player >= 1) and (Singer.Player <= Length(Known)) then
     begin
-      Ranking[I].Rank := Rank;
-
-      if (I < High(Ranking)) and (Scores[I] <> Scores[I+1]) then
-        Inc(Rank); // next rank if next team has different score
+      Known[Singer.Player - 1] := true;
+      Failed[Singer.Player - 1] := not Singer.Perfect;
     end;
-  end
-  else
-    SetLength(Ranking, 0);
+  for Lane := 0 to High(Known) do
+    if not Known[Lane] and (FConfiguredSurvival.Eliminated[Lane] = 0) then Exit;
+  Scores := ConfiguredScores(false);
+  if Length(Scores) <> Length(Known) then Exit;
+  FConfiguredSurvival.LastLine := Line;
+  FConfiguredSurvival.Evaluated := true;
+  FConfiguredSurvival.Eliminate(Failed, Scores);
+  if FConfiguredSurvival.Active <= 1 then UpdateConfiguredRound(false);
+end;
 
-  SetRanking(Ranking);
+function TPartyGame.SetRanking(Ranking: AParty_TeamRanking): Boolean;
+var
+  Team: integer;
+  Entry: TParty_TeamRanking;
+  Ordered: AParty_TeamRanking;
+  Seen: array of boolean;
+begin
+  Result := false;
+  if ActiveMode < 0 then Exit;
+  SetLength(Ordered, Length(RoundTeams));
+  SetLength(Seen, Length(Teams));
+  for Team := 0 to High(Ordered) do
+  begin
+    Ordered[Team].Team := Team;
+    Ordered[Team].Rank := Length(Ordered);
+  end;
+  for Entry in Ranking do
+  begin
+    Team := Entry.Team;
+    if (Team < 0) or (Team > High(Ordered)) then Exit;
+    if Seen[Team] or (Entry.Rank < 1) or (Entry.Rank > Length(Ordered)) then Exit;
+    Ordered[Team] := Entry;
+    Seen[Team] := true;
+  end;
+  Rounds[CurRound].Ranking := Ordered;
+  Rounds[CurRound].RankingSet := true;
+  Result := true;
 end;
 
 { increases players TimesPlayed value }
 procedure TPartyGame.IncTimesPlayed;
-  var I: Integer;
+var
+  Team, Voice, Singer: integer;
 begin
-  for I := 0 to High(Teams) do
-    with Teams[I] do
-      Inc(Players[NextPlayer].TimesPlayed);
+  for Team := 0 to High(Teams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
+    begin
+      Singer := TeamSingerIndex(Team, Voice);
+      if Singer >= 0 then Inc(Teams[Team].Players[Singer].TimesPlayed);
+    end;
 end;
 
 { increases round counter by 1 and clears all round specific information;
@@ -753,15 +1107,8 @@ end;
 function TPartyGame.NextRound: integer;
   var I: Integer;
 begin
-  // some lines concerning the previous round
-  if (CurRound >= 0) then
-  begin
-    IncTimesPlayed;
-    
-    Rounds[CurRound].AlreadyPlayed := true;
-
-    GenScores;
-  end;
+  if not bPartyStarted or (CurRound = -1) then Exit(-1);
+  if (CurRound >= 0) and not Rounds[CurRound].AlreadyPlayed then Exit(CurRound);
 
   // increase round counter
   Inc(CurRound);
@@ -779,20 +1126,269 @@ begin
     // select player
     for I := 0 to High(Teams) do
       Teams[I].NextPlayer := GetRandomPlayer(I);
+    FRoundRosterLocked := false;
+    RefreshRoundRoster;
+    PrepareCurrentRound;
+    if not IsPrivateQuiz then RefreshMicHandoff;
   end;
 end;
 
-{ indicates that current round has already been played }
-procedure TPartyGame.RoundPlayed;
+procedure TPartyGame.PrepareCurrentRound;
+var
+  Mode, Team, MaxVoices: integer;
+  SharedFallback, CanPassMic: boolean;
 begin
-  if (bPartyStarted) and (CurRound >= 0) and (CurRound <= High(Rounds)) then
+  with Rounds[CurRound] do
   begin
-    // set rounds ranking by score if it was not set by plugin
-    if (not Rounds[CurRound].RankingSet) then
-      SetRankingByScore;
-
-    Rounds[CurRound].AlreadyPlayed := True;
+    Instruction := '';
+    UnavailableReason := '';
+    ConfiguredPlan := Default(TConfiguredPartyPlan);
   end;
+  Mode := ActiveMode;
+  if Mode < 0 then Exit;
+  with Rounds[CurRound].SingingRules do
+  begin
+    Target := Modes[Mode].DefaultTarget;
+    Cues := Modes[Mode].DefaultCues;
+    LegacyRanking := Modes[Mode].ThresholdRanking;
+  end;
+  if Modes[Mode].ConfiguredKind = cpkNone then Exit;
+  with Rounds[CurRound] do
+  begin
+    if Modes[Mode].ConfiguredKind = cpkRandom then
+    begin
+      MaxVoices := UIni.IMaxPlayerCount div Length(RoundTeams);
+      CanPassMic := false;
+      for Team := 0 to High(RoundTeams) do
+      begin
+        MaxVoices := Min(MaxVoices, Length(RoundTeams[Team].Players));
+        if not CanPassMic then CanPassMic := Length(PassMicRoster(Team)) > 1;
+      end;
+      DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic);
+    end;
+    ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
+    UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
+    if UnavailableReason <> '' then Exit;
+    FPreparingRound := true;
+    try
+      ConfigureSingingRules(ConfiguredPlan.Voices, ConfiguredPlan.Cues, ConfiguredPlan.Target,
+        ConfiguredPlan.Handicap, false);
+      SharedFallback := ConfiguredPlan.Shared and (not ConfiguredPlan.CanShareLines or not SetSharedLines);
+      ConfiguredPlan.Shared := ConfiguredPlan.Shared and not SharedFallback;
+      LineCheckpointEnabled := ConfiguredPlan.Shared or ConfiguredPlan.ShortSong or
+        (ConfiguredPlan.Survival = csPerfect);
+      if Modes[Mode].ConfiguredKind = cpkRandom then
+        Instruction := ConfiguredPartyInstruction(ConfiguredPlan, SharedFallback);
+    finally
+      FPreparingRound := false;
+    end;
+  end;
+end;
+
+function TPartyGame.CommitCurrentRound(var Candidate: TPartyRoundResult): boolean;
+var
+  Entry: TParty_TeamRanking;
+  Kind: TPartyRoundKind;
+  Winner: UTF8String;
+begin
+  Result := false;
+  if ActiveMode < 0 then Exit;
+  Kind := prkSinging;
+  if IsPrivateQuiz then Kind := prkQuiz;
+  for Entry in Candidate.Ranking do
+    Candidate.Points[Entry.Team] := PointsForRank(Entry.Rank);
+  Winner := RoundWinnerString(Candidate.Ranking, RoundTeams);
+  if not TryCommitPartyRound(Rounds[CurRound].CommittedResult, CurRound, Kind, Candidate) then Exit;
+
+  if (Kind = prkSinging) and (Candidate.Outcome = proCompleted) then IncTimesPlayed;
+  for Entry in Candidate.Ranking do
+  begin
+    Inc(Teams[Entry.Team].Score, Candidate.Points[Entry.Team]);
+    Rounds[CurRound].Teams[Entry.Team].Score := Teams[Entry.Team].Score;
+  end;
+  Rounds[CurRound].Ranking := Candidate.Ranking;
+  Rounds[CurRound].WinnerSnapshot := Winner;
+  Rounds[CurRound].AlreadyPlayed := true;
+  Result := true;
+end;
+
+function TPartyGame.CompleteQuizRound(RoundId: integer; const Points: array of integer): boolean;
+var
+  Candidate: TPartyRoundResult;
+  Score: integer;
+begin
+  Result := false;
+  if (RoundId <> CurRound) or not IsPrivateQuiz or
+     (Length(Points) <> Length(RoundTeams)) then Exit;
+  for Score in Points do
+    if Score < 0 then Exit;
+  Candidate := MakePartyQuizRoundResult(RoundId, Points);
+  Result := CommitCurrentRound(Candidate);
+end;
+
+function TPartyGame.CheerScore(Team, RawSinging: integer): TPartyCheerBreakdown;
+begin
+  Result := CombinePartyCheerScore(RawSinging, CheerPoints(Team), HasRoundCheers);
+end;
+
+procedure TPartyGame.CompleteSingingRound;
+var
+  Mode, Lane: integer;
+  Scores, CheerTotals: TPartyRoundScores;
+  CheerScores: TPartyCheerBreakdowns;
+  Candidate: TPartyRoundResult;
+  Outcome: TPartyRoundOutcome;
+  Eligible: boolean;
+begin
+  Mode := ActiveMode;
+  if not bPartyGame or (Mode < 0) or IsPrivateQuiz then Exit;
+  SetLength(Scores, Length(Player));
+  for Lane := 0 to High(Player) do Scores[Lane] := Player[Lane].ScoreTotalInt;
+  Eligible := ScreenSing.PartySingingRoundComplete;
+  if Modes[Mode].ConfiguredKind = cpkRandom then
+  begin
+    if Eligible then UpdateConfiguredRound(true);
+    FConfiguredPlayback.ClearEffects;
+    FConfiguredPresentation.Clear;
+  end
+  else if Rounds[CurRound].SingingRules.Target > 0 then FinishNativeRace;
+
+  Outcome := proVoid;
+  if Eligible then
+  begin
+    if (Modes[Mode].LegacyRule in [plrMissedLines, plrHoldRating]) and FLegacyRule.Reached then
+      SetRanking(FLegacyRule.Ranking);
+    if (AudienceRoundKind = pakCheer) and (Length(Scores) = Length(RoundTeams)) then
+    begin
+      SetLength(CheerScores, Length(Scores));
+      SetLength(CheerTotals, Length(Scores));
+      // Rapid Tap has one singing lane per team, in the same order as RoundTeams.
+      for Lane := 0 to High(Scores) do
+      begin
+        CheerScores[Lane] := CheerScore(Lane, Scores[Lane]);
+        CheerTotals[Lane] := CheerScores[Lane].Total;
+      end;
+      SetRanking(RankPartyScores(CheerTotals, prmDense));
+    end
+    else if not Rounds[CurRound].RankingSet and (Length(Scores) = Length(RoundTeams)) then
+      SetRanking(RankPartyScores(Scores, prmDense));
+    if Length(Rounds[CurRound].Ranking) > 0 then Outcome := proCompleted;
+  end;
+  Candidate := MakePartyRoundResult(CurRound, prkSinging, Scores, Rounds[CurRound].Ranking, Outcome);
+  Candidate.CheerScores := CheerScores;
+  CommitCurrentRound(Candidate);
+end;
+
+function TPartyGame.CanEditRoster: boolean;
+begin
+  Result := bPartyStarted and (CurRound >= 0) and (CurRound < High(Rounds)) and
+    Rounds[CurRound].AlreadyPlayed;
+end;
+
+function TPartyGame.RemainingRoundsAllow(Candidate: TPartyGame): boolean;
+var
+  RoundIndex: integer;
+begin
+  if not CanEditRoster or (Length(Candidate.Teams) < Party_Teams_Min) then Exit(false);
+  for RoundIndex := CurRound + 1 to High(Rounds) do
+    if not Candidate.RosterFitsMode(Modes[Rounds[RoundIndex].Mode]) then Exit(false);
+  Result := true;
+end;
+
+procedure TPartyGame.ReplaceCompletedRoster(const NewTeams: TPartyTeams);
+var
+  Updated: TPartyTeams;
+  OldTeam, NewTeam: TParty_TeamInfo;
+  OldMember, NewMember: TParty_PlayerInfo;
+  Active, StillOnMic: boolean;
+  I, Count, OldIndex, LocalIndex: integer;
+  function PlayedRound(const TeamId: UTF8String): boolean;
+  var
+    Round: integer;
+    Team: TParty_TeamInfo;
+  begin
+    for Round := 0 to CurRound do
+      if Rounds[Round].AlreadyPlayed then
+        for Team in Rounds[Round].Teams do
+          if Team.FormationId = TeamId then Exit(true);
+    Result := false;
+  end;
+begin
+  if not CanEditRoster then Exit;
+  Updated := Copy(NewTeams);
+  for OldTeam in Teams do
+  begin
+    Active := false;
+    for NewTeam in NewTeams do Active := Active or (NewTeam.FormationId = OldTeam.FormationId);
+    if not Active and PlayedRound(OldTeam.FormationId) then
+    begin
+      Count := Length(FRetiredTeams);
+      SetLength(FRetiredTeams, Count + 1);
+      FRetiredTeams[Count] := OldTeam;
+    end;
+    for OldMember in OldTeam.Players do
+      if OldMember.PhoneMic then
+      begin
+        StillOnMic := false;
+        for NewTeam in NewTeams do
+          for NewMember in NewTeam.Players do
+            StillOnMic := StillOnMic or (NewMember.PhoneMic and
+              (NewMember.ParticipantId = OldMember.ParticipantId));
+        for I := 0 to High(FRetiredMicOwners) do
+          StillOnMic := StillOnMic or (FRetiredMicOwners[I].PlayerId = OldMember.ParticipantId);
+        if not StillOnMic then
+        begin
+          Count := Length(FRetiredMicOwners);
+          SetLength(FRetiredMicOwners, Count + 1);
+          FRetiredMicOwners[Count].PlayerId := OldMember.ParticipantId;
+        end;
+      end;
+  end;
+  for I := 0 to High(Updated) do
+  begin
+    OldIndex := -1;
+    for Count := 0 to High(Teams) do
+      if Teams[Count].FormationId = Updated[I].FormationId then
+      begin
+        OldIndex := Count;
+        Break;
+      end;
+    if OldIndex >= 0 then
+    begin
+      Updated[I].ColorIndex := Teams[OldIndex].ColorIndex;
+      Updated[I].Score := Teams[OldIndex].Score;
+      Updated[I].JokersLeft := Teams[OldIndex].JokersLeft;
+    end;
+    Updated[I].Players := Copy(Updated[I].Players);
+    LocalIndex := 0;
+    for Count := 0 to High(Updated[I].Players) do
+      if Updated[I].Players[Count].ParticipantId = '' then
+      begin
+        if OldIndex < 0 then Continue;
+        while (LocalIndex < Length(Teams[OldIndex].Players)) and
+              (Teams[OldIndex].Players[LocalIndex].ParticipantId <> '') do Inc(LocalIndex);
+        if LocalIndex < Length(Teams[OldIndex].Players) then
+        begin
+          Updated[I].Players[Count].TimesPlayed := Teams[OldIndex].Players[LocalIndex].TimesPlayed;
+          Inc(LocalIndex);
+        end;
+      end
+      else
+        for OldTeam in Teams do
+          for OldMember in OldTeam.Players do
+            if OldMember.ParticipantId = Updated[I].Players[Count].ParticipantId then
+              Updated[I].Players[Count].TimesPlayed := OldMember.TimesPlayed;
+  end;
+  Teams := Updated;
+end;
+
+function TPartyGame.StandingsTeams: TPartyTeams;
+var
+  I: integer;
+begin
+  Result := Copy(Teams);
+  SetLength(Result, Length(Teams) + Length(FRetiredTeams));
+  for I := 0 to High(FRetiredTeams) do Result[Length(Teams) + I] := FRetiredTeams[I];
 end;
 
 { returns true if last round was already played }
@@ -801,207 +1397,1099 @@ begin
   Result := (bPartyStarted and (CurRound = -1));
 end;
 
-{ private: calls the specified function Func from lua plugin Parent
-           if both exist.
-           return true if default function should be called
-           (function or plugin does not exist, or function returns
-           true) }
-function TPartyGame.CallLua(Parent: Integer; Func: String):Boolean;
-  var
-    P: TLuaPlugin;
+procedure TPartyGame.CallBeforeSongSelect;
 begin
-  // call default function by default
-  Result := true;
-
-  // check for core plugin and empty function name
-  if (Parent >= 0) and (Length(Func) > 0) then
+  if IsPrivateQuiz then
   begin
-    // get plugin that registered the mode
-    P := LuaCore.GetPluginById(Parent);
+    LockRoundRoster;
+    Display.FadeTo(@ScreenPartyQuiz);
+  end
+  else Display.FadeTo(@ScreenSong);
+end;
 
-    if (P <> nil) then
+procedure TPartyGame.CallAfterSongSelect;
+begin
+  ScreenSong.StartSong;
+end;
+
+procedure TPartyGame.StartLegacyRule(Mode: integer);
+var
+  LineEnds: TPartyRoundScores;
+  Count, Index, ChartEndBeat, Threshold: integer;
+  Rule: TPartyLegacyRule;
+begin
+  FLegacyRule := Default(TPartyLegacyState);
+  Rule := Modes[Mode].LegacyRule;
+  if Rule = plrNone then Exit;
+  Threshold := 0;
+  if Length(Modes[Mode].Options) > 0 then Threshold := Modes[Mode].Options[0].DefaultValue;
+  if Length(Rounds[CurRound].Options) > 0 then Threshold := Rounds[CurRound].Options[0];
+  ChartEndBeat := 0;
+  if (Rule in [plrHoldRating, plrMissedLines, plrShortSong]) and Assigned(CurrentSong) and
+     (Length(CurrentSong.Tracks) > 0) then
+  begin
+    Count := 0;
+    if Rule in [plrMissedLines, plrShortSong] then SetLength(LineEnds, Length(CurrentSong.Tracks[0].Lines));
+    for Index := 0 to High(CurrentSong.Tracks[0].Lines) do
+      with CurrentSong.Tracks[0].Lines[Index] do
+      begin
+        if Length(Notes) = 0 then Continue;
+        ChartEndBeat := Notes[High(Notes)].StartBeat + Notes[High(Notes)].Duration;
+        if (Rule = plrShortSong) or ((Rule = plrMissedLines) and (ScoreValue > 0)) then
+        begin
+          LineEnds[Count] := ChartEndBeat;
+          Inc(Count);
+        end;
+      end;
+    SetLength(LineEnds, Count);
+  end;
+  FLegacyRule.Start(Rule, Threshold, Length(Player), LineEnds, ChartEndBeat);
+end;
+
+procedure TPartyGame.AdvanceLegacyRule;
+var
+  Scores: TPartyRoundScores;
+  Ratings: array of double;
+  Lane: integer;
+  Hidden: cardinal;
+  Visible, Changed: boolean;
+begin
+  if FLegacyRule.Rule = plrNone then Exit;
+  if FLegacyRule.Rule = plrDeaf then
+  begin
+    if FLegacyRule.AdvanceMute(GetTickCount64) and Assigned(AudioPlayback) then
+      AudioPlayback.SetPerformanceMute(FLegacyRule.Muted, FLegacyRule.Muted);
+    Exit;
+  end;
+  if FLegacyRule.Rule = plrHoldRating then
+  begin
+    SetLength(Ratings, Length(Player));
+    for Lane := 0 to High(Player) do Ratings[Lane] := ScreenSing.Scores.Players[Lane].RBPos;
+  end
+  else if FLegacyRule.Rule in [plrBlindLead, plrMissedLines] then
+  begin
+    SetLength(Scores, Length(Player));
+    for Lane := 0 to High(Player) do Scores[Lane] := Player[Lane].ScoreTotalInt;
+  end;
+  if FLegacyRule.Rule = plrBlindLead then
+  begin
+    Hidden := BlindLeadHiddenMask(Scores, FLegacyRule.Threshold);
+    Changed := false;
+    for Lane := 0 to High(Scores) do
     begin
-      if (P.CallFunctionByName(Func, 0, 1)) then
-        // check result
-        Result := (lua_toboolean(P.LuaState, 1));
+      Visible := Hidden and (cardinal(1) shl Lane) = 0;
+      if ScreenSing.Settings.NotesVisible[Lane] = Visible then Continue;
+      ScreenSing.Settings.NotesVisible[Lane] := Visible;
+      Changed := true;
+    end;
+    if Changed then ScreenSing.ApplySettings;
+    Exit;
+  end;
+  FLegacyRule.Advance(LyricsState.MidBeat, Scores, Ratings);
+  if FLegacyRule.Reached then ScreenSing.EndSong;
+end;
+
+procedure TPartyGame.DrawLegacyRule;
+var
+  Lane, Marker, Position: integer;
+  Layout: TScorePosition;
+  X, Y: real;
+  Caption: UTF8String;
+begin
+  if (ActiveMode < 0) or not (FLegacyRule.Rule in [plrMissedLines, plrHoldRating]) then Exit;
+  for Lane := 0 to High(Player) do
+  begin
+    Position := ScreenSing.Scores.Players[Lane].Position;
+    if (Position = High(byte)) or ((Screens > 1) and ((Position shr 7) + 1 <> ScreenAct)) then Continue;
+    Layout := GetScorePositionForPlayer(Lane);
+    if FLegacyRule.Rule = plrMissedLines then
+    begin
+      for Marker := 0 to FLegacyRule.Misses[Lane] - 1 do
+        Renderer.DrawQuad(Layout.BGX + 5 + 5 * Marker, Layout.BGY + Layout.BGH - 10,
+          0, 2, 8, 1, 1, 1, 0.8);
+    end
+    else
+    begin
+      Y := Layout.RBY + Layout.RBH;
+      if FLegacyRule.Eliminated[Lane] = 0 then
+      begin
+        X := Layout.RBX + FLegacyRule.RatingLimit * Layout.RBW;
+        Renderer.DrawTriangle(X - 5, Y + 10, X, Y, X + 5, Y + 10, 0, 0, 1, 0, 1);
+      end
+      else
+      begin
+        Caption := Language.Translate('PARTY_SURVIVAL_OUT');
+        SetFontSize(18);
+        SetFontStyle(1);
+        SetFontItalic(false);
+        SetFontColor(1, 0, 0, 1);
+        SetFontPos(Layout.RBX + (Layout.RBW - TextWidth(Caption)) / 2, Y - 3);
+        PrintText(Caption);
+      end;
     end;
   end;
 end;
 
-{ call plugins defined function and/or default procedure
-  only default procedure is called when no function is defined by plugin
-  if plugins function returns true then default is called after plugins
-  function was executed}
-procedure TPartyGame.CallBeforeSongSelect;
-  var
-    ExecuteDefault: boolean;
+procedure TPartyGame.CallSongLoaded;
+var Mode: integer;
 begin
-  if not bPartyStarted then
-    ExecuteDefault := true
-  else if (CurRound >= 0) then
-  begin
-    // we set screen song to party mode
-    // plugin should not have to do this if it
-    // don't want default procedure to be executed
-    //ScreenSong.Mode := smPartyClassic;
-
-    with Modes[Rounds[CurRound].Mode] do
-      ExecuteDefault := (CallLua(Parent, Functions.BeforeSongSelect));
-  end
-  else
-    ExecuteDefault := true;
-
-  // execute default function:
-  if ExecuteDefault then
-  begin
-    // display song select screen
-    Display.FadeTo(@ScreenSong);
-  end;
+  Mode := ActiveMode;
+  if Mode < 0 then Exit;
+  StartLegacyRule(Mode);
+  if Modes[Mode].ConfiguredKind <> cpkRandom then Exit;
+  FConfiguredPlayback.SongLoaded(Rounds[CurRound].ConfiguredPlan);
+  FConfiguredPresentation.SongLoaded;
 end;
 
-procedure TPartyGame.CallAfterSongSelect;
-  var
-    ExecuteDefault: boolean; 
+procedure TPartyGame.CallBeforeSing(Restart: boolean);
+var
+  Lane, Mode, Voices: integer;
 begin
-  if not bPartyStarted then
-    ExecuteDefault := true
-  else if (CurRound >= 0) then
+  Mode := ActiveMode;
+  if Mode >= 0 then
   begin
-    with Modes[Rounds[CurRound].Mode] do
-      ExecuteDefault := (CallLua(Parent, Functions.AfterSongSelect));
-  end
-  else
-    ExecuteDefault := true;
-
-  // execute default function:
-  if ExecuteDefault then
-  begin
-    // display sing screen
-    ScreenSong.StartSong;
+    if Restart then StartLegacyRule(Mode);
+    StartSingingRules;
+    if Modes[Mode].ConfiguredKind = cpkRandom then
+    begin
+      FConfiguredHalfReached := false;
+      FConfiguredSurvival.Start(Length(RoundTeams));
+      if Restart then
+      begin
+        Rounds[CurRound].RankingSet := false;
+        Rounds[CurRound].Ranking := nil;
+        FConfiguredPresentation.Restart;
+      end
+      else with Rounds[CurRound].ConfiguredPlan do FConfiguredPresentation.Start(Choir, Shared, PassMic);
+    end;
   end;
-end;
 
-procedure TPartyGame.CallBeforeSing;
-  var
-    ExecuteDefault: boolean;
-begin
-  if not bPartyStarted then
-    ExecuteDefault := true
-  else if (CurRound >= 0) then
+  if bPartyGame and (CurRound >= 0) then
   begin
-    with Modes[Rounds[CurRound].Mode] do
-      ExecuteDefault := (CallLua(Parent, Functions.BeforeSing));
-  end
-  else
-    ExecuteDefault := true;
+    Voices := TeamVoiceCount;
+    PlayersPlay := Length(RoundTeams) * Voices;
+    SetLength(Player, PlayersPlay);
+    for Lane := 0 to PlayersPlay - 1 do
+    begin
+      Player[Lane].Name := TeamSingerName(Lane div Voices, Lane mod Voices);
+      Player[Lane].Level := Ini.Difficulty;
+      Player[Lane].Track := TeamSingerTrack(Lane);
+      if Voices = 1 then
+        ScreenSing.PlayerNames[Lane + 1] := RoundTeams[Lane].Name
+      else
+        ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
+      ScreenSing.PlayerDuetNames[Lane + 1] := ScreenSing.PlayerNames[Lane + 1];
+    end;
+  end;
 
-  //set correct playersplay
-  if (bPartyGame) then
-    PlayersPlay := Length(Teams);
-
-  if (ScreenSong.Mode = smPartyTournament) then
+  if ScreenSong.Mode = smPartyTournament then
+  begin
     PlayersPlay := 2;
+    SetLength(Player, PlayersPlay);
+    for Lane := 0 to PlayersPlay - 1 do
+    begin
+      if Lane = 0 then Player[Lane].Name := PartyTournament.Next.NamePlayer1
+      else Player[Lane].Name := PartyTournament.Next.NamePlayer2;
+      Player[Lane].Level := Ini.Difficulty;
+      ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
+      ScreenSing.PlayerDuetNames[Lane + 1] := Player[Lane].Name;
+    end;
+  end;
 
-  // execute default function:
-  if ExecuteDefault then
+end;
+
+function TPartyGame.ConfiguredScores(CheckTarget: boolean): TPartyRaceScores;
+var
+  Team, Lane, Voices: integer;
+  Adjusted: TPartyRaceScores;
+begin
+  Result := nil;
+  Voices := TeamVoiceCount;
+  if (Voices < 1) or (Length(Player) <> Length(RoundTeams) * Voices) then Exit;
+  SetLength(Result, Length(RoundTeams));
+  with Rounds[CurRound].SingingRules do
+    if Handicap then
+    begin
+      for Team := 0 to High(Result) do Result[Team] := Points[Team] div (10 * Voices);
+      while Length(Pending) > 0 do
+      begin
+        Result := ApplyRaceCheckpoint(Rounds[CurRound].SingingRules, Voices, FConfiguredSurvival.Eliminated);
+        if CheckTarget and (Target < PartyRaceFull) then
+        begin
+          Adjusted := Copy(Result);
+          FConfiguredPresentation.ModifyScores(Adjusted);
+          if PartyRaceTargetReached(Adjusted, Target) then Exit(Adjusted);
+        end;
+      end;
+    end
+    else
+      for Team := 0 to High(Result) do
+      begin
+        for Lane := Team * Voices to (Team + 1) * Voices - 1 do
+          Inc(Result[Team], Player[Lane].ScoreTotalInt);
+        Result[Team] := Result[Team] div Voices;
+      end;
+  FConfiguredPresentation.ModifyScores(Result);
+end;
+
+procedure TPartyGame.CheckConfiguredHold;
+var
+  Lane, Beat: integer;
+  Threshold, Rating: double;
+  Failed: array of boolean;
+  Scores: TPartyRaceScores;
+begin
+  if (FConfiguredPlayback.FirstScoredBeat >= FConfiguredPlayback.LastScoredBeat) or
+     (Length(Player) <> Length(RoundTeams)) then Exit;
+  Beat := FConfiguredPlayback.LastScoredBeat;
+  for Lane := 0 to High(Player) do
+    if FConfiguredSurvival.Eliminated[Lane] = 0 then
+    begin
+      if not Player[Lane].DetectionReady or (Player[Lane].EvaluatedNotePotential <= 0) then Exit;
+      Beat := Min(Beat, Player[Lane].DetectionBeat);
+    end;
+  if (Beat < FConfiguredPlayback.FirstScoredBeat) or (Beat <= FConfiguredSurvival.LastBeat) then Exit;
+  FConfiguredSurvival.LastBeat := Beat;
+  FConfiguredSurvival.Evaluated := true;
+  SetLength(Failed, Length(Player));
+  Threshold := ConfiguredHoldThreshold(Beat, FConfiguredPlayback.FirstScoredBeat,
+    FConfiguredPlayback.LastScoredBeat);
+  for Lane := 0 to High(Player) do
+    if FConfiguredSurvival.Eliminated[Lane] = 0 then
+    begin
+      Rating := EnsureRange((Player[Lane].Score + Player[Lane].ScoreGolden) /
+        Player[Lane].EvaluatedNotePotential, 0, 1);
+      if Rating > 1 - 1e-10 then Rating := 1;
+      Failed[Lane] := Rating + 1e-12 < Threshold;
+    end;
+  Scores := ConfiguredScores(false);
+  if Length(Scores) = Length(Failed) then FConfiguredSurvival.Eliminate(Failed, Scores);
+end;
+
+procedure TPartyGame.UpdateConfiguredRound(Finishing: boolean);
+var
+  Scores, Presented: TPartyRaceScores;
+  Team: integer;
+  ShouldRank: boolean;
+begin
+  if Rounds[CurRound].RankingSet then Exit;
+  if not Finishing then
   begin
-    //nothing atm
-    { to-do : compartmentalize TSingScreen.OnShow into
-              functions for init of a specific part of
-              sing screen.
-              these functions should be called here before
-              sing screen is shown, or it should be called
-              by plugin if it wants to define a custom
-              singscreen start up. }
+    FConfiguredPlayback.UpdateEffects;
+    FConfiguredPresentation.Update;
+  end;
+  with Rounds[CurRound].ConfiguredPlan do
+  begin
+    if not Finishing and (Survival = csHold) then CheckConfiguredHold;
+    Scores := ConfiguredScores(Survival = csNone);
+    if Length(Scores) = 0 then Exit;
+    Presented := Copy(Scores);
+    if Survival <> csNone then
+      for Team := 0 to High(Presented) do
+        if FConfiguredSurvival.Eliminated[Team] > 0 then Presented[Team] := FConfiguredSurvival.Frozen[Team];
+    FConfiguredPresentation.Publish(Presented, FConfiguredSurvival.Eliminated);
+    if Survival = csNone then
+      ShouldRank := Finishing or FConfiguredHalfReached or PartyRaceTargetReached(Scores, Target)
+    else
+      ShouldRank := Finishing or FConfiguredHalfReached or (FConfiguredSurvival.Active <= 1);
+    if not ShouldRank then Exit;
+    if (Handicap and not Rounds[CurRound].SingingRules.Evaluated) or
+       ((Survival <> csNone) and not FConfiguredSurvival.Evaluated) then
+    begin
+      if Finishing then VoidRound;
+      Exit;
+    end;
+    if Survival = csNone then SetRanking(RankPartyRace(Scores, Target, false))
+    else SetRanking(FConfiguredSurvival.Ranking(Scores));
+  end;
+  FConfiguredPlayback.ClearEffects;
+  if not Finishing then
+  begin
+    FConfiguredPresentation.ClearSingingCues;
+    if not ScreenSing.PerformanceComplete then ScreenSing.EndSong;
   end;
 end;
 
 procedure TPartyGame.CallOnSing;
-  var
-    ExecuteDefault: boolean;
+var
+  Mode: integer;
 begin
-  if not bPartyStarted then
-    ExecuteDefault := true
-  else if (CurRound >= 0) then
+  Mode := ActiveMode;
+  if Mode < 0 then Exit;
+  if Modes[Mode].LegacyRule <> plrNone then
   begin
-    with Modes[Rounds[CurRound].Mode] do
-      ExecuteDefault := (CallLua(Parent, Functions.OnSing));;
-  end
-  else
-    ExecuteDefault := true;
-
-  // execute default function:
-  if ExecuteDefault then
-  begin
-    //nothing atm
+    AdvanceLegacyRule;
+    Exit;
   end;
+  if Modes[Mode].ConfiguredKind = cpkRandom then UpdateConfiguredRound(false)
+  else if Rounds[CurRound].SingingRules.Target > 0 then UpdateNativeRace;
+end;
+
+function TPartyGame.HighscorePolicy: integer;
+begin
+  if FHostedHighscorePolicy >= 0 then Exit(FHostedHighscorePolicy);
+  if Assigned(Ini) then Exit(Ini.PartyHighscores);
+  Result := 0;
+end;
+
+function TPartyGame.TeamHighscorePolicy: integer;
+begin
+  if FHostedTeamHighscorePolicy >= 0 then Exit(FHostedTeamHighscorePolicy);
+  if Assigned(Ini) then Exit(Ini.PartyTeamSaveAction);
+  Result := 1;
+end;
+
+procedure TPartyGame.SetHostedHighscorePolicies(Individual, Team: integer);
+begin
+  if (Individual >= 0) and (Individual <= 2) then FHostedHighscorePolicy := Individual;
+  if (Team >= 0) and (Team <= 2) then FHostedTeamHighscorePolicy := Team;
 end;
 
 function TPartyGame.LocalHighscoresEnabled: boolean;
 var Mode: integer;
 begin
+  if IsPassMicRound then Exit(false);
   Result := false;
-  if (Ini.PartyHighscores = 0) or not bPartyGame or not bPartyStarted or
+  if (HighscorePolicy = 0) or not bPartyGame or not bPartyStarted or
     (CurRound < 0) or (CurRound >= Length(Rounds)) then Exit;
   Mode := Rounds[CurRound].Mode; // random rounds already contain their resolved mode
   Result := (Mode >= 0) and (Mode < Length(Modes));
   if not Result then Exit;
   // Shared-singer modes cannot produce an individual highscore.
   Result := (Modes[Mode].PlayerCount and 1 <> 0) and
-    ((Ini.PartyHighscores = 2) or SameText(Modes[Mode].Name, 'Duel'));
+    ((HighscorePolicy = 2) or SameText(Modes[Mode].Name, 'Duel'));
 end;
 
 function TPartyGame.CurrentSingerName(Team: integer): UTF8String;
 begin
-  Result := '';
-  if (Team < 0) or (Team >= Length(Teams)) then Exit;
-  with Teams[Team] do
-    if (NextPlayer >= 0) and (NextPlayer < Length(Players)) then
-      Result := Players[NextPlayer].Name;
+  Result := TeamSingerName(Team, 0);
 end;
 
-procedure TPartyGame.CallAfterSing;
-  var
-    ExecuteDefault, ShowHighscores: boolean;
+function TPartyGame.GetRoundTeams: TPartyTeams;
 begin
-  if not bPartyStarted then
-    ExecuteDefault := true
-  else if (CurRound >= 0) then
-  begin
-    with Modes[Rounds[CurRound].Mode] do
-      ExecuteDefault := (CallLua(Parent, Functions.AfterSing));
-  end
+  if bPartyGame and (CurRound >= 0) and (CurRound <= High(Rounds)) then
+    Result := Rounds[CurRound].Teams
   else
-    ExecuteDefault := true;
+    Result := Teams;
+end;
 
-  // execute default function:
-  if ExecuteDefault then
+procedure TPartyGame.RefreshRoundRoster;
+var
+  Team: integer;
+begin
+  if FRoundRosterLocked or (ActiveMode < 0) then Exit;
+  Rounds[CurRound].Teams := Copy(Teams);
+  for Team := 0 to High(Teams) do
+    Rounds[CurRound].Teams[Team].Players := Copy(Teams[Team].Players);
+end;
+
+procedure TPartyGame.LockRoundRoster;
+begin
+  if ActiveMode >= 0 then FRoundRosterLocked := true;
+end;
+
+function TPartyGame.TeamVoiceCount: integer;
+begin
+  Result := 1;
+  if bPartyGame and (CurRound >= 0) and (CurRound <= High(Rounds)) and
+     (Rounds[CurRound].VoiceCount >= 1) and (Rounds[CurRound].VoiceCount <= SupportedSongVoices) then
+    Result := Rounds[CurRound].VoiceCount;
+end;
+
+function TPartyGame.HasSharedLines: boolean;
+begin
+  Result := bPartyGame and (ActiveMode >= 0) and Rounds[CurRound].SharedLines;
+end;
+
+function TPartyGame.TeamChartVoiceCount: integer;
+begin
+  if HasSharedLines then Exit(1);
+  Result := TeamVoiceCount;
+end;
+
+function TPartyGame.TeamSingerTrack(Slot: integer): integer;
+begin
+  Result := Slot mod TeamChartVoiceCount;
+end;
+
+function TPartyGame.FreezeChoirRoster: TPartyChoirPhones;
+var
+  Value: integer;
+begin
+  Result := nil;
+  if CurrentModeOption('choir', Value) and (Value = 2) then
   begin
-    if bPartyGame then
+    Result := ChoirPhones(true);
+    Rounds[CurRound].ChoirRoster := Result;
+  end;
+end;
+
+function TPartyGame.ScoredChoirRoster: TPartyChoirPhones;
+begin
+  Result := nil;
+  if ActiveMode >= 0 then Result := Rounds[CurRound].ChoirRoster;
+end;
+
+function TPartyGame.ChoirPhones(RequireRecentAudio: boolean): TPartyChoirPhones;
+var
+  Owners: TPartyMicOwners;
+  Owner: TPartyMicOwner;
+  Member: TParty_PlayerInfo;
+  Active: boolean;
+  TeamIndex, MemberIndex, Singer, Count, SingingSlots: integer;
+  NowUs: Int64;
+  Samples: array[0..4095] of SmallInt;
+  Gate: LongInt;
+begin
+  Result := nil;
+  if not PartyScoredChoirSupported or (ActiveMode < 0) or not Assigned(RemoteBridgeIPC) or
+     not RemoteBridgeIPC.PartyMicOwners(Owners) then Exit;
+  SingingSlots := Length(RoundTeams) * TeamVoiceCount;
+  NowUs := Int64(GetTickCount64) * 1000;
+  for TeamIndex := 0 to High(RoundTeams) do
+    for MemberIndex := 0 to High(RoundTeams[TeamIndex].Players) do
     begin
-      ShowHighscores := false;
-      if ScreenSing.LocalHighscoresAllowed then
+      Member := RoundTeams[TeamIndex].Players[MemberIndex];
+      if not Member.PhoneMic or (Member.ParticipantId = '') then Continue;
+      Active := false;
+      for Singer := 0 to TeamVoiceCount - 1 do
+        if TeamSingerIndex(TeamIndex, Singer) = MemberIndex then Active := true;
+      if Active then Continue;
+      for Owner in Owners do
+        if Owner.Connected and (Owner.PlayerId = Member.ParticipantId) and
+           (Owner.Slot > SingingSlots) and (Owner.Slot <= 12) and
+           (RemoteInputProcessor.AssignedPlayerId(Owner.Slot - 1) = Owner.PlayerId) then
+        begin
+          if RequireRecentAudio and not PhoneAudio.ReadCaptureWindow(Owner.Slot - 1,
+            NowUs - 250000, @Samples[0], Length(Samples), Gate, Owner.PlayerId) then Continue;
+          Count := Length(Result);
+          SetLength(Result, Count + 1);
+          Result[Count].Id := Owner.PlayerId;
+          Result[Count].Team := TeamIndex + 1;
+          Result[Count].Slot := Owner.Slot;
+          Break;
+        end;
+    end;
+end;
+
+function TPartyGame.TeamSingerName(Team, Voice: integer): UTF8String;
+var
+  Index: integer;
+begin
+  Result := '';
+  Index := TeamSingerIndex(Team, Voice);
+  if Index >= 0 then Result := RoundTeams[Team].Players[Index].Name;
+end;
+
+function TPartyGame.TeamSingerIndex(Team, Voice: integer): integer;
+begin
+  Result := -1;
+  if (Team < 0) or (Team >= Length(RoundTeams)) then Exit;
+  with RoundTeams[Team] do
+    if (NextPlayer >= 0) and (NextPlayer < Length(Players)) and
+       (Voice >= 0) and (Voice < Length(Players)) then
+      Result := (NextPlayer + Voice) mod Length(Players);
+end;
+
+function TPartyGame.LocalTeamSingerSlot(Slot: integer): boolean;
+begin
+  Result := (Slot >= 0) and (Slot < Length(RoundTeams) * TeamVoiceCount) and
+    RequiresTeamInputPreflight and (TeamSingerPhoneId(Slot) = '');
+end;
+
+function TPartyGame.TeamSingerParticipantId(Slot: integer): UTF8String;
+var
+  Team, Index, Voices: integer;
+begin
+  Result := '';
+  // Audience Choice still needs the performing IDs after the round is committed.
+  if not bPartyGame or (CurRound < 0) or (CurRound > High(Rounds)) or (Slot < 0) then Exit;
+  Voices := TeamVoiceCount;
+  Team := Slot div Voices;
+  Index := TeamSingerIndex(Team, Slot mod Voices);
+  if Index >= 0 then Result := RoundTeams[Team].Players[Index].ParticipantId;
+end;
+
+function TPartyGame.AudienceCueTargets(OnlyTeam: integer): TPartyAudienceTargets;
+var
+  Team, Member, Voice, Count: integer;
+  Id: UTF8String;
+  Singing: boolean;
+begin
+  Result := nil;
+  if (not bPartyGame) or (ActiveMode < 0) then Exit;
+  for Team := 0 to High(RoundTeams) do
+  begin
+    if (OnlyTeam <> 0) and (Team + 1 <> OnlyTeam) then Continue;
+    for Member := 0 to High(RoundTeams[Team].Players) do
+    begin
+      Id := RoundTeams[Team].Players[Member].ParticipantId;
+      if Id = '' then Continue;
+      Singing := false;
+      for Voice := 0 to TeamVoiceCount - 1 do
+        if TeamSingerIndex(Team, Voice) = Member then Singing := true;
+      if Singing then Continue;
+      Count := Length(Result);
+      SetLength(Result, Count + 1);
+      Result[Count] := Id;
+    end;
+  end;
+end;
+
+function TPartyGame.TeamSingerPhoneId(Slot: integer): UTF8String;
+var
+  Team, Index, Voices: integer;
+begin
+  Result := '';
+  if (not bPartyGame) or (ActiveMode < 0) or (Slot < 0) then Exit;
+  Voices := TeamVoiceCount;
+  Team := Slot div Voices;
+  Index := TeamSingerIndex(Team, Slot mod Voices);
+  if (Index >= 0) and RoundTeams[Team].Players[Index].PhoneMic then
+    Result := RoundTeams[Team].Players[Index].ParticipantId;
+end;
+
+function TPartyGame.IsLegacyTeamDuel: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := bPartyGame and (Mode >= 0) and
+    SameText(Modes[Mode].Name, 'teamduel');
+end;
+
+function TPartyGame.IsPassMicRound: boolean;
+var
+  Mode, Value, SongCount, ClipSeconds: integer;
+begin
+  Mode := ActiveMode;
+  Result := bPartyGame and (Mode >= 0) and
+    (IsLegacyTeamDuel or PassMedleyOptions(SongCount, ClipSeconds) or
+     (CurrentModeOption('pass_mic', Value) and (Value = 1)));
+end;
+
+function TPartyGame.PassMicRoster(Team: integer): TUTF8StringDynArray;
+var
+  Singer, Index, First, Count: integer;
+  Roster: TParty_TeamInfo;
+begin
+  Result := nil;
+  First := TeamSingerIndex(Team, 0);
+  if First < 0 then Exit;
+  Roster := RoundTeams[Team];
+  SetLength(Result, Length(Roster.Players));
+  Result[0] := Roster.Players[First].Name;
+  Count := 1;
+  // A phone belongs to its singer. Only a physical lane can be passed.
+  if not Roster.Players[First].PhoneMic then
+    for Singer := 1 to High(Roster.Players) do
+    begin
+      Index := (First + Singer) mod Length(Roster.Players);
+      if Roster.Players[Index].PhoneMic or (Roster.Players[Index].Name = '') then Continue;
+      Result[Count] := Roster.Players[Index].Name;
+      Inc(Count);
+    end;
+  SetLength(Result, Count);
+end;
+
+function TPartyGame.PassMedleyOptions(out SongCount, ClipSeconds: integer): boolean;
+var
+  Mode, Kind: integer;
+begin
+  SongCount := 0;
+  ClipSeconds := 0;
+  Mode := ActiveMode;
+  if not bPartyGame or (Mode < 0) then Exit(false);
+  if not CurrentModeOption('pass_medley', Kind) or (Kind = 0) then Exit(false);
+  if not CurrentModeOption('medley_songs', SongCount) then Exit(false);
+  if Kind = 2 then
+    if not CurrentModeOption('micro_seconds', ClipSeconds) then Exit(false);
+  Result := (SongCount >= 2) and
+    ((Kind = 1) or ((Kind = 2) and (ClipSeconds >= 8) and (ClipSeconds <= 16)));
+end;
+
+function TPartyGame.RequiresTeamInputPreflight: boolean;
+var
+  Slot: integer;
+begin
+  if IsPassMicRound or (TeamVoiceCount > 1) then Exit(true);
+  for Slot := 0 to High(RoundTeams) do
+    if TeamSingerParticipantId(Slot) <> '' then Exit(true);
+  Result := false;
+end;
+
+function TPartyGame.IsPrivateQuiz: boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := (Mode >= 0) and Modes[Mode].PrivateQuiz;
+end;
+
+function TPartyGame.SetTeamVoices(Voices: integer): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := FPreparingRound and (Mode >= 0) and
+    (Voices >= 1) and (Voices <= SupportedSongVoices);
+  if Result then
+  begin
+    Rounds[CurRound].VoiceCount := Voices;
+    Result := TeamInputsReady;
+  end;
+end;
+
+function TPartyGame.SetSharedLines: boolean;
+var
+  Mode, Team, Singers, Slot, TeamCount: integer;
+  Counts: array[0..UIni.IMaxPlayerCount - 1] of integer;
+  Owners: TPartyMicOwners;
+  Phone: TPartyMicOwner;
+  PhoneId: UTF8String;
+  Ready, PhoneReady: boolean;
+begin
+  Result := false;
+  Mode := ActiveMode;
+  TeamCount := Length(RoundTeams);
+  if not FPreparingRound or (Mode < 0) or
+     (TeamCount = 0) or (TeamVoiceCount <> 1) or IsPassMicRound then Exit;
+  Singers := Min(SupportedSongVoices, UIni.IMaxPlayerCount div TeamCount);
+  for Team := 0 to High(RoundTeams) do
+    Singers := Min(Singers, Length(RoundTeams[Team].Players));
+  if Singers < 2 then Exit;
+  AudioInputProcessor.CountPhysicalChannels(Counts);
+  Owners := nil;
+  if PhoneAudio.SupportsOwnerChecks and Assigned(RemoteBridgeIPC) then
+    RemoteBridgeIPC.PartyMicOwners(Owners);
+  // A phone may move to its song slot during the normal round preflight.
+  while Singers >= 2 do
+  begin
+    Rounds[CurRound].VoiceCount := Singers;
+    Ready := true;
+    for Slot := 0 to TeamCount * Singers - 1 do
+    begin
+      PhoneId := TeamSingerPhoneId(Slot);
+      if PhoneId = '' then Ready := Counts[Slot] = 1
+      else
       begin
-        DataBase.ReadScore(CurrentSong);
-        ShowHighscores := Length(CurrentSong.Score[Ini.Difficulty]) > 0;
+        PhoneReady := false;
+        for Phone in Owners do
+          if Phone.Connected and (Phone.PlayerId = PhoneId) and (Phone.Slot > 0) then
+            PhoneReady := true;
+        Ready := PhoneReady;
       end;
-      // Choose before fading: redirecting from an empty highscore OnShow can
-      // bypass initialization of the replacement Party results screen.
-      if ShowHighscores then
-        Display.FadeTo(@ScreenHighScores)
-      else
-        Display.FadeTo(@ScreenPartyScore);
-    end
-    else //display standard score screen
+      if not Ready then Break;
+    end;
+    if Ready then
     begin
-      if (ScreenSong.Mode = smPartyTournament) then
-        Display.FadeTo(@ScreenPartyTournamentWin)
-      else
+      Rounds[CurRound].SharedLines := true;
+      Exit(true);
+    end;
+    Dec(Singers);
+  end;
+  Rounds[CurRound].VoiceCount := 1;
+end;
+
+function TPartyGame.ConfigureSingingRules(Voices, Cues, Target: integer; Handicap, LegacyRanking: boolean): boolean;
+var
+  Mode: integer;
+begin
+  Mode := ActiveMode;
+  Result := FPreparingRound and (Mode >= 0) and
+    (Voices >= 1) and (Voices <= SupportedSongVoices) and (Cues in [0..3]) and
+    (Target >= 0) and (Target <= PartyRaceFull) and ((Target > 0) or not Handicap);
+  if not Result then Exit;
+  SetTeamVoices(Voices);
+  Rounds[CurRound].SingingRules.Cues := Cues;
+  Rounds[CurRound].SingingRules.Target := Target;
+  Rounds[CurRound].SingingRules.Handicap := Handicap;
+  Rounds[CurRound].SingingRules.LegacyRanking := LegacyRanking;
+  if Target > 0 then Rounds[CurRound].LineCheckpointEnabled := false;
+end;
+
+procedure TPartyGame.StartSingingRules;
+var
+  Voice: integer;
+begin
+  with Rounds[CurRound].SingingRules do
+  begin
+    if Target > 0 then
+    begin
+      Pending := nil;
+      Ranking := nil;
+      Points := nil;
+      SetLength(Points, Length(RoundTeams));
+      Evaluated := false;
+      ScreenSing.Scores.SetPartyRows(nil);
+    end;
+    if Cues = 0 then Exit;
+    if (Cues and 1) <> 0 then ScreenSing.Settings.LyricsVisible := false;
+    if (Cues and 2) <> 0 then
+      for Voice := 0 to High(ScreenSing.Settings.NotesVisible) do
+        ScreenSing.Settings.NotesVisible[Voice] := false;
+  end;
+  ScreenSing.ApplySettings;
+end;
+
+procedure TPartyGame.QueueHandicapLine(Track, EndBeat: integer; const Singers: TPartyLineSingers);
+var
+  Scores: TPartyRaceScores;
+  Present: array of boolean;
+  Singer: TPartyLineSinger;
+  Team, Voices: integer;
+begin
+  Voices := TeamVoiceCount;
+  with Rounds[CurRound].SingingRules do
+  begin
+    if not Handicap or (Track < 1) or (Track > Voices) or (Length(Ranking) > 0) then Exit;
+    SetLength(Scores, Length(Points));
+    SetLength(Present, Length(Scores));
+    for Singer in Singers do
+    begin
+      if (Singer.Player < 1) or (Singer.Player > Length(Scores) * Voices) then Exit;
+      Team := (Singer.Player - 1) div Voices;
+      Inc(Scores[Team], Singer.Score);
+      Present[Team] := true;
+    end;
+    for Team := 0 to High(Present) do
+      if not Present[Team] then Exit;
+  end;
+  QueueRaceCheckpoint(Rounds[CurRound].SingingRules, EndBeat, Scores);
+end;
+
+function TPartyGame.UpdateNativeRace: TPartyRaceScores;
+var
+  Team, Voice, Voices: integer;
+  Rows: TPartyScoreRows;
+  Changed, Reached: boolean;
+  Roster: TPartyTeams;
+begin
+  Result := nil;
+  Roster := RoundTeams;
+  Voices := TeamVoiceCount;
+  if Length(Player) <> Length(Roster) * Voices then Exit;
+  with Rounds[CurRound].SingingRules do
+  begin
+    if Length(Ranking) > 0 then Exit;
+    SetLength(Result, Length(Roster));
+    Reached := false;
+    if Handicap then
+    begin
+      for Team := 0 to High(Result) do Result[Team] := Points[Team] div (10 * Voices);
+      while Length(Pending) > 0 do
       begin
-        PrepareScoreScreen;
-        Display.FadeTo(@ScreenScore);
+        Result := ApplyRaceCheckpoint(Rounds[CurRound].SingingRules, Voices);
+        Reached := PartyRaceTargetReached(Result, Target);
+        if Reached then Break;
+      end;
+    end
+    else
+    begin
+      for Team := 0 to High(Result) do
+      begin
+        for Voice := 0 to Voices - 1 do
+          Inc(Result[Team], Player[Team * Voices + Voice].ScoreTotalInt);
+        Result[Team] := Result[Team] div Voices;
+      end;
+      Reached := PartyRaceTargetReached(Result, Target);
+    end;
+    if Reached then Ranking := RankPartyRace(Result, Target, LegacyRanking);
+  end;
+
+  if Rounds[CurRound].SingingRules.LegacyRanking then
+  begin
+    if Reached and not ScreenSing.PerformanceComplete then ScreenSing.EndSong;
+    Exit;
+  end;
+  Rows := Copy(ScreenSing.Scores.CurrentTeamRows);
+  Changed := Length(Rows) <> Length(Result);
+  if Changed then
+  begin
+    SetLength(Rows, Length(Result));
+    for Team := 0 to High(Rows) do
+    begin
+      Rows[Team].Caption := Roster[Team].Name;
+      for Voice := 0 to Voices - 1 do Include(Rows[Team].Members, Team * Voices + Voice);
+    end;
+  end;
+  for Team := 0 to High(Rows) do
+    if Changed or (Rows[Team].Value <> Result[Team]) then
+    begin
+      Changed := true;
+      Rows[Team].Value := Result[Team];
+      Rows[Team].Maximum := Max(PartyRaceFull, Result[Team]);
+    end;
+  if Changed then ScreenSing.Scores.SetPartyRows(Rows);
+  if Reached and not ScreenSing.PerformanceComplete then ScreenSing.EndSong;
+end;
+
+procedure TPartyGame.FinishNativeRace;
+var
+  Scores: TPartyRaceScores;
+  Mode: integer;
+begin
+  Mode := Rounds[CurRound].Mode;
+  with Rounds[CurRound].SingingRules do
+  begin
+    if (Length(Ranking) = 0) and (ScreenSing.PerformanceComplete or Handicap) then
+    begin
+      Scores := UpdateNativeRace;
+      if (Length(Ranking) = 0) and ScreenSing.PerformanceComplete and
+         (not Handicap or Evaluated) then Ranking := RankPartyRace(Scores, Target, LegacyRanking);
+    end;
+    if Length(Ranking) > 0 then SetRanking(Ranking)
+    else VoidRound;
+  end;
+end;
+
+function TPartyGame.TeamRosterBlockReason: UTF8String;
+var
+  Team, Voice: integer;
+  HasHandoff: boolean;
+begin
+  Result := '';
+  if not RequiresTeamInputPreflight then Exit;
+  if IsPassMicRound and (TeamVoiceCount <> 1) then Exit('PARTY_PASS_MIC_ONE_VOICE');
+  if Length(RoundTeams) * TeamVoiceCount > UIni.IMaxPlayerCount then Exit('PARTY_TEAM_VOICE_CAPACITY_UNAVAILABLE');
+  for Team := 0 to High(RoundTeams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
+      if TeamSingerName(Team, Voice) = '' then Exit('PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE');
+  if IsPassMicRound then
+  begin
+    HasHandoff := false;
+    for Team := 0 to High(RoundTeams) do
+      if Length(PassMicRoster(Team)) > 1 then
+      begin
+        HasHandoff := true;
+        Break;
+      end;
+    if not HasHandoff then Exit('PARTY_PASS_MIC_NO_HANDOFF');
+  end;
+end;
+
+function TPartyGame.TeamInputsReady: boolean;
+var
+  Slot, SingerCount, Previous: integer;
+  Counts: array[0..UIni.IMaxPlayerCount - 1] of integer;
+  PhoneId, AssignedId: UTF8String;
+begin
+  if not RequiresTeamInputPreflight then Exit(true);
+  Result := false;
+  SingerCount := Length(RoundTeams) * TeamVoiceCount;
+  if TeamRosterBlockReason <> '' then Exit;
+  AudioInputProcessor.CountPhysicalChannels(Counts);
+  for Slot := 0 to SingerCount - 1 do
+  begin
+    PhoneId := TeamSingerPhoneId(Slot);
+    AssignedId := RemoteInputProcessor.AssignedPlayerId(Slot);
+    if PhoneId = '' then
+    begin
+      if (Counts[Slot] <> 1) or
+         ((AssignedId <> '') and (IsPassMicRound or (AssignedId <> TeamSingerParticipantId(Slot)))) then Exit;
+    end
+    else
+    begin
+      if not PhoneAudio.SupportsOwnerChecks or
+         (PartyPhoneStatus(PhoneId, AssignedId) <> ppsMatched) then Exit;
+      for Previous := 0 to Slot - 1 do
+        if TeamSingerPhoneId(Previous) = PhoneId then Exit;
+    end;
+  end;
+  Result := true;
+end;
+
+function TPartyGame.RefreshMicHandoff: boolean;
+var
+  Desired, Enrolled, Room: TPartyMicOwners;
+  Occupant: TPartyMicOwner;
+  Team: TParty_TeamInfo;
+  Singer: TParty_PlayerInfo;
+  Assignments: TPartyMicAssignments;
+  Reserved: TPartyMicReservations;
+  LocalCounts: array[0..High(TPartyMicReservations)-1] of integer;
+  Slot, Count, SingerCount: integer;
+  PhoneId: UTF8String;
+  Listed: boolean;
+  NowTicks: QWord;
+begin
+  if (ActiveMode < 0) or (Rounds[CurRound].UnavailableReason <> '') then Exit(true);
+  if TeamRosterBlockReason <> '' then Exit(false);
+  Desired := nil;
+  SingerCount := Length(RoundTeams) * TeamVoiceCount;
+  for Slot := 0 to SingerCount - 1 do
+  begin
+    PhoneId := TeamSingerPhoneId(Slot);
+    if PhoneId = '' then Continue;
+    Count := Length(Desired);
+    SetLength(Desired, Count + 1);
+    Desired[Count].PlayerId := PhoneId;
+    Desired[Count].Slot := Slot + 1;
+    Desired[Count].Connected := true;
+  end;
+  Enrolled := Copy(FRetiredMicOwners);
+  for Team in RoundTeams do
+    for Singer in Team.Players do
+      if Singer.PhoneMic then
+      begin
+        Listed := false;
+        for Occupant in Enrolled do Listed := Listed or (Occupant.PlayerId = Singer.ParticipantId);
+        if Listed then Continue;
+        Count := Length(Enrolled);
+        SetLength(Enrolled, Count + 1);
+        Enrolled[Count].PlayerId := Singer.ParticipantId;
+      end;
+  if (Length(Enrolled) = 0) and not FMicNeedsAck then Exit(true);
+  Result := false;
+  NowTicks := GetTickCount64;
+  if FMicRequestId <> '' then
+    case RemoteBridgeIPC.PartyMicRequestStatus(FMicRequestId) of
+      pmrsAccepted:
+        begin
+          FMicRequestId := '';
+          FMicNeedsAck := false;
+          FMicRetryAt := 0;
+        end;
+      pmrsRejected: FMicRequestId := '';
+      pmrsPending: if NowTicks < FMicRetryAt then Exit;
+    end;
+  if not RemoteBridgeIPC.PartyMicOwners(Room) then Exit(Length(Desired) = 0);
+  for Slot := 0 to High(Enrolled) do
+    for Occupant in Room do
+      if Occupant.PlayerId = Enrolled[Slot].PlayerId then Enrolled[Slot] := Occupant;
+  AudioInputProcessor.CountPhysicalChannels(LocalCounts);
+  RemoteBridgeIPC.PublishPartyMicInputs(SingerCount, LocalCounts, Desired);
+  for Slot := Low(Reserved) to High(Reserved) do
+    Reserved[Slot] := (Slot <= SingerCount) or (LocalCounts[Slot - 1] <> 0);
+  if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments) then Exit;
+  if (Length(Assignments) <> 0) or FMicNeedsAck then
+  begin
+    if NowTicks < FMicRetryAt then Exit;
+    FMicRequestId := RemoteBridgeIPC.RequestPartyMicAssignment(Assignments);
+    FMicNeedsAck := true;
+    FMicRetryAt := NowTicks + 1500;
+    Exit;
+  end;
+  for Slot := 0 to High(Desired) do
+    if RemoteInputProcessor.AssignedPlayerId(Desired[Slot].Slot - 1) <> Desired[Slot].PlayerId then Exit;
+  Result := true;
+end;
+
+function TPartyGame.OfferRegularRound(Apply: boolean; FromUnavailableQuiz: boolean): boolean;
+var
+  I: integer;
+begin
+  Result := false;
+  if (ActiveMode < 0) or (FRoundRosterLocked and not (FromUnavailableQuiz and IsPrivateQuiz)) or
+     SameText(Modes[ActiveMode].Name, 'Duel') then Exit;
+  for I := 0 to High(Modes) do
+    if SameText(Modes[I].Name, 'Duel') and ModePlayable(I) then
+    begin
+      if Apply then
+      begin
+        // Keep the scheduled singers, prior standings and all later rounds.
+        FRoundRosterLocked := false;
+        Rounds[CurRound].Mode := I;
+        Rounds[CurRound].Options := ResolvePartyOptions(Modes[I].Options, nil);
+        Rounds[CurRound].VoiceCount := 1;
+        Rounds[CurRound].SharedLines := false;
+        Rounds[CurRound].SingingRules := Default(TPartyRace);
+        Rounds[CurRound].LineCheckpointEnabled := false;
+        PrepareCurrentRound;
+        RefreshMicHandoff;
+      end;
+      Exit(true);
+    end;
+end;
+
+function TPartyGame.RoundBlockReason: UTF8String;
+var
+  Team, Voice, Index, Slot, ChoirOption: integer;
+  HasParticipant, HandoffReady, Represented: boolean;
+  Phones: TPartyChoirPhones;
+  Phone: TPartyChoirPhone;
+begin
+  Result := '';
+  if ActiveMode < 0 then Exit;
+  Result := Rounds[CurRound].UnavailableReason;
+  if Result = '' then Result := TeamRosterBlockReason;
+  if Result <> '' then Exit;
+  // A scheduled Rapid Tap round can still run as a singing round if its audience leaves.
+  if (Modes[ActiveMode].SessionOption <> 'rapid_tap') and
+     NeedsRemoteAudience(Modes[ActiveMode].SessionOption) and
+     (not Assigned(RemoteBridgeIPC) or not RemoteBridgeIPC.HasPartyClientsForAudience) then
+    Exit('PARTY_AUDIENCE_UNAVAILABLE');
+  if IsPrivateQuiz then Exit;
+  HandoffReady := RefreshMicHandoff;
+  HasParticipant := false;
+  for Team := 0 to High(RoundTeams) do
+    for Voice := 0 to TeamVoiceCount - 1 do
+    begin
+      Index := TeamSingerIndex(Team, Voice);
+      if Index < 0 then Continue;
+      Slot := Team * TeamVoiceCount + Voice;
+      if TeamSingerParticipantId(Slot) <> '' then HasParticipant := true;
+      case PartyPhoneStatus(TeamSingerPhoneId(Slot),
+        RemoteInputProcessor.AssignedPlayerId(Slot)) of
+        ppsMissing, ppsDifferent: Exit('PARTY_ROSTER_PHONE_EXPECTED');
+        ppsMatched:
+          begin
+            if not PhoneAudio.SupportsOwnerChecks then Exit('PARTY_ROSTER_PHONE_UNSUPPORTED');
+          end;
       end;
     end;
+  if not TeamInputsReady then
+  begin
+    if IsPassMicRound then Result := 'PARTY_PASS_MIC_CABLE_REQUIRED'
+    else if HasParticipant then Result := 'PARTY_MIXED_INPUTS_UNAVAILABLE'
+    else Result := 'PARTY_TEAM_INPUTS_UNAVAILABLE';
+  end;
+  if Result <> '' then Exit;
+  if not HandoffReady then Exit('PARTY_ROSTER_PHONE_HANDOFF_PENDING');
+  if CurrentModeOption('choir', ChoirOption) and
+     (ChoirOption = 2) then
+  begin
+    Phones := ChoirPhones(true);
+    for Team := 0 to High(RoundTeams) do
+    begin
+      Represented := false;
+      for Phone in Phones do
+        if Phone.Team = Team + 1 then Represented := true;
+      if not Represented then Exit('PARTY_CHOIR_INPUTS_UNAVAILABLE');
+    end;
+  end;
+end;
+
+procedure TPartyGame.CallAfterSing(FromTeamResults: boolean);
+var
+  ShowHighscores: boolean;
+begin
+  ShowHighscores := bPartyGame and not FromTeamResults and (AudienceRoundKind <> pakVote) and
+    ScreenSing.LocalHighscoresAllowed;
+  if bPartyStarted and (CurRound >= 0) and (CurRound <= High(Rounds)) then
+    CompleteSingingRound;
+
+  if bPartyGame then
+  begin
+    if ShowHighscores then
+    begin
+      DataBase.ReadScore(CurrentSong);
+      ShowHighscores := Length(CurrentSong.Score[Ini.Difficulty]) > 0;
+    end;
+    // Choose before fading: redirecting from an empty highscore OnShow can
+    // bypass initialization of the replacement Party results screen.
+    if ShowHighscores then Display.FadeTo(@ScreenHighScores)
+    else Display.FadeTo(@ScreenPartyScore);
+  end
+  else if ScreenSong.Mode = smPartyTournament then
+  begin
+    PartyTournament.RecordSong(Player[0].ScoreTotalInt, Player[1].ScoreTotalInt, ScreenSing.SungToEnd);
+    Display.FadeTo(@ScreenPartyTournamentWin);
+  end
+  else
+  begin
+    PrepareScoreScreen;
+    Display.FadeTo(@ScreenScore);
   end;
 end;
 
@@ -1009,12 +2497,14 @@ end;
   value is the team number (in the team array) }
 function TPartyGame.GetTeamRanking: AParty_TeamRanking;
   var
+  Standings: TPartyTeams;
     I, J: Integer;
     Temp: TParty_TeamRanking;
     Rank: Integer;
 begin
+  Standings := StandingsTeams;
   Result := nil;
-  SetLength(Result, Length(Teams));
+  SetLength(Result, Length(Standings));
 
   // fill ranking array
   for I := 0 to High(Result) do
@@ -1027,7 +2517,7 @@ begin
   J := High(Result);
   repeat
     for I := 0 to J - 1 do
-      if (Teams[Result[I].Team].Score < Teams[Result[I+1].Team].Score) then
+      if (Standings[Result[I].Team].Score < Standings[Result[I+1].Team].Score) then
       begin
         Temp := Result[I];
         Result[I] := Result[I+1];
@@ -1042,7 +2532,7 @@ begin
   begin
     Result[I].Rank := Rank;
 
-    if (I < High(Result)) and (Teams[Result[I].Team].Score <> Teams[Result[I+1].Team].Score) then
+    if (I < High(Result)) and (Standings[Result[I].Team].Score <> Standings[Result[I+1].Team].Score) then
       Inc(Rank); // next rank if next team has different score 
   end; 
 end;
@@ -1052,35 +2542,50 @@ end;
   result is name of winners of specified round.
   if Round is -1 the result is name of winners of
   the whole party game}
+function TPartyGame.GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
+var
+  Entry: TParty_TeamRanking;
+  Winners: integer;
+begin
+  Result := '';
+  Winners := 0;
+  for Entry in Ranking do
+    if Entry.Rank = PR_First then
+      Inc(Winners);
+  if Winners < 2 then
+    Exit;
+  Result := Language.Translate('PARTY_SCORE_TIE');
+  if Result = 'PARTY_SCORE_TIE' then
+    Result := 'Tie!';
+end;
+
 function TPartyGame.GetWinnerString(Round: integer): UTF8String;
+begin
+  if Round = -1 then
+    Exit(RoundWinnerString(GetTeamRanking, StandingsTeams));
+  if (Round < 0) or (Round > High(Rounds)) then
+    Exit(Language.Translate('PARTY_NOBODY'));
+  if not Rounds[Round].AlreadyPlayed then
+    Exit(Language.Translate('PARTY_NOTPLAYEDYET'));
+  Result := Rounds[Round].WinnerSnapshot;
+end;
+
+function TPartyGame.RoundWinnerString(const Ranking: AParty_TeamRanking;
+  const Standings: TPartyTeams): UTF8String;
 var
   Winners: array of UTF8String;
   I: integer;
-  Ranking: AParty_TeamRanking;
 begin
   Result := '';
-  Ranking := nil;
-  
-  if (Round >= 0) and (Round <= High(Rounds)) then
-  begin
-    if (not Rounds[Round].AlreadyPlayed) then
-      Result := Language.Translate('PARTY_NOTPLAYEDYET')
-    else
-      Ranking := Rounds[Round].Ranking;
-  end
-  else if (Round = -1) then
-    Ranking := GetTeamRanking;
-
-
   if (Ranking <> nil) then
   begin
     SetLength(Winners, 0);
     for I := 0 to High(Ranking) do
     begin
-      if (Ranking[I].Rank = PR_First) and (Ranking[I].Team >= 0) and (Ranking[I].Team <= High(Teams)) then
+      if (Ranking[I].Rank = PR_First) and (Ranking[I].Team >= 0) and (Ranking[I].Team <= High(Standings)) then
       begin
         SetLength(Winners, Length(Winners) + 1);
-        Winners[high(Winners)] := UTF8String(Teams[Ranking[I].Team].Name);
+        Winners[high(Winners)] := UTF8String(Standings[Ranking[I].Team].Name);
       end;
     end;
 
