@@ -307,6 +307,7 @@ uses
   UCommandLine,
   UPathUtils,
   UMenuBackgroundVideo,
+  UDocumentUI,
   UThemes;
 
 var
@@ -639,6 +640,8 @@ end;
 procedure Finalize3D;
 begin
   UnloadScreens;
+  FreeAndNil(ScreenLoading);
+  ShutdownDocumentUI;
   UnloadFontTextures;
   ReleaseInputSourceBadges;
   Renderer.Free;

@@ -92,6 +92,7 @@ type
 
     InsertButton: integer;
 
+    procedure ShowInsertWarning(Value: boolean);
     constructor Create; override;
     function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
     procedure OnShow; override;
@@ -112,6 +113,7 @@ implementation
 
 uses
   UGraphic,
+  UDocumentUI,
   UHelp,
   ULanguage,
   ULog,
@@ -202,7 +204,7 @@ begin
 
     if (ScreenOptionsNetwork.NewUser_Username = '') or (NewUser_Password = '') then
     begin
-      ScreenPopupInsertUser.Text[0].Text := Language.Translate('WEBSITE_BLANK_LOGIN');
+      ScreenPopupInsertUser.SetMessage(Language.Translate('WEBSITE_BLANK_LOGIN'));
       ScreenPopupInsertUser.Interaction := ScreenPopupInsertUser.InteractionTmp;
     end
     else
@@ -216,7 +218,7 @@ begin
 
       if (ExistUser = true) then
       begin
-        ScreenPopupInsertUser.Text[0].Text := Language.Translate('WEBSITE_EXIST_USER');
+        ScreenPopupInsertUser.SetMessage(Language.Translate('WEBSITE_EXIST_USER'));
         ScreenPopupInsertUser.Interaction := ScreenPopupInsertUser.InteractionTmp;
       end
       else
@@ -242,7 +244,7 @@ begin
           end
           else
           begin
-            ScreenPopupInsertUser.Text[0].Text := Language.Translate('WEBSITE_LOGIN_ERROR');
+            ScreenPopupInsertUser.SetMessage(Language.Translate('WEBSITE_LOGIN_ERROR'));
             ScreenPopupInsertUser.Interaction := ScreenPopupInsertUser.InteractionTmp;
           end;
         end;
@@ -366,7 +368,7 @@ end;
 
 procedure TScreenOptionsNetwork.RefreshRemoteSlides;
 begin
-  SelectsS[Ord(iRemoteEnabledSlide)].SetSelectOpt(Ini.RemoteBridgeEnabled);
+  SetOptionSelected(Ord(iRemoteEnabledSlide), Ini.RemoteBridgeEnabled);
   RefreshCompanionViews;
   RefreshRemoteSlide(Ord(iRemoteServerUrlSlide), GetRemoteDisplayText(Ord(iRemoteServerUrlSlide)));
 end;
@@ -383,7 +385,7 @@ begin
   SetLength(RemoteDefaultViews, 0);
   for View := Low(TCompanionView) to High(TCompanionView) do
   begin
-    SelectsS[Ord(iRemoteFullSlide) + Ord(View)].SetSelectOpt(Ini.RemoteBridgeViews[View]);
+    SetOptionSelected(Ord(iRemoteFullSlide) + Ord(View), Ini.RemoteBridgeViews[View]);
     if Ini.RemoteBridgeViews[View] = 0 then Continue;
     if View = Ini.RemoteBridgeDefaultView then RemoteDefaultViewIndex := Length(Labels);
     SetLength(Labels, Length(Labels) + 1);
@@ -392,7 +394,7 @@ begin
     RemoteDefaultViews[High(Labels)] := View;
   end;
   UpdateSelectSlideOptions(Ord(iRemoteDefaultViewSlide), Labels, RemoteDefaultViewIndex);
-  SelectsS[Ord(iRemoteDefaultViewSlide)].ShowArrows := Length(Labels) > 1;
+  SetOptionArrows(Ord(iRemoteDefaultViewSlide), Length(Labels) > 1);
 end;
 
 procedure TScreenOptionsNetwork.SelectCompanionView(Slide: integer; ForwardDirection: boolean);
@@ -447,9 +449,9 @@ procedure TScreenOptionsNetwork.SetWebsiteControlsVisible(WebsiteVisible, UserVi
 var
   I: integer;
 begin
-  SelectsS[Ord(iWebsiteSlide)].Visible := WebsiteVisible;
+  SetOptionVisible(Ord(iWebsiteSlide), WebsiteVisible);
   for I := Ord(iUsernameSlide) to Ord(iAutoScoreHardSlide) do
-    SelectsS[I].Visible := UserVisible;
+    SetOptionVisible(I, UserVisible);
 end;
 
 function TScreenOptionsNetwork.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -563,7 +565,7 @@ begin
           begin
             AudioPlayback.PlaySound(SoundLib.Option);
             InteractInc;
-            Ini.RemoteBridgeEnabled := SelectsS[Ord(iRemoteEnabledSlide)].SelectOptInt;
+            Ini.RemoteBridgeEnabled := OptionSelected(Ord(iRemoteEnabledSlide));
           end;
 
           if HasWebsiteConfig and (InteractionID(SelInteraction) in [iWebsiteSlide, iUsernameSlide, iSendNameSlide, iAutoModeSlide]) then
@@ -585,23 +587,23 @@ begin
           begin
             DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Save := true;
 
-            if (SDL_ModState and (KMOD_LSHIFT or KMOD_RSHIFT) <> 0) and (SelectsS[SelInteraction].SelectOptInt + 999 < 9999) then
+            if (SDL_ModState and (KMOD_LSHIFT or KMOD_RSHIFT) <> 0) and (OptionSelected(SelInteraction) + 999 < 9999) then
             begin
-              SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt + 999;
+              SetOptionSelected(SelInteraction, OptionSelected(SelInteraction) + 999);
               InteractInc;
             end
             else
             begin
-              if (SDL_ModState and (KMOD_LCTRL or KMOD_RCTRL) <> 0) and (SelectsS[SelInteraction].SelectOptInt + 99 < 9999) then
+              if (SDL_ModState and (KMOD_LCTRL or KMOD_RCTRL) <> 0) and (OptionSelected(SelInteraction) + 99 < 9999) then
               begin
-                SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt + 99;
+                SetOptionSelected(SelInteraction, OptionSelected(SelInteraction) + 99);
                 InteractInc;
               end
               else
               begin
-                if (SelectsS[SelInteraction].SelectOptInt + 9 < 9999) then
+                if (OptionSelected(SelInteraction) + 9 < 9999) then
                 begin
-                  SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt + 9;
+                  SetOptionSelected(SelInteraction, OptionSelected(SelInteraction) + 9);
                   InteractInc;
                 end;
               end;
@@ -629,7 +631,7 @@ begin
           begin
             AudioPlayback.PlaySound(SoundLib.Option);
             InteractDec;
-            Ini.RemoteBridgeEnabled := SelectsS[Ord(iRemoteEnabledSlide)].SelectOptInt;
+            Ini.RemoteBridgeEnabled := OptionSelected(Ord(iRemoteEnabledSlide));
           end;
 
           if HasWebsiteConfig and (InteractionID(SelInteraction) in [iWebsiteSlide, iUsernameSlide, iSendNameSlide, iAutoModeSlide]) then
@@ -651,23 +653,23 @@ begin
           begin
             DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].Save := true;
 
-            if (SDL_ModState and (KMOD_LSHIFT or KMOD_RSHIFT) <> 0) and (SelectsS[SelInteraction].SelectOptInt - 999 > 0) then
+            if (SDL_ModState and (KMOD_LSHIFT or KMOD_RSHIFT) <> 0) and (OptionSelected(SelInteraction) - 999 > 0) then
             begin
-              SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt - 999;
+              SetOptionSelected(SelInteraction, OptionSelected(SelInteraction) - 999);
               InteractDec;
             end
             else
             begin
-              if (SDL_ModState and (KMOD_LCTRL or KMOD_RCTRL) <> 0) and (SelectsS[SelInteraction].SelectOptInt - 99 > 0) then
+              if (SDL_ModState and (KMOD_LCTRL or KMOD_RCTRL) <> 0) and (OptionSelected(SelInteraction) - 99 > 0) then
               begin
-                SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt - 99;
+                SetOptionSelected(SelInteraction, OptionSelected(SelInteraction) - 99);
                 InteractDec;
               end
               else
               begin
-                if (SelectsS[SelInteraction].SelectOptInt - 9 >= 0) then
+                if (OptionSelected(SelInteraction) - 9 >= 0) then
                 begin
-                  SelectsS[SelInteraction].SelectOptInt := SelectsS[SelInteraction].SelectOptInt - 9;
+                  SetOptionSelected(SelInteraction, OptionSelected(SelInteraction) - 9);
                   InteractDec;
                 end;
               end
@@ -690,6 +692,7 @@ var
   But: TThemeButton;
 begin
   inherited Create;
+  DocumentRole := 'settings-network';
   Description := Language.Translate('SING_OPTIONS_NETWORK_DESC');
   WhereAmI := Language.Translate('SING_OPTIONS_NETWORK_WHEREAMI');
   CurrentUserIndex := 0;
@@ -702,6 +705,12 @@ begin
   CurrentUserScoreHardIndex := 0;
   RemoteEditingSlide := -1;
   Load;
+  if HasDocumentUI then
+  begin
+    AddDocumentCommand('SING_OPTIONS_NETWORK_LEGEND_INSERT');
+    Interaction := 0;
+    Exit;
+  end;
 
   But := Theme.OptionsSub.Button;
   with But do
@@ -729,6 +738,16 @@ begin
   Interaction := 0;
 end;
 
+procedure TScreenOptionsNetwork.ShowInsertWarning(Value: boolean);
+begin
+  if HasDocumentUI then
+  begin
+    if Value then SetDocumentNotice(Language.Translate('SING_OPTIONS_NETWORK_INSERT_USER_INFO'))
+    else SetDocumentNotice('');
+  end
+  else Text[TextInsertUser_Warning].Visible := Value;
+end;
+
 procedure TScreenOptionsNetwork.OnShow;
 var
   I, J: integer;
@@ -748,14 +767,14 @@ begin
   if not HasWebsiteConfig then
   begin
     SetWebsiteControlsVisible(false, false);
-    Text[TextInsertUser_Warning].Visible := false;
+    ShowInsertWarning(false);
   end
   else if (High(DataBase.NetworkUser[CurrentWebsiteIndex].UserList) > -1) then
   begin
-    Text[TextInsertUser_Warning].Visible := false;
+    ShowInsertWarning(false);
 
-    SelectsS[Ord(iWebsiteSlide)].SetSelectOpt(CurrentWebsiteIndex);
-    SelectsS[Ord(iUsernameSlide)].SetSelectOpt(CurrentUserIndex);
+    SetOptionSelected(Ord(iWebsiteSlide), CurrentWebsiteIndex);
+    SetOptionSelected(Ord(iUsernameSlide), CurrentUserIndex);
     UpdateUsernameList(true);
 
     // reset save
@@ -768,9 +787,9 @@ begin
   end
   else
   begin
-    SelectsS[Ord(iWebsiteSlide)].SetSelectOpt(CurrentWebsiteIndex);
+    SetOptionSelected(Ord(iWebsiteSlide), CurrentWebsiteIndex);
     SetWebsiteControlsVisible(true, false);
-    Text[TextInsertUser_Warning].Visible := true;
+    ShowInsertWarning(true);
   end;
 
   Interaction := 0;
@@ -795,20 +814,20 @@ begin
     IUsername[I] := DataBase.NetworkUser[CurrentWebsiteIndex].UserList[I].Username;
 
   if (High(IUsername) > 0) then
-    SelectsS[Ord(iUsernameSlide)].ShowArrows := true
+    SetOptionArrows(Ord(iUsernameSlide), true)
   else
-    SelectsS[Ord(iUsernameSlide)].ShowArrows := false;
+    SetOptionArrows(Ord(iUsernameSlide), false);
   UpdateSelectSlideOptions(Ord(iUsernameSlide), IUsername, CurrentUserIndex);
 
   if (High(IUsername) > -1) then
   begin
-    Text[TextInsertUser_Warning].Visible := false;
+    ShowInsertWarning(false);
     SetWebsiteControlsVisible(true, true);
     UpdateUsernameSettings;
   end
   else
   begin
-    Text[TextInsertUser_Warning].Visible := true;
+    ShowInsertWarning(true);
     SetWebsiteControlsVisible(true, false);
   end;
 end;
@@ -818,12 +837,12 @@ begin
   if not HasCurrentUser then
     Exit;
 
-  SelectsS[Ord(iSendNameSlide)].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].SendSavePlayer);
-  SelectsS[Ord(iAutoModeSlide)].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoMode);
-  SelectsS[Ord(iAutoPlayerSlide)].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoPlayer);
-  SelectsS[Ord(iAutoScoreEasySlide)].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreEasy);
-  SelectsS[Ord(iAutoScoreMediumSlide)].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreMedium);
-  SelectsS[Ord(iAutoScoreHardSlide)].SetSelectOpt(DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard);
+  SetOptionSelected(Ord(iSendNameSlide), DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].SendSavePlayer);
+  SetOptionSelected(Ord(iAutoModeSlide), DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoMode);
+  SetOptionSelected(Ord(iAutoPlayerSlide), DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoPlayer);
+  SetOptionSelected(Ord(iAutoScoreEasySlide), DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreEasy);
+  SetOptionSelected(Ord(iAutoScoreMediumSlide), DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreMedium);
+  SetOptionSelected(Ord(iAutoScoreHardSlide), DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard);
 
   UpdateSettings;
 end;
@@ -833,27 +852,27 @@ begin
   if not HasCurrentUser then
     Exit;
 
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].SendSavePlayer := SelectsS[Ord(iSendNameSlide)].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoMode := SelectsS[Ord(iAutoModeSlide)].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoPlayer := SelectsS[Ord(iAutoPlayerSlide)].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreEasy := SelectsS[Ord(iAutoScoreEasySlide)].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreMedium := SelectsS[Ord(iAutoScoreMediumSlide)].SelectOptInt;
-  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard := SelectsS[Ord(iAutoScoreHardSlide)].SelectOptInt;
+  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].SendSavePlayer := OptionSelected(Ord(iSendNameSlide));
+  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoMode := OptionSelected(Ord(iAutoModeSlide));
+  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoPlayer := OptionSelected(Ord(iAutoPlayerSlide));
+  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreEasy := OptionSelected(Ord(iAutoScoreEasySlide));
+  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreMedium := OptionSelected(Ord(iAutoScoreMediumSlide));
+  DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard := OptionSelected(Ord(iAutoScoreHardSlide));
 
   // Hide SelectS Auto Score when Auto Mode is OFF
   if (SelectsS[Ord(iAutoModeSlide)].SelectedOption = 0) then
   begin
-    SelectsS[Ord(iAutoPlayerSlide)].Visible := false;
-    SelectsS[Ord(iAutoScoreEasySlide)].Visible := false;
-    SelectsS[Ord(iAutoScoreMediumSlide)].Visible := false;
-    SelectsS[Ord(iAutoScoreHardSlide)].Visible := false;
+    SetOptionVisible(Ord(iAutoPlayerSlide), false);
+    SetOptionVisible(Ord(iAutoScoreEasySlide), false);
+    SetOptionVisible(Ord(iAutoScoreMediumSlide), false);
+    SetOptionVisible(Ord(iAutoScoreHardSlide), false);
   end
   else
   begin
-    SelectsS[Ord(iAutoPlayerSlide)].Visible := true;
-    SelectsS[Ord(iAutoScoreEasySlide)].Visible := true;
-    SelectsS[Ord(iAutoScoreMediumSlide)].Visible := true;
-    SelectsS[Ord(iAutoScoreHardSlide)].Visible := true;
+    SetOptionVisible(Ord(iAutoPlayerSlide), true);
+    SetOptionVisible(Ord(iAutoScoreEasySlide), true);
+    SetOptionVisible(Ord(iAutoScoreMediumSlide), true);
+    SetOptionVisible(Ord(iAutoScoreHardSlide), true);
   end
 end;
 
@@ -883,16 +902,16 @@ begin
   if (High(IUsername) > -1) then
   begin
     if (High(IUsername) = 0) then
-      SelectsS[Ord(iUsernameSlide)].ShowArrows := false;
+      SetOptionArrows(Ord(iUsernameSlide), false);
 
     UpdateSelectSlideOptions(Ord(iUsernameSlide), IUsername, CurrentUserIndex);
     UpdateUsernameSettings;
   end
   else
   begin
-    Text[TextInsertUser_Warning].Visible := true;
+    ShowInsertWarning(true);
 
-    SelectsS[Ord(iUsernameSlide)].ShowArrows := false;
+    SetOptionArrows(Ord(iUsernameSlide), false);
     SetWebsiteControlsVisible(true, false);
     Interaction := 0;
   end;

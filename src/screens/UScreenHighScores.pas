@@ -35,6 +35,7 @@ interface
 
 uses
   UDisplay,
+  UDocumentUI,
   UMenu,
   UMenuList,
   UMusic,
@@ -53,6 +54,7 @@ type
 
   TScreenHighScores = class(TMenu)
     private
+      DocumentUI: TDocumentUI;
       DisplayScores: array of THighScoreRow;
       TextDifficultyColumn: integer;
       EntryColumns: array[0..3] of TListColumn;
@@ -60,6 +62,9 @@ type
       EntryColumnOffset, EntryColumnWidth: real;
       procedure BuildDisplayScores;
       procedure SelectDifficulty(Delta: integer);
+      procedure SyncDocument;
+      function DocumentIsSplit: boolean;
+      function RunDocumentAction(const Action: UTF8String): boolean;
       function ColumnForEntry(Column, Entry: integer): TListColumn;
       function TryTwoColumns(var Layout: TTextListLayout): boolean;
       procedure AddThemedFrame;
@@ -101,6 +106,9 @@ type
       IsFadingOut:    boolean;
 
       constructor Create; override;
+      destructor Destroy; override;
+      function DrawBG: boolean; override;
+      function DrawFG: boolean; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       procedure OnShow; override;
@@ -111,6 +119,12 @@ type
 
 const
   HighScoresHelpID = 'ID_024';
+  uiScreenSongHighScores = 'song-highscores';
+  uiSongHighScoreRows = 'highscores.rows';
+  uiHighScoresPreviousDifficulty = 'highscores.difficulty.previous';
+  uiHighScoresNextDifficulty = 'highscores.difficulty.next';
+  uiHighScoresPreviousCount = 'highscores.entries.previous';
+  uiHighScoresNextCount = 'highscores.entries.next';
 
 implementation
 
@@ -138,6 +152,78 @@ begin
     TrackMask := TrackMask shr 1;
     Inc(Result);
   end;
+end;
+
+procedure TScreenHighScores.SyncDocument;
+var I, Track, Count: integer; Prefix, Name: UTF8String;
+begin
+  UpdateHeaderText;
+  Count := 0;
+  if CurrentSong <> nil then
+  begin
+    DocumentUI.SetValue('highscores.song', CurrentSong.Artist + ' - ' + CurrentSong.Title);
+    Count := Min(EntryCount, Length(DisplayScores));
+  end
+  else DocumentUI.SetValue('highscores.song', '');
+  if VisibleDifficulty = 3 then
+    DocumentUI.SetValue('highscores.difficulty', Language.Translate('OPTION_VALUE_ALL'))
+  else
+    DocumentUI.SetValue('highscores.difficulty', IDifficultyTranslated[VisibleDifficulty]);
+  DocumentUI.SetModel('highscores.entryLimit', IntToStr(EntryCount), 1);
+  DocumentUI.SetArray(uiSongHighScoreRows, Count);
+  for I := 0 to Count - 1 do
+  begin
+    Prefix := uiSongHighScoreRows + '[' + IntToStr(I) + '].';
+    Name := DisplayScores[I].Entry.Name;
+    Track := TrackNumber(DisplayScores[I].Entry.TrackMask);
+    if CurrentSong.IsDuet and (Track > 0) then Name := Name + ' (P' + IntToStr(Track) + ')';
+    DocumentUI.SetModel(Prefix + 'id', IntToStr(I), 1);
+    DocumentUI.SetModel(Prefix + 'rank', IntToStr(I + 1), 1);
+    if VisibleDifficulty = 3 then
+      Name := Name + ' (' + IDifficultyTranslated[DisplayScores[I].Difficulty] + ')';
+    DocumentUI.SetModel(Prefix + 'name', Name);
+    DocumentUI.SetModel(Prefix + 'score', IntToStr(DisplayScores[I].Entry.Score), 1);
+    DocumentUI.SetModel(Prefix + 'date', DisplayScores[I].Entry.Date);
+  end;
+end;
+
+function TScreenHighScores.DocumentIsSplit: boolean;
+var Bounds: TDocumentRegion;
+begin
+  // The theme decides when its table splits. Entry controls follow the visible
+  // arrangement rather than duplicating that presentation policy in the game.
+  Result := DocumentUI.Region('highscores-panel-right', Bounds);
+end;
+
+function TScreenHighScores.RunDocumentAction(const Action: UTF8String): boolean;
+begin
+  Result := true;
+  if Action = uiNavigationBack then Result := ParseInput(SDLK_RETURN, 0, true)
+  else if Action = uiHighScoresPreviousDifficulty then Result := ParseInput(SDLK_LEFT, 0, true)
+  else if Action = uiHighScoresNextDifficulty then Result := ParseInput(SDLK_RIGHT, 0, true)
+  else if Action = uiHighScoresPreviousCount then Result := ParseInput(SDLK_UP, 0, true)
+  else if Action = uiHighScoresNextCount then Result := ParseInput(SDLK_DOWN, 0, true);
+end;
+
+destructor TScreenHighScores.Destroy;
+begin
+  DocumentUI.Free;
+  inherited;
+end;
+
+function TScreenHighScores.DrawBG: boolean;
+begin
+  if DocumentUI <> nil then Result := DocumentUI.Draw(true) else Result := inherited;
+end;
+
+function TScreenHighScores.DrawFG: boolean;
+begin
+  if DocumentUI <> nil then
+  begin
+    SyncDocument;
+    Exit(DocumentUI.Draw(false, true));
+  end;
+  Result := inherited;
 end;
 
 procedure TScreenHighScores.AddThemedFrame;
@@ -206,8 +292,8 @@ procedure TScreenHighScores.ChangeEntryCount(Delta: integer);
 var
   NewEntryCount: integer;
 begin
-  if EntryColumnOffset > 0 then
-    Delta := Delta * 2;
+  if ((DocumentUI <> nil) and DocumentIsSplit) or
+     ((DocumentUI = nil) and (EntryColumnOffset > 0)) then Delta := Delta * 2;
   NewEntryCount := EntryCount + Delta;
   if (NewEntryCount < 5) then
     NewEntryCount := 5
@@ -392,6 +478,7 @@ var
   LayoutRows: integer;
   Layout: TTextListLayout;
 begin
+  if DocumentUI <> nil then Exit;
   EntryRowsPerColumn := Max(1, LayoutEntryCount);
   EntryColumnOffset := 0;
   EntryColumnWidth := 0;
@@ -567,6 +654,12 @@ end;
 
 procedure TScreenHighScores.UpdateHeaderText;
 begin
+  if DocumentUI <> nil then
+  begin
+    DocumentUI.SetValue('highscores.title', FormatEntryCountText(Language.Translate('SING_HIGH_SCORES_TITLE')));
+    DocumentUI.SetValue('highscores.whereami', FormatEntryCountText(Language.Translate('SING_HIGH_SCORES_WHEREAMI')));
+    Exit;
+  end;
   Text[TextTitle].Text := FormatEntryCountText(Theme.HighScores.TextTitle.Text);
   Text[TextWhereAmI].Text := FormatEntryCountText(Theme.HighScores.TextWhereAmI.Text);
 end;
@@ -636,7 +729,16 @@ end;
 function TScreenHighScores.ParseMouse(MouseButton: integer;
                                       BtnDown: boolean;
                                       X, Y: integer): boolean;
+var Action: UTF8String;
 begin
+  if DocumentUI <> nil then
+  begin
+    if RightMbESC and (MouseButton = SDL_BUTTON_RIGHT) and BtnDown then Exit(ParseInput(SDLK_ESCAPE, 0, true));
+    if MouseButton = SDL_BUTTON_LEFT then DocumentUI.Mouse(X, Y, 0, BtnDown) else DocumentUI.Mouse(X, Y);
+    Action := DocumentUI.TakeAction;
+    if Action <> '' then Exit(RunDocumentAction(Action));
+    Exit(true);
+  end;
   Result := true;
   if (MouseButton = SDL_BUTTON_LEFT) and BtnDown then
     //left-click anywhere sends return
@@ -651,6 +753,8 @@ begin
   inherited Create;
   EntryCount := EnsureRange(Ini.HighScoreScreenEntries, 5, Theme.HighScores.List.MaxEntries);
   LayoutEntryCount := 5;
+  DocumentUI := TDocumentUI.Open(uiScreenSongHighScores, uiSongHighScoreRows);
+  if DocumentUI <> nil then Exit;
   SetLength(EntryNumberStatic, Theme.HighScores.List.MaxEntries);
   SetLength(EntryNumberText, Theme.HighScores.List.MaxEntries);
   SetLength(EntryNameText, Theme.HighScores.List.MaxEntries);
@@ -692,7 +796,7 @@ end;
 procedure TScreenHighScores.OnWindowResized;
 begin
   inherited;
-  if CurrentSong <> nil then
+  if (DocumentUI = nil) and (CurrentSong <> nil) then
   begin
     SetResultSongTitle(Text[TextArtistTitle], CurrentSong.Artist + ' - ' + CurrentSong.Title, Theme.HighScores.TextArtistTitle.EllipsisWidth);
     ShowScoresForDifficulty(VisibleDifficulty);
@@ -702,7 +806,7 @@ end;
 procedure TScreenHighScores.OnShow;
 var PreviewEnd: real; I: integer;
 begin
-  inherited;
+  if DocumentUI = nil then inherited;
   ScreenSong.StartFinishedSong(CurrentSong, PreviewEnd);
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 
@@ -725,7 +829,7 @@ begin
   UpdateHeaderText;
   LoadCurrentSongScores;
 
-  SetResultSongTitle(Text[TextArtistTitle], CurrentSong.Artist + ' - ' + CurrentSong.Title, Theme.HighScores.TextArtistTitle.EllipsisWidth);
+  if DocumentUI = nil then SetResultSongTitle(Text[TextArtistTitle], CurrentSong.Artist + ' - ' + CurrentSong.Title, Theme.HighScores.TextArtistTitle.EllipsisWidth);
 
   if Ini.HighScoreScreenAllDifficulties then VisibleDifficulty := 3;
   if (VisibleDifficulty < 3) and
@@ -739,7 +843,7 @@ begin
      not ScreenContinuousPlayback.Session.Active then
   begin
     // Redirecting from OnShow replaces the pending screen before OnHide runs.
-    Background.OnFinish;
+    if Background <> nil then Background.OnFinish;
     ReturnFromScores;
   end;
 
@@ -750,41 +854,46 @@ procedure TScreenHighScores.ShowScoresForDifficulty(difficulty: integer);
 var
   I:    integer;
   Track: integer;
-  Name: UTF8String;
+  Name, DifficultyText: UTF8String;
   EntriesJson: string;
 begin
   VisibleDifficulty := EnsureRange(difficulty, 0, 3);
   BuildDisplayScores;
-  Text[TextDifficultyColumn].Visible := VisibleDifficulty = 3;
-  LayoutEntryCount := EnsureRange(Length(DisplayScores), 5, EntryCount);
-  UpdateEntryLayout;
-  UpdateColumnLayout;
-
-  for I := 0 to High(EntryNumberStatic) do
-  begin
-    if (I < EntryCount) and (I < Length(DisplayScores)) then
-    begin
-      SetEntryVisible(I, true);
-      Name := DisplayScores[I].Entry.Name;
-      Track := TrackNumber(DisplayScores[I].Entry.TrackMask);
-      if CurrentSong.IsDuet and (Track > 0) then
-        Name := Name + ' (P' + IntToStr(Track) + ')';
-      SetListCellText(Text[EntryNameText[I]], ColumnForEntry(0, I), Name);
-      SetListCellText(Text[EntryScoreText[I]], ColumnForEntry(1, I),
-          IntToStr(DisplayScores[I].Entry.Score));
-      SetListCellText(Text[EntryDateText[I]], ColumnForEntry(2, I), DisplayScores[I].Entry.Date);
-      if VisibleDifficulty = 3 then
-        SetListCellText(Text[EntryDifficultyText[I]], ColumnForEntry(3, I),
-            IDifficultyTranslated[DisplayScores[I].Difficulty]);
-    end
-    else
-      SetEntryVisible(I, false);
-  end;
-
   if VisibleDifficulty = 3 then
-    Text[TextDifficulty].Text := Language.Translate('OPTION_VALUE_ALL')
+    DifficultyText := Language.Translate('OPTION_VALUE_ALL')
   else
-    Text[TextDifficulty].Text := IDifficultyTranslated[VisibleDifficulty];
+    DifficultyText := IDifficultyTranslated[VisibleDifficulty];
+  if DocumentUI <> nil then
+    SyncDocument
+  else
+  begin
+    Text[TextDifficultyColumn].Visible := VisibleDifficulty = 3;
+    LayoutEntryCount := EnsureRange(Length(DisplayScores), 5, EntryCount);
+    UpdateEntryLayout;
+    UpdateColumnLayout;
+
+    for I := 0 to High(EntryNumberStatic) do
+    begin
+      if (I < EntryCount) and (I < Length(DisplayScores)) then
+      begin
+        SetEntryVisible(I, true);
+        Name := DisplayScores[I].Entry.Name;
+        Track := TrackNumber(DisplayScores[I].Entry.TrackMask);
+        if CurrentSong.IsDuet and (Track > 0) then
+          Name := Name + ' (P' + IntToStr(Track) + ')';
+        SetListCellText(Text[EntryNameText[I]], ColumnForEntry(0, I), Name);
+        SetListCellText(Text[EntryScoreText[I]], ColumnForEntry(1, I),
+            IntToStr(DisplayScores[I].Entry.Score));
+        SetListCellText(Text[EntryDateText[I]], ColumnForEntry(2, I), DisplayScores[I].Entry.Date);
+        if VisibleDifficulty = 3 then
+          SetListCellText(Text[EntryDifficultyText[I]], ColumnForEntry(3, I),
+              IDifficultyTranslated[DisplayScores[I].Difficulty]);
+      end
+      else
+        SetEntryVisible(I, false);
+    end;
+    Text[TextDifficulty].Text := DifficultyText;
+  end;
   EntriesJson := '[';
   for I := 0 to Min(EntryCount, Length(DisplayScores)) - 1 do
   begin
@@ -800,7 +909,7 @@ begin
   RemoteBridgeIPC.SendJsonMessage('{"type":"screen.info","protocol":1,"screen":"high_scores"' +
     ',"title":"' + RemoteJsonEscape(CurrentSong.Title) + '","artist":"' +
     RemoteJsonEscape(CurrentSong.Artist) + '","difficulty":"' +
-    RemoteJsonEscape(Text[TextDifficulty].Text) + '","entries":' + EntriesJson + '}');
+    RemoteJsonEscape(DifficultyText) + '","entries":' + EntriesJson + '}');
 end;
 
 function TScreenHighScores.Draw: boolean;
