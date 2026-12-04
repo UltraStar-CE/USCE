@@ -29,7 +29,9 @@ changes additionally require automation tests. Failed, cancelled or missing
 required workflows block the gate. Passing results from an earlier revision
 do not count.
 
-Every code PR requires a successful native Apple Silicon build on `macos-15`.
+Every code PR requires a successful native Apple Silicon build. Normal builds start
+on `macos-15`. Successive attempts use `macos-26`, then `xcode-27`, then repeat
+the sequence. Release builds use `macos-15` on every attempt.
 When GitHub confirms it could not assign a Mac and the other required jobs
 passed, the Build workflow shows `Waiting for native macOS`. The required
 check stays expected, so the PR cannot merge. Choose **Re-run failed jobs**
