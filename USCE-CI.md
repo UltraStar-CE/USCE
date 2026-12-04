@@ -29,21 +29,24 @@ changes additionally require automation tests. Failed, cancelled or missing
 required workflows block the gate. Passing results from an earlier revision
 do not count.
 
-The gate depends on the jobs in the same workflow run. GitHub schedules it
-when those jobs finish, so waiting for a Mac does not tie up a Linux runner.
+Every code PR requires a successful native Apple Silicon build on `macos-15`.
+When GitHub confirms it could not assign a Mac and the other required jobs
+passed, the Build workflow shows `Waiting for native macOS`. The required
+check stays expected, so the PR cannot merge. Choose **Re-run failed jobs**
+to retry the Mac on the same revision. Windows and Linux keep their results.
+The wait uses no runner between attempts.
 
-Every code PR requires a successful native Apple Silicon build on the standard
-`macos-15` runner. If GitHub records that it could not assign the Mac before
-any steps ran, a scheduled workflow can retry the failed jobs on the same
-revision. It checks current PR revisions and the latest code build on `main`
-twice an hour. A later documentation-only change can still leave that build
-eligible. The result belongs to the original commit. Each retry starts at least
-50 minutes after the previous attempt started and at least 30 minutes after
-GitHub reported the failure. The latter delay doubles up to one day.
-Queued and running jobs keep their place, even after 24 hours.
-The PR remains blocked between attempts. An actual compiler, test or package
-failure needs a fix. GitHub limits reruns to 50 and to the first 30 days of a
-workflow run; an expired run needs a fresh build.
+A scheduled workflow checks open PRs and the latest code build on `main`
+twice an hour. It leaves queued and running builds alone. After a confirmed
+allocation failure, the next attempt can start at least 50 minutes after the
+previous attempt started and at least 30 minutes after GitHub reported the
+failure. The second delay doubles on later attempts, up to 24 hours.
+A documentation-only update to `main` keeps the preceding code build eligible.
+
+The required check can stay expected throughout an outage lasting 24 hours
+or longer. Compiler, test and package failures go directly to the required
+check. GitHub allows up to 50 reruns in the first 30 days of a workflow run.
+After that, the PR needs a fresh build.
 
 Automated candidates receive equivalent validation on their exact source
 revision. Candidate build jobs run separately from publication, without shared

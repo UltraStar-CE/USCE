@@ -28,33 +28,92 @@ test('Trusted path rules distinguish docs, platform and automation changes', () 
   }
 });
 
-test('required gate accepts only successful required jobs and deliberately skipped jobs', () => {
+test('only a verified capacity failure with all other PR checks green can leave the required check expected', async () => {
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/main.yml'), 'utf8');
+  const capacity = workflow.split('\n  capacity:\n')[1].split('\n  gate:\n')[0];
   const gate = workflow.split('\n  gate:\n')[1];
-  assert.match(gate, /needs: \[scope, lint, automation, platforms\]/);
+  assert.match(gate, /needs: \[scope, lint, automation, platforms, capacity\]/);
   assert.match(gate, /if: \$\{\{ always\(\) && github\.event_name == 'pull_request' \}\}/);
+  assert.doesNotMatch(capacity + gate, /: write|pull_request_target/);
+  assert.match(capacity, /persist-credentials: false/);
+  const inspectIf = capacity.match(/if: >-\s*\$\{\{([\s\S]*?)\}\}/)[1];
+  const name = gate.match(/name: >-\s*\$\{\{([\s\S]*?)\}\}/)[1];
   const script = gate.split('          script: |\n')[1].trimEnd().replace(/^            /gm, '');
-  function run(jobs) {
-    return vm.runInNewContext(script, {process: {env: {RESULTS: JSON.stringify(jobs)}}});
+  const inspect = capacity.split('          script: |\n')[1];
+  async function check(jobs, diagnostic = false, event = 'pull_request') {
+    const ctx = {needs: jobs, github: {event_name: event}, always: () => true};
+    const capacityJob = {result: 'skipped', outputs: {}};
+    if (vm.runInNewContext(inspectIf, ctx)) {
+      try {
+        await vm.runInNewContext('(async () => {' + inspect + '})()', {
+          github: {}, context: {repo: context.repo, runId: 718}, process: {env: {GITHUB_RUN_ATTEMPT: '2'}},
+          require: file => {
+            assert.equal(file, './tools/macos-capacity.cjs');
+            return {runMacCapacityFailed: async args => {
+              assert.equal(args.run_id, 718);
+              assert.equal(args.run_attempt, 2);
+              if (diagnostic instanceof Error) throw diagnostic;
+              return diagnostic;
+            }};
+          },
+          core: {setOutput: (key, value) => { capacityJob.outputs[key] = String(value); }},
+        });
+        capacityJob.result = 'success';
+      } catch (error) {
+        if (error !== diagnostic) throw error;
+        capacityJob.result = 'failure';
+      }
+    }
+    ctx.needs = {...jobs, capacity: capacityJob};
+    const display = vm.runInNewContext(name, ctx);
+    if (event === 'pull_request') {
+      try {
+        vm.runInNewContext(script, {process: {env: {RESULTS: JSON.stringify(ctx.needs)}}, core: {notice() {}}});
+      } catch (error) {
+        error.checkName = display;
+        throw error;
+      }
+    }
+    return display;
   }
+  const requiredName = 'Check trailing whitespace';
+  const waitingName = 'Waiting for native macOS';
   const required = {
     scope: {result: 'success', outputs: {lint: 'true', automation: 'true', platforms: 'true'}},
     lint: {result: 'success'}, automation: {result: 'success'}, platforms: {result: 'success'},
   };
-  run(required);
+  const refused = {...required, platforms: {result: 'failure'}};
+  assert.equal(await check(required), requiredName);
+  assert.equal(await check(refused, true), waitingName);
+  assert.equal(await check({...refused, platforms: {result: 'cancelled'}}, true), waitingName);
+  assert.equal(await check({...refused, platforms: {result: 'abandoned'}}, true), waitingName);
+  assert.equal(await check(refused, true, 'push'), 'Push build summary');
+  for (const diagnostic of [false, undefined, 'true', new Error('GitHub API unavailable')]) {
+    await assert.rejects(check(refused, diagnostic), {checkName: requiredName, message: /platforms:/});
+  }
+  for (const name of ['scope', 'lint', 'automation']) {
+    await assert.rejects(check({...refused, [name]: {...required[name], result: 'failure'}}, true), {checkName: requiredName});
+  }
+  const codeOnly = {...refused, scope: {result: 'success', outputs: {...required.scope.outputs, automation: 'false'}},
+    automation: {result: 'skipped'}};
+  assert.equal(await check(codeOnly, true), waitingName);
+  await assert.rejects(check({...codeOnly, automation: {result: 'success'}}, true));
+  const docs = {scope: {result: 'success', outputs: {lint: 'false', automation: 'false', platforms: 'false'}},
+    lint: {result: 'skipped'}, automation: {result: 'skipped'}, platforms: {result: 'skipped'}};
+  assert.equal(await check(docs), requiredName);
   for (const [name, job] of Object.entries(required)) {
-    for (const result of ['failure', 'cancelled', 'skipped', null]) {
-      assert.throws(() => run({...required, [name]: {...job, result}}));
+    for (const result of ['failure', 'cancelled', 'abandoned', 'skipped', null]) {
+      await assert.rejects(check({...required, [name]: {...job, result}}));
     }
   }
   for (const name of ['lint', 'automation', 'platforms']) {
     const optional = {...required, scope: {result: 'success', outputs: {...required.scope.outputs, [name]: 'false'}}};
-    run({...optional, [name]: {result: 'skipped'}});
-    assert.throws(() => run({...optional, [name]: {result: 'failure'}}));
-    assert.throws(() => run({...optional, [name]: {result: 'success'}}));
+    assert.equal(await check({...optional, [name]: {result: 'skipped'}}), requiredName);
+    await assert.rejects(check({...optional, [name]: {result: 'failure'}}));
+    await assert.rejects(check({...optional, [name]: {result: 'success'}}));
     const missing = {...required.scope.outputs};
     delete missing[name];
-    assert.throws(() => run({...required, scope: {result: 'success', outputs: missing}}));
+    await assert.rejects(check({...required, scope: {result: 'success', outputs: missing}}));
   }
 });
 

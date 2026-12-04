@@ -127,9 +127,49 @@ jobs:
       ref: ${{ github.sha }}
       use-caches: true
 
-  gate:
-    name: Check trailing whitespace
+  capacity:
+    name: Identify native macOS allocation failure
     needs: [scope, lint, automation, platforms]
+    if: >-
+      ${{ always() && github.event_name == 'pull_request' &&
+          needs.scope.result == 'success' && needs.scope.outputs.platforms == 'true' &&
+          (needs.platforms.result == 'failure' || needs.platforms.result == 'cancelled' || needs.platforms.result == 'abandoned') &&
+          needs.scope.outputs.lint == 'true' && needs.lint.result == 'success' &&
+          ((needs.scope.outputs.automation == 'true' && needs.automation.result == 'success') ||
+           (needs.scope.outputs.automation == 'false' && needs.automation.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      waiting: ${{ steps.inspect.outputs.waiting }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/macos-capacity.cjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        id: inspect
+        with:
+          script: |
+            const {runMacCapacityFailed} = require('./tools/macos-capacity.cjs');
+            const waiting = await runMacCapacityFailed({
+              github, repo: context.repo, run_id: context.runId,
+              run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT)
+            });
+            core.setOutput('waiting', waiting === true);
+
+  gate:
+    # Keep the protected check expected while GitHub has no native Mac.
+    # Even a skipped push job must have a different name from the PR gate.
+    name: >-
+      ${{ github.event_name != 'pull_request' && 'Push build summary' ||
+          needs.capacity.result == 'success' && needs.capacity.outputs.waiting == 'true' && 'Waiting for native macOS' ||
+          'Check trailing whitespace' }}
+    needs: [scope, lint, automation, platforms, capacity]
     if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     permissions: {}
@@ -147,5 +187,10 @@ jobs:
               const result = jobs[name].result;
               if (required === 'true' && result === 'success') continue;
               if (required === 'false' && result === 'skipped') continue;
+              if (name === 'platforms' && required === 'true' && ['failure', 'cancelled', 'abandoned'].includes(result) &&
+                  jobs.capacity.result === 'success' && jobs.capacity.outputs.waiting === 'true') {
+                core.notice('GitHub could not assign a native macOS runner. Re-run failed jobs to try again on the same revision.');
+                continue;
+              }
               throw Error(`${name}: required=${required}, result=${result}`);
             }
