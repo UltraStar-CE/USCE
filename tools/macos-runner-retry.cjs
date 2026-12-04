@@ -15,16 +15,19 @@ function requiredGateBlocked(job) {
     unsuccessful[0].name === 'Require validation results';
 }
 
-async function onlyMacCapacityFailed({github, repo, jobs}) {
+async function onlyMacCapacityFailed({github, repo, jobs, event = 'pull_request'}) {
   const named = name => jobs.filter(job => job.name === name);
-  if (named(arm).length !== 1 || named(intel).length > 1 || named(gate).length !== 1) return false;
-  if (!['success', 'cancelled'].includes(named(arm)[0].conclusion)) return false;
-  for (const name of ['Select PR checks', 'Whitespace and bundled theme', 'Platforms / Resolve build source',
-    'Platforms / Build for Windows', 'Platforms / Build for Linux']) {
+  if (named(arm).length !== 1 || named(intel).length > 1 || jobs.some(job => job.status !== 'completed')) return false;
+  if ([...named(arm), ...named(intel)].some(job => !['success', 'cancelled'].includes(job.conclusion))) return false;
+  const required = ['Platforms / Resolve build source', 'Platforms / Build for Windows', 'Platforms / Build for Linux'];
+  if (event === 'pull_request') {
+    if (named(gate).length !== 1 || !requiredGateBlocked(named(gate)[0])) return false;
+    required.push('Select PR checks', 'Whitespace and bundled theme');
+  } else if (event !== 'push' || named(gate).some(job => job.conclusion !== 'skipped')) return false;
+  for (const name of required) {
     const matches = named(name);
     if (matches.length !== 1 || matches[0].conclusion !== 'success') return false;
   }
-  if (!requiredGateBlocked(named(gate)[0]) || jobs.some(job => job.status !== 'completed')) return false;
 
   const failed = jobs.filter(job => job.name !== gate && !['success', 'skipped'].includes(job.conclusion));
   if (!failed.length || failed.some(job => ![arm, intel].includes(job.name) ||
@@ -38,6 +41,22 @@ async function onlyMacCapacityFailed({github, repo, jobs}) {
     if (!errors.length || errors.some(note => note.message !== acquisition)) return false;
   }
   return true;
+}
+
+async function latestMainPush({github, repo}, repository) {
+  if (repository?.default_branch !== 'main' || !Number.isSafeInteger(repository.id)) return;
+  const {data} = await github.rest.actions.listWorkflowRuns({...repo, workflow_id: 'main.yml',
+    event: 'push', branch: 'main', per_page: 1});
+  const run = data.workflow_runs[0];
+  if (run?.event !== 'push' || run.path !== '.github/workflows/main.yml' || run.head_branch !== 'main' ||
+      !/^[a-f0-9]{40}$/.test(run.head_sha) || run.repository?.id !== repository.id || run.head_repository?.id !== repository.id) return;
+  // GitHub records the exact source revision of every called reusable workflow.
+  const prefix = `${repo.owner}/${repo.repo}/.github/workflows/platform-builds.yml@`;
+  const builds = (run.referenced_workflows || []).filter(w => w.path?.startsWith(prefix));
+  if (builds.length !== 1 || builds[0].ref !== 'refs/heads/main' || builds[0].sha !== run.head_sha ||
+      builds[0].path !== prefix + run.head_sha) return;
+  const {data: branch} = await github.rest.repos.getBranch({...repo, branch: 'main'});
+  if (branch.commit.sha === run.head_sha) return run;
 }
 
 async function latestBuild({github, repo}, pr) {
@@ -87,26 +106,31 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
     const time = dueAt(run, now());
     if (time !== undefined) due.push({pr, run, time});
   }
-  due.sort((a, b) => a.time - b.time || a.pr.number - b.pr.number);
+  const {data: repository} = await github.rest.repos.get(repo);
+  const main = await latestMainPush(api, repository);
+  const mainTime = dueAt(main, now());
+  if (mainTime !== undefined) due.push({run: main, time: mainTime});
+  due.sort((a, b) => a.time - b.time || a.run.id - b.run.id);
 
   let retries = 0;
   for (const {pr, run} of due) {
+    const target = pr ? `PR #${pr.number}` : 'main';
     try {
       // Include successful jobs retained from earlier attempts when only failed jobs were rerun.
       const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun,
         {...repo, run_id: run.id, filter: 'latest', per_page: 100});
-      if (!await onlyMacCapacityFailed({...api, jobs})) continue;
-      const currentPR = await github.rest.pulls.get({...repo, pull_number: pr.number});
-      const latest = await latestBuild(api, currentPR.data);
+      if (!await onlyMacCapacityFailed({...api, jobs, event: run.event})) continue;
+      const latest = pr ? await latestBuild(api, (await github.rest.pulls.get({...repo, pull_number: pr.number})).data)
+        : await latestMainPush(api, repository);
       if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now()) === undefined) continue;
       await github.rest.actions.reRunWorkflowFailedJobs({...repo, run_id: run.id});
     } catch (error) {
       // The PR/run may disappear, or someone may rerun it first.
       if (![404, 409, 422].includes(error.status)) throw error;
-      core.warning(`Skipped PR #${pr.number}, run ${run.id}: ${error.message}`);
+      core.warning(`Skipped ${target}, run ${run.id}: ${error.message}`);
       continue;
     }
-    core.info(`Retried unassigned native macOS build for PR #${pr.number}, run ${run.id}, after attempt ${run.run_attempt}.`);
+    core.info(`Retried unassigned native macOS build for ${target}, run ${run.id}, after attempt ${run.run_attempt}.`);
     if (++retries === 3) break;
   }
 }

@@ -31,19 +31,36 @@ const windows = {name: 'Platforms / Build for Windows', status: 'completed', con
 const platforms = [windows, ...['Select PR checks', 'Platforms / Resolve build source', 'Platforms / Build for Linux']
   .map(name => ({...windows, name}))];
 const others = [...platforms, whitespace, gate];
+const repository = {id: 42, default_branch: 'main'};
+const push = {...run, id: 47359538700, event: 'push', head_branch: 'main', head_sha: sha,
+  repository, head_repository: repository, pull_requests: [], referenced_workflows: [{
+    path: `UltraStar-CE/USCE/.github/workflows/platform-builds.yml@${sha}`, sha, ref: 'refs/heads/main',
+  }]};
 
 function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs = [run], newest = runs,
-  annotations = [note], conflict} = {}) {
+  annotations = [note], conflict, mainPush, latestPush = mainPush, mainTip = sha, latestTip = mainTip} = {}) {
   const retried = [];
   const lists = new Map();
-  const actions = {listWorkflowRuns() {}, listJobsForWorkflowRun() {},
+  let pushCalls = 0, tipCalls = 0;
+  const actions = {async listWorkflowRuns(args) {
+    assert.deepEqual(args, {...repo, workflow_id: 'main.yml', event: 'push', branch: 'main', per_page: 1});
+    const result = pushCalls++ ? latestPush : mainPush;
+    return {data: {workflow_runs: result ? [result] : []}};
+  }, listJobsForWorkflowRun() {},
     async reRunWorkflowFailedJobs(args) {
       if (args.run_id === conflict) throw Object.assign(new Error('Already rerun'), {status: 409});
       retried.push(args);
     }};
   const checks = {listAnnotations() {}};
   const pullsApi = {list() {}, async get({pull_number}) {return {data: refreshed.find(p => p.number === pull_number)};}};
-  const github = {rest: {actions, checks, pulls: pullsApi}, async paginate(method, args) {
+  const repos = {
+    async get() { return {data: repository}; },
+    async getBranch(args) {
+      assert.equal(args.branch, 'main');
+      return {data: {commit: {sha: tipCalls++ ? latestTip : mainTip}}};
+    },
+  };
+  const github = {rest: {actions, checks, repos, pulls: pullsApi}, async paginate(method, args) {
     if (method === pullsApi.list) return pulls;
     if (method === actions.listWorkflowRuns) {
       assert.equal(args.workflow_id, 'main.yml');
@@ -63,6 +80,28 @@ function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs
     await recoverMacCapacity({github, context: {repo}, core: {info() {}, warning() {}}, now: () => now});
   }};
 }
+
+test('recover only the latest main push for the current trusted branch tip', async () => {
+  // The actual failed main push had two unassigned macOS jobs and three green platform builds.
+  const jobs = [arm, intel, ...platforms.filter(job => job.name.startsWith('Platforms /')),
+    {...windows, name: 'Platforms / Build Ubuntu 22.04 package (amd64)'}];
+  for (const pushJobs of [jobs, [...jobs, {...gate, conclusion: 'skipped'}]]) {
+    const f = fixture({pulls: [], mainPush: push, jobs: pushJobs});
+    await f.recover();
+    assert.deepEqual(f.retried, [{...repo, run_id: push.id}]);
+  }
+  for (const change of [{mainTip: merge}, {latestTip: merge}, {latestPush: {...push, id: push.id + 1}},
+    {latestPush: {...push, run_attempt: push.run_attempt + 1}},
+    {mainPush: {...push, event: 'workflow_dispatch'}}, {mainPush: {...push, head_branch: 'candidate'}},
+    {mainPush: {...push, repository: {id: 1}}}, {mainPush: {...push, head_repository: {id: 1}}},
+    {mainPush: {...push, path: '.github/workflows/candidate-validation.yml'}},
+    {mainPush: {...push, referenced_workflows: run.referenced_workflows}},
+    {jobs: [...jobs, {...gate, conclusion: 'failure'}]}, {jobs: [arm, {...windows, conclusion: 'failure'}]}]) {
+    const f = fixture({pulls: [], mainPush: push, jobs, ...change});
+    await f.recover();
+    assert.deepEqual(f.retried, []);
+  }
+});
 
 test('one atomic rerun recovers native Mac capacity and repeats the dependent gate', async () => {
   for (const jobs of [[arm, ...others], [arm, intel, ...others],
