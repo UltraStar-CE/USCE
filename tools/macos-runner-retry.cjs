@@ -43,20 +43,42 @@ async function onlyMacCapacityFailed({github, repo, jobs, event = 'pull_request'
   return true;
 }
 
-async function latestMainPush({github, repo}, repository) {
+async function docsOnlyAdvance({github, repo}, built, tip) {
+  // Check each first-parent state: a code change followed by a revert can disappear
+  // from the overall diff. Bound the work on a long run of documentation updates.
+  for (let i = 0; i < 10 && /^[a-f0-9]{40}$/.test(tip); i++) {
+    const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo, basehead: `${built}...${tip}`});
+    const head = data.commits?.at(-1); // Without pagination GitHub always includes the tip last.
+    if (data.status !== 'ahead' || data.base_commit?.sha !== built || data.merge_base_commit?.sha !== built ||
+        head?.sha !== tip || !Array.isArray(data.files) || !data.files.length || data.files.length >= 300 ||
+        !data.files.every(f => ['added', 'modified', 'removed'].includes(f.status) && !f.previous_filename &&
+          typeof f.filename === 'string' && (/^doc\/.+/.test(f.filename) || /\.(?:md|MD|rst)$/.test(f.filename)))) return false;
+    tip = head.parents?.[0]?.sha;
+    if (tip === built) return true;
+  }
+  return false;
+}
+
+async function latestMainPush({github, repo, core}, repository, now) {
   if (repository?.default_branch !== 'main' || !Number.isSafeInteger(repository.id)) return;
   const {data} = await github.rest.actions.listWorkflowRuns({...repo, workflow_id: 'main.yml',
     event: 'push', branch: 'main', per_page: 1});
   const run = data.workflow_runs[0];
-  if (run?.event !== 'push' || run.path !== '.github/workflows/main.yml' || run.head_branch !== 'main' ||
+  if (dueAt(run, now) === undefined || run.event !== 'push' || run.path !== '.github/workflows/main.yml' || run.head_branch !== 'main' ||
       !/^[a-f0-9]{40}$/.test(run.head_sha) || run.repository?.id !== repository.id || run.head_repository?.id !== repository.id) return;
   // GitHub records the exact source revision of every called reusable workflow.
   const prefix = `${repo.owner}/${repo.repo}/.github/workflows/platform-builds.yml@`;
   const builds = (run.referenced_workflows || []).filter(w => w.path?.startsWith(prefix));
   if (builds.length !== 1 || builds[0].ref !== 'refs/heads/main' || builds[0].sha !== run.head_sha ||
       builds[0].path !== prefix + run.head_sha) return;
-  const {data: branch} = await github.rest.repos.getBranch({...repo, branch: 'main'});
-  if (branch.commit.sha === run.head_sha) return run;
+  const getTip = async () => (await github.rest.repos.getBranch({...repo, branch: 'main'})).data.commit.sha;
+  const tip = await getTip();
+  if (tip === run.head_sha) return run;
+  try {
+    if (await docsOnlyAdvance({github, repo}, run.head_sha, tip) && await getTip() === tip) return run;
+  } catch (error) {
+    core.warning(`Could not verify documentation-only changes on main: ${error.message}`);
+  }
 }
 
 async function latestBuild({github, repo}, pr) {
@@ -98,7 +120,7 @@ function dueAt(run, now) {
 
 async function recoverMacCapacity({github, context, core, now = Date.now}) {
   const repo = context.repo;
-  const api = {github, repo};
+  const api = {github, repo, core};
   const pulls = await github.paginate(github.rest.pulls.list, {...repo, state: 'open', per_page: 100});
   const due = [];
   for (const pr of pulls) {
@@ -107,7 +129,7 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
     if (time !== undefined) due.push({pr, run, time});
   }
   const {data: repository} = await github.rest.repos.get(repo);
-  const main = await latestMainPush(api, repository);
+  const main = await latestMainPush(api, repository, now());
   const mainTime = dueAt(main, now());
   if (mainTime !== undefined) due.push({run: main, time: mainTime});
   due.sort((a, b) => a.time - b.time || a.run.id - b.run.id);
@@ -121,7 +143,7 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
         {...repo, run_id: run.id, filter: 'latest', per_page: 100});
       if (!await onlyMacCapacityFailed({...api, jobs, event: run.event})) continue;
       const latest = pr ? await latestBuild(api, (await github.rest.pulls.get({...repo, pull_number: pr.number})).data)
-        : await latestMainPush(api, repository);
+        : await latestMainPush(api, repository, now());
       if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now()) === undefined) continue;
       await github.rest.actions.reRunWorkflowFailedJobs({...repo, run_id: run.id});
     } catch (error) {

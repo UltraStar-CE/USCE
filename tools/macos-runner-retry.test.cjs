@@ -38,7 +38,8 @@ const push = {...run, id: 47359538700, event: 'push', head_branch: 'main', head_
   }]};
 
 function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs = [run], newest = runs,
-  annotations = [note], conflict, mainPush, latestPush = mainPush, mainTip = sha, latestTip = mainTip} = {}) {
+  annotations = [note], conflict, mainPush, latestPush = mainPush, mainTip = sha, latestTip = mainTip,
+  comparisons = {}} = {}) {
   const retried = [];
   const lists = new Map();
   let pushCalls = 0, tipCalls = 0;
@@ -58,6 +59,11 @@ function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs
     async getBranch(args) {
       assert.equal(args.branch, 'main');
       return {data: {commit: {sha: tipCalls++ ? latestTip : mainTip}}};
+    },
+    async compareCommitsWithBasehead({basehead}) {
+      const data = comparisons[basehead];
+      if (!data) throw Object.assign(new Error('Comparison unavailable'), {status: 404});
+      return {data};
     },
   };
   const github = {rest: {actions, checks, repos, pulls: pullsApi}, async paginate(method, args) {
@@ -100,6 +106,47 @@ test('recover only the latest main push for the current trusted branch tip', asy
     const f = fixture({pulls: [], mainPush: push, jobs, ...change});
     await f.recover();
     assert.deepEqual(f.retried, []);
+  }
+});
+
+test('retry the original main run across verified documentation-only advances', async () => {
+  const tip = 'c'.repeat(40);
+  const file = {filename: 'doc/upstream/usdx-forks.json', status: 'modified'};
+  const comparison = (to, parent, files = [file]) => ({status: 'ahead', base_commit: {sha},
+    merge_base_commit: {sha}, commits: [{sha: to, parents: [{sha: parent}]}], files});
+  const first = comparison(merge, sha);
+  const second = comparison(tip, merge, [file, {filename: 'README.md', status: 'added'}]);
+  const key = sha + '...' + tip;
+  const comparisons = {[sha + '...' + merge]: first, [key]: second};
+  const options = {mainPush: push, pulls: [], mainTip: tip, comparisons,
+    jobs: [arm, ...platforms.filter(job => job.name.startsWith('Platforms /'))]};
+  const f = fixture(options);
+  await f.recover();
+  assert.deepEqual(f.retried, [{...repo, run_id: push.id}]);
+  for (const change of [{files: undefined}, {files: []}, {files: Array(300).fill(file)},
+    {files: [{...file, filename: 'src/game.pas'}]}, {files: [{...file, status: 'renamed', previous_filename: 'src/a.pas'}]},
+    {files: [{status: 'modified'}]}, {files: [{...file, status: 'renamed'}]}, {status: 'diverged'},
+    {merge_base_commit: {sha: merge}}, {commits: [{sha: merge}]}]) {
+    const f = fixture({...options, comparisons: {...comparisons, [key]: {...second, ...change}}});
+    await f.recover();
+    assert.deepEqual(f.retried, []);
+  }
+  for (const change of [{latestTip: merge}, {comparisons: {}},
+    {comparisons: {...comparisons, [sha + '...' + merge]: {...first, files: [{...file, filename: 'src/game.pas'}]}}}]) {
+    const f = fixture({...options, ...change});
+    await f.recover();
+    assert.deepEqual(f.retried, []);
+  }
+  const chain = {};
+  let prev = sha;
+  for (let n = 1; n <= 11; n++) {
+    const tip = n.toString(16).padStart(40, '0');
+    chain[sha + '...' + tip] = comparison(tip, prev);
+    prev = tip;
+    if (n < 10) continue;
+    const f = fixture({...options, comparisons: chain, mainTip: tip});
+    await f.recover();
+    assert.equal(f.retried.length, n === 10 ? 1 : 0);
   }
 });
 

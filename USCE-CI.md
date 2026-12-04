@@ -35,8 +35,10 @@ when those jobs finish, so waiting for a Mac does not tie up a Linux runner.
 Every code PR requires a successful native Apple Silicon build on the standard
 `macos-15` runner. If GitHub records that it could not assign the Mac before
 any steps ran, a scheduled workflow can retry the failed jobs on the same
-revision. It checks open PRs and the latest push to `main` twice an hour,
-rechecks that the revision is current, and spaces out repeated attempts.
+revision. It checks current PR revisions and the latest code build on `main`
+twice an hour. A later documentation-only change can still leave that build
+eligible. The result belongs to the original commit. Repeated attempts are
+spaced further apart.
 The PR remains blocked between attempts. An actual compiler, test or package
 failure needs a fix. GitHub limits reruns to 50 and to the first 30 days of a
 workflow run; an expired run needs a fresh build.
