@@ -819,13 +819,12 @@ begin
     if HasDocumentUI then VUMeter := TVUMeter.Create(0, 0, 0, 0)
     else
     begin
-      YNextWidget := Round(SelectsS[SelectAssigneeID].Y + SelectsS[SelectAssigneeID].H + BarUpperSpacing);
-      VUMeter := TVUMeter.Create(SelectsS[SelectAssigneeID].TextureSBG.X, YNextWidget, SelectsS[SelectAssigneeID].TextureSBG.W, 2.0*BarHeight);
-      YNextWidget := Round(VUMeter.Y + VUMeter.H + BarLowerSpacing);
+      VUMeter := TVUMeter.Create(SelectsS[SelectAssigneeID].TextureSBG.X,
+        Round(SelectsS[SelectAssigneeID].Y + SelectsS[SelectAssigneeID].H + BarUpperSpacing),
+        SelectsS[SelectAssigneeID].TextureSBG.W, 2.0 * BarHeight);
       NumWidgets := Length(Widgets);
       SetLength(Widgets, NumWidgets + 1);
       Widgets[NumWidgets] := VUMeter;
-
     end;
 
     SelectThresholdID := AddSelectSlide('SING_OPTIONS_SOUND_THRESHOLD', Ini.ThresholdIndex, IThreshold);
