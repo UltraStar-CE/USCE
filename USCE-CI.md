@@ -11,6 +11,11 @@ Code, build scripts, workflows and embedded build resources run Windows, Linux
 AppImage and Apple Silicon macOS builds. The Linux build runs the video clock
 unit test. Release candidates also build the Intel macOS DMG and Ubuntu 22.04
 package, and run video rendering and playback tests with and without libmpv.
+Routine macOS checks use GitHub's standard Intel runner to compile and sign the
+Apple Silicon DMG. They run the filesystem and phone-audio tests natively on
+Intel and check the architecture and deployment target of the packaged binaries.
+For releases the Apple Silicon and Intel jobs each run on matching macOS 15
+hardware, including the phone-audio tests.
 Pull requests also run both video configurations when they change media,
 rendering, video tests or the build files those tests use.
 Documentation, repository banners and translation-only changes run

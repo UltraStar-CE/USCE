@@ -26,8 +26,12 @@ fi
 export MACOSX_DEPLOYMENT_TARGET
 export PREFIX="$root/prefix/$ARCH"
 mkdir -p "$PREFIX"
-export PATH="$PREFIX/bin:$PATH"
-PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+if [[ $ARCH == "$HOST_ARCH" ]]; then
+	export PATH="$PREFIX/bin:$PATH"
+else
+	# Build tools must run on the host. Libraries must belong to the target.
+	export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
+fi
 shopt -s extglob
 
 export CC=clang
@@ -183,7 +187,11 @@ task_sdl2_image() {
 
 task_sqlite() {
 	start_build sqlite SQLite || return 0
-	./configure "${CONFIGURE_DEFAULT_OPTIONS[@]}" LDFLAGS="-arch $ARCH"
+	local cross=()
+	if [[ $ARCH != "$HOST_ARCH" ]]; then
+		cross=(--host="${ARCH/arm64/aarch64}-apple-darwin")
+	fi
+	./configure "${CONFIGURE_DEFAULT_OPTIONS[@]}" "${cross[@]}" LDFLAGS="-arch $ARCH"
 	make $makearg
 	make install
 	make distclean
@@ -214,8 +222,8 @@ task_portaudio() {
 
 task_dav1d() {
 	start_build dav1d || return 0
-	local CROSS_SETUP=
-	if [[ $ARCH != $TARGET_CPU ]]; then
+	local cross=()
+	if [[ $ARCH != "$HOST_ARCH" ]]; then
 		echo -e "[binaries]
 c = ['clang', '-arch', '$ARCH']
 ar = 'ar'
@@ -224,12 +232,12 @@ nasm = 'nasm'
 
 [host_machine]
 system = 'darwin'
-cpu_family = '$ARCH'
+cpu_family = '${ARCH/arm64/aarch64}'
 cpu = '$ARCH'
 endian = 'little'" > cross_setup.txt
-		CROSS_SETUP="--cross-file cross_setup.txt"
+		cross=(--cross-file cross_setup.txt)
 	fi
-	meson setup --prefix "$PREFIX" --libdir=lib -Denable_tools=false -Denable_tests=false $CROSS_SETUP build
+	meson setup --prefix "$PREFIX" --libdir=lib -Denable_tools=false -Denable_tests=false "${cross[@]}" build
 	meson install -C build
 	rm -rf build
 	rm -f cross_setup.txt

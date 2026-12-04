@@ -136,13 +136,14 @@ test('unavailable failure details cannot make a failed build pass', async () => 
   await assert.rejects(waitForBuilds(f.args), /Required main.yml finished with failure/);
 });
 
-test('macOS uses the upstream runner, targets and shared compiler cache', () => {
+test('ordinary CI cross-builds on a free Intel Mac and release tests run on each native architecture', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/platform-builds.yml'), 'utf8');
   const mac = workflow.split('\n  build_mac:\n')[1].split('\n  build_linux:\n')[0];
   assert.match(mac, /name: Build for MacOS \(\$\{\{ matrix\.arch == 'arm64' && 'ARM' \|\| 'x86' \}\}\)/);
-  assert.match(mac, /runs-on: macos-15\n/);
+  assert.match(mac, /runs-on:.*inputs\.release-version == '' && 'macos-26-intel'.*matrix\.arch == 'arm64' && 'macos-15' \|\| 'macos-15-intel'/);
+  assert.match(mac, /ctest --test-dir "\$tests" --output-on-failure --no-tests=error/);
   assert.match(mac, /inputs\.release-version != '' && '\["arm64","x86_64"\]' \|\| '\["arm64"\]'/);
   assert.match(mac, /FPC_CPU_TARGET=aarch64.*\n.*MAC_ARTIFACT_ARCH=ARM/);
   assert.match(mac, /FPC_CPU_TARGET=x86_64.*\n.*MAC_ARTIFACT_ARCH=x86/);
@@ -153,7 +154,8 @@ test('macOS uses the upstream runner, targets and shared compiler cache', () => 
   const keys = [...mac.matchAll(/^          key: (mac-fpc-.+)$/gm)].map(match => match[1]);
   assert.equal(keys.length, 2);
   assert.equal(keys[0], keys[1]);
+  assert.match(keys[0], /MAC_BUILD_HOST/);
   assert.doesNotMatch(keys[0], /matrix\.arch/);
   assert.match(mac, /if: inputs\.use-caches\n\s+uses: actions\/cache\/restore@v6/);
-  assert.match(mac, /if: inputs\.use-caches && steps\.restore-fpc\.outputs\.cache-hit != 'true' && matrix\.arch == 'arm64'\n\s+uses: actions\/cache\/save@v6/);
+  assert.match(mac, /if: inputs\.use-caches && steps\.restore-fpc\.outputs\.cache-hit != 'true'\n\s+uses: actions\/cache\/save@v6/);
 });
