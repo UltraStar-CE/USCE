@@ -1,11 +1,11 @@
 'use strict';
 
+const {onlyMacCapacityFailed} = require('./macos-capacity.cjs');
 const minute = 60_000;
 const day = 24 * 60 * minute;
-const arm = 'Platforms / Build for MacOS (ARM)';
-const intel = 'Platforms / Build for MacOS (x86)';
 const gate = 'Check trailing whitespace';
-const acquisition = 'The job was not acquired by Runner of type hosted even after multiple attempts';
+const waiting = 'Waiting for native macOS';
+const classifier = 'Identify native macOS allocation failure';
 
 function requiredGateBlocked(job) {
   if (job.conclusion === 'skipped') return true;
@@ -15,32 +15,21 @@ function requiredGateBlocked(job) {
     unsuccessful[0].name === 'Require validation results';
 }
 
-async function onlyMacCapacityFailed({github, repo, jobs, event = 'pull_request'}) {
-  const named = name => jobs.filter(job => job.name === name);
-  if (named(arm).length !== 1 || named(intel).length > 1 || jobs.some(job => job.status !== 'completed')) return false;
-  if ([...named(arm), ...named(intel)].some(job => !['success', 'cancelled'].includes(job.conclusion))) return false;
-  const required = ['Platforms / Resolve build source', 'Platforms / Build for Windows', 'Platforms / Build for Linux'];
+async function retryableRun({github, repo, jobs, event}) {
+  if (!await onlyMacCapacityFailed({github, repo, jobs})) return false;
+  const other = jobs.filter(job => !job.name.startsWith('Platforms / '));
+  if (other.some(job => job.status !== 'completed')) return false;
+  const named = name => other.filter(job => job.name === name);
   if (event === 'pull_request') {
-    if (named(gate).length !== 1 || !requiredGateBlocked(named(gate)[0])) return false;
-    required.push('Select PR checks', 'Whitespace and bundled theme');
+    for (const name of ['Select PR checks', 'Whitespace and bundled theme']) {
+      if (named(name).length !== 1 || named(name)[0].conclusion !== 'success') return false;
+    }
+    if (named(waiting).length) {
+      if (named(waiting).length !== 1 || named(waiting)[0].conclusion !== 'success' || named(gate).length ||
+          named(classifier).length !== 1 || named(classifier)[0].conclusion !== 'success') return false;
+    } else if (named(gate).length !== 1 || !requiredGateBlocked(named(gate)[0])) return false;
   } else if (event !== 'push' || named(gate).some(job => job.conclusion !== 'skipped')) return false;
-  for (const name of required) {
-    const matches = named(name);
-    if (matches.length !== 1 || matches[0].conclusion !== 'success') return false;
-  }
-
-  const failed = jobs.filter(job => job.name !== gate && !['success', 'skipped'].includes(job.conclusion));
-  if (!failed.length || failed.some(job => ![arm, intel].includes(job.name) ||
-      job.conclusion !== 'cancelled' || !Number.isSafeInteger(job.id) || job.id <= 0 ||
-      job.runner_id !== 0 || job.runner_name !== '' || job.labels?.length !== 1 ||
-      job.labels[0] !== 'macos-15' || !Array.isArray(job.steps) || job.steps.length !== 0)) return false;
-  for (const job of failed) {
-    const notes = await github.paginate(github.rest.checks.listAnnotations,
-      {...repo, check_run_id: job.id, per_page: 100});
-    const errors = notes.filter(note => note.annotation_level === 'failure');
-    if (!errors.length || errors.some(note => note.message !== acquisition)) return false;
-  }
-  return true;
+  return other.every(job => job.name === gate || ['skipped', 'success'].includes(job.conclusion));
 }
 
 async function docsOnlyAdvance({github, repo}, built, tip) {
@@ -111,10 +100,13 @@ async function latestBuild({github, repo}, pr) {
 }
 
 function dueAt(run, now) {
-  if (run?.status !== 'completed' || run.conclusion !== 'failure' || !Number.isInteger(run.run_attempt) ||
-      run.run_attempt < 1 || run.run_attempt > 50 || !(now < Date.parse(run.created_at) + 30 * day)) return;
+  if (run?.status !== 'completed' || !['failure', 'cancelled'].includes(run.conclusion) || !Number.isInteger(run.run_attempt) ||
+      run.run_attempt < 1 || run.run_attempt > 50) return;
+  const [created, started, updated] = [run.created_at, run.run_started_at, run.updated_at]
+    .map(value => typeof value === 'string' ? Date.parse(value) : NaN);
+  if (!(created <= started && started <= updated && updated <= now && now < created + 30 * day)) return;
   const delay = Math.min(30 * minute * 2 ** (run.run_attempt - 1), day);
-  const due = Date.parse(run.updated_at) + delay;
+  const due = Math.max(started + 50 * minute, updated + delay);
   if (due <= now) return due;
 }
 
@@ -141,7 +133,7 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
       // Include successful jobs retained from earlier attempts when only failed jobs were rerun.
       const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun,
         {...repo, run_id: run.id, filter: 'latest', per_page: 100});
-      if (!await onlyMacCapacityFailed({...api, jobs, event: run.event})) continue;
+      if (!await retryableRun({...api, jobs, event: run.event})) continue;
       const latest = pr ? await latestBuild(api, (await github.rest.pulls.get({...repo, pull_number: pr.number})).data)
         : await latestMainPush(api, repository, now());
       if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now()) === undefined) continue;
@@ -157,4 +149,4 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
   }
 }
 
-module.exports = {recoverMacCapacity, onlyMacCapacityFailed, dueAt};
+module.exports = {recoverMacCapacity, dueAt};

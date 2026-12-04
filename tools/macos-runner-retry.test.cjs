@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {recoverMacCapacity, onlyMacCapacityFailed, dueAt} = require('./macos-runner-retry.cjs');
+const {recoverMacCapacity, dueAt} = require('./macos-runner-retry.cjs');
 
 const now = Date.parse('2026-12-04T15:00:00Z');
 const minute = 60_000;
@@ -18,7 +18,7 @@ function metadata(number, tested = merge) {
 }
 const run = {id: 47301100576, path: '.github/workflows/main.yml', event: 'pull_request',
   run_attempt: 2, status: 'completed', conclusion: 'failure', head_branch: 'branch', head_sha: sha,
-  head_repository: {id: 42}, ...metadata(502), updated_at: ago(61), created_at: ago(190)};
+  head_repository: {id: 42}, ...metadata(502), updated_at: ago(61), run_started_at: ago(80), created_at: ago(190)};
 // GitHub's unassigned job and failure annotation in #502, run 47301100576.
 const arm = {id: 144932598569, name: 'Platforms / Build for MacOS (ARM)', run_attempt: 2,
   status: 'completed', conclusion: 'cancelled', labels: ['macos-15'], runner_id: 0, runner_name: '', steps: []};
@@ -27,6 +27,8 @@ const note = {annotation_level: 'failure', message: 'The job was not acquired by
 const whitespace = {name: 'Whitespace and bundled theme', status: 'completed', conclusion: 'success'};
 const gate = {name: 'Check trailing whitespace', status: 'completed', conclusion: 'failure',
   steps: [{name: 'Require validation results', conclusion: 'failure'}]};
+const waiting = {...whitespace, name: 'Waiting for native macOS'};
+const classifier = {...whitespace, name: 'Identify native macOS allocation failure'};
 const windows = {name: 'Platforms / Build for Windows', status: 'completed', conclusion: 'success', run_attempt: 1};
 const platforms = [windows, ...['Select PR checks', 'Platforms / Resolve build source', 'Platforms / Build for Linux']
   .map(name => ({...windows, name}))];
@@ -152,39 +154,58 @@ test('retry the original main run across verified documentation-only advances', 
 
 test('one atomic rerun recovers native Mac capacity and repeats the dependent gate', async () => {
   for (const jobs of [[arm, ...others], [arm, intel, ...others],
-    [arm, ...platforms, whitespace, {...gate, conclusion: 'skipped', steps: []}]]) {
+    [arm, ...platforms, whitespace, {...gate, conclusion: 'skipped', steps: []}],
+    [arm, ...platforms, whitespace, classifier, waiting]]) {
     const f = fixture({jobs});
     await f.recover();
     assert.deepEqual(f.retried, [{...repo, run_id: run.id}]);
   }
 });
 
-test('real failures, started jobs, unknown or ambiguous metadata never trigger a retry', async () => {
-  for (const change of [{runner_id: 7}, {runner_name: 'Runner'}, {steps: undefined},
-    {steps: [{name: 'Checkout', conclusion: 'cancelled'}]}, {conclusion: 'failure'},
-    {status: 'in_progress'}, {labels: ['macos-latest']}, {name: 'Candidate platforms / Build for MacOS (ARM)'}]) {
-    assert.equal(await onlyMacCapacityFailed(fixture({jobs: [{...arm, ...change}, ...others]})), false);
+test('a provider-cancelled run needs both recorded Mac evidence and valid sibling checks', async () => {
+  const jobs = [arm, ...platforms, whitespace, classifier, waiting];
+  const runs = [{...run, conclusion: 'cancelled', created_at: ago(2 * 1440)}];
+  for (const change of [{annotations: []}, {jobs: [arm, ...platforms, whitespace, waiting]},
+    {jobs: [...jobs, gate]}, {jobs: [...jobs, {...whitespace, name: 'Automation', conclusion: 'failure'}]},
+    {jobs: [arm, ...platforms, gate, {...whitespace, conclusion: 'failure'}]},
+    {jobs: [arm, ...platforms, whitespace, {...gate, steps: [...gate.steps, {name: 'other', conclusion: 'failure'}]}]}]) {
+    const f = fixture({jobs, runs, ...change});
+    await f.recover();
+    assert.deepEqual(f.retried, []);
   }
-  for (const jobs of [[...others], [arm, arm, ...others], [arm, ...others, {...windows, conclusion: 'failure'}],
-    [arm, ...platforms, gate, {...whitespace, conclusion: 'failure'}], [arm, ...platforms, whitespace, {...gate, steps: []}],
-    [arm, ...platforms, whitespace, {...gate, steps: [...gate.steps, {name: 'other', conclusion: 'failure'}]}],
-    [arm, ...platforms, whitespace, {...gate, steps: [{name: 'Whitespace errors', conclusion: 'failure'}]}]]) {
-    assert.equal(await onlyMacCapacityFailed(fixture({jobs})), false);
-  }
-  for (const annotations of [[], [{...note, annotation_level: 'notice'}],
-    [note, {...note, message: 'Another failure'}]]) {
-    assert.equal(await onlyMacCapacityFailed(fixture({annotations})), false);
-  }
+  const f = fixture({jobs, runs});
+  await f.recover();
+  assert.deepEqual(f.retried, [{...repo, run_id: run.id}]);
 });
 
 test('capacity retries back off and respect the 30-day and 50-rerun GitHub limits', () => {
   for (const [attempt, delay] of [[1, 30], [2, 60], [3, 120], [7, 1440], [50, 1440]]) {
-    assert.equal(dueAt({...run, run_attempt: attempt, updated_at: ago(delay)}, now), now);
-    assert.equal(dueAt({...run, run_attempt: attempt, updated_at: ago(delay - 1)}, now), undefined);
+    const r = {...run, run_attempt: attempt, run_started_at: ago(delay + 20), created_at: ago(delay + 100)};
+    assert.equal(dueAt({...r, updated_at: ago(delay)}, now), now);
+    assert.equal(dueAt({...r, updated_at: ago(delay - 1)}, now), undefined);
   }
   for (const patch of [{created_at: ago(30 * 1440)}, {run_attempt: 51}, {run_attempt: 0},
-    {status: 'in_progress'}, {conclusion: 'cancelled'}, {conclusion: 'success'}, {updated_at: null}]) {
+    {status: 'in_progress'}, {conclusion: 'timed_out'}, {conclusion: 'success'}, {updated_at: null},
+    {run_started_at: null}, {run_started_at: 'invalid'}, {created_at: 'invalid'}, {run_started_at: ago(60)},
+    {run_started_at: ago(191)}, {updated_at: ago(-1)}]) {
     assert.equal(dueAt({...run, ...patch}, now), undefined);
+  }
+});
+
+test('a 17-minute allocation failure waits until 50 minutes after this attempt started', () => {
+  const r = {...run, run_attempt: 1, created_at: ago(50), run_started_at: ago(50), updated_at: ago(33)};
+  assert.equal(dueAt(r, now - 1), undefined);
+  assert.equal(dueAt(r, now), now);
+});
+
+test('leave queued and running builds alone even after a day', async () => {
+  for (const age of [51, 24 * 60 + 1]) {
+    for (const status of ['queued', 'in_progress']) {
+      const live = {...run, status, conclusion: null, created_at: ago(age + 60), run_started_at: ago(age), updated_at: ago(age - 1)};
+      const f = fixture({runs: [live]});
+      await f.recover();
+      assert.deepEqual(f.retried, []);
+    }
   }
 });
 

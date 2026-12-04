@@ -37,8 +37,10 @@ Every code PR requires a successful native Apple Silicon build on the standard
 any steps ran, a scheduled workflow can retry the failed jobs on the same
 revision. It checks current PR revisions and the latest code build on `main`
 twice an hour. A later documentation-only change can still leave that build
-eligible. The result belongs to the original commit. Repeated attempts are
-spaced further apart.
+eligible. The result belongs to the original commit. Each retry starts at least
+50 minutes after the previous attempt started and at least 30 minutes after
+GitHub reported the failure. The latter delay doubles up to one day.
+Queued and running jobs keep their place, even after 24 hours.
 The PR remains blocked between attempts. An actual compiler, test or package
 failure needs a fix. GitHub limits reruns to 50 and to the first 30 days of a
 workflow run; an expired run needs a fresh build.
