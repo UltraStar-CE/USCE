@@ -43,6 +43,9 @@ previous attempt started and at least 30 minutes after GitHub reported the
 failure. The second delay doubles on later attempts, up to 24 hours.
 A documentation-only update to `main` keeps the preceding code build eligible.
 
+New validation runs queue separately or wait in the workflow's pending queue.
+They leave running jobs and earlier queued jobs in place.
+
 The required check can stay expected throughout an outage lasting 24 hours
 or longer. Compiler, test and package failures go directly to the required
 check. GitHub allows up to 50 reruns in the first 30 days of a workflow run.
