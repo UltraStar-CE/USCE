@@ -1,0 +1,128 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {recoverMacCapacity, onlyMacCapacityFailed, dueAt} = require('./macos-runner-retry.cjs');
+
+const now = Date.parse('2026-12-04T15:00:00Z');
+const minute = 60_000;
+const ago = minutes => new Date(now - minutes * minute).toISOString();
+const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
+const sha = 'a'.repeat(40);
+const merge = 'b'.repeat(40);
+const pr = {number: 502, state: 'open', base: {ref: 'main'}, head: {repo: {id: 42}, ref: 'branch', sha}};
+const run = {id: 47301100576, path: '.github/workflows/main.yml', event: 'pull_request',
+  run_attempt: 2, status: 'completed', conclusion: 'failure', head_branch: 'branch', head_sha: sha,
+  head_repository: {id: 42}, display_title: `PR #502 @ ${merge} -> main`, updated_at: ago(61), created_at: ago(190)};
+// GitHub's unassigned job and failure annotation in #502, run 47301100576.
+const arm = {id: 144932598569, name: 'Platforms / Build for MacOS (ARM)', run_attempt: 2,
+  status: 'completed', conclusion: 'cancelled', labels: ['macos-15'], runner_id: 0, runner_name: '', steps: []};
+const intel = {...arm, id: 144932598576, name: 'Platforms / Build for MacOS (x86)'};
+const note = {annotation_level: 'failure', message: 'The job was not acquired by Runner of type hosted even after multiple attempts'};
+const whitespace = {name: 'Whitespace and bundled theme', status: 'completed', conclusion: 'success'};
+const gate = {name: 'Check trailing whitespace', status: 'completed', conclusion: 'failure',
+  steps: [{name: 'Require validation results', conclusion: 'failure'}]};
+const windows = {name: 'Platforms / Build for Windows', status: 'completed', conclusion: 'success', run_attempt: 1};
+const platforms = [windows, ...['Select PR checks', 'Platforms / Resolve build source', 'Platforms / Build for Linux']
+  .map(name => ({...windows, name}))];
+const others = [...platforms, whitespace, gate];
+
+function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs = [run], newest = runs,
+  annotations = [note], conflict} = {}) {
+  const retried = [];
+  const lists = new Map();
+  const actions = {listWorkflowRuns() {}, listJobsForWorkflowRun() {},
+    async reRunWorkflowFailedJobs(args) {
+      if (args.run_id === conflict) throw Object.assign(new Error('Already rerun'), {status: 409});
+      retried.push(args);
+    }};
+  const checks = {listAnnotations() {}};
+  const pullsApi = {list() {}, async get({pull_number}) {return {data: refreshed.find(p => p.number === pull_number)};}};
+  const github = {rest: {actions, checks, pulls: pullsApi}, async paginate(method, args) {
+    if (method === pullsApi.list) return pulls;
+    if (method === actions.listWorkflowRuns) {
+      assert.equal(args.workflow_id, 'main.yml');
+      assert.equal(args.event, 'pull_request');
+      const count = lists.get(args.head_sha) || 0;
+      lists.set(args.head_sha, count + 1);
+      return count ? newest : runs;
+    }
+    if (method === actions.listJobsForWorkflowRun) {
+      assert.equal(args.filter, 'latest');
+      return jobs;
+    }
+    assert.equal(method, checks.listAnnotations);
+    return annotations;
+  }};
+  return {github, repo, jobs, retried, async recover() {
+    await recoverMacCapacity({github, context: {repo}, core: {info() {}, warning() {}}, now: () => now});
+  }};
+}
+
+test('one atomic rerun recovers native Mac capacity and repeats the dependent gate', async () => {
+  for (const jobs of [[arm, ...others], [arm, intel, ...others],
+    [arm, ...platforms, whitespace, {...gate, conclusion: 'skipped', steps: []}]]) {
+    const f = fixture({jobs});
+    await f.recover();
+    assert.deepEqual(f.retried, [{...repo, run_id: run.id}]);
+  }
+});
+
+test('real failures, started jobs, unknown or ambiguous metadata never trigger a retry', async () => {
+  for (const change of [{runner_id: 7}, {runner_name: 'Runner'}, {steps: undefined},
+    {steps: [{name: 'Checkout', conclusion: 'cancelled'}]}, {conclusion: 'failure'},
+    {status: 'in_progress'}, {labels: ['macos-latest']}, {name: 'Candidate platforms / Build for MacOS (ARM)'}]) {
+    assert.equal(await onlyMacCapacityFailed(fixture({jobs: [{...arm, ...change}, ...others]})), false);
+  }
+  for (const jobs of [[...others], [arm, arm, ...others], [arm, ...others, {...windows, conclusion: 'failure'}],
+    [arm, ...platforms, gate, {...whitespace, conclusion: 'failure'}], [arm, ...platforms, whitespace, {...gate, steps: []}],
+    [arm, ...platforms, whitespace, {...gate, steps: [...gate.steps, {name: 'other', conclusion: 'failure'}]}],
+    [arm, ...platforms, whitespace, {...gate, steps: [{name: 'Whitespace errors', conclusion: 'failure'}]}]]) {
+    assert.equal(await onlyMacCapacityFailed(fixture({jobs})), false);
+  }
+  for (const annotations of [[], [{...note, annotation_level: 'notice'}],
+    [note, {...note, message: 'Another failure'}]]) {
+    assert.equal(await onlyMacCapacityFailed(fixture({annotations})), false);
+  }
+});
+
+test('capacity retries back off and respect the 30-day and 50-rerun GitHub limits', () => {
+  for (const [attempt, delay] of [[1, 30], [2, 60], [3, 120], [7, 1440], [50, 1440]]) {
+    assert.equal(dueAt({...run, run_attempt: attempt, updated_at: ago(delay)}, now), now);
+    assert.equal(dueAt({...run, run_attempt: attempt, updated_at: ago(delay - 1)}, now), undefined);
+  }
+  for (const patch of [{created_at: ago(30 * 1440)}, {run_attempt: 51}, {run_attempt: 0},
+    {status: 'in_progress'}, {conclusion: 'cancelled'}, {conclusion: 'success'}, {updated_at: null}]) {
+    assert.equal(dueAt({...run, ...patch}, now), undefined);
+  }
+});
+
+test('bind to the original PR, source and base ref and never rerun a superseded Build', async () => {
+  const f = fixture({refreshed: [{...pr, merge_commit_sha: 'c'.repeat(40)}]});
+  await f.recover();
+  assert.equal(f.retried.length, 1, 'main can advance while GitHub retains the original merge commit');
+  for (const patch of [{head_sha: merge}, {head_branch: 'other'}, {head_repository: {id: 1}},
+    {display_title: `PR #87 @ ${merge} -> main`}, {display_title: `PR #502 @ ${merge} -> other`},
+    {pull_requests: [{number: 99, base: {ref: 'main'}}]},
+    {event: 'workflow_dispatch'}, {path: '.github/workflows/candidate-validation.yml'}]) {
+    const f = fixture({runs: [{...run, ...patch}]});
+    await f.recover();
+    assert.deepEqual(f.retried, []);
+  }
+  for (const options of [{refreshed: [{...pr, state: 'closed'}]}, {refreshed: [{...pr, base: {ref: 'other'}}]},
+    {refreshed: [{...pr, head: {...pr.head, sha: merge}}]},
+    {newest: [run, {...run, id: run.id + 1, display_title: `PR #502 @ ${sha} -> main`, status: 'in_progress'}]},
+    {newest: [{...run, run_attempt: 3}]}]) {
+    const f = fixture(options);
+    await f.recover();
+    assert.deepEqual(f.retried, []);
+  }
+});
+
+test('the oldest due jobs get the available batch even if someone manually reruns the first one', async () => {
+  const pulls = [1, 2, 3, 4, 5].map(n => ({...pr, number: n}));
+  const runs = pulls.map(p => ({...run, id: p.number, display_title: `PR #${p.number} @ ${merge} -> main`,
+    updated_at: ago(60 + p.number)}));
+  const f = fixture({pulls, runs, conflict: 5});
+  await f.recover();
+  assert.deepEqual(f.retried.map(r => r.run_id), [4, 3, 2]);
+});
