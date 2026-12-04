@@ -68,10 +68,19 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: paths
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node tools/usce-ci.cjs "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const {base, head} = context.payload.pull_request;
+            // The merge checkout fetched both parents, including heads from forks.
+            // Load the classifier and its path rules only from the event's base.
+            require('node:child_process').execFileSync('git', ['checkout', '--quiet', '--detach', base.sha]);
+            const {pullRequestFiles, requiredWorkflows} = require('./tools/usce-ci.cjs');
+            const files = pullRequestFiles(base.sha, head.sha);
+            const required = requiredWorkflows(files);
+            core.setOutput('lint', files.some(file => !file.startsWith('doc/')));
+            core.setOutput('platforms', required.includes('main.yml'));
+            core.setOutput('automation', required.includes('usce-automation-check.yml'));
 
   lint:
     name: Whitespace and bundled theme

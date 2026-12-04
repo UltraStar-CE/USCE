@@ -44,13 +44,29 @@ async function latestBuild({github, repo}, pr) {
   if (pr.state !== 'open' || !pr.base?.ref || !pr.head.repo?.id || !/^[a-f0-9]{40}$/.test(pr.head.sha)) return;
   const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {...repo, workflow_id: 'main.yml',
     event: 'pull_request', head_sha: pr.head.sha, per_page: 100});
-  return runs.filter(r => {
-    const identity = /^PR #(\d+) @ ([a-f0-9]{40}) -> (.+)$/.exec(r.display_title);
-    return r.path === '.github/workflows/main.yml' && r.event === 'pull_request' &&
-      r.head_repository?.id === pr.head.repo.id && r.head_branch === pr.head.ref && r.head_sha === pr.head.sha &&
-      identity && Number(identity[1]) === pr.number && identity[3] === pr.base.ref &&
-      (!r.pull_requests?.length || r.pull_requests.some(link => link.number === pr.number && link.base.ref === pr.base.ref));
-  }).sort((a, b) => b.id - a.id)[0];
+  const platformPath = `${repo.owner}/${repo.repo}/.github/workflows/platform-builds.yml@`;
+  for (const run of runs.sort((a, b) => b.id - a.id)) {
+    if (run.head_repository?.id && run.head_repository.id !== pr.head.repo.id) continue;
+    if (run.head_branch && run.head_branch !== pr.head.ref) continue;
+    if (!run.head_repository?.id || !run.head_branch || run.head_sha !== pr.head.sha ||
+      run.path !== '.github/workflows/main.yml' || run.event !== 'pull_request') return;
+    const links = run.pull_requests || [];
+    const platforms = (run.referenced_workflows || []).filter(w => w.path?.startsWith(platformPath));
+    const numbers = [...links.map(link => link.number),
+      ...platforms.map(w => Number(/^refs\/pull\/(\d+)\/merge$/.exec(w.ref)?.[1]))];
+    const [number] = numbers;
+    if (!Number.isSafeInteger(number) || number <= 0 || numbers.some(n => n !== number)) return;
+    if (number !== pr.number) continue;
+    // The title is supplied by the PR workflow. Identify the latest run using GitHub's
+    // metadata first; never fall back to an older run if the latest cannot be verified.
+    if (platforms.length !== 1) return;
+    if (links.some(link => link.base?.ref !== pr.base.ref || link.head?.sha !== pr.head.sha ||
+      link.head?.repo?.id !== pr.head.repo.id || link.head?.ref !== pr.head.ref)) return;
+    const {sha, path} = platforms[0];
+    if (/^[a-f0-9]{40}$/.test(sha) && path === platformPath + sha &&
+      run.display_title === `PR #${pr.number} @ ${sha} -> ${pr.base.ref}`) return run;
+    return;
+  }
 }
 
 function dueAt(run, now) {

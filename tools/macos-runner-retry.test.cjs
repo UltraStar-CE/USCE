@@ -10,9 +10,15 @@ const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
 const sha = 'a'.repeat(40);
 const merge = 'b'.repeat(40);
 const pr = {number: 502, state: 'open', base: {ref: 'main'}, head: {repo: {id: 42}, ref: 'branch', sha}};
+function metadata(number, tested = merge) {
+  return {pull_requests: [{number, head: pr.head, base: pr.base}],
+    referenced_workflows: [{path: `UltraStar-CE/USCE/.github/workflows/platform-builds.yml@${tested}`,
+      ref: `refs/pull/${number}/merge`, sha: tested}],
+    display_title: `PR #${number} @ ${tested} -> main`};
+}
 const run = {id: 47301100576, path: '.github/workflows/main.yml', event: 'pull_request',
   run_attempt: 2, status: 'completed', conclusion: 'failure', head_branch: 'branch', head_sha: sha,
-  head_repository: {id: 42}, display_title: `PR #502 @ ${merge} -> main`, updated_at: ago(61), created_at: ago(190)};
+  head_repository: {id: 42}, ...metadata(502), updated_at: ago(61), created_at: ago(190)};
 // GitHub's unassigned job and failure annotation in #502, run 47301100576.
 const arm = {id: 144932598569, name: 'Platforms / Build for MacOS (ARM)', run_attempt: 2,
   status: 'completed', conclusion: 'cancelled', labels: ['macos-15'], runner_id: 0, runner_name: '', steps: []};
@@ -120,9 +126,35 @@ test('bind to the original PR, source and base ref and never rerun a superseded 
 
 test('the oldest due jobs get the available batch even if someone manually reruns the first one', async () => {
   const pulls = [1, 2, 3, 4, 5].map(n => ({...pr, number: n}));
-  const runs = pulls.map(p => ({...run, id: p.number, display_title: `PR #${p.number} @ ${merge} -> main`,
+  const runs = pulls.map(p => ({...run, ...metadata(p.number), id: p.number,
     updated_at: ago(60 + p.number)}));
   const f = fixture({pulls, runs, conflict: 5});
   await f.recover();
   assert.deepEqual(f.retried.map(r => r.run_id), [4, 3, 2]);
+});
+
+test('a newer ambiguous or malformed same-head run blocks recovery of an older run', async () => {
+  const other = metadata(87);
+  for (const patch of [
+    {display_title: 'arbitrary text'}, {display_title: other.display_title},
+    {head_repository: null}, {head_branch: null},
+    {display_title: `PR #502 @ ${sha} -> main`},
+    {pull_requests: [], referenced_workflows: []},
+    {referenced_workflows: other.referenced_workflows},
+    {referenced_workflows: [...run.referenced_workflows, ...other.referenced_workflows]},
+    {pull_requests: [], referenced_workflows: [{...run.referenced_workflows[0], path: 'elsewhere@' + merge}]},
+    {pull_requests: [{number: 502, base: {ref: 'different'}, head: pr.head}]}
+  ]) {
+    const f = fixture({newest: [run, {...run, id: run.id + 1, ...patch}]});
+    await f.recover();
+    assert.deepEqual(f.retried, []);
+  }
+});
+
+test('GitHub merge refs distinguish two PRs sharing a head even with empty PR links and a misleading title', async () => {
+  const ours = {...run, pull_requests: []};
+  const other = {...run, ...metadata(87), id: run.id + 1, pull_requests: [], display_title: run.display_title};
+  const f = fixture({runs: [ours, other]});
+  await f.recover();
+  assert.deepEqual(f.retried, [{...repo, run_id: ours.id}]);
 });

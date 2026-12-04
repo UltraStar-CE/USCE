@@ -4,25 +4,27 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {validationScope} = require('./usce-ci.cjs');
+const {requiredWorkflows} = require('./usce-ci.cjs');
 const sha = 'a'.repeat(40);
 const context = {repo: {owner: 'UltraStar-CE', repo: 'USCE'}};
 
-test('PR scope distinguishes docs, whitespace, platform and automation validation', () => {
+test('Trusted path rules distinguish docs, platform and automation changes', () => {
   const cases = [
-    [['doc/demo.pas'], false, false, false],
-    [['README.md', 'GOVERNANCE.md', 'branding/logo.png', 'game/languages/English.ini'], true, false, false],
-    [['src/README.md', 'dists/linux/readme.txt', 'tools/readme.md'], true, false, false],
-    [['src/deleted.pas', 'doc/renamed.md'], true, true, false],
-    [['.github/workflows/main.yml', 'tools/test.cjs'], true, true, true],
-    [Array.from({length: 3001}, (_, i) => `doc/${i}.md`).concat('extra/new.cpp'), true, true, false],
+    [['doc/demo.pas'], false, false],
+    [['README.md', 'GOVERNANCE.md', 'branding/logo.png', 'game/languages/English.ini'], false, false],
+    [['src/README.md', 'dists/linux/readme.txt', 'tools/readme.md'], false, false],
+    [['src/deleted.pas', 'doc/renamed.md'], true, false],
+    [['.github/workflows/main.yml', 'tools/test.cjs'], true, true],
+    [Array.from({length: 3001}, (_, i) => `doc/${i}.md`).concat('extra/new.cpp'), true, false],
   ];
-  for (const [files, lint, platforms, automation] of cases) {
-    assert.deepEqual(validationScope(files), {lint, platforms, automation});
+  for (const [files, platforms, automation] of cases) {
+    const required = requiredWorkflows(files);
+    assert.equal(required.includes('main.yml'), platforms);
+    assert.equal(required.includes('usce-automation-check.yml'), automation);
   }
   for (const file of ['src/base/UMain.pas', 'new-code.pas', 'configure.ac', 'Makefile.in',
     'dists/linux/Makefile', 'CMakeLists.txt', 'sub/CMakeLists.txt', 'LICENSE', 'icons/usce.ico', 'game/plugins/test.usdx']) {
-    assert(validationScope([file]).platforms, file);
+    assert(requiredWorkflows([file]).includes('main.yml'), file);
   }
 });
 

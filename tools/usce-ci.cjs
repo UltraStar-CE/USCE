@@ -25,12 +25,11 @@ function selected(path, patterns) {
   return included;
 }
 
-function validationScope(files) {
-  return {
-    lint: files.some(path => !path.startsWith('doc/')),
-    platforms: files.some(path => selected(path, scope.build)),
-    automation: files.some(path => selected(path, scope.automation)),
-  };
+function requiredWorkflows(files) {
+  const workflows = [];
+  if (files.some(path => selected(path, scope.build))) workflows.push('main.yml');
+  if (files.some(path => selected(path, scope.automation))) workflows.push('usce-automation-check.yml');
+  return workflows;
 }
 
 function workflowJob(jobs, name) {
@@ -50,11 +49,4 @@ function pullRequestFiles(base, head, cwd) {
     options).split('\0').filter(Boolean);
 }
 
-if (require.main === module) {
-  const files = pullRequestFiles(process.argv[2], process.argv[3]);
-  for (const [name, required] of Object.entries(validationScope(files))) {
-    console.log(`${name}=${required}`);
-  }
-}
-
-module.exports = {selected, validationScope, pullRequestFiles, workflowJob};
+module.exports = {selected, requiredWorkflows, pullRequestFiles, workflowJob};
