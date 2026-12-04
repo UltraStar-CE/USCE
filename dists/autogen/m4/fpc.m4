@@ -307,7 +307,7 @@ AC_DEFUN([AC_PROG_FPC_CHECK],
     echo "[$3]" > conftest.pp
 
     # compile test file
-    ${PPC} [$2] conftest.pp >> config.log 2>&1
+    ${PPC} $FPC_CPU_FLAG [$2] conftest.pp >> config.log 2>&1
 
     # check if test file was compiled
     if test -f conftest || test -f conftest.exe; then
