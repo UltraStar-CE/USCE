@@ -73,6 +73,7 @@ procedure RegisterStockAudience(Game: TPartyGame);
     Mode.Name := Name;
     Mode.SessionOption := SessionOption;
     Mode.CanParty := true;
+    if SessionOption = 'audience_choice' then Mode.TeamCount := Mode.TeamCount and not 1;
     Game.RegisterMode(Mode);
   end;
 

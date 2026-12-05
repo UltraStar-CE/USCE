@@ -9,10 +9,70 @@ uses
 var
   Tracks: array[0..1] of TLines;
   Track, FirstBeat, Offset: integer;
+  Mix: TQuizMix;
 
 procedure Check(Value: boolean; const Failure: string);
 begin
   if not Value then raise Exception.Create(Failure);
+end;
+
+procedure CheckHints;
+var
+  Rules: TPartyQuizRules;
+  Previous, Current, Initial: UTF8String;
+  Step, I, Revealed: integer;
+  Varied: boolean;
+begin
+  Rules := TPartyQuizRules.Create;
+  try
+    Check(Rules.Start('ABCDEFGHIJKLMNOPQRST', 'abcdefghijklmnopqrst', ['artist', 'title'], nil, false),
+      'Start a question with both hints');
+    Initial := '____________________ / ____________________';
+    Previous := Rules.HintFor(0);
+    Check((Previous = Initial) and (Rules.HintFor(13749) = Initial), 'Every letter starts hidden');
+    for Step := 1 to 4 do
+    begin
+      Current := Rules.HintFor(Step * 13750);
+      Revealed := 0;
+      for I := 1 to Length(Current) do
+        if Current[I] <> Previous[I] then
+        begin
+          Check((Previous[I] = '_') and (Current[I] <> '_'), 'Previously shown letters stay revealed');
+          Inc(Revealed);
+        end;
+      Check(Revealed = 1, 'Reveal one new position across both fields per step');
+      Check(Rules.HintFor(Step * 13750 + 1) = Current, 'Stable hints between steps');
+      Previous := Current;
+    end;
+    Check((Rules.HintFor(59999) = Current) and (Rules.HintFor(0) = Initial),
+      'Stop at the reveal budget and keep the original mask stable');
+    Revealed := 0;
+    for I := 1 to 20 do
+      if Current[I] <> '_' then Inc(Revealed);
+    Check(Revealed = 2, 'The reveal budget is applied per field');
+    Varied := false;
+    RandSeed := 31;
+    for I := 1 to 8 do
+    begin
+      Check(Rules.Start('ABCDEFGHIJKLMNOPQRST', 'abcdefghijklmnopqrst', ['artist', 'title'], nil, false),
+        'Start a fresh question');
+      Varied := Varied or (Rules.HintFor(59999) <> Current);
+    end;
+    Check(Varied, 'A fresh question samples new random letter positions');
+
+    Check(Rules.Start('Unrequested Artist', 'é / Ǉ-𐐀', ['title'], nil, false), 'Start a Unicode title-only question');
+    Check(Rules.HintFor(0) = '_ / _-_', 'Mask Unicode letters and combining marks while preserving separators');
+    Current := Rules.HintFor(59999);
+    Check((Current = 'é / _-_') or (Current = '_ / Ǉ-_') or (Current = '_ / _-𐐀'),
+      'A revealed Unicode letter keeps its combining marks and surrogate pair');
+    Check((Rules.AnswerFor('artist') = '') and (Rules.AnswerFor('title') = 'é / Ǉ-𐐀'),
+      'Expose the original answer only for the requested field');
+
+    Check(Rules.Start('É', 'Unrequested Title', ['artist'], nil, false), 'Start a one-letter question');
+    Check((Rules.HintFor(0) = '_') and (Rules.HintFor(59999) = '_'), 'Never reveal a whole one-letter answer early');
+  finally
+    Rules.Free;
+  end;
 end;
 
 procedure CheckRules;
@@ -54,7 +114,8 @@ begin
     Check((Mode >= 0) and Game.Modes[Mode].PrivateQuiz, 'Register native quiz');
     Check((Length(Game.Modes[Mode].Options) = 4) and
       (Game.Modes[Mode].Options[0].DefaultValue = 3) and
-      (Game.Modes[Mode].Options[3].ValueLabels[0] = 'PARTY_QUIZ_REVEAL'), 'Preserve quiz options');
+      (Game.Modes[Mode].Options[3].ValueLabels[0] = 'PARTY_QUIZ_REVEAL') and
+      (Game.Modes[Mode].Options[3].DefaultValue = 1), 'Use zoom next to the retained quiz options');
     Rules := TPartyQuizRules.Create;
     try
       Fields := ['artist', 'title'];
@@ -115,13 +176,28 @@ begin
   Check(QuizVideoCropScale(1, 0, false, false, false) = 0, 'Missing video stays hidden');
   Check(QuizVideoCropScale(1, 0, false, true, true) = 0, 'Skip prevents immediate clue video');
   Check(QuizVideoCropScale(0, 5000, true, true, true) = 0, 'Skip also prevents video during reveal');
-  Check(QuizVideoCropScale(0, 5000, false, false, true) = 0, 'Default holds video for the reveal');
-  Check(QuizVideoCropScale(0, 0, true, false, true) = 1, 'Default reveals full frame');
+  Check(QuizVideoCropScale(0, 5000, false, false, true) = 0, 'Reveal-only holds the video');
+  Check(QuizVideoCropScale(0, 0, true, false, true) = 1, 'Reveal-only opens the full frame');
   Check(QuizVideoCropScale(2, 29999, false, false, true) = 0, 'Final-phase video waits');
   Check(QuizVideoCropScale(2, 30000, false, false, true) = 1, 'Final-phase video opens at 30 seconds');
-  Check(Abs(QuizVideoCropScale(1, 0, false, false, true) - 0.2) < 1e-10, 'Zoom starts at 5x');
-  Check(QuizVideoCropScale(1, 30000, false, false, true) = 1, 'Zoom finishes at the full frame');
-
+  Check(Abs(QuizVideoCropScale(1, 0, false, false, true) - 0.1) < 1e-10, 'Zoom starts at 10x');
+  Check(QuizVideoCropScale(1, 30000, false, false, true) < 0.4, 'Stay zoomed when the full track starts');
+  Check(QuizVideoCropScale(1, 60000, false, false, true) = 1, 'Zoom finishes at the full frame');
+  Mix := QuizAudioMix(1000, true);
+  Check((Mix.Synth = 1) and (Mix.Backing = 0) and (Mix.Full = 0), 'First clue is synth only');
+  Mix := QuizAudioMix(17500, true);
+  Check((Mix.Synth = 0.5) and (Mix.Backing = 0.5) and (Mix.Full = 0), 'Mix in karaoke gradually');
+  Mix := QuizAudioMix(25000, true);
+  Check((Mix.Synth = 0) and (Mix.Backing = 1) and (Mix.Full = 0), 'Karaoke reaches full level');
+  Mix := QuizAudioMix(32500, true);
+  Check((Mix.Synth = 0) and (Mix.Backing = 0.5) and (Mix.Full = 0.5), 'Crossfade aligned recordings');
+  Mix := QuizAudioMix(40000, true);
+  Check((Mix.Synth = 0) and (Mix.Backing = 0) and (Mix.Full = 1), 'Full song takes over');
+  Mix := QuizAudioMix(32500, false);
+  Check((Mix.Synth = 0.5) and (Mix.Backing = 0) and (Mix.Full = 0.5), 'Skip backing when unavailable');
+  Mix := QuizAudioMix(60000, true);
+  Check((Mix.Synth = 0) and (Mix.Backing = 0) and (Mix.Full = 0), 'End the question quietly');
+  CheckHints;
   CheckRules;
   WriteLn('PASS: quiz melody selection, video policy and native accent/deadline scoring.');
 end.

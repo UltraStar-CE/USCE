@@ -251,6 +251,12 @@ begin
   end
   else if TieCaption <> '' then
     Text[TextWinner].Text := TieCaption;
+  if Length(Standings) = 1 then
+  begin
+    Text[TextWinner].Text := Language.Translate('PARTY_SOLO_SESSION_COMPLETE');
+    if WinnerCaption >= 0 then Text[WinnerCaption].Visible := false;
+  end
+  else if WinnerCaption >= 0 then Text[WinnerCaption].Visible := true;
   ShowRow(0, TextScoreTeam1, TextNameTeam1, StaticTeam1, StaticTeam1BG);
   ShowRow(1, TextScoreTeam2, TextNameTeam2, StaticTeam2, StaticTeam2BG);
   ShowRow(2, TextScoreTeam3, TextNameTeam3, StaticTeam3, StaticTeam3BG);

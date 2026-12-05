@@ -179,7 +179,7 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendGameState(Seq: integer; const State: UTF8String;
       SongSeq: integer; PlaylistSize: integer; const PlayersJson: string;
-      const ControllerPlayerId: UTF8String);
+      const ControllerPlayerId: UTF8String; PartyActive: boolean);
     procedure SendSongEvent(const EventType: string; SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
     procedure SendSongPaused(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
     procedure SendSongResumed(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
@@ -880,7 +880,9 @@ begin
       SongSeq,
       PlaylistSize,
       PlayersJson,
-      ControllerPlayerId
+      ControllerPlayerId,
+      (Copy(State, 1, 6) = 'party_') or
+        ((State <> 'main_menu') and Assigned(Party) and Party.bPartyGame)
     );
 end;
 
@@ -978,7 +980,7 @@ end;
 
 procedure TRemoteBridgeIPCThread.SendGameState(Seq: integer; const State: UTF8String;
   SongSeq: integer; PlaylistSize: integer; const PlayersJson: string;
-  const ControllerPlayerId: UTF8String);
+  const ControllerPlayerId: UTF8String; PartyActive: boolean);
 var
   ControllerJson: string;
 begin
@@ -992,6 +994,7 @@ begin
     ',"seq":' + IntToStr(Seq) +
     ',"state":"' + JsonEscape(State) + '"' +
     ',"songSeq":' + IntToStr(SongSeq) +
+    ',"partyActive":' + LowerCase(BoolToStr(PartyActive, true)) +
     ',"players":' + PlayersJson +
     ',"controllerPlayerId":' + ControllerJson +
     ',"playlistSize":' + IntToStr(PlaylistSize) +
@@ -1214,7 +1217,7 @@ begin
   else if (MessageType = 'pitch.beats') then
     HandlePitchBeats(Obj)
   else if (MessageType = 'party.formation.state') or (MessageType = 'party.formation.ready') or
-    (MessageType = 'party.formation.ack') then
+    (MessageType = 'party.formation.ack') or (MessageType = 'party.formation.request') then
   begin
     if Assigned(FOwner.OnPartyFormation) then FOwner.OnPartyFormation(Obj);
   end

@@ -5,24 +5,35 @@ unit UPartyQuizMedia;
 interface
 
 uses
-  UMusic, USong, UPath, MidiOut;
+  UMusic, USong, UPath, UTime, MidiOut;
 
 type
+  TQuizMix = record
+    Synth, Backing, Full: single;
+  end;
+
+  TQuizAudioClock = class(TSyncSource)
+    Origin: double;
+    StartedAt: Int64;
+    function GetClock: real; override;
+  end;
+
   TPartyQuizMedia = class
   private
     FSong: TSong;
     FMelody: TMidiOutput;
     FVideo: IVideo;
+    FClock: TQuizAudioClock;
     FOrigin: double;
     FInstrumental: boolean;
-    FAudioOpen, FVideoSkipped: boolean;
-    FCurrentClue: string;
+    FAudioOpen, FAudioStarted, FVideoSkipped: boolean;
+    FLastMix: TQuizMix;
   public
     destructor Destroy; override;
     function Prepare(const Filename: IPath; AllowInstrumental: boolean): boolean;
-    function PlayClue(const Clue: string; ElapsedMs: integer): boolean;
+    function PlayClue(StartedAt: QWord): boolean;
     procedure PauseClue;
-    procedure ResumeClue;
+    procedure ResumeClue(StartedAt: QWord);
     procedure StopAudio;
     procedure HideVideo;
     procedure DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean);
@@ -32,6 +43,7 @@ type
 
 function FindQuizMelody(const Tracks: array of TLines; out Track, FirstBeat, PitchOffset: integer): boolean;
 function QuizVideoCropScale(Mode, ElapsedMs: integer; Revealed, Skipped, HasVideo: boolean): double;
+function QuizAudioMix(ElapsedMs: integer; HasBacking: boolean): TQuizMix;
 
 implementation
 
@@ -41,6 +53,14 @@ uses
 const
   QuizSeconds = 60;
   FinalClueSeconds = 30;
+  BackingClueSeconds = 15;
+  MixFadeSeconds = 5;
+
+function TQuizAudioClock.GetClock: real;
+begin
+  Result := Origin + Max(Int64(0), Int64(GetTickCount64) -
+    InterlockedCompareExchange64(StartedAt, 0, 0)) / 1000;
+end;
 
 destructor TPartyQuizMedia.Destroy;
 begin
@@ -90,22 +110,39 @@ begin
   Result := 1;
   if (Mode = 1) and not Revealed then
   begin
-    Progress := EnsureRange(ElapsedMs / (FinalClueSeconds * 1000), 0, 1);
-    Result := 1 / (1 + 4 * Sqr(1 - Progress));
+    Progress := EnsureRange(ElapsedMs / (QuizSeconds * 1000), 0, 1);
+    Result := 1 / (1 + 9 * Sqr(1 - Progress));
   end;
+end;
+
+function QuizAudioMix(ElapsedMs: integer; HasBacking: boolean): TQuizMix;
+var
+  ClueTime, FirstMix, FinalMix, Ending: single;
+begin
+  ClueTime := ElapsedMs / 1000;
+  FinalMix := EnsureRange((ClueTime - FinalClueSeconds) / MixFadeSeconds, 0, 1);
+  // Fade out near the deadline without moving the audio off the quiz clock.
+  Ending := EnsureRange((QuizSeconds - ClueTime) / 0.6, 0, 1);
+  if HasBacking then
+    FirstMix := EnsureRange((ClueTime - BackingClueSeconds) / MixFadeSeconds, 0, 1)
+  else FirstMix := FinalMix;
+  Result.Synth := (1 - FirstMix) * EnsureRange(ClueTime / 0.2, 0, 1);
+  Result.Full := FinalMix * Ending;
+  if HasBacking then Result.Backing := FirstMix * (1 - FinalMix) * Ending
+  else Result.Backing := 0;
 end;
 
 function TPartyQuizMedia.Prepare(const Filename: IPath; AllowInstrumental: boolean): boolean;
 var
   Track, FirstBeat, PitchOffset, Line, Note, Pitch: integer;
-  NoteStart, NoteEnd: double;
+  NoteStart, NoteEnd, SynthEnd: double;
+  BackingPath: IPath;
 begin
   Result := false;
   StopAudio;
   HideVideo;
   FVideoSkipped := false;
   FInstrumental := false;
-  FCurrentClue := '';
   FreeAndNil(FSong);
   FSong := TSong.Create(Filename);
   if not FSong.Analyse then Exit;
@@ -113,59 +150,78 @@ begin
   if not FindQuizMelody(FSong.Tracks, Track, FirstBeat, PitchOffset) then Exit;
   FOrigin := Max(0, GetTimeFromBeat(FirstBeat, FSong));
 
-  if not Assigned(FSong.Audio) or not AudioPlayback.Open(FSong.Path.Append(FSong.Audio), nil) then Exit;
-  Result := AudioPlayback.Length >= FOrigin + QuizSeconds;
-  AudioPlayback.Close;
-  if not Result then Exit;
-
+  if not Assigned(FSong.Audio) then Exit;
+  BackingPath := nil;
   if AllowInstrumental and Assigned(FSong.Karaoke) and FSong.Karaoke.IsSet and
      AudioPlayback.Open(FSong.Path.Append(FSong.Karaoke), nil) then
   begin
-    FInstrumental := AudioPlayback.Length > FOrigin + FinalClueSeconds;
+    if AudioPlayback.Length >= FOrigin + FinalClueSeconds + MixFadeSeconds then
+      BackingPath := FSong.Path.Append(FSong.Karaoke);
     AudioPlayback.Close;
   end;
+  FAudioOpen := AudioPlayback.Open(FSong.Path.Append(FSong.Audio), BackingPath);
+  if not FAudioOpen then Exit;
+  if AudioPlayback.Length < FOrigin + QuizSeconds then
+  begin
+    StopAudio;
+    Exit;
+  end;
+  FInstrumental := AudioPlayback.HasInstrumentalTrack;
+  if FInstrumental then SynthEnd := BackingClueSeconds + MixFadeSeconds
+  else SynthEnd := FinalClueSeconds + MixFadeSeconds;
 
   FMelody := TMidiOutput.Create(nil);
   if not FMelody.Open then
   begin
-    FreeAndNil(FMelody);
-    Exit(false);
+    StopAudio;
+    Exit;
   end;
-  FMelody.SetVolume(EnsureRange(Ini.SfxVolume, 0, 100) / 100);
   for Line := 0 to High(FSong.Tracks[Track].Lines) do
     for Note := 0 to High(FSong.Tracks[Track].Lines[Line].Notes) do
       with FSong.Tracks[Track].Lines[Line].Notes[Note] do
         if (Duration > 0) and (NoteType in [ntNormal, ntGolden]) then
         begin
           NoteStart := Max(0, GetTimeFromBeat(StartBeat, FSong) - FOrigin);
-          NoteEnd := Min(FinalClueSeconds, GetTimeFromBeat(StartBeat + Duration, FSong) - FOrigin);
+          NoteEnd := Min(SynthEnd, GetTimeFromBeat(StartBeat + Duration, FSong) - FOrigin);
           if NoteEnd <= NoteStart then Continue;
           Pitch := ChartMidiPitch(Tone, PitchOffset);
           FMelody.QueueNoteOn(Pitch, 110, NoteStart);
           FMelody.QueueNoteOff(Pitch, NoteEnd);
         end;
+  Result := true;
 end;
 
-function TPartyQuizMedia.PlayClue(const Clue: string; ElapsedMs: integer): boolean;
+function TPartyQuizMedia.PlayClue(StartedAt: QWord): boolean;
+var
+  Mix: TQuizMix;
+  Music: single;
+  Starting: boolean;
 begin
-  if Clue = FCurrentClue then Exit(true);
-  if Clue = 'melody' then
+  if not FAudioOpen or not Assigned(FMelody) then Exit(false);
+  Starting := not FAudioStarted;
+  Mix := QuizAudioMix(Min(QWord(QuizSeconds * 1000), GetTickCount64 - StartedAt), FInstrumental);
+  if Starting or (Mix.Synth <> FLastMix.Synth) then
+    FMelody.SetVolume(Sqrt(Mix.Synth) * EnsureRange(Ini.SfxVolume, 0, 100) / 100);
+  if Starting or (Mix.Backing <> FLastMix.Backing) or (Mix.Full <> FLastMix.Full) then
   begin
-    if not Assigned(FMelody) then Exit(false);
-    FMelody.Play;
-  end
-  else
-  begin
-    StopAudio;
-    if (Clue = 'instrumental') and FInstrumental then
-      FAudioOpen := AudioPlayback.Open(FSong.Path.Append(FSong.Karaoke), nil)
-    else if Clue = 'full' then
-      FAudioOpen := AudioPlayback.Open(FSong.Path.Append(FSong.Audio), nil);
-    if not FAudioOpen then Exit(false);
-    AudioPlayback.Position := FOrigin + ElapsedMs / 1000;
-    AudioPlayback.FadeIn(0.35, EnsureRange(Ini.AudioVolume, 0, 100) / 100);
+    Music := Mix.Full + Mix.Backing;
+    // Both tracks are already open and share the same playback clock.
+    // Adjust the balance and total gain as the clues overlap.
+    if Music > 0 then AudioPlayback.SetVocalsBalance(Mix.Full / Music);
+    AudioPlayback.SetVolume(Music * EnsureRange(Ini.AudioVolume, 0, 100) / 100);
   end;
-  FCurrentClue := Clue;
+  FLastMix := Mix;
+  if Starting then
+  begin
+    FClock := TQuizAudioClock.Create;
+    FClock.Origin := FOrigin;
+    InterlockedExchange64(FClock.StartedAt, StartedAt);
+    AudioPlayback.Position := FClock.GetClock;
+    AudioPlayback.SetSyncSource(FClock);
+    FMelody.Play;
+    AudioPlayback.Play;
+    FAudioStarted := true;
+  end;
   Result := true;
 end;
 
@@ -177,18 +233,24 @@ begin
     AudioPlayback.Close;
     FAudioOpen := false;
   end;
+  FAudioStarted := false;
+  FreeAndNil(FClock);
 end;
 
 procedure TPartyQuizMedia.PauseClue;
 begin
-  if FAudioOpen then AudioPlayback.Pause
-  else if Assigned(FMelody) then FMelody.Pause;
+  if FAudioStarted then AudioPlayback.Pause;
+  if Assigned(FMelody) then FMelody.Pause;
 end;
 
-procedure TPartyQuizMedia.ResumeClue;
+procedure TPartyQuizMedia.ResumeClue(StartedAt: QWord);
 begin
-  if FAudioOpen then AudioPlayback.Play
-  else if (FCurrentClue = 'melody') and Assigned(FMelody) then FMelody.Play;
+  if FAudioStarted then
+  begin
+    InterlockedExchange64(FClock.StartedAt, StartedAt);
+    AudioPlayback.Play;
+  end;
+  if Assigned(FMelody) then FMelody.Play;
 end;
 
 procedure TPartyQuizMedia.HideVideo;
