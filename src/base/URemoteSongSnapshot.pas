@@ -59,12 +59,38 @@ begin
   inherited;
 end;
 procedure TRemoteSongSnapshot.Replace(Songs: TJSONArray);
-var Next: TJSONArray; NextId: string;
+var
+  Next: TJSONArray;
+  NextId, Separator, ItemJson: string;
+  Hash: TSHA1Context;
+  Digest: TSHA1Digest;
+  I: integer;
+
+  procedure HashText(const Text: string);
+  begin
+    if Text <> '' then SHA1Update(Hash, Text[1], Length(Text));
+  end;
+
 begin
   Next := TJSONArray(Songs.Clone);
   try
     Sanitize(Next);
-    NextId := SHA1Print(SHA1String('schema:4:' + Next.AsJSON));
+    // Hash the same JSON a row at a time. Building AsJSON for the whole
+    // library repeatedly grows one large string on the relay's I/O thread.
+    if TJSONData.CompressedJSON then Separator := ','
+    else Separator := ', ';
+    SHA1Init(Hash);
+    HashText('schema:4:[');
+    for I := 0 to Next.Count - 1 do
+    begin
+      if I > 0 then HashText(Separator);
+      if Assigned(Next.Items[I]) then ItemJson := Next.Items[I].AsJSON
+      else ItemJson := 'null';
+      HashText(ItemJson);
+    end;
+    HashText(']');
+    SHA1Final(Hash, Digest);
+    NextId := SHA1Print(Digest);
   except
     Next.Free;
     raise;
