@@ -54,5 +54,22 @@
       "authoredAt": "2026-12-05T15:26:47Z",
       "subject": "Merge pull request #1509 from UltraStar-Deluxe/buildsystem"
     }
-  ]
+  ],
+  "assessment": {
+    "assessedAt": "2026-12-05",
+    "assessedAgainst": "b07c420f930ef743972becc8c761aaff15c8dd59",
+    "source": "https://github.com/UltraStar-Deluxe/USDX/pull/1509",
+    "adoption": "https://github.com/UltraStar-CE/USCE/pull/520",
+    "ancestryStatus": "Advance the original upstream tip after USCE #520 merges.",
+    "outcomes": {
+      "f4fa7d0bb21a": "Old projectM C wrapper settings are already absent.",
+      "cd81e90b917d": "Old SDL1 include directory is already absent.",
+      "b55b00f24ab4": "Ported GNU linker probe guards in USCE #520.",
+      "b84bef17689c": "Windows configure already prepends the in-tree pkg-config path.",
+      "67da7d9c3fcd": "Ported removal of native Windows external-linker flags in USCE #520.",
+      "3ac5e4f26c7d": "README already has no PIPELINE.md link.",
+      "1ebf505bf3de": "Adapted uninstall order in USCE #520 to work with parallel make.",
+      "1592d0c8075a": "Upstream merge groups the seven reviewed changes."
+    }
+  }
 }
