@@ -34,6 +34,7 @@ type
     FPlayers: TQuizParticipants;
     FLocked: array of TQuizFieldSet;
     FAwards: array of array[TQuizField] of integer;
+    FPointsPerField: integer;
     procedure PrepareHints(const Artist, Title: UTF8String);
   public
     function Start(const Artist, Title: UTF8String; const Fields: TQuizFields;
@@ -42,6 +43,7 @@ type
     function HintFor(ElapsedMs: integer): UTF8String;
     function AnswerFor(const Field: UTF8String): UTF8String;
     function Guess(const PlayerId, Artist, Title: UTF8String; ElapsedMs: integer): TQuizFields;
+    function TeamScore(Team: integer): integer;
     function Scores(TeamCount: integer; out Points: TQuizTeamPoints): boolean;
   end;
 
@@ -49,6 +51,7 @@ procedure RegisterStockQuiz(Game: TPartyGame);
 
 const
   QuizGuessWindowMs = 60000;
+  QuizMaxPoints = 10000;
 
 implementation
 
@@ -220,24 +223,6 @@ begin
   Result := '';
 end;
 
-function QuizPhase(ElapsedMs: integer; Instrumental: boolean; out Award: integer): UTF8String;
-begin
-  Award := 0;
-  if (ElapsedMs < 0) or (ElapsedMs >= QuizGuessWindowMs) then Exit('');
-  if ElapsedMs >= 30000 then
-  begin
-    Award := 1;
-    Exit('full');
-  end;
-  if Instrumental and (ElapsedMs >= 15000) then
-  begin
-    Award := 2;
-    Exit('instrumental');
-  end;
-  Award := 3;
-  Result := 'melody';
-end;
-
 function TPartyQuizRules.Start(const Artist, Title: UTF8String; const Fields: TQuizFields;
   const Participants: TQuizParticipants; Instrumental: boolean): boolean;
 var
@@ -269,6 +254,7 @@ begin
   I := -1;
   for Participant in FPlayers do I := Max(I, Participant.Team);
   SetLength(FAwards, I + 1);
+  FPointsPerField := QuizMaxPoints div (Ord(FAnswers[qfArtist] <> '') + Ord(FAnswers[qfTitle] <> ''));
   FInstrumental := Instrumental;
   PrepareHints(Artist, Title);
   FStarted := true;
@@ -276,11 +262,11 @@ begin
 end;
 
 function TPartyQuizRules.ClueFor(ElapsedMs: integer): UTF8String;
-var
-  Award: integer;
 begin
-  Result := '';
-  if FStarted then Result := QuizPhase(ElapsedMs, FInstrumental, Award);
+  if not FStarted or (ElapsedMs < 0) or (ElapsedMs >= QuizGuessWindowMs) then Exit('');
+  if ElapsedMs >= 30000 then Exit('full');
+  if FInstrumental and (ElapsedMs >= 15000) then Exit('instrumental');
+  Result := 'melody';
 end;
 
 function TPartyQuizRules.Guess(const PlayerId, Artist, Title: UTF8String;
@@ -299,9 +285,8 @@ var
   end;
 begin
   Result := nil;
-  if not FStarted then Exit;
-  QuizPhase(ElapsedMs, FInstrumental, Award);
-  if Award = 0 then Exit;
+  if not FStarted or (ElapsedMs < 0) or (ElapsedMs >= QuizGuessWindowMs) then Exit;
+  Award := ((QuizGuessWindowMs - ElapsedMs) * FPointsPerField + QuizGuessWindowMs - 1) div QuizGuessWindowMs;
   for I := High(FPlayers) downto 0 do
     if FPlayers[I].Id = PlayerId then
     begin
@@ -315,6 +300,12 @@ begin
     end;
 end;
 
+function TPartyQuizRules.TeamScore(Team: integer): integer;
+begin
+  if not FStarted or (Team < 0) or (Team > High(FAwards)) then Exit(0);
+  Result := FAwards[Team][qfArtist] + FAwards[Team][qfTitle];
+end;
+
 function TPartyQuizRules.Scores(TeamCount: integer; out Points: TQuizTeamPoints): boolean;
 var
   Team: integer;
@@ -324,7 +315,7 @@ begin
   if not FStarted then Exit;
   SetLength(Points, TeamCount);
   for Team := 0 to Min(High(Points), High(FAwards)) do
-    Points[Team] := FAwards[Team][qfArtist] + FAwards[Team][qfTitle];
+    Points[Team] := TeamScore(Team);
   Exit(true);
 end;
 
