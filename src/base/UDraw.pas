@@ -1149,7 +1149,11 @@ begin
     else
     begin
       ScreenSing.Lyrics.Draw(LyricsState.MidBeat);
-      SingDrawLyricHelper(0, 20, 380, Theme.LyricBar.IndicatorYOffset);
+      // The helper starts at the left edge and stops where the centered line
+      // begins, so use the lyric bar of the theme instead of an 800 px canvas.
+      SingDrawLyricHelper(0, 20,
+        ScreenSing.Lyrics.UpperLineX + ScreenSing.Lyrics.UpperLineW / 2 - 20,
+        Theme.LyricBar.IndicatorYOffset);
     end;
   end;
 end;
