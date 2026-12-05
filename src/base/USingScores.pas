@@ -202,7 +202,6 @@ type
       procedure DoRaiseScore(const Index: integer);
 
       // draws a score by playerindex
-      function PlayerIsOnCurrentScreen(const Index: integer): boolean;
       procedure DrawScore(const Index: integer; PartyRow: integer = -1);
       procedure DrawPartyRows;
 
@@ -271,6 +270,7 @@ type
       // has to be called after positions and players have been added, before first call of draw
       // it gives every player a score position
       procedure Init;
+      function PlayerIsOnCurrentScreen(const Index: integer): boolean;
       function TryGetPlayerPosition(const Index: integer; out Position: TScorePosition): boolean;
 
       // sets the score of a specified player to the specified score
@@ -310,7 +310,7 @@ uses
 
 function TSingScores.PlayerIsOnCurrentScreen(const Index: integer): boolean;
 begin
-  Result := Players[Index].HasPosition and
+  Result := (Index >= 0) and (Index < PlayerCount) and Players[Index].HasPosition and
     (GetPlayerScreen(Index, PlayerCount, Screens) = ScreenAct);
 end;
 
@@ -996,7 +996,7 @@ begin
   for Row := 0 to High(PartyRows) do
     for Singer := 0 to PlayerCount - 1 do
       if (Singer in PartyRows[Row].Members) and Players[Singer].Visible and
-         IsPlayerVisibleOnScreen(Players[Singer].Position, ScreenAct) then
+         PlayerIsOnCurrentScreen(Singer) then
       begin
         DrawScore(Singer, Row);
         if RBVisible and (InfoBarMode <> sibOff) and TryGetBarRect(Singer, Rect) and (Rect.H > 0) then
