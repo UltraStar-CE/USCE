@@ -48,9 +48,12 @@ type
       FirstTeam: integer;
       Voting: boolean;
       FResumingDesktopRoster: boolean;
+      FRosterAvailability: string;
       FRosterHint, FAudienceHint: integer;
       FCheerBreakdown: array[0..2] of integer;
       procedure ShowTeamPage;
+      procedure ContinueRound;
+      procedure PublishRosterAvailability(const Status: string);
     public
       TextScoreTeam:    array[0..2] of integer;
       TextRoundPoints:  array[0..2] of integer;
@@ -66,6 +69,7 @@ type
       procedure OnShow; override;
       procedure OnHide; override;
       function Draw: boolean; override;
+      function OpenRosterForLateJoin: boolean;
   end;
 
 const
@@ -74,6 +78,7 @@ const
 implementation
 
 uses
+  fpjson,
   UGraphic,
   UHelp,
   ULanguage,
@@ -83,6 +88,22 @@ uses
   USkins,
   USong,
   UUnicodeUtils;
+
+procedure OnPartyIndividualScoreDecision(Save: boolean; Data: Pointer);
+begin
+  ScreenSing.DecideIndividualSave(Save);
+  TScreenPartyScore(Data).ContinueRound;
+end;
+
+procedure TScreenPartyScore.ContinueRound;
+begin
+  if AudienceOpen or ScreenPopupCheck.Visible or
+     (ScreenPartyPlayer.RosterEditOpen and not ScreenPartyPlayer.RosterEditReady) then Exit;
+  AudioPlayback.PlaySound(SoundLib.Start);
+  Party.NextRound;
+  if Party.GameFinished then FadeTo(@ScreenPartyWin)
+  else FadeTo(@ScreenPartyNewRound);
+end;
 
 function TScreenPartyScore.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 var
@@ -133,19 +154,14 @@ begin
       SDLK_BACKSPACE,
       SDLK_RETURN:
         begin
-          if AudienceOpen then Exit;
-          AudioPlayback.PlaySound(SoundLib.Start);
-
-          Party.NextRound; //< go to next round
-
-          if (not Party.GameFinished) then
+          if AudienceOpen or ScreenPopupCheck.Visible then Exit;
+          if ScreenSing.IndividualSavePending then
           begin
-            FadeTo(@ScreenPartyNewRound);
+            if not Repeated then
+              ScreenPopupCheck.ShowPopup('PARTY_HIGHSCORES_PROMPT', OnPartyIndividualScoreDecision,
+                Pointer(Self), false);
           end
-          else
-          begin
-            FadeTo(@ScreenPartyWin);
-          end;
+          else ContinueRound;
         end;
       SDLK_TAB:
         begin
@@ -264,6 +280,13 @@ begin
   Caption := '';
   if ScreenPartyPlayer.RosterEditOpen and not RemoteBridgeIPC.PartyRosterEditSupported then
     ScreenPartyPlayer.CloseFormation;
+  if Party.CanEditRoster and RemoteBridgeIPC.PartyRosterEditSupported then
+  begin
+    if AudienceOpen or ScreenPopupCheck.Visible or ScreenPartyPlayer.RosterEditReady then
+      PublishRosterAvailability('waiting')
+    else PublishRosterAvailability('available');
+  end
+  else PublishRosterAvailability('closed');
   if ScreenPartyPlayer.RosterEditReady then Caption := Language.Translate('PARTY_ROSTER_READY')
   else if ScreenPartyPlayer.RosterEditOpen then Caption := Language.Translate('PARTY_ROSTER_OPEN')
   else if ScreenPartyPlayer.DesktopRosterEditAvailable and RemoteBridgeIPC.PartyRosterEditSupported then
@@ -285,8 +308,41 @@ begin
   Result := inherited Draw;
 end;
 
+procedure TScreenPartyScore.PublishRosterAvailability(const Status: string);
+var
+  Packet: TJSONObject;
+  Members: TJSONArray;
+  Team: TParty_TeamInfo;
+  Member: TParty_PlayerInfo;
+begin
+  if Status = FRosterAvailability then Exit;
+  FRosterAvailability := Status;
+  Packet := TJSONObject.Create(['type', 'party.formation.availability', 'status', Status]);
+  try
+    Members := TJSONArray.Create;
+    Packet.Add('playerIds', Members);
+    if Status <> 'closed' then
+      for Team in Party.Teams do
+        for Member in Team.Players do
+          if Member.ParticipantId <> '' then Members.Add(Member.ParticipantId);
+    RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
+  finally
+    Packet.Free;
+  end;
+end;
+
+function TScreenPartyScore.OpenRosterForLateJoin: boolean;
+begin
+  Result := false;
+  if not Party.CanEditRoster or not RemoteBridgeIPC.PartyRosterEditSupported or
+     AudienceOpen or ScreenPopupCheck.Visible or ScreenPartyPlayer.RosterEditReady then Exit;
+  if not ScreenPartyPlayer.RosterEditOpen then ScreenPartyPlayer.ToggleRosterEdit(true);
+  Result := ScreenPartyPlayer.RosterEditOpen;
+end;
+
 procedure TScreenPartyScore.OnHide;
 begin
+  PublishRosterAvailability('closed');
   if not FResumingDesktopRoster then CloseAudience;
   if ScreenPartyPlayer.RosterEditOpen then ScreenPartyPlayer.CloseFormation;
   inherited;
@@ -299,6 +355,7 @@ var
   Kind: TPartyAudienceKind;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('results', 0, 0);
   if not FResumingDesktopRoster then FirstTeam := 0;
   Voting := false;
   Kind := AudienceRoundKind;
@@ -322,6 +379,7 @@ var
   Ranking: AParty_TeamRanking;
   RoundTeams: TPartyTeams;
   CheerScores: TPartyCheerBreakdowns;
+  RoundResult: TPartyRoundResult;
   Index, Team, RoundPoints, TextIndex, Rank: integer;
   Decoration: TTexture;
   HasTeam, HasCheerScore: boolean;
@@ -337,8 +395,9 @@ begin
   //  ScreenSong.CurrentPartyTime := 0;
 
   // get rankings for current round
-  Ranking := Party.Rounds[Party.CurrentRound].CommittedResult.Ranking;
-  CheerScores := Party.Rounds[Party.CurrentRound].CommittedResult.CheerScores;
+  RoundResult := Party.Rounds[Party.CurrentRound].CommittedResult;
+  Ranking := RoundResult.Ranking;
+  CheerScores := RoundResult.CheerScores;
   RoundTeams := Party.RoundTeams;
   for Team := 0 to High(TextRoundPoints) do
   begin
@@ -388,11 +447,26 @@ begin
       Text[TextIndex].Text := Gain
     else
       Total := Total + ' (' + Gain + ')';
+    if (Length(RoundTeams) = 1) and (Length(RoundResult.RawScores) = 1) and
+       (RoundResult.Outcome = proCompleted) then
+    begin
+      if HasCheerScore then Total := IntToStr(CheerScores[Index].Total)
+      else Total := IntToStr(RoundResult.RawScores[0]);
+    end;
     Text[TextScoreTeam[Team]].Text := Total;
   end;
 
   Text[TextWinner].Visible := not Voting;
   if WinnerCaption >= 0 then Text[WinnerCaption].Visible := not Voting;
+  if Length(RoundTeams) = 1 then
+  begin
+    if RoundResult.Outcome = proCompleted then
+      Text[TextWinner].Text := Language.Translate('PARTY_SOLO_ROUND_COMPLETE')
+    else
+      Text[TextWinner].Text := Language.Translate('PARTY_SOLO_ROUND_NO_SCORE');
+    if WinnerCaption >= 0 then Text[WinnerCaption].Visible := false;
+    Exit;
+  end;
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(Party.CurrentRound)]);
   TieCaption := Party.GetTieCaption(Ranking);

@@ -158,7 +158,7 @@ begin
     'bridgeVersion', 'usce-native', 'maxPlayers', 12]);
   try
     Capabilities := TJSONArray.Create(['remoteControl', 'clockSync',
-      'p2pDataChannel', 'rawPcmV1', 'audioCalibrationV1']);
+      'p2pDataChannel', 'rawPcmV1', 'audioCalibrationV1', 'managedCompanionRolesV1']);
     Message.Add('capabilities', Capabilities);
     if FCaptureTimestamps then Capabilities.Add('captureTimestampsV1');
     if FPhoneThreshold then Capabilities.Add('phoneThresholdV1');

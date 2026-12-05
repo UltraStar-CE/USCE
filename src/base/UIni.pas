@@ -277,9 +277,7 @@ type
       // Remote bridge
       RemoteBridgeEnabled: integer;
       RemoteBridgeServerUrl: string;
-      RemoteBridgeViews: array[TCompanionView] of integer;
       RemoteBridgeDefaultView: TCompanionView;
-      procedure NormalizeRemoteBridgeViews;
       function RemoteBridgeViewPolicy: LongInt;
 
       procedure Load();
@@ -458,7 +456,8 @@ const
   sOpenMenu = 2;
 
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
-  IPartyHighscores: array[0..2] of UTF8String = ('Nothing', 'Duels', 'FullSongs');
+  PartyHighscoreAsk = 3;
+  IPartyHighscores: array[0..PartyHighscoreAsk] of UTF8String = ('Nothing', 'Duels', 'FullSongs', 'Ask');
   IPartyTeamSaveActions: array[0..2] of UTF8String = ('Yes', 'Ask', 'No');
 
   ISongKeyboard: array[0..1] of UTF8String = ('Modern', 'Classic');
@@ -559,7 +558,7 @@ var
   IAskbeforeDelTranslated:     array[0..1] of UTF8String = ('Off', 'On');
   IOnSongClickTranslated:      array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   IPartyPopupTranslated:       array[0..1] of UTF8String = ('Off', 'On');
-  IPartyHighscoresTranslated: array[0..2] of UTF8String;
+  IPartyHighscoresTranslated: array[0..PartyHighscoreAsk] of UTF8String;
   ISingScoresTranslated:       array[0..3] of UTF8String = ('Off', 'On', 'Bar Rating', 'Remaining Score');
   IDuetScoresTranslated:       array[0..3] of UTF8String = ('Off', 'Separate', 'Combined', 'Both');
   ITopScoresTranslated:        array[0..1] of UTF8String = ('All', 'Player');
@@ -1090,6 +1089,7 @@ begin
   IPartyHighscoresTranslated[0] := ULanguage.Language.Translate('PARTY_HIGHSCORES_NOTHING');
   IPartyHighscoresTranslated[1] := ULanguage.Language.Translate('PARTY_HIGHSCORES_DUELS');
   IPartyHighscoresTranslated[2] := ULanguage.Language.Translate('PARTY_HIGHSCORES_FULL');
+  IPartyHighscoresTranslated[PartyHighscoreAsk] := ULanguage.Language.Translate('PARTY_HIGHSCORES_ASK');
 
   ISingScoresTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISingScoresTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -1661,26 +1661,9 @@ begin
     Result[i] := Values[i];
 end;
 
-procedure TIni.NormalizeRemoteBridgeViews;
-var View: TCompanionView;
-begin
-  if RemoteBridgeViews[RemoteBridgeDefaultView] <> 0 then Exit;
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    if RemoteBridgeViews[View] <> 0 then
-    begin
-      RemoteBridgeDefaultView := View;
-      Exit;
-    end;
-  RemoteBridgeViews[cvFull] := 1;
-  RemoteBridgeDefaultView := cvFull;
-end;
-
 function TIni.RemoteBridgeViewPolicy: LongInt;
-var View: TCompanionView;
 begin
-  Result := Ord(RemoteBridgeDefaultView) shl 3;
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    if RemoteBridgeViews[View] <> 0 then Result := Result or (1 shl Ord(View));
+  Result := (Ord(RemoteBridgeDefaultView) shl 3) or (1 shl Ord(RemoteBridgeDefaultView));
 end;
 
 procedure TIni.LoadSlotDelays(IniFile: TMemIniFile);
@@ -1842,9 +1825,16 @@ begin
   if LegacyWebApp = '' then LegacyWebApp := GetEnvironmentVariable('USDX_REMOTE_WEB_APP');
   RemoteBridgeDefaultView := CompanionViewFromName(Trim(
     IniFile.ReadString('RemoteBridge', 'DefaultView', LegacyWebApp)));
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    RemoteBridgeViews[View] := Ord(IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true));
-  NormalizeRemoteBridgeViews;
+  if not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
+  begin
+    RemoteBridgeDefaultView := cvFull;
+    for View := Low(TCompanionView) to High(TCompanionView) do
+      if IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true) then
+      begin
+        RemoteBridgeDefaultView := View;
+        Break;
+      end;
+  end;
 
   // Read Users Info (Network)
   DataBase.ReadUsers;
@@ -2016,7 +2006,7 @@ begin
 
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
-  PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
+  PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Ask');
   PartyTeamSaveAction := ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveTeamScores', 1);
   PartyReactions := Ord(IniFile.ReadBool('Party', 'Reactions', false));
 
@@ -2151,7 +2141,7 @@ begin
     IniFile.WriteString('RemoteBridge', 'Enabled', ITabs[RemoteBridgeEnabled]);
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
     for View := Low(TCompanionView) to High(TCompanionView) do
-      IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], RemoteBridgeViews[View] <> 0);
+      IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], View = RemoteBridgeDefaultView);
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
 
     // MaxFramerate

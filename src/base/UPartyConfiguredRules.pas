@@ -84,7 +84,7 @@ function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
   end;
   procedure Toggle(const Key, LabelText: UTF8String);
   begin
-    Add(Key, LabelText, [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+    Add(Key, LabelText, [0, 1], 0, ['OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE']);
   end;
   function Numeric(First, Last, Step: integer): TPartyOptionValues;
   var I: integer;
@@ -123,14 +123,14 @@ begin
     Add('choir', 'PARTY_OPTION_CHOIR', [0, 1], 0, ['OPTION_VALUE_OFF', 'PARTY_CHOIR_REHEARSAL']);
   Toggle('short_song', 'MODE_SHORTSONG_NAME');
   Toggle('pass_mic', 'PARTY_PASS_MIC');
-  Add('pass_medley', 'PARTY_OPTION_MEDLEY', [0, 1, 2], 0,
-    ['OPTION_VALUE_OFF', 'PARTY_PASS_MEDLEY', 'PARTY_PASS_MICRO_MEDLEY']);
+  Add('pass_medley', 'PARTY_OPTION_MEDLEY', [0, 1, 2, 3], 0,
+    ['OPTION_VALUE_OFF', 'PARTY_PASS_MEDLEY', 'PARTY_PASS_MICRO_MEDLEY', 'PARTY_MEDLEY_EITHER']);
   Add('medley_songs', 'PARTY_MEDLEY_CLIPS', Numeric(2, 99, 1), 3);
   Add('micro_seconds', 'PARTY_MEDLEY_CLIP_SECONDS', [8, 12, 16], 12);
   if Speed then
   begin
-    Toggle('speed_changes', 'PARTY_SPEED_CHANGES');
-    Toggle('speed_highscores', 'PARTY_SPEED_HIGHSCORES');
+    Add('speed_changes', 'PARTY_SPEED_CHANGES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+    Add('speed_highscores', 'PARTY_SPEED_HIGHSCORES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
   end;
 end;
 
@@ -179,6 +179,7 @@ begin
   Result.Shared := Option('shared_lines') <> 0;
   Result.Choir := Option('choir');
   Result.Medley := Option('pass_medley');
+  if Result.Medley = 3 then Result.Medley := 1 + Random(2);
   Result.MedleySongs := Option('medley_songs', 3);
   Result.PassMic := (Option('pass_mic') <> 0) or (Result.Medley <> 0);
   if (Result.Medley = 0) and (Result.Survival = csNone) then

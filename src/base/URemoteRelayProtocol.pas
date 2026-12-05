@@ -210,8 +210,9 @@ begin
 end;
 
 procedure TRemoteRelayProtocol.Replay;
-const Order: array[0..12] of string = ('input.state', 'game.state', 'continuous.state', 'continuous.handoff', 'api.state', 'song.results', 'screen.info',
-  'playlist.state', 'song.select.state', 'song.clock', 'song.lyrics', 'score.snapshot', 'score.sheet');
+const Order: array[0..13] of string = ('input.state', 'game.state', 'continuous.state', 'continuous.handoff', 'api.state', 'song.results', 'screen.info',
+  'playlist.state', 'song.select.state', 'song.clock', 'song.lyrics', 'score.snapshot', 'score.sheet',
+  'party.formation.availability');
 var I: integer;
     Data: TJSONData;
     Message: TJSONObject;
@@ -636,7 +637,8 @@ begin
     end;
     if (Kind = 'input.state') or (Kind = 'game.state') or (Kind = 'screen.info') or
       (Kind = 'playlist.state') or (Kind = 'song.select.state') or (Kind = 'continuous.state') or
-      (Kind = 'continuous.handoff') or (Kind = 'song.lyrics') or (Kind = 'score.sheet') or (Kind = 'score.snapshot') then Cache(PublicMessage);
+      (Kind = 'continuous.handoff') or (Kind = 'song.lyrics') or (Kind = 'score.sheet') or (Kind = 'score.snapshot') or
+      (Kind = 'party.formation.availability') then Cache(PublicMessage);
     // Cache state even offline. Obsolete ACKs/signaling must not block later
     // state/results or replay into a freshly negotiated connection.
     Result := Send(PublicMessage);

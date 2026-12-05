@@ -920,19 +920,32 @@ end;
 procedure ProcessPartyFormation(Data: Pointer);
 var
   MessageObject, Response: TJSONObject;
-  Reason: string;
+  Kind, Reason: string;
 begin
   MessageObject := TJSONObject(Data);
   try
+    Kind := MessageObject.Get('type', '');
     Reason := 'lobby_closed';
-    if Assigned(ScreenPartyPlayer) and
-       ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore)) and
-       not Assigned(Display.NextScreen) then
-      Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
-    if MessageObject.Get('type', '') <> 'party.formation.ready' then Exit;
-    Response := TJSONObject.Create(['type', 'party.formation.result',
-      'lobbyId', MessageObject.Get('lobbyId', ''), 'requestId', MessageObject.Get('requestId', ''),
-      'accepted', Reason = '', 'reason', Reason]);
+    if Kind = 'party.formation.request' then
+    begin
+      if Assigned(ScreenPartyScore) and (Display.CurrentScreen = @ScreenPartyScore) and
+         not Assigned(Display.NextScreen) and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
+      Response := TJSONObject.Create(['type', 'party.formation.request.result',
+        'playerId', MessageObject.Get('playerId', ''), 'requestId', MessageObject.Get('requestId', ''),
+        'accepted', Reason = '', 'reason', Reason]);
+    end
+    else
+    begin
+      if Assigned(ScreenPartyPlayer) and
+       ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore) or
+        (Display.CurrentScreen = @ScreenPartyNewRound)) and
+         not Assigned(Display.NextScreen) then
+        Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
+      if Kind <> 'party.formation.ready' then Exit;
+      Response := TJSONObject.Create(['type', 'party.formation.result',
+        'lobbyId', MessageObject.Get('lobbyId', ''), 'requestId', MessageObject.Get('requestId', ''),
+        'accepted', Reason = '', 'reason', Reason]);
+    end;
     try
       RemoteBridgeIPC.SendJsonMessage(Response.AsJSON);
     finally

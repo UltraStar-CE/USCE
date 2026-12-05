@@ -664,7 +664,7 @@ end;
 
 procedure TScreenSingView.DrawCheerBursts;
 const
-  LifetimeMs = 1400;
+  LifetimeMs = 1850;
   // Small silhouettes, in a 20-unit square around the icon origin.
   Heart: array[0..25] of shortint = (-9,-3, -8,-6, -5,-8, -2,-7, 0,-5, 2,-7, 5,-8,
     8,-6, 9,-3, 8,0, 6,3, 0,9, -6,3);
@@ -674,6 +674,8 @@ const
   Palm: array[0..23] of shortint = (-6,2, -9,-2, -8,-4, -4,-1, -7,-7, -5,-8,
     0,-2, -2,-8, 0,-9, 5,-3, 7,2, 1,8);
   Ray: array[0..5] of shortint = (0,0, 2,0, 1,-4);
+  Badge: array[0..15] of shortint = (0,-14, 10,-10, 14,0, 10,10,
+    0,14, -10,10, -14,0, -10,-10);
 var
   Mesh: TTriangleList;
   Burst: TCheerBurst;
@@ -720,19 +722,21 @@ begin
     Lane := GetSingLaneLayout(Count, Local, Theme.Sing.PlayerLayout, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet);
-    Scale := EnsureRange(Scale, 0.55, 1.2);
+    Scale := EnsureRange(Scale * 1.4, 0.75, 1.6);
     Age := (NowTick - Burst.Tick) / LifetimeMs;
-    X := Left + Width - (18 + (I mod 3) * 11 + 4 * Sin(Age * 5 + I)) * Scale;
-    Y := Max(12 * Scale, Top + (38 - 32 * Age) * Scale);
+    X := Left + Width * 0.66 - ((I mod 3) * 21 + 4 * Sin(Age * 5 + I)) * Scale;
+    Y := Max(15 * Scale, Top + (38 - 32 * Age) * Scale);
     Alpha := Min(1.0, (1 - Age) * 2);
-    Col := GetSingPlayerColor(Slot);
-    if N = 0 then SetLength(Mesh, Length(CheerBursts) * 30);
+    if N = 0 then SetLength(Mesh, Length(CheerBursts) * 35);
+    Col.R := 0.08; Col.G := 0.08; Col.B := 0.08;
+    Shape(Badge, 0, 0, 0, 0);
+    Col.R := 1; Col.G := 1; Col.B := 1;
     case Burst.Kind of
       0: Shape(Heart, 0, 0, 0, 0);
       1: begin Shape(Thumb, 1, 2, 0, 0); Shape(Cuff, -7, 3, 0, 0); end;
       2: begin
         Shape(Palm, 0, 1, 3, -1);
-        Col.R := (Col.R + 1) / 2; Col.G := (Col.G + 1) / 2; Col.B := (Col.B + 1) / 2;
+        Col.R := 0.72; Col.G := 0.72; Col.B := 0.72;
         Shape(Palm, 0, 1, -2, 1); Shape(Ray, 1, -1, 6, -8);
       end;
     end;

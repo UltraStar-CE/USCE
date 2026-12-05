@@ -49,6 +49,7 @@ type
       VisibleRound:  Integer;
       RoundPrompt: integer;
       OriginalRoundPrompt: UTF8String;
+      MicEditReadyShown: boolean;
       PoolBlockReason: UTF8String;
       HandoffPage, HandoffPages: integer;
       HandoffHint: cardinal;
@@ -87,6 +88,7 @@ type
       function DrawFG: boolean; override;
       procedure OnShow; override;
       procedure OnShowFinish; override;
+      procedure OnHide; override;
       procedure Refresh;
       procedure ShowBlockedRound(const Reason: UTF8String);
   end;
@@ -109,6 +111,7 @@ uses
   UMenuInteract,
   UParty,
   UPlaylist,
+  URemoteBridgeIPC,
   UScale,
   USong,
   UUnicodeUtils;
@@ -135,6 +138,26 @@ begin
   Result := true;
   if (PressedDown) then
   begin // Key Down
+    if not Repeated and (PressedKey = SDLK_F8) and Party.CanEditRoundMics then
+    begin
+      ScreenPartyPlayer.ToggleRosterEdit(true, true);
+      Exit;
+    end;
+    if ScreenPartyPlayer.RosterEditOpen then
+      case PressedKey of
+        SDLK_ESCAPE, SDLK_BACKSPACE:
+          begin
+            ScreenPartyPlayer.CloseFormation;
+            Exit;
+          end;
+        SDLK_F9:
+          begin
+            if not Repeated then ScreenPartyPlayer.TransferFormation;
+            Exit;
+          end;
+        SDLK_RETURN:
+          if not ScreenPartyPlayer.RosterEditReady then Exit;
+      end;
     if (PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) then
     begin
       if (PressedKey = SDLK_LEFT) and (FirstTeam >= 3) then Dec(FirstTeam, 3)
@@ -285,6 +308,14 @@ begin
   TextWinner[6] := AddText (Theme.PartyNewRound.TextWinner7);
 
   TextNextRound := AddText (Theme.PartyNewRound.TextNextRound);
+  with Text[TextNextRound] do
+    if W <= 0 then
+      case Align of
+        1: SingleLineWidth := Max(0, 2 * Min(X, RenderW - X) - RenderW / 8);
+        2: SingleLineWidth := Max(0, X - 12);
+      else
+        SingleLineWidth := Max(0, RenderW - X - 12);
+      end;
   TextNextRoundNo := AddText (Theme.PartyNewRound.TextNextRoundNo);
   TextNextPlayer[0] := AddText (Theme.PartyNewRound.TextNextPlayer1);
   TextNextPlayer[1] := AddText (Theme.PartyNewRound.TextNextPlayer2);
@@ -349,6 +380,8 @@ end;
 procedure TScreenPartyNewRound.OnShow;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_round', 0, 0);
+  MicEditReadyShown := false;
   PoolBlockReason := ScreenSong.PreparePartySongPool;
   FirstTeam := 0;
   HandoffPage := 0;
@@ -362,6 +395,12 @@ begin
 
   Refresh;
   ShowTeamPage;
+end;
+
+procedure TScreenPartyNewRound.OnHide;
+begin
+  if ScreenPartyPlayer.RosterEditOpen then ScreenPartyPlayer.CloseFormation;
+  inherited;
 end;
 
 procedure TScreenPartyNewRound.OnShowFinish;
@@ -418,12 +457,6 @@ begin
   Text[HandoffHint].Visible := HandoffPages > 1;
   if Text[HandoffHint].Visible then
     Text[HandoffHint].Text := Format(Language.Translate('PARTY_HANDOFF_PAGE'), [HandoffPage + 1, HandoffPages]);
-  if RoundPrompt >= 0 then
-  begin
-    if PrivateQuiz then Text[RoundPrompt].Text := Language.Translate('MODE_GUESSSONG_NAME')
-    else Text[RoundPrompt].Text := OriginalRoundPrompt;
-  end;
-
   for Team := 0 to High(TextScoreTeam) do
   begin
     Index := FirstTeam + Team;
@@ -500,7 +533,25 @@ var
   Tile: array[0..2] of TMouseOverRect;
   Badge: array[0..2] of single;
   Left, Right, Bottom, TextLeft, TextWidth: single;
+  Prompt: UTF8String;
 begin
+  if ScreenPartyPlayer.RosterEditOpen and not RemoteBridgeIPC.PartyRosterEditSupported then
+    ScreenPartyPlayer.CloseFormation;
+  if MicEditReadyShown <> ScreenPartyPlayer.RosterEditReady then
+  begin
+    MicEditReadyShown := ScreenPartyPlayer.RosterEditReady;
+    ShowTeamPage;
+  end;
+  if RoundPrompt >= 0 then
+  begin
+    Prompt := OriginalRoundPrompt;
+    if Party.IsPrivateQuiz then Prompt := Language.Translate('MODE_GUESSSONG_NAME')
+    else if MicEditReadyShown then Prompt := Language.Translate('PARTY_ROUND_MICS_READY')
+    else if ScreenPartyPlayer.RosterEditOpen then Prompt := Language.Translate('PARTY_ROUND_MICS_OPEN')
+    else if RemoteBridgeIPC.PartyRosterEditSupported and Party.CanEditRoundMics then
+      Prompt := Language.Translate('PARTY_ROUND_MICS_EDIT');
+    if Text[RoundPrompt].Text <> Prompt then Text[RoundPrompt].Text := Prompt;
+  end;
   Left := 800;
   Right := 0;
   Bottom := 0;

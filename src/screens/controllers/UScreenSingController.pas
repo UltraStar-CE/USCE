@@ -101,6 +101,7 @@ type
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
+    FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
     FClippedMedleySong: TSong;
     FOriginalMedleyEnd: integer;
@@ -233,6 +234,8 @@ type
     property ScoringSeekStartBeat: integer read fScoringSeekStartBeat;
     function LastPracticeBeat: integer;
     function LocalHighscoresAllowed: boolean;
+    function IndividualSavePending: boolean;
+    procedure DecideIndividualSave(Allowed: boolean);
     function PartyTempoCaption: UTF8String;
     function PartySpeedHighscoresAllowed: boolean;
     procedure ClearSettings;
@@ -981,6 +984,7 @@ var
 
 begin
   inherited;
+  SoundLib.PauseBgMusic;
 
   PracticeLoop := Default(TPracticeLoop);
   ScoringTailActive := false;
@@ -1011,6 +1015,7 @@ begin
   PlaybackSeeked := false;
   TeamOutcome.Reset;
   FPartyHighscoreDecision := false;
+  FPartyIndividualSaveRound := 0;
   FPartySpeedRound := Party.SpeedChangesEnabled;
   FPartySpeedHighscores := Party.SpeedHighscoresEnabled;
 
@@ -2442,13 +2447,26 @@ begin
   if FPartyHighscoreDecision then Exit(FPartyHighscoreAllowed);
   if not PartySpeedHighscoresAllowed then Exit(false);
   if Length(TeamOutcome.Rows) > 0 then Exit(false);
-  Result := (PlayersPlay > 0) and SungToEnd and not PlaybackSeeked and
+  Result := (PlayersPlay > 0) and SungToEnd and not PlaybackSeeked and not PracticeLoop.HasEnd and
     ((ScreenSong.Mode = smNormal) or
      ((ScreenSong.Mode in [smPartyClassic, smPartyFree]) and not CurrentSong.isDuet and
       Party.LocalHighscoresEnabled));
   if Result and (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and Party.HasLineCheckpoint then
     Result := Party.RawHighscoresEnabled and PerformanceComplete and
       (CurrentSong.VoiceCount = 1) and HasStandardScoreFactors;
+end;
+
+function TScreenSingController.IndividualSavePending: boolean;
+begin
+  Result := Party.bPartyGame and (FPartyIndividualSaveRound > 0) and
+    (FPartyIndividualSaveRound = Party.CurrentRound + 1);
+end;
+
+procedure TScreenSingController.DecideIndividualSave(Allowed: boolean);
+begin
+  if not IndividualSavePending then Exit;
+  FPartyIndividualSaveRound := 0;
+  if Allowed then SaveLocalScores;
 end;
 
 procedure TScreenSingController.DecideTeamSave(Allowed: boolean);
@@ -2485,6 +2503,17 @@ begin
     // Keep the same decision when leaving the highscore screen after round commit.
     FPartyHighscoreAllowed := LocalHighscoresAllowed;
     FPartyHighscoreDecision := true;
+    if FPartyHighscoreAllowed and (Party.HighscorePolicy = PartyHighscoreAsk) then
+    begin
+      FPartyHighscoreAllowed := false;
+      if PerformanceComplete then
+        for I := 0 to PlayersPlay - 1 do
+          if (Player[I].ScoreTotalInt > 0) and (Party.CurrentSingerName(I) <> '') then
+          begin
+            FPartyIndividualSaveRound := Party.CurrentRound + 1;
+            Break;
+          end;
+    end;
   end;
   if LocalHighscoresAllowed then
   begin
