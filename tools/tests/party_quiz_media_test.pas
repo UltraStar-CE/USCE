@@ -132,20 +132,31 @@ begin
       Check(Rules.ClueFor(60000) = '', 'Close at 60 seconds');
       CheckGuess('spectator', 'Beyonce', 'TNT', 1000, '');
       CheckGuess('phone1', 'wrong', 't n t', 14999, 'title');
+      Check(Rules.TeamScore(0) = 3751, 'Show the first accepted phone answer in the live team score');
       CheckGuess('phone2', '', 'TNT', 14999, 'title');
       CheckGuess('phone1', '', 'TNT', 15000, '');
       CheckGuess('phone2', 'BEYONCE', '', 15000, 'artist');
       CheckGuess('phone1', 'Beyonce', '', 53000, 'artist');
       CheckGuess('local-team-2', 'Beyonce', '', 59999, 'artist');
       CheckGuess('local-team-2', '', 'TNT', 60000, '');
-      Check(Rules.Scores(2, Points) and (Points[0] = 5) and (Points[1] = 1), 'Credit each team field once');
+      Check(Rules.Scores(2, Points) and (Points[0] = 7501) and (Points[1] = 1),
+        'Use the earliest correct answer per team field, with 1 point just before time runs out');
+
+      Check(Rules.Start('Beyoncé', 'T.N.T.', Fields, Participants, true), 'Start an equal-field question');
+      CheckGuess('phone1', 'Beyonce', '', 0, 'artist');
+      Check(Rules.TeamScore(0) = 5000, 'An immediate artist answer earns half');
+      CheckGuess('phone2', '', 'TNT', 0, 'title');
+      Check(Rules.TeamScore(0) = QuizMaxPoints, 'Teammates can earn the full score together');
+      CheckGuess('local-team-2', 'Beyonce', 'TNT', 30000, 'artist title');
+      Check(Rules.TeamScore(1) = 5000, 'Both fields halfway through earn half the maximum');
 
       Fields := ['artist'];
       Check(Rules.Start('AC/DC', 'T.N.T.', Fields, Participants, false), 'Start a fresh question');
       Check(Rules.Scores(2, Points) and (Points[0] = 0) and (Points[1] = 0), 'Reset question scores');
       Check(Rules.ClueFor(29999) = 'melody', 'No backing phase without a track');
       CheckGuess('phone1', 'AC DC', 'TNT', 29000, 'artist');
-      Check(Rules.Scores(2, Points) and (Points[0] = 3) and (Points[1] = 0), 'Reset locks and use three-point melody');
+      Check(Rules.Scores(2, Points) and (Points[0] = 5167) and (Points[1] = 0),
+        'A single requested field is worth the full time-based score');
       Check(not Rules.Start('?!', '', Fields, Participants, false), 'Reject unmatchable answer');
     finally
       Rules.Free;
