@@ -195,6 +195,7 @@ type
       procedure DrawTeamMembers(Team, Slot: integer);
       procedure ShowFullTeamNames;
       procedure ContinueTeamResults;
+      procedure ApplyTeamResultLayout;
       procedure ResetTeamMemberPages;
       procedure SetTeamMemberPage(Page: integer);
 
@@ -655,6 +656,29 @@ begin
   Party.CallAfterSing(true);
 end;
 
+procedure TScreenScore.ApplyTeamResultLayout;
+var
+  I: integer;
+begin
+  for I := 1 to UIni.IMaxPlayerCount do
+  begin
+    SetScoreSlotVisible(Self, I, false);
+    Statics[StaticBackLevel[I]].Visible := false;
+    Statics[StaticBackLevelRound[I]].Visible := false;
+    Statics[StaticLevel[I]].Visible := false;
+    Statics[StaticLevelRound[I]].Visible := false;
+  end;
+  ResetTeamMemberPages;
+  for I := Low(Button) to High(Button) do
+  begin
+    Button[I].Visible := false;
+    Button[I].Selectable := false;
+  end;
+  Interaction := -1;
+  FinishScreenDraw := true;
+  SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
+end;
+
 procedure TScreenScore.ResetTeamMemberPages;
 var
   Team: integer;
@@ -1085,6 +1109,7 @@ begin
   try
     ScreenScore.TakeBackgroundFrom(Previous);
     ScreenScore.ShowFinish := Previous.ShowFinish;
+    ScreenScore.ResultSongTitle := Previous.ResultSongTitle;
     if Previous.TeamResults then
     begin
       if Length(Previous.TeamLayout.Cards) > 0 then
@@ -1431,18 +1456,8 @@ begin
 
   if TeamResults then
   begin
-    for P := 1 to UIni.IMaxPlayerCount do begin
-      SetScoreSlotVisible(Self,P,false);
-      Statics[StaticBackLevel[P]].Visible := false;
-      Statics[StaticBackLevelRound[P]].Visible := false;
-      Statics[StaticLevel[P]].Visible := false;
-      Statics[StaticLevelRound[P]].Visible := false;
-    end;
-    ResetTeamMemberPages;
-    for I := 0 to 2 do begin Button[I].Visible := false; Button[I].Selectable := false end;
-    Interaction := -1; FinishScreenDraw := true;
     ResultSongTitle := CurrentSong.Artist + ' - ' + CurrentSong.Title;
-    SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
+    ApplyTeamResultLayout;
     Exit;
   end;
   // intially show total score
