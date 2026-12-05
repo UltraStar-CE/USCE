@@ -1968,7 +1968,7 @@ begin
      (CurrentModeOption('pass_mic', Value) and (Value = 1)));
 end;
 
-function TPartyGame.PassMicRoster(Team: integer): TUTF8StringDynArray;
+function TPartyGame.PassMicRoster(Team: integer): UCommon.TUTF8StringDynArray;
 var
   Singer, Index, First, Count: integer;
   Roster: TParty_TeamInfo;
