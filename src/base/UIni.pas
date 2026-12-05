@@ -171,6 +171,8 @@ type
       Debug:          integer;
       AVDelay:        integer;
       MicDelay:       integer;
+      EditorMidiLeadMs: integer;
+      EditorClickLeadMs: integer;
 
       // Graphics
       MaxFramerate:   byte;
@@ -204,6 +206,7 @@ type
       SavePlayback:   integer;
       ThresholdIndex: integer;
       AudioOutputBufferSizeIndex: integer;
+      AudioInputBufferSizeIndex: integer;
       VoicePassthrough: integer;
       ReplayGain:     integer;
 
@@ -1893,6 +1896,8 @@ begin
   for View := Low(TCompanionView) to High(TCompanionView) do
     RemoteBridgeViews[View] := Ord(IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true));
   NormalizeRemoteBridgeViews;
+  EditorMidiLeadMs := IniFile.ReadInteger('Editor', 'MidiPreviewLeadMs', 0);
+  EditorClickLeadMs := IniFile.ReadInteger('Editor', 'ClickLeadMs', 0);
 
   // Read Users Info (Network)
   DataBase.ReadUsers;
@@ -2199,6 +2204,8 @@ begin
     for View := Low(TCompanionView) to High(TCompanionView) do
       IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], RemoteBridgeViews[View] <> 0);
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
+    IniFile.WriteInteger('Editor', 'MidiPreviewLeadMs', EditorMidiLeadMs);
+    IniFile.WriteInteger('Editor', 'ClickLeadMs', EditorClickLeadMs);
 
     // MaxFramerate
     IniFile.WriteString('Graphics', 'MaxFramerate', IMaxFramerate[MaxFramerate]);
