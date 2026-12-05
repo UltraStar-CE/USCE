@@ -80,6 +80,7 @@ type
       FSetupInitialized: boolean;
       FFormationId, FFormationRoom, FFormationOrganizer: UTF8String;
       FBetweenRounds: boolean;
+      FEditRoundMics: boolean;
       FFormationState: TJSONObject;
       FPublishedFormationOptions: TPartyModeOptions;
       FFormationSerial: QWord;
@@ -125,7 +126,7 @@ type
       function ClaimSeat(Claim: TJSONObject): string;
       procedure CloseFormation;
       procedure TransferFormation;
-      procedure ToggleRosterEdit(PreferPhone: boolean = false);
+      procedure ToggleRosterEdit(PreferPhone: boolean = false; RoundMicsOnly: boolean = false);
       function DesktopRosterEditAvailable: boolean;
       function RosterEditOpen: boolean;
       function RosterEditReady: boolean;
@@ -693,6 +694,7 @@ var
 begin
   inherited Create;
   FLobby := TPartyLobby.Create;
+  CountTeams := 2 - Party_Teams_Min;
 
   LoadFromTheme(Theme.PartyPlayer);
   FFormationHint := -1;
@@ -869,6 +871,7 @@ begin
   try RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON); finally Packet.Free; end;
   FFormationId := '';
   FBetweenRounds := false;
+  FEditRoundMics := false;
   FFormationRoom := '';
   FreeAndNil(FFormationState);
   FPublishedFormationOptions := nil;
@@ -962,9 +965,9 @@ begin
   begin
     Key := FormationHighscoresKey;
     LabelText := 'PARTY_HIGHSCORES';
-    Values := TPartyOptionValues.Create(0, 1, 2);
+    Values := TPartyOptionValues.Create(0, 1, 2, PartyHighscoreAsk);
     ValueLabels := TPartyOptionLabels.Create('PARTY_HIGHSCORES_NOTHING',
-      'PARTY_HIGHSCORES_DUELS', 'PARTY_HIGHSCORES_FULL');
+      'PARTY_HIGHSCORES_DUELS', 'PARTY_HIGHSCORES_FULL', 'PARTY_HIGHSCORES_ASK');
     DefaultValue := Party.HighscorePolicy;
   end;
   with Result[OriginalCount + 2] do
@@ -1064,10 +1067,12 @@ begin
   Inc(FFormationSerial);
   FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
   Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
-    'requestId', FFormationId + '-open', 'maxTeams', IMaxPlayerCount,
+    'requestId', FFormationId + '-open', 'minTeams', Party_Teams_Min,
+    'maxTeams', IMaxPlayerCount, 'formTeamsTogether', true,
     'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', IMaxPlayerCount * IMaxPlayerCount]);
   try
-    FPublishedFormationOptions := FormationSettings(Assigned(Seed));
+    FPublishedFormationOptions := nil;
+    if not FEditRoundMics then FPublishedFormationOptions := FormationSettings(Assigned(Seed));
     Packet.Add('roundSchema', FormationSchema(FPublishedFormationOptions));
     if Assigned(Seed) then Packet.Add('betweenRounds', Seed);
     RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
@@ -1176,7 +1181,7 @@ begin
   end;
 end;
 
-procedure TScreenPartyPlayer.ToggleRosterEdit(PreferPhone: boolean);
+procedure TScreenPartyPlayer.ToggleRosterEdit(PreferPhone, RoundMicsOnly: boolean);
 var
   Seed, Entry: TJSONObject;
   TeamList, PhoneMembers: TJSONArray;
@@ -1188,14 +1193,21 @@ begin
     CloseFormation;
     Exit;
   end;
-  if not PreferPhone and DesktopRosterEditAvailable then
+  if not RoundMicsOnly and not PreferPhone and DesktopRosterEditAvailable then
   begin
     OpenDesktopRosterEdit;
     Exit;
   end;
-  if not Party.CanEditRoster or not RemoteBridgeIPC.PartyRosterEditSupported then Exit;
+  if not RemoteBridgeIPC.PartyRosterEditSupported then Exit;
+  if RoundMicsOnly then
+  begin
+    if not Party.CanEditRoundMics then Exit;
+  end
+  else if not Party.CanEditRoster then Exit;
   TeamList := TJSONArray.Create;
-  Seed := TJSONObject.Create(['teams', TeamList, 'organizer', FFormationOrganizer, 'allowNewTeams', true]);
+  Seed := TJSONObject.Create(['teams', TeamList, 'organizer', FFormationOrganizer,
+    'allowNewTeams', not RoundMicsOnly]);
+  if RoundMicsOnly then Seed.Add('micOnly', true);
   for Team := 0 to High(Party.Teams) do
   begin
     if Party.Teams[Team].FormationId = '' then
@@ -1211,7 +1223,13 @@ begin
     Entry.Add('localCount', LocalCount);
   end;
   FBetweenRounds := true;
+  FEditRoundMics := RoundMicsOnly;
   SendFormationOpen(Seed);
+  if FFormationId = '' then
+  begin
+    FBetweenRounds := false;
+    FEditRoundMics := false;
+  end;
 end;
 
 procedure TScreenPartyPlayer.ToggleFormation;
@@ -1317,7 +1335,7 @@ begin
     begin
       FLobby.GetClaim(Seat.Team, Seat.Singer, Owner, PhoneMic);
       Seats.Add(TJSONObject.Create(['seatId', TPartyLobby.SeatId(Seat.Team, Seat.Singer),
-        'name', Seat.Name, 'teamName', Seat.TeamName, 'playerId', Owner]));
+        'name', Seat.Name, 'teamName', Seat.TeamName, 'playerId', Owner, 'phoneMic', PhoneMic]));
     end;
     RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
   finally
@@ -1396,7 +1414,15 @@ begin
     SetLength(Defaults, Length(Defaults) - FormationSessionOptionCount);
   end;
   if not FormationRoomMatches or not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
-  if FBetweenRounds and (not Party.CanEditRoster or not Draft.Get('betweenRounds', false)) then Exit('lobby_closed');
+  if FBetweenRounds then
+  begin
+    if not Draft.Get('betweenRounds', false) then Exit('lobby_closed');
+    if FEditRoundMics then
+    begin
+      if not Party.CanEditRoundMics then Exit('lobby_closed');
+    end
+    else if not Party.CanEditRoster then Exit('lobby_closed');
+  end;
   PublishedTeams := FFormationState.Find('teams');
   PublishedPeople := FFormationState.Find('participants');
   TeamList := Draft.Find('teams');
@@ -1478,6 +1504,11 @@ begin
       end;
     end;
     if AddedCount <> ExpectedCount then Exit;
+    if FEditRoundMics then
+    begin
+      if not Party.ApplyRoundMics(Candidate.Teams) then Exit('invalid_roster');
+      Exit('');
+    end;
     if FBetweenRounds then
     begin
       for ExistingTeam := 0 to High(Party.Teams) do
@@ -1586,6 +1617,7 @@ end;
 procedure TScreenPartyPlayer.OnShow;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_lobby', 0, 0);
 
   if not Help.SetHelpID(ID) then
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyPlayer');

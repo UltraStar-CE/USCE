@@ -26,7 +26,7 @@ function SetPartyOptionValue(const Options: TPartyModeOptions; var Settings: TPa
   Index, Value: integer): boolean;
 
 procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues;
-  MaxVoices: integer; CanPassMic: boolean);
+  MaxVoices: integer; CanPassMic: boolean; TeamCount: integer = 2; SoloSinger: boolean = false);
 
 implementation
 
@@ -135,7 +135,7 @@ end;
 // The host enables a pool for the evening. Keep independent rules together,
 // and draw between rules that require different singers or different endings.
 procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues;
-  MaxVoices: integer; CanPassMic: boolean);
+  MaxVoices: integer; CanPassMic: boolean; TeamCount: integer; SoloSinger: boolean);
   function Value(const Key: UTF8String): integer;
   var I: integer;
   begin
@@ -157,6 +157,12 @@ var
   Handoff, Multipart, Survival, SharedLines: boolean;
 begin
   if Value('team_voices') > MaxVoices then ClearRule('team_voices', 1);
+  if TeamCount = 1 then ClearRule('handicap');
+  if SoloSinger then
+  begin
+    ClearRule('shared_lines');
+    ClearRule('choir');
+  end;
   if not CanPassMic then
   begin
     ClearRule('pass_mic');

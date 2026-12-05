@@ -163,6 +163,7 @@ type
     { returns true if a mode is playable with current playerconfig }
     function ModePlayable(I: integer): boolean;
     function RosterFitsMode(const Mode: TParty_ModeInfo): boolean;
+    procedure ReplaceRoster(const NewTeams: TPartyTeams);
 
     function ActiveMode: integer;
     function GetRoundTeams: TPartyTeams;
@@ -293,6 +294,8 @@ type
     function CompleteQuizRound(RoundId: integer; const Points: array of integer): boolean;
     procedure CompleteSingingRound;
     function CanEditRoster: boolean;
+    function CanEditRoundMics: boolean;
+    function ApplyRoundMics(const NewTeams: TPartyTeams): boolean;
     function RemainingRoundsAllow(Candidate: TPartyGame): boolean;
     procedure ReplaceCompletedRoster(const NewTeams: TPartyTeams);
     function StandingsTeams: TPartyTeams;
@@ -328,7 +331,7 @@ type
 
 const
   { minimal amount of teams for party mode }
-  Party_Teams_Min = 2;
+  Party_Teams_Min = 1;
 
   { maximal amount of teams for party mode }
 
@@ -487,7 +490,7 @@ function TPartyGame.PointsForRank(Rank: integer): integer;
 begin
   Result := 0;
   case Length(Teams) of
-    2: if Rank = PR_First then Result := 1;
+    1, 2: if Rank = PR_First then Result := 1;
     3..UIni.IMaxPlayerCount: case Rank of
          PR_First: Result := 3;
          PR_Second: Result := 1;
@@ -551,6 +554,7 @@ procedure TPartyGame.RegisterStockPresets;
     Mode.LegacyRule := Rule;
     Mode.DefaultCues := Cues;
     if Rule = plrMissedLines then Mode.TeamCount := 1 shl (2 - 1);
+    if Rule in [plrBlindLead, plrHoldRating] then Mode.TeamCount := Mode.TeamCount and not 1;
     if Rule = plrHoldRating then Mode.PlayerCount := (1 shl 6) - 1;
     SetLength(Mode.Options, 1);
     Mode.Options[0].Key := Key;
@@ -623,7 +627,8 @@ begin
     Key := Activity.SessionOption;
     LabelText := 'MODE_' + UpperCase(Activity.Name) + '_NAME';
     Values := TPartyOptionValues.Create(0, 1);
-    ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'OPTION_VALUE_ON');
+    ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE');
+    DefaultValue := 1;
   end;
   for I := 0 to High(Activity.Options) do
   begin
@@ -890,7 +895,7 @@ begin
       end
       else if (Mode < 0) or (Mode > High(Modes)) then
         Mode := DrawSessionMode(-1, nil);
-      if Mode < 0 then
+      if (Mode < 0) or not RosterFitsMode(Modes[Mode]) then
       begin
         Self.Rounds := nil;
         Exit;
@@ -997,7 +1002,7 @@ var
   Mode: integer;
 begin
   Mode := ActiveMode;
-  Result := (HighscorePolicy = 2) and (Mode >= 0) and Modes[Mode].RawHighscores;
+  Result := (HighscorePolicy in [2, PartyHighscoreAsk]) and (Mode >= 0) and Modes[Mode].RawHighscores;
 end;
 
 function TPartyGame.VoidRound: boolean;
@@ -1164,7 +1169,8 @@ begin
         MaxVoices := Min(MaxVoices, Length(RoundTeams[Team].Players));
         if not CanPassMic then CanPassMic := Length(PassMicRoster(Team)) > 1;
       end;
-      DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic);
+      DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic,
+        Length(RoundTeams), (Length(RoundTeams) = 1) and (Length(RoundTeams[0].Players) = 1));
     end;
     ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
@@ -1295,7 +1301,63 @@ begin
   Result := true;
 end;
 
+function TPartyGame.CanEditRoundMics: boolean;
+var
+  Team: TParty_TeamInfo;
+  Member: TParty_PlayerInfo;
+begin
+  Result := false;
+  if not bPartyStarted or FRoundRosterLocked or (ActiveMode < 0) or IsPrivateQuiz then Exit;
+  for Team in Teams do
+    for Member in Team.Players do
+      if Member.ParticipantId <> '' then Exit(true);
+end;
+
+function TPartyGame.ApplyRoundMics(const NewTeams: TPartyTeams): boolean;
+var
+  Updated: TPartyTeams;
+  Team, Member, ProposedTeam: integer;
+  Proposed: TParty_PlayerInfo;
+  Found: boolean;
+begin
+  Result := false;
+  if not CanEditRoundMics or (Length(NewTeams) <> Length(Teams)) then Exit;
+  Updated := Copy(Teams);
+  for Team := 0 to High(Updated) do
+  begin
+    ProposedTeam := 0;
+    while (ProposedTeam < Length(NewTeams)) and
+          (NewTeams[ProposedTeam].FormationId <> Updated[Team].FormationId) do Inc(ProposedTeam);
+    if ProposedTeam = Length(NewTeams) then Exit;
+    if (Updated[Team].Name <> NewTeams[ProposedTeam].Name) or
+       (Length(Updated[Team].Players) <> Length(NewTeams[ProposedTeam].Players)) then Exit;
+    Updated[Team].Players := Copy(Updated[Team].Players);
+    for Member := 0 to High(Updated[Team].Players) do
+    begin
+      if Updated[Team].Players[Member].ParticipantId = '' then Continue;
+      Found := false;
+      for Proposed in NewTeams[ProposedTeam].Players do
+        if Proposed.ParticipantId = Updated[Team].Players[Member].ParticipantId then
+        begin
+          Updated[Team].Players[Member].PhoneMic := Proposed.PhoneMic;
+          Found := true;
+          Break;
+        end;
+      if not Found then Exit;
+    end;
+  end;
+  ReplaceRoster(Updated);
+  RefreshRoundRoster;
+  RefreshMicHandoff;
+  Result := true;
+end;
+
 procedure TPartyGame.ReplaceCompletedRoster(const NewTeams: TPartyTeams);
+begin
+  if CanEditRoster then ReplaceRoster(NewTeams);
+end;
+
+procedure TPartyGame.ReplaceRoster(const NewTeams: TPartyTeams);
 var
   Updated: TPartyTeams;
   OldTeam, NewTeam: TParty_TeamInfo;
@@ -1314,7 +1376,6 @@ var
     Result := false;
   end;
 begin
-  if not CanEditRoster then Exit;
   Updated := Copy(NewTeams);
   for OldTeam in Teams do
   begin
@@ -1691,7 +1752,9 @@ begin
     if Survival = csNone then
       ShouldRank := Finishing or FConfiguredHalfReached or PartyRaceTargetReached(Scores, Target)
     else
-      ShouldRank := Finishing or FConfiguredHalfReached or (FConfiguredSurvival.Active <= 1);
+      // A solo survival round runs until elimination or the song ends.
+      ShouldRank := Finishing or FConfiguredHalfReached or
+        (FConfiguredSurvival.Active <= Ord(Length(Scores) > 1));
     if not ShouldRank then Exit;
     if (Handicap and not Rounds[CurRound].SingingRules.Evaluated) or
        ((Survival <> csNone) and not FConfiguredSurvival.Evaluated) then
@@ -1741,7 +1804,7 @@ end;
 
 procedure TPartyGame.SetHostedHighscorePolicies(Individual, Team: integer);
 begin
-  if (Individual >= 0) and (Individual <= 2) then FHostedHighscorePolicy := Individual;
+  if (Individual >= 0) and (Individual <= PartyHighscoreAsk) then FHostedHighscorePolicy := Individual;
   if (Team >= 0) and (Team <= 2) then FHostedTeamHighscorePolicy := Team;
 end;
 
@@ -1757,7 +1820,7 @@ begin
   if not Result then Exit;
   // Shared-singer modes cannot produce an individual highscore.
   Result := (Modes[Mode].PlayerCount and 1 <> 0) and
-    ((HighscorePolicy = 2) or SameText(Modes[Mode].Name, 'Duel'));
+    ((HighscorePolicy in [2, PartyHighscoreAsk]) or SameText(Modes[Mode].Name, 'Duel'));
 end;
 
 function TPartyGame.CurrentSingerName(Team: integer): UTF8String;
@@ -2000,7 +2063,9 @@ begin
   ClipSeconds := 0;
   Mode := ActiveMode;
   if not bPartyGame or (Mode < 0) then Exit(false);
-  if not CurrentModeOption('pass_medley', Kind) or (Kind = 0) then Exit(false);
+  if not CurrentModeOption('pass_medley', Kind) then Exit(false);
+  if Kind = 3 then Kind := Rounds[CurRound].ConfiguredPlan.Medley;
+  if Kind = 0 then Exit(false);
   if not CurrentModeOption('medley_songs', SongCount) then Exit(false);
   if Kind = 2 then
     if not CurrentModeOption('micro_seconds', ClipSeconds) then Exit(false);
