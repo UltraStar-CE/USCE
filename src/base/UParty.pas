@@ -1634,11 +1634,8 @@ begin
       Player[Lane].Name := TeamSingerName(Lane div Voices, Lane mod Voices);
       Player[Lane].Level := Ini.Difficulty;
       Player[Lane].Track := TeamSingerTrack(Lane);
-      if Voices = 1 then
-        ScreenSing.PlayerNames[Lane + 1] := RoundTeams[Lane].Name
-      else
-        ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
-      ScreenSing.PlayerDuetNames[Lane + 1] := ScreenSing.PlayerNames[Lane + 1];
+      ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
+      ScreenSing.PlayerDuetNames[Lane + 1] := Player[Lane].Name;
     end;
   end;
 
