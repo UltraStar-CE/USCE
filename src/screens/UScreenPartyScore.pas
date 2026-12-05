@@ -447,7 +447,8 @@ begin
       Text[TextIndex].Text := Gain
     else
       Total := Total + ' (' + Gain + ')';
-    if (Length(RoundTeams) = 1) and (Length(RoundResult.RawScores) = 1) and
+    if (RoundResult.Kind = prkSinging) and (Length(RoundTeams) = 1) and
+       (Length(RoundResult.RawScores) = 1) and
        (RoundResult.Outcome = proCompleted) then
     begin
       if HasCheerScore then Total := IntToStr(CheerScores[Index].Total)
