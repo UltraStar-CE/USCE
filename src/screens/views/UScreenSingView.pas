@@ -388,9 +388,7 @@ var
   Col: array [1..UIni.IMaxPlayerCount] of TRGB;
   AudienceStyle, TempoStyle: TThemeText;
   TempoBackgroundStyle: TThemeStatic;
-  I, Team, TeamVoices: integer;
-  RoundTeams: TPartyTeams;
-  InParty: boolean;
+  I: integer;
   procedure setColor(var avatarFrame: TThemeStatic; color: TRGB);
   begin
     avatarFrame.ColR := color.R;
@@ -536,27 +534,11 @@ begin
 
   InitFrameSlots(1, UIni.IMaxPlayerCount, true);
 
-  InParty := Assigned(Party) and Party.bPartyGame;
-  TeamVoices := 1;
-  if InParty then
-  begin
-    RoundTeams := Party.RoundTeams;
-    TeamVoices := Party.TeamVoiceCount;
-  end;
   for I := 1 to PlayersPlay do
   begin
-    if InParty then
-    begin
-      Team := (I - 1) div TeamVoices;
-      if Team < Length(RoundTeams) then
-        ScreenSing.PlayerNames[I] := RoundTeams[Team].Name
-      else
-        ScreenSing.PlayerNames[I] := '';
-    end
-    else
-    begin
-      ScreenSing.PlayerNames[I] := Player[I-1].Name;
-    end;
+    // Party creates the singing screen before assigning the round's mic slots.
+    if I <= Length(Player) then ScreenSing.PlayerNames[I] := Player[I-1].Name
+    else ScreenSing.PlayerNames[I] := '';
     ScreenSing.PlayerDuetNames[I] := ScreenSing.PlayerNames[I];
   end;
 
@@ -829,7 +811,8 @@ var
   begin
     for J := 0 to High(Slots) do
       ScreenSing.Text[Slots[J]].Visible := Visible and (J < VisibleCount) and
-        ScreenSing.Settings.AvatarsVisible and Theme.Sing.PlayerTemplate.NameEnabled;
+        (ScreenSing.Settings.AvatarsVisible or Party.bPartyGame or (ScreenSong.Mode = smPartyTournament)) and
+        Theme.Sing.PlayerTemplate.NameEnabled;
   end;
   procedure HidePlayerAvatarsForScorePanel;
   var

@@ -25,7 +25,7 @@ type
 
 implementation
 
-uses Math, SysUtils, ULanguage, UMusic, UNote, UParty;
+uses Math, SysUtils, UGraphic, ULanguage, UMusic, UNote, UParty;
 
 procedure TPartyHandoffPresenter.ResetWarning;
 begin
@@ -92,7 +92,7 @@ var
   Rows: TPartyScoreRows;
   Team, Value: integer;
   Changed: boolean;
-  Names, Caption: UTF8String;
+  Names, Caption, Singer: UTF8String;
   WarningEnd: double;
 begin
   State := FPartyMicHandoff.StateAt(Position);
@@ -129,7 +129,10 @@ begin
     if Changed then
     begin
       Rows[Team].Members := [Team];
-      Rows[Team].Caption := Party.RoundTeams[Team].Name + ' / ' + FPartyMicHandoff.Singer(Team, State.Turn);
+      Singer := FPartyMicHandoff.Singer(Team, State.Turn);
+      ScreenSing.PlayerNames[Team + 1] := Singer;
+      ScreenSing.PlayerDuetNames[Team + 1] := Singer;
+      Rows[Team].Caption := Party.RoundTeams[Team].Name + ' / ' + Singer;
     end;
     if Rows[Team].Value <> Value then Changed := true;
     Rows[Team].Value := Value;

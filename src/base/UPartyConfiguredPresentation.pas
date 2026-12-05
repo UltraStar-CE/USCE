@@ -417,7 +417,13 @@ begin
       if FPassMic and (Team <= High(FRosters)) then
       begin
         Singer := HandoffSinger(FRosters[Team], FHandoff.Turn);
-        if Singer <> '' then NewCaption := NewCaption + ' / ' + Singer;
+        if Singer <> '' then
+        begin
+          Lane := Team * FVoices + 1;
+          ScreenSing.PlayerNames[Lane] := Singer;
+          ScreenSing.PlayerDuetNames[Lane] := Singer;
+          NewCaption := NewCaption + ' / ' + Singer;
+        end;
       end;
       OutOfRound := (Team <= High(Eliminated)) and (Eliminated[Team] <> 0);
       if OutOfRound then NewCaption := NewCaption + ' (' + Language.Translate('PARTY_SURVIVAL_OUT') + ')';
