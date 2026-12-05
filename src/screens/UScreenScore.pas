@@ -191,6 +191,7 @@ type
       procedure DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single;
         NewHeight: real; TeamFraction: real = -1);
       procedure Initialize;
+      procedure PrepareTeamResults;
       procedure DrawTeamResults;
       procedure DrawTeamMembers(Team, Slot: integer);
       procedure ShowFullTeamNames;
@@ -1077,10 +1078,25 @@ begin
   // Display transitions keep a pointer to the ScreenScore variable. Replace its
   // view while keeping the selected round and the current audio playback.
   Previous := ScreenScore;
-  Theme.ThemeScoreLoad(PlayersPlay);
-  ScreenScore := TScreenScore.Create;
+  if Previous.TeamResults then
+  begin
+    Theme.ThemeScoreLoad(Length(ScreenSing.TeamOutcome.Rows));
+    ScreenScore := TScreenScore.CreateForTeamResults;
+  end
+  else
+  begin
+    Theme.ThemeScoreLoad(PlayersPlay);
+    ScreenScore := TScreenScore.Create;
+  end;
   try
     ScreenScore.TakeBackgroundFrom(Previous);
+    if Previous.TeamResults then
+    begin
+      ScreenScore.ShowFinish := Previous.ShowFinish;
+      ScreenScore.PrepareTeamResults;
+      ScreenScore.SetTeamMemberPage(Previous.TeamMemberPage);
+      Exit;
+    end;
     if Length(Previous.PlayerPositionMap) > 0 then
     begin
       ScreenScore.CurrentRound := Previous.CurrentRound;
@@ -1398,6 +1414,30 @@ begin
   Interaction := -1;
 end;
 
+procedure TScreenScore.PrepareTeamResults;
+var
+  P: integer;
+begin
+  for P := 1 to UIni.IMaxPlayerCount do
+  begin
+    SetScoreSlotVisible(Self, P, false);
+    Statics[StaticBackLevel[P]].Visible := false;
+    Statics[StaticBackLevelRound[P]].Visible := false;
+    Statics[StaticLevel[P]].Visible := false;
+    Statics[StaticLevelRound[P]].Visible := false;
+  end;
+  ResetTeamMemberPages;
+  for P := 0 to 2 do
+  begin
+    Button[P].Visible := false;
+    Button[P].Selectable := false;
+  end;
+  Interaction := -1;
+  FinishScreenDraw := true;
+  ResultSongTitle := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+  SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
+end;
+
 procedure TScreenScore.OnShow;
 var
   P: integer;  // player
@@ -1419,18 +1459,7 @@ begin
 
   if TeamResults then
   begin
-    for P := 1 to UIni.IMaxPlayerCount do begin
-      SetScoreSlotVisible(Self,P,false);
-      Statics[StaticBackLevel[P]].Visible := false;
-      Statics[StaticBackLevelRound[P]].Visible := false;
-      Statics[StaticLevel[P]].Visible := false;
-      Statics[StaticLevelRound[P]].Visible := false;
-    end;
-    ResetTeamMemberPages;
-    for I := 0 to 2 do begin Button[I].Visible := false; Button[I].Selectable := false end;
-    Interaction := -1; FinishScreenDraw := true;
-    ResultSongTitle := CurrentSong.Artist + ' - ' + CurrentSong.Title;
-    SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
+    PrepareTeamResults;
     Exit;
   end;
   // intially show total score
