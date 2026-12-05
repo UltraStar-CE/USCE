@@ -39,7 +39,6 @@ uses
   UText,
   UCommon,
   UGraphicClasses,
-  UHookableEvent,
   UIni,
   ULog,
   ULyrics,
@@ -62,8 +61,10 @@ type
     GapCountdown: TGapCountdown;
     LanePanelTexture: TTexture;
     HeaderTexture: TTexture;
+    AudienceText, TempoText, TempoBackground: integer;
     DefaultAvatarTexture: TTexture;
     procedure DrawHeaders;
+    procedure DrawCheerBursts;
     procedure DrawLanePanels;
     procedure DrawGapCountdown;
     procedure DrawPracticeLoop(X, Y, W, H: real);
@@ -113,9 +114,6 @@ type
 
     procedure DrawInfoLyricBar();
   end;
-var
-  lastVolume: single;
-
 implementation
 
 uses
@@ -126,12 +124,13 @@ uses
   UDraw,
   UGraphic,
   ULanguage,
+  UMenuText,
   UNote,
   URecord,
   UInputSource,
   USong,
   UDisplay,
-  UParty,
+  UParty, UPartyAudience,
   UPathUtils,
   UUnicodeUtils,
   UScreenSingController,
@@ -387,7 +386,11 @@ end;
 constructor TScreenSingView.Create;
 var
   Col: array [1..UIni.IMaxPlayerCount] of TRGB;
-  I: integer;
+  AudienceStyle, TempoStyle: TThemeText;
+  TempoBackgroundStyle: TThemeStatic;
+  I, Team, TeamVoices: integer;
+  RoundTeams: TPartyTeams;
+  InParty: boolean;
   procedure setColor(var avatarFrame: TThemeStatic; color: TRGB);
   begin
     avatarFrame.ColR := color.R;
@@ -498,7 +501,6 @@ var
     end;
   end;
 begin
-  lastVolume:= -1;
   //too dangerous, a mouse button is quickly pressed by accident
   ScreenSing.RightMbESC := false;
 
@@ -534,11 +536,22 @@ begin
 
   InitFrameSlots(1, UIni.IMaxPlayerCount, true);
 
+  InParty := Assigned(Party) and Party.bPartyGame;
+  TeamVoices := 1;
+  if InParty then
+  begin
+    RoundTeams := Party.RoundTeams;
+    TeamVoices := Party.TeamVoiceCount;
+  end;
   for I := 1 to PlayersPlay do
   begin
-    if (Party.bPartyGame) then
+    if InParty then
     begin
-      ScreenSing.PlayerNames[I] := Ini.NameTeam[I-1];
+      Team := (I - 1) div TeamVoices;
+      if Team < Length(RoundTeams) then
+        ScreenSing.PlayerNames[I] := RoundTeams[Team].Name
+      else
+        ScreenSing.PlayerNames[I] := '';
     end
     else
     begin
@@ -564,11 +577,28 @@ begin
   SongNameStatic := ScreenSing.AddStatic(Theme.Sing.StaticSongName);;
   SongNameText := ScreenSing.AddText(Theme.Sing.TextSongName);
 
-  ScreenSing.eSongLoaded := THookableEvent.Create('ScreenSing.SongLoaded');
-
   // Info Message
   ScreenSing.InfoMessageBG := ScreenSing.AddStatic(Theme.Sing.InfoMessageBG);
   ScreenSing.InfoMessageText := ScreenSing.AddText(Theme.Sing.InfoMessageText);
+  TempoBackgroundStyle := Theme.Sing.InfoMessageBG;
+  TempoStyle := Theme.Sing.InfoMessageText;
+  TempoBackgroundStyle.Y := TempoBackgroundStyle.Y + TempoBackgroundStyle.H + 3;
+  TempoStyle.Y := TempoStyle.Y + TempoBackgroundStyle.H + 3;
+  TempoStyle.Text := '';
+  TempoBackground := ScreenSing.AddStatic(TempoBackgroundStyle);
+  TempoText := ScreenSing.AddText(TempoStyle);
+  ScreenSing.Statics[TempoBackground].Visible := false;
+  ScreenSing.Text[TempoText].Visible := false;
+  AudienceStyle := Theme.Sing.InfoMessageText;
+  AudienceStyle.X := 8;
+  AudienceStyle.Y := 4;
+  AudienceStyle.W := 784;
+  AudienceStyle.H := 20;
+  AudienceStyle.Size := 14;
+  AudienceStyle.Align := 0;
+  AudienceStyle.Reflection := false;
+  AudienceStyle.Text := '';
+  AudienceText := ScreenSing.AddText(AudienceStyle);
 
   if Theme.Sing.HasLanePanel then
   begin
@@ -624,6 +654,88 @@ begin
   end;
 end;
 
+procedure TScreenSingView.DrawCheerBursts;
+const
+  LifetimeMs = 1400;
+  // Small silhouettes, in a 20-unit square around the icon origin.
+  Heart: array[0..25] of shortint = (-9,-3, -8,-6, -5,-8, -2,-7, 0,-5, 2,-7, 5,-8,
+    8,-6, 9,-3, 8,0, 6,3, 0,9, -6,3);
+  Thumb: array[0..23] of shortint = (-4,-1, -1,-5, 0,-10, 3,-10, 4,-8, 3,-2,
+    8,-2, 9,0, 7,7, 5,9, -2,9, -4,7);
+  Cuff: array[0..7] of shortint = (-9,-1, -5,-1, -5,8, -9,8);
+  Palm: array[0..23] of shortint = (-6,2, -9,-2, -8,-4, -4,-1, -7,-7, -5,-8,
+    0,-2, -2,-8, 0,-9, 5,-3, 7,2, 1,8);
+  Ray: array[0..5] of shortint = (0,0, 2,0, 1,-4);
+var
+  Mesh: TTriangleList;
+  Burst: TCheerBurst;
+  I, N, Slot, Count, Local, Left, Width, Top: integer;
+  NowTick: QWord;
+  Lane: TSingLaneLayout;
+  Age, Scale, X, Y, Alpha: real;
+  Col: TRGB;
+
+  procedure Shape(const Outline: array of shortint; CX, CY, OffsetX, OffsetY: real);
+  var J, K: integer;
+  begin
+    for J := 0 to Length(Outline) div 2 - 1 do
+    begin
+      K := (J + 1) mod (Length(Outline) div 2);
+      with Mesh[N] do
+      begin
+        X1 := X + (OffsetX + CX) * Scale;
+        Y1 := Y + (OffsetY + CY) * Scale;
+        X2 := X + (OffsetX + Outline[2*J]) * Scale;
+        Y2 := Y + (OffsetY + Outline[2*J+1]) * Scale;
+        X3 := X + (OffsetX + Outline[2*K]) * Scale;
+        Y3 := Y + (OffsetY + Outline[2*K+1]) * Scale;
+        Z := 0;
+        ColR := Col.R; ColG := Col.G; ColB := Col.B;
+      end;
+      Mesh[N].Alpha := Alpha;
+      Inc(N);
+    end;
+  end;
+
+begin
+  N := 0;
+  NowTick := GetTickCount64;
+  Count := GetScreenPlayerCount(PlayersPlay, Screens, ScreenAct);
+  for I := 0 to High(CheerBursts) do
+  begin
+    Burst := CheerBursts[I];
+    if (Burst.Tick = 0) or (NowTick - Burst.Tick >= LifetimeMs) then Continue;
+    Slot := Burst.Team;
+    if AudienceRoundKind = pakCheer then Slot := Slot * Party.TeamVoiceCount;
+    if (Slot >= PlayersPlay) or (GetPlayerScreen(Slot, PlayersPlay, Screens) <> ScreenAct) then Continue;
+    Local := GetPlayerIndexOnScreen(Slot, PlayersPlay, Screens);
+    Lane := GetSingLaneLayout(Count, Local, Theme.Sing.PlayerLayout, IsCurrentSongDuet);
+    GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
+      Left, Width, Top, Scale, IsCurrentSongDuet);
+    Scale := EnsureRange(Scale, 0.55, 1.2);
+    Age := (NowTick - Burst.Tick) / LifetimeMs;
+    X := Left + Width - (18 + (I mod 3) * 11 + 4 * Sin(Age * 5 + I)) * Scale;
+    Y := Max(12 * Scale, Top + (38 - 32 * Age) * Scale);
+    Alpha := Min(1.0, (1 - Age) * 2);
+    Col := GetSingPlayerColor(Slot);
+    if N = 0 then SetLength(Mesh, Length(CheerBursts) * 30);
+    case Burst.Kind of
+      0: Shape(Heart, 0, 0, 0, 0);
+      1: begin Shape(Thumb, 1, 2, 0, 0); Shape(Cuff, -7, 3, 0, 0); end;
+      2: begin
+        Shape(Palm, 0, 1, 3, -1);
+        Col.R := (Col.R + 1) / 2; Col.G := (Col.G + 1) / 2; Col.B := (Col.B + 1) / 2;
+        Shape(Palm, 0, 1, -2, 1); Shape(Ray, 1, -1, 6, -8);
+      end;
+    end;
+  end;
+  if N > 0 then
+  begin
+    SetLength(Mesh, N);
+    Renderer.DrawTriangles(Mesh);
+  end;
+end;
+
 procedure TScreenSingView.DrawLanePanels;
 var
   PlayerIndex, Count, LocalIndex: integer;
@@ -636,7 +748,7 @@ begin
   for PlayerIndex := 0 to PlayersPlay - 1 do
   begin
     if GetPlayerScreen(PlayerIndex, PlayersPlay, Screens) <> ScreenAct then Continue;
-    if not ScreenSing.Settings.NotesVisible[PlayerIndex] then Continue;
+    if not ScreenSing.ShowsNotes(PlayerIndex) then Continue;
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
     Layout := GetSingLaneLayout(Count, LocalIndex, Theme.Sing.PlayerLayout, CurrentSong.isDuet);
     Padding := Theme.Sing.LanePanelPadding * Layout.ContentScale;
@@ -664,6 +776,7 @@ var
   DisplaySec:             integer;
   CurLyricsTime:          real;
   VideoFrameTime:         Extended;
+  TempoMessage: UTF8String;
   ScorePlayerIndex:       integer;
   VoiceIndex:             integer;
   medley_end:             boolean;
@@ -744,18 +857,6 @@ var
   end;
 begin
   ScreenSing.Background.Draw;
-
-  // sound enabled/disabled (Party plugins)
-  if not(ScreenSing.Settings.SoundEnabled) and not(lastVolume=0) then
-  begin
-    AudioPlayback.SetVolume(0);
-    lastVolume:=0;
-  end
-  else if not(lastVolume=1) and not(lastVolume=0) then
-  begin //changing volume is slow, so do not reset volume every frame
-    AudioPlayback.SetVolume(1);
-    lastVolume:=1;
-  end;
 
   // swap static textures to current screen ones
   SwapToScreen(ScreenAct);
@@ -880,7 +981,8 @@ begin
         VideoFrameTime := CurrentSong.VideoGAP;
       end;
       try
-        ScreenSing.fCurrentVideo.GetFrame(VideoFrameTime);
+        ScreenSing.fCurrentVideo.GetFrame(VideoFrameTime,
+          LyricsState.Tempo.RateAt(VideoFrameTime - CurrentSong.VideoGAP));
       except
       end;
     end;
@@ -903,7 +1005,7 @@ begin
     ScreenSing.LayoutVoiceLyrics;
     ScreenSing.Statics[StaticLyricsBar].Visible := false;
     ScreenSing.Statics[StaticLyricsBarDuet].Visible := false;
-    if ScreenSing.Settings.LyricsVisible then
+    if ScreenSing.ShowsLyrics then
       for VoiceIndex := 0 to High(ScreenSing.DisplayedVoices) do
         if ScreenSing.VoiceLyrics[ScreenSing.DisplayedVoices[VoiceIndex]].HasVisibleText(LyricsState.MidBeat) then
         begin
@@ -914,7 +1016,7 @@ begin
   end
   else
   begin
-    ScreenSing.Statics[StaticLyricsBar].Visible := ScreenSing.Settings.LyricsVisible and
+    ScreenSing.Statics[StaticLyricsBar].Visible := ScreenSing.ShowsLyrics and
       ScreenSing.Lyrics.HasVisibleText(LyricsState.MidBeat);
     ScreenSing.Statics[StaticLyricsBarDuet].Visible := false;
   end;
@@ -976,15 +1078,35 @@ begin
   begin
     // Keep popup/score animation state advancing even when its rendering is hidden.
     ScreenSing.Scores.Draw(DrawScorePanel, ScreenSing.Settings.FeedbackVisible);
-    if DrawScorePanel then DrawPlayerAvatarsAfterScorePanel;
+    if DrawScorePanel then
+    begin
+      DrawPlayerAvatarsAfterScorePanel;
+      Party.DrawLegacyRule;
+    end;
   end;
 
   SingDraw;
 
   // goldennotestarstwinkle
-  if (PlayersPlay > 0) and ScreenSing.Settings.FeedbackVisible then GoldenRec.SpawnRec;
+  if (PlayersPlay > 0) and ScreenSing.Settings.FeedbackVisible and
+     not ScreenSing.PerformanceNotesHidden then GoldenRec.SpawnRec;
 
   FadeMessage();
+  TempoMessage := ScreenSing.PartyTempoCaption;
+  if TempoMessage <> '' then
+  begin
+    ScreenSing.Statics[TempoBackground].Visible := true;
+    ScreenSing.Text[TempoText].Visible := true;
+    ScreenSing.Text[TempoText].Text := TempoMessage;
+    ScreenSing.Statics[TempoBackground].Draw;
+    ScreenSing.Text[TempoText].Draw;
+    ScreenSing.Statics[TempoBackground].Visible := false;
+    ScreenSing.Text[TempoText].Visible := false;
+  end;
+
+  DrawCheerBursts;
+  ScreenSing.Text[AudienceText].Text := ScreenSing.AudienceCaption;
+  if ScreenSing.Text[AudienceText].Text <> '' then ScreenSing.Text[AudienceText].Draw;
 
   // draw pausepopup
   // FIXME: this is a workaround that the static is drawn over the lyrics, lines, scores and effects
@@ -1049,7 +1171,7 @@ end;
 procedure TScreenSingView.DrawGapCountdown;
 var TimeLeft: double;
 begin
-  if (Ini.GapCountdown = 0) or not ScreenSing.Settings.LyricsVisible then Exit;
+  if (Ini.GapCountdown = 0) or not ScreenSing.ShowsLyrics then Exit;
   TimeLeft := GapCountdown.Remaining(LyricsState.GetCurrentTime, Ini.GapCountdown * 5);
   if TimeLeft > 0 then DrawCountdown(TimeLeft);
 end;
@@ -1106,8 +1228,13 @@ end;
 procedure TScreenSingView.FadeMessage();
 var
   factor: real;
+  Progress: double;
+  X, Y, W, H, BarZ, BarHeight, Inset: single;
+  Background: TTexture;
+  Caption: TText;
 begin
-  if ((SDL_GetTicks - ScreenSing.MessageTime)/1000 > MAX_MESSAGE) then
+  if not ScreenSing.PerformanceMessageVisible and
+     ((SDL_GetTicks - ScreenSing.MessageTime)/1000 > MAX_MESSAGE) then
   begin
     if (ScreenSing.MessageTimeFade = 0) then
       ScreenSing.MessageTimeFade := SDL_GetTicks();
@@ -1122,6 +1249,24 @@ begin
 
   ScreenSing.Statics[ScreenSing.InfoMessageBG].Draw;
   ScreenSing.Text[ScreenSing.InfoMessageText].Draw;
+  Progress := ScreenSing.PerformanceMessageProgress;
+  if (Progress < 0) or not ScreenSing.Statics[ScreenSing.InfoMessageBG].Visible then Exit;
+  Background := ScreenSing.Statics[ScreenSing.InfoMessageBG].Texture;
+  X := Background.X;
+  Y := Background.Y;
+  W := Background.W;
+  H := Background.H;
+  BarZ := Background.Z;
+  ResolveLayoutRect(X, Y, W, H, Background.ScaleMode);
+  if (W <= 0) or (H <= 1) then Exit;
+  Inset := Min(7, W * 0.06);
+  BarHeight := Min(2, H * 0.12);
+  Caption := ScreenSing.Text[ScreenSing.InfoMessageText];
+  Renderer.DrawQuad(X + Inset, Y + H + 1, BarZ, W - 2 * Inset, BarHeight,
+    Caption.ColR, Caption.ColG, Caption.ColB, 0.25 * Caption.Alpha);
+  if Progress > 0 then
+    Renderer.DrawQuad(X + Inset, Y + H + 1, BarZ,
+      (W - 2 * Inset) * Progress, BarHeight, Caption.ColR, Caption.ColG, Caption.ColB, Caption.Alpha);
 end;
 
 procedure TScreenSingView.CloseMessage();

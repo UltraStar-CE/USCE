@@ -1,0 +1,290 @@
+unit UPartyConfiguredRules;
+
+{$IFDEF FPC}{$MODE Delphi}{$ENDIF}
+
+interface
+
+uses UPartyOptions, UPartyRoundResults;
+
+type
+  TConfiguredPartyKind = (cpkNone, cpkFixed, cpkHandicap, cpkRandom);
+  TConfiguredSurvival = (csNone, csHold, csPerfect);
+  TConfiguredEffect = (ceHideLyrics, ceHideNotes, ceMuteMusic, ceMuteVocals);
+  TConfiguredEffects = set of TConfiguredEffect;
+  TConfiguredChances = array[TConfiguredEffect] of integer;
+
+  TConfiguredPartyPlan = record
+    Target, Voices, Cues, Choir, Medley, MedleySongs: integer;
+    Handicap, ShortSong, Shared, PassMic: boolean;
+    Survival: TConfiguredSurvival;
+    Effects: TConfiguredChances;
+    function CanShareLines: boolean;
+  end;
+
+  TConfiguredSurvivalState = record
+    Eliminated, Frozen: TPartyRoundScores;
+    Checkpoint, Active, LastBeat, LastLine: integer;
+    Evaluated: boolean;
+    procedure Start(Teams: integer);
+    procedure Eliminate(const Failed: array of boolean; const Scores: TPartyRoundScores);
+    function Ranking(const Scores: TPartyRoundScores): AParty_TeamRanking;
+  end;
+
+  TConfiguredPhrase = record
+    Line, StartBeat, EndBeat: integer;
+  end;
+  TConfiguredPhrases = array of TConfiguredPhrase;
+  TConfiguredEffectTimeline = record
+  private
+    FSpans: array[TConfiguredEffect] of TConfiguredPhrases;
+  public
+    procedure Select(Kind: TConfiguredEffect; Chance: integer; const Phrases: TConfiguredPhrases);
+    function AtBeat(Beat: double): TConfiguredEffects;
+    function HiddenLyrics: TConfiguredPhrases;
+  end;
+
+const
+  ConfiguredEffectKeys: array[TConfiguredEffect] of UTF8String =
+    ('hide_lyrics', 'hide_notes', 'mute_music', 'mute_vocals');
+  ConfiguredEffectIntro: array[TConfiguredEffect] of UTF8String =
+    ('PARTY_LINE_LYRICS', 'PARTY_LINE_NOTES', 'PARTY_LINE_MUSIC', 'PARTY_LINE_VOCALS');
+
+function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
+  ScoredChoir, Speed: boolean): TPartyModeOptions;
+function DrawConfiguredPartyPlan(Kind: TConfiguredPartyKind; const Schema: TPartyModeOptions;
+  const Values: TPartyOptionValues): TConfiguredPartyPlan;
+function DrawConfiguredTarget(Minimum, Maximum: integer; Draw: double): integer;
+function ConfiguredHoldThreshold(Beat, FirstBeat, LastBeat: integer): double;
+function ConfiguredPastHalfway(PhraseEnd, First, Last: double): boolean;
+function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8String;
+
+implementation
+
+uses Math, SysUtils, UPartyRace;
+
+function TConfiguredPartyPlan.CanShareLines: boolean;
+begin
+  Result := (Voices = 1) and not PassMic and (Survival = csNone) and not Handicap;
+end;
+
+function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
+  ScoredChoir, Speed: boolean): TPartyModeOptions;
+  procedure Add(const Key, LabelText: UTF8String; const Values: TPartyOptionValues;
+    DefaultValue: integer; const Labels: TPartyOptionLabels = nil; const Maximum: UTF8String = '');
+  var I: integer;
+  begin
+    I := Length(Result);
+    SetLength(Result, I + 1);
+    Result[I].Key := Key;
+    Result[I].LabelText := LabelText;
+    Result[I].Values := Values;
+    Result[I].DefaultValue := DefaultValue;
+    Result[I].ValueLabels := Labels;
+    Result[I].MaximumKey := Maximum;
+  end;
+  procedure Toggle(const Key, LabelText: UTF8String);
+  begin
+    Add(Key, LabelText, [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+  end;
+  function Numeric(First, Last, Step: integer): TPartyOptionValues;
+  var I: integer;
+  begin
+    Result := nil;
+    SetLength(Result, (Last - First) div Step + 1);
+    for I := 0 to High(Result) do Result[I] := First + I * Step;
+  end;
+  function FullLabels(Length_: integer): TPartyOptionLabels;
+  begin
+    Result := nil;
+    SetLength(Result, Length_);
+    Result[Length_ - 1] := 'PARTY_OPTION_FULL';
+  end;
+var Effect: TConfiguredEffect;
+begin
+  Result := nil;
+  if Kind = cpkFixed then
+    Add('target', 'PARTY_OPTION_TARGET_SCORE', Numeric(1000, 9000, 1000), 5000);
+  if Kind <> cpkRandom then Exit;
+  Add('min_target', 'PARTY_OPTION_MIN_TARGET_SCORE', Numeric(0, 10000, 1000), 0, FullLabels(11), 'max_target');
+  Add('max_target', 'PARTY_OPTION_MAX_TARGET_SCORE', Numeric(1000, 10000, 1000), 10000, FullLabels(10));
+  for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
+    Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0);
+  Toggle('hold_the_line', 'MODE_HOLDTHELINE_NAME');
+  Toggle('perfect_lines', 'PARTY_PERFECT_LINES_NAME');
+  Add('team_voices', 'PARTY_OPTION_TEAM_VOICES', Numeric(1, MaxVoices, 1), 1);
+  Toggle('handicap', 'MODE_TEAMHANDICAP_NAME');
+  Add('cues', 'PARTY_OPTION_CUES', [0, 1, 2, 3], 0,
+    ['PARTY_CUES_ALL', 'PARTY_CUES_NO_LYRICS', 'PARTY_CUES_NO_NOTES', 'PARTY_CUES_NONE']);
+  Toggle('shared_lines', 'PARTY_OPTION_SHARED_LINES');
+  if ScoredChoir then
+    Add('choir', 'PARTY_OPTION_CHOIR', [0, 1, 2], 0,
+      ['OPTION_VALUE_OFF', 'PARTY_CHOIR_REHEARSAL', 'PARTY_CHOIR_SCORED'])
+  else
+    Add('choir', 'PARTY_OPTION_CHOIR', [0, 1], 0, ['OPTION_VALUE_OFF', 'PARTY_CHOIR_REHEARSAL']);
+  Toggle('short_song', 'MODE_SHORTSONG_NAME');
+  Toggle('pass_mic', 'PARTY_PASS_MIC');
+  Add('pass_medley', 'PARTY_OPTION_MEDLEY', [0, 1, 2], 0,
+    ['OPTION_VALUE_OFF', 'PARTY_PASS_MEDLEY', 'PARTY_PASS_MICRO_MEDLEY']);
+  Add('medley_songs', 'PARTY_MEDLEY_CLIPS', Numeric(2, 99, 1), 3);
+  Add('micro_seconds', 'PARTY_MEDLEY_CLIP_SECONDS', [8, 12, 16], 12);
+  if Speed then
+  begin
+    Toggle('speed_changes', 'PARTY_SPEED_CHANGES');
+    Toggle('speed_highscores', 'PARTY_SPEED_HIGHSCORES');
+  end;
+end;
+
+function DrawConfiguredTarget(Minimum, Maximum: integer; Draw: double): integer;
+var First, Last, Count: integer; FullChance: double;
+begin
+  First := Max(1000, Minimum);
+  Last := Max(First, Maximum);
+  if First = Last then Exit(First);
+  if Last = PartyRaceFull then
+  begin
+    FullChance := 0.5 + 0.5 * Minimum / PartyRaceFull;
+    if Draw < FullChance then Exit(PartyRaceFull);
+    Draw := (Draw - FullChance) / (1 - FullChance);
+    Last := PartyRaceFull - 1000;
+  end;
+  Count := (Last - First) div 1000 + 1;
+  Result := First + 1000 * Min(Count - 1, Floor(Draw * Count));
+end;
+
+function DrawConfiguredPartyPlan(Kind: TConfiguredPartyKind; const Schema: TPartyModeOptions;
+  const Values: TPartyOptionValues): TConfiguredPartyPlan;
+  function Option(const Key: UTF8String; DefaultValue: integer = 0): integer;
+  var I: integer;
+  begin
+    for I := 0 to Min(High(Schema), High(Values)) do
+      if Schema[I].Key = Key then Exit(Values[I]);
+    Result := DefaultValue;
+  end;
+var Effect: TConfiguredEffect; Chance, Minimum, Maximum: integer;
+begin
+  Result := Default(TConfiguredPartyPlan);
+  Result.Voices := 1;
+  if Kind = cpkNone then Exit;
+  Result.Target := PartyRaceFull;
+  if Kind = cpkHandicap then Result.Handicap := true;
+  if Kind = cpkFixed then Result.Target := Option('target', 5000);
+  if Kind <> cpkRandom then Exit;
+  if Option('hold_the_line') <> 0 then Result.Survival := csHold;
+  if (Option('perfect_lines') <> 0) and ((Result.Survival = csNone) or (Random(2) = 1)) then
+    Result.Survival := csPerfect;
+  Result.Handicap := Option('handicap') <> 0;
+  Result.ShortSong := Option('short_song') <> 0;
+  Result.Voices := Option('team_voices', 1);
+  Result.Cues := Option('cues');
+  Result.Shared := Option('shared_lines') <> 0;
+  Result.Choir := Option('choir');
+  Result.Medley := Option('pass_medley');
+  Result.MedleySongs := Option('medley_songs', 3);
+  Result.PassMic := (Option('pass_mic') <> 0) or (Result.Medley <> 0);
+  if (Result.Medley = 0) and (Result.Survival = csNone) then
+  begin
+    Minimum := Option('min_target');
+    Maximum := Option('max_target', PartyRaceFull);
+    if Max(1000, Minimum) = Maximum then Result.Target := Maximum
+    else Result.Target := DrawConfiguredTarget(Minimum, Maximum, Random);
+  end;
+  for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
+  begin
+    Chance := Option(ConfiguredEffectKeys[Effect]);
+    if (Chance = 100) or ((Chance > 0) and (Random(100) < Chance)) then Result.Effects[Effect] := Chance;
+  end;
+end;
+
+function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8String;
+begin
+  if (Plan.Medley <> 0) and ((Plan.Voices > 1) or (Plan.Survival <> csNone) or
+     Plan.Handicap or Plan.ShortSong or (Plan.Choir = 2)) then
+    Exit('PARTY_MEDLEY_RULE_INCOMPATIBLE');
+  if (Plan.Voices > 1) and (Plan.Survival <> csNone) then
+    Exit('PARTY_DUET_SURVIVAL_INCOMPATIBLE');
+  Result := '';
+end;
+
+procedure TConfiguredSurvivalState.Start(Teams: integer);
+begin
+  Self := Default(TConfiguredSurvivalState);
+  SetLength(Eliminated, Teams);
+  SetLength(Frozen, Teams);
+  Active := Teams;
+  LastBeat := Low(integer);
+end;
+
+procedure TConfiguredSurvivalState.Eliminate(const Failed: array of boolean; const Scores: TPartyRoundScores);
+var Team, Wave: integer;
+begin
+  Wave := Checkpoint + 1;
+  for Team := 0 to High(Eliminated) do
+    if Failed[Team] and (Eliminated[Team] = 0) then
+    begin
+      Checkpoint := Wave;
+      Eliminated[Team] := Wave;
+      Frozen[Team] := Scores[Team];
+      Dec(Active);
+    end;
+end;
+
+function TConfiguredSurvivalState.Ranking(const Scores: TPartyRoundScores): AParty_TeamRanking;
+var Team: integer; Levels: TPartyRoundScores;
+begin
+  Levels := Copy(Scores);
+  for Team := 0 to High(Levels) do
+    if Eliminated[Team] > 0 then Levels[Team] := Eliminated[Team]
+    else Inc(Levels[Team], Checkpoint + 1);
+  Result := RankPartyScores(Levels, prmDense);
+end;
+
+function ConfiguredHoldThreshold(Beat, FirstBeat, LastBeat: integer): double;
+begin
+  Result := 0;
+  if LastBeat > FirstBeat then
+    Result := EnsureRange((Beat - FirstBeat) / (0.75 * (LastBeat - FirstBeat)), 0.0, 1.0);
+end;
+
+function ConfiguredPastHalfway(PhraseEnd, First, Last: double): boolean;
+begin
+  Result := (Last > First) and (PhraseEnd >= (First + Last) / 2);
+end;
+
+procedure TConfiguredEffectTimeline.Select(Kind: TConfiguredEffect; Chance: integer; const Phrases: TConfiguredPhrases);
+var Exact: double; Count, I, J: integer; Pool: TConfiguredPhrases;
+begin
+  FSpans[Kind] := nil;
+  if (Chance <= 0) or (Length(Phrases) = 0) then Exit;
+  Exact := Length(Phrases) * Chance / 1000;
+  Count := Floor(Exact);
+  if (Exact > Count) and (Random < Exact - Count) then Inc(Count);
+  if Count = 0 then Exit;
+  Pool := Copy(Phrases);
+  SetLength(FSpans[Kind], Count);
+  for I := 0 to Count - 1 do
+  begin
+    J := I + Random(Length(Pool) - I);
+    FSpans[Kind][I] := Pool[J];
+    Pool[J] := Pool[I];
+  end;
+end;
+
+function TConfiguredEffectTimeline.AtBeat(Beat: double): TConfiguredEffects;
+var Kind: TConfiguredEffect; Phrase: TConfiguredPhrase;
+begin
+  Result := [];
+  for Kind := Low(TConfiguredEffect) to High(TConfiguredEffect) do
+    for Phrase in FSpans[Kind] do
+      if (Beat >= Phrase.StartBeat) and (Beat < Phrase.EndBeat) then
+      begin
+        Include(Result, Kind);
+        Break;
+      end;
+end;
+
+function TConfiguredEffectTimeline.HiddenLyrics: TConfiguredPhrases;
+begin
+  Result := FSpans[ceHideLyrics];
+end;
+
+end.

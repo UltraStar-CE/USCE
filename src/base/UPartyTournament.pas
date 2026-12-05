@@ -31,10 +31,8 @@ interface
   {$MODE DELPHI}
 {$ENDIF}
 
-{$I switches.inc}
-
-uses
-  UIni;
+const
+  BracketSeedOrder: array[0..15] of byte = (0, 8, 4, 12, 3, 11, 7, 15, 1, 9, 5, 13, 2, 10, 6, 14);
 
 type
 
@@ -45,18 +43,9 @@ type
     NamePlayer2: UTF8String;
   end;
 
-  PosResult = record
-    X: real;
-    Y: real;
-    Text: string;
-  end;
-
-type
   TPartyTournament = class
-
   private
-
-
+    SeriesWins: array[0..3, 0..15] of integer;
   public
     PlayersCount: integer;
     Rounds: array[0..3] of integer;
@@ -66,29 +55,21 @@ type
     Phase:      integer;
     EliminatedPlayers: array of integer;
     Next: NextPlayers;
-    ResultPlayer: array [0..3, 0..15] of PosResult;
-
     TournamentFinish: boolean;
 
+    function Wins(Stage, Slot: integer): integer;
+    procedure RecordSong(Score1, Score2: integer; SungToEnd: boolean);
+
+    procedure SelectNextPair;
     constructor Create;
     procedure Clear;
-    destructor  Destroy; override;
+
   end;
 
 var
   PartyTournament: TPartyTournament;
 
 implementation
-
-uses
-  UGraphic,
-  ULanguage,
-  ULog,
-  ULuaCore,
-  UDisplay,
-  USong,
-  UNote,
-  SysUtils;
 
 //-------------
 // Just the constructor
@@ -100,9 +81,99 @@ begin
   Clear;
 end;
 
-destructor TPartyTournament.Destroy;
+procedure TPartyTournament.SelectNextPair;
+var
+  Active: set of byte;
+  I, Slot, GroupSize: integer;
+
+  function FindPair(AfterSlot: integer): boolean;
+  var
+    First, Left, Right, Pos: integer;
+  begin
+    First := 0;
+    while First < Length(BracketSeedOrder) do
+    begin
+      if First > AfterSlot then
+      begin
+        Left := -1;
+        Right := -1;
+        for Pos := First to First + GroupSize - 1 do
+          if Pos in Active then
+            if Pos < First + GroupSize div 2 then Left := Pos else Right := Pos;
+        if (Left >= 0) and (Right >= 0) then
+        begin
+          Next.Player1 := Left;
+          Next.Player2 := Right;
+          Exit(true);
+        end;
+      end;
+      Inc(First, GroupSize);
+    end;
+    Result := false;
+  end;
+
 begin
-  inherited;
+  if TournamentFinish then Exit;
+  if (PlayersCount < 2) or (PlayersCount > Length(BracketSeedOrder)) then Exit;
+  Active := [];
+  for I := 0 to PlayersCount - 1 do Include(Active, BracketSeedOrder[I]);
+  for Slot in EliminatedPlayers do Exclude(Active, Slot);
+  while Phase <= High(Rounds) do
+  begin
+    GroupSize := 2 shl Phase;
+    if FindPair(LastPlayer) then Exit;
+    // A best-of series can need another pass through this phase.
+    if LastPlayer >= 0 then
+    begin
+      LastPlayer := -1;
+      if FindPair(LastPlayer) then Exit;
+    end;
+    if Phase = High(Rounds) then Break;
+    Inc(Phase);
+  end;
+  Next.Player1 := -1;
+  Next.Player2 := -1;
+end;
+
+function TPartyTournament.Wins(Stage, Slot: integer): integer;
+begin
+  Result := SeriesWins[Stage, Slot];
+end;
+
+procedure TPartyTournament.RecordSong(Score1, Score2: integer; SungToEnd: boolean);
+var
+  A, B, WinSlot, LoseSlot: integer;
+begin
+  A := Next.Player1;
+  B := Next.Player2;
+  if TournamentFinish or (A < 0) or (B < 0) then Exit;
+  LastPlayer := B;
+  if SeriesWins[Phase, A] < 0 then SeriesWins[Phase, A] := 0;
+  if SeriesWins[Phase, B] < 0 then SeriesWins[Phase, B] := 0;
+  if not SungToEnd or (Score1 = Score2) then Exit;
+
+  if Score1 > Score2 then
+  begin
+    WinSlot := A;
+    LoseSlot := B;
+  end
+  else
+  begin
+    WinSlot := B;
+    LoseSlot := A;
+  end;
+  Inc(SeriesWins[Phase, WinSlot]);
+  if SeriesWins[Phase, WinSlot] <= Rounds[Phase] div 2 then Exit;
+  if Phase = High(Rounds) then
+  begin
+    TournamentFinish := true;
+    if WinSlot = A then Winner := Next.NamePlayer1 else Winner := Next.NamePlayer2;
+  end
+  else
+  begin
+    SetLength(EliminatedPlayers, Length(EliminatedPlayers) + 1);
+    EliminatedPlayers[High(EliminatedPlayers)] := LoseSlot;
+  end;
 end;
 
 { clears all party specific data previously stored }
@@ -124,7 +195,7 @@ begin
   begin
     for J := 0 to 15 do
     begin
-      ResultPlayer[I, J].Text := '';
+      SeriesWins[I, J] := -1;
     end;
   end;
 end;

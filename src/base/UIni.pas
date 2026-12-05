@@ -138,7 +138,7 @@ type
       
       Name:           array[0..(IMaxPlayerCount-1)] of UTF8String;
       PlayerColor:    array[0..(IMaxPlayerCount-1)] of integer;
-      TeamColor:      array[0..2] of integer;
+      TeamColor:      array[0..IMaxPlayerCount-1] of integer;
       SlotDelay:    array[0..(IMaxPlayerCount-1)] of integer;
 
       PlayerAvatar:   array[0..(IMaxPlayerCount-1)] of UTF8String;
@@ -245,7 +245,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyHighscores: integer;
+      PartyHighscores, PartyTeamSaveAction, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
@@ -460,6 +460,7 @@ const
 
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
   IPartyHighscores: array[0..2] of UTF8String = ('Nothing', 'Duels', 'FullSongs');
+  IPartyTeamSaveActions: array[0..2] of UTF8String = ('Yes', 'Ask', 'No');
 
   ISongKeyboard: array[0..1] of UTF8String = ('Modern', 'Classic');
   ISongKeyboardTranslated: array[0..1] of UTF8String = ('Modern', 'Classic');
@@ -1839,8 +1840,8 @@ begin
   LoadSlotDelays(IniFile);
 
   // Color Team
-  for I := 0 to 2 do
-    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), I + 1);
+  for I := 0 to High(TeamColor) do
+    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), GetDefaultPlayerColor(I));
 
   // Templates for Names Mod
   for I := 0 to 2 do
@@ -2065,6 +2066,8 @@ begin
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
   PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
+  PartyTeamSaveAction := ReadArrayIndex(IPartyTeamSaveActions, IniFile, 'Party', 'SaveTeamScores', 1);
+  PartyReactions := Ord(IniFile.ReadBool('Party', 'Reactions', false));
 
   // SingScores
   SingScores := ReadArrayIndex(ISingScores, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'On');
@@ -2325,6 +2328,8 @@ begin
     //Party Popup
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);
+    IniFile.WriteString('Party', 'SaveTeamScores', IPartyTeamSaveActions[PartyTeamSaveAction]);
+    IniFile.WriteBool('Party', 'Reactions', PartyReactions = 1);
 
     //SingScores
     IniFile.WriteString('Advanced', 'SingScores', ISingScores[SingScores]);
@@ -2581,8 +2586,8 @@ begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveTeamColors');
   try
     //Colors for Names Mod
-    for I := 1 to 3 do
-      IniFile.WriteString('TeamColor', 'T' + IntToStr(I), IntToStr(TeamColor[I-1]));
+    for I := 0 to High(TeamColor) do
+      IniFile.WriteString('TeamColor', 'T' + IntToStr(I + 1), IntToStr(TeamColor[I]));
   finally
     IniFile.Free;
   end;
