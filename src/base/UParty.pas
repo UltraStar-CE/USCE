@@ -1491,7 +1491,7 @@ end;
 
 procedure TPartyGame.DrawLegacyRule;
 var
-  Lane, Marker, Position: integer;
+  Lane, Marker: integer;
   Layout: TScorePosition;
   X, Y: real;
   Caption: UTF8String;
@@ -1499,8 +1499,7 @@ begin
   if (ActiveMode < 0) or not (FLegacyRule.Rule in [plrMissedLines, plrHoldRating]) then Exit;
   for Lane := 0 to High(Player) do
   begin
-    Position := ScreenSing.Scores.Players[Lane].Position;
-    if (Position = High(byte)) or ((Screens > 1) and ((Position shr 7) + 1 <> ScreenAct)) then Continue;
+    if not ScreenSing.Scores.PlayerIsOnCurrentScreen(Lane) then Continue;
     Layout := GetScorePositionForPlayer(Lane);
     if FLegacyRule.Rule = plrMissedLines then
     begin

@@ -202,7 +202,6 @@ type
       procedure DoRaiseScore(const Index: integer);
 
       // draws a score by playerindex
-      function PlayerIsOnCurrentScreen(const Index: integer): boolean;
       procedure DrawScore(const Index: integer; PartyRow: integer = -1);
       procedure DrawPartyRows;
 
@@ -271,6 +270,7 @@ type
       // has to be called after positions and players have been added, before first call of draw
       // it gives every player a score position
       procedure Init;
+      function PlayerIsOnCurrentScreen(const Index: integer): boolean;
       function TryGetPlayerPosition(const Index: integer; out Position: TScorePosition): boolean;
 
       // sets the score of a specified player to the specified score
