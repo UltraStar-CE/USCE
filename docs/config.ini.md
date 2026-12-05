@@ -290,8 +290,12 @@ Older builds can have different settings and defaults. `Spectrum` and
 `Spectrograph` are no longer read here. `AudioInputBufferSize` is not a current
 INI key. Adding these keys does not enable those features.
 
-Theme definitions, song TXT files, plugin settings and projectM's own
-configuration are separate files. Do not paste their sections into `config.ini`.
+Theme definitions, song TXT files and projectM's own configuration are separate
+files. Do not paste their sections into `config.ini`.
+
+Party uses native modes. The game ignores legacy `.usdx` files and the
+`plugins` folder. Existing plugin files stay on disk during upgrades and
+uninstall.
 
 ### Age rating country
 

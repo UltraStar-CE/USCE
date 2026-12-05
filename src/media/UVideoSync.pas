@@ -5,7 +5,7 @@
   HavePlayback is set), the monotonic time of the call, the duration (0 when
   unknown) and the loop, pause and end-of-file states. It returns the
   position to show (wrapped when looping, otherwise clamped to the duration),
-  the playback speed (1, or 0.95 to 1.05 to absorb small drift), whether the
+  the playback speed (nominal tempo with a small correction for drift), whether the
   decoder should be paused and whether it should seek to that position.
   The decisions are made here; UVideo_MPV only sends the resulting pause,
   speed and seek commands to libmpv and reads their acknowledgements. }
@@ -39,13 +39,13 @@ type
       fLastCorrectionTime: double;
       fLastSeekTime: double;
       fLargeDriftSince: double;
-      fSpeed: double;
+      fSpeed, fNominalRate: double;
     public
       constructor Create;
       procedure Reset;
       procedure Resume;
       function Update(RequestedTime, PlaybackTime, ClockTime, Duration: double;
-        HavePlayback, Loop, Paused, EndReached: boolean): TVideoSyncDecision;
+        HavePlayback, Loop, Paused, EndReached: boolean; NominalRate: double = 1): TVideoSyncDecision;
   end;
 
 function VideoLoopPosition(Time, Duration: double; Loop: boolean): double;
@@ -85,6 +85,7 @@ begin
   fLastSeekTime := -1;
   fLargeDriftSince := -1;
   fSpeed := 1;
+  fNominalRate := 1;
 end;
 
 { The clock continues where a pause began. See the resume case in Update. }
@@ -95,13 +96,19 @@ begin
 end;
 
 function TExternalVideoSync.Update(RequestedTime, PlaybackTime, ClockTime,
-  Duration: double; HavePlayback, Loop, Paused, EndReached: boolean): TVideoSyncDecision;
+  Duration: double; HavePlayback, Loop, Paused, EndReached: boolean; NominalRate: double): TVideoSyncDecision;
 var
   elapsed, delta, drift: double;
   discontinuity, firstRequest, atEnd, resumed: boolean;
 begin
   Result.Position := VideoLoopPosition(RequestedTime, Duration, Loop);
   Result.Seek := false;
+  if NominalRate <> fNominalRate then
+  begin
+    fNominalRate := NominalRate;
+    fSpeed := NominalRate;
+    fLastCorrectionTime := -1;
+  end;
   { The player reports its own end: the video track may be shorter than the
     file's duration, and the duration may be unknown. }
   atEnd := not Loop and
@@ -168,7 +175,7 @@ begin
       fLastSeekTime := ClockTime;
       fLastCorrectionTime := ClockTime;
       fLargeDriftSince := -1;
-      fSpeed := 1;
+      fSpeed := NominalRate;
     end
     else if drift < -0.250 then
       Result.Paused := true
@@ -177,14 +184,14 @@ begin
     begin
       fLastCorrectionTime := ClockTime;
       if Abs(drift) <= 0.040 then
-        fSpeed := 1
+        fSpeed := NominalRate
       else
-        fSpeed := EnsureRange(1 + drift * 0.2, 0.95, 1.05);
+        fSpeed := EnsureRange(NominalRate + drift * 0.2, NominalRate - 0.05, NominalRate + 0.05);
     end;
   end;
 
   if Result.Paused then
-    fSpeed := 1;
+    fSpeed := NominalRate;
   Result.Speed := fSpeed;
   fHaveRequest := true;
   fLastRequest := RequestedTime;

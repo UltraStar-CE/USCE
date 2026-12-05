@@ -36,6 +36,7 @@ interface
 uses
   UIni,
   UMusic,
+  UPartyTempo,
   UTime,
   UPath,
   Classes,
@@ -51,23 +52,27 @@ type
       KaraokeMusicStream: TAudioPlaybackStream;
       FOverallVolume: single;
       FVocalsShare: single;
+      FMutePerformanceMusic, FMutePerformanceVocals: boolean;
       CurrentFileName: string;
+      FTempo: TPartyTempo;
 
       function CreatePlaybackStream(): TAudioPlaybackStream; virtual; abstract;
       procedure ClearOutputDeviceList();
       function GetLatency(): double; virtual; abstract;
 
       // open sound or music stream (used by Open() and OpenSound())
-      function OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): TAudioPlaybackStream;
+      function OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false): TAudioPlaybackStream;
       function OpenStreamBuffer(Buffer: TStream; Format: TAudioFormatInfo): TAudioPlaybackStream;
       function OpenDecodeStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): TAudioDecodeStream;
       procedure UpdateStreamVolumes;
+      procedure GetStreamVolumes(out MainVolume, InstrumentalVolume: single);
     public
       constructor Create(); virtual;
       function GetName: string; virtual; abstract;
       function GetFileName: string;
 
-      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): boolean; // true if succeed
+      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
+      function TempoPlan: TPartyTempo;
       procedure Close;
 
       procedure Play;
@@ -94,6 +99,7 @@ type
       procedure SetVolume(Volume: single);
       procedure SetLoop(Enabled: boolean);
       procedure SetVocalsBalance(Balance: single);
+      procedure SetPerformanceMute(Music, Vocals: boolean);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
       function GetOverallVolume: single;
@@ -143,7 +149,7 @@ type
 implementation
 
 uses
-  ULog;
+  ULog, Math, UPartyTempoStream;
 
 constructor TAudioPlaybackBase.Create();
 begin
@@ -170,21 +176,28 @@ begin
     Result := '';
 end;
 
+procedure TAudioPlaybackBase.GetStreamVolumes(out MainVolume, InstrumentalVolume: single);
+begin
+  MainVolume := 0;
+  InstrumentalVolume := 0;
+  if FMutePerformanceMusic then Exit;
+  if not Assigned(KaraokeMusicStream) then
+    MainVolume := FOverallVolume
+  else if FMutePerformanceVocals then
+    InstrumentalVolume := FOverallVolume
+  else
+  begin
+    MainVolume := FOverallVolume * FVocalsShare;
+    InstrumentalVolume := FOverallVolume * (1 - FVocalsShare);
+  end;
+end;
+
 procedure TAudioPlaybackBase.UpdateStreamVolumes;
 var
   VocalsVolume: single;
   InstrumentalVolume: single;
 begin
-  if assigned(KaraokeMusicStream) then
-  begin
-    VocalsVolume := FOverallVolume * FVocalsShare;
-    InstrumentalVolume := FOverallVolume * (1 - FVocalsShare);
-  end
-  else
-  begin
-    VocalsVolume := FOverallVolume;
-    InstrumentalVolume := 0;
-  end;
+  GetStreamVolumes(VocalsVolume, InstrumentalVolume);
 
   if assigned(MusicStream) then
     MusicStream.Volume := VocalsVolume;
@@ -192,28 +205,53 @@ begin
     KaraokeMusicStream.Volume := InstrumentalVolume;
 end;
 
-function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): boolean;
+function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean;
 var
   NewStream: TAudioPlaybackStream;
+  PreviousTempo: TPartyTempo;
 begin
+  PreviousTempo := FTempo;
+  FTempo := Default(TPartyTempo);
   if (Media = nil) and (Source = nil) then
   begin
     FreeAndNil(MusicStream);
     FreeAndNil(KaraokeMusicStream);
     CurrentFileName := Filename.ToNative;
   end;
-  NewStream := OpenStream(Filename, Media, Source);
-  if NewStream = nil then Exit(false);
+  if AllowTempo then
+    NewStream := OpenStream(Filename, Media, Source, TempoFirst, TempoLast)
+  else
+    NewStream := OpenStream(Filename, Media, Source);
+  if NewStream = nil then
+  begin
+    if Assigned(MusicStream) then FTempo := PreviousTempo;
+    Exit(false);
+  end;
 
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
   MusicStream := NewStream;
+  FMutePerformanceMusic := false;
+  FMutePerformanceVocals := false;
   CurrentFileName := Filename.ToNative;
   if (Ini.ReplayGain = 1) then
     MusicStream.ReplayGainEnabled := true;
 
   if assigned(FilenameKaraoke) then
-    KaraokeMusicStream := OpenStream(FilenameKaraoke);
+  begin
+    if FTempo.Active then
+    begin
+      KaraokeMusicStream := OpenStream(FilenameKaraoke, nil, nil, 0, 0, true);
+      if not Assigned(KaraokeMusicStream) then
+      begin
+        // Keep both mixes on the same clock if the second stream cannot stretch.
+        FreeAndNil(MusicStream);
+        Exit(Open(Filename, FilenameKaraoke, Media, Source));
+      end;
+    end
+    else
+      KaraokeMusicStream := OpenStream(FilenameKaraoke);
+  end;
 
   if assigned(KaraokeMusicStream) then
   begin
@@ -237,8 +275,16 @@ begin
   Result := true;
 end;
 
+function TAudioPlaybackBase.TempoPlan: TPartyTempo;
+begin
+  Result := FTempo;
+end;
+
 procedure TAudioPlaybackBase.Close;
 begin
+  FMutePerformanceMusic := false;
+  FMutePerformanceVocals := false;
+  FTempo := Default(TPartyTempo);
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
 end;
@@ -282,10 +328,11 @@ begin
   SourceStream.Free;
 end;
 
-function TAudioPlaybackBase.OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): TAudioPlaybackStream;
+function TAudioPlaybackBase.OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false): TAudioPlaybackStream;
 var
   PlaybackStream: TAudioPlaybackStream;
-  DecodeStream: TAudioDecodeStream;
+  DecodeStream: TAudioSourceStream;
+  Plan: TPartyTempo;
 begin
   Result := nil;
 
@@ -298,6 +345,20 @@ begin
     Exit;
   end;
 
+  Plan := Default(TPartyTempo);
+  if UseExistingTempo then
+  begin
+    if not TPartyTempoStream.Supports(DecodeStream.GetAudioFormatInfo) then
+    begin
+      DecodeStream.Free;
+      Exit;
+    end;
+    Plan := FTempo;
+  end
+  else if (TempoLast > 0) and TPartyTempoStream.Supports(DecodeStream.GetAudioFormatInfo) then
+    Plan := PlanPartyTempo(TempoFirst, Min(TempoLast, DecodeStream.Length), Random, Random(2) = 0);
+  if Plan.Active then DecodeStream := TPartyTempoStream.Create(DecodeStream, Plan);
+
   // create a matching playback-stream for the decoder
   PlaybackStream := CreatePlaybackStream();
   if (not PlaybackStream.Open(DecodeStream)) then
@@ -309,6 +370,7 @@ begin
 
   PlaybackStream.AddOnCloseHandler(OnClosePlaybackStream);
 
+  if Plan.Active then FTempo := Plan;
   Result := PlaybackStream;
 end;
 
@@ -366,7 +428,7 @@ end;
 function TAudioPlaybackBase.Length: real;
 begin
   if assigned(MusicStream) then
-    Result := MusicStream.Length
+    Result := FTempo.ToSong(MusicStream.Length)
   else
     Result := 0;
 end;
@@ -374,13 +436,14 @@ end;
 function TAudioPlaybackBase.GetPosition: real;
 begin
   if assigned(MusicStream) then
-    Result := MusicStream.Position - Ini.AVDelay / 1000
+    Result := FTempo.ToSong(MusicStream.Position - Ini.AVDelay / 1000)
   else
     Result := 0;
 end;
 
 procedure TAudioPlaybackBase.SetPosition(Time: real);
 begin
+  Time := FTempo.ToPlayback(Time);
   if assigned(MusicStream) then
     MusicStream.Position := Time;
   if assigned(KaraokeMusicStream) then
@@ -390,13 +453,14 @@ end;
 function TAudioPlaybackBase.GetStartTime: real;
 begin
   if assigned(MusicStream) then
-    Result := MusicStream.StartTime
+    Result := FTempo.ToSong(MusicStream.StartTime)
   else
     Result := 0;
 end;
 
 procedure TAudioPlaybackBase.SetStartTime(Time: real);
 begin
+  Time := FTempo.ToPlayback(Time);
   if assigned(MusicStream) then
     MusicStream.StartTime := Time;
   if assigned(KaraokeMusicStream) then
@@ -405,6 +469,7 @@ end;
 
 procedure TAudioPlaybackBase.SetSyncSource(SyncSource: TSyncSource);
 begin
+  if FTempo.Active then SyncSource := nil;
   if assigned(MusicStream) then
     MusicStream.SetSyncSource(SyncSource);
   if assigned(KaraokeMusicStream) then
@@ -445,16 +510,7 @@ begin
     TargetVolume := 1;
   FOverallVolume := TargetVolume;
 
-  if assigned(KaraokeMusicStream) then
-  begin
-    VocalsTarget := FOverallVolume * FVocalsShare;
-    InstrumentalTarget := FOverallVolume * (1 - FVocalsShare);
-  end
-  else
-  begin
-    VocalsTarget := FOverallVolume;
-    InstrumentalTarget := 0;
-  end;
+  GetStreamVolumes(VocalsTarget, InstrumentalTarget);
 
   if assigned(MusicStream) then
     MusicStream.FadeIn(Time, VocalsTarget);
@@ -473,16 +529,7 @@ begin
     TargetVolume := 1;
   FOverallVolume := TargetVolume;
 
-  if assigned(KaraokeMusicStream) then
-  begin
-    VocalsTarget := FOverallVolume * FVocalsShare;
-    InstrumentalTarget := FOverallVolume * (1 - FVocalsShare);
-  end
-  else
-  begin
-    VocalsTarget := FOverallVolume;
-    InstrumentalTarget := 0;
-  end;
+  GetStreamVolumes(VocalsTarget, InstrumentalTarget);
 
   if assigned(MusicStream) then
     MusicStream.Fade(Time, VocalsTarget);
@@ -511,6 +558,15 @@ end;
 function TAudioPlaybackBase.GetVocalsBalance: single;
 begin
   Result := FVocalsShare;
+end;
+
+procedure TAudioPlaybackBase.SetPerformanceMute(Music, Vocals: boolean);
+begin
+  Vocals := Vocals and Assigned(KaraokeMusicStream);
+  if (Music = FMutePerformanceMusic) and (Vocals = FMutePerformanceVocals) then Exit;
+  FMutePerformanceMusic := Music;
+  FMutePerformanceVocals := Vocals;
+  UpdateStreamVolumes;
 end;
 
 function TAudioPlaybackBase.HasInstrumentalTrack: boolean;

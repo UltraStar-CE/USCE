@@ -10,6 +10,9 @@ begin
 end;
 
 begin
+  Expect(FirstDuplicatePlayerName([' Änne ', '', 'änne']) = 'änne', 'Unicode roster duplicate missed');
+  Expect(FirstDuplicatePlayerName(['', '   ', 'Dan', 'Daniel']) = '', 'Empty slots or prefixes counted as duplicates');
+  Expect(FirstDuplicatePlayerName([]) = '', 'Lyrics-only roster raised a warning');
   Editing := false;
   Typed := TypeNameInput(Editing, 'Player1', 'D');
   Expect((Typed = 'D') and Editing, 'First character did not replace existing name');
