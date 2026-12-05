@@ -18,27 +18,41 @@ type
   TQuizParticipants = array of TQuizParticipant;
   TQuizField = (qfArtist, qfTitle);
   TQuizFieldSet = set of TQuizField;
+  TQuizHintLetter = record
+    First, Count, RevealStep: integer;
+  end;
+  TQuizHintLetters = array of TQuizHintLetter;
 
   TPartyQuizRules = class
   private
     FStarted, FInstrumental: boolean;
     FAnswers: array[TQuizField] of UTF8String;
+    FHintAnswers: array[TQuizField] of UnicodeString;
+    FHintLetters: array[TQuizField] of TQuizHintLetters;
+    FHintText: UTF8String;
+    FHintStep, FHintInterval, FHintRevealCount: integer;
     FPlayers: TQuizParticipants;
     FLocked: array of TQuizFieldSet;
     FAwards: array of array[TQuizField] of integer;
+    procedure PrepareHints(const Artist, Title: UTF8String);
   public
     function Start(const Artist, Title: UTF8String; const Fields: TQuizFields;
       const Participants: TQuizParticipants; Instrumental: boolean): boolean;
     function ClueFor(ElapsedMs: integer): UTF8String;
+    function HintFor(ElapsedMs: integer): UTF8String;
+    function AnswerFor(const Field: UTF8String): UTF8String;
     function Guess(const PlayerId, Artist, Title: UTF8String; ElapsedMs: integer): TQuizFields;
     function Scores(TeamCount: integer; out Points: TQuizTeamPoints): boolean;
   end;
 
 procedure RegisterStockQuiz(Game: TPartyGame);
 
+const
+  QuizGuessWindowMs = 60000;
+
 implementation
 
-uses Math, SysUtils, UUnicodeUtils;
+uses Character, Math, SysUtils, UUnicodeUtils;
 
 const
   QuizFieldNames: array[TQuizField] of UTF8String = ('artist', 'title');
@@ -72,7 +86,7 @@ begin
   Add('songs', 'PARTY_QUIZ_SONGS', 3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []);
   Add('fields', 'PARTY_QUIZ_GUESS', 3, [1, 2, 3], ['PARTY_QUIZ_ARTIST', 'PARTY_QUIZ_TITLE', 'PARTY_QUIZ_BOTH']);
   Add('audio', 'PARTY_QUIZ_AUDIO', 1, [0, 1], ['PARTY_QUIZ_TWO_PHASE', 'PARTY_QUIZ_WITH_BACKING']);
-  Add('video', 'PARTY_QUIZ_VIDEO', 0, [0, 1, 2, 3], ['PARTY_QUIZ_REVEAL', 'PARTY_QUIZ_ZOOM', 'PARTY_QUIZ_FINAL', 'OPTION_VALUE_OFF']);
+  Add('video', 'PARTY_QUIZ_VIDEO', 1, [0, 1, 2, 3], ['PARTY_QUIZ_REVEAL', 'PARTY_QUIZ_ZOOM', 'PARTY_QUIZ_FINAL', 'OPTION_VALUE_OFF']);
   Game.RegisterMode(Mode);
 end;
 
@@ -85,10 +99,131 @@ begin
     if C in ['a'..'z', '0'..'9'] then Result := Result + C;
 end;
 
+procedure TPartyQuizRules.PrepareHints(const Artist, Title: UTF8String);
+type
+  TRevealPosition = record
+    Field: TQuizField;
+    Letter: integer;
+  end;
+var
+  Positions: array of integer;
+  Order: array of TRevealPosition;
+  Position: TRevealPosition;
+  Kind: TQuizField;
+  Answer: UnicodeString;
+  Category: TUnicodeCategory;
+  I, J, Start, Count, Budget, Index: integer;
+
+  procedure AdvanceCharacter;
+  begin
+    if TCharacter.IsHighSurrogate(Answer[I]) and (I < Length(Answer)) and
+       TCharacter.IsLowSurrogate(Answer[I + 1]) then Inc(I);
+    Inc(I);
+  end;
+
+begin
+  FHintAnswers[qfArtist] := '';
+  FHintAnswers[qfTitle] := '';
+  if FAnswers[qfArtist] <> '' then FHintAnswers[qfArtist] := UTF8Decode(Artist);
+  if FAnswers[qfTitle] <> '' then FHintAnswers[qfTitle] := UTF8Decode(Title);
+  Order := nil;
+  for Kind := Low(TQuizField) to High(TQuizField) do
+  begin
+    Answer := FHintAnswers[Kind];
+    FHintLetters[Kind] := nil;
+    SetLength(FHintLetters[Kind], Length(Answer));
+    Count := 0;
+    I := 1;
+    while I <= Length(Answer) do
+    begin
+      Start := I;
+      Category := TCharacter.GetUnicodeCategory(Answer, I);
+      AdvanceCharacter;
+      if not (Category in [TUnicodeCategory.ucUppercaseLetter, TUnicodeCategory.ucLowercaseLetter,
+        TUnicodeCategory.ucTitlecaseLetter, TUnicodeCategory.ucModifierLetter,
+        TUnicodeCategory.ucOtherLetter, TUnicodeCategory.ucDecimalNumber,
+        TUnicodeCategory.ucLetterNumber, TUnicodeCategory.ucOtherNumber]) then Continue;
+      while (I <= Length(Answer)) and (TCharacter.GetUnicodeCategory(Answer, I) in
+        [TUnicodeCategory.ucNonSpacingMark, TUnicodeCategory.ucCombiningMark,
+         TUnicodeCategory.ucEnclosingMark]) do AdvanceCharacter;
+      FHintLetters[Kind][Count].First := Start;
+      FHintLetters[Kind][Count].Count := I - Start;
+      Inc(Count);
+    end;
+    SetLength(FHintLetters[Kind], Count);
+    Budget := Max(0, Min(Count - 1, Max(1, (Count + 5) div 10)));
+    SetLength(Positions, Count);
+    for I := 0 to Count - 1 do Positions[I] := I;
+    Index := Length(Order);
+    SetLength(Order, Index + Budget);
+    for I := 0 to Budget - 1 do
+    begin
+      J := I + Random(Count - I);
+      Order[Index + I].Field := Kind;
+      Order[Index + I].Letter := Positions[J];
+      Positions[J] := Positions[I];
+    end;
+  end;
+  for I := 0 to High(Order) do
+  begin
+    J := I + Random(Length(Order) - I);
+    Position := Order[J];
+    Order[J] := Order[I];
+    FHintLetters[Position.Field][Position.Letter].RevealStep := I + 1;
+  end;
+  FHintStep := -1;
+  FHintText := '';
+  FHintRevealCount := Length(Order);
+  // Spread the clue across the round, with time left to use the final letter.
+  FHintInterval := Max(1, Min(QuizGuessWindowMs - 15000,
+    (QuizGuessWindowMs - 5000) div Max(1, FHintRevealCount)));
+end;
+
+function TPartyQuizRules.HintFor(ElapsedMs: integer): UTF8String;
+var
+  Step, Next: integer;
+  Kind: TQuizField;
+  Answer, Mask: UnicodeString;
+  Letter: TQuizHintLetter;
+begin
+  if not FStarted then Exit('');
+  Step := Min(FHintRevealCount, Max(0, ElapsedMs) div FHintInterval);
+  if Step = FHintStep then Exit(FHintText);
+  Mask := '';
+  for Kind := Low(TQuizField) to High(TQuizField) do
+  begin
+    Answer := FHintAnswers[Kind];
+    if Answer = '' then Continue;
+    if Mask <> '' then Mask := Mask + ' / ';
+    Next := 1;
+    for Letter in FHintLetters[Kind] do
+    begin
+      Mask := Mask + Copy(Answer, Next, Letter.First - Next);
+      if (Letter.RevealStep > 0) and (Letter.RevealStep <= Step) then
+        Mask := Mask + Copy(Answer, Letter.First, Letter.Count)
+      else Mask := Mask + '_';
+      Next := Letter.First + Letter.Count;
+    end;
+    Mask := Mask + Copy(Answer, Next, Length(Answer) - Next + 1);
+  end;
+  FHintStep := Step;
+  FHintText := UTF8Encode(Mask);
+  Result := FHintText;
+end;
+
+function TPartyQuizRules.AnswerFor(const Field: UTF8String): UTF8String;
+var Kind: TQuizField;
+begin
+  if FStarted then
+    for Kind := Low(TQuizField) to High(TQuizField) do
+      if Field = QuizFieldNames[Kind] then Exit(UTF8Encode(FHintAnswers[Kind]));
+  Result := '';
+end;
+
 function QuizPhase(ElapsedMs: integer; Instrumental: boolean; out Award: integer): UTF8String;
 begin
   Award := 0;
-  if (ElapsedMs < 0) or (ElapsedMs >= 60000) then Exit('');
+  if (ElapsedMs < 0) or (ElapsedMs >= QuizGuessWindowMs) then Exit('');
   if ElapsedMs >= 30000 then
   begin
     Award := 1;
@@ -135,6 +270,7 @@ begin
   for Participant in FPlayers do I := Max(I, Participant.Team);
   SetLength(FAwards, I + 1);
   FInstrumental := Instrumental;
+  PrepareHints(Artist, Title);
   FStarted := true;
   Exit(true);
 end;

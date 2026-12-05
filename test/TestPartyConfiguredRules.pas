@@ -103,6 +103,39 @@ begin
     (Timeline.AtBeat(20) = []), 'Independent effects combine over half-open phrases and restore');
 end;
 
+procedure CheckCompatibleRoundDraws;
+var
+  Schema: TPartyModeOptions;
+  Settings: TPartyOptionValues;
+  Plan: TConfiguredPartyPlan;
+  I: integer;
+  Medleys: set of 1..2;
+begin
+  Schema := ConfiguredPartyOptions(cpkRandom, 4, true, true);
+  Settings := ResolvePartyOptions(Schema, nil);
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'pass_medley' then Settings[I] := 3;
+  Medleys := [];
+  for I := 1 to 50 do
+  begin
+    Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
+    Check(Plan.PassMic and (Plan.Medley in [1, 2]), 'Draw exactly one enabled medley length');
+    Include(Medleys, Plan.Medley);
+  end;
+  Check(Medleys = [1, 2], 'Either medley length may be drawn');
+
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'team_voices' then Settings[I] := 2
+    else if Schema[I].Key = 'choir' then Settings[I] := 2
+    else if (Schema[I].Key = 'handicap') or (Schema[I].Key = 'pass_mic') or
+            (Schema[I].Key = 'shared_lines') then Settings[I] := 1;
+  DrawCompatibleSingingOptions(Schema, Settings, 1, false, 1, true);
+  Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
+  Check((Plan.Voices = 1) and (Plan.Choir = 0) and (Plan.Medley = 0) and
+    not Plan.PassMic and not Plan.Handicap and not Plan.Shared,
+    'Keep compatible rules for a round with one singer and no teammates');
+end;
+
 procedure CheckSurvival;
 var
   State: TConfiguredSurvivalState;
@@ -135,6 +168,7 @@ begin
   CheckDistribution(5000, 200, 150);
   Check(DrawConfiguredTarget(10000, 10000, 0.99) = 10000, 'Full-to-Full always plays through');
   CheckRoundOptions;
+  CheckCompatibleRoundDraws;
   CheckEffects;
   CheckSurvival;
   WriteLn('Native configurable Party rules passed');
