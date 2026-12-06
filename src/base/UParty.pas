@@ -114,7 +114,7 @@ type
     Mode:   Integer;
     Teams: TPartyTeams;
     Options: TPartyOptionValues;
-    Instruction: UTF8String;
+    Instruction, Summary: UTF8String;
     UnavailableReason: UTF8String;
     VoiceCount: integer;
     SharedLines: boolean;
@@ -571,7 +571,7 @@ procedure TPartyGame.RegisterStockPresets;
     Mode.Name := Name;
     Mode.CanParty := true;
     Mode.ConfiguredKind := Kind;
-    Mode.RawHighscores := Kind <> cpkFixed;
+    Mode.RawHighscores := true;
     if Kind = cpkHandicap then Mode.TeamCount := 1 shl (2 - 1);
     Mode.Options := ConfiguredPartyOptions(Kind, SupportedSongVoices, PartyScoredChoirSupported, true);
     RegisterMode(Mode);
@@ -579,13 +579,10 @@ procedure TPartyGame.RegisterStockPresets;
 const
   HideLyrics = 1;
   HideNotes = 2;
-  Targets: array[0..2] of integer = (2000, 5000, 7000);
 var
-  I: integer;
   TeamDuel: TParty_ModeInfo;
 begin
   Add('Duel', 0, 0);
-  AddConfigured('Until5000Team', cpkFixed);
   AddConfigured('RandomTargetTeam', cpkRandom);
   AddConfigured('TeamHandicap', cpkHandicap);
   DefaultModeInfo(TeamDuel);
@@ -598,11 +595,6 @@ begin
   Add('BlindTotal', 0, HideLyrics or HideNotes);
   Add('deaf', 0, 0, plrDeaf);
   Add('shortsong', 0, 0, plrShortSong);
-  for I := Low(Targets) to High(Targets) do
-  begin
-    Add(IntToStr(Targets[I]) + 'points', Targets[I], 0);
-    Add(IntToStr(Targets[I]) + 'PointsBlind', Targets[I], HideNotes);
-  end;
   AddLegacy('500blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 500);
   AddLegacy('1000blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 1000);
   AddLegacy('holdtheline', plrHoldRating, 0, 'full_rating_percent',
@@ -903,6 +895,8 @@ begin
       Self.Rounds[I].Mode := Mode;
       Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Settings);
 
+      Self.Rounds[I].Instruction := '';
+      Self.Rounds[I].Summary := '';
       Self.Rounds[I].AlreadyPlayed := false;
       Self.Rounds[I].VoiceCount := 1;
       Self.Rounds[I].SharedLines := false;
@@ -1146,6 +1140,7 @@ begin
   with Rounds[CurRound] do
   begin
     Instruction := '';
+    Summary := '';
     UnavailableReason := '';
     ConfiguredPlan := Default(TConfiguredPartyPlan);
   end;
@@ -1184,7 +1179,10 @@ begin
       LineCheckpointEnabled := ConfiguredPlan.Shared or ConfiguredPlan.ShortSong or
         (ConfiguredPlan.Survival = csPerfect);
       if Modes[Mode].ConfiguredKind = cpkRandom then
+      begin
         Instruction := ConfiguredPartyInstruction(ConfiguredPlan, SharedFallback);
+        Summary := ConfiguredPartyInstruction(ConfiguredPlan, SharedFallback, true);
+      end;
     finally
       FPreparingRound := false;
     end;
