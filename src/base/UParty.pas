@@ -2712,11 +2712,6 @@ begin
     Championship.RecordRound(MakePartyRoundResult(0, prkSinging,
       [Player[0].ScoreTotalInt, Player[1].ScoreTotalInt], nil, Outcome));
     Display.FadeTo(@ScreenPartyTournamentWin);
-  end
-  else
-  begin
-    PrepareScoreScreen;
-    Display.FadeTo(@ScreenScore);
   end;
 end;
 
