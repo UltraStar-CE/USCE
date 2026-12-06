@@ -109,7 +109,7 @@ begin
     X := X + 2; Y := Y + 4; W := W - 4; H := H - 8;
     if (W <= 0) or (H <= 0) then Exit;
     // Mirror the inset keycap at the original icon's reflection line.
-    CapReflectionSpacing := Max(0, ReflectionSpacing + 8);
+    CapReflectionSpacing := KeycapReflectionSpacing(ReflectionSpacing + 8);
     DrawKeyFrame(X, Y, Texture.Z, W, H, Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha,
       Reflection, CapReflectionSpacing);
     if KeyCap = '←↑↓→' then
@@ -121,8 +121,7 @@ begin
     SetFont(0, ftBold);
     SetFontItalic(false);
     SetFontColor(Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha);
-    SetFontZ(Texture.Z);
-    DrawKeyLabel(KeyCap, X, Y, W, H, H * 0.67, Reflection, CapReflectionSpacing);
+    DrawKeyLabel(KeyCap, X, Y, Texture.Z, W, H, H * 0.67, Reflection, CapReflectionSpacing);
     ResetFont;
   end
   else
