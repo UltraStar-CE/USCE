@@ -81,8 +81,7 @@ begin
     2: IncludeRule('PARTY_CUES_NO_NOTES');
     3: IncludeRule('PARTY_CUES_NONE');
   end;
-  if Plan.Choir = 1 then IncludeRule('PARTY_OPTION_CHOIR')
-  else if Plan.Choir = 2 then IncludeRule('PARTY_CHOIR_SCORED');
+  if Plan.Choir then IncludeRule('PARTY_OPTION_CHOIR');
   if Plan.PassMic and (Plan.Medley = 0) then IncludeRule('PARTY_PASS_MIC');
   Names := '';
   for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do

@@ -33,6 +33,10 @@ var
 begin
   Schema := ConfiguredPartyOptions(cpkRandom, 4, true, true);
   Check(PartyOptionsValid(Schema), 'Native configuration schema');
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'choir' then
+      Check((Length(Schema[I].Values) = 2) and (PartyOptionIndex(Schema[I], 2) >= 0),
+        'Choir exposes only Off and the existing scored value');
   Settings := ResolvePartyOptions(Schema, nil);
   for I := 0 to High(Schema) do
     if (Schema[I].Key = 'hold_the_line') or (Schema[I].Key = 'perfect_lines') or
@@ -129,7 +133,7 @@ begin
             (Schema[I].Key = 'shared_lines') then Settings[I] := 1;
   DrawCompatibleSingingOptions(Schema, Settings, 1, false, 1, true);
   Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
-  Check((Plan.Voices = 1) and (Plan.Choir = 0) and (Plan.Medley = 0) and
+  Check((Plan.Voices = 1) and not Plan.Choir and (Plan.Medley = 0) and
     not Plan.PassMic and not Plan.Handicap and not Plan.Shared,
     'Keep compatible rules for a round with one singer and no teammates');
 end;
