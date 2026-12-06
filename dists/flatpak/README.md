@@ -1,12 +1,16 @@
 # USCE Flatpak bundles
 
-Starting with USCE 2026.12.1, the [GitHub release downloads](https://github.com/UltraStar-CE/USCE/releases)
-include both Flatpak architectures. Choose the `x86_64` or `aarch64` file and
-verify it against the release's `SHA256SUMS`. For example:
+Starting with USCE 2026.12.1, these links follow the latest stable GitHub release.
+
+- [Flatpak for x86-64](https://github.com/UltraStar-CE/USCE/releases/latest/download/USCE-linux-flatpak-x86_64.flatpak)
+- [Flatpak for ARM64](https://github.com/UltraStar-CE/USCE/releases/latest/download/USCE-linux-flatpak-aarch64.flatpak)
+- [SHA256SUMS](https://github.com/UltraStar-CE/USCE/releases/latest/download/SHA256SUMS)
+
+Verify the download and install it. For example, on x86-64:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-flatpak install --user ./USCE-linux-flatpak-x86_64-2026.12.1.flatpak
+flatpak install --user ./USCE-linux-flatpak-x86_64.flatpak
 flatpak run io.github.ultrastar_ce.USCE
 ```
 
