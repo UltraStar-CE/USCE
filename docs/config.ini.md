@@ -300,7 +300,6 @@ uninstall.
 `[Party] Highscores` controls individual scores. `Nothing` disables saving,
 `Duels` saves regular rounds, and `FullSongs` saves eligible full-length rounds.
 `Ask` is the default and prompts before continuing from the results of an eligible full-length round.
-`SaveTeamScores` independently controls eligible team scores (`Yes`, `Ask`, `No`).
 
 ### Age rating country
 

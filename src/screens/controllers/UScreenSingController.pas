@@ -262,7 +262,6 @@ type
     function FinishedMusic: boolean;
     function PerformanceComplete: boolean;
     function PartySingingRoundComplete: boolean;
-    procedure DecideTeamSave(Allowed: boolean);
     procedure DispatchPartyLines(AtSongEnd: boolean = false);
     function ContinueDelayedScoring: boolean;
 
@@ -2482,12 +2481,6 @@ begin
   if Allowed then SaveLocalScores;
 end;
 
-procedure TScreenSingController.DecideTeamSave(Allowed: boolean);
-begin
-  if not TeamOutcome.DecideSave(Allowed) then
-    ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_SAVE_ERROR'));
-end;
-
 procedure TScreenSingController.Finish;
 var
   I, J:     integer;
@@ -2507,10 +2500,7 @@ begin
 
   if PerformanceComplete then DispatchPartyLines(true);
   if (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and PerformanceComplete then
-  begin
-    TeamOutcome.Capture(Scores, PartySpeedHighscoresAllowed);
-    if TeamOutcome.AutoSave then DecideTeamSave(true);
-  end;
+    TeamOutcome.Capture(Scores);
   if Party.bPartyGame then
   begin
     // Keep the same decision when leaving the highscore screen after round commit.

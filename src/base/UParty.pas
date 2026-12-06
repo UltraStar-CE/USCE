@@ -147,7 +147,7 @@ type
     FConfiguredSurvival: TConfiguredSurvivalState;
     FConfiguredHalfReached: boolean;
 
-    FHostedHighscorePolicy, FHostedTeamHighscorePolicy: integer;
+    FHostedHighscorePolicy: integer;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
@@ -193,8 +193,7 @@ type
     function NextRandomSong(const Candidates: CardinalArray): integer;
     function LocalHighscoresEnabled: boolean;
     function HighscorePolicy: integer;
-    function TeamHighscorePolicy: integer;
-    procedure SetHostedHighscorePolicies(Individual, Team: integer);
+    procedure SetHostedHighscorePolicy(Individual: integer);
     function CurrentSingerName(Team: integer): UTF8String;
     function TeamVoiceCount: integer;
     function HasSharedLines: boolean;
@@ -422,7 +421,6 @@ begin
   FLegacyRule := Default(TPartyLegacyState);
   ReactionsEnabled := Assigned(Ini) and (Ini.PartyReactions = 1);
   FHostedHighscorePolicy := -1;
-  FHostedTeamHighscorePolicy := -1;
   FRetiredTeams := nil;
   FRetiredMicOwners := nil;
   SetLength(Teams, 0); //remove team info
@@ -1793,17 +1791,9 @@ begin
   Result := 0;
 end;
 
-function TPartyGame.TeamHighscorePolicy: integer;
-begin
-  if FHostedTeamHighscorePolicy >= 0 then Exit(FHostedTeamHighscorePolicy);
-  if Assigned(Ini) then Exit(Ini.PartyTeamSaveAction);
-  Result := 1;
-end;
-
-procedure TPartyGame.SetHostedHighscorePolicies(Individual, Team: integer);
+procedure TPartyGame.SetHostedHighscorePolicy(Individual: integer);
 begin
   if (Individual >= 0) and (Individual <= PartyHighscoreAsk) then FHostedHighscorePolicy := Individual;
-  if (Team >= 0) and (Team <= 2) then FHostedTeamHighscorePolicy := Team;
 end;
 
 function TPartyGame.LocalHighscoresEnabled: boolean;

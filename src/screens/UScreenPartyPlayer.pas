@@ -941,9 +941,8 @@ begin
 end;
 
 const
-  FormationSessionOptionCount = 3;
+  FormationSessionOptionCount = 2;
   FormationHighscoresKey = 'individual_highscores';
-  FormationTeamHighscoresKey = 'team_highscores';
 
 function FormationSettings(BetweenRounds: boolean): TPartyModeOptions;
 var
@@ -969,14 +968,6 @@ begin
     ValueLabels := TPartyOptionLabels.Create('PARTY_HIGHSCORES_NOTHING',
       'PARTY_HIGHSCORES_DUELS', 'PARTY_HIGHSCORES_FULL', 'PARTY_HIGHSCORES_ASK');
     DefaultValue := Party.HighscorePolicy;
-  end;
-  with Result[OriginalCount + 2] do
-  begin
-    Key := FormationTeamHighscoresKey;
-    LabelText := 'PARTY_TEAM_SAVE';
-    Values := TPartyOptionValues.Create(0, 1, 2);
-    ValueLabels := TPartyOptionLabels.Create('SONG_MENU_YES', 'PARTY_TEAM_ASK', 'SONG_MENU_NO');
-    DefaultValue := Party.TeamHighscorePolicy;
   end;
 end;
 
@@ -1024,8 +1015,7 @@ begin
   for I := 0 to High(Options) do
   begin
     Item := TJSONObject(Value).Find(Options[I].Key);
-    if (Item = nil) and ((Options[I].Key = FormationHighscoresKey) or
-       (Options[I].Key = FormationTeamHighscoresKey)) then
+    if (Item = nil) and (Options[I].Key = FormationHighscoresKey) then
     begin
       Settings[I] := Options[I].DefaultValue;
       Continue;
@@ -1376,7 +1366,7 @@ var
   TeamList, PublishedTeams, PublishedPeople, Players, DraftDefaults: TJSONData;
   TeamEntry, Person, KnownTeam, KnownPerson: TJSONObject;
   TeamId, PlayerId, TeamName, PlayerName: UTF8String;
-  I, J, K, ExistingTeam, ExpectedCount, AddedCount, IndividualPolicy, TeamPolicy: integer;
+  I, J, K, ExistingTeam, ExpectedCount, AddedCount, IndividualPolicy: integer;
   ExistingMember: TParty_PlayerInfo;
   PhoneMic, ReactionsEnabled: boolean;
   UsedIds, UsedTeams: TStringList;
@@ -1403,14 +1393,11 @@ begin
     if Defaults[I] <> PublishedDefaults[I] then Exit('invalid_round_options');
   ReactionsEnabled := Party.ReactionsEnabled;
   IndividualPolicy := -1;
-  TeamPolicy := -1;
   if Length(Defaults) > 0 then
   begin
-    ReactionsEnabled := Defaults[High(Defaults) - 2] = 1;
+    ReactionsEnabled := Defaults[High(Defaults) - 1] = 1;
     if Assigned(TJSONObject(DraftDefaults).Find(FormationHighscoresKey)) then
-      IndividualPolicy := Defaults[High(Defaults) - 1];
-    if Assigned(TJSONObject(DraftDefaults).Find(FormationTeamHighscoresKey)) then
-      TeamPolicy := Defaults[High(Defaults)];
+      IndividualPolicy := Defaults[High(Defaults)];
     SetLength(Defaults, Length(Defaults) - FormationSessionOptionCount);
   end;
   if not FormationRoomMatches or not RemoteBridgeIPC.PartyFormationPlayers(BridgePlayers) then Exit('host_unavailable');
@@ -1518,7 +1505,7 @@ begin
       if not Party.RemainingRoundsAllow(Candidate) then Exit('round_roster_incompatible');
       FFormationOrganizer := Draft.Get('hostPlayerId', '');
       Party.ReactionsEnabled := ReactionsEnabled;
-      Party.SetHostedHighscorePolicies(IndividualPolicy, TeamPolicy);
+      Party.SetHostedHighscorePolicy(IndividualPolicy);
       Party.ReplaceCompletedRoster(Candidate.Teams);
       Exit('');
     end;
@@ -1529,7 +1516,7 @@ begin
     for K := 0 to High(Candidate.Teams) do Party.Teams[K] := Candidate.Teams[K];
     Party.FormationDefaults := Defaults;
     Party.ReactionsEnabled := ReactionsEnabled;
-    Party.SetHostedHighscorePolicies(IndividualPolicy, TeamPolicy);
+    Party.SetHostedHighscorePolicy(IndividualPolicy);
     if FinishParty(false) then Result := ''
     else
     begin

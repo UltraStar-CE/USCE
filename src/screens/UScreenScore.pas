@@ -195,7 +195,6 @@ type
       procedure DrawTeamResults;
       procedure DrawTeamMembers(Team, Slot: integer);
       procedure ShowFullTeamNames;
-      procedure ContinueTeamResults;
       procedure ResetTeamMemberPages;
       procedure SetTeamMemberPage(Page: integer);
 
@@ -644,18 +643,6 @@ begin
   end;
 end;
 
-procedure OnTeamScoreDecision(Save: boolean; Data: Pointer);
-begin
-  ScreenSing.DecideTeamSave(Save);
-  if not ScreenPopupError.Visible then
-    TScreenScore(Data).ContinueTeamResults;
-end;
-
-procedure TScreenScore.ContinueTeamResults;
-begin
-  Party.CallAfterSing(true);
-end;
-
 procedure TScreenScore.ResetTeamMemberPages;
 var
   Team: integer;
@@ -716,10 +703,7 @@ begin
         SDLK_TAB:
           if TeamLayout.TitleTruncated then ShowFullTeamNames;
         SDLK_RETURN, SDLK_ESCAPE, SDLK_BACKSPACE:
-          if ScreenSing.TeamOutcome.SavePending then
-            ScreenPopupCheck.ShowPopup('PARTY_TEAM_PROMPT', OnTeamScoreDecision, Pointer(Self), false)
-          else
-            ContinueTeamResults;
+          Party.CallAfterSing(true);
       end;
     Exit;
   end;
