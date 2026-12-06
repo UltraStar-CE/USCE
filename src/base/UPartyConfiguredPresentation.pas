@@ -23,7 +23,8 @@ type
       FloorAt: double;
     end;
   private
-    FChoirMode, FVoices, FLastLine: integer;
+    FChoirEnabled: boolean;
+    FVoices, FLastLine: integer;
     FShared, FPassMic, FPlaybackKnown: boolean;
     FPlayback: cardinal;
     FSharedTimeline: TPartyPhraseCues;
@@ -38,7 +39,7 @@ type
     procedure UpdateChoir(var Choir: TTeamChoir; Position: double; Team: integer);
     function Bonus(Team: integer): integer;
   public
-    procedure Start(ChoirMode: integer; Shared, PassMic: boolean);
+    procedure Start(ChoirEnabled, Shared, PassMic: boolean);
     procedure Restart;
     procedure SongLoaded;
     procedure SettleLine(Track, Line: integer; const ExactScores: array of double);
@@ -177,10 +178,10 @@ begin
   Self := Default(TPartyConfiguredPresentation);
 end;
 
-procedure TPartyConfiguredPresentation.Start(ChoirMode: integer; Shared, PassMic: boolean);
+procedure TPartyConfiguredPresentation.Start(ChoirEnabled, Shared, PassMic: boolean);
 begin
   Clear;
-  FChoirMode := ChoirMode;
+  FChoirEnabled := ChoirEnabled;
   FShared := Shared;
   FPassMic := PassMic;
   FVoices := Party.TeamVoiceCount;
@@ -212,7 +213,6 @@ var
   Cue: TPartyPhraseCue;
   Frozen: TPartyChoirPhones;
   Phone: TPartyChoirPhone;
-  ScoreChoir: boolean;
 begin
   ClearSingingCues;
   FPlaybackKnown := false;
@@ -238,11 +238,10 @@ begin
       ScreenSing.SetPerformanceMessage(FMessage);
     end;
   end;
-  if (FChoirMode = 0) or (Length(Player) <> Length(Party.RoundTeams) * FVoices) then Exit;
-  if FChoirMode = 2 then Frozen := Party.FreezeChoirRoster;
+  if not FChoirEnabled or (Length(Player) <> Length(Party.RoundTeams) * FVoices) then Exit;
+  Frozen := Party.FreezeChoirRoster;
   SetLength(FChoirs, Length(Party.RoundTeams));
   SetLength(Tracks, Length(CurrentSong.Tracks));
-  ScoreChoir := Length(Frozen) > 0;
   for Phone in Frozen do
   begin
     Team := Phone.Team - 1;
@@ -253,7 +252,11 @@ begin
     FChoirs[Team].Phones[Count].Slot := Phone.Slot;
   end;
   for Team := 0 to High(FChoirs) do
-    ScoreChoir := ScoreChoir and (Length(FChoirs[Team].Phones) > 0);
+    if Length(FChoirs[Team].Phones) = 0 then
+    begin
+      FChoirs := nil;
+      Exit;
+    end;
   for Team := 0 to High(FChoirs) do
   begin
     Track := Player[Team * FVoices].Track;
@@ -262,7 +265,7 @@ begin
     begin
       Chart := ReadChart(CurrentSong, Track);
       Tracks[Track].Timeline := PlanPartyPhrases(Chart, @RandomDraw, false, true);
-      if ScoreChoir then Tracks[Track].Samples := BuildPartyChoirSamples(Chart, Tracks[Track].Timeline);
+      Tracks[Track].Samples := BuildPartyChoirSamples(Chart, Tracks[Track].Timeline);
       Tracks[Track].Ready := true;
     end;
     with FChoirs[Team] do
@@ -270,7 +273,7 @@ begin
       Timeline := Tracks[Track].Timeline;
       Samples := Tracks[Track].Samples;
       FloorAt := -Infinity;
-      if ScoreChoir then Credit.Start(Length(Phones), Length(Samples));
+      Credit.Start(Length(Phones), Length(Samples));
     end;
   end;
 end;
@@ -436,7 +439,7 @@ begin
       if Value <> Scores[Team] then Changed := true;
       Value := Scores[Team];
       Maximum := Max(PartyRaceFull, Value);
-      if FChoirMode <> 2 then Continue;
+      if not FChoirEnabled then Continue;
       HasChoirBonus := true;
       if OutOfRound and (Length(Contributions) > 0) then Continue;
       BonusPoints := Bonus(Team);

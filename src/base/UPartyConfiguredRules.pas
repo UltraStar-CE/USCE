@@ -14,7 +14,8 @@ type
   TConfiguredChances = array[TConfiguredEffect] of integer;
 
   TConfiguredPartyPlan = record
-    Target, Voices, Cues, Choir, Medley, MedleySongs, MicroSeconds: integer;
+    Choir: boolean;
+    Target, Voices, Cues, Medley, MedleySongs, MicroSeconds: integer;
     Handicap, ShortSong, Shared, PassMic: boolean;
     Survival: TConfiguredSurvival;
     Effects: TConfiguredChances;
@@ -115,10 +116,7 @@ begin
     ['PARTY_CUES_ALL', 'PARTY_CUES_NO_LYRICS', 'PARTY_CUES_NO_NOTES', 'PARTY_CUES_NONE']);
   Toggle('shared_lines', 'PARTY_OPTION_SHARED_LINES');
   if ScoredChoir then
-    Add('choir', 'PARTY_OPTION_CHOIR', [0, 1, 2], 0,
-      ['OPTION_VALUE_OFF', 'PARTY_CHOIR_REHEARSAL', 'PARTY_CHOIR_SCORED'])
-  else
-    Add('choir', 'PARTY_OPTION_CHOIR', [0, 1], 0, ['OPTION_VALUE_OFF', 'PARTY_CHOIR_REHEARSAL']);
+    Add('choir', 'PARTY_OPTION_CHOIR', [0, 2], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
   Toggle('short_song', 'MODE_SHORTSONG_NAME');
   Toggle('pass_mic', 'PARTY_PASS_MIC');
   Add('pass_medley', 'PARTY_OPTION_MEDLEY', [0, 1, 2, 3], 0,
@@ -176,7 +174,7 @@ begin
   Result.Voices := Option('team_voices', 1);
   Result.Cues := Option('cues');
   Result.Shared := Option('shared_lines') <> 0;
-  Result.Choir := Option('choir');
+  Result.Choir := Option('choir') = 2;
   Result.Medley := Option('pass_medley');
   if Result.Medley = 3 then Result.Medley := 1 + Random(2);
   Result.MedleySongs := Option('medley_songs', 3);
@@ -199,7 +197,7 @@ end;
 function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8String;
 begin
   if (Plan.Medley <> 0) and ((Plan.Voices > 1) or (Plan.Survival <> csNone) or
-     Plan.Handicap or Plan.ShortSong or (Plan.Choir = 2)) then
+     Plan.Handicap or Plan.ShortSong or Plan.Choir) then
     Exit('PARTY_MEDLEY_RULE_INCOMPATIBLE');
   if (Plan.Voices > 1) and (Plan.Survival <> csNone) then
     Exit('PARTY_DUET_SURVIVAL_INCOMPATIBLE');
