@@ -2538,11 +2538,6 @@ begin
   begin
     PartyTournament.RecordSong(Player[0].ScoreTotalInt, Player[1].ScoreTotalInt, ScreenSing.SungToEnd);
     Display.FadeTo(@ScreenPartyTournamentWin);
-  end
-  else
-  begin
-    PrepareScoreScreen;
-    Display.FadeTo(@ScreenScore);
   end;
 end;
 
