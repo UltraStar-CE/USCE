@@ -254,6 +254,7 @@ type
     destructor Destroy; override;
     procedure OnShow; override;
     procedure OnShowFinish; override;
+    procedure StartLoadedSong;
     procedure OnHide; override;
     function Draw: boolean; override;
 
@@ -1128,7 +1129,12 @@ begin
   Log.LogStatus('End', 'OnShow');
 end;
 
-procedure TScreenSingController.onShowFinish;
+procedure TScreenSingController.OnShowFinish;
+begin
+  StartLoadedSong;
+end;
+
+procedure TScreenSingController.StartLoadedSong;
 var
   PlayerIndex: integer;
   BlockReason: UTF8String;
@@ -1693,7 +1699,7 @@ begin
   Party.CallSongLoaded;
 
   if (ScreenSong.Mode = smMedley) and (PlaylistMedley.CurrentMedleySong>1) then
-    onShowFinish;
+    StartLoadedSong;
 end;
 
 // Forces the notes (lines) and lyrics to reset to the start of the song
@@ -2665,8 +2671,14 @@ begin
           for I := 0 to num - 1 do Player[I] := PlaylistMedley.Stats[len].Player[I];
           FPartyMedleyComplete := true;
         end;
-        Party.CallAfterSing;
-        FadeOut:=true;
+        if Party.bPartyGame then
+          Party.CallAfterSing
+        else
+        begin
+          PrepareScoreScreen;
+          FadeTo(@ScreenScore);
+        end;
+        FadeOut := true;
       end;
     end;
   end
@@ -2703,8 +2715,13 @@ begin
         PrepareScoreScreen;
         FadeTo(@ScreenScore);
       end
+      else if Party.bPartyGame or (ScreenSong.Mode = smPartyTournament) then
+        Party.CallAfterSing
       else
-        Party.CallAfterSing;
+      begin
+        PrepareScoreScreen;
+        FadeTo(@ScreenScore);
+      end;
     end;
 
     FadeOut := true;
