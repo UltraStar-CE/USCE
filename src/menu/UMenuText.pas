@@ -117,7 +117,7 @@ type
 
 procedure DrawKeyFrame(X, Y, Z, W, H, R, G, B, A: real;
   Reflection: boolean; ReflectionSpacing: real);
-function KeycapReflectionSpacing(Spacing: real): real;
+function KeycapReflectionSpacing(Y, H, Spacing: real): real;
 procedure DrawKeyLabel(const Key: UTF8String; X, Y, Z, W, H, MaxSize: real;
   Reflection: boolean; ReflectionSpacing: real);
 
@@ -252,15 +252,19 @@ begin
     Reflection, ReflectionSpacing);
 end;
 
-function KeycapReflectionSpacing(Spacing: real): real;
+function KeycapReflectionSpacing(Y, H, Spacing: real): real;
 var
   ScaleY: single;
+  MirrorY: real;
 begin
   ScaleY := GetLayoutScaleY;
   if ScaleY > 0 then
     Result := Max(2 / ScaleY, Spacing)
   else
     Result := Max(0, Spacing);
+  MirrorY := Theme.KeycapFooterMirrorY(Y, H);
+  if MirrorY >= 0 then
+    Result := Max(Result, 2 * (MirrorY - Y - H));
 end;
 
 procedure DrawKeyLabel(const Key: UTF8String; X, Y, Z, W, H, MaxSize: real;
@@ -325,7 +329,7 @@ begin
   end;
 
   // Match the caption's mirror line where there is room below the frame.
-  FrameReflectionSpacing := KeycapReflectionSpacing(ReflectionSpacing - Font.Descender +
+  FrameReflectionSpacing := KeycapReflectionSpacing(FrameY, FrameH, ReflectionSpacing - Font.Descender +
     2 * (Font.Ascender + Y - FrameY - FrameH));
   DrawKeyFrame(X, FrameY, Z, FrameW, FrameH, R, G, B, A, Reflection, FrameReflectionSpacing);
   DrawKeyLabel(Key, X, FrameY, Z, FrameW, FrameH, FontSize * 0.9, Reflection, FrameReflectionSpacing);
@@ -379,6 +383,7 @@ procedure PrintInlineText(const Value: UTF8String; X, Y, Z: real; BaseStyle: int
     FontSize, R, G, B, A: single; InitialBold, Reflection: boolean; ReflectionSpacing, KeyHintRowHeight: real);
 var
   Bold: boolean;
+  FooterMirrorY: real;
   CurrentX: real;
   MarkerPos: integer;
   Segment: UTF8String;
@@ -386,7 +391,10 @@ var
   CurrentStyle: integer;
 
   procedure PrintSegment(const Text: UTF8String);
-  var FirstKey, SecondKey: UTF8String;
+  var
+    FirstKey, SecondKey: UTF8String;
+    Font: TFont;
+    CaptionSpacing: real;
   begin
     if Text = '' then
       Exit;
@@ -396,7 +404,13 @@ var
       CurrentStyle := BaseStyle;
     SetFontStyle(CurrentStyle);
     SetFontSize(FontSize);
-    SetFontReflection(Reflection, ReflectionSpacing);
+    CaptionSpacing := ReflectionSpacing;
+    if FooterMirrorY >= 0 then
+    begin
+      Font := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font;
+      CaptionSpacing := Max(CaptionSpacing, 2 * (FooterMirrorY - Y - Font.Ascender) + Font.Descender);
+    end;
+    SetFontReflection(Reflection, CaptionSpacing);
     SetFontColor(R, G, B, A);
     SetFontZ(Z);
     if InlineChord(Text, Bold, FirstKey, SecondKey) then
@@ -418,6 +432,9 @@ var
   end;
 
 begin
+  FooterMirrorY := -1;
+  if Reflection then
+    FooterMirrorY := Theme.KeycapFooterMirrorY(Y, KeyHintRowHeight);
   Bold := InitialBold;
   CurrentX := X;
   StartPos := 1;

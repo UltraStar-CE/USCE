@@ -109,7 +109,7 @@ begin
     X := X + 2; Y := Y + 4; W := W - 4; H := H - 8;
     if (W <= 0) or (H <= 0) then Exit;
     // Mirror the inset keycap at the original icon's reflection line.
-    CapReflectionSpacing := KeycapReflectionSpacing(ReflectionSpacing + 8);
+    CapReflectionSpacing := KeycapReflectionSpacing(Y, H, ReflectionSpacing + 8);
     DrawKeyFrame(X, Y, Texture.Z, W, H, Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha,
       Reflection, CapReflectionSpacing);
     if KeyCap = '←↑↓→' then

@@ -1171,6 +1171,7 @@ type
     ThemeIni:         TMemIniFile;
     BaseThemeInis:    array of TMemIniFile;
     KeycapSections:   TThemeSectionList;
+    KeycapFooterTop, KeycapFooterBottom, KeycapFooterGap: real;
 
     LastThemeBasic:   TThemeBasic;
     DefaultButtonAlpha: real;
@@ -1191,6 +1192,7 @@ type
     procedure LoadSongFilterLayout;
     procedure LoadInputSourceBadges;
     procedure LoadDuplicateSongLayout;
+    procedure LoadKeycapFooter;
 
     procedure LoadStatDetailColumn(var Column: TThemeStatDetailColumn; const SectionName: string);
     procedure LoadStatDetailTable(var Table: TThemeStatDetailTable; const SectionName: string);
@@ -1265,6 +1267,7 @@ type
 
     procedure LoadList;
     function ThemeExists(Name: string): boolean;
+    function KeycapFooterMirrorY(Y, H: real): real;
 
     function LoadTheme(ThemeNum: integer; sColor: integer): boolean; // Load some theme settings from file
 
@@ -1894,6 +1897,49 @@ begin
   SetLength(BaseThemeInis, 0);
 end;
 
+procedure TTheme.LoadKeycapFooter;
+var
+  Bar: integer;
+  Sections: TThemeSectionList;
+  BarTop, BarHeight, BarBottom, BarGap: real;
+begin
+  KeycapFooterTop := -1;
+  KeycapFooterBottom := -1;
+  KeycapFooterGap := 0;
+  for Bar := 1 to 2 do
+  begin
+    Sections := GetSectionList('DefaultBar' + IntToStr(Bar));
+    if not ReadBool(Sections, 'Enabled', true) then Continue;
+    BarHeight := ReadFloat(Sections, 'H', 0);
+    if BarHeight <= 0 then Continue;
+    BarTop := ReadFloat(Sections, 'Y', 0);
+    BarBottom := BarTop + BarHeight;
+    BarGap := 0;
+    if ReadBool(Sections, 'Reflection', false) then
+      BarGap := ReadFloat(Sections, 'ReflectionSpacing', 15);
+    if (KeycapFooterTop < 0) or (BarTop < KeycapFooterTop) then
+      KeycapFooterTop := BarTop;
+    if BarBottom > KeycapFooterBottom then
+    begin
+      KeycapFooterBottom := BarBottom;
+      KeycapFooterGap := BarGap;
+    end
+    else if BarBottom = KeycapFooterBottom then
+      KeycapFooterGap := Max(KeycapFooterGap, BarGap);
+  end;
+  KeycapFooterTop := ReadFloat(KeycapSections, 'FooterTop', KeycapFooterTop);
+  KeycapFooterBottom := ReadFloat(KeycapSections, 'FooterBottom', KeycapFooterBottom);
+  KeycapFooterGap := Max(0, ReadFloat(KeycapSections, 'FooterReflectionGap', KeycapFooterGap));
+end;
+
+function TTheme.KeycapFooterMirrorY(Y, H: real): real;
+begin
+  Result := -1;
+  if (KeycapFooterTop >= 0) and (KeycapFooterBottom > KeycapFooterTop) and (H > 0) and
+     (Y < KeycapFooterBottom) and (Y + H > KeycapFooterTop) then
+    Result := KeycapFooterBottom + KeycapFooterGap / 2;
+end;
+
 function TTheme.FindThemeIndex(const ThemeName: string): integer;
 var
   I: integer;
@@ -2069,6 +2115,7 @@ begin
   begin
     Result := true;
     OpenFile(ThemeNum);
+    LoadKeycapFooter;
     BoldSelection := ReadBool(GetSectionList('Selection'), 'Bold', false);
     DefaultButtonAlpha := 0.9;
     for I := High(BaseThemeInis) downto Low(BaseThemeInis) do
