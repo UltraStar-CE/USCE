@@ -295,7 +295,7 @@ var
   SDL_ModState: word;
   ResumeAfterHelp: boolean;
   VoiceIndex: integer;
-  IntroPosition: real;
+  IntroPosition, SeekStart, PlaybackPosition: real;
 begin
   Result := true;
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit;
@@ -613,9 +613,15 @@ begin
 
       SDLK_LEFT:
       begin
-        if (SDL_ModState = KMOD_LCTRL) and (AudioPlayback.Position >= 20.0) then
-          SeekTo(AudioPlayback.Position - 5.0);
-
+        if SDL_ModState = KMOD_LCTRL then
+        begin
+          SeekStart := Max(0.0, CurrentSong.Start);
+          if ScreenSong.Mode = smMedley then
+            SeekStart := Max(0.0, MedleyStart);
+          PlaybackPosition := AudioPlayback.Position;
+          if PlaybackPosition > SeekStart then
+            SeekTo(Max(SeekStart, PlaybackPosition - 5.0));
+        end;
       end;
 
       SDLK_TAB:
