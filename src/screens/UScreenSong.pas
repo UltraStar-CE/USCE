@@ -349,6 +349,7 @@ type
       //Medley
       function  EnsureMedleyData(SongIndex: integer): boolean;
       procedure StartMedley(NumSongs: integer);
+      procedure PromptRandomMedley;
 
       procedure ColorDuetNameSingers;
       procedure LayoutDuetSingerWidgets(PlayerCount: integer);
@@ -448,7 +449,9 @@ begin
     end;
   end;
 
-  Result := CatSongs.Song[SongIndex].Medley.Source >= msCalculated;
+  with CatSongs.Song[SongIndex] do
+    Result := (Medley.Source >= msCalculated) and (Medley.EndBeat > Medley.StartBeat) and
+      Assigned(Audio) and Path.Append(Audio).IsFile;
 end;
 
 function TScreenSong.HasSelection: boolean;
@@ -1238,7 +1241,7 @@ begin
       SDLK_D:
         begin
           if (Mode = smNormal) and not MakeMedley then
-            StartMedley(5);
+            PromptRandomMedley;
         end;
 
       SDLK_R:
@@ -5777,6 +5780,34 @@ begin
 
 end;
 
+const
+  MinRandomMedleySongs = 2;
+  MaxRandomMedleySongs = 99;
+
+procedure SetRandomMedleyCount(Accepted: boolean; Data: Pointer);
+var
+  Count: integer;
+begin
+  if not Accepted then Exit;
+  if not TryStrToInt(Trim(ScreenPopupInsertUser.Username), Count) or
+    (Count < MinRandomMedleySongs) or (Count > MaxRandomMedleySongs) then
+  begin
+    ScreenPopupError.ShowPopup(Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_PROMPT'),
+      [MinRandomMedleySongs, MaxRandomMedleySongs]));
+    Exit;
+  end;
+  TScreenSong(Data).StartMedley(Count);
+end;
+
+procedure TScreenSong.PromptRandomMedley;
+begin
+  if (Mode <> smNormal) or MakeMedley or not HasSelection then Exit;
+  ScreenPopupInsertUser.ShowTextPrompt(Language.Translate('SONG_MENU_RANDOM_MEDLEY'),
+    Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_PROMPT'), [MinRandomMedleySongs, MaxRandomMedleySongs]),
+    Language.Translate('SONG_MENU_START_MEDLEY'), SetRandomMedleyCount, Self,
+    Language.Translate('SONG_MENU_MEDLEY_COUNT'));
+end;
+
 //start Medley round
 procedure TScreenSong.StartMedley(NumSongs: integer);
   procedure AddSong(SongNr: integer);
@@ -5815,11 +5846,15 @@ begin
   begin
     //set up Playlist Medley
     CandidateSongs := GetMedleyCandidateSongs;
-    if DrawRandomMedley(CandidateSongs, NumSongs, false, EnsureMedleyData, Selected) then
-      PlaylistMedley.Song := Selected
-    else
-      PlaylistMedley.Song := nil;
-    PlaylistMedley.NumMedleySongs := Length(PlaylistMedley.Song);
+    DrawRandomMedley(CandidateSongs, NumSongs, false, EnsureMedleyData, Selected);
+    if Length(Selected) <> NumSongs then
+    begin
+      ScreenPopupError.ShowPopup(Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_SHORT'),
+        [Length(Selected), NumSongs]));
+      Exit;
+    end;
+    PlaylistMedley.Song := Selected;
+    PlaylistMedley.NumMedleySongs := Length(Selected);
   end else if not MakeMedley then //start this song
   begin
     SetLength(PlaylistMedley.Song, 0);

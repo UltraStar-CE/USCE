@@ -98,7 +98,7 @@ type
         Handler: TPopupInsertUserHandler; HandlerData: Pointer);
 
       procedure ShowTextPrompt(const Title, Msg, Caption: UTF8String;
-        Handler: TPopupInsertUserHandler; Data: Pointer);
+        Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String = '');
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
@@ -604,13 +604,14 @@ begin
 end;
 
 procedure TScreenPopupInsertUser.ShowTextPrompt(const Title, Msg, Caption: UTF8String;
-  Handler: TPopupInsertUserHandler; Data: Pointer);
+  Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String);
 begin
   ShowPopup(Title, Msg, Handler, Data);
   fTextOnly := true;
   Button[1].Visible := false;
   if Length(Button[0].Text) > 1 then
-    Button[0].Text[1].Text := Language.Translate('FILTER_PRESET_NAME');
+    if FieldLabel <> '' then Button[0].Text[1].Text := FieldLabel
+    else Button[0].Text[1].Text := Language.Translate('FILTER_PRESET_NAME');
   Button[2].Text[0].Text := Caption;
   Interaction := 0;
 end;
