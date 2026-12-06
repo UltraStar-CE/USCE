@@ -1169,7 +1169,11 @@ begin
     end;
     ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
-    if UnavailableReason <> '' then Exit;
+    if UnavailableReason <> '' then
+    begin
+      Summary := ConfiguredPartyInstruction(ConfiguredPlan, false, true);
+      Exit;
+    end;
     FPreparingRound := true;
     try
       ConfigureSingingRules(ConfiguredPlan.Voices, ConfiguredPlan.Cues, ConfiguredPlan.Target,
