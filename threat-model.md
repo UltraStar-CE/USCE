@@ -3,7 +3,7 @@
 ## Operating assumptions
 
 USCE is a desktop karaoke game. The user runs local code with local files and
-chooses the songs, media, themes and plugins installed on their computer. This
+chooses the songs, media, and themes installed on their computer. This
 model treats that installation and its selected content as trusted.
 
 Normal playback uses a local song library. The baseline does not include an
@@ -15,14 +15,13 @@ therefore not a primary concern for this operating model.
 Song TXT files use a defined format for metadata, timing, pitches and lyrics.
 The parser checks field types and format requirements. Song metadata can also
 reference local audio, video, cover and background files. Media libraries handle
-playback and image decoding. Local Lua plugins provide executable extensions.
+playback and image decoding.
 
 Relevant implementation paths:
 
 - [`src/base/USong.pas`](src/base/USong.pas): song headers and lyric parsing.
 - [`src/base/UImage.pas`](src/base/UImage.pas): local image loading.
 - [`src/media/UMediaCore_FFmpeg.pas`](src/media/UMediaCore_FFmpeg.pas): media opening.
-- [`src/lua/ULuaCore.pas`](src/lua/ULuaCore.pas): local plugin initialization.
 
 ## Review priorities
 

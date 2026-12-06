@@ -72,7 +72,6 @@ deps+=('sqlite,https://sqlite.org/2026/sqlite-autoconf-3530100.tar.gz,83e6b2020a
 deps+=('freetype,https://download-mirror.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz,36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f')
 deps+=('dav1d,https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz,686616b7c69eb88d44459391ab25cac13b6647a3b288835c5784e71c1514a5c5')
 deps+=('ffmpeg,https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz,8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e')
-deps+=('lua,https://www.lua.org/ftp/lua-5.5.1.tar.gz,1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce')
 deps+=('libwebp,https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz,e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564')
 deps+=('portaudio,https://github.com/PortAudio/portaudio/archive/refs/tags/v19.7.0.tar.gz,5af29ba58bbdbb7bbcefaaecc77ec8fc413f0db6f4c4e286c40c3e1b83174fa0')
 PROJECTM_VERSION=4.1.8
@@ -282,25 +281,6 @@ task_ffmpeg() {
 	make distclean
 }
 
-task_lua() {
-	start_build lua Lua || return 0
-	eval `make pc | grep ^version=`
-	IFS=. read -r lua_major lua_minor lua_patch <<< "$version"
-	make -s INSTALL_TOP="$PREFIX" pc > "$PREFIX/lib/pkgconfig/lua$lua_major.$lua_minor.pc"
-	local lua_sources=(src/!(lua|luac).c)
-	clang $CFLAGS -shared -o $PREFIX/lib/liblua$lua_major.$lua_minor.dylib "${lua_sources[@]}"
-	cp src/lua.h src/luaconf.h $PREFIX/include
-	echo -e "Name: Lua
-Description: An Extensible Language
-Version: ${version}
-Requires:
-Libs: -L\${libdir} -llua$lua_major.$lua_minor -lm
-Cflags: -I\${includedir}
-" >> "$PREFIX/lib/pkgconfig/lua$lua_major.$lua_minor.pc"
-rm -f src/*.o
-ln -s $PREFIX/lib/liblua$lua_major.$lua_minor.dylib $PREFIX/lib/liblua.dylib
-}
-
 task_opencv() {
 	start_build opencv OpenCV || return 0
 	# Note: OpenCV does not support CMake build type None
@@ -460,8 +440,6 @@ if [ "$1" == "all_deps" ]; then
 	task_portaudio
 	echo
 	task_ffmpeg
-	echo
-	task_lua
 	echo
 	task_freetype
 	echo

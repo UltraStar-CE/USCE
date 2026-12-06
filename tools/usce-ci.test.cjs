@@ -23,7 +23,7 @@ test('Trusted path rules distinguish docs, platform and automation changes', () 
     assert.equal(required.includes('usce-automation-check.yml'), automation);
   }
   for (const file of ['src/base/UMain.pas', 'new-code.pas', 'configure.ac', 'Makefile.in',
-    'dists/linux/Makefile', 'CMakeLists.txt', 'sub/CMakeLists.txt', 'LICENSE', 'icons/usce.ico', 'game/plugins/test.usdx']) {
+    'dists/linux/Makefile', 'CMakeLists.txt', 'sub/CMakeLists.txt', 'LICENSE', 'icons/usce.ico']) {
     assert(requiredWorkflows([file]).includes('main.yml'), file);
   }
 });

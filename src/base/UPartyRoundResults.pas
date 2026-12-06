@@ -1,0 +1,131 @@
+unit UPartyRoundResults;
+
+{$IFDEF FPC}{$MODE Delphi}{$ENDIF}
+
+interface
+
+type
+  TPartyRoundKind = (prkSinging, prkQuiz);
+  TPartyRoundOutcome = (proPending, proCompleted, proVoid);
+  TPartyRankMethod = (prmDense, prmCompetition);
+
+  TParty_TeamRanking = record
+    Team, Rank: integer;
+  end;
+  AParty_TeamRanking = array of TParty_TeamRanking;
+  TPartyRoundScores = array of integer;
+  TPartyCheerBreakdown = record
+    Singing, Audience, Total: integer;
+  end;
+  TPartyCheerBreakdowns = array of TPartyCheerBreakdown;
+
+  TPartyRoundResult = record
+    Id: integer;
+    Kind: TPartyRoundKind;
+    Outcome: TPartyRoundOutcome;
+    RawScores: TPartyRoundScores; // Singer slots for singing, team slots for quiz.
+    CheerScores: TPartyCheerBreakdowns; // Rapid Tap breakdown by team slot.
+    Ranking: AParty_TeamRanking; // In team or entrant slot order.
+    Points: TPartyRoundScores; // Standings points by team or entrant slot.
+  end;
+
+function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
+  HasRoundCheers: boolean): TPartyCheerBreakdown;
+function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
+function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
+  const RawScores: array of integer; const Ranking: AParty_TeamRanking;
+  Outcome: TPartyRoundOutcome): TPartyRoundResult;
+function MakePartyQuizRoundResult(Id: integer; const Scores: array of integer): TPartyRoundResult;
+function TryCommitPartyRound(var Target: TPartyRoundResult; ExpectedId: integer;
+  ExpectedKind: TPartyRoundKind; const Candidate: TPartyRoundResult): boolean;
+
+implementation
+
+uses Math;
+
+function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
+  HasRoundCheers: boolean): TPartyCheerBreakdown;
+begin
+  Result.Singing := RawSinging;
+  Result.Audience := 0;
+  if HasRoundCheers then
+  begin
+    Result.Singing := EnsureRange(RawSinging, 0, 10000) div 2;
+    Result.Audience := EnsureRange(AudiencePoints, 0, 5000);
+  end;
+  Result.Total := Result.Singing + Result.Audience;
+end;
+
+function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
+var
+  Slot, Index, InsertAt, Rank: integer;
+  Ordered: TPartyRoundScores;
+begin
+  Result := nil;
+  SetLength(Result, Length(Scores));
+  SetLength(Ordered, Length(Scores));
+  for Slot := 0 to High(Scores) do
+  begin
+    InsertAt := Slot;
+    while (InsertAt > 0) and (Scores[Ordered[InsertAt - 1]] < Scores[Slot]) do
+    begin
+      Ordered[InsertAt] := Ordered[InsertAt - 1];
+      Dec(InsertAt);
+    end;
+    Ordered[InsertAt] := Slot;
+  end;
+  Rank := 1;
+  for Index := 0 to High(Ordered) do
+  begin
+    Slot := Ordered[Index];
+    if (Index > 0) and (Scores[Slot] <> Scores[Ordered[Index - 1]]) then
+      if Method = prmCompetition then Rank := Index + 1 else Inc(Rank);
+    Result[Slot].Team := Slot;
+    Result[Slot].Rank := Rank;
+  end;
+end;
+
+function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
+  const RawScores: array of integer; const Ranking: AParty_TeamRanking;
+  Outcome: TPartyRoundOutcome): TPartyRoundResult;
+var
+  Slot: integer;
+begin
+  Result := Default(TPartyRoundResult);
+  Result.Id := Id;
+  Result.Kind := Kind;
+  Result.Outcome := Outcome;
+  SetLength(Result.RawScores, Length(RawScores));
+  for Slot := 0 to High(RawScores) do Result.RawScores[Slot] := RawScores[Slot];
+  if Outcome = proCompleted then
+  begin
+    Result.Ranking := Copy(Ranking);
+    SetLength(Result.Points, Length(Ranking));
+  end;
+end;
+
+function MakePartyQuizRoundResult(Id: integer; const Scores: array of integer): TPartyRoundResult;
+var
+  Score: integer;
+begin
+  for Score in Scores do
+    if Score > 0 then
+      Exit(MakePartyRoundResult(Id, prkQuiz, Scores, RankPartyScores(Scores, prmDense), proCompleted));
+  Result := MakePartyRoundResult(Id, prkQuiz, Scores, nil, proVoid);
+end;
+
+function TryCommitPartyRound(var Target: TPartyRoundResult; ExpectedId: integer;
+  ExpectedKind: TPartyRoundKind; const Candidate: TPartyRoundResult): boolean;
+begin
+  Result := (Candidate.Id = ExpectedId) and (Candidate.Kind = ExpectedKind) and
+    (Candidate.Outcome <> proPending) and
+    ((Target.Outcome = proPending) or (Target.Id < Candidate.Id));
+  if not Result then Exit;
+  Target := Candidate;
+  Target.RawScores := Copy(Candidate.RawScores);
+  Target.CheerScores := Copy(Candidate.CheerScores);
+  Target.Ranking := Copy(Candidate.Ranking);
+  Target.Points := Copy(Candidate.Points);
+end;
+
+end.

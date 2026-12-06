@@ -31,6 +31,11 @@ USCE_PA int32_t usce_pa_capture_window_gate(void *context, int64_t target_end_us
     int16_t *samples, uint32_t count, int32_t *gate);
 USCE_PA int32_t usce_pa_poll_gates(void *context, int16_t *samples, int32_t capacity,
     uint32_t *generation, uint8_t *gates);
+// Owner-checked reads return -1 on a missing or different relay identity.
+USCE_PA int32_t usce_pa_poll_owner(void *context, const char *expected_id, int16_t *samples,
+    int32_t capacity, uint32_t *generation, uint8_t *gates);
+USCE_PA int32_t usce_pa_capture_window_owner(void *context, const char *expected_id,
+    int64_t target_end_us, int16_t *samples, uint32_t count, int32_t *gate);
 // Separate digital test input. These samples must never enter singing/scoring.
 USCE_PA int32_t usce_pa_poll_calibration(void *context, int16_t *samples, int32_t capacity);
 USCE_PA int32_t usce_pa_status(void *context, char *json, int32_t capacity);

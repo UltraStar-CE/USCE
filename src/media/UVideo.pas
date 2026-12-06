@@ -201,7 +201,7 @@ type
     procedure SetPosition(Time: real); override;
     function GetPosition: real; override;
 
-    procedure GetFrame(Time: Extended); override;
+    procedure GetFrame(Time: Extended; NominalRate: double = 1); override;
     function Finished: boolean; override;
     procedure Draw(); override;
   end;
@@ -1176,7 +1176,7 @@ begin
   Result := true;
 end;
 
-procedure TVideo_FFmpeg.GetFrame(Time: Extended);
+procedure TVideo_FFmpeg.GetFrame(Time: Extended; NominalRate: double = 1);
 var
   CurrentTime: Extended;
   Slot: integer;

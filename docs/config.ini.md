@@ -290,8 +290,17 @@ Older builds can have different settings and defaults. `Spectrum` and
 `Spectrograph` are no longer read here. `AudioInputBufferSize` is not a current
 INI key. Adding these keys does not enable those features.
 
-Theme definitions, song TXT files, plugin settings and projectM's own
-configuration are separate files. Do not paste their sections into `config.ini`.
+Theme definitions, song TXT files and projectM's own configuration are separate
+files. Do not paste their sections into `config.ini`.
+
+Party uses native modes. The game ignores legacy `.usdx` files and the
+`plugins` folder. Existing plugin files stay on disk during upgrades and
+uninstall.
+
+`[Party] Highscores` controls individual scores. `Nothing` disables saving,
+`Duels` saves regular rounds, and `FullSongs` saves eligible full-length rounds.
+`Ask` is the default and prompts before continuing from the results of an eligible full-length round.
+`SaveTeamScores` independently controls eligible team scores (`Yes`, `Ask`, `No`).
 
 ### Age rating country
 
@@ -332,8 +341,10 @@ relay. No local adapter, Node runtime or HTTP server is needed.
 | --- | --- | --- |
 | `Enabled` | `Off`, `On`; `Off` | Enables the native relay and room code. |
 | `ServerUrl` | `wss://usdx.at/ws/host` | Hosted relay endpoint. An empty value restores this default. |
-| `View_full`, `View_catalog`, `View_radio` | On | Companion views enabled for the room. At least one view is required. |
-| `DefaultView` | `full` | Enabled view opened by the room link. Existing `WebApp=catalog` settings initialize this to `catalog`. |
+| `DefaultView` | `full`, `catalog`, `radio`; `full` | The game's **Phone view** setting chooses what the room link opens for everyone. Existing `WebApp=catalog` settings initialize this to `catalog`. |
+
+The legacy `View_full`, `View_catalog`, and `View_radio` flags help load existing
+settings. Saving the game configuration enables just the selected view.
 
 Enable the connection in Network settings, then enter the displayed room code
 at https://usdx.at/. Downloaded builds already include the native library and
