@@ -191,8 +191,7 @@ end;
 
 constructor TScreenPartyOptions.Create;
 var
-  SaveControl: TThemeSelectSlide;
-  Choices: array[0..2] of UTF8String;
+  ReactionsControl: TThemeSelectSlide;
 begin
   inherited Create;
 
@@ -234,18 +233,11 @@ begin
   Theme.PartyOptions.SelectHighscores.showArrows := true;
   SelectHighscores := AddSelectSlide(Theme.PartyOptions.SelectHighscores,
     Ini.PartyHighscores, IPartyHighscoresTranslated);
-  SaveControl := Theme.PartyOptions.SelectHighscores;
-  Inc(SaveControl.Y, SaveControl.H + 10);
-  SaveControl.Text := Language.Translate('PARTY_TEAM_SAVE');
-  Choices[0] := Language.Translate('SONG_MENU_YES');
-  Choices[1] := Language.Translate('PARTY_TEAM_ASK');
-  Choices[2] := Language.Translate('SONG_MENU_NO');
-  AddSelectSlide(SaveControl, Ini.PartyTeamSaveAction, Choices);
-
-  Inc(SaveControl.Y, SaveControl.H + 10);
-  SaveControl.Text := Language.Translate('PARTY_OPTION_AUDIENCE_REACTIONS');
+  ReactionsControl := Theme.PartyOptions.SelectHighscores;
+  Inc(ReactionsControl.Y, ReactionsControl.H + 10);
+  ReactionsControl.Text := Language.Translate('PARTY_OPTION_AUDIENCE_REACTIONS');
   ReactionChoice := Ini.PartyReactions;
-  SelectReactions := AddSelectSlide(SaveControl, ReactionChoice,
+  SelectReactions := AddSelectSlide(ReactionsControl, ReactionChoice,
     [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
 
   FillLevel;

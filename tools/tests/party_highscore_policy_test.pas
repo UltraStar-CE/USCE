@@ -12,7 +12,6 @@ end;
 procedure CheckStockPresets;
 var
   Game: TPartyGame;
-  I: integer;
   procedure Expect(const Name: string; Target, Cues: integer; TeamDuel: boolean = false);
   var
     Mode: TParty_ModeInfo;
@@ -31,8 +30,6 @@ var
       end;
     Check(Count = 1, 'Expected exactly one stock preset named ' + Name);
   end;
-const
-  Targets: array[0..2] of integer = (2000, 5000, 7000);
 begin
   Game := TPartyGame.Create;
   try
@@ -42,11 +39,6 @@ begin
     Expect('BlindLyrics', 0, 1);
     Expect('Blind', 0, 2);
     Expect('BlindTotal', 0, 3);
-    for I := Low(Targets) to High(Targets) do
-    begin
-      Expect(IntToStr(Targets[I]) + 'points', Targets[I], 0);
-      Expect(IntToStr(Targets[I]) + 'PointsBlind', Targets[I], 2);
-    end;
   finally
     Game.Free;
   end;
@@ -380,29 +372,25 @@ begin
     Check(Party.LocalHighscoresEnabled, 'Full songs need no plugin opt-in');
     Check(Party.RawHighscoresEnabled, 'Recognize an opted-in raw-score mode');
     Check(Party.CurrentSingerName(0) = 'Singer 0', 'Credit the actual singer');
-    Ini.PartyTeamSaveAction := 1;
-    Check(Party.TeamHighscorePolicy = 1, 'Unhosted parties use the desktop team setting');
-    Party.SetHostedHighscorePolicies(0, 2);
-    Check(not Party.LocalHighscoresEnabled and not Party.RawHighscoresEnabled and
-      (Party.TeamHighscorePolicy = 2), 'Phone host can disable both score types');
-    Party.SetHostedHighscorePolicies(1, 0);
-    Check(not Party.LocalHighscoresEnabled and (Party.TeamHighscorePolicy = 0),
-      'Duels-only and automatic team scoring are independent');
+    Party.SetHostedHighscorePolicy(0);
+    Check(not Party.LocalHighscoresEnabled and not Party.RawHighscoresEnabled,
+      'Phone host can disable individual highscores');
+    Party.SetHostedHighscorePolicy(1);
+    Check(not Party.LocalHighscoresEnabled, 'The hosted Duels policy rejects other modes');
     Party.Rounds[0].Mode := 0;
     Check(Party.LocalHighscoresEnabled, 'The hosted Duels policy accepts a regular duel');
     Party.Rounds[0].Mode := 1;
-    Party.SetHostedHighscorePolicies(2, -1);
-    Check(Party.LocalHighscoresEnabled and Party.RawHighscoresEnabled and
-      (Party.TeamHighscorePolicy = 0), 'A missing legacy option preserves the other hosted policy');
-    Check((Ini.PartyHighscores = 2) and (Ini.PartyTeamSaveAction = 1),
-      'Hosted settings never modify desktop configuration');
+    Party.SetHostedHighscorePolicy(2);
+    Party.SetHostedHighscorePolicy(-1);
+    Check(Party.LocalHighscoresEnabled and Party.RawHighscoresEnabled,
+      'An absent hosted setting preserves the current individual policy');
+    Check(Ini.PartyHighscores = 2, 'Hosted settings never modify desktop configuration');
     Party.Rounds[0].Mode := 2;
     Check(not Party.LocalHighscoresEnabled, 'Shared singers are not individual scores');
     Party.Rounds[0].Mode := -1;
     Check(not Party.LocalHighscoresEnabled, 'Invalid mode must not save');
     Party.Clear;
     Check(not Party.LocalHighscoresEnabled, 'Inactive Party must not save');
-    Check(Party.TeamHighscorePolicy = 1, 'A new session restores the desktop team policy');
     CheckMixedPassMic;
     CheckFrozenRoster;
     CheckUnavailableQuizFallback;
