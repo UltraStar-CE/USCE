@@ -35,8 +35,8 @@ After the preparation PR merges, release CI builds Windows, Linux, ARM macOS and
 Intel macOS from that exact revision. It also tests video rendering and playback
 with and without libmpv. The draft GitHub release waits for every platform build
 and both video configurations to pass. It contains the Windows installer,
-portable ZIP, Linux AppImage, Ubuntu 22.04 amd64 DEB, two macOS DMGs, the
-VERSION update feed and SHA256SUMS.
+portable ZIP, Linux AppImage, Ubuntu 22.04 amd64 DEB, x86-64 and ARM64
+Flatpaks, two macOS DMGs, the VERSION update feed and SHA256SUMS.
 Retries retain matching assets and refuse to replace
 different files or move an existing tag. An already published version is never
 overwritten. No workflow merges PRs or publishes a release automatically.

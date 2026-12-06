@@ -1,4 +1,22 @@
-# USCE Flatpak test bundles
+# USCE Flatpak bundles
+
+Starting with USCE 2026.12.1, these links follow the latest stable GitHub release.
+
+- [Flatpak for x86-64](https://github.com/UltraStar-CE/USCE/releases/latest/download/USCE-linux-flatpak-x86_64.flatpak)
+- [Flatpak for ARM64](https://github.com/UltraStar-CE/USCE/releases/latest/download/USCE-linux-flatpak-aarch64.flatpak)
+- [SHA256SUMS](https://github.com/UltraStar-CE/USCE/releases/latest/download/SHA256SUMS)
+
+Verify the download and install it. For example, on x86-64:
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+flatpak install --user ./USCE-linux-flatpak-x86_64.flatpak
+flatpak run io.github.ultrastar_ce.USCE
+```
+
+Add the Flathub runtime remote if `org.freedesktop.Platform` is missing.
+
+## Test bundles
 
 The [Flatpak bundle workflow](https://github.com/UltraStar-CE/USCE/actions/workflows/flatpak.yml) builds the checked-out USCE commit for x86-64 and ARM64. Download the artifact for your architecture and extract it.
 
