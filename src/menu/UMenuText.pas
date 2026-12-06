@@ -117,7 +117,8 @@ type
 
 procedure DrawKeyFrame(X, Y, Z, W, H, R, G, B, A: real;
   Reflection: boolean; ReflectionSpacing: real);
-procedure DrawKeyLabel(const Key: UTF8String; X, Y, W, H, MaxSize: real;
+function KeycapReflectionSpacing(Spacing: real): real;
+procedure DrawKeyLabel(const Key: UTF8String; X, Y, Z, W, H, MaxSize: real;
   Reflection: boolean; ReflectionSpacing: real);
 
 implementation
@@ -251,12 +252,23 @@ begin
     Reflection, ReflectionSpacing);
 end;
 
-procedure DrawKeyLabel(const Key: UTF8String; X, Y, W, H, MaxSize: real;
+function KeycapReflectionSpacing(Spacing: real): real;
+var
+  ScaleY: single;
+begin
+  ScaleY := GetLayoutScaleY;
+  if ScaleY > 0 then
+    Result := Max(2 / ScaleY, Spacing)
+  else
+    Result := Max(0, Spacing);
+end;
+
+procedure DrawKeyLabel(const Key: UTF8String; X, Y, Z, W, H, MaxSize: real;
   Reflection: boolean; ReflectionSpacing: real);
 var
   Font: TFont;
   Bounds: TBoundsDbl;
-  OriginalSize, ScaleX, ScaleY, Inset, FitScale, Baseline: real;
+  OriginalSize, ScaleX, ScaleY, Inset, FitScale, Baseline, LabelX: real;
 begin
   OriginalSize := GetFontSize;
   SetFontSize(MaxSize);
@@ -277,9 +289,15 @@ begin
       Bounds := Font.BBox(Key, false);
     end;
     Baseline := Y + (H + Bounds.Top + Bounds.Bottom) / 2;
-    SetFontPos(X + (W - Bounds.Right - Bounds.Left) / 2, Baseline - Font.Ascender);
-    SetFontReflection(Reflection, ReflectionSpacing + 2 * (Y + H - Baseline));
-    PrintText(Key);
+    LabelX := X + (W - Bounds.Right - Bounds.Left) / 2;
+    if Reflection then
+      Font.PrintWithReflectionBand(Key, LabelX, Baseline, Z, Y + H,
+        Y + H + ReflectionSpacing, H * DEFAULT_REFLECTION_HEIGHT)
+    else
+    begin
+      SetFontReflection(false, 0);
+      Font.Print(Key, LabelX, Baseline, Z);
+    end;
   end;
   SetFontSize(OriginalSize);
 end;
@@ -306,11 +324,11 @@ begin
     FrameY := Y + Font.Ascender - (Bounds.Top + Bounds.Bottom + FrameH) / 2;
   end;
 
-  // Keep the reflected outline below its frame even in tight footer rows.
-  FrameReflectionSpacing := Max(0, ReflectionSpacing + 2 * (Font.Ascender + Y - FrameY - FrameH));
+  // Match the caption's mirror line where there is room below the frame.
+  FrameReflectionSpacing := KeycapReflectionSpacing(ReflectionSpacing - Font.Descender +
+    2 * (Font.Ascender + Y - FrameY - FrameH));
   DrawKeyFrame(X, FrameY, Z, FrameW, FrameH, R, G, B, A, Reflection, FrameReflectionSpacing);
-  DrawKeyLabel(Key, X, FrameY, FrameW, FrameH, FontSize * 0.9, Reflection, FrameReflectionSpacing);
-  SetFontReflection(Reflection, ReflectionSpacing);
+  DrawKeyLabel(Key, X, FrameY, Z, FrameW, FrameH, FontSize * 0.9, Reflection, FrameReflectionSpacing);
 end;
 
 function InlineTextWidth(const Value: UTF8String; BaseStyle: integer; FontSize: real;
