@@ -29,7 +29,7 @@ async function fixture(run) {
     fs.mkdirSync('release-output');
     for (const name of ['USCE-windows-installer-2026.10.0.exe','USCE-windows-portable-2026.10.0.zip',
       'USCE-linux-2026.10.0.AppImage','USCE-linux-deb-2026.10.0.deb',
-      'USCE-linux-flatpak-x86_64-2026.10.0.flatpak','USCE-linux-flatpak-aarch64-2026.10.0.flatpak',
+      'USCE-linux-flatpak-x86_64.flatpak','USCE-linux-flatpak-aarch64.flatpak',
       'USCE-mac-ARM-2026.10.0.dmg','USCE-mac-x86-2026.10.0.dmg','SHA256SUMS','VERSION']) fs.writeFileSync('release-output/'+name, name);
     const state = {releases:[],assets:[],uploads:0,outputs:{}};
     const repos = {
@@ -67,7 +67,7 @@ test('draft publisher pins source, retains attribution and retries matching asse
   await assert.rejects(publishDraft(x,'2026.10.0'), /asset differs/);
 }));
 test('publisher rejects a missing package, a different tag and an already published release', async()=>fixture(async x=>{
-  const flatpak = 'release-output/USCE-linux-flatpak-aarch64-2026.10.0.flatpak';
+  const flatpak = 'release-output/USCE-linux-flatpak-aarch64.flatpak';
   fs.renameSync(flatpak,'bundle');
   await assert.rejects(publishDraft(x,'2026.10.0'), /eight packages/);
   assert.equal(x.state.releases.length,0);

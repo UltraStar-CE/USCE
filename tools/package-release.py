@@ -20,7 +20,10 @@ def package(source, dest, version):
         files = sorted(p for p in directory.rglob('*') if p.is_file())
         if not files or any(p.is_symlink() for p in directory.rglob('*')):
             raise ValueError('Missing or unsupported artifact contents')
-        target = dest / (name + ext)
+        input_name = name + ext
+        # Keep the version in the build artifact while giving each published Flatpak a fixed URL.
+        output_name = name.removesuffix('-' + version) + ext if ext == '.flatpak' else input_name
+        target = dest / output_name
         if ext == '.zip':
             if not (directory / 'usce.exe').is_file():
                 raise ValueError('Portable artifact is missing the game executable')
@@ -32,7 +35,7 @@ def package(source, dest, version):
                     entry.external_attr = 0o100644 << 16
                     archive.writestr(entry, p.read_bytes())
         else:
-            if len(files) != 1 or files[0].name != target.name:
+            if len(files) != 1 or files[0].name != input_name:
                 raise ValueError('Platform artifact name does not match the release')
             shutil.copyfile(files[0], target)
     (dest / 'VERSION').write_text(version + '\n')

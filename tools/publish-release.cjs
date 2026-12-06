@@ -87,7 +87,7 @@ async function publishDraft({github, context, core}, version) {
   const paths = fs.readdirSync('release-output').sort();
   const expected = ['USCE-windows-installer-' + version + '.exe', 'USCE-windows-portable-' + version + '.zip',
     'USCE-linux-' + version + '.AppImage', 'USCE-linux-deb-' + version + '.deb',
-    'USCE-linux-flatpak-x86_64-' + version + '.flatpak', 'USCE-linux-flatpak-aarch64-' + version + '.flatpak',
+    'USCE-linux-flatpak-x86_64.flatpak', 'USCE-linux-flatpak-aarch64.flatpak',
     'USCE-mac-ARM-' + version + '.dmg', 'USCE-mac-x86-' + version + '.dmg', 'SHA256SUMS', 'VERSION'].sort();
   if (JSON.stringify(paths) !== JSON.stringify(expected)) throw Error('Expected eight packages, VERSION and SHA256SUMS');
   const marker = '<!-- usce-source:' + context.sha + ' -->';

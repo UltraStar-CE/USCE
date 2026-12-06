@@ -52,9 +52,10 @@ class ReleaseTests(unittest.TestCase):
             checksums = (dest / 'SHA256SUMS').read_text().splitlines()
             self.assertEqual(len(checksums), 9)
             for arch in ('x86_64', 'aarch64'):
-                stem = 'USCE-linux-flatpak-' + arch + '-2026.10.0'
-                self.assertEqual((dest / (stem + '.flatpak')).read_bytes(), stem.encode())
-                self.assertIn(hashlib.sha256(stem.encode()).hexdigest() + '  ' + stem + '.flatpak', checksums)
+                name = 'USCE-linux-flatpak-' + arch + '.flatpak'
+                payload = ('USCE-linux-flatpak-' + arch + '-2026.10.0').encode()
+                self.assertEqual((dest / name).read_bytes(), payload)
+                self.assertIn(hashlib.sha256(payload).hexdigest() + '  ' + name, checksums)
             with zipfile.ZipFile(str(dest / 'USCE-windows-portable-2026.10.0.zip')) as archive:
                 self.assertEqual(archive.namelist(), ['usce.exe'])
             os.utime(portable / 'usce.exe', (1700000000, 1700000000))
