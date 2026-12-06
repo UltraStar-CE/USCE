@@ -7,14 +7,14 @@ interface
 uses UPartyOptions, UPartyRoundResults;
 
 type
-  TConfiguredPartyKind = (cpkNone, cpkFixed, cpkHandicap, cpkRandom);
+  TConfiguredPartyKind = (cpkNone, cpkHandicap, cpkRandom);
   TConfiguredSurvival = (csNone, csHold, csPerfect);
   TConfiguredEffect = (ceHideLyrics, ceHideNotes, ceMuteMusic, ceMuteVocals);
   TConfiguredEffects = set of TConfiguredEffect;
   TConfiguredChances = array[TConfiguredEffect] of integer;
 
   TConfiguredPartyPlan = record
-    Target, Voices, Cues, Choir, Medley, MedleySongs: integer;
+    Target, Voices, Cues, Choir, Medley, MedleySongs, MicroSeconds: integer;
     Handicap, ShortSong, Shared, PassMic: boolean;
     Survival: TConfiguredSurvival;
     Effects: TConfiguredChances;
@@ -102,10 +102,8 @@ function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
 var Effect: TConfiguredEffect;
 begin
   Result := nil;
-  if Kind = cpkFixed then
-    Add('target', 'PARTY_OPTION_TARGET_SCORE', Numeric(1000, 9000, 1000), 5000);
   if Kind <> cpkRandom then Exit;
-  Add('min_target', 'PARTY_OPTION_MIN_TARGET_SCORE', Numeric(0, 10000, 1000), 0, FullLabels(11), 'max_target');
+  Add('min_target', 'PARTY_OPTION_MIN_TARGET_SCORE', Numeric(1000, 10000, 1000), 1000, FullLabels(10), 'max_target');
   Add('max_target', 'PARTY_OPTION_MAX_TARGET_SCORE', Numeric(1000, 10000, 1000), 10000, FullLabels(10));
   for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
     Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0);
@@ -142,7 +140,9 @@ begin
   if First = Last then Exit(First);
   if Last = PartyRaceFull then
   begin
-    FullChance := 0.5 + 0.5 * Minimum / PartyRaceFull;
+    FullChance := 0.5;
+    if Minimum > 1000 then
+      FullChance := FullChance + 0.5 * Minimum / PartyRaceFull;
     if Draw < FullChance then Exit(PartyRaceFull);
     Draw := (Draw - FullChance) / (1 - FullChance);
     Last := PartyRaceFull - 1000;
@@ -167,7 +167,6 @@ begin
   if Kind = cpkNone then Exit;
   Result.Target := PartyRaceFull;
   if Kind = cpkHandicap then Result.Handicap := true;
-  if Kind = cpkFixed then Result.Target := Option('target', 5000);
   if Kind <> cpkRandom then Exit;
   if Option('hold_the_line') <> 0 then Result.Survival := csHold;
   if (Option('perfect_lines') <> 0) and ((Result.Survival = csNone) or (Random(2) = 1)) then
@@ -181,6 +180,7 @@ begin
   Result.Medley := Option('pass_medley');
   if Result.Medley = 3 then Result.Medley := 1 + Random(2);
   Result.MedleySongs := Option('medley_songs', 3);
+  Result.MicroSeconds := Option('micro_seconds', 12);
   Result.PassMic := (Option('pass_mic') <> 0) or (Result.Medley <> 0);
   if (Result.Medley = 0) and (Result.Survival = csNone) then
   begin

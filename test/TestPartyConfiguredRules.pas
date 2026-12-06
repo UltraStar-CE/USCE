@@ -66,8 +66,6 @@ begin
   Plan.Handicap := false;
   Plan.ShortSong := false;
   Check(ConfiguredPartyBlockReason(Plan) = '', 'Allow a regular one-voice medley');
-  Plan := DrawConfiguredPartyPlan(cpkFixed, nil, nil);
-  Check((Plan.Target = 5000) and not Plan.Handicap, 'Fixed preset defaults');
   Plan := DrawConfiguredPartyPlan(cpkHandicap, nil, nil);
   Check((Plan.Target = PartyRaceFull) and Plan.Handicap, 'Handicap preset defaults');
 end;
@@ -167,6 +165,7 @@ begin
   CheckDistribution(0, 180, 90);
   CheckDistribution(5000, 200, 150);
   Check(DrawConfiguredTarget(10000, 10000, 0.99) = 10000, 'Full-to-Full always plays through');
+  Check(DrawConfiguredTarget(5000, 5000, 0.99) = 5000, 'Equal endpoints always select the same target');
   CheckRoundOptions;
   CheckCompatibleRoundDraws;
   CheckEffects;

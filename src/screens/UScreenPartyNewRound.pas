@@ -110,6 +110,7 @@ uses
   UMain,
   UMenuInteract,
   UParty,
+  UPartyOptions,
   UPlaylist,
   URemoteBridgeIPC,
   UScale,
@@ -241,10 +242,58 @@ begin
   end;
 end;
 
+function RoundParameterCaption(const Option: TPartyModeOption; Value: integer): UTF8String;
+var
+  Index: integer;
+begin
+  Index := PartyOptionIndex(Option, Value);
+  if (Index >= 0) and (Index < Length(Option.ValueLabels)) and
+     (Option.ValueLabels[Index] <> '') then
+    Exit(Language.Translate(Option.ValueLabels[Index]));
+  Result := IntToStr(Value);
+end;
+
+function RoundListCaption(Index: integer): UTF8String;
+var
+  Round: TParty_Round;
+  Mode: TParty_ModeInfo;
+  I: integer;
+  Minimum, Maximum: UTF8String;
+begin
+  Round := Party.Rounds[Index];
+  Mode := Party.Modes[Round.Mode];
+  if Round.Summary <> '' then
+  begin
+    Result := Round.Summary;
+    for I := 0 to High(Mode.Options) do
+      if (Mode.Options[I].Key = 'speed_changes') and (Round.Options[I] = 1) then
+        Result := Result + ' + ' + Language.Translate('PARTY_SPEED_CHANGES');
+    Exit;
+  end;
+
+  Result := Language.Translate('MODE_' + UpperCase(Mode.Name) + '_NAME');
+  if Mode.Name = Party_Formation_Mode then
+  begin
+    for I := 0 to High(Mode.Options) do
+      if Mode.Options[I].Key = 'min_target' then
+        Minimum := RoundParameterCaption(Mode.Options[I], Max(1000, Round.Options[I]))
+      else if Mode.Options[I].Key = 'max_target' then
+        Maximum := RoundParameterCaption(Mode.Options[I], Round.Options[I]);
+    Result := Result + ' - ' + Minimum;
+    if Minimum <> Maximum then Result := Result + ' - ' + Maximum;
+    Result := Result + ' (' + Language.Translate('PARTY_ROUND_DRAW_PENDING') + ')';
+    Exit;
+  end;
+
+  for I := 0 to High(Mode.Options) do
+    Result := Result + ' / ' + RoundParameterCaption(Mode.Options[I], Round.Options[I]);
+end;
+
 procedure TScreenPartyNewRound.Refresh;
 var
   N, I: Integer;
   NumRounds: Integer;
+  RightEdge: single;
 begin
   //Set Visibility of Round Infos
   NumRounds := Length(Party.Rounds);
@@ -273,8 +322,13 @@ begin
       Text[TextWinner[I]].Visible := True;
 
       // update texts:
-      Text[TextRound[I]].Text := IntToStr(I + 1 + N)+') ' + Language.Translate('MODE_' + uppercase(Party.Modes[Party.Rounds[I + N].Mode].Name) + '_NAME');
+      Text[TextRound[I]].Text := IntToStr(I + 1 + N) + ') ' + RoundListCaption(I + N);
       Text[TextWinner[I]].Text := Party.GetWinnerString(I + N);
+      RightEdge := RenderW - 12;
+      if Text[TextWinner[I]].Text <> '' then
+        RightEdge := Text[TextWinner[I]].GetMouseOverArea.X - 8;
+      if Text[TextRound[I]].Align = 0 then
+        Text[TextRound[I]].SingleLineWidth := Max(1, RightEdge - Text[TextRound[I]].X);
     end
     else
     begin
@@ -385,6 +439,7 @@ begin
   PoolBlockReason := ScreenSong.PreparePartySongPool;
   FirstTeam := 0;
   HandoffPage := 0;
+  VisibleRound := 0;
   if (Party.CurrentRound > 0) then
   begin
     if (Party.CurrentRound > 1) then
