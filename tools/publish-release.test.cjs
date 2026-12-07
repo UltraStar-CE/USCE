@@ -7,7 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const themePin = {repository:'UltraStar-CE/Themes',sha:'a'.repeat(40)};
-const {planRelease, publishDraft, releaseBaseline, releaseComparisons, releaseNoteFiles} = require('./publish-release.cjs');
+const {planRelease, publishDraft, verifyPublishedDownloads, releaseBaseline, releaseComparisons, releaseNoteFiles} = require('./publish-release.cjs');
 async function fixture(run) {
   const previous = process.cwd();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'usce-release-'));
@@ -79,6 +79,46 @@ test('publisher rejects a missing package, a different tag and an already publis
   x.repos.getCommit=async()=>({data:{sha:x.context.sha}});
   await assert.rejects(publishDraft(x,'2026.10.0'), /replace an existing/);
 }));
+
+test('published download verification checks each versioned URL and ignores extra release assets', async () => {
+  const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
+  const tag = 'v2026.12.1';
+  const release = {id: 42, tag_name: tag, draft: false, prerelease: false};
+  const root = 'https://github.com/UltraStar-CE/USCE/releases/download/' + tag + '/';
+  const assets = ['USCE-windows-installer-2026.12.1.exe', 'USCE-windows-portable-2026.12.1.zip',
+    'USCE-linux-2026.12.1.AppImage', 'USCE-linux-deb-2026.12.1.deb', 'USCE-linux-flatpak-x86_64.flatpak',
+    'USCE-linux-flatpak-aarch64.flatpak', 'USCE-mac-ARM-2026.12.1.dmg', 'USCE-mac-x86-2026.12.1.dmg',
+    'VERSION', 'SHA256SUMS', 'singing.png'].map(name => ({
+    name, state: 'uploaded', browser_download_url: root + name,
+  }));
+  const repos = {
+    async getReleaseByTag(args) {
+      assert.deepEqual(args, {...repo, tag});
+      return {data: release};
+    },
+    listReleaseAssets() {},
+  };
+  const github = {
+    rest: {repos},
+    async paginate(method, args) {
+      assert.equal(method, repos.listReleaseAssets);
+      assert.deepEqual(args, {...repo, release_id: release.id, per_page: 100});
+      return assets;
+    },
+  };
+  const context = {repo, payload: {release: {tag_name: tag}}};
+  const args = {github, context, core: {notice() {}}};
+  await verifyPublishedDownloads(args);
+
+  const flatpak = assets[5];
+  flatpak.state = 'starter';
+  await assert.rejects(verifyPublishedDownloads(args), /Missing published download for USCE-linux-flatpak-aarch64/);
+  flatpak.state = 'uploaded';
+  flatpak.browser_download_url = root.replace(tag, 'v2026.12.0') + flatpak.name;
+  await assert.rejects(verifyPublishedDownloads(args), /Missing published download for USCE-linux-flatpak-aarch64/);
+  release.prerelease = true;
+  await assert.rejects(verifyPublishedDownloads(args), /Expected the published stable release/);
+});
 test('release planning requires a reviewed ready plan and skips published versions',async()=>fixture(async x=>{
   fs.writeFileSync('release-plan.json',JSON.stringify({ready:false}));
   await planRelease(x);assert.deepEqual(x.state.outputs,{});
