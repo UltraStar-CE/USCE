@@ -2,9 +2,9 @@
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
   "from": "1592d0c8075aa86b83f50f101cf7020dbbeb1319",
-  "sha": "fb143c2e497d2fdc1af25892825a0cc0d41dcc59",
-  "meaning": "Assessed USDX tip. The runtime fix was already in USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/1592d0c8075aa86b83f50f101cf7020dbbeb1319...fb143c2e497d2fdc1af25892825a0cc0d41dcc59",
+  "sha": "71ff858490448c627714bed80c46db962c1df9f2",
+  "meaning": "Assessed USDX tip. Applicable fixes are already in USCE.",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/1592d0c8075aa86b83f50f101cf7020dbbeb1319...71ff858490448c627714bed80c46db962c1df9f2",
   "commits": [
     {
       "sha": "ce74c554ea52af7e7644c80e6579b66b9e03b30f",
@@ -17,16 +17,36 @@
       "url": "https://github.com/UltraStar-CE/USCE/commit/fb143c2e497d2fdc1af25892825a0cc0d41dcc59",
       "authoredAt": "2026-12-06T19:20:50Z",
       "subject": "Merge pull request #1507 from UltraStar-Deluxe/fix/ignore-return-key-repeat"
+    },
+    {
+      "sha": "2f8d0f965e3c75be0929dc29b962cbf85d5be87a",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2f8d0f965e3c75be0929dc29b962cbf85d5be87a",
+      "authoredAt": "2026-12-05T13:49:53Z",
+      "subject": "Ignore Freestyle pitches in note drawing logic"
+    },
+    {
+      "sha": "71ff858490448c627714bed80c46db962c1df9f2",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/71ff858490448c627714bed80c46db962c1df9f2",
+      "authoredAt": "2026-12-07T00:33:39Z",
+      "subject": "Merge pull request #1484 from UltraStar-Deluxe/highnote"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-06",
+    "assessedAt": "2026-12-07",
     "assessedAgainst": "899700f734e0f1d2514fc1d426e93f3fbf792339",
-    "source": "https://github.com/UltraStar-Deluxe/USDX/pull/1507",
-    "adoption": "https://github.com/UltraStar-CE/USCE/pull/517",
     "outcomes": {
       "ce74c554ea5": "Already present in USCE #517. The USCE guard also catches keypad Enter before fullscreen routing and leaves independent key presses alone.",
-      "fb143c2e497": "The upstream merge adds the same Return/Escape repeat guard and no additional file changes."
-    }
+      "fb143c2e497": "The upstream merge adds the same Return/Escape repeat guard and no additional file changes.",
+      "2f8d0f965e3": "USCE #522 ports the editor fix, including refreshed mouse hit targets and stored pitch. Singing already recomputes display tones and their base note for unpitched notes.",
+      "71ff8584904": "The upstream merge only brings in the two assessed note layout hunks."
+    },
+    "sources": [
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1507",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1484"
+    ],
+    "adoptions": [
+      "https://github.com/UltraStar-CE/USCE/pull/517",
+      "https://github.com/UltraStar-CE/USCE/pull/522"
+    ]
   }
 }
