@@ -10581,9 +10581,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/405",
+          "https://github.com/UltraStar-CE/USCE/blob/329c593d42b042008362ab30a2405e6e2c98edfe/src/base/UAudioCalibration.pas"
+        ],
+        "reason": "The standalone chirp estimator and fixtures are not connected to the fork capture or scoring path. USCE already calibrates game-detected pitch in player setup and saves the measured slot delay. The other commit retries a fork-only backfill job and changes its local LaunchAgent.",
+        "reviewedCommitCount": 2
       },
       "previousHead": "103e8379e38b41b5f052382de18b80829f2c6b19",
       "previousAssessment": {
@@ -20765,9 +20771,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-CE/USCE/pull/513",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1512"
+        ],
+        "reason": "This is the exact current head of USDX #1512, including its Windows PortAudio CMake 4 flag. The selector, backend fallback, bundled ASIO configuration and matching translations are tracked by USCE #532 pending the upstream merge. No independent commit remains on this alias.",
+        "reviewedCommitCount": 5
       }
     },
     {
@@ -20838,9 +20851,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reason": "The seven wording edits match patch-7 and apply only to AUDIO_INPUT keys added by the unmerged backend selector. USCE #532 already tracks Italian wording from USDX #1514 once merged. There is no live USCE key to port now.",
+        "reviewedCommitCount": 1
       }
     },
     {
@@ -20911,9 +20930,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reason": "The parent and Italian.ini patch are identical to patch-6. USCE #532 already covers the selector and its translation follow-up.",
+        "reviewedCommitCount": 1
       }
     },
     {
@@ -20954,9 +20979,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/542"
+        ],
+        "reason": "The single-voice lyric helper targets the hard-coded canvas center, while the lyric text is centered within the theme bounds. The focused draft preserves original authorship and includes a Linux build and geometry checks for centered and shifted lyric areas.",
+        "reviewedCommitCount": 1
       }
     },
     {
@@ -21075,9 +21105,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/542",
+          "https://github.com/UltraStar-CE/USCE/issues/499"
+        ],
+        "reason": "The lyric-helper merge repeats the separate fork branch and is covered by USCE #542. The remaining series adds center-channel cancellation during playback, an optional Demucs cache and a Windows prerequisite installer. USCE already plays supplied instrumental tracks. The separation series adds the feature and external toolchain declined in USCE #499, so it remains out of scope.",
+        "reviewedCommitCount": 5
       }
     },
     {
@@ -21136,9 +21172,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/468",
+          "https://github.com/UltraStar-CE/USCE/pull/513",
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-CE/USCE/blob/329c593d42b042008362ab30a2405e6e2c98edfe/src/media/UAudioInput_SDL.pas"
+        ],
+        "reason": "USCE already probes a named source for its native sample rate and up to eight channels, respects explicit channel configuration and fixes the format and channel count when opening capture. The fork additionally changes the Windows PortAudio priority and disables BASS to select a different build configuration. USCE #513 already ships SDL capture on Windows, while the optional host API policy is tracked in #532. The fork contains no remaining capture fix to port.",
+        "reviewedCommitCount": 2
       }
     }
   ],
