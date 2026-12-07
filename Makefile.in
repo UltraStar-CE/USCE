@@ -58,6 +58,7 @@ USCE_TARNAME := @PACKAGE_TARNAME@
 USCE_SRC_DIR   := $(top_srcdir)/src
 USCE_GAME_DIR  := $(top_srcdir)/game
 USCE_THEMES_DIR ?= $(USCE_GAME_DIR)/themes
+USCE_INSTALL_DESKTOP_METADATA ?= yes
 USCE_TOOLS_DIR := $(top_srcdir)/tools
 USCE_BUILD_DIR := $(top_srcdir)/build
 USCE_LIB_DIR   := $(USCE_SRC_DIR)/lib
@@ -257,6 +258,7 @@ install-exec:
 # FPC target platform and processor
 PPLATFORM  := @FPC_PLATFORM@
 PPROCESSOR := @FPC_PROCESSOR@
+LINUX_ICON_SIZES := 32 256 512
 
 .PHONY: install-plugins
 install-plugins:
@@ -265,6 +267,14 @@ install-plugins:
 
 .PHONY: install-data
 install-data:
+ifeq ($(PPLATFORM):$(USCE_INSTALL_DESKTOP_METADATA),linux:yes)
+	$(INSTALL_DATA) -D "$(top_srcdir)/dists/usce.desktop" "$(DESTDIR)$(datarootdir)/applications/usce.desktop"
+	$(INSTALL_DATA) -D "$(top_srcdir)/dists/usce.appdata.xml" "$(DESTDIR)$(datarootdir)/metainfo/org.ultrastarce.usce.metainfo.xml"
+	@set -e; for size in $(LINUX_ICON_SIZES); do \
+	  $(INSTALL_DATA) -D "$(top_srcdir)/icons/usce-icon_$$size.png" \
+	    "$(DESTDIR)$(datarootdir)/icons/hicolor/$${size}x$${size}/apps/usce.png"; \
+	done
+endif
 	$(MAKE) RECURSIVE_SRC_DIR="$(USCE_GAME_DIR)/avatars" \
             RECURSIVE_DST_DIR="$(DESTDIR)$(INSTALL_DATADIR)/avatars" \
             install-data-recursive
@@ -322,6 +332,13 @@ uninstall-all:
 
 .PHONY: uninstall-data
 uninstall-data:
+ifeq ($(PPLATFORM):$(USCE_INSTALL_DESKTOP_METADATA),linux:yes)
+	$(RM) "$(DESTDIR)$(datarootdir)/applications/usce.desktop"
+	$(RM) "$(DESTDIR)$(datarootdir)/metainfo/org.ultrastarce.usce.metainfo.xml"
+	@set -e; for size in $(LINUX_ICON_SIZES); do \
+	  $(RM) "$(DESTDIR)$(datarootdir)/icons/hicolor/$${size}x$${size}/apps/usce.png"; \
+	done
+endif
 	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/avatars"
 	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/covers"
 	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/fonts"
