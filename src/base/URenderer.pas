@@ -42,6 +42,7 @@ const
   DEFAULT_RENDERRER = 'gl';
   {$ENDIF}
   REFLECTION_ALPHA_DIFF = 0.3; // Starting alpha of the top of reflection (subtracted from texture's alpha)
+  DEFAULT_REFLECTION_HEIGHT = 0.5;
 
 type
   GradientDirection = (
@@ -399,7 +400,7 @@ begin
   Name := Identifier;
   Reflection := false;
   ReflectionSpacing := 0;
-  ReflectionHeight := 0.5;
+  ReflectionHeight := DEFAULT_REFLECTION_HEIGHT;
   ReflectionAlphaDiff := REFLECTION_ALPHA_DIFF;
   ReflectionTexY1 := TexY2;
   ReflectionTexY2 := TexY1 + ReflectionHeight;
