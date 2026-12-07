@@ -904,7 +904,8 @@ begin
   if (ScreenSongMenu.Visible) then
   begin
     Result := ScreenSongMenu.ParseInput(PressedKey, CharCode, PressedDown);
-    if not ScreenSongMenu.Visible then SetTextInput(ModernKeyboard);
+    if not ScreenSongMenu.Visible and not ScreenPopupInsertUser.Visible then
+      SetTextInput(ModernKeyboard);
     Exit;
   end
   else if (ScreenSongJumpto.Visible) then
@@ -1827,7 +1828,8 @@ begin
   if (ScreenSongMenu.Visible) then
   begin
     Result := ScreenSongMenu.ParseMouse(MouseButton, BtnDown, X, Y);
-    if not ScreenSongMenu.Visible then SetTextInput(ModernKeyboard);
+    if not ScreenSongMenu.Visible and not ScreenPopupInsertUser.Visible then
+      SetTextInput(ModernKeyboard);
     exit;
   end
   else if (ScreenSongJumpTo.Visible) then
@@ -5802,6 +5804,8 @@ end;
 procedure TScreenSong.PromptRandomMedley;
 begin
   if (Mode <> smNormal) or MakeMedley or not HasSelection then Exit;
+  // The popup restores the song screen's input mode when it closes.
+  SetTextInput(ModernKeyboard);
   ScreenPopupInsertUser.ShowTextPrompt(Language.Translate('SONG_MENU_RANDOM_MEDLEY'),
     Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_PROMPT'), [MinRandomMedleySongs, MaxRandomMedleySongs]),
     Language.Translate('SONG_MENU_START_MEDLEY'), SetRandomMedleyCount, Self,
