@@ -10528,217 +10528,25 @@
     {
       "repository": "CactusQ/USDX",
       "branch": "longq",
-      "head": "103e8379e38b41b5f052382de18b80829f2c6b19",
-      "upstreamHead": "9760b658b16279f7016ab59bf40a85e9190a08b3",
-      "comparisonBase": "d661cb6fc8b45319d2cad6f68edc9f2912e01cdf",
+      "head": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "103e8379e38b41b5f052382de18b80829f2c6b19",
       "comparisonKind": "since-checkpoint",
-      "ahead": 34,
+      "ahead": 2,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/d661cb6fc8b45319d2cad6f68edc9f2912e01cdf...103e8379e38b41b5f052382de18b80829f2c6b19",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/103e8379e38b41b5f052382de18b80829f2c6b19...a65c9080e51259ad36e34e1b2e97f532593e711f",
       "novelCommits": [
         {
-          "sha": "a05c4456d0a21196ac850935bdac10cdd7259c8c",
-          "title": "longq: multi-value #TAGS (any chart format), tag-aware search + '#Tag_Chip' exact filter, tag list under the search box (Up/Down/Enter), tags on the song card, sorts Recently added / Most played / Popular (#ADDED, score DB TimesPlayed, #POPULARITY) (operator 11-15). WIP: GUI check pending (night)",
+          "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
+          "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
           "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T19:55:39Z"
+          "authoredAt": "2026-12-06T14:03:18Z"
         },
         {
-          "sha": "bc18f665649bf14f0ead92bdc47c9dc29511f3fe",
-          "title": "longq: LONGQ_TAGS_DRYRUN headless check for tags, tag list and the new sorts (longq/tags_check.sh)",
+          "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+          "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T20:08:51Z"
-        },
-        {
-          "sha": "ed6f49e7ab628ff4f9680aafffc002a8be10ccff",
-          "title": "longq autotest: LONGQ_AUTOTEST_TAGSHOT screenshots of the tag card, search tag list, picked row, chip filter",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T23:14:11Z"
-        },
-        {
-          "sha": "60fdad9958ff96bcdaad5748c69dea2a9dfe82e4",
-          "title": "Song card tags: ASCII separator (middle dot rendered as mojibake)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-16T06:03:12Z"
-        },
-        {
-          "sha": "23e21e17d3ad4e73fb0efcc4fb7f858bc5fce9d4",
-          "title": "longq tags dry run: also checks 'top 1', classics, club, crowd (party tags 11-17)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-17T06:52:49Z"
-        },
-        {
-          "sha": "9d5ec1729a60622f0a22088a0986f3ca0b08e265",
-          "title": "longq: F11 toggles fullscreen everywhere, F12 shows/hides the Karaoke FX console (operator 11-29)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:38:49Z"
-        },
-        {
-          "sha": "b10acfee51df5c8a1f54069451ebd79b9e78ab3d",
-          "title": "longq: Karaoke FX panel sets the game volume (karaokefx.gamevol, polled every 250 ms) (operator 11-29)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:43:14Z"
-        },
-        {
-          "sha": "e17804ef74ceb0605495f4767b8440de115b4ef6",
-          "title": "longq: browse genres and filter songs by popularity from search",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:44:59Z"
-        },
-        {
-          "sha": "5ea5a59ef3600ee167bc4f03eb60225213c16a37",
-          "title": "longq: parse popularity chips with Delphi-compatible comparisons",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:45:45Z"
-        },
-        {
-          "sha": "79963540212089d3f8947e943f3169ed92e4bc64",
-          "title": "longq: declare Karaoke FX volume poll before the main loop",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:46:33Z"
-        },
-        {
-          "sha": "c97a97f035559b945cdb8d42accb613d25a80e3a",
-          "title": "longq: render legacy Top5 themes after the score screen",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:51:35Z"
-        },
-        {
-          "sha": "ee728d1a3a840e48925fb65e8560a660e8371cb4",
-          "title": "longq: record genre filter rollout and approved song sync",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:54:21Z"
-        },
-        {
-          "sha": "1bfb78812a311f6fa377c80834bd1311d4cc8372",
-          "title": "longq: translate legacy high-score labels with current language files",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:54:44Z"
-        },
-        {
-          "sha": "1ea006c5ded13d89c9389378f3a1b368bccebbc3",
-          "title": "Add weekly UltraStar hot karaoke feeder",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:57:03Z"
-        },
-        {
-          "sha": "82244281cbfcace6eedcf22368165b20285c32ee",
-          "title": "longq: record verified post-score white screen fix",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:59:23Z"
-        },
-        {
-          "sha": "ab736843cbd48a1a7590cdb4d6fe5f259e58a150",
-          "title": "Prefer native media runtime for the hot feeder",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:59:55Z"
-        },
-        {
-          "sha": "b5f39b32e01c1afc2f0e0a90dccbae44d1716aa6",
-          "title": "longq: never block singing with the no-mic popup (players 1-4 sing with or without a mic)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:20:06Z"
-        },
-        {
-          "sha": "20084dbfba4af7417a305d8a58a2525cda8fe2db",
-          "title": "longq: open karaoke controls with H and show the FX console",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:22:12Z"
-        },
-        {
-          "sha": "ac6a2c84f29ac22bf7511d67f87b51aa2eb38406",
-          "title": "longq: record H help verification and pending install",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:23:58Z"
-        },
-        {
-          "sha": "c9099955c40f4a2dcc6c19f9417e4de12cfbde84",
-          "title": "longq: hide popularity chips in song search (operator: they break search)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:52:35Z"
-        },
-        {
-          "sha": "6ec414c714ccdca5c71a26ef97332be5e7b415c0",
-          "title": "longq: song card shows year + one primary genre only; other tags stay hidden but searchable",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:28:33Z"
-        },
-        {
-          "sha": "afecd28efb6771ca81e489ced154c8798508d6f7",
-          "title": "longq: song card shows the year only (operator: genre unnecessary, ran under icons)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:40:05Z"
-        },
-        {
-          "sha": "81198f21367137d202738e51bdf64260b1f5193b",
-          "title": "longq: on-demand songs (search miss -> download list -> live add, no restart)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:43:27Z"
-        },
-        {
-          "sha": "c7529f03e9ece66604184544f8b705c6969f74f6",
-          "title": "longq: on-demand scored-chart backfill (in-place replace of the quick chart, night LaunchAgent)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:47:59Z"
-        },
-        {
-          "sha": "3d56adbed70b36b8e85eba26b30150af0a145073",
-          "title": "longq: on-demand worker: smooth progress while resolving, macOS notifications on ready/failed, keep symbols in titles",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:50:28Z"
-        },
-        {
-          "sha": "8eed86101a6605c979b4a3caffd90a2caa5dd90b",
-          "title": "on-demand: unseen events queue, notify gating, transport-aware usdx_state reader, pausable backfill",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:57:28Z"
-        },
-        {
-          "sha": "d3af5213b6dbb86c83737454019daff6f2cac643",
-          "title": "on-demand UI: one panel, progress rows, toasts/pill never while singing, popularity first, slider master + loudness gain, transport state file",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:02Z"
-        },
-        {
-          "sha": "bef782281f1f1b3a15f09e27dbb37c629a2297ec",
-          "title": "on-demand: loudness_scan.py (ebur128 table for the in-game normaliser), worker measures each new song",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:09Z"
-        },
-        {
-          "sha": "d1ec81da78c0686496963027533bd8c634215592",
-          "title": "Merge branch 'longq-ondemand' into longq",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:10Z"
-        },
-        {
-          "sha": "4ca1954920a2698f6df92ee7ec30023f689f45cb",
-          "title": "loudness_scan: --jobs N --fast parallel night mode (still freezes while singing), todo() dedupe + test",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:21:03Z"
-        },
-        {
-          "sha": "af0277fe703b198aaedb70cdd59f135a8a654001",
-          "title": "backfill: skip songs already scored in the library, reuse the quick folder's audio, retry usdb_no_audio_source rows (+tests)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:25:13Z"
-        },
-        {
-          "sha": "fb599cbad820a741faf240768e880f9717e8450f",
-          "title": "on-demand card badge: NEW until first sung (played.tsv), 'scored soon' while the scored chart builds, 'lyrics only' when backfill gave up; pure LqOdBadge + 8 odtest cases",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:34:44Z"
-        },
-        {
-          "sha": "b16f407d61d4938741ea2cebe3ef3d40f3076e98",
-          "title": "backfill: seed the quick folder's cover so a failed cover lookup no longer discards a built scored chart; retry skipped:error",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-30T00:04:39Z"
-        },
-        {
-          "sha": "103e8379e38b41b5f052382de18b80829f2c6b19",
-          "title": "watched playlists: build what the nightly fetch queues; Blonded = Frank Ocean official channel (ask #6859, ASK6765_113008)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-30T08:37:22Z"
+          "authoredAt": "2026-12-07T05:25:43Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -10746,435 +10554,51 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "a05c4456d0a21196ac850935bdac10cdd7259c8c",
-          "title": "longq: multi-value #TAGS (any chart format), tag-aware search + '#Tag_Chip' exact filter, tag list under the search box (Up/Down/Enter), tags on the song card, sorts Recently added / Most played / Popular (#ADDED, score DB TimesPlayed, #POPULARITY) (operator 11-15). WIP: GUI check pending (night)",
+          "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
+          "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
           "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T19:55:39Z"
+          "authoredAt": "2026-12-06T14:03:18Z"
         },
         {
-          "sha": "bc18f665649bf14f0ead92bdc47c9dc29511f3fe",
-          "title": "longq: LONGQ_TAGS_DRYRUN headless check for tags, tag list and the new sorts (longq/tags_check.sh)",
+          "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+          "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T20:08:51Z"
-        },
-        {
-          "sha": "ed6f49e7ab628ff4f9680aafffc002a8be10ccff",
-          "title": "longq autotest: LONGQ_AUTOTEST_TAGSHOT screenshots of the tag card, search tag list, picked row, chip filter",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T23:14:11Z"
-        },
-        {
-          "sha": "60fdad9958ff96bcdaad5748c69dea2a9dfe82e4",
-          "title": "Song card tags: ASCII separator (middle dot rendered as mojibake)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-16T06:03:12Z"
-        },
-        {
-          "sha": "23e21e17d3ad4e73fb0efcc4fb7f858bc5fce9d4",
-          "title": "longq tags dry run: also checks 'top 1', classics, club, crowd (party tags 11-17)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-17T06:52:49Z"
-        },
-        {
-          "sha": "9d5ec1729a60622f0a22088a0986f3ca0b08e265",
-          "title": "longq: F11 toggles fullscreen everywhere, F12 shows/hides the Karaoke FX console (operator 11-29)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:38:49Z"
-        },
-        {
-          "sha": "b10acfee51df5c8a1f54069451ebd79b9e78ab3d",
-          "title": "longq: Karaoke FX panel sets the game volume (karaokefx.gamevol, polled every 250 ms) (operator 11-29)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:43:14Z"
-        },
-        {
-          "sha": "e17804ef74ceb0605495f4767b8440de115b4ef6",
-          "title": "longq: browse genres and filter songs by popularity from search",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:44:59Z"
-        },
-        {
-          "sha": "5ea5a59ef3600ee167bc4f03eb60225213c16a37",
-          "title": "longq: parse popularity chips with Delphi-compatible comparisons",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:45:45Z"
-        },
-        {
-          "sha": "79963540212089d3f8947e943f3169ed92e4bc64",
-          "title": "longq: declare Karaoke FX volume poll before the main loop",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:46:33Z"
-        },
-        {
-          "sha": "c97a97f035559b945cdb8d42accb613d25a80e3a",
-          "title": "longq: render legacy Top5 themes after the score screen",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:51:35Z"
-        },
-        {
-          "sha": "ee728d1a3a840e48925fb65e8560a660e8371cb4",
-          "title": "longq: record genre filter rollout and approved song sync",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:54:21Z"
-        },
-        {
-          "sha": "1bfb78812a311f6fa377c80834bd1311d4cc8372",
-          "title": "longq: translate legacy high-score labels with current language files",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:54:44Z"
-        },
-        {
-          "sha": "1ea006c5ded13d89c9389378f3a1b368bccebbc3",
-          "title": "Add weekly UltraStar hot karaoke feeder",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:57:03Z"
-        },
-        {
-          "sha": "82244281cbfcace6eedcf22368165b20285c32ee",
-          "title": "longq: record verified post-score white screen fix",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:59:23Z"
-        },
-        {
-          "sha": "ab736843cbd48a1a7590cdb4d6fe5f259e58a150",
-          "title": "Prefer native media runtime for the hot feeder",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:59:55Z"
-        },
-        {
-          "sha": "b5f39b32e01c1afc2f0e0a90dccbae44d1716aa6",
-          "title": "longq: never block singing with the no-mic popup (players 1-4 sing with or without a mic)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:20:06Z"
-        },
-        {
-          "sha": "20084dbfba4af7417a305d8a58a2525cda8fe2db",
-          "title": "longq: open karaoke controls with H and show the FX console",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:22:12Z"
-        },
-        {
-          "sha": "ac6a2c84f29ac22bf7511d67f87b51aa2eb38406",
-          "title": "longq: record H help verification and pending install",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:23:58Z"
-        },
-        {
-          "sha": "c9099955c40f4a2dcc6c19f9417e4de12cfbde84",
-          "title": "longq: hide popularity chips in song search (operator: they break search)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:52:35Z"
-        },
-        {
-          "sha": "6ec414c714ccdca5c71a26ef97332be5e7b415c0",
-          "title": "longq: song card shows year + one primary genre only; other tags stay hidden but searchable",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:28:33Z"
-        },
-        {
-          "sha": "afecd28efb6771ca81e489ced154c8798508d6f7",
-          "title": "longq: song card shows the year only (operator: genre unnecessary, ran under icons)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:40:05Z"
-        },
-        {
-          "sha": "81198f21367137d202738e51bdf64260b1f5193b",
-          "title": "longq: on-demand songs (search miss -> download list -> live add, no restart)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:43:27Z"
-        },
-        {
-          "sha": "c7529f03e9ece66604184544f8b705c6969f74f6",
-          "title": "longq: on-demand scored-chart backfill (in-place replace of the quick chart, night LaunchAgent)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:47:59Z"
-        },
-        {
-          "sha": "3d56adbed70b36b8e85eba26b30150af0a145073",
-          "title": "longq: on-demand worker: smooth progress while resolving, macOS notifications on ready/failed, keep symbols in titles",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:50:28Z"
-        },
-        {
-          "sha": "8eed86101a6605c979b4a3caffd90a2caa5dd90b",
-          "title": "on-demand: unseen events queue, notify gating, transport-aware usdx_state reader, pausable backfill",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:57:28Z"
-        },
-        {
-          "sha": "d3af5213b6dbb86c83737454019daff6f2cac643",
-          "title": "on-demand UI: one panel, progress rows, toasts/pill never while singing, popularity first, slider master + loudness gain, transport state file",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:02Z"
-        },
-        {
-          "sha": "bef782281f1f1b3a15f09e27dbb37c629a2297ec",
-          "title": "on-demand: loudness_scan.py (ebur128 table for the in-game normaliser), worker measures each new song",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:09Z"
-        },
-        {
-          "sha": "d1ec81da78c0686496963027533bd8c634215592",
-          "title": "Merge branch 'longq-ondemand' into longq",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:10Z"
-        },
-        {
-          "sha": "4ca1954920a2698f6df92ee7ec30023f689f45cb",
-          "title": "loudness_scan: --jobs N --fast parallel night mode (still freezes while singing), todo() dedupe + test",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:21:03Z"
-        },
-        {
-          "sha": "af0277fe703b198aaedb70cdd59f135a8a654001",
-          "title": "backfill: skip songs already scored in the library, reuse the quick folder's audio, retry usdb_no_audio_source rows (+tests)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:25:13Z"
-        },
-        {
-          "sha": "fb599cbad820a741faf240768e880f9717e8450f",
-          "title": "on-demand card badge: NEW until first sung (played.tsv), 'scored soon' while the scored chart builds, 'lyrics only' when backfill gave up; pure LqOdBadge + 8 odtest cases",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:34:44Z"
-        },
-        {
-          "sha": "b16f407d61d4938741ea2cebe3ef3d40f3076e98",
-          "title": "backfill: seed the quick folder's cover so a failed cover lookup no longer discards a built scored chart; retry skipped:error",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-30T00:04:39Z"
-        },
-        {
-          "sha": "103e8379e38b41b5f052382de18b80829f2c6b19",
-          "title": "watched playlists: build what the nightly fetch queues; Blonded = Frank Ocean official channel (ask #6859, ASK6765_113008)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-30T08:37:22Z"
+          "authoredAt": "2026-12-07T05:25:43Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "a05c4456d0a21196ac850935bdac10cdd7259c8c",
-          "title": "longq: multi-value #TAGS (any chart format), tag-aware search + '#Tag_Chip' exact filter, tag list under the search box (Up/Down/Enter), tags on the song card, sorts Recently added / Most played / Popular (#ADDED, score DB TimesPlayed, #POPULARITY) (operator 11-15). WIP: GUI check pending (night)",
+          "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
+          "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
           "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T19:55:39Z"
+          "authoredAt": "2026-12-06T14:03:18Z"
         },
         {
-          "sha": "bc18f665649bf14f0ead92bdc47c9dc29511f3fe",
-          "title": "longq: LONGQ_TAGS_DRYRUN headless check for tags, tag list and the new sorts (longq/tags_check.sh)",
+          "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+          "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T20:08:51Z"
-        },
-        {
-          "sha": "ed6f49e7ab628ff4f9680aafffc002a8be10ccff",
-          "title": "longq autotest: LONGQ_AUTOTEST_TAGSHOT screenshots of the tag card, search tag list, picked row, chip filter",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-15T23:14:11Z"
-        },
-        {
-          "sha": "60fdad9958ff96bcdaad5748c69dea2a9dfe82e4",
-          "title": "Song card tags: ASCII separator (middle dot rendered as mojibake)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-16T06:03:12Z"
-        },
-        {
-          "sha": "23e21e17d3ad4e73fb0efcc4fb7f858bc5fce9d4",
-          "title": "longq tags dry run: also checks 'top 1', classics, club, crowd (party tags 11-17)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-17T06:52:49Z"
-        },
-        {
-          "sha": "9d5ec1729a60622f0a22088a0986f3ca0b08e265",
-          "title": "longq: F11 toggles fullscreen everywhere, F12 shows/hides the Karaoke FX console (operator 11-29)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:38:49Z"
-        },
-        {
-          "sha": "b10acfee51df5c8a1f54069451ebd79b9e78ab3d",
-          "title": "longq: Karaoke FX panel sets the game volume (karaokefx.gamevol, polled every 250 ms) (operator 11-29)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:43:14Z"
-        },
-        {
-          "sha": "e17804ef74ceb0605495f4767b8440de115b4ef6",
-          "title": "longq: browse genres and filter songs by popularity from search",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:44:59Z"
-        },
-        {
-          "sha": "5ea5a59ef3600ee167bc4f03eb60225213c16a37",
-          "title": "longq: parse popularity chips with Delphi-compatible comparisons",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:45:45Z"
-        },
-        {
-          "sha": "79963540212089d3f8947e943f3169ed92e4bc64",
-          "title": "longq: declare Karaoke FX volume poll before the main loop",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:46:33Z"
-        },
-        {
-          "sha": "c97a97f035559b945cdb8d42accb613d25a80e3a",
-          "title": "longq: render legacy Top5 themes after the score screen",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:51:35Z"
-        },
-        {
-          "sha": "ee728d1a3a840e48925fb65e8560a660e8371cb4",
-          "title": "longq: record genre filter rollout and approved song sync",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:54:21Z"
-        },
-        {
-          "sha": "1bfb78812a311f6fa377c80834bd1311d4cc8372",
-          "title": "longq: translate legacy high-score labels with current language files",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:54:44Z"
-        },
-        {
-          "sha": "1ea006c5ded13d89c9389378f3a1b368bccebbc3",
-          "title": "Add weekly UltraStar hot karaoke feeder",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:57:03Z"
-        },
-        {
-          "sha": "82244281cbfcace6eedcf22368165b20285c32ee",
-          "title": "longq: record verified post-score white screen fix",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:59:23Z"
-        },
-        {
-          "sha": "ab736843cbd48a1a7590cdb4d6fe5f259e58a150",
-          "title": "Prefer native media runtime for the hot feeder",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T19:59:55Z"
-        },
-        {
-          "sha": "b5f39b32e01c1afc2f0e0a90dccbae44d1716aa6",
-          "title": "longq: never block singing with the no-mic popup (players 1-4 sing with or without a mic)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:20:06Z"
-        },
-        {
-          "sha": "20084dbfba4af7417a305d8a58a2525cda8fe2db",
-          "title": "longq: open karaoke controls with H and show the FX console",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:22:12Z"
-        },
-        {
-          "sha": "ac6a2c84f29ac22bf7511d67f87b51aa2eb38406",
-          "title": "longq: record H help verification and pending install",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:23:58Z"
-        },
-        {
-          "sha": "c9099955c40f4a2dcc6c19f9417e4de12cfbde84",
-          "title": "longq: hide popularity chips in song search (operator: they break search)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T20:52:35Z"
-        },
-        {
-          "sha": "6ec414c714ccdca5c71a26ef97332be5e7b415c0",
-          "title": "longq: song card shows year + one primary genre only; other tags stay hidden but searchable",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:28:33Z"
-        },
-        {
-          "sha": "afecd28efb6771ca81e489ced154c8798508d6f7",
-          "title": "longq: song card shows the year only (operator: genre unnecessary, ran under icons)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:40:05Z"
-        },
-        {
-          "sha": "81198f21367137d202738e51bdf64260b1f5193b",
-          "title": "longq: on-demand songs (search miss -> download list -> live add, no restart)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:43:27Z"
-        },
-        {
-          "sha": "c7529f03e9ece66604184544f8b705c6969f74f6",
-          "title": "longq: on-demand scored-chart backfill (in-place replace of the quick chart, night LaunchAgent)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:47:59Z"
-        },
-        {
-          "sha": "3d56adbed70b36b8e85eba26b30150af0a145073",
-          "title": "longq: on-demand worker: smooth progress while resolving, macOS notifications on ready/failed, keep symbols in titles",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:50:28Z"
-        },
-        {
-          "sha": "8eed86101a6605c979b4a3caffd90a2caa5dd90b",
-          "title": "on-demand: unseen events queue, notify gating, transport-aware usdx_state reader, pausable backfill",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T21:57:28Z"
-        },
-        {
-          "sha": "d3af5213b6dbb86c83737454019daff6f2cac643",
-          "title": "on-demand UI: one panel, progress rows, toasts/pill never while singing, popularity first, slider master + loudness gain, transport state file",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:02Z"
-        },
-        {
-          "sha": "bef782281f1f1b3a15f09e27dbb37c629a2297ec",
-          "title": "on-demand: loudness_scan.py (ebur128 table for the in-game normaliser), worker measures each new song",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:09Z"
-        },
-        {
-          "sha": "d1ec81da78c0686496963027533bd8c634215592",
-          "title": "Merge branch 'longq-ondemand' into longq",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T22:00:10Z"
-        },
-        {
-          "sha": "4ca1954920a2698f6df92ee7ec30023f689f45cb",
-          "title": "loudness_scan: --jobs N --fast parallel night mode (still freezes while singing), todo() dedupe + test",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:21:03Z"
-        },
-        {
-          "sha": "af0277fe703b198aaedb70cdd59f135a8a654001",
-          "title": "backfill: skip songs already scored in the library, reuse the quick folder's audio, retry usdb_no_audio_source rows (+tests)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:25:13Z"
-        },
-        {
-          "sha": "fb599cbad820a741faf240768e880f9717e8450f",
-          "title": "on-demand card badge: NEW until first sung (played.tsv), 'scored soon' while the scored chart builds, 'lyrics only' when backfill gave up; pure LqOdBadge + 8 odtest cases",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-29T23:34:44Z"
-        },
-        {
-          "sha": "b16f407d61d4938741ea2cebe3ef3d40f3076e98",
-          "title": "backfill: seed the quick folder's cover so a failed cover lookup no longer discards a built scored chart; retry skipped:error",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-30T00:04:39Z"
-        },
-        {
-          "sha": "103e8379e38b41b5f052382de18b80829f2c6b19",
-          "title": "watched playlists: build what the nightly fetch queues; Blonded = Frank Ocean official channel (ask #6859, ASK6765_113008)",
-          "author": "Long Nguyen",
-          "authoredAt": "2026-11-30T08:37:22Z"
+          "authoredAt": "2026-12-07T05:25:43Z"
         }
       ],
       "assessment": {
+        "decision": "already-covered",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/405",
+          "https://github.com/UltraStar-CE/USCE/blob/329c593d42b042008362ab30a2405e6e2c98edfe/src/base/UAudioCalibration.pas"
+        ],
+        "reason": "The standalone chirp estimator and fixtures are not connected to the fork capture or scoring path. USCE already calibrates game-detected pitch in player setup and saves the measured slot delay. The other commit retries a fork-only backfill job and changes its local LaunchAgent.",
+        "reviewedCommitCount": 2
+      },
+      "previousHead": "103e8379e38b41b5f052382de18b80829f2c6b19",
+      "previousAssessment": {
         "decision": "already-covered",
         "usceReferences": [
           "UltraStar-CE/USCE#367",
           "UltraStar-CE/USCE#373"
         ],
         "reason": "Existing chart tags and genre filters cover the applicable filter path; related song-tool drafts cover integration. Fork-specific FX, ranking chips and automated library replacement are not adopted."
-      },
-      "previousHead": "d661cb6fc8b45319d2cad6f68edc9f2912e01cdf",
-      "previousAssessment": {
-        "decision": "decision",
-        "assessedAgainst": "7b4edd33961d1c3be497db089e11f3a98c448a58",
-        "assessedAt": "2026-11-17",
-        "reason": "Chart-supplied readings are routed to #418. Preview-off already bypasses load and USCE has its own seek and scoring. Filename grouping does not preserve independent chart identity. Separate fork scoring, visualizer, packaging, pitch shifting and prefetch changes are not proposed. No comparable performance/sync evidence against current USCE.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/issues/418",
-          "https://github.com/UltraStar-CE/USCE/pull/396"
-        ],
-        "reviewedCommitCount": 55
       },
       "assessmentHistory": [
         {
@@ -11527,6 +10951,223 @@
               "https://github.com/UltraStar-CE/USCE/pull/396"
             ],
             "reviewedCommitCount": 55
+          }
+        },
+        {
+          "head": "103e8379e38b41b5f052382de18b80829f2c6b19",
+          "commits": [
+            {
+              "sha": "a05c4456d0a21196ac850935bdac10cdd7259c8c",
+              "title": "longq: multi-value #TAGS (any chart format), tag-aware search + '#Tag_Chip' exact filter, tag list under the search box (Up/Down/Enter), tags on the song card, sorts Recently added / Most played / Popular (#ADDED, score DB TimesPlayed, #POPULARITY) (operator 11-15). WIP: GUI check pending (night)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-15T19:55:39Z"
+            },
+            {
+              "sha": "bc18f665649bf14f0ead92bdc47c9dc29511f3fe",
+              "title": "longq: LONGQ_TAGS_DRYRUN headless check for tags, tag list and the new sorts (longq/tags_check.sh)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-15T20:08:51Z"
+            },
+            {
+              "sha": "ed6f49e7ab628ff4f9680aafffc002a8be10ccff",
+              "title": "longq autotest: LONGQ_AUTOTEST_TAGSHOT screenshots of the tag card, search tag list, picked row, chip filter",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-15T23:14:11Z"
+            },
+            {
+              "sha": "60fdad9958ff96bcdaad5748c69dea2a9dfe82e4",
+              "title": "Song card tags: ASCII separator (middle dot rendered as mojibake)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-16T06:03:12Z"
+            },
+            {
+              "sha": "23e21e17d3ad4e73fb0efcc4fb7f858bc5fce9d4",
+              "title": "longq tags dry run: also checks 'top 1', classics, club, crowd (party tags 11-17)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-17T06:52:49Z"
+            },
+            {
+              "sha": "9d5ec1729a60622f0a22088a0986f3ca0b08e265",
+              "title": "longq: F11 toggles fullscreen everywhere, F12 shows/hides the Karaoke FX console (operator 11-29)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:38:49Z"
+            },
+            {
+              "sha": "b10acfee51df5c8a1f54069451ebd79b9e78ab3d",
+              "title": "longq: Karaoke FX panel sets the game volume (karaokefx.gamevol, polled every 250 ms) (operator 11-29)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:43:14Z"
+            },
+            {
+              "sha": "e17804ef74ceb0605495f4767b8440de115b4ef6",
+              "title": "longq: browse genres and filter songs by popularity from search",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:44:59Z"
+            },
+            {
+              "sha": "5ea5a59ef3600ee167bc4f03eb60225213c16a37",
+              "title": "longq: parse popularity chips with Delphi-compatible comparisons",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:45:45Z"
+            },
+            {
+              "sha": "79963540212089d3f8947e943f3169ed92e4bc64",
+              "title": "longq: declare Karaoke FX volume poll before the main loop",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:46:33Z"
+            },
+            {
+              "sha": "c97a97f035559b945cdb8d42accb613d25a80e3a",
+              "title": "longq: render legacy Top5 themes after the score screen",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:51:35Z"
+            },
+            {
+              "sha": "ee728d1a3a840e48925fb65e8560a660e8371cb4",
+              "title": "longq: record genre filter rollout and approved song sync",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:54:21Z"
+            },
+            {
+              "sha": "1bfb78812a311f6fa377c80834bd1311d4cc8372",
+              "title": "longq: translate legacy high-score labels with current language files",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:54:44Z"
+            },
+            {
+              "sha": "1ea006c5ded13d89c9389378f3a1b368bccebbc3",
+              "title": "Add weekly UltraStar hot karaoke feeder",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:57:03Z"
+            },
+            {
+              "sha": "82244281cbfcace6eedcf22368165b20285c32ee",
+              "title": "longq: record verified post-score white screen fix",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:59:23Z"
+            },
+            {
+              "sha": "ab736843cbd48a1a7590cdb4d6fe5f259e58a150",
+              "title": "Prefer native media runtime for the hot feeder",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T19:59:55Z"
+            },
+            {
+              "sha": "b5f39b32e01c1afc2f0e0a90dccbae44d1716aa6",
+              "title": "longq: never block singing with the no-mic popup (players 1-4 sing with or without a mic)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T20:20:06Z"
+            },
+            {
+              "sha": "20084dbfba4af7417a305d8a58a2525cda8fe2db",
+              "title": "longq: open karaoke controls with H and show the FX console",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T20:22:12Z"
+            },
+            {
+              "sha": "ac6a2c84f29ac22bf7511d67f87b51aa2eb38406",
+              "title": "longq: record H help verification and pending install",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T20:23:58Z"
+            },
+            {
+              "sha": "c9099955c40f4a2dcc6c19f9417e4de12cfbde84",
+              "title": "longq: hide popularity chips in song search (operator: they break search)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T20:52:35Z"
+            },
+            {
+              "sha": "6ec414c714ccdca5c71a26ef97332be5e7b415c0",
+              "title": "longq: song card shows year + one primary genre only; other tags stay hidden but searchable",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T21:28:33Z"
+            },
+            {
+              "sha": "afecd28efb6771ca81e489ced154c8798508d6f7",
+              "title": "longq: song card shows the year only (operator: genre unnecessary, ran under icons)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T21:40:05Z"
+            },
+            {
+              "sha": "81198f21367137d202738e51bdf64260b1f5193b",
+              "title": "longq: on-demand songs (search miss -> download list -> live add, no restart)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T21:43:27Z"
+            },
+            {
+              "sha": "c7529f03e9ece66604184544f8b705c6969f74f6",
+              "title": "longq: on-demand scored-chart backfill (in-place replace of the quick chart, night LaunchAgent)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T21:47:59Z"
+            },
+            {
+              "sha": "3d56adbed70b36b8e85eba26b30150af0a145073",
+              "title": "longq: on-demand worker: smooth progress while resolving, macOS notifications on ready/failed, keep symbols in titles",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T21:50:28Z"
+            },
+            {
+              "sha": "8eed86101a6605c979b4a3caffd90a2caa5dd90b",
+              "title": "on-demand: unseen events queue, notify gating, transport-aware usdx_state reader, pausable backfill",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T21:57:28Z"
+            },
+            {
+              "sha": "d3af5213b6dbb86c83737454019daff6f2cac643",
+              "title": "on-demand UI: one panel, progress rows, toasts/pill never while singing, popularity first, slider master + loudness gain, transport state file",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T22:00:02Z"
+            },
+            {
+              "sha": "bef782281f1f1b3a15f09e27dbb37c629a2297ec",
+              "title": "on-demand: loudness_scan.py (ebur128 table for the in-game normaliser), worker measures each new song",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T22:00:09Z"
+            },
+            {
+              "sha": "d1ec81da78c0686496963027533bd8c634215592",
+              "title": "Merge branch 'longq-ondemand' into longq",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T22:00:10Z"
+            },
+            {
+              "sha": "4ca1954920a2698f6df92ee7ec30023f689f45cb",
+              "title": "loudness_scan: --jobs N --fast parallel night mode (still freezes while singing), todo() dedupe + test",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T23:21:03Z"
+            },
+            {
+              "sha": "af0277fe703b198aaedb70cdd59f135a8a654001",
+              "title": "backfill: skip songs already scored in the library, reuse the quick folder's audio, retry usdb_no_audio_source rows (+tests)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T23:25:13Z"
+            },
+            {
+              "sha": "fb599cbad820a741faf240768e880f9717e8450f",
+              "title": "on-demand card badge: NEW until first sung (played.tsv), 'scored soon' while the scored chart builds, 'lyrics only' when backfill gave up; pure LqOdBadge + 8 odtest cases",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-29T23:34:44Z"
+            },
+            {
+              "sha": "b16f407d61d4938741ea2cebe3ef3d40f3076e98",
+              "title": "backfill: seed the quick folder's cover so a failed cover lookup no longer discards a built scored chart; retry skipped:error",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-30T00:04:39Z"
+            },
+            {
+              "sha": "103e8379e38b41b5f052382de18b80829f2c6b19",
+              "title": "watched playlists: build what the nightly fetch queues; Blonded = Frank Ocean official channel (ask #6859, ASK6765_113008)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-11-30T08:37:22Z"
+            }
+          ],
+          "assessment": {
+            "decision": "already-covered",
+            "usceReferences": [
+              "UltraStar-CE/USCE#367",
+              "UltraStar-CE/USCE#373"
+            ],
+            "reason": "Existing chart tags and genre filters cover the applicable filter path; related song-tool drafts cover integration. Fork-specific FX, ranking chips and automated library replacement are not adopted."
           }
         }
       ]
@@ -21018,6 +20659,530 @@
         ],
         "reason": "Excluded the previously recorded develop alias through 106a2ebd and the USDX 2026.12.0 ancestry. The remaining delta updates the fork version and Windows ZIP release automation. USCE already builds protected candidates and produces reviewed stable drafts. Keep immutable beta tags and explicit publication.",
         "reviewedCommitCount": 6
+      }
+    },
+    {
+      "repository": "Wiccio/USDX",
+      "branch": "feat/979-audio-input-backends",
+      "head": "a72969ac7294cd03710ae35e809042069624a256",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
+      "comparisonKind": "outside-usce",
+      "ahead": 5,
+      "behind": 1031,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...a72969ac7294cd03710ae35e809042069624a256",
+      "novelCommits": [
+        {
+          "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
+          "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:09:03Z"
+        },
+        {
+          "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
+          "title": "feat(i18n): translate audio input backend texts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:35:04Z"
+        },
+        {
+          "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
+          "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T22:38:39Z"
+        },
+        {
+          "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
+          "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
+          "author": "basisbit",
+          "authoredAt": "2026-12-05T00:12:30Z"
+        },
+        {
+          "sha": "a72969ac7294cd03710ae35e809042069624a256",
+          "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
+          "author": "basisbit",
+          "authoredAt": "2026-12-06T19:28:55Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
+          "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:09:03Z"
+        },
+        {
+          "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
+          "title": "feat(i18n): translate audio input backend texts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:35:04Z"
+        },
+        {
+          "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
+          "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T22:38:39Z"
+        },
+        {
+          "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
+          "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
+          "author": "basisbit",
+          "authoredAt": "2026-12-05T00:12:30Z"
+        },
+        {
+          "sha": "a72969ac7294cd03710ae35e809042069624a256",
+          "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
+          "author": "basisbit",
+          "authoredAt": "2026-12-06T19:28:55Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
+          "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:09:03Z"
+        },
+        {
+          "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
+          "title": "feat(i18n): translate audio input backend texts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:35:04Z"
+        },
+        {
+          "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
+          "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T22:38:39Z"
+        },
+        {
+          "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
+          "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
+          "author": "basisbit",
+          "authoredAt": "2026-12-05T00:12:30Z"
+        },
+        {
+          "sha": "a72969ac7294cd03710ae35e809042069624a256",
+          "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
+          "author": "basisbit",
+          "authoredAt": "2026-12-06T19:28:55Z"
+        }
+      ],
+      "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-CE/USCE/pull/513",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1512"
+        ],
+        "reason": "This is the exact current head of USDX #1512, including its Windows PortAudio CMake 4 flag. The selector, backend fallback, bundled ASIO configuration and matching translations are tracked by USCE #532 pending the upstream merge. No independent commit remains on this alias.",
+        "reviewedCommitCount": 5
+      }
+    },
+    {
+      "repository": "Wiccio/USDX",
+      "branch": "patch-6",
+      "head": "ea9c46f336cc1f8754310fb3122561f6ea4af657",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
+      "comparisonKind": "outside-usce",
+      "ahead": 6,
+      "behind": 1031,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...ea9c46f336cc1f8754310fb3122561f6ea4af657",
+      "novelCommits": [
+        {
+          "sha": "ea9c46f336cc1f8754310fb3122561f6ea4af657",
+          "title": "Revise Italian.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T06:26:53Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 5,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
+          "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:09:03Z"
+        },
+        {
+          "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
+          "title": "feat(i18n): translate audio input backend texts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:35:04Z"
+        },
+        {
+          "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
+          "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T22:38:39Z"
+        },
+        {
+          "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
+          "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
+          "author": "basisbit",
+          "authoredAt": "2026-12-05T00:12:30Z"
+        },
+        {
+          "sha": "a72969ac7294cd03710ae35e809042069624a256",
+          "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
+          "author": "basisbit",
+          "authoredAt": "2026-12-06T19:28:55Z"
+        },
+        {
+          "sha": "ea9c46f336cc1f8754310fb3122561f6ea4af657",
+          "title": "Revise Italian.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T06:26:53Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "ea9c46f336cc1f8754310fb3122561f6ea4af657",
+          "title": "Revise Italian.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T06:26:53Z"
+        }
+      ],
+      "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reason": "The seven wording edits match patch-7 and apply only to AUDIO_INPUT keys added by the unmerged backend selector. USCE #532 already tracks Italian wording from USDX #1514 once merged. There is no live USCE key to port now.",
+        "reviewedCommitCount": 1
+      }
+    },
+    {
+      "repository": "Wiccio/USDX",
+      "branch": "patch-7",
+      "head": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
+      "comparisonKind": "outside-usce",
+      "ahead": 6,
+      "behind": 1031,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "novelCommits": [
+        {
+          "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+          "title": "Refine Italian.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T06:30:16Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 5,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
+          "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:09:03Z"
+        },
+        {
+          "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
+          "title": "feat(i18n): translate audio input backend texts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T21:35:04Z"
+        },
+        {
+          "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
+          "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
+          "author": "basisbit",
+          "authoredAt": "2026-12-04T22:38:39Z"
+        },
+        {
+          "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
+          "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
+          "author": "basisbit",
+          "authoredAt": "2026-12-05T00:12:30Z"
+        },
+        {
+          "sha": "a72969ac7294cd03710ae35e809042069624a256",
+          "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
+          "author": "basisbit",
+          "authoredAt": "2026-12-06T19:28:55Z"
+        },
+        {
+          "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+          "title": "Refine Italian.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T06:30:16Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+          "title": "Refine Italian.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T06:30:16Z"
+        }
+      ],
+      "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reason": "The parent and Italian.ini patch are identical to patch-6. USCE #532 already covers the selector and its translation follow-up.",
+        "reviewedCommitCount": 1
+      }
+    },
+    {
+      "repository": "Bypus/USVC",
+      "branch": "usce/lyric-helper-position",
+      "head": "11c624542a585a6252864272cbb592ed8b3130f2",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 10,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...11c624542a585a6252864272cbb592ed8b3130f2",
+      "novelCommits": [
+        {
+          "sha": "11c624542a585a6252864272cbb592ed8b3130f2",
+          "title": "fix(sing): place the lyric helper bar from the theme's lyric bar",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T15:48:10Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "11c624542a585a6252864272cbb592ed8b3130f2",
+          "title": "fix(sing): place the lyric helper bar from the theme's lyric bar",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T15:48:10Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "11c624542a585a6252864272cbb592ed8b3130f2",
+          "title": "fix(sing): place the lyric helper bar from the theme's lyric bar",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T15:48:10Z"
+        }
+      ],
+      "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/542"
+        ],
+        "reason": "The single-voice lyric helper targets the hard-coded canvas center, while the lyric text is centered within the theme bounds. The focused draft preserves original authorship and includes a Linux build and geometry checks for centered and shifted lyric areas.",
+        "reviewedCommitCount": 1
+      }
+    },
+    {
+      "repository": "Bypus/USVC",
+      "branch": "usce/perso",
+      "head": "35e6e2349100f128fc96bafa94476b3965385ad9",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
+      "comparisonKind": "outside-usce",
+      "ahead": 6,
+      "behind": 10,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...35e6e2349100f128fc96bafa94476b3965385ad9",
+      "novelCommits": [
+        {
+          "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
+          "title": "feat(audio): remove the vocals live for songs without an instrumental track",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:38:47Z"
+        },
+        {
+          "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
+          "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:47:06Z"
+        },
+        {
+          "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
+          "title": "feat(installer): optional AI vocal removal component",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:48:22Z"
+        },
+        {
+          "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
+          "title": "Merge branch 'feature/lyric-helper-position' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-06T21:01:38Z"
+        },
+        {
+          "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
+          "title": "Merge branch 'feature/vocal-removal' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-06T21:01:38Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 1,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "11c624542a585a6252864272cbb592ed8b3130f2",
+          "title": "fix(sing): place the lyric helper bar from the theme's lyric bar",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T15:48:10Z"
+        },
+        {
+          "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
+          "title": "feat(audio): remove the vocals live for songs without an instrumental track",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:38:47Z"
+        },
+        {
+          "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
+          "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:47:06Z"
+        },
+        {
+          "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
+          "title": "feat(installer): optional AI vocal removal component",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:48:22Z"
+        },
+        {
+          "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
+          "title": "Merge branch 'feature/lyric-helper-position' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-06T21:01:38Z"
+        },
+        {
+          "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
+          "title": "Merge branch 'feature/vocal-removal' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-06T21:01:38Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
+          "title": "feat(audio): remove the vocals live for songs without an instrumental track",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:38:47Z"
+        },
+        {
+          "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
+          "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:47:06Z"
+        },
+        {
+          "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
+          "title": "feat(installer): optional AI vocal removal component",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:48:22Z"
+        },
+        {
+          "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
+          "title": "Merge branch 'feature/lyric-helper-position' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-06T21:01:38Z"
+        },
+        {
+          "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
+          "title": "Merge branch 'feature/vocal-removal' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-06T21:01:38Z"
+        }
+      ],
+      "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/542",
+          "https://github.com/UltraStar-CE/USCE/issues/499"
+        ],
+        "reason": "The lyric-helper merge repeats the separate fork branch and is covered by USCE #542. The remaining series adds center-channel cancellation during playback, an optional Demucs cache and a Windows prerequisite installer. USCE already plays supplied instrumental tracks. The separation series adds the feature and external toolchain declined in USCE #499, so it remains out of scope.",
+        "reviewedCommitCount": 5
+      }
+    },
+    {
+      "repository": "janisdd/USDX",
+      "branch": "SDL4Channels",
+      "head": "11713610a9e06387dd5ecb5a570c96aa0eaee861",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
+      "comparisonKind": "outside-usce",
+      "ahead": 82,
+      "behind": 1470,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...11713610a9e06387dd5ecb5a570c96aa0eaee861",
+      "novelCommits": [
+        {
+          "sha": "e89e587a0c1b49374eb7a9d692f3ba8b88544152",
+          "title": "- windows sdl channel fix",
+          "author": "Janis Daniel Dähne",
+          "authoredAt": "2026-12-06T16:17:16Z"
+        },
+        {
+          "sha": "11713610a9e06387dd5ecb5a570c96aa0eaee861",
+          "title": "sdl on windows working with 4 channels",
+          "author": "Janis Daniel Dähne",
+          "authoredAt": "2026-12-06T17:57:13Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 80,
+      "commits": [
+        {
+          "sha": "e89e587a0c1b49374eb7a9d692f3ba8b88544152",
+          "title": "- windows sdl channel fix",
+          "author": "Janis Daniel Dähne",
+          "authoredAt": "2026-12-06T16:17:16Z"
+        },
+        {
+          "sha": "11713610a9e06387dd5ecb5a570c96aa0eaee861",
+          "title": "sdl on windows working with 4 channels",
+          "author": "Janis Daniel Dähne",
+          "authoredAt": "2026-12-06T17:57:13Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "e89e587a0c1b49374eb7a9d692f3ba8b88544152",
+          "title": "- windows sdl channel fix",
+          "author": "Janis Daniel Dähne",
+          "authoredAt": "2026-12-06T16:17:16Z"
+        },
+        {
+          "sha": "11713610a9e06387dd5ecb5a570c96aa0eaee861",
+          "title": "sdl on windows working with 4 channels",
+          "author": "Janis Daniel Dähne",
+          "authoredAt": "2026-12-06T17:57:13Z"
+        }
+      ],
+      "assessment": {
+        "decision": "already-covered",
+        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+        "assessedAt": "2026-12-07",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/468",
+          "https://github.com/UltraStar-CE/USCE/pull/513",
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-CE/USCE/blob/329c593d42b042008362ab30a2405e6e2c98edfe/src/media/UAudioInput_SDL.pas"
+        ],
+        "reason": "USCE already probes a named source for its native sample rate and up to eight channels, respects explicit channel configuration and fixes the format and channel count when opening capture. The fork additionally changes the Windows PortAudio priority and disables BASS to select a different build configuration. USCE #513 already ships SDL capture on Windows, while the optional host API policy is tracked in #532. The fork contains no remaining capture fix to port.",
+        "reviewedCommitCount": 2
       }
     }
   ],
