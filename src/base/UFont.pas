@@ -169,6 +169,8 @@ type
       procedure Print(const Text: WideString; PosX, PosY, PosZ: single); overload;
       {** UTF-8 version of @link(Print) }
       procedure Print(const Text: UTF8String; PosX, PosY, PosZ: single); overload;
+      procedure PrintWithReflectionBand(const Text: UTF8String; PosX, PosY, PosZ,
+        SourceBottom, ReflectedTop, Depth: single);
 
       {**
        * Calculates the bounding box (width and height) around Text.
@@ -719,6 +721,14 @@ const
 var
   LibraryInst: FT_Library;
 
+type
+  TGlyphReflectionBand = record
+    SourceBottom, ReflectedTop, Depth: single;
+  end;
+
+threadvar
+  GlyphReflectionBand: TGlyphReflectionBand;
+
 {**
  * Returns the first power of 2 >= Value.
  *}
@@ -843,6 +853,23 @@ end;
 procedure TFont.Print(const Text: UTF8String; PosX, PosY, PosZ: single);
 begin
   Print(UTF8Decode(Text), PosX, PosY, PosZ);
+end;
+
+procedure TFont.PrintWithReflectionBand(const Text: UTF8String; PosX, PosY, PosZ,
+  SourceBottom, ReflectedTop, Depth: single);
+var
+  PreviousBand: TGlyphReflectionBand;
+begin
+  // The chosen mipmap and any fallback glyphs use the same screen coordinates.
+  PreviousBand := GlyphReflectionBand;
+  GlyphReflectionBand.SourceBottom := SourceBottom;
+  GlyphReflectionBand.ReflectedTop := ReflectedTop;
+  GlyphReflectionBand.Depth := Depth;
+  try
+    Print(Text, PosX, PosY, PosZ);
+  finally
+    GlyphReflectionBand := PreviousBand;
+  end;
 end;
 
 procedure TFont.Print(const Text: WideString; PosX, PosY, PosZ: single);
@@ -2197,7 +2224,24 @@ begin
     ColG := Color.G;
     ColB := Color.B;
     Alpha := Color.A;
-    if (HasReflection) then
+    if GlyphReflectionBand.Depth > 0 then
+    begin
+      with GlyphReflectionBand do
+      begin
+        Reflection := (H > 0) and (Y < SourceBottom) and (Y + H > SourceBottom - Depth);
+        if Reflection then
+        begin
+          // Sample the flipped glyph across the frame's whole fade band.
+          // The glyph texture has transparent padding beyond its ink.
+          ReflectionSpacing := ReflectedTop - (Y + H);
+          ReflectionHeight := Depth / H;
+          ReflectionAlphaDiff := REFLECTION_ALPHA_DIFF;
+          ReflectionTexY1 := (SourceBottom - Y) * fTexOffset.Y / H;
+          ReflectionTexY2 := (SourceBottom - Depth - Y) * fTexOffset.Y / H;
+        end;
+      end;
+    end
+    else if HasReflection then
     begin
       Reflection := true;
 
