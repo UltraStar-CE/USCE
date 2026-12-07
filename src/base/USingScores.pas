@@ -303,7 +303,7 @@ uses
   UNote,
   UGraphic,
   UParty,
-  UPartyAudience, UPartyRoundResults,
+  UPartyAudience,
   USkins,
   UScale,
   UDataBase;
@@ -1060,7 +1060,7 @@ begin
     begin
       Score := Max(0, Players[Index].ScoreDisplayed);
       if AudienceRoundKind = pakCheer then
-        Score := CombinePartyCheerScore(Score, CheerPoints(Index), true).Total;
+        Score := Party.CheerScore(Index, Score).Total;
     end;
     ScoreStr := IntToStr(Score);
     while (Length(ScoreStr) < Theme.Sing.ScoreDigits) do
