@@ -88,6 +88,11 @@ uses
   projectM      in 'lib\projectM\projectM.pas',
   {$ENDIF}
 
+  {$IF DEFINED(LINUX)}
+    UMidiInputALSA      in 'media\UMidiInputALSA.pas',
+  {$ELSEIF DEFINED(DARWIN)}
+    UMidiInputCoreMIDI  in 'media\UMidiInputCoreMIDI.pas',
+  {$ENDIF}
   UMidiInput            in 'media\UMidiInput.pas',
   MidiOut               in 'lib\midiemu\MidiOut.pas',
   MidiAudioSourceStream in 'lib\midiemu\MidiAudioSourceStream.pas',
