@@ -262,13 +262,18 @@ end;
 
 procedure TScreenPartyRounds.FinishRoundOptions(Accept: boolean);
 var
-  RoundIndex: integer;
+  RoundIndex, Mode: integer;
 begin
   if Accept then
   begin
     RoundIndex := Actual + EditingRow;
     if RoundMode[RoundIndex] = Party_Round_Random then
-      FRandomSettings := Copy(EditingSettings)
+    begin
+      FRandomSettings := Copy(EditingSettings);
+      Party.FormationDefaults := Copy(FRandomSettings);
+      Mode := RoundOptionsMode(Party_Round_Random);
+      if Mode >= 0 then Ini.SavePartyRandomOptions(Party.Modes[Mode].Options, FRandomSettings);
+    end
     else
     begin
       RoundSettingsMode[RoundIndex] := RoundMode[RoundIndex];
@@ -503,11 +508,16 @@ procedure TScreenPartyRounds.OnShow;
     ModeList: AParty_ModeList;
     temp: TParty_RoundList;
     Available: array of boolean;
-    I, J: integer;
+    I, J, RandomMode: integer;
 begin
   inherited;
   if Length(Party.FormationDefaults) > 0 then
-    FRandomSettings := Copy(Party.FormationDefaults);
+    FRandomSettings := Copy(Party.FormationDefaults)
+  else
+  begin
+    RandomMode := RoundOptionsMode(Party_Round_Random);
+    if RandomMode >= 0 then FRandomSettings := Ini.LoadPartyRandomOptions(Party.Modes[RandomMode].Options);
+  end;
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyRounds)');

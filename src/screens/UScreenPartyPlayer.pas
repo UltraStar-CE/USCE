@@ -931,10 +931,16 @@ const
 
 function FormationSettings(BetweenRounds: boolean): TPartyModeOptions;
 var
-  OriginalCount: integer;
+  OriginalCount, I: integer;
+  Values: TPartyOptionValues;
 begin
   Result := nil;
-  if not BetweenRounds then Result := Copy(FormationOptions);
+  if not BetweenRounds then
+  begin
+    Result := Copy(FormationOptions);
+    Values := Ini.LoadPartyRandomOptions(Result);
+    for I := 0 to High(Result) do Result[I].DefaultValue := Values[I];
+  end;
   OriginalCount := Length(Result);
   SetLength(Result, OriginalCount + FormationSessionOptionCount);
   with Result[OriginalCount] do
@@ -1509,7 +1515,11 @@ begin
     Party.FormationDefaults := Defaults;
     Party.ReactionsEnabled := ReactionsEnabled;
     Party.SetHostedHighscorePolicy(IndividualPolicy);
-    if FinishParty(false) then Result := ''
+    if FinishParty(false) then
+    begin
+      Ini.SavePartyRandomOptions(FormationOptions, Defaults);
+      Result := '';
+    end
     else
     begin
       Party.Clear;
