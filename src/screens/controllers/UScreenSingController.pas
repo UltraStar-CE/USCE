@@ -92,6 +92,7 @@ type
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
+    procedure SeekByPlayer(Position, PreviousPosition: real);
     procedure SyncBackgroundVideo;
     procedure RepeatPracticePhrase;
     procedure LoadNextSong();
@@ -615,12 +616,12 @@ begin
       begin
         if SDL_ModState = KMOD_LCTRL then
         begin
-          SeekStart := Max(0.0, CurrentSong.Start);
+          SeekStart := fStartTime;
           if ScreenSong.Mode = smMedley then
-            SeekStart := Max(0.0, MedleyStart);
+            SeekStart := MedleyStart;
           PlaybackPosition := AudioPlayback.Position;
           if PlaybackPosition > SeekStart then
-            SeekTo(Max(SeekStart, PlaybackPosition - 5.0));
+            SeekByPlayer(Max(SeekStart, PlaybackPosition - 5.0), PlaybackPosition);
         end;
       end;
 
@@ -706,7 +707,7 @@ begin
               PracticeLoop.SelectPoint(Min(Position, AudioPlayback.Length));
           end
           else
-            SeekTo(Position);
+            SeekByPlayer(Position, AudioPlayback.Position);
         end;
         Exit(true);
       end;
@@ -721,8 +722,15 @@ begin
     fCurrentVideo.Position := CurrentSong.VideoGAP + AudioPlayback.Position;
 end;
 
+procedure TScreenSingController.SeekByPlayer(Position, PreviousPosition: real);
+begin
+  if Position < PreviousPosition then
+    ClearRewoundScores(Self, ScoringBeatAtOrAfter(Position), ScoringBeatAtOrAfter(PreviousPosition));
+  SeekTo(Position);
+end;
+
 procedure TScreenSingController.SeekTo(Position: real; DisqualifyScore, KeepScoreFeedback: boolean);
-var I: integer; Color: TRGB;
+var I: integer; Color: TRGB; VideoPosition: real;
 begin
   ResetSungPitchReference;
   fScoringSeekStartBeat := ScoringBeatAtOrAfter(Position);
@@ -741,7 +749,12 @@ begin
       Scores.KillAllPopUps;
       Scores.ClearPlayers;
       Color.R := 0; Color.G := 0; Color.B := 0;
-      for I := 0 to PlayersPlay - 1 do Scores.AddPlayer(Tex_ScoreBG[I], Color, Player[I].ScoreTotalInt);
+      for I := 0 to PlayersPlay - 1 do
+      begin
+        Scores.AddPlayer(Tex_ScoreBG[I], Color, Player[I].ScoreTotalInt);
+        Scores.SetRemainingScore(I, Player[I].ScorePerfectRemaining / MAX_SONG_SCORE,
+          Player[I].Score + Player[I].ScoreGolden + Player[I].ScoreLine);
+      end;
       Scores.Init;
     end;
     GoldenRec.KillAll;
@@ -763,9 +776,14 @@ begin
   LyricsState.UpdateBeats;
   ClearLyricEngines;
   ResetLinesAndLyrics;
-  fCountIn := Position < CurrentSong.Start;
+  UpdateSingingLines(Self);
+  fCountIn := (ScreenSong.Mode <> smMedley) and (Position < CurrentSong.Start);
   if Assigned(fCurrentVideo) then
-    fCurrentVideo.Position := CurrentSong.VideoGAP + Position;
+  begin
+    VideoPosition := Position;
+    if fCountIn then VideoPosition := CurrentSong.Start;
+    fCurrentVideo.Position := CurrentSong.VideoGAP + VideoPosition;
+  end;
   AnnounceRemoteSongPosition('seek');
 end;
 
