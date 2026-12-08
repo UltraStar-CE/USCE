@@ -72,6 +72,50 @@ begin
   ClaimIs(23, 23, '', false);
 end;
 
+procedure CheckShuffle;
+var
+  Attempt, Claimed: integer;
+  Owner: UTF8String;
+  Mic: boolean;
+begin
+  SetLength(Roster, 2);
+  SetSeat(0, 0, 0, 'First local', 'Blue');
+  SetSeat(1, 1, 0, 'Second local', 'Gold');
+  Check(Lobby.Update(Roster, true, true, 'SHUFFLE', 1), 'Publish shuffle roster');
+  Check(Lobby.Claim(Lobby.Revision, '1/1', 'phone', 'Singer', true, Edits) = '',
+    'Claim a mic before shuffling');
+  Apply;
+  Check(Lobby.Update(Roster, true, true, 'SHUFFLE', 1), 'Publish mic before shuffling');
+  Before := Lobby.Revision;
+
+  RandSeed := 17;
+  for Attempt := 1 to 50 do
+  begin
+    Lobby.ShuffleMembers(Roster);
+    if Roster[1].Name = 'Singer' then Break;
+  end;
+  Check(Roster[1].Name = 'Singer', 'Move the claimed singer to the other team');
+  Check((Roster[0].Name = 'Second local') and (Roster[0].TeamName = 'Blue') and
+    (Roster[1].TeamName = 'Gold'), 'Keep team identities fixed while moving singers');
+  Check(Lobby.Update(Roster, true, true, 'SHUFFLE', 1), 'Publish the shuffled roster');
+  Check(Lobby.Revision = Before + 1, 'Shift the roster revision with the shuffled claims');
+  ClaimIs(0, 0, '', false);
+  ClaimIs(1, 0, 'phone', true);
+  Check(Lobby.Claim(Lobby.Revision, '1/1', 'phone', 'Singer', true, Edits) = '',
+    'Shuffled phone can move again');
+  Apply;
+  Check(Roster[1].Name = 'First local', 'The previous name moved with the original claim');
+
+  Roster[0].Name := 'Manual rename';
+  Lobby.ShuffleMembers(Roster);
+  Check(Lobby.Update(Roster, true, true, 'SHUFFLE', 1), 'Publish manually edited shuffle');
+  for Claimed := 0 to High(Roster) do
+  begin
+    Lobby.GetClaim(Roster[Claimed].Team, Roster[Claimed].Singer, Owner, Mic);
+    Check((Owner = '') and not Mic, 'Never restore a claim that the host edited away');
+  end;
+end;
+
 begin
   Lobby := TPartyLobby.Create;
   try
@@ -169,6 +213,7 @@ begin
     Check(not Lobby.Update(Roster, true, false, '', 4), 'An offline local edit must stay local');
     ClaimIs(0, 0, '', false);
     CheckExpandedRoster;
+    CheckShuffle;
     Writeln('Party lobby tests passed.');
   finally
     Lobby.Free;
