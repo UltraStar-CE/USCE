@@ -6668,9 +6668,7 @@ var
   NoteIndex: Integer;
   Count:     Integer;
 begin
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   PollMidiIn;
-  {$ENDIF}
   SyncVolumeSlidersFromIni;
   PlayPendingNoteClick;
 
