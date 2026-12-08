@@ -80,7 +80,7 @@ test('publisher rejects a missing package, a different tag and an already publis
   await assert.rejects(publishDraft(x,'2026.10.0'), /replace an existing/);
 }));
 
-test('published download verification checks each versioned URL and ignores extra release assets', async () => {
+test('published download verification reads one byte from each packaged binary', async () => {
   const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
   const tag = 'v2026.12.1';
   const release = {id: 42, tag_name: tag, draft: false, prerelease: false};
@@ -89,7 +89,7 @@ test('published download verification checks each versioned URL and ignores extr
     'USCE-linux-2026.12.1.AppImage', 'USCE-linux-deb-2026.12.1.deb', 'USCE-linux-flatpak-x86_64.flatpak',
     'USCE-linux-flatpak-aarch64.flatpak', 'USCE-mac-ARM-2026.12.1.dmg', 'USCE-mac-x86-2026.12.1.dmg',
     'VERSION', 'SHA256SUMS', 'singing.png'].map(name => ({
-    name, state: 'uploaded', browser_download_url: root + name,
+    name, state: 'uploaded', browser_download_url: root + name, size: 1234,
   }));
   const repos = {
     async getReleaseByTag(args) {
@@ -107,8 +107,27 @@ test('published download verification checks each versioned URL and ignores extr
     },
   };
   const context = {repo, payload: {release: {tag_name: tag}}};
-  const args = {github, context, core: {notice() {}}};
+  const requests = [];
+  let downloadResponse = () => new Response(Uint8Array.of(42), {
+    status: 206, headers: {'Content-Range': 'bytes 0-0/1234', 'Content-Length': '1'},
+  });
+  const args = {github, context, core: {notice() {}}, async fetchDownload(url, options) {
+    assert.deepEqual(options.headers, {Range: 'bytes=0-0', 'Accept-Encoding': 'identity'});
+    assert.ok(options.signal instanceof AbortSignal);
+    requests.push(url);
+    return downloadResponse(url);
+  }};
   await verifyPublishedDownloads(args);
+  assert.deepEqual(requests.sort(), assets.slice(0, 8).map(asset => asset.browser_download_url).sort());
+
+  const goodResponse = downloadResponse;
+  downloadResponse = url => url.endsWith('-aarch64.flatpak') ? new Response('Not found', {status: 404}) : goodResponse();
+  await assert.rejects(verifyPublishedDownloads(args), /USCE-linux-flatpak-aarch64\.flatpak.*HTTP 404/);
+  downloadResponse = () => new Response(Uint8Array.of(42), {
+    status: 206, headers: {'Content-Range': 'bytes 0-0/1235', 'Content-Length': '1'},
+  });
+  await assert.rejects(verifyPublishedDownloads(args), /windows-installer.*one-byte range/);
+  downloadResponse = goodResponse;
 
   const flatpak = assets[5];
   flatpak.state = 'starter';
