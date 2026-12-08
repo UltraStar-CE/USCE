@@ -95,6 +95,7 @@ type
       procedure ShowClassicLegend(Visible: boolean);
       function ImportFormation(Draft: TJSONObject): string;
       function FinishParty(ManualSetup: boolean): boolean;
+      function DesktopRoster: TPartyLobbyRoster;
       procedure PublishSeats(Force: boolean = false);
       procedure InitializeSetup;
       procedure LoadSharedNames;
@@ -142,7 +143,6 @@ type
       
       function NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
       procedure TeamColorButton(K: integer; Interact: integer);
-      procedure ShuffleNames(var PlayerNames: array of UTF8String);
 
       procedure UpdateInterface;
       procedure UpdateParty;
@@ -367,30 +367,15 @@ end;
 
 procedure TScreenPartyPlayer.ShuffleRoster;
 var
-  Team, Member, Index: integer;
-  Names: array of UTF8String;
+  Roster: TPartyLobbyRoster;
+  Seat: TPartyLobbySeat;
 begin
   CaptureVisibleSetup;
-  Index := 0;
-  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-    Inc(Index, FSetup.MemberCounts[Team]);
-  SetLength(Names, Index);
-  Index := 0;
-  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-    for Member := 0 to FSetup.MemberCounts[Team] - 1 do
-    begin
-      Names[Index] := FSetup.MemberNames[Team, Member];
-      Inc(Index);
-    end;
-  ShuffleNames(Names);
-  Index := 0;
-  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-    for Member := 0 to FSetup.MemberCounts[Team] - 1 do
-    begin
-      FSetup.MemberNames[Team, Member] := Names[Index];
-      Inc(Index);
-    end;
+  Roster := DesktopRoster;
+  FLobby.ShuffleMembers(Roster);
+  for Seat in Roster do FSetup.MemberNames[Seat.Team, Seat.Singer] := Seat.Name;
   UpdateInterface;
+  if FLobbyOpen then PublishSeats;
 end;
 
 procedure TScreenPartyPlayer.UpdateParty;
@@ -1289,13 +1274,30 @@ begin
     end;
 end;
 
+function TScreenPartyPlayer.DesktopRoster: TPartyLobbyRoster;
+var
+  Team, Singer, Index: integer;
+begin
+  Result := nil;
+  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
+    for Singer := 0 to FSetup.MemberCounts[Team] - 1 do
+    begin
+      Index := Length(Result);
+      SetLength(Result, Index + 1);
+      Result[Index].Team := Team;
+      Result[Index].Singer := Singer;
+      Result[Index].Name := FSetup.MemberNames[Team, Singer];
+      Result[Index].TeamName := FSetup.TeamNames[Team];
+    end;
+end;
+
 procedure TScreenPartyPlayer.PublishSeats(Force: boolean);
 var
   Roster: TPartyLobbyRoster;
   Seat: TPartyLobbySeat;
   Seats: TJSONArray;
   Packet: TJSONObject;
-  Team, Singer, Seq, ConnectedPlayers, Index: integer;
+  Seq, ConnectedPlayers: integer;
   Connected, PhoneMic: boolean;
   RoomCode, Owner: UTF8String;
 begin
@@ -1304,17 +1306,7 @@ begin
   RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, ConnectedPlayers);
 
   Roster := nil;
-  if FLobbyOpen then
-    for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-      for Singer := 0 to FSetup.MemberCounts[Team] - 1 do
-      begin
-        Index := Length(Roster);
-        SetLength(Roster, Index + 1);
-        Roster[Index].Team := Team;
-        Roster[Index].Singer := Singer;
-        Roster[Index].Name := FSetup.MemberNames[Team, Singer];
-        Roster[Index].TeamName := FSetup.TeamNames[Team];
-      end;
+  if FLobbyOpen then Roster := DesktopRoster;
   if not FLobby.Update(Roster, FLobbyOpen, Connected, RoomCode, Seq, Force) then Exit;
 
   Packet := TJSONObject.Create(['type', 'party.seats', 'revision', FLobby.Revision]);
@@ -1680,20 +1672,6 @@ begin
     SBGDColG := DesCol.G;
     SBGDColB := DesCol.B;
     Selected := Selected;
-  end;
-end;
-
-// random permutation of player names according to Fisher-Yates
-procedure TScreenPartyPlayer.ShuffleNames(var PlayerNames: array of UTF8String);
-var
-  I, J: Integer;
-  tmp: UTF8String;
-begin
-  for I := Low(PlayerNames) to High(PlayerNames) do begin
-    J := I + Random(Length(PlayerNames) - I + Low(PlayerNames));
-    tmp := PlayerNames[J];
-    PlayerNames[J] := PlayerNames[I];
-    PlayerNames[I] := tmp;
   end;
 end;
 
