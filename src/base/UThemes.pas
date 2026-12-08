@@ -1258,7 +1258,6 @@ type
     Playlist:         TThemePlaylist;
 
     ILevel: array[0..2] of UTF8String;
-    IMode:  array[0..1] of UTF8String;
     OptionsNetworkLegendStatic: array of TThemeStatic;
     OptionsNetworkLegendText: array of TThemeText;
     LayoutScreenW: integer;
@@ -3046,9 +3045,6 @@ begin
       ILevel[2] := Language.Translate('SING_HARD');
 
       //Mode Translations
-      //Fill IMode
-      IMode[0] := Language.Translate('SING_MULTI');
-      IMode[1] := Language.Translate('PARTY_SESSION_CHALLENGE');
     end;
 
   CloseFile;

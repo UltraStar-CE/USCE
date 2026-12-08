@@ -361,6 +361,8 @@ uses
   UPartyLineCheckpoints         in 'base\UPartyLineCheckpoints.pas',
   UPartyRace                    in 'base\UPartyRace.pas',
   UPartyTournament              in 'base\UPartyTournament.pas',
+  UPartyTicTacToe                in 'base\UPartyTicTacToe.pas',
+  UScreenPartyTicTacToe          in 'screens\UScreenPartyTicTacToe.pas',
   UScreenPartyTournamentRounds  in 'screens\UScreenPartyTournamentRounds.pas',
   UScreenPartyTournamentPlayer  in 'screens\UScreenPartyTournamentPlayer.pas',
   UScreenPartyTournamentOptions in 'screens\UScreenPartyTournamentOptions.pas',

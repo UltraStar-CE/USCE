@@ -1,8 +1,8 @@
-program TestPartyPitchTapToe;
+program TestPartyTicTacToe;
 
 {$IFDEF FPC}{$MODE Delphi}{$ENDIF}
 
-uses SysUtils, UPartyPitchTapToe, UPartyRoundResults;
+uses SysUtils, UPartyTicTacToe, UPartyRoundResults;
 
 procedure Check(Value: boolean; const Failure: string);
 begin
@@ -18,7 +18,7 @@ begin
   Check(TryCommitPartyRound(Result, Id, prkSinging, Candidate), 'Commit the singing result');
 end;
 
-procedure PlayTile(Board: TPitchTapToeBoard; Tile, Id: integer; Winner: TPitchTapToeTeam);
+procedure PlayTile(Board: TTicTacToeBoard; Tile, Id: integer; Winner: TTicTacToeTeam);
 var
   Outcome: TPartyRoundResult;
 begin
@@ -30,16 +30,16 @@ end;
 
 procedure CheckTurnAndRoundIdentity;
 var
-  Board: TPitchTapToeBoard;
+  Board: TTicTacToeBoard;
   Round: TPartyRoundResult;
   I: integer;
 begin
-  Board := TPitchTapToeBoard.Create;
+  Board := TTicTacToeBoard.Create;
   try
     Check((Board.Turn = ptFirstTeam) and not Board.Finished and (Board.PendingTile < 0), 'New board');
     Check(not Board.TrySelectTile(ptSecondTeam, 0, 0), 'Only the current team can pick');
     Check(not Board.TrySelectTile(ptFirstTeam, -1, 0) and
-      not Board.TrySelectTile(ptFirstTeam, PitchTapToeTileCount, 0), 'Out-of-range tiles are rejected');
+      not Board.TrySelectTile(ptFirstTeam, TicTacToeTileCount, 0), 'Out-of-range tiles are rejected');
     Check(not Board.TryApplyRound(SingingResult(0, 2, 1)), 'Without a tile no song can be applied');
     Check(Board.TrySelectTile(ptFirstTeam, 0, 0), 'First selection');
     Check((Board.PendingTile = 0) and (Board.Owner[0] = ptUnclaimed), 'Selection reserves but does not claim');
@@ -72,17 +72,17 @@ end;
 
 procedure CheckWinningLines;
 const
-  Lines: array[0..7, 0..2] of TPitchTapToeTile = ((0, 1, 2), (3, 4, 5), (6, 7, 8),
+  Lines: array[0..7, 0..2] of TTicTacToeTile = ((0, 1, 2), (3, 4, 5), (6, 7, 8),
     (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6));
 var
-  Board: TPitchTapToeBoard;
-  Team: TPitchTapToeTeam;
+  Board: TTicTacToeBoard;
+  Team: TTicTacToeTeam;
   Line, Index: integer;
 begin
   for Team := ptFirstTeam to ptSecondTeam do
     for Line := 0 to High(Lines) do
     begin
-      Board := TPitchTapToeBoard.Create;
+      Board := TTicTacToeBoard.Create;
       try
         for Index := 0 to 2 do PlayTile(Board, Lines[Line, Index], Index, Team);
         Check(Board.Finished and (Board.Winner = Team), 'Three in any line wins');
@@ -93,14 +93,14 @@ begin
     end;
 end;
 
-procedure CheckFullBoard(const Teams: array of TPitchTapToeTeam; Winner: TPitchTapToeTeam);
+procedure CheckFullBoard(const Teams: array of TTicTacToeTeam; Winner: TTicTacToeTeam);
 var
-  Board: TPitchTapToeBoard;
+  Board: TTicTacToeBoard;
   Tile: integer;
 begin
-  Board := TPitchTapToeBoard.Create;
+  Board := TTicTacToeBoard.Create;
   try
-    for Tile := Low(TPitchTapToeTile) to High(TPitchTapToeTile) do
+    for Tile := Low(TTicTacToeTile) to High(TTicTacToeTile) do
       PlayTile(Board, Tile, Tile, Teams[Tile]);
     Check(Board.Finished and (Board.Winner = Winner), 'Full board returns the line winner or a draw');
   finally
@@ -115,5 +115,5 @@ begin
     ptFirstTeam, ptSecondTeam, ptFirstTeam], ptUnclaimed);
   CheckFullBoard([ptFirstTeam, ptSecondTeam, ptFirstTeam, ptSecondTeam, ptFirstTeam, ptSecondTeam,
     ptSecondTeam, ptFirstTeam, ptFirstTeam], ptFirstTeam);
-  WriteLn('Pitch Tap Toe board tests passed');
+  WriteLn('Tic Tac Toe board tests passed');
 end.

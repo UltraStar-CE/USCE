@@ -1,4 +1,4 @@
-unit UPartyPitchTapToe;
+unit UPartyTicTacToe;
 
 {$IFDEF FPC}{$MODE Delphi}{$ENDIF}
 
@@ -7,34 +7,35 @@ interface
 uses UPartyRoundResults;
 
 const
-  PitchTapToeTileCount = 9;
+  TicTacToeTileCount = 9;
+  TicTacToeTeamCount = 2;
 
 type
-  TPitchTapToeTeam = (ptUnclaimed, ptFirstTeam, ptSecondTeam);
-  TPitchTapToeTile = 0..PitchTapToeTileCount - 1;
+  TTicTacToeTeam = (ptUnclaimed, ptFirstTeam, ptSecondTeam);
+  TTicTacToeTile = 0..TicTacToeTileCount - 1;
 
-  TPitchTapToeBoard = class
+  TTicTacToeBoard = class
   private
-    FOwners: array[TPitchTapToeTile] of TPitchTapToeTeam;
-    FTurn, FWinner: TPitchTapToeTeam;
+    FOwners: array[TTicTacToeTile] of TTicTacToeTeam;
+    FTurn, FWinner: TTicTacToeTeam;
     FPendingTile, FPendingRound, FLastRound, FClaimedCount: integer;
-    function GetOwner(Tile: TPitchTapToeTile): TPitchTapToeTeam;
-    function HasLine(Team: TPitchTapToeTeam): boolean;
+    function GetOwner(Tile: TTicTacToeTile): TTicTacToeTeam;
+    function HasLine(Team: TTicTacToeTeam): boolean;
     function GetFinished: boolean;
   public
     constructor Create;
-    function TrySelectTile(Team: TPitchTapToeTeam; Tile, RoundId: integer): boolean;
+    function TrySelectTile(Team: TTicTacToeTeam; Tile, RoundId: integer): boolean;
     function TryApplyRound(const Round: TPartyRoundResult): boolean;
-    property Owner[Tile: TPitchTapToeTile]: TPitchTapToeTeam read GetOwner;
-    property Turn: TPitchTapToeTeam read FTurn;
+    property Owner[Tile: TTicTacToeTile]: TTicTacToeTeam read GetOwner;
+    property Turn: TTicTacToeTeam read FTurn;
     property PendingTile: integer read FPendingTile;
-    property Winner: TPitchTapToeTeam read FWinner;
+    property Winner: TTicTacToeTeam read FWinner;
     property Finished: boolean read GetFinished;
   end;
 
 implementation
 
-constructor TPitchTapToeBoard.Create;
+constructor TTicTacToeBoard.Create;
 begin
   inherited Create;
   FTurn := ptFirstTeam;
@@ -43,14 +44,14 @@ begin
   FLastRound := -1;
 end;
 
-function TPitchTapToeBoard.GetOwner(Tile: TPitchTapToeTile): TPitchTapToeTeam;
+function TTicTacToeBoard.GetOwner(Tile: TTicTacToeTile): TTicTacToeTeam;
 begin
   Result := FOwners[Tile];
 end;
 
-function TPitchTapToeBoard.HasLine(Team: TPitchTapToeTeam): boolean;
+function TTicTacToeBoard.HasLine(Team: TTicTacToeTeam): boolean;
 const
-  Lines: array[0..7, 0..2] of TPitchTapToeTile = ((0, 1, 2), (3, 4, 5), (6, 7, 8),
+  Lines: array[0..7, 0..2] of TTicTacToeTile = ((0, 1, 2), (3, 4, 5), (6, 7, 8),
     (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6));
 var
   Line: integer;
@@ -61,27 +62,27 @@ begin
   Result := false;
 end;
 
-function TPitchTapToeBoard.GetFinished: boolean;
+function TTicTacToeBoard.GetFinished: boolean;
 begin
-  Result := (FWinner <> ptUnclaimed) or (FClaimedCount = PitchTapToeTileCount);
+  Result := (FWinner <> ptUnclaimed) or (FClaimedCount = TicTacToeTileCount);
 end;
 
-function TPitchTapToeBoard.TrySelectTile(Team: TPitchTapToeTeam; Tile, RoundId: integer): boolean;
+function TTicTacToeBoard.TrySelectTile(Team: TTicTacToeTeam; Tile, RoundId: integer): boolean;
 begin
   Result := false;
   if Finished or (Team <> FTurn) or (FPendingTile >= 0) or (RoundId <= FLastRound) then Exit;
-  if (Tile < Low(TPitchTapToeTile)) or (Tile > High(TPitchTapToeTile)) then Exit;
+  if (Tile < Low(TTicTacToeTile)) or (Tile > High(TTicTacToeTile)) then Exit;
   if FOwners[Tile] <> ptUnclaimed then Exit;
   FPendingTile := Tile;
   FPendingRound := RoundId;
   Result := true;
 end;
 
-function TPitchTapToeBoard.TryApplyRound(const Round: TPartyRoundResult): boolean;
+function TTicTacToeBoard.TryApplyRound(const Round: TPartyRoundResult): boolean;
 var
   Entry: TParty_TeamRanking;
   Rank: array[0..1] of integer;
-  WinningTeam: TPitchTapToeTeam;
+  WinningTeam: TTicTacToeTeam;
 begin
   Result := false;
   if (FPendingTile < 0) or (Round.Id <> FPendingRound) or (Round.Kind <> prkSinging) or

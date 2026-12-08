@@ -367,7 +367,7 @@ jobs:
           trap 'rm -rf "$out"' EXIT
           for test in TestPartyLobby TestPartyOptions TestPartyRoundResults TestPartyRace \
               TestTournamentBracket TestMedleySelection TestPartyMicHandoff \
-              TestPartyConfiguredRules TestPartyCheer TestPartyPitchTapToe; do
+              TestPartyConfiguredRules TestPartyCheer TestPartyTicTacToe; do
             fpc -Cr -Co -Fisrc -Fusrc/base -FU"$out" -FE"$out" "test/$test.pas"
             "$out/$test"
           done
