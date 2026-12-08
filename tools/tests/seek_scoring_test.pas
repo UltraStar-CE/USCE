@@ -218,7 +218,30 @@ begin
     Check(not Screen.HasPendingDelayedScoring(Screen.LastPracticeBeat, true),
       'practice wraps once the last beat is sampled');
     Screen.PracticeLoop := Default(TPracticeLoop);
-    WriteLn('Real PCM hit/miss retries and pending score display passed');
+    Player[0].ResetScores;
+    CurrentSong.Tracks[0].Lines[0].Notes[0].Duration := 2;
+    PerBeat := (MAX_SONG_SCORE - MAX_SONG_LINE_BONUS) / 2;
+    SingBeat(10, true, true);
+    SingBeat(11, true, false);
+    SingBeat(12, false, false);
+    Player[0].ReplaceBeatScore(0, 0, 12, 25, true);
+    FinalizeLine(0, 0);
+    ClearRewoundScores(Screen, 11, 12);
+    Equal(Player[0].Score, PerBeat, 'rewind removes the old hit immediately');
+    Equal(Player[0].ScoreGolden, 25, 'rewind keeps a later beat outside the interval');
+    Equal(Player[0].ScorePerfectRemaining, PerBeat, 'the rewound beat can earn points again');
+    Check(Player[0].ScoreLine < MAX_SONG_LINE_BONUS, 'the affected line bonus follows the retained hits');
+    ClearRewoundScores(Screen, 11, 12);
+    Equal(Player[0].ScorePerfectRemaining, PerBeat, 'repeating the rewind cannot restore potential twice');
+    // The real seek initializes the detector at the new scoring floor.
+    Player[0].DetectionBeat := 10;
+    SingBeat(11, true, false);
+    Equal(Player[0].Score, PerBeat * 2, 'singing the rewound beat earns its score once');
+    Equal(Player[0].ScorePerfectRemaining, 0, 'the replay consumes the recovered potential once');
+    ClearRewoundScores(Screen, 10, 13);
+    Equal(Player[0].ScoreTotalInt, 0, 'rewinding all scored beats clears their normal, golden and bonus points');
+    Equal(Player[0].ScorePerfectRemaining, MAX_SONG_SCORE, 'rewinding the line end recovers its bonus potential');
+    WriteLn('Real PCM retries, rewind score rollback and pending score display passed');
   finally
     Screen.Scores.Free; Screen.Scores := nil;
     Device.AudioFormat.Free; Device.FreeInstance;
@@ -305,15 +328,15 @@ begin
       Player[1].ReplaceBeatScore(Track, 0, 10, 75, false);
       Equal(Player[0].Score, 200, 'another player cannot change this score');
       Equal(Player[1].Score, 75, 'second player owns a separate history');
-      Check(Player[0].ConsumeBeatPotential(Track, 10, false), 'first note potential consumed');
-      Check(not Player[0].ConsumeBeatPotential(Track, 10, false), 'retry cannot consume potential twice');
-      Check(Player[0].ConsumeBeatPotential(Track, 10, true), 'line potential is separate');
-      Check(not Player[0].ConsumeBeatPotential(Track, 10, true), 'line potential counted once');
-      Check(Player[0].ConsumeBeatPotential((Track + 1) mod 8, 10, false), 'voice histories are separate');
+      Check(Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'first note potential consumed');
+      Check(not Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'retry cannot consume potential twice');
+      Check(Player[0].SetBeatPotentialConsumed(Track, 10, true, true), 'line potential is separate');
+      Check(not Player[0].SetBeatPotentialConsumed(Track, 10, true, true), 'line potential counted once');
+      Check(Player[0].SetBeatPotentialConsumed((Track + 1) mod 8, 10, false, true), 'voice histories are separate');
       Player[0].ResetScores;
       Equal(Player[0].ScoreTotalInt, 0, 'explicit restart clears points');
       Check(Length(Player[0].ScoredBeats) = 0, 'explicit restart clears retry history');
-      Check(Player[0].ConsumeBeatPotential(Track, 10, false), 'restart restores potential');
+      Check(Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'restart restores potential');
     end;
     CheckMicrophoneRetries;
     WriteLn('Seek score replacement, partial retries, bonuses, freestyle tails and 8 voices passed');
