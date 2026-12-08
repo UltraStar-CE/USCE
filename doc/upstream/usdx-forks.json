@@ -10617,9 +10617,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+        "assessedAt": "2026-12-08",
+        "usceReferences": [
+          "https://github.com/CactusQ/USDX/commit/364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+          "https://github.com/UltraStar-CE/USCE/blob/1df265efabad780228225d76732b8bb1d913cc76/src/screens/views/UScreenSingView.pas#L940",
+          "https://github.com/UltraStar-CE/USCE/blob/1df265efabad780228225d76732b8bb1d913cc76/src/screens/controllers/UScreenSingController.pas#L2153"
+        ],
+        "reason": "Keep USCE song-end handling and the existing skip behavior. The maintainer declined the new S-key outro shortcut. The fork uses a fixed delay after the last note to trigger Finish, while USCE can wait for delayed microphone scoring before finishing. Keep the existing Delay wording for the configured compensation values. The remaining cover updater and backfill reports are tools for this fork's library pipeline.",
+        "reviewedCommitCount": 4
       },
       "previousHead": "a65c9080e51259ad36e34e1b2e97f532593e711f",
       "previousAssessment": {
@@ -20979,9 +20986,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+        "assessedAt": "2026-12-08",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reason": "The Esperanto and Icelandic changes are the same commits in USDX #1514. They update only AUDIO_INPUT labels from the proposed backend selector. USCE #532 already tracks these translations with the selector.",
+        "reviewedCommitCount": 2
       },
       "previousHead": "8ce1384ae67249aedbdf17fca086d37fc693a690",
       "previousAssessment": {
@@ -21332,9 +21345,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+        "assessedAt": "2026-12-08",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/548",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1516"
+        ],
+        "reason": "The installer commit is the exact head of USDX #1516 and is already adapted in draft USCE #548, which is waiting for the upstream merge.",
+        "reviewedCommitCount": 1
       }
     }
   ],
