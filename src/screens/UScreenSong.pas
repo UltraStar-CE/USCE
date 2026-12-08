@@ -439,14 +439,13 @@ begin
   if CatSongs.Song[SongIndex].Main then
     Exit;
 
-  if (CatSongs.Song[SongIndex].Medley.Source < msCalculated) then
-  begin
-    PreviousSong := CurrentSong;
-    try
-      CatSongs.Song[SongIndex].Analyse(false, false, false, 0, true);
-    finally
-      CurrentSong := PreviousSong;
-    end;
+  // Medley tags alone do not guarantee that the chart can be played.
+  PreviousSong := CurrentSong;
+  try
+    if not CatSongs.Song[SongIndex].Analyse(false, false, false, 0, true) then
+      Exit;
+  finally
+    CurrentSong := PreviousSong;
   end;
 
   with CatSongs.Song[SongIndex] do
