@@ -10528,25 +10528,37 @@
     {
       "repository": "CactusQ/USDX",
       "branch": "longq",
-      "head": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+      "head": "c6266ba6cbeb72d924d826f2fac2340a383787de",
       "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
-      "comparisonBase": "103e8379e38b41b5f052382de18b80829f2c6b19",
+      "comparisonBase": "a65c9080e51259ad36e34e1b2e97f532593e711f",
       "comparisonKind": "since-checkpoint",
-      "ahead": 2,
+      "ahead": 4,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/103e8379e38b41b5f052382de18b80829f2c6b19...a65c9080e51259ad36e34e1b2e97f532593e711f",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/a65c9080e51259ad36e34e1b2e97f532593e711f...c6266ba6cbeb72d924d826f2fac2340a383787de",
       "novelCommits": [
         {
-          "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
-          "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
+          "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
+          "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-06T14:03:18Z"
+          "authoredAt": "2026-12-07T20:25:17Z"
         },
         {
-          "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
-          "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
+          "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
+          "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T05:25:43Z"
+          "authoredAt": "2026-12-07T22:03:12Z"
+        },
+        {
+          "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+          "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-07T22:16:18Z"
+        },
+        {
+          "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
+          "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-07T22:16:19Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -10554,33 +10566,70 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
-          "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
+          "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
+          "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-06T14:03:18Z"
+          "authoredAt": "2026-12-07T20:25:17Z"
         },
         {
-          "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
-          "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
+          "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
+          "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T05:25:43Z"
+          "authoredAt": "2026-12-07T22:03:12Z"
+        },
+        {
+          "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+          "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-07T22:16:18Z"
+        },
+        {
+          "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
+          "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-07T22:16:19Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
-          "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
+          "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
+          "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-06T14:03:18Z"
+          "authoredAt": "2026-12-07T20:25:17Z"
         },
         {
-          "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
-          "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
+          "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
+          "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T05:25:43Z"
+          "authoredAt": "2026-12-07T22:03:12Z"
+        },
+        {
+          "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+          "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-07T22:16:18Z"
+        },
+        {
+          "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
+          "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-07T22:16:19Z"
         }
       ],
       "assessment": {
+        "decision": "not-adopted",
+        "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+        "assessedAt": "2026-12-08",
+        "usceReferences": [
+          "https://github.com/CactusQ/USDX/commit/364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+          "https://github.com/UltraStar-CE/USCE/blob/1df265efabad780228225d76732b8bb1d913cc76/src/screens/views/UScreenSingView.pas#L940",
+          "https://github.com/UltraStar-CE/USCE/blob/1df265efabad780228225d76732b8bb1d913cc76/src/screens/controllers/UScreenSingController.pas#L2153"
+        ],
+        "reason": "Keep USCE song-end handling and the existing skip behavior. The maintainer declined the new S-key outro shortcut. The fork uses a fixed delay after the last note to trigger Finish, while USCE can wait for delayed microphone scoring before finishing. Keep the existing Delay wording for the configured compensation values. The remaining cover updater and backfill reports are tools for this fork's library pipeline.",
+        "reviewedCommitCount": 4
+      },
+      "previousHead": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+      "previousAssessment": {
         "decision": "already-covered",
         "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
         "assessedAt": "2026-12-07",
@@ -10590,15 +10639,6 @@
         ],
         "reason": "The standalone chirp estimator and fixtures are not connected to the fork capture or scoring path. USCE already calibrates game-detected pitch in player setup and saves the measured slot delay. The other commit retries a fork-only backfill job and changes its local LaunchAgent.",
         "reviewedCommitCount": 2
-      },
-      "previousHead": "103e8379e38b41b5f052382de18b80829f2c6b19",
-      "previousAssessment": {
-        "decision": "already-covered",
-        "usceReferences": [
-          "UltraStar-CE/USCE#367",
-          "UltraStar-CE/USCE#373"
-        ],
-        "reason": "Existing chart tags and genre filters cover the applicable filter path; related song-tool drafts cover integration. Fork-specific FX, ranking chips and automated library replacement are not adopted."
       },
       "assessmentHistory": [
         {
@@ -11168,6 +11208,34 @@
               "UltraStar-CE/USCE#373"
             ],
             "reason": "Existing chart tags and genre filters cover the applicable filter path; related song-tool drafts cover integration. Fork-specific FX, ranking chips and automated library replacement are not adopted."
+          }
+        },
+        {
+          "head": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+          "commits": [
+            {
+              "sha": "ef1b00a26b61816890e2213a8d27ef8a1da69819",
+              "title": "longq: per-mic latency calibration unit + offline test (17 synthetic delay cases, worst error 0.29 ms, ALL PASS); not yet wired into the game, needs the UAD mic + sing screen (operator asks #5087 #5094 'calibrate after getting the hardware')",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-12-06T14:03:18Z"
+            },
+            {
+              "sha": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+              "title": "backfill: retry a failed build once and run unclamped at night (#6846 Frost Children - Creep timed out after 3 h under taskpolicy -b)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-12-07T05:25:43Z"
+            }
+          ],
+          "assessment": {
+            "decision": "already-covered",
+            "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+            "assessedAt": "2026-12-07",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/405",
+              "https://github.com/UltraStar-CE/USCE/blob/329c593d42b042008362ab30a2405e6e2c98edfe/src/base/UAudioCalibration.pas"
+            ],
+            "reason": "The standalone chirp estimator and fixtures are not connected to the fork capture or scoring path. USCE already calibrates game-detected pitch in player setup and saves the measured slot delay. The other commit retries a fork-only backfill job and changes its local LaunchAgent.",
+            "reviewedCommitCount": 2
           }
         }
       ]
@@ -20865,71 +20933,71 @@
     {
       "repository": "Wiccio/USDX",
       "branch": "patch-7",
-      "head": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "head": "019e5974748275b07183a2ce09fa466941b999a7",
       "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
-      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
-      "comparisonKind": "outside-usce",
-      "ahead": 6,
-      "behind": 1031,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "comparisonBase": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 2,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8ce1384ae67249aedbdf17fca086d37fc693a690...019e5974748275b07183a2ce09fa466941b999a7",
       "novelCommits": [
         {
-          "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
-          "title": "Refine Italian.ini",
+          "sha": "d76e39a967248230a561291c9c3489b02222f074",
+          "title": "Refine Esperanto.ini",
           "author": "Wiccio",
-          "authoredAt": "2026-12-07T06:30:16Z"
+          "authoredAt": "2026-12-07T21:24:18Z"
+        },
+        {
+          "sha": "019e5974748275b07183a2ce09fa466941b999a7",
+          "title": "Refine Icelandic.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T22:12:36Z"
         }
       ],
-      "ignoredKnownHistoryCommitCount": 5,
+      "ignoredKnownHistoryCommitCount": 0,
       "ignoredUpstreamCommitCount": 0,
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
-          "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
-          "author": "basisbit",
-          "authoredAt": "2026-12-04T21:09:03Z"
-        },
-        {
-          "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
-          "title": "feat(i18n): translate audio input backend texts",
-          "author": "basisbit",
-          "authoredAt": "2026-12-04T21:35:04Z"
-        },
-        {
-          "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
-          "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
-          "author": "basisbit",
-          "authoredAt": "2026-12-04T22:38:39Z"
-        },
-        {
-          "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
-          "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
-          "author": "basisbit",
-          "authoredAt": "2026-12-05T00:12:30Z"
-        },
-        {
-          "sha": "a72969ac7294cd03710ae35e809042069624a256",
-          "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
-          "author": "basisbit",
-          "authoredAt": "2026-12-06T19:28:55Z"
-        },
-        {
-          "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
-          "title": "Refine Italian.ini",
+          "sha": "d76e39a967248230a561291c9c3489b02222f074",
+          "title": "Refine Esperanto.ini",
           "author": "Wiccio",
-          "authoredAt": "2026-12-07T06:30:16Z"
+          "authoredAt": "2026-12-07T21:24:18Z"
+        },
+        {
+          "sha": "019e5974748275b07183a2ce09fa466941b999a7",
+          "title": "Refine Icelandic.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T22:12:36Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
-          "title": "Refine Italian.ini",
+          "sha": "d76e39a967248230a561291c9c3489b02222f074",
+          "title": "Refine Esperanto.ini",
           "author": "Wiccio",
-          "authoredAt": "2026-12-07T06:30:16Z"
+          "authoredAt": "2026-12-07T21:24:18Z"
+        },
+        {
+          "sha": "019e5974748275b07183a2ce09fa466941b999a7",
+          "title": "Refine Icelandic.ini",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-07T22:12:36Z"
         }
       ],
       "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+        "assessedAt": "2026-12-08",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reason": "The Esperanto and Icelandic changes are the same commits in USDX #1514. They update only AUDIO_INPUT labels from the proposed backend selector. USCE #532 already tracks these translations with the selector.",
+        "reviewedCommitCount": 2
+      },
+      "previousHead": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "previousAssessment": {
         "decision": "tracked",
         "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
         "assessedAt": "2026-12-07",
@@ -20939,7 +21007,61 @@
         ],
         "reason": "The parent and Italian.ini patch are identical to patch-6. USCE #532 already covers the selector and its translation follow-up.",
         "reviewedCommitCount": 1
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+          "commits": [
+            {
+              "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
+              "title": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio",
+              "author": "basisbit",
+              "authoredAt": "2026-12-04T21:09:03Z"
+            },
+            {
+              "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
+              "title": "feat(i18n): translate audio input backend texts",
+              "author": "basisbit",
+              "authoredAt": "2026-12-04T21:35:04Z"
+            },
+            {
+              "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
+              "title": "fix(audio): harden audio input backend fallback and per-backend mic settings",
+              "author": "basisbit",
+              "authoredAt": "2026-12-04T22:38:39Z"
+            },
+            {
+              "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
+              "title": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware",
+              "author": "basisbit",
+              "authoredAt": "2026-12-05T00:12:30Z"
+            },
+            {
+              "sha": "a72969ac7294cd03710ae35e809042069624a256",
+              "title": "fix(ci): allow building PortAudio with CMake 4 on Windows",
+              "author": "basisbit",
+              "authoredAt": "2026-12-06T19:28:55Z"
+            },
+            {
+              "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
+              "title": "Refine Italian.ini",
+              "author": "Wiccio",
+              "authoredAt": "2026-12-07T06:30:16Z"
+            }
+          ],
+          "assessment": {
+            "decision": "tracked",
+            "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+            "assessedAt": "2026-12-07",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/issues/532",
+              "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+            ],
+            "reason": "The parent and Italian.ini patch are identical to patch-6. USCE #532 already covers the selector and its translation follow-up.",
+            "reviewedCommitCount": 1
+          }
+        }
+      ]
     },
     {
       "repository": "Bypus/USVC",
@@ -21183,6 +21305,55 @@
         ],
         "reason": "USCE already probes a named source for its native sample rate and up to eight channels, respects explicit channel configuration and fixes the format and channel count when opening capture. The fork additionally changes the Windows PortAudio priority and disables BASS to select a different build configuration. USCE #513 already ships SDL capture on Windows, while the optional host API policy is tracked in #532. The fork contains no remaining capture fix to port.",
         "reviewedCommitCount": 2
+      }
+    },
+    {
+      "repository": "Wiccio/USDX",
+      "branch": "patch-8",
+      "head": "9d32b28594dc2d7ac1fdba130677f5edcc0b678f",
+      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
+      "comparisonBase": "1df265efabad780228225d76732b8bb1d913cc76",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1033,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/1df265efabad780228225d76732b8bb1d913cc76...9d32b28594dc2d7ac1fdba130677f5edcc0b678f",
+      "novelCommits": [
+        {
+          "sha": "9d32b28594dc2d7ac1fdba130677f5edcc0b678f",
+          "title": "Add Italian language file for installer",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-08T08:10:42Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "9d32b28594dc2d7ac1fdba130677f5edcc0b678f",
+          "title": "Add Italian language file for installer",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-08T08:10:42Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "9d32b28594dc2d7ac1fdba130677f5edcc0b678f",
+          "title": "Add Italian language file for installer",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-08T08:10:42Z"
+        }
+      ],
+      "assessment": {
+        "decision": "tracked",
+        "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+        "assessedAt": "2026-12-08",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/548",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1516"
+        ],
+        "reason": "The installer commit is the exact head of USDX #1516 and is already adapted in draft USCE #548, which is waiting for the upstream merge.",
+        "reviewedCommitCount": 1
       }
     }
   ],
