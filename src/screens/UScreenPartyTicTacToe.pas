@@ -13,7 +13,8 @@ type
     FTitle, FTeams, FStatus, FHelp: integer;
     FMark: array[TTicTacToeTile] of integer;
     FSelected: TTicTacToeTile;
-    function TileSize: integer;
+    function TileHeight: integer;
+    function TileWidth: integer;
     function BoardLeft: integer;
     function BoardTop: integer;
     procedure ContinueParty;
@@ -29,7 +30,7 @@ type
 implementation
 
 uses Math, SysUtils, sdl2, UCommon, UGraphic, ULanguage, UMusic, UParty, URemoteBridgeIPC,
-  URenderer, UThemes;
+  UMenuBackground, URenderer, UThemes;
 
 const
   Mark: array[TTicTacToeTeam] of UTF8String = ('', 'X', 'O');
@@ -57,14 +58,19 @@ begin
   FHelp := AddText(Style);
 end;
 
-function TScreenPartyTicTacToe.TileSize: integer;
+function TScreenPartyTicTacToe.TileHeight: integer;
 begin
-  Result := Min(RenderH div 6, RenderW div 5);
+  Result := RenderH div 6;
+end;
+
+function TScreenPartyTicTacToe.TileWidth: integer;
+begin
+  Result := EnsureRange(Round(TileHeight * ScreenH * RenderW / (RenderH * ScreenW)), 1, RenderW div 4);
 end;
 
 function TScreenPartyTicTacToe.BoardLeft: integer;
 begin
-  Result := (RenderW - 3 * TileSize) div 2;
+  Result := (RenderW - 3 * TileWidth) div 2;
 end;
 
 function TScreenPartyTicTacToe.BoardTop: integer;
@@ -77,7 +83,6 @@ var
   Board: TTicTacToeBoard;
   Tile: TTicTacToeTile;
   Owner: TTicTacToeTeam;
-  Size: integer;
 begin
   inherited;
   Board := Party.TicTacToe;
@@ -93,15 +98,12 @@ begin
   Text[FTeams].Text := Format(Language.Translate('PARTY_TIC_TAC_TOE_TEAMS'),
     [Party.Teams[0].Name, Party.Teams[1].Name]);
 
-  Size := TileSize;
   FSelected := Low(TTicTacToeTile);
   for Tile := High(TTicTacToeTile) downto Low(TTicTacToeTile) do
   begin
     Owner := Board.Owner[Tile];
     if Owner = ptUnclaimed then FSelected := Tile;
     Text[FMark[Tile]].Text := Mark[Owner];
-    Text[FMark[Tile]].X := BoardLeft + (Tile mod 3) * Size + Size div 2;
-    Text[FMark[Tile]].Y := BoardTop + (Tile div 3) * Size + Size div 2 - 14;
   end;
 
   Text[FStatus].X := RenderW div 2;
@@ -131,28 +133,41 @@ function TScreenPartyTicTacToe.Draw: boolean;
 var
   Board: TTicTacToeBoard;
   Tile: TTicTacToeTile;
-  Size, X, Y: integer;
+  Width, Height, X, Y: integer;
   Team: TTicTacToeTeam;
   Color: TRGB;
+  WasBlending: boolean;
 begin
+  if not TMenuBackground.SuppressDrawing then
+  begin
+    Renderer.SetClearColor(0, 0, 0, 1);
+    Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
+  end;
   DrawBG;
-  Renderer.DrawQuad(32, RenderH * 6 div 100, 0, RenderW - 64, RenderH * 87 div 100, 0, 0, 0, 0.78);
+  WasBlending := Renderer.Blend;
+  Renderer.Blend := true;
+  Renderer.DrawQuad(RenderW div 8, RenderH * 4 div 100, 0, RenderW * 3 div 4,
+    RenderH * 89 div 100, 0, 0, 0, 0.62);
+  Renderer.Blend := WasBlending;
   Board := Party.TicTacToe;
-  Size := TileSize;
+  Width := TileWidth;
+  Height := TileHeight;
   if Assigned(Board) then
     for Tile := Low(TTicTacToeTile) to High(TTicTacToeTile) do
     begin
-      X := BoardLeft + (Tile mod 3) * Size;
-      Y := BoardTop + (Tile div 3) * Size;
+      X := BoardLeft + (Tile mod 3) * Width;
+      Y := BoardTop + (Tile div 3) * Height;
+      Text[FMark[Tile]].X := X + Width div 2;
+      Text[FMark[Tile]].Y := Y + Height div 2 - 14;
       Team := Board.Owner[Tile];
       if (Tile = FSelected) and not Board.Finished then
-        Renderer.DrawQuad(X + 1, Y + 1, 0, Size - 2, Size - 2, 1, 1, 1, 1);
+        Renderer.DrawQuad(X + 1, Y + 1, 0, Width - 2, Height - 2, 1, 1, 1, 1);
       if Team = ptUnclaimed then
-        Renderer.DrawQuad(X + 4, Y + 4, 0, Size - 8, Size - 8, 0.2, 0.22, 0.25, 1)
+        Renderer.DrawQuad(X + 4, Y + 4, 0, Width - 8, Height - 8, 0.2, 0.22, 0.25, 1)
       else
       begin
         Color := GetPlayerColor(Party.Teams[Ord(Team) - 1].ColorIndex);
-        Renderer.DrawQuad(X + 4, Y + 4, 0, Size - 8, Size - 8,
+        Renderer.DrawQuad(X + 4, Y + 4, 0, Width - 8, Height - 8,
           Color.R * 0.6, Color.G * 0.6, Color.B * 0.6, 1);
       end;
     end;
@@ -186,17 +201,18 @@ begin
 end;
 
 function TScreenPartyTicTacToe.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
-var Size: integer;
+var Width, Height: integer;
 begin
   Result := true;
   if not BtnDown then Exit;
   if MouseButton = SDL_BUTTON_RIGHT then Exit(ParseInput(SDLK_ESCAPE, 0, true));
   if MouseButton <> SDL_BUTTON_LEFT then Exit;
-  Size := TileSize;
+  Width := TileWidth;
+  Height := TileHeight;
   X := Round(X * RenderW / ScreenW) - BoardLeft;
   Y := Round(Y * RenderH / ScreenH) - BoardTop;
-  if (X < 0) or (Y < 0) or (X >= 3 * Size) or (Y >= 3 * Size) then Exit;
-  FSelected := (Y div Size) * 3 + X div Size;
+  if (X < 0) or (Y < 0) or (X >= 3 * Width) or (Y >= 3 * Height) then Exit;
+  FSelected := (Y div Height) * 3 + X div Width;
   ContinueParty;
 end;
 
