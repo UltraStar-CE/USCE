@@ -25,316 +25,120 @@
 
 unit UMidiInput;
 
-interface
-
-{$IFDEF FPC}
-  {$MODE Delphi}
-{$ENDIF}
+{$IFDEF FPC}{$mode Delphi}{$ENDIF}
 {$I switches.inc}
 
-uses
-  SysUtils;
+interface
 
 type
-  TMidiNoteProc = procedure (Note : Byte) of object;
+  TMidiNoteProc = procedure(Note: Byte) of object;
 
-procedure OpenMidiIn  (CB : TMidiNoteProc);
+procedure OpenMidiIn(Callback: TMidiNoteProc);
 procedure CloseMidiIn;
-{$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
 procedure PollMidiIn;
-{$ENDIF}
 
 implementation
 
 {$IF DEFINED(MSWINDOWS)}
-uses
-  Dynlibs,
-  ULog,
-  UMain;
-
-const
-  MidiInputDeviceID = 0;
-
-  MMSYSERR_NOERROR = 0;
-  MAXERRORLENGTH   = 256;
-  MAXPNAMELEN      = 32;
-
-  CALLBACK_FUNCTION = $00030000;
-  MIM_DATA          = $03C3;
-
-type
-  MMRESULT = Cardinal;
-  HMIDIIn = PtrUInt;
-  PHMIDIIn = ^HMIDIIn;
-
-  TMidiInCaps = packed record
-    wMid: Word;
-    wPid: Word;
-    vDriverVersion: Cardinal;
-    szPname: array[0..MAXPNAMELEN - 1] of AnsiChar;
-    dwSupport: LongWord;
-  end;
-  PMidiInCaps = ^TMidiInCaps;
-
-  TMidiInGetNumDevs = function: Cardinal; stdcall;
-  TMidiInGetDevCaps = function(uDeviceID: PtrUInt; lpMidiInCaps: PMidiInCaps;
-    cbMidiInCaps: Cardinal): MMRESULT; stdcall;
-  TMidiInOpen = function(lphMidiIn: PHMIDIIn; uDeviceID: Cardinal;
-    dwCallback: PtrUInt; dwInstance: PtrUInt; fdwOpen: LongWord): MMRESULT; stdcall;
-  TMidiInStart = function(hMidiIn: HMIDIIn): MMRESULT; stdcall;
-  TMidiInStop = function(hMidiIn: HMIDIIn): MMRESULT; stdcall;
-  TMidiInReset = function(hMidiIn: HMIDIIn): MMRESULT; stdcall;
-  TMidiInClose = function(hMidiIn: HMIDIIn): MMRESULT; stdcall;
-  TMidiInGetErrorText = function(mmrError: MMRESULT; pszText: PAnsiChar;
-    cchText: Cardinal): MMRESULT; stdcall;
+uses Windows, MMSystem, SysUtils, ULog, UMidiInputQueue;
 
 var
-  InHandle: HMIDIIn = 0;
-  OnNote: TMidiNoteProc;
-  WinMMHandle: TLibHandle = 0;
+  InputHandle: HMIDIIN;
 
-  MidiInGetNumDevs: TMidiInGetNumDevs = nil;
-  MidiInGetDevCaps: TMidiInGetDevCaps = nil;
-  MidiInOpen: TMidiInOpen = nil;
-  MidiInStart: TMidiInStart = nil;
-  MidiInStop: TMidiInStop = nil;
-  MidiInReset: TMidiInReset = nil;
-  MidiInClose: TMidiInClose = nil;
-  MidiInGetErrorText: TMidiInGetErrorText = nil;
-
-procedure ClearWinMMFunctions;
-begin
-  MidiInGetNumDevs := nil;
-  MidiInGetDevCaps := nil;
-  MidiInOpen := nil;
-  MidiInStart := nil;
-  MidiInStop := nil;
-  MidiInReset := nil;
-  MidiInClose := nil;
-  MidiInGetErrorText := nil;
-end;
-
-function LoadWinMM: boolean;
-begin
-  if WinMMHandle <> 0 then
-    Exit(true);
-
-  WinMMHandle := LoadLibrary('winmm.dll');
-  if WinMMHandle = 0 then
-    Exit(false);
-
-  MidiInGetNumDevs := TMidiInGetNumDevs(GetProcedureAddress(WinMMHandle, 'midiInGetNumDevs'));
-  MidiInGetDevCaps := TMidiInGetDevCaps(GetProcedureAddress(WinMMHandle, 'midiInGetDevCapsA'));
-  MidiInOpen := TMidiInOpen(GetProcedureAddress(WinMMHandle, 'midiInOpen'));
-  MidiInStart := TMidiInStart(GetProcedureAddress(WinMMHandle, 'midiInStart'));
-  MidiInStop := TMidiInStop(GetProcedureAddress(WinMMHandle, 'midiInStop'));
-  MidiInReset := TMidiInReset(GetProcedureAddress(WinMMHandle, 'midiInReset'));
-  MidiInClose := TMidiInClose(GetProcedureAddress(WinMMHandle, 'midiInClose'));
-  MidiInGetErrorText := TMidiInGetErrorText(GetProcedureAddress(WinMMHandle, 'midiInGetErrorTextA'));
-
-  Result :=
-    Assigned(MidiInGetNumDevs) and
-    Assigned(MidiInGetDevCaps) and
-    Assigned(MidiInOpen) and
-    Assigned(MidiInStart) and
-    Assigned(MidiInStop) and
-    Assigned(MidiInReset) and
-    Assigned(MidiInClose) and
-    Assigned(MidiInGetErrorText);
-
-  if not Result then
-  begin
-    Log.LogError('Could not load WinMM MIDI input functions.', 'UMidiInput.LoadWinMM');
-    UnloadLibrary(WinMMHandle);
-    WinMMHandle := 0;
-    ClearWinMMFunctions;
-  end;
-end;
-
-procedure UnloadWinMM;
-begin
-  if WinMMHandle <> 0 then
-  begin
-    UnloadLibrary(WinMMHandle);
-    WinMMHandle := 0;
-  end;
-  ClearWinMMFunctions;
-end;
-
-function MidiInErrorString(Error: MMRESULT): string;
+procedure ReceiveNote(Handle: HMIDIIN; Message: UINT; Session, Data, Timestamp: DWORD_PTR); stdcall;
 var
-  ErrorText: array[0..MAXERRORLENGTH - 1] of AnsiChar;
+  Note, Velocity: Byte;
 begin
-  FillChar(ErrorText, SizeOf(ErrorText), 0);
-  if Assigned(MidiInGetErrorText) and
-     (MidiInGetErrorText(Error, @ErrorText[0], SizeOf(ErrorText)) = MMSYSERR_NOERROR) then
-    Result := string(PAnsiChar(@ErrorText[0]))
-  else
-    Result := 'MIDI input error ' + IntToStr(Error);
+  if (Message <> MM_MIM_DATA) or ((Data and $F0) <> $90) then Exit;
+  Note := (Data shr 8) and $FF;
+  Velocity := (Data shr 16) and $FF;
+  if (Note < $80) and (Velocity > 0) and (Velocity < $80) then QueueMidiNotes(Session, [Note]);
 end;
 
-procedure ListDevices;
+procedure OpenMidiIn(Callback: TMidiNoteProc);
 var
-  i, n: Integer;
-  caps: TMidiInCaps;
-begin
-  if not Assigned(MidiInGetNumDevs) or not Assigned(MidiInGetDevCaps) then
-    Exit;
-
-  n := MidiInGetNumDevs();
-  Log.LogInfo('---------- MIDI INPUT DEVICES ----------','UMidiInput.ListDevices');
-  for i := 0 to n-1 do
-  begin
-    FillChar(caps, SizeOf(caps), 0);
-    if MidiInGetDevCaps(i, @caps, SizeOf(caps)) = MMSYSERR_NOERROR then
-      Log.LogInfo(Format('ID %d : %s', [i, string(PAnsiChar(@caps.szPname[0]))]),
-        'UMidiInput.ListDevices');
-  end;
-end;
-
-procedure DeliverMidiNote(Data: Pointer);
-var
-  Note: Byte;
-begin
-  Note := Byte(PtrUInt(Data) and $FF);
-  if Assigned(OnNote) then
-    OnNote(Note);
-end;
-
-procedure MidiInCallback(hMidiIn: HMIDIIn; wMsg: Cardinal; dwInstance: PtrUInt;
-  dwParam1: PtrUInt; dwParam2: PtrUInt); stdcall;
-var
-  ShortMessage: LongWord;
-  Status: Byte;
-  Note: Byte;
-  Velocity: Byte;
-begin
-  if wMsg <> MIM_DATA then
-    Exit;
-
-  ShortMessage := LongWord(dwParam1);
-  Status := ShortMessage and $FF;
-  Note := (ShortMessage shr 8) and $FF;
-  Velocity := (ShortMessage shr 16) and $FF;
-
-  if ((Status and $F0) = $90) and (Velocity <> 0) then
-    MainThreadExec(@DeliverMidiNote, Pointer(PtrUInt(Note)));
-end;
-
-procedure OpenMidiIn(CB : TMidiNoteProc);
-var
-  caps: TMidiInCaps;
-  numDevs: Integer;
+  Device: Integer;
+  Caps: TMidiInCapsW;
   Error: MMRESULT;
+  Session: PtrUInt;
 begin
-  if InHandle <> 0 then
-    Exit;
-
-  if not LoadWinMM then
-    Exit;
-
-  OnNote := CB;
-
-  ListDevices;
-
-  numDevs := MidiInGetNumDevs();
-  if numDevs = 0 then
+  if (InputHandle <> 0) or not Assigned(Callback) then Exit;
+  for Device := 0 to Integer(midiInGetNumDevs) - 1 do
   begin
-    Log.LogWarn('No MIDI input devices found. MIDI-IN will not be opened.','UMidiInput.OpenMidiIn');
-    OnNote := nil;
-    UnloadWinMM;
-    Exit;
+    Session := BeginMidiInput(Callback);
+    Error := midiInOpen(@InputHandle, Device, DWORD_PTR(@ReceiveNote), Session, CALLBACK_FUNCTION);
+    if Error = MMSYSERR_NOERROR then
+    begin
+      Error := midiInStart(InputHandle);
+      if Error = MMSYSERR_NOERROR then
+      begin
+        if midiInGetDevCapsW(Device, @Caps, SizeOf(Caps)) = MMSYSERR_NOERROR then
+          Log.LogInfo('Opened MIDI-IN: ' + UTF8Encode(UnicodeString(PWideChar(@Caps.szPname[0]))),
+            'UMidiInput.OpenMidiIn');
+        Exit;
+      end;
+      midiInClose(InputHandle);
+    end;
+    InputHandle := 0;
+    EndMidiInput;
+    Log.LogWarn(Format('Could not start MIDI-IN ID %d (WinMM error %d)', [Device, Error]), 'UMidiInput.OpenMidiIn');
   end;
-
-  Error := MidiInOpen(@InHandle, MidiInputDeviceID, PtrUInt(@MidiInCallback), 0, CALLBACK_FUNCTION);
-  if Error <> MMSYSERR_NOERROR then
-  begin
-    Log.LogError('Could not open MIDI-IN ID 0: ' + MidiInErrorString(Error), 'UMidiInput.OpenMidiIn');
-    InHandle := 0;
-    OnNote := nil;
-    UnloadWinMM;
-    Exit;
-  end;
-
-  Error := MidiInStart(InHandle);
-  if Error <> MMSYSERR_NOERROR then
-  begin
-    Log.LogError('Could not start MIDI-IN ID 0: ' + MidiInErrorString(Error), 'UMidiInput.OpenMidiIn');
-    MidiInClose(InHandle);
-    InHandle := 0;
-    OnNote := nil;
-    UnloadWinMM;
-    Exit;
-  end;
-
-  FillChar(caps, SizeOf(caps), 0);
-  if MidiInGetDevCaps(MidiInputDeviceID, @caps, SizeOf(caps)) = MMSYSERR_NOERROR then
-    Log.LogInfo(Format('Opened MIDI-IN ID %d (%s)',
-      [MidiInputDeviceID, string(PAnsiChar(@caps.szPname[0]))]), 'UMidiInput.OpenMidiIn')
-  else
-    Log.LogInfo(Format('Opened MIDI-IN ID %d', [MidiInputDeviceID]), 'UMidiInput.OpenMidiIn');
 end;
 
 procedure CloseMidiIn;
 begin
-  OnNote := nil;
-  if InHandle <> 0 then
-  begin
-    Log.LogInfo('Closing MIDI-IN','UMidiInput.CloseMidiIn');
-    MidiInStop(InHandle);
-    MidiInReset(InHandle);
-    MidiInClose(InHandle);
-    InHandle := 0;
-  end;
-  UnloadWinMM;
-end;
-
-{$ELSEIF DEFINED(LINUX) OR DEFINED(DARWIN)}
-
-uses
-  {$IFDEF LINUX}
-  UMidiInputALSA;
-  {$ELSE}
-  UMidiInputCoreMIDI;
-  {$ENDIF}
-
-procedure OpenMidiIn(CB: TMidiNoteProc);
-begin
-  {$IFDEF LINUX}
-  UMidiInputALSA.OpenMidiIn(CB);
-  {$ELSE}
-  UMidiInputCoreMIDI.OpenMidiIn(CB);
-  {$ENDIF}
-end;
-
-procedure CloseMidiIn;
-begin
-  {$IFDEF LINUX}
-  UMidiInputALSA.CloseMidiIn;
-  {$ELSE}
-  UMidiInputCoreMIDI.CloseMidiIn;
-  {$ENDIF}
+  EndMidiInput;
+  if InputHandle = 0 then Exit;
+  midiInStop(InputHandle);
+  midiInReset(InputHandle);
+  midiInClose(InputHandle);
+  InputHandle := 0;
 end;
 
 procedure PollMidiIn;
 begin
-  {$IFDEF LINUX}
-  UMidiInputALSA.PollMidiIn;
-  {$ELSE}
-  UMidiInputCoreMIDI.PollMidiIn;
-  {$ENDIF}
+  PollMidiNotes;
+end;
+
+{$ELSEIF DEFINED(LINUX) OR DEFINED(DARWIN)}
+uses
+{$IFDEF LINUX}
+  UMidiInputALSA;
+{$ELSE}
+  UMidiInputCoreMIDI;
+{$ENDIF}
+
+procedure OpenMidiIn(Callback: TMidiNoteProc);
+begin
+  OpenNativeMidiIn(Callback);
+end;
+
+procedure CloseMidiIn;
+begin
+  CloseNativeMidiIn;
+end;
+
+procedure PollMidiIn;
+begin
+  PollNativeMidiIn;
 end;
 
 {$ELSE}
 
-procedure OpenMidiIn(CB: TMidiNoteProc);
+procedure OpenMidiIn(Callback: TMidiNoteProc);
 begin
 end;
 
 procedure CloseMidiIn;
+begin
+end;
+
+procedure PollMidiIn;
 begin
 end;
 
 {$ENDIF}
 
+finalization
+  CloseMidiIn;
 end.

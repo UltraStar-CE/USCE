@@ -7,9 +7,9 @@ interface
 type
   TMidiNoteProc = procedure(Note: Byte) of object;
 
-procedure OpenMidiIn(const Callback: TMidiNoteProc);
-procedure CloseMidiIn;
-procedure PollMidiIn;
+procedure OpenNativeMidiIn(const Callback: TMidiNoteProc);
+procedure CloseNativeMidiIn;
+procedure PollNativeMidiIn;
 
 implementation
 
@@ -125,7 +125,7 @@ begin
   end;
 end;
 
-procedure OpenMidiIn(const Callback: TMidiNoteProc);
+procedure OpenNativeMidiIn(const Callback: TMidiNoteProc);
 var
   Port: cint;
 begin
@@ -134,14 +134,14 @@ begin
   Port := CreatePort(MidiSequencer, 'USCE MIDI input', PortWrite, PortTypeMidi or PortTypeApplication);
   if (Port < 0) or (NewDecoder(0, Decoder) < 0) or not ConnectFirstSource(Port) then
   begin
-    CloseMidiIn;
+    CloseNativeMidiIn;
     Exit;
   end;
   DisableRunningStatus(Decoder, 1);
   OnNote := Callback;
 end;
 
-procedure CloseMidiIn;
+procedure CloseNativeMidiIn;
 begin
   OnNote := nil;
   if Decoder <> nil then
@@ -156,7 +156,7 @@ begin
   end;
 end;
 
-procedure PollMidiIn;
+procedure PollNativeMidiIn;
 var
   I: Integer;
   Event: Pointer;
