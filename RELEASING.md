@@ -53,9 +53,9 @@ publication. README download links point to publicly available tested packages. 
 Publishing a new latest stable release updates the website's platform suggestion
 and download list through GitHub's release API. The website uses the exact
 download URL GitHub returns for each package. The **Verify published release
-downloads** workflow checks that all eight binaries have their expected URLs
-on the published tag. Check that run after publishing. The website needs no
-separate deploy for a new release.
+downloads** workflow checks the eight asset URLs on the published tag and
+requests one byte from each public download. Check that run after publishing.
+The website needs no separate deploy for a new release.
 
 ## Generated versions
 

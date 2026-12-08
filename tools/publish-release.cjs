@@ -90,7 +90,7 @@ function releasePackages(version) {
     'USCE-mac-ARM-' + version + '.dmg', 'USCE-mac-x86-' + version + '.dmg'];
 }
 
-async function verifyPublishedDownloads({github, context, core}) {
+async function verifyPublishedDownloads({github, context, core, fetchDownload = fetch}) {
   const tag = context.payload.release.tag_name;
   if (!tag.startsWith('v')) throw Error('Invalid release tag');
   const packages = releasePackages(tag.slice(1));
@@ -103,10 +103,29 @@ async function verifyPublishedDownloads({github, context, core}) {
     ...context.repo, release_id: release.id, per_page: 100,
   });
   const downloadRoot = 'https://github.com/' + context.repo.owner + '/' + context.repo.repo + '/releases/download/' + tag + '/';
+  const downloads = [];
   for (const name of packages) {
     const asset = assets.find(item => item.name === name);
-    if (asset?.state !== 'uploaded' || asset.browser_download_url !== downloadRoot + name) {
+    if (asset?.state !== 'uploaded' || asset.browser_download_url !== downloadRoot + name ||
+        !Number.isSafeInteger(asset.size) || asset.size <= 0) {
       throw Error('Missing published download for ' + name);
+    }
+    downloads.push(asset);
+  }
+  for (const asset of downloads) {
+    try {
+      const response = await fetchDownload(asset.browser_download_url, {
+        headers: {Range: 'bytes=0-0', 'Accept-Encoding': 'identity'},
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.status !== 206 || response.headers.get('content-range') !== 'bytes 0-0/' + asset.size ||
+          response.headers.get('content-length') !== '1') {
+        await response.body?.cancel();
+        throw Error('expected a one-byte range for the published file, received HTTP ' + response.status);
+      }
+      if ((await response.arrayBuffer()).byteLength !== 1) throw Error('missing response byte');
+    } catch (error) {
+      throw Error('Public download check failed for ' + asset.name + ': ' + error.message, {cause: error});
     }
   }
   core.notice('Verified all website download links for ' + tag);
