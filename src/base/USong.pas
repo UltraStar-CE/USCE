@@ -1542,7 +1542,7 @@ begin
 
     if ((MedleyFlags and 1) = 0) or (self.PreviewStart <= 0) then //PreviewStart is not set or <=0
     begin
-      if (MedleyFlags and 2) = 2 then
+      if (MedleyFlags and 6) = 6 then
         self.PreviewStart := GetTimeFromBeat(self.Medley.StartBeat, self)  //fallback to MedleyStart
       else
         self.PreviewStart := 0; //else set it to 0, it will be set in FindRefrainStart
@@ -1858,6 +1858,31 @@ var
     self.Medley.FadeOut_time := DEFAULT_FADE_OUT_TIME;
   end;
 
+  function TaggedMedleyPlayable: boolean;
+  var
+    Track, LineIndex, NoteIndex: integer;
+    LastNoteEnd: Int64;
+    HasPoints: boolean;
+  begin
+    // A lead-in before the first note is fine if it falls in the audio.
+    if Medley.StartBeat < -GAP * (BPM / 60000) then
+      Exit(false);
+
+    LastNoteEnd := Low(Integer);
+    HasPoints := false;
+    for Track := 0 to High(Tracks) do
+      for LineIndex := 0 to High(Tracks[Track].Lines) do
+        for NoteIndex := 0 to High(Tracks[Track].Lines[LineIndex].Notes) do
+          with Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
+          begin
+            LastNoteEnd := Max(LastNoteEnd, Int64(StartBeat) + Duration);
+            if (StartBeat >= Medley.StartBeat) and (StartBeat < Medley.EndBeat) and
+               (Duration > 0) and not ScoreExcluded and (ScoreFactor[NoteType] > 0) then
+              HasPoints := true;
+          end;
+    Result := HasPoints and (Medley.EndBeat <= LastNoteEnd);
+  end;
+
   function FindFirstNoteStart(TrackIndex: integer; out StartBeat: integer): boolean;
   var
     LineIndex, NoteIndex: integer;
@@ -2042,7 +2067,13 @@ var
   end;
 begin
   if self.Medley.Source = msTag then
-    Exit;
+  begin
+    if TaggedMedleyPlayable then
+      Exit;
+    self.Medley.Source := msNone;
+    if not HasPreview then
+      PreviewStart := 0;
+  end;
 
   if Length(Tracks) = 0 then
     Exit;
@@ -2235,6 +2266,7 @@ begin
   NotesGAP   := 0;
   Creator    := '';
   PreviewStart := 0;
+  HasPreview := false;
   Medley.Source := msNone;
 
   isDuet := false;
