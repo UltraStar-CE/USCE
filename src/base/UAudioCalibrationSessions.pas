@@ -3,7 +3,7 @@
 unit UAudioCalibrationSessions;
 {$IFDEF FPC}{$MODE Delphi}{$H+}{$ENDIF}
 interface
-uses Classes, SysUtils, UAudioCalibration;
+uses Classes, SysUtils, UAudioCalibration, URemoteMicSlots;
 
 const UnavailablePhoneCaptureOffset = Low(integer);
 
@@ -18,7 +18,7 @@ type
       Fit: TAudioCalibrationResult;
       Estimator: TAudioCalibration;
     end;
-    var FLanes: array[0..11] of TLane;
+    var FLanes: array[0..MaxPhoneMicSlots-1] of TLane;
         FLock: TRTLCriticalSection;
         FCaptureOffsets: TStringList;
     function Reply(Index: integer; const Kind, Reason: string): UTF8String;
