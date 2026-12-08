@@ -1,5 +1,5 @@
 ﻿; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
-; UltraStar Deluxe Installer - Language file: Italian
+; UltraStar Community Edition Installer - Language file: Italian
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 
 !insertmacro LANGFILE_EXT Italian
@@ -61,7 +61,8 @@ ${LangFileString} update_download_connecting "Connessione in corso... "
 ${LangFileString} update_download_sec "s"
 ${LangFileString} update_download_min "min"
 ${LangFileString} update_download_hour "h"
-${LangFileString} update_download_multi ""
+; NSIS needs a nonempty string. The Italian unit abbreviations take no plural suffix.
+${LangFileString} update_download_multi " "
 ${LangFileString} update_download_progress "%dkiB (%d%%) di %dkiB @ %d.%02dkiB/s"
 ${LangFileString} update_download_remaining " (ancora %d %s%s)"
 ${LangFileString} update_download_remain_sec " (ancora 1 secondo)"
