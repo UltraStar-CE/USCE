@@ -40,7 +40,13 @@ for (const file of ['src/base/UParty.pas', 'game/languages/English.ini', 'README
   assert(!selected(file, videoPaths), `Video validation must skip unrelated changes to ${file}`);
 }
 assert.match(workflow('release-candidate.yml'), /  video:\n    needs: plan\n    if: needs\.plan\.outputs\.version != ''\n    uses: \.\/\.github\/workflows\/video\.yml/, 'Release candidates must validate both video backends');
-assert.match(workflow('release-candidate.yml'), /  draft:\n    needs: \[plan, build, video\]/, 'A release draft must wait for video validation');
+assert.match(workflow('release-candidate.yml'), /  flatpak:\n    needs: plan\n    if: needs\.plan\.outputs\.version != ''\n    uses: \.\/\.github\/workflows\/flatpak\.yml/, 'Release candidates must build Flatpaks');
+assert.match(workflow('release-candidate.yml'), /  draft:\n    needs: \[plan, build, video, flatpak\]/, 'A release draft must wait for the platform, video and Flatpak results');
+const releaseDownloads = workflow('release-downloads.yml');
+assert.match(releaseDownloads, /^on:\n  release:\n    types: \[published\]\npermissions:\n  contents: read\njobs:/m,
+  'Website download verification must run after publication with read-only permissions');
+assert.match(releaseDownloads, /ref: refs\/heads\/main\n +persist-credentials: false/,
+  'Website download verification must use the trusted main checkout');
 assert.match(workflow('platform-builds.yml'), /  build_deb:\n    needs: resolve\n    if: inputs\.release-version != ''/, 'Ubuntu packages must build for releases only');
 for (const [file, job] of [['upstream-tracking.yml', 'track'], ['usce-agents.yml', 'publish']]) {
   assert(workflow(file).includes('  ' + job + ':\n    concurrency:\n      group: usce-pr-publication\n      cancel-in-progress: false\n      queue: max'), `${file}: bot publishers must share the publication lock`);

@@ -1,4 +1,4 @@
-import contextlib, io, os, plistlib, runpy, tempfile, unittest, zipfile
+import contextlib, hashlib, io, os, plistlib, runpy, tempfile, unittest, zipfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 version_info = runpy.run_path(str(ROOT / 'generate-version.py'))['version_info']
@@ -33,21 +33,29 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError): version_info('2026.10.0', sha, 1, True, '2026.10.0')
         with self.assertRaises(ValueError): version_info('2026.10.0', sha, 1, release='2026.11.0')
 
-    def test_matching_six_packages_and_portable_archive(self):
+    def test_matching_eight_packages_and_portable_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             source, dest = Path(temp) / 'source', Path(temp) / 'out'
             source.mkdir()
-            for stem, ext in [('windows-installer','.exe'),('linux','.AppImage'),('linux-deb','.deb'),('mac-ARM','.dmg'),('mac-x86','.dmg')]:
+            for stem, ext in [('windows-installer', '.exe'), ('linux', '.AppImage'), ('linux-deb', '.deb'),
+                              ('linux-flatpak-x86_64', '.flatpak'), ('linux-flatpak-aarch64', '.flatpak'),
+                              ('mac-ARM', '.dmg'), ('mac-x86', '.dmg')]:
                 name = 'USCE-' + stem + '-2026.10.0'
                 folder = source / name
                 folder.mkdir()
-                (folder / (name + ext)).write_bytes(b'package')
+                (folder / (name + ext)).write_bytes(name.encode())
             portable = source / 'USCE-windows-portable-2026.10.0'
             portable.mkdir()
             (portable / 'usce.exe').write_bytes(b'game')
             manifest = package(source, dest, '2026.10.0')
-            self.assertEqual(len(manifest), 7)
-            self.assertEqual(len((dest / 'SHA256SUMS').read_text().splitlines()), 7)
+            self.assertEqual(len(manifest), 9)
+            checksums = (dest / 'SHA256SUMS').read_text().splitlines()
+            self.assertEqual(len(checksums), 9)
+            for arch in ('x86_64', 'aarch64'):
+                name = 'USCE-linux-flatpak-' + arch + '.flatpak'
+                payload = ('USCE-linux-flatpak-' + arch + '-2026.10.0').encode()
+                self.assertEqual((dest / name).read_bytes(), payload)
+                self.assertIn(hashlib.sha256(payload).hexdigest() + '  ' + name, checksums)
             with zipfile.ZipFile(str(dest / 'USCE-windows-portable-2026.10.0.zip')) as archive:
                 self.assertEqual(archive.namelist(), ['usce.exe'])
             os.utime(portable / 'usce.exe', (1700000000, 1700000000))
@@ -55,6 +63,19 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(package(source, retry, '2026.10.0'), manifest)
             with self.assertRaises(ValueError): package(source, dest, '2026.10.0')
             with self.assertRaises(ValueError): package(source, Path(temp) / 'wrong', '2026.11.0')
+            flatpak = source / 'USCE-linux-flatpak-aarch64-2026.10.0'
+            wrong_arch = flatpak / 'USCE-linux-flatpak-x86_64-2026.10.0.flatpak'
+            bundle = flatpak / 'USCE-linux-flatpak-aarch64-2026.10.0.flatpak'
+            bundle.rename(wrong_arch)
+            with self.assertRaisesRegex(ValueError, 'artifact name does not match'):
+                package(source, Path(temp) / 'wrong_arch', '2026.10.0')
+            wrong_arch.rename(bundle)
+            bundle.unlink()
+            flatpak.rmdir()
+            with self.assertRaisesRegex(ValueError, 'eight matching platform artifacts'):
+                package(source, Path(temp) / 'missing_flatpak', '2026.10.0')
+            flatpak.mkdir()
+            bundle.write_bytes(b'package')
             (portable / 'usce.exe').unlink()
             with self.assertRaises(ValueError): package(source, Path(temp) / 'missing', '2026.10.0')
 

@@ -35,8 +35,8 @@ After the preparation PR merges, release CI builds Windows, Linux, ARM macOS and
 Intel macOS from that exact revision. It also tests video rendering and playback
 with and without libmpv. The draft GitHub release waits for every platform build
 and both video configurations to pass. It contains the Windows installer,
-portable ZIP, Linux AppImage, Ubuntu 22.04 amd64 DEB, two macOS DMGs, the
-VERSION update feed and SHA256SUMS.
+portable ZIP, Linux AppImage, Ubuntu 22.04 amd64 DEB, x86-64 and ARM64
+Flatpaks, two macOS DMGs, the VERSION update feed and SHA256SUMS.
 Retries retain matching assets and refuse to replace
 different files or move an existing tag. An already published version is never
 overwritten. No workflow merges PRs or publishes a release automatically.
@@ -49,6 +49,13 @@ decides when to publish.
 The updater reads VERSION from the latest published release and downloads its
 matching installer tag. Draft assets become available to users only after human
 publication. README download links point to publicly available tested packages. The first release remains subject to these checks.
+
+Publishing a new latest stable release updates the website's platform suggestion
+and download list through GitHub's release API. The website uses the exact
+download URL GitHub returns for each package. The **Verify published release
+downloads** workflow checks the eight asset URLs on the published tag and
+requests one byte from each public download. Check that run after publishing.
+The website needs no separate deploy for a new release.
 
 ## Generated versions
 
