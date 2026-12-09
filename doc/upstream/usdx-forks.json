@@ -16327,463 +16327,43 @@
     {
       "repository": "IchbinkeinReh/USDX",
       "branch": "master",
-      "head": "3bc82f668710ac1f44832ae4306cf2297569553f",
-      "upstreamHead": "7f49e685c7d7affcd0bd6501f46f6af801e4d880",
-      "comparisonBase": "32a2989274d8f85f54e936eda85faf48b276e480",
-      "comparisonKind": "outside-usce",
-      "ahead": 75,
-      "behind": 777,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/32a2989274d8f85f54e936eda85faf48b276e480...3bc82f668710ac1f44832ae4306cf2297569553f",
+      "head": "d3f57313bda2b8f11ffbb8f1d50671bbca643e2d",
+      "upstreamHead": "3cde228f395436adbfadaa539b6ab5306f764ed0",
+      "comparisonBase": "3bc82f668710ac1f44832ae4306cf2297569553f",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 5,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/3bc82f668710ac1f44832ae4306cf2297569553f...d3f57313bda2b8f11ffbb8f1d50671bbca643e2d",
       "novelCommits": [
         {
-          "sha": "252cadd58a55d460e47c6a0d0ddbf860f11f0f40",
-          "title": "Suche: AND, OR, Klammern und Jahresbereiche",
+          "sha": "751615108176af4077c89e3f09ab913cfbf230a5",
+          "title": "iOS-App: Weboberflaeche am iPhone, Singen in CarPlay",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-01T22:35:57Z"
+          "authoredAt": "2026-12-09T09:38:03Z"
         },
         {
-          "sha": "e315bb33cd767b55a24500c494a8b8e4a37d1f22",
-          "title": "Suche: Bereiche in jeder Suche, Negation mit \"!\"",
+          "sha": "0f358da2bed6c7a6eac834b84260a8f7be03c64e",
+          "title": "iOS-Ablauf auf macos-15-intel: fuer arm64 gab es keinen Runner",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T05:20:31Z"
+          "authoredAt": "2026-12-09T09:53:40Z"
         },
         {
-          "sha": "6c3e71d7b87c77ddd8a430738c427fe61564dc08",
-          "title": "Merge: Suchsyntax mit AND, OR, Klammern, Bereichen und Negation",
+          "sha": "b51a9b81905bf5694bbcac1a26d79a38c5bbf8ad",
+          "title": "Windows-Build: mingw-w64-x86_64-tools gibt es in MSYS2 nicht mehr",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T05:24:26Z"
+          "authoredAt": "2026-12-09T11:11:14Z"
         },
         {
-          "sha": "e633b7264ca0f662a686bd1b7371b0f3ace9c9a1",
-          "title": "Suchen speichern und laden",
+          "sha": "0c5ce2f7c832666a1bc2ce93f5680022d06d5979",
+          "title": "iOS-Ablauf: App fuers Geraet bauen, unsignierte IPA als Artefakt",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:12:58Z"
+          "authoredAt": "2026-12-09T11:21:42Z"
         },
         {
-          "sha": "fd5da4c64dca91feb278c2f97ab105891419a0b5",
-          "title": "Merge: Suchen speichern und laden",
+          "sha": "d3f57313bda2b8f11ffbb8f1d50671bbca643e2d",
+          "title": "iOS: Start ohne Siri-Berechtigung stuerzt nicht mehr ab",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:20:44Z"
-        },
-        {
-          "sha": "4b57fea6cc84c8fba1dafd972a2450d94adcc4d6",
-          "title": "Absturz beim Speichern einer Suche: Namenskollision aufgeloest",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:40:48Z"
-        },
-        {
-          "sha": "25b774dddcdb0b3d97eeb77edb6babf1e75031b1",
-          "title": "Merge: Absturz beim Speichern einer Suche behoben",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:43:32Z"
-        },
-        {
-          "sha": "8b21eae5855ed0036a003c826b6cfa074b4fce03",
-          "title": "Suche: vorhandene Werte mit Hoch/Runter durchblaettern",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T08:38:47Z"
-        },
-        {
-          "sha": "7e368371a553304250e65edf08cf150212333c8f",
-          "title": "Suche: Werte in allen Modi durchblaettern, mit Sprung zum getippten Anfang",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T13:17:33Z"
-        },
-        {
-          "sha": "4e51cacb3ade1b367a1762b617355221597ff963",
-          "title": "Lieder parallel einlesen, Dateiliste blockweise vergroessern",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T15:56:11Z"
-        },
-        {
-          "sha": "077a45a2288606187ea1c32b1f5023d3dc790d15",
-          "title": "CI: naechtlichen Bau entfernt, automatische Release ergaenzt",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:02:50Z"
-        },
-        {
-          "sha": "df575acf5b39c0a2ef06010c34f02b3ea17e0546",
-          "title": "CI: Release lud ein fremdes Artefakt mit und scheiterte daran",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:12:44Z"
-        },
-        {
-          "sha": "60fdee1e1c51d699dd7d3bbd428b3bd1e3fdf35c",
-          "title": "Merge upstream/master",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:19:09Z"
-        },
-        {
-          "sha": "3fdc6317eeef89328d4a4a66eacfbb647e64a99e",
-          "title": "CI: eigenes Tag-Schema fuer die automatischen Releases",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:22:27Z"
-        },
-        {
-          "sha": "50bf0fedf5addb636e5a5521c2692656e6092b06",
-          "title": "Weboberflaeche zur Fernbedienung mit --web",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T17:01:40Z"
-        },
-        {
-          "sha": "b6b7a5a5356b6d30b7f6daaff3ae33d69279375e",
-          "title": "Weboberflaeche: Dokumentation nachgereicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T17:02:14Z"
-        },
-        {
-          "sha": "9208dc1e87f66c42dd7d7d55718ca1e8226ff63f",
-          "title": "Merge: Weboberflaeche zur Fernbedienung (--web)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T18:04:00Z"
-        },
-        {
-          "sha": "49194e7058a2a7762c265ff12f155deb1f5e443c",
-          "title": "Singen im Browser unter --web",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T13:09:46Z"
-        },
-        {
-          "sha": "9d2889094b4055e14af70a1225a85eb62bd28d93",
-          "title": "Duette im Browser: zwei Stimmen, zwei Mikrofone, zwei Wertungen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T15:45:15Z"
-        },
-        {
-          "sha": "c5bfdd6d4500c47a8455950cb7f55cae98a2634f",
-          "title": "Webbetrieb ohne OpenGL: --web-only",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T15:57:18Z"
-        },
-        {
-          "sha": "0013a86a1b6de39666048529fdbbf2e1a542b340",
-          "title": "Video im Browser, Hintergrundbild als Rueckfall",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T16:51:32Z"
-        },
-        {
-          "sha": "cecbb5477dc5efd661441c89e81e6a0a1e3cb556",
-          "title": "Liedtext faerbt sich mit, und ein Vorlauf zeigt den Einsatz an",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T16:59:04Z"
-        },
-        {
-          "sha": "4e5bfce652866e3072b3c2155fafeae6de38e7c7",
-          "title": "Zeilenanzeiger aus dem Spiel portieren statt selbst erfinden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:01:42Z"
-        },
-        {
-          "sha": "17fda0f7bd4063b8fff0506d01c55b1b89cb07e4",
-          "title": "--webhost: Bindeadresse waehlbar",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:17:25Z"
-        },
-        {
-          "sha": "8bed487fb4a81fb8823ff19ade549d958b55f686",
-          "title": "WEB.md: Betrieb hinter einem Vorschalt-Server",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:21:04Z"
-        },
-        {
-          "sha": "cf5f2a4095b7e3371facc77e29ef792d6b6985ca",
-          "title": "Antworten stueckeln: hoechstens 8 MB je Anfrage im Speicher",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:47:34Z"
-        },
-        {
-          "sha": "85598eef346e333ae454346c93bfcf1773b21f8a",
-          "title": "Gesungene Balken statt Spielstellen-Linie",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:15:52Z"
-        },
-        {
-          "sha": "446e84dd62893c29e54087685d85914ac04cced4",
-          "title": "Textband mit zwei Zeilen, Anzeiger endlich sichtbar",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:27:43Z"
-        },
-        {
-          "sha": "369cc4c6f25dadcdfe0f29e96de7ffe8ba59961d",
-          "title": "Liedauswahl und Singen trennen, auf dem Handy Vollbild und Querformat",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:34:04Z"
-        },
-        {
-          "sha": "b87df4caaa24d29a87619cc1762f7e6ac651554b",
-          "title": "Leerzeichen erhalten, in CSS-Punkten zeichnen, Vorschau weiss, Favicon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:39:43Z"
-        },
-        {
-          "sha": "22728369943d133c10ef13ec90eca10aef62586d",
-          "title": "Mikrofon automatisch pegeln, Anzeiger auf die Textzeile, Start von Hand",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:09:35Z"
-        },
-        {
-          "sha": "5072624b60b731aad01f5fd63d8b6febb4745dfd",
-          "title": "Tonhoehenerkennung durch das Verfahren des Spiels ersetzen (CAMDF)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:27:45Z"
-        },
-        {
-          "sha": "eee8283b111347df1a386a205485ee829001c8ac",
-          "title": "Schwierigkeitsstufen wie im Original, Voreinstellung leicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:35:19Z"
-        },
-        {
-          "sha": "69ee661a0a7c7a4b8245ec4752104af688146ff9",
-          "title": "Auch bei Sololiedern zu zweit singen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:37:23Z"
-        },
-        {
-          "sha": "a8d37b045103227c8b245fa1a70cf91fdc30ca5e",
-          "title": "Schrumpfende Notenfuellung entfernen, Fortschrittsbalken hinzufuegen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:42:29Z"
-        },
-        {
-          "sha": "9f8d5a9e180e0ce40fdad91de398b0d264a170d1",
-          "title": "Buehne aufraeumen: kein Fussbereich, Punkte in der Bahn, Text je nach Lage",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:51:10Z"
-        },
-        {
-          "sha": "2d228002670600728fc2e00244a3ebadc69e46c5",
-          "title": "Ergebnisseite nach dem Lied, Vollbild ueberall, Kopfleiste raus im Vollbild",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:55:11Z"
-        },
-        {
-          "sha": "7c771529eaffa2f1462a56d4af2c1b817be431f5",
-          "title": "Zeilenbonus und Bewertung je Zeile wie im Original",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T05:09:06Z"
-        },
-        {
-          "sha": "c53572ec37bfbeb0b73dcbd7d684a391bda23a6a",
-          "title": "Favicon: schraeges Handmikrofon statt Studiomikrofon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T06:45:44Z"
-        },
-        {
-          "sha": "b2ec25fe691d71c9d1fccf5e8aa9b0a5d1d5fa51",
-          "title": "500er beim Laden beheben: Connection: close an jede Antwort",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:40:42Z"
-        },
-        {
-          "sha": "337e7c84a3ae6b50597e899695276707d4d9be96",
-          "title": "Adressen ohne Zugangsdaten bauen - Seite blieb sonst leer",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:44:09Z"
-        },
-        {
-          "sha": "15f71fefc82a99975c246a125e804b23ce15e1b8",
-          "title": "Ergebnisseite reparieren, Noten ausblenden, Spulen per Doppeltipp",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:58:57Z"
-        },
-        {
-          "sha": "b1d13448076ef3a2bb9b589049de93a58587fc50",
-          "title": "Spulen: kein Zeichen mehr einblenden, fuenf statt zehn Sekunden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T08:10:03Z"
-        },
-        {
-          "sha": "91442d144849a0356c3a78fd2a2ecfa2c71c3508",
-          "title": "Suchtexte beim Veroeffentlichen vorbereiten statt bei jeder Anfrage",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:00:45Z"
-        },
-        {
-          "sha": "e48d1269939000321769c912982200c5bb3a806f",
-          "title": "Lieder mit langen Pfaden wurden lautlos uebersprungen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:07:10Z"
-        },
-        {
-          "sha": "1aff0ad768bfbac5c583e1220f216ca30c2cc7ff",
-          "title": "Liederliste alphabetisch sortieren und seitenweise nachladen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:11:53Z"
-        },
-        {
-          "sha": "9b5c2bc6ef821f5d873a7d358bdac7bd188706d9",
-          "title": "Auswahlleiste festsetzen, Titelbilder in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T13:11:39Z"
-        },
-        {
-          "sha": "5bee56712706fc20eabef4e44fcfb234ebd6c012",
-          "title": "Liedauswahl und Singen in der URL festhalten, Neustart bei Nochmal singen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-07T17:46:42Z"
-        },
-        {
-          "sha": "dfecb477b817b87213a42d325b86f9a221d9d638",
-          "title": "Liedvorschau, Zufallslied, Trefferzahl und echtes Favicon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-07T18:19:43Z"
-        },
-        {
-          "sha": "ee0e469ecfb2201068cb18de08fd80b55af2dcbc",
-          "title": "Mehrspieler-Lobbys: gemeinsames Singen mit synchronisierter Wiedergabe",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:25:34Z"
-        },
-        {
-          "sha": "b75a19720f076301b60af643c4228238f3e2c418",
-          "title": "Nochmal singen: /start meldete faelschlich \"kein Lied ausgewaehlt\"",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:32:15Z"
-        },
-        {
-          "sha": "37f2b726d86be063fbf2101cece4767b4d38fd92",
-          "title": "Zeilenanzeiger fehlte manchmal trotz laufender Gesangspause",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:41:11Z"
-        },
-        {
-          "sha": "b06fe3252fbe43fd8117d494ef14335da05aaa4c",
-          "title": "Linux-ARM64-Build in CI und Release aufnehmen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-11T07:37:52Z"
-        },
-        {
-          "sha": "9ee336272fedfceded66282d653415ef77dbedc3",
-          "title": "Lieddateien verschluesselt ausliefern, eigene Vorschau, Zaehlung des Gesungenen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-20T23:01:36Z"
-        },
-        {
-          "sha": "7af00040546a6f095d399aab128fea6c340a96bb",
-          "title": "Dienstarbeiter darf nicht hinter der Anmeldung stehen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T09:53:45Z"
-        },
-        {
-          "sha": "37131de47bb8a4516f6f75a90e69d27375144ea6",
-          "title": "Ton und Video erst beim Singen holen, nicht schon in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T09:59:56Z"
-        },
-        {
-          "sha": "e94acb05149d4b51f98fdb0b36c264dcbd5c8993",
-          "title": "Ton, Video und Bild schon beim Betreten der Buehne holen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T10:56:25Z"
-        },
-        {
-          "sha": "85929a31afacf862734cbcdab4a520ebc9c61f3b",
-          "title": "Anmeldung des Dienstarbeiters wiederholen, statt aufzugeben",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-22T21:10:50Z"
-        },
-        {
-          "sha": "b982904e8d87d5bbc3c73194d29934ddbf4163d3",
-          "title": "Dienstarbeiter anmelden, ohne auf die Sitzung zu warten",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-22T21:24:51Z"
-        },
-        {
-          "sha": "44a1e78029917b947720b5fc61d1cad7f2b112e4",
-          "title": "Added possibility to sing karaoke version of if available",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-23T17:23:41Z"
-        },
-        {
-          "sha": "e521fe424135648462045890f02da6087ad564b9",
-          "title": "Add make install-web target for deploying the karaoke server",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-23T20:24:21Z"
-        },
-        {
-          "sha": "a040176625fb25965db64131b1bb19a259dd5aad",
-          "title": "Duett: beide Texte immer zeigen, Original als Voreinstellung",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-26T14:35:44Z"
-        },
-        {
-          "sha": "c7bf9fd6077ad181cea75060a528eb0b90feb0a9",
-          "title": "Nur Lieder mit Tondatei und Vorschau in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-26T14:41:59Z"
-        },
-        {
-          "sha": "c9b174782bb15e33960aacbb4488a110383558da",
-          "title": "Startseite mit Party- und Radio-Modus",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T09:44:50Z"
-        },
-        {
-          "sha": "38aab976582d82ed0ac9b7951ef2b41bde6ec7ed",
-          "title": "Radio: Start haengt nicht mehr, Titel beim Liedwechsel einblenden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T13:46:56Z"
-        },
-        {
-          "sha": "28177302eb081ee815075cbca8b7c112b09c591a",
-          "title": "Radio: Knoepfe in der Pause fuer Karaoke, vorheriges und naechstes Lied",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T13:57:54Z"
-        },
-        {
-          "sha": "3a62a1fd911154df781acd8a9439479d38a28bef",
-          "title": "Weboberflaeche als installierbare App (PWA)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T14:11:29Z"
-        },
-        {
-          "sha": "ca319248e2f66ab4440c68406c4d0bd33e31f121",
-          "title": "Startseite: Installieren-Knopf zuverlaessig, sonst Hinweis je Geraet",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T14:30:18Z"
-        },
-        {
-          "sha": "ee8ea325138ed85bf5a20ef4624ea66f306cb6e5",
-          "title": "Duett-Text so gross wie beim Sololied, Bildschirm auf der Buehne wach",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:18:17Z"
-        },
-        {
-          "sha": "354e1fc1e05c313c9072b381928fe11e43a6c065",
-          "title": "Seite fuer Impressum, Datenschutz und Lizenzen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:30:07Z"
-        },
-        {
-          "sha": "47eae15d28ae63b04f91732911ba59c6e9d5f07f",
-          "title": "WEB.md: 401-Seite ohne Umlaut-Bytes (Apache schickt sie als iso-8859-1)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:31:14Z"
-        },
-        {
-          "sha": "5830883d379a98d96881f6bb7bc0ff54212b1968",
-          "title": "Chromes Installationsbanner nicht mehr unterdruecken",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T21:13:10Z"
-        },
-        {
-          "sha": "e48063309bdc81f40943a60372d240bb8e3e4668",
-          "title": "Web: Lied ab #START und bis #END spielen wie im Spiel",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T22:01:15Z"
-        },
-        {
-          "sha": "38ccc45c421734c1f546bfd90f8cd88a2b5e098a",
-          "title": "Radio: Vollbild verlassen beendet das Radio nicht mehr",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-30T00:34:08Z"
-        },
-        {
-          "sha": "3bc82f668710ac1f44832ae4306cf2297569553f",
-          "title": "Pause zeigt alles zum Lied, Hinweis bei neuer Version, Karaoke-Wechsel zaehlt nicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-10-11T11:18:57Z"
+          "authoredAt": "2026-12-09T16:25:49Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -16791,913 +16371,541 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "252cadd58a55d460e47c6a0d0ddbf860f11f0f40",
-          "title": "Suche: AND, OR, Klammern und Jahresbereiche",
+          "sha": "751615108176af4077c89e3f09ab913cfbf230a5",
+          "title": "iOS-App: Weboberflaeche am iPhone, Singen in CarPlay",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-01T22:35:57Z"
+          "authoredAt": "2026-12-09T09:38:03Z"
         },
         {
-          "sha": "e315bb33cd767b55a24500c494a8b8e4a37d1f22",
-          "title": "Suche: Bereiche in jeder Suche, Negation mit \"!\"",
+          "sha": "0f358da2bed6c7a6eac834b84260a8f7be03c64e",
+          "title": "iOS-Ablauf auf macos-15-intel: fuer arm64 gab es keinen Runner",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T05:20:31Z"
+          "authoredAt": "2026-12-09T09:53:40Z"
         },
         {
-          "sha": "6c3e71d7b87c77ddd8a430738c427fe61564dc08",
-          "title": "Merge: Suchsyntax mit AND, OR, Klammern, Bereichen und Negation",
+          "sha": "b51a9b81905bf5694bbcac1a26d79a38c5bbf8ad",
+          "title": "Windows-Build: mingw-w64-x86_64-tools gibt es in MSYS2 nicht mehr",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T05:24:26Z"
+          "authoredAt": "2026-12-09T11:11:14Z"
         },
         {
-          "sha": "e633b7264ca0f662a686bd1b7371b0f3ace9c9a1",
-          "title": "Suchen speichern und laden",
+          "sha": "0c5ce2f7c832666a1bc2ce93f5680022d06d5979",
+          "title": "iOS-Ablauf: App fuers Geraet bauen, unsignierte IPA als Artefakt",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:12:58Z"
+          "authoredAt": "2026-12-09T11:21:42Z"
         },
         {
-          "sha": "fd5da4c64dca91feb278c2f97ab105891419a0b5",
-          "title": "Merge: Suchen speichern und laden",
+          "sha": "d3f57313bda2b8f11ffbb8f1d50671bbca643e2d",
+          "title": "iOS: Start ohne Siri-Berechtigung stuerzt nicht mehr ab",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:20:44Z"
-        },
-        {
-          "sha": "4b57fea6cc84c8fba1dafd972a2450d94adcc4d6",
-          "title": "Absturz beim Speichern einer Suche: Namenskollision aufgeloest",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:40:48Z"
-        },
-        {
-          "sha": "25b774dddcdb0b3d97eeb77edb6babf1e75031b1",
-          "title": "Merge: Absturz beim Speichern einer Suche behoben",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:43:32Z"
-        },
-        {
-          "sha": "8b21eae5855ed0036a003c826b6cfa074b4fce03",
-          "title": "Suche: vorhandene Werte mit Hoch/Runter durchblaettern",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T08:38:47Z"
-        },
-        {
-          "sha": "7e368371a553304250e65edf08cf150212333c8f",
-          "title": "Suche: Werte in allen Modi durchblaettern, mit Sprung zum getippten Anfang",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T13:17:33Z"
-        },
-        {
-          "sha": "4e51cacb3ade1b367a1762b617355221597ff963",
-          "title": "Lieder parallel einlesen, Dateiliste blockweise vergroessern",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T15:56:11Z"
-        },
-        {
-          "sha": "077a45a2288606187ea1c32b1f5023d3dc790d15",
-          "title": "CI: naechtlichen Bau entfernt, automatische Release ergaenzt",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:02:50Z"
-        },
-        {
-          "sha": "df575acf5b39c0a2ef06010c34f02b3ea17e0546",
-          "title": "CI: Release lud ein fremdes Artefakt mit und scheiterte daran",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:12:44Z"
-        },
-        {
-          "sha": "60fdee1e1c51d699dd7d3bbd428b3bd1e3fdf35c",
-          "title": "Merge upstream/master",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:19:09Z"
-        },
-        {
-          "sha": "3fdc6317eeef89328d4a4a66eacfbb647e64a99e",
-          "title": "CI: eigenes Tag-Schema fuer die automatischen Releases",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:22:27Z"
-        },
-        {
-          "sha": "50bf0fedf5addb636e5a5521c2692656e6092b06",
-          "title": "Weboberflaeche zur Fernbedienung mit --web",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T17:01:40Z"
-        },
-        {
-          "sha": "b6b7a5a5356b6d30b7f6daaff3ae33d69279375e",
-          "title": "Weboberflaeche: Dokumentation nachgereicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T17:02:14Z"
-        },
-        {
-          "sha": "9208dc1e87f66c42dd7d7d55718ca1e8226ff63f",
-          "title": "Merge: Weboberflaeche zur Fernbedienung (--web)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T18:04:00Z"
-        },
-        {
-          "sha": "49194e7058a2a7762c265ff12f155deb1f5e443c",
-          "title": "Singen im Browser unter --web",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T13:09:46Z"
-        },
-        {
-          "sha": "9d2889094b4055e14af70a1225a85eb62bd28d93",
-          "title": "Duette im Browser: zwei Stimmen, zwei Mikrofone, zwei Wertungen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T15:45:15Z"
-        },
-        {
-          "sha": "c5bfdd6d4500c47a8455950cb7f55cae98a2634f",
-          "title": "Webbetrieb ohne OpenGL: --web-only",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T15:57:18Z"
-        },
-        {
-          "sha": "0013a86a1b6de39666048529fdbbf2e1a542b340",
-          "title": "Video im Browser, Hintergrundbild als Rueckfall",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T16:51:32Z"
-        },
-        {
-          "sha": "cecbb5477dc5efd661441c89e81e6a0a1e3cb556",
-          "title": "Liedtext faerbt sich mit, und ein Vorlauf zeigt den Einsatz an",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T16:59:04Z"
-        },
-        {
-          "sha": "4e5bfce652866e3072b3c2155fafeae6de38e7c7",
-          "title": "Zeilenanzeiger aus dem Spiel portieren statt selbst erfinden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:01:42Z"
-        },
-        {
-          "sha": "17fda0f7bd4063b8fff0506d01c55b1b89cb07e4",
-          "title": "--webhost: Bindeadresse waehlbar",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:17:25Z"
-        },
-        {
-          "sha": "8bed487fb4a81fb8823ff19ade549d958b55f686",
-          "title": "WEB.md: Betrieb hinter einem Vorschalt-Server",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:21:04Z"
-        },
-        {
-          "sha": "cf5f2a4095b7e3371facc77e29ef792d6b6985ca",
-          "title": "Antworten stueckeln: hoechstens 8 MB je Anfrage im Speicher",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:47:34Z"
-        },
-        {
-          "sha": "85598eef346e333ae454346c93bfcf1773b21f8a",
-          "title": "Gesungene Balken statt Spielstellen-Linie",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:15:52Z"
-        },
-        {
-          "sha": "446e84dd62893c29e54087685d85914ac04cced4",
-          "title": "Textband mit zwei Zeilen, Anzeiger endlich sichtbar",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:27:43Z"
-        },
-        {
-          "sha": "369cc4c6f25dadcdfe0f29e96de7ffe8ba59961d",
-          "title": "Liedauswahl und Singen trennen, auf dem Handy Vollbild und Querformat",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:34:04Z"
-        },
-        {
-          "sha": "b87df4caaa24d29a87619cc1762f7e6ac651554b",
-          "title": "Leerzeichen erhalten, in CSS-Punkten zeichnen, Vorschau weiss, Favicon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:39:43Z"
-        },
-        {
-          "sha": "22728369943d133c10ef13ec90eca10aef62586d",
-          "title": "Mikrofon automatisch pegeln, Anzeiger auf die Textzeile, Start von Hand",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:09:35Z"
-        },
-        {
-          "sha": "5072624b60b731aad01f5fd63d8b6febb4745dfd",
-          "title": "Tonhoehenerkennung durch das Verfahren des Spiels ersetzen (CAMDF)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:27:45Z"
-        },
-        {
-          "sha": "eee8283b111347df1a386a205485ee829001c8ac",
-          "title": "Schwierigkeitsstufen wie im Original, Voreinstellung leicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:35:19Z"
-        },
-        {
-          "sha": "69ee661a0a7c7a4b8245ec4752104af688146ff9",
-          "title": "Auch bei Sololiedern zu zweit singen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:37:23Z"
-        },
-        {
-          "sha": "a8d37b045103227c8b245fa1a70cf91fdc30ca5e",
-          "title": "Schrumpfende Notenfuellung entfernen, Fortschrittsbalken hinzufuegen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:42:29Z"
-        },
-        {
-          "sha": "9f8d5a9e180e0ce40fdad91de398b0d264a170d1",
-          "title": "Buehne aufraeumen: kein Fussbereich, Punkte in der Bahn, Text je nach Lage",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:51:10Z"
-        },
-        {
-          "sha": "2d228002670600728fc2e00244a3ebadc69e46c5",
-          "title": "Ergebnisseite nach dem Lied, Vollbild ueberall, Kopfleiste raus im Vollbild",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:55:11Z"
-        },
-        {
-          "sha": "7c771529eaffa2f1462a56d4af2c1b817be431f5",
-          "title": "Zeilenbonus und Bewertung je Zeile wie im Original",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T05:09:06Z"
-        },
-        {
-          "sha": "c53572ec37bfbeb0b73dcbd7d684a391bda23a6a",
-          "title": "Favicon: schraeges Handmikrofon statt Studiomikrofon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T06:45:44Z"
-        },
-        {
-          "sha": "b2ec25fe691d71c9d1fccf5e8aa9b0a5d1d5fa51",
-          "title": "500er beim Laden beheben: Connection: close an jede Antwort",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:40:42Z"
-        },
-        {
-          "sha": "337e7c84a3ae6b50597e899695276707d4d9be96",
-          "title": "Adressen ohne Zugangsdaten bauen - Seite blieb sonst leer",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:44:09Z"
-        },
-        {
-          "sha": "15f71fefc82a99975c246a125e804b23ce15e1b8",
-          "title": "Ergebnisseite reparieren, Noten ausblenden, Spulen per Doppeltipp",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:58:57Z"
-        },
-        {
-          "sha": "b1d13448076ef3a2bb9b589049de93a58587fc50",
-          "title": "Spulen: kein Zeichen mehr einblenden, fuenf statt zehn Sekunden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T08:10:03Z"
-        },
-        {
-          "sha": "91442d144849a0356c3a78fd2a2ecfa2c71c3508",
-          "title": "Suchtexte beim Veroeffentlichen vorbereiten statt bei jeder Anfrage",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:00:45Z"
-        },
-        {
-          "sha": "e48d1269939000321769c912982200c5bb3a806f",
-          "title": "Lieder mit langen Pfaden wurden lautlos uebersprungen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:07:10Z"
-        },
-        {
-          "sha": "1aff0ad768bfbac5c583e1220f216ca30c2cc7ff",
-          "title": "Liederliste alphabetisch sortieren und seitenweise nachladen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:11:53Z"
-        },
-        {
-          "sha": "9b5c2bc6ef821f5d873a7d358bdac7bd188706d9",
-          "title": "Auswahlleiste festsetzen, Titelbilder in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T13:11:39Z"
-        },
-        {
-          "sha": "5bee56712706fc20eabef4e44fcfb234ebd6c012",
-          "title": "Liedauswahl und Singen in der URL festhalten, Neustart bei Nochmal singen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-07T17:46:42Z"
-        },
-        {
-          "sha": "dfecb477b817b87213a42d325b86f9a221d9d638",
-          "title": "Liedvorschau, Zufallslied, Trefferzahl und echtes Favicon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-07T18:19:43Z"
-        },
-        {
-          "sha": "ee0e469ecfb2201068cb18de08fd80b55af2dcbc",
-          "title": "Mehrspieler-Lobbys: gemeinsames Singen mit synchronisierter Wiedergabe",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:25:34Z"
-        },
-        {
-          "sha": "b75a19720f076301b60af643c4228238f3e2c418",
-          "title": "Nochmal singen: /start meldete faelschlich \"kein Lied ausgewaehlt\"",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:32:15Z"
-        },
-        {
-          "sha": "37f2b726d86be063fbf2101cece4767b4d38fd92",
-          "title": "Zeilenanzeiger fehlte manchmal trotz laufender Gesangspause",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:41:11Z"
-        },
-        {
-          "sha": "b06fe3252fbe43fd8117d494ef14335da05aaa4c",
-          "title": "Linux-ARM64-Build in CI und Release aufnehmen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-11T07:37:52Z"
-        },
-        {
-          "sha": "9ee336272fedfceded66282d653415ef77dbedc3",
-          "title": "Lieddateien verschluesselt ausliefern, eigene Vorschau, Zaehlung des Gesungenen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-20T23:01:36Z"
-        },
-        {
-          "sha": "7af00040546a6f095d399aab128fea6c340a96bb",
-          "title": "Dienstarbeiter darf nicht hinter der Anmeldung stehen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T09:53:45Z"
-        },
-        {
-          "sha": "37131de47bb8a4516f6f75a90e69d27375144ea6",
-          "title": "Ton und Video erst beim Singen holen, nicht schon in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T09:59:56Z"
-        },
-        {
-          "sha": "e94acb05149d4b51f98fdb0b36c264dcbd5c8993",
-          "title": "Ton, Video und Bild schon beim Betreten der Buehne holen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T10:56:25Z"
-        },
-        {
-          "sha": "85929a31afacf862734cbcdab4a520ebc9c61f3b",
-          "title": "Anmeldung des Dienstarbeiters wiederholen, statt aufzugeben",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-22T21:10:50Z"
-        },
-        {
-          "sha": "b982904e8d87d5bbc3c73194d29934ddbf4163d3",
-          "title": "Dienstarbeiter anmelden, ohne auf die Sitzung zu warten",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-22T21:24:51Z"
-        },
-        {
-          "sha": "44a1e78029917b947720b5fc61d1cad7f2b112e4",
-          "title": "Added possibility to sing karaoke version of if available",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-23T17:23:41Z"
-        },
-        {
-          "sha": "e521fe424135648462045890f02da6087ad564b9",
-          "title": "Add make install-web target for deploying the karaoke server",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-23T20:24:21Z"
-        },
-        {
-          "sha": "a040176625fb25965db64131b1bb19a259dd5aad",
-          "title": "Duett: beide Texte immer zeigen, Original als Voreinstellung",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-26T14:35:44Z"
-        },
-        {
-          "sha": "c7bf9fd6077ad181cea75060a528eb0b90feb0a9",
-          "title": "Nur Lieder mit Tondatei und Vorschau in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-26T14:41:59Z"
-        },
-        {
-          "sha": "c9b174782bb15e33960aacbb4488a110383558da",
-          "title": "Startseite mit Party- und Radio-Modus",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T09:44:50Z"
-        },
-        {
-          "sha": "38aab976582d82ed0ac9b7951ef2b41bde6ec7ed",
-          "title": "Radio: Start haengt nicht mehr, Titel beim Liedwechsel einblenden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T13:46:56Z"
-        },
-        {
-          "sha": "28177302eb081ee815075cbca8b7c112b09c591a",
-          "title": "Radio: Knoepfe in der Pause fuer Karaoke, vorheriges und naechstes Lied",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T13:57:54Z"
-        },
-        {
-          "sha": "3a62a1fd911154df781acd8a9439479d38a28bef",
-          "title": "Weboberflaeche als installierbare App (PWA)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T14:11:29Z"
-        },
-        {
-          "sha": "ca319248e2f66ab4440c68406c4d0bd33e31f121",
-          "title": "Startseite: Installieren-Knopf zuverlaessig, sonst Hinweis je Geraet",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T14:30:18Z"
-        },
-        {
-          "sha": "ee8ea325138ed85bf5a20ef4624ea66f306cb6e5",
-          "title": "Duett-Text so gross wie beim Sololied, Bildschirm auf der Buehne wach",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:18:17Z"
-        },
-        {
-          "sha": "354e1fc1e05c313c9072b381928fe11e43a6c065",
-          "title": "Seite fuer Impressum, Datenschutz und Lizenzen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:30:07Z"
-        },
-        {
-          "sha": "47eae15d28ae63b04f91732911ba59c6e9d5f07f",
-          "title": "WEB.md: 401-Seite ohne Umlaut-Bytes (Apache schickt sie als iso-8859-1)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:31:14Z"
-        },
-        {
-          "sha": "5830883d379a98d96881f6bb7bc0ff54212b1968",
-          "title": "Chromes Installationsbanner nicht mehr unterdruecken",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T21:13:10Z"
-        },
-        {
-          "sha": "e48063309bdc81f40943a60372d240bb8e3e4668",
-          "title": "Web: Lied ab #START und bis #END spielen wie im Spiel",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T22:01:15Z"
-        },
-        {
-          "sha": "38ccc45c421734c1f546bfd90f8cd88a2b5e098a",
-          "title": "Radio: Vollbild verlassen beendet das Radio nicht mehr",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-30T00:34:08Z"
-        },
-        {
-          "sha": "3bc82f668710ac1f44832ae4306cf2297569553f",
-          "title": "Pause zeigt alles zum Lied, Hinweis bei neuer Version, Karaoke-Wechsel zaehlt nicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-10-11T11:18:57Z"
+          "authoredAt": "2026-12-09T16:25:49Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "252cadd58a55d460e47c6a0d0ddbf860f11f0f40",
-          "title": "Suche: AND, OR, Klammern und Jahresbereiche",
+          "sha": "751615108176af4077c89e3f09ab913cfbf230a5",
+          "title": "iOS-App: Weboberflaeche am iPhone, Singen in CarPlay",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-01T22:35:57Z"
+          "authoredAt": "2026-12-09T09:38:03Z"
         },
         {
-          "sha": "e315bb33cd767b55a24500c494a8b8e4a37d1f22",
-          "title": "Suche: Bereiche in jeder Suche, Negation mit \"!\"",
+          "sha": "0f358da2bed6c7a6eac834b84260a8f7be03c64e",
+          "title": "iOS-Ablauf auf macos-15-intel: fuer arm64 gab es keinen Runner",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T05:20:31Z"
+          "authoredAt": "2026-12-09T09:53:40Z"
         },
         {
-          "sha": "6c3e71d7b87c77ddd8a430738c427fe61564dc08",
-          "title": "Merge: Suchsyntax mit AND, OR, Klammern, Bereichen und Negation",
+          "sha": "b51a9b81905bf5694bbcac1a26d79a38c5bbf8ad",
+          "title": "Windows-Build: mingw-w64-x86_64-tools gibt es in MSYS2 nicht mehr",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T05:24:26Z"
+          "authoredAt": "2026-12-09T11:11:14Z"
         },
         {
-          "sha": "e633b7264ca0f662a686bd1b7371b0f3ace9c9a1",
-          "title": "Suchen speichern und laden",
+          "sha": "0c5ce2f7c832666a1bc2ce93f5680022d06d5979",
+          "title": "iOS-Ablauf: App fuers Geraet bauen, unsignierte IPA als Artefakt",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:12:58Z"
+          "authoredAt": "2026-12-09T11:21:42Z"
         },
         {
-          "sha": "fd5da4c64dca91feb278c2f97ab105891419a0b5",
-          "title": "Merge: Suchen speichern und laden",
+          "sha": "d3f57313bda2b8f11ffbb8f1d50671bbca643e2d",
+          "title": "iOS: Start ohne Siri-Berechtigung stuerzt nicht mehr ab",
           "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:20:44Z"
-        },
-        {
-          "sha": "4b57fea6cc84c8fba1dafd972a2450d94adcc4d6",
-          "title": "Absturz beim Speichern einer Suche: Namenskollision aufgeloest",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:40:48Z"
-        },
-        {
-          "sha": "25b774dddcdb0b3d97eeb77edb6babf1e75031b1",
-          "title": "Merge: Absturz beim Speichern einer Suche behoben",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T06:43:32Z"
-        },
-        {
-          "sha": "8b21eae5855ed0036a003c826b6cfa074b4fce03",
-          "title": "Suche: vorhandene Werte mit Hoch/Runter durchblaettern",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T08:38:47Z"
-        },
-        {
-          "sha": "7e368371a553304250e65edf08cf150212333c8f",
-          "title": "Suche: Werte in allen Modi durchblaettern, mit Sprung zum getippten Anfang",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T13:17:33Z"
-        },
-        {
-          "sha": "4e51cacb3ade1b367a1762b617355221597ff963",
-          "title": "Lieder parallel einlesen, Dateiliste blockweise vergroessern",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T15:56:11Z"
-        },
-        {
-          "sha": "077a45a2288606187ea1c32b1f5023d3dc790d15",
-          "title": "CI: naechtlichen Bau entfernt, automatische Release ergaenzt",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:02:50Z"
-        },
-        {
-          "sha": "df575acf5b39c0a2ef06010c34f02b3ea17e0546",
-          "title": "CI: Release lud ein fremdes Artefakt mit und scheiterte daran",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:12:44Z"
-        },
-        {
-          "sha": "60fdee1e1c51d699dd7d3bbd428b3bd1e3fdf35c",
-          "title": "Merge upstream/master",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:19:09Z"
-        },
-        {
-          "sha": "3fdc6317eeef89328d4a4a66eacfbb647e64a99e",
-          "title": "CI: eigenes Tag-Schema fuer die automatischen Releases",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T16:22:27Z"
-        },
-        {
-          "sha": "50bf0fedf5addb636e5a5521c2692656e6092b06",
-          "title": "Weboberflaeche zur Fernbedienung mit --web",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T17:01:40Z"
-        },
-        {
-          "sha": "b6b7a5a5356b6d30b7f6daaff3ae33d69279375e",
-          "title": "Weboberflaeche: Dokumentation nachgereicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T17:02:14Z"
-        },
-        {
-          "sha": "9208dc1e87f66c42dd7d7d55718ca1e8226ff63f",
-          "title": "Merge: Weboberflaeche zur Fernbedienung (--web)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-02T18:04:00Z"
-        },
-        {
-          "sha": "49194e7058a2a7762c265ff12f155deb1f5e443c",
-          "title": "Singen im Browser unter --web",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T13:09:46Z"
-        },
-        {
-          "sha": "9d2889094b4055e14af70a1225a85eb62bd28d93",
-          "title": "Duette im Browser: zwei Stimmen, zwei Mikrofone, zwei Wertungen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T15:45:15Z"
-        },
-        {
-          "sha": "c5bfdd6d4500c47a8455950cb7f55cae98a2634f",
-          "title": "Webbetrieb ohne OpenGL: --web-only",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T15:57:18Z"
-        },
-        {
-          "sha": "0013a86a1b6de39666048529fdbbf2e1a542b340",
-          "title": "Video im Browser, Hintergrundbild als Rueckfall",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T16:51:32Z"
-        },
-        {
-          "sha": "cecbb5477dc5efd661441c89e81e6a0a1e3cb556",
-          "title": "Liedtext faerbt sich mit, und ein Vorlauf zeigt den Einsatz an",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T16:59:04Z"
-        },
-        {
-          "sha": "4e5bfce652866e3072b3c2155fafeae6de38e7c7",
-          "title": "Zeilenanzeiger aus dem Spiel portieren statt selbst erfinden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:01:42Z"
-        },
-        {
-          "sha": "17fda0f7bd4063b8fff0506d01c55b1b89cb07e4",
-          "title": "--webhost: Bindeadresse waehlbar",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:17:25Z"
-        },
-        {
-          "sha": "8bed487fb4a81fb8823ff19ade549d958b55f686",
-          "title": "WEB.md: Betrieb hinter einem Vorschalt-Server",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:21:04Z"
-        },
-        {
-          "sha": "cf5f2a4095b7e3371facc77e29ef792d6b6985ca",
-          "title": "Antworten stueckeln: hoechstens 8 MB je Anfrage im Speicher",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T17:47:34Z"
-        },
-        {
-          "sha": "85598eef346e333ae454346c93bfcf1773b21f8a",
-          "title": "Gesungene Balken statt Spielstellen-Linie",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:15:52Z"
-        },
-        {
-          "sha": "446e84dd62893c29e54087685d85914ac04cced4",
-          "title": "Textband mit zwei Zeilen, Anzeiger endlich sichtbar",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:27:43Z"
-        },
-        {
-          "sha": "369cc4c6f25dadcdfe0f29e96de7ffe8ba59961d",
-          "title": "Liedauswahl und Singen trennen, auf dem Handy Vollbild und Querformat",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:34:04Z"
-        },
-        {
-          "sha": "b87df4caaa24d29a87619cc1762f7e6ac651554b",
-          "title": "Leerzeichen erhalten, in CSS-Punkten zeichnen, Vorschau weiss, Favicon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T18:39:43Z"
-        },
-        {
-          "sha": "22728369943d133c10ef13ec90eca10aef62586d",
-          "title": "Mikrofon automatisch pegeln, Anzeiger auf die Textzeile, Start von Hand",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:09:35Z"
-        },
-        {
-          "sha": "5072624b60b731aad01f5fd63d8b6febb4745dfd",
-          "title": "Tonhoehenerkennung durch das Verfahren des Spiels ersetzen (CAMDF)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:27:45Z"
-        },
-        {
-          "sha": "eee8283b111347df1a386a205485ee829001c8ac",
-          "title": "Schwierigkeitsstufen wie im Original, Voreinstellung leicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:35:19Z"
-        },
-        {
-          "sha": "69ee661a0a7c7a4b8245ec4752104af688146ff9",
-          "title": "Auch bei Sololiedern zu zweit singen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:37:23Z"
-        },
-        {
-          "sha": "a8d37b045103227c8b245fa1a70cf91fdc30ca5e",
-          "title": "Schrumpfende Notenfuellung entfernen, Fortschrittsbalken hinzufuegen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:42:29Z"
-        },
-        {
-          "sha": "9f8d5a9e180e0ce40fdad91de398b0d264a170d1",
-          "title": "Buehne aufraeumen: kein Fussbereich, Punkte in der Bahn, Text je nach Lage",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:51:10Z"
-        },
-        {
-          "sha": "2d228002670600728fc2e00244a3ebadc69e46c5",
-          "title": "Ergebnisseite nach dem Lied, Vollbild ueberall, Kopfleiste raus im Vollbild",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-03T21:55:11Z"
-        },
-        {
-          "sha": "7c771529eaffa2f1462a56d4af2c1b817be431f5",
-          "title": "Zeilenbonus und Bewertung je Zeile wie im Original",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T05:09:06Z"
-        },
-        {
-          "sha": "c53572ec37bfbeb0b73dcbd7d684a391bda23a6a",
-          "title": "Favicon: schraeges Handmikrofon statt Studiomikrofon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T06:45:44Z"
-        },
-        {
-          "sha": "b2ec25fe691d71c9d1fccf5e8aa9b0a5d1d5fa51",
-          "title": "500er beim Laden beheben: Connection: close an jede Antwort",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:40:42Z"
-        },
-        {
-          "sha": "337e7c84a3ae6b50597e899695276707d4d9be96",
-          "title": "Adressen ohne Zugangsdaten bauen - Seite blieb sonst leer",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:44:09Z"
-        },
-        {
-          "sha": "15f71fefc82a99975c246a125e804b23ce15e1b8",
-          "title": "Ergebnisseite reparieren, Noten ausblenden, Spulen per Doppeltipp",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T07:58:57Z"
-        },
-        {
-          "sha": "b1d13448076ef3a2bb9b589049de93a58587fc50",
-          "title": "Spulen: kein Zeichen mehr einblenden, fuenf statt zehn Sekunden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-04T08:10:03Z"
-        },
-        {
-          "sha": "91442d144849a0356c3a78fd2a2ecfa2c71c3508",
-          "title": "Suchtexte beim Veroeffentlichen vorbereiten statt bei jeder Anfrage",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:00:45Z"
-        },
-        {
-          "sha": "e48d1269939000321769c912982200c5bb3a806f",
-          "title": "Lieder mit langen Pfaden wurden lautlos uebersprungen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:07:10Z"
-        },
-        {
-          "sha": "1aff0ad768bfbac5c583e1220f216ca30c2cc7ff",
-          "title": "Liederliste alphabetisch sortieren und seitenweise nachladen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T12:11:53Z"
-        },
-        {
-          "sha": "9b5c2bc6ef821f5d873a7d358bdac7bd188706d9",
-          "title": "Auswahlleiste festsetzen, Titelbilder in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-06T13:11:39Z"
-        },
-        {
-          "sha": "5bee56712706fc20eabef4e44fcfb234ebd6c012",
-          "title": "Liedauswahl und Singen in der URL festhalten, Neustart bei Nochmal singen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-07T17:46:42Z"
-        },
-        {
-          "sha": "dfecb477b817b87213a42d325b86f9a221d9d638",
-          "title": "Liedvorschau, Zufallslied, Trefferzahl und echtes Favicon",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-07T18:19:43Z"
-        },
-        {
-          "sha": "ee0e469ecfb2201068cb18de08fd80b55af2dcbc",
-          "title": "Mehrspieler-Lobbys: gemeinsames Singen mit synchronisierter Wiedergabe",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:25:34Z"
-        },
-        {
-          "sha": "b75a19720f076301b60af643c4228238f3e2c418",
-          "title": "Nochmal singen: /start meldete faelschlich \"kein Lied ausgewaehlt\"",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:32:15Z"
-        },
-        {
-          "sha": "37f2b726d86be063fbf2101cece4767b4d38fd92",
-          "title": "Zeilenanzeiger fehlte manchmal trotz laufender Gesangspause",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-09T08:41:11Z"
-        },
-        {
-          "sha": "b06fe3252fbe43fd8117d494ef14335da05aaa4c",
-          "title": "Linux-ARM64-Build in CI und Release aufnehmen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-11T07:37:52Z"
-        },
-        {
-          "sha": "9ee336272fedfceded66282d653415ef77dbedc3",
-          "title": "Lieddateien verschluesselt ausliefern, eigene Vorschau, Zaehlung des Gesungenen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-20T23:01:36Z"
-        },
-        {
-          "sha": "7af00040546a6f095d399aab128fea6c340a96bb",
-          "title": "Dienstarbeiter darf nicht hinter der Anmeldung stehen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T09:53:45Z"
-        },
-        {
-          "sha": "37131de47bb8a4516f6f75a90e69d27375144ea6",
-          "title": "Ton und Video erst beim Singen holen, nicht schon in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T09:59:56Z"
-        },
-        {
-          "sha": "e94acb05149d4b51f98fdb0b36c264dcbd5c8993",
-          "title": "Ton, Video und Bild schon beim Betreten der Buehne holen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-21T10:56:25Z"
-        },
-        {
-          "sha": "85929a31afacf862734cbcdab4a520ebc9c61f3b",
-          "title": "Anmeldung des Dienstarbeiters wiederholen, statt aufzugeben",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-22T21:10:50Z"
-        },
-        {
-          "sha": "b982904e8d87d5bbc3c73194d29934ddbf4163d3",
-          "title": "Dienstarbeiter anmelden, ohne auf die Sitzung zu warten",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-22T21:24:51Z"
-        },
-        {
-          "sha": "44a1e78029917b947720b5fc61d1cad7f2b112e4",
-          "title": "Added possibility to sing karaoke version of if available",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-23T17:23:41Z"
-        },
-        {
-          "sha": "e521fe424135648462045890f02da6087ad564b9",
-          "title": "Add make install-web target for deploying the karaoke server",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-23T20:24:21Z"
-        },
-        {
-          "sha": "a040176625fb25965db64131b1bb19a259dd5aad",
-          "title": "Duett: beide Texte immer zeigen, Original als Voreinstellung",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-26T14:35:44Z"
-        },
-        {
-          "sha": "c7bf9fd6077ad181cea75060a528eb0b90feb0a9",
-          "title": "Nur Lieder mit Tondatei und Vorschau in der Liste",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-26T14:41:59Z"
-        },
-        {
-          "sha": "c9b174782bb15e33960aacbb4488a110383558da",
-          "title": "Startseite mit Party- und Radio-Modus",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T09:44:50Z"
-        },
-        {
-          "sha": "38aab976582d82ed0ac9b7951ef2b41bde6ec7ed",
-          "title": "Radio: Start haengt nicht mehr, Titel beim Liedwechsel einblenden",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T13:46:56Z"
-        },
-        {
-          "sha": "28177302eb081ee815075cbca8b7c112b09c591a",
-          "title": "Radio: Knoepfe in der Pause fuer Karaoke, vorheriges und naechstes Lied",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T13:57:54Z"
-        },
-        {
-          "sha": "3a62a1fd911154df781acd8a9439479d38a28bef",
-          "title": "Weboberflaeche als installierbare App (PWA)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T14:11:29Z"
-        },
-        {
-          "sha": "ca319248e2f66ab4440c68406c4d0bd33e31f121",
-          "title": "Startseite: Installieren-Knopf zuverlaessig, sonst Hinweis je Geraet",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T14:30:18Z"
-        },
-        {
-          "sha": "ee8ea325138ed85bf5a20ef4624ea66f306cb6e5",
-          "title": "Duett-Text so gross wie beim Sololied, Bildschirm auf der Buehne wach",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:18:17Z"
-        },
-        {
-          "sha": "354e1fc1e05c313c9072b381928fe11e43a6c065",
-          "title": "Seite fuer Impressum, Datenschutz und Lizenzen",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:30:07Z"
-        },
-        {
-          "sha": "47eae15d28ae63b04f91732911ba59c6e9d5f07f",
-          "title": "WEB.md: 401-Seite ohne Umlaut-Bytes (Apache schickt sie als iso-8859-1)",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T15:31:14Z"
-        },
-        {
-          "sha": "5830883d379a98d96881f6bb7bc0ff54212b1968",
-          "title": "Chromes Installationsbanner nicht mehr unterdruecken",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T21:13:10Z"
-        },
-        {
-          "sha": "e48063309bdc81f40943a60372d240bb8e3e4668",
-          "title": "Web: Lied ab #START und bis #END spielen wie im Spiel",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-27T22:01:15Z"
-        },
-        {
-          "sha": "38ccc45c421734c1f546bfd90f8cd88a2b5e098a",
-          "title": "Radio: Vollbild verlassen beendet das Radio nicht mehr",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-09-30T00:34:08Z"
-        },
-        {
-          "sha": "3bc82f668710ac1f44832ae4306cf2297569553f",
-          "title": "Pause zeigt alles zum Lied, Hinweis bei neuer Version, Karaoke-Wechsel zaehlt nicht",
-          "author": "IchbinkeinReh",
-          "authoredAt": "2026-10-11T11:18:57Z"
+          "authoredAt": "2026-12-09T16:25:49Z"
         }
       ],
       "assessment": {
         "decision": "pending",
         "usceReferences": [],
         "reason": ""
-      }
+      },
+      "previousHead": "3bc82f668710ac1f44832ae4306cf2297569553f",
+      "previousAssessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "assessmentHistory": [
+        {
+          "head": "3bc82f668710ac1f44832ae4306cf2297569553f",
+          "commits": [
+            {
+              "sha": "252cadd58a55d460e47c6a0d0ddbf860f11f0f40",
+              "title": "Suche: AND, OR, Klammern und Jahresbereiche",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-01T22:35:57Z"
+            },
+            {
+              "sha": "e315bb33cd767b55a24500c494a8b8e4a37d1f22",
+              "title": "Suche: Bereiche in jeder Suche, Negation mit \"!\"",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T05:20:31Z"
+            },
+            {
+              "sha": "6c3e71d7b87c77ddd8a430738c427fe61564dc08",
+              "title": "Merge: Suchsyntax mit AND, OR, Klammern, Bereichen und Negation",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T05:24:26Z"
+            },
+            {
+              "sha": "e633b7264ca0f662a686bd1b7371b0f3ace9c9a1",
+              "title": "Suchen speichern und laden",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T06:12:58Z"
+            },
+            {
+              "sha": "fd5da4c64dca91feb278c2f97ab105891419a0b5",
+              "title": "Merge: Suchen speichern und laden",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T06:20:44Z"
+            },
+            {
+              "sha": "4b57fea6cc84c8fba1dafd972a2450d94adcc4d6",
+              "title": "Absturz beim Speichern einer Suche: Namenskollision aufgeloest",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T06:40:48Z"
+            },
+            {
+              "sha": "25b774dddcdb0b3d97eeb77edb6babf1e75031b1",
+              "title": "Merge: Absturz beim Speichern einer Suche behoben",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T06:43:32Z"
+            },
+            {
+              "sha": "8b21eae5855ed0036a003c826b6cfa074b4fce03",
+              "title": "Suche: vorhandene Werte mit Hoch/Runter durchblaettern",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T08:38:47Z"
+            },
+            {
+              "sha": "7e368371a553304250e65edf08cf150212333c8f",
+              "title": "Suche: Werte in allen Modi durchblaettern, mit Sprung zum getippten Anfang",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T13:17:33Z"
+            },
+            {
+              "sha": "4e51cacb3ade1b367a1762b617355221597ff963",
+              "title": "Lieder parallel einlesen, Dateiliste blockweise vergroessern",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T15:56:11Z"
+            },
+            {
+              "sha": "077a45a2288606187ea1c32b1f5023d3dc790d15",
+              "title": "CI: naechtlichen Bau entfernt, automatische Release ergaenzt",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T16:02:50Z"
+            },
+            {
+              "sha": "df575acf5b39c0a2ef06010c34f02b3ea17e0546",
+              "title": "CI: Release lud ein fremdes Artefakt mit und scheiterte daran",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T16:12:44Z"
+            },
+            {
+              "sha": "60fdee1e1c51d699dd7d3bbd428b3bd1e3fdf35c",
+              "title": "Merge upstream/master",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T16:19:09Z"
+            },
+            {
+              "sha": "3fdc6317eeef89328d4a4a66eacfbb647e64a99e",
+              "title": "CI: eigenes Tag-Schema fuer die automatischen Releases",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T16:22:27Z"
+            },
+            {
+              "sha": "50bf0fedf5addb636e5a5521c2692656e6092b06",
+              "title": "Weboberflaeche zur Fernbedienung mit --web",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T17:01:40Z"
+            },
+            {
+              "sha": "b6b7a5a5356b6d30b7f6daaff3ae33d69279375e",
+              "title": "Weboberflaeche: Dokumentation nachgereicht",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T17:02:14Z"
+            },
+            {
+              "sha": "9208dc1e87f66c42dd7d7d55718ca1e8226ff63f",
+              "title": "Merge: Weboberflaeche zur Fernbedienung (--web)",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-02T18:04:00Z"
+            },
+            {
+              "sha": "49194e7058a2a7762c265ff12f155deb1f5e443c",
+              "title": "Singen im Browser unter --web",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T13:09:46Z"
+            },
+            {
+              "sha": "9d2889094b4055e14af70a1225a85eb62bd28d93",
+              "title": "Duette im Browser: zwei Stimmen, zwei Mikrofone, zwei Wertungen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T15:45:15Z"
+            },
+            {
+              "sha": "c5bfdd6d4500c47a8455950cb7f55cae98a2634f",
+              "title": "Webbetrieb ohne OpenGL: --web-only",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T15:57:18Z"
+            },
+            {
+              "sha": "0013a86a1b6de39666048529fdbbf2e1a542b340",
+              "title": "Video im Browser, Hintergrundbild als Rueckfall",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T16:51:32Z"
+            },
+            {
+              "sha": "cecbb5477dc5efd661441c89e81e6a0a1e3cb556",
+              "title": "Liedtext faerbt sich mit, und ein Vorlauf zeigt den Einsatz an",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T16:59:04Z"
+            },
+            {
+              "sha": "4e5bfce652866e3072b3c2155fafeae6de38e7c7",
+              "title": "Zeilenanzeiger aus dem Spiel portieren statt selbst erfinden",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T17:01:42Z"
+            },
+            {
+              "sha": "17fda0f7bd4063b8fff0506d01c55b1b89cb07e4",
+              "title": "--webhost: Bindeadresse waehlbar",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T17:17:25Z"
+            },
+            {
+              "sha": "8bed487fb4a81fb8823ff19ade549d958b55f686",
+              "title": "WEB.md: Betrieb hinter einem Vorschalt-Server",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T17:21:04Z"
+            },
+            {
+              "sha": "cf5f2a4095b7e3371facc77e29ef792d6b6985ca",
+              "title": "Antworten stueckeln: hoechstens 8 MB je Anfrage im Speicher",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T17:47:34Z"
+            },
+            {
+              "sha": "85598eef346e333ae454346c93bfcf1773b21f8a",
+              "title": "Gesungene Balken statt Spielstellen-Linie",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T18:15:52Z"
+            },
+            {
+              "sha": "446e84dd62893c29e54087685d85914ac04cced4",
+              "title": "Textband mit zwei Zeilen, Anzeiger endlich sichtbar",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T18:27:43Z"
+            },
+            {
+              "sha": "369cc4c6f25dadcdfe0f29e96de7ffe8ba59961d",
+              "title": "Liedauswahl und Singen trennen, auf dem Handy Vollbild und Querformat",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T18:34:04Z"
+            },
+            {
+              "sha": "b87df4caaa24d29a87619cc1762f7e6ac651554b",
+              "title": "Leerzeichen erhalten, in CSS-Punkten zeichnen, Vorschau weiss, Favicon",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T18:39:43Z"
+            },
+            {
+              "sha": "22728369943d133c10ef13ec90eca10aef62586d",
+              "title": "Mikrofon automatisch pegeln, Anzeiger auf die Textzeile, Start von Hand",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:09:35Z"
+            },
+            {
+              "sha": "5072624b60b731aad01f5fd63d8b6febb4745dfd",
+              "title": "Tonhoehenerkennung durch das Verfahren des Spiels ersetzen (CAMDF)",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:27:45Z"
+            },
+            {
+              "sha": "eee8283b111347df1a386a205485ee829001c8ac",
+              "title": "Schwierigkeitsstufen wie im Original, Voreinstellung leicht",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:35:19Z"
+            },
+            {
+              "sha": "69ee661a0a7c7a4b8245ec4752104af688146ff9",
+              "title": "Auch bei Sololiedern zu zweit singen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:37:23Z"
+            },
+            {
+              "sha": "a8d37b045103227c8b245fa1a70cf91fdc30ca5e",
+              "title": "Schrumpfende Notenfuellung entfernen, Fortschrittsbalken hinzufuegen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:42:29Z"
+            },
+            {
+              "sha": "9f8d5a9e180e0ce40fdad91de398b0d264a170d1",
+              "title": "Buehne aufraeumen: kein Fussbereich, Punkte in der Bahn, Text je nach Lage",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:51:10Z"
+            },
+            {
+              "sha": "2d228002670600728fc2e00244a3ebadc69e46c5",
+              "title": "Ergebnisseite nach dem Lied, Vollbild ueberall, Kopfleiste raus im Vollbild",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-03T21:55:11Z"
+            },
+            {
+              "sha": "7c771529eaffa2f1462a56d4af2c1b817be431f5",
+              "title": "Zeilenbonus und Bewertung je Zeile wie im Original",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-04T05:09:06Z"
+            },
+            {
+              "sha": "c53572ec37bfbeb0b73dcbd7d684a391bda23a6a",
+              "title": "Favicon: schraeges Handmikrofon statt Studiomikrofon",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-04T06:45:44Z"
+            },
+            {
+              "sha": "b2ec25fe691d71c9d1fccf5e8aa9b0a5d1d5fa51",
+              "title": "500er beim Laden beheben: Connection: close an jede Antwort",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-04T07:40:42Z"
+            },
+            {
+              "sha": "337e7c84a3ae6b50597e899695276707d4d9be96",
+              "title": "Adressen ohne Zugangsdaten bauen - Seite blieb sonst leer",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-04T07:44:09Z"
+            },
+            {
+              "sha": "15f71fefc82a99975c246a125e804b23ce15e1b8",
+              "title": "Ergebnisseite reparieren, Noten ausblenden, Spulen per Doppeltipp",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-04T07:58:57Z"
+            },
+            {
+              "sha": "b1d13448076ef3a2bb9b589049de93a58587fc50",
+              "title": "Spulen: kein Zeichen mehr einblenden, fuenf statt zehn Sekunden",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-04T08:10:03Z"
+            },
+            {
+              "sha": "91442d144849a0356c3a78fd2a2ecfa2c71c3508",
+              "title": "Suchtexte beim Veroeffentlichen vorbereiten statt bei jeder Anfrage",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-06T12:00:45Z"
+            },
+            {
+              "sha": "e48d1269939000321769c912982200c5bb3a806f",
+              "title": "Lieder mit langen Pfaden wurden lautlos uebersprungen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-06T12:07:10Z"
+            },
+            {
+              "sha": "1aff0ad768bfbac5c583e1220f216ca30c2cc7ff",
+              "title": "Liederliste alphabetisch sortieren und seitenweise nachladen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-06T12:11:53Z"
+            },
+            {
+              "sha": "9b5c2bc6ef821f5d873a7d358bdac7bd188706d9",
+              "title": "Auswahlleiste festsetzen, Titelbilder in der Liste",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-06T13:11:39Z"
+            },
+            {
+              "sha": "5bee56712706fc20eabef4e44fcfb234ebd6c012",
+              "title": "Liedauswahl und Singen in der URL festhalten, Neustart bei Nochmal singen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-07T17:46:42Z"
+            },
+            {
+              "sha": "dfecb477b817b87213a42d325b86f9a221d9d638",
+              "title": "Liedvorschau, Zufallslied, Trefferzahl und echtes Favicon",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-07T18:19:43Z"
+            },
+            {
+              "sha": "ee0e469ecfb2201068cb18de08fd80b55af2dcbc",
+              "title": "Mehrspieler-Lobbys: gemeinsames Singen mit synchronisierter Wiedergabe",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-09T08:25:34Z"
+            },
+            {
+              "sha": "b75a19720f076301b60af643c4228238f3e2c418",
+              "title": "Nochmal singen: /start meldete faelschlich \"kein Lied ausgewaehlt\"",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-09T08:32:15Z"
+            },
+            {
+              "sha": "37f2b726d86be063fbf2101cece4767b4d38fd92",
+              "title": "Zeilenanzeiger fehlte manchmal trotz laufender Gesangspause",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-09T08:41:11Z"
+            },
+            {
+              "sha": "b06fe3252fbe43fd8117d494ef14335da05aaa4c",
+              "title": "Linux-ARM64-Build in CI und Release aufnehmen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-11T07:37:52Z"
+            },
+            {
+              "sha": "9ee336272fedfceded66282d653415ef77dbedc3",
+              "title": "Lieddateien verschluesselt ausliefern, eigene Vorschau, Zaehlung des Gesungenen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-20T23:01:36Z"
+            },
+            {
+              "sha": "7af00040546a6f095d399aab128fea6c340a96bb",
+              "title": "Dienstarbeiter darf nicht hinter der Anmeldung stehen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-21T09:53:45Z"
+            },
+            {
+              "sha": "37131de47bb8a4516f6f75a90e69d27375144ea6",
+              "title": "Ton und Video erst beim Singen holen, nicht schon in der Liste",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-21T09:59:56Z"
+            },
+            {
+              "sha": "e94acb05149d4b51f98fdb0b36c264dcbd5c8993",
+              "title": "Ton, Video und Bild schon beim Betreten der Buehne holen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-21T10:56:25Z"
+            },
+            {
+              "sha": "85929a31afacf862734cbcdab4a520ebc9c61f3b",
+              "title": "Anmeldung des Dienstarbeiters wiederholen, statt aufzugeben",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-22T21:10:50Z"
+            },
+            {
+              "sha": "b982904e8d87d5bbc3c73194d29934ddbf4163d3",
+              "title": "Dienstarbeiter anmelden, ohne auf die Sitzung zu warten",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-22T21:24:51Z"
+            },
+            {
+              "sha": "44a1e78029917b947720b5fc61d1cad7f2b112e4",
+              "title": "Added possibility to sing karaoke version of if available",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-23T17:23:41Z"
+            },
+            {
+              "sha": "e521fe424135648462045890f02da6087ad564b9",
+              "title": "Add make install-web target for deploying the karaoke server",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-23T20:24:21Z"
+            },
+            {
+              "sha": "a040176625fb25965db64131b1bb19a259dd5aad",
+              "title": "Duett: beide Texte immer zeigen, Original als Voreinstellung",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-26T14:35:44Z"
+            },
+            {
+              "sha": "c7bf9fd6077ad181cea75060a528eb0b90feb0a9",
+              "title": "Nur Lieder mit Tondatei und Vorschau in der Liste",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-26T14:41:59Z"
+            },
+            {
+              "sha": "c9b174782bb15e33960aacbb4488a110383558da",
+              "title": "Startseite mit Party- und Radio-Modus",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T09:44:50Z"
+            },
+            {
+              "sha": "38aab976582d82ed0ac9b7951ef2b41bde6ec7ed",
+              "title": "Radio: Start haengt nicht mehr, Titel beim Liedwechsel einblenden",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T13:46:56Z"
+            },
+            {
+              "sha": "28177302eb081ee815075cbca8b7c112b09c591a",
+              "title": "Radio: Knoepfe in der Pause fuer Karaoke, vorheriges und naechstes Lied",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T13:57:54Z"
+            },
+            {
+              "sha": "3a62a1fd911154df781acd8a9439479d38a28bef",
+              "title": "Weboberflaeche als installierbare App (PWA)",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T14:11:29Z"
+            },
+            {
+              "sha": "ca319248e2f66ab4440c68406c4d0bd33e31f121",
+              "title": "Startseite: Installieren-Knopf zuverlaessig, sonst Hinweis je Geraet",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T14:30:18Z"
+            },
+            {
+              "sha": "ee8ea325138ed85bf5a20ef4624ea66f306cb6e5",
+              "title": "Duett-Text so gross wie beim Sololied, Bildschirm auf der Buehne wach",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T15:18:17Z"
+            },
+            {
+              "sha": "354e1fc1e05c313c9072b381928fe11e43a6c065",
+              "title": "Seite fuer Impressum, Datenschutz und Lizenzen",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T15:30:07Z"
+            },
+            {
+              "sha": "47eae15d28ae63b04f91732911ba59c6e9d5f07f",
+              "title": "WEB.md: 401-Seite ohne Umlaut-Bytes (Apache schickt sie als iso-8859-1)",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T15:31:14Z"
+            },
+            {
+              "sha": "5830883d379a98d96881f6bb7bc0ff54212b1968",
+              "title": "Chromes Installationsbanner nicht mehr unterdruecken",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T21:13:10Z"
+            },
+            {
+              "sha": "e48063309bdc81f40943a60372d240bb8e3e4668",
+              "title": "Web: Lied ab #START und bis #END spielen wie im Spiel",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-27T22:01:15Z"
+            },
+            {
+              "sha": "38ccc45c421734c1f546bfd90f8cd88a2b5e098a",
+              "title": "Radio: Vollbild verlassen beendet das Radio nicht mehr",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-09-30T00:34:08Z"
+            },
+            {
+              "sha": "3bc82f668710ac1f44832ae4306cf2297569553f",
+              "title": "Pause zeigt alles zum Lied, Hinweis bei neuer Version, Karaoke-Wechsel zaehlt nicht",
+              "author": "IchbinkeinReh",
+              "authoredAt": "2026-10-11T11:18:57Z"
+            }
+          ],
+          "assessment": {
+            "decision": "pending",
+            "usceReferences": [],
+            "reason": ""
+          }
+        }
+      ]
     },
     {
       "repository": "davidgamero/USDX",
