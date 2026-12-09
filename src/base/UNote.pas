@@ -63,7 +63,7 @@ type
     Track, Beat, SentenceIndex: integer;
     Points: real;
     Golden: boolean;
-    NotePotentialConsumed, LinePotentialConsumed: boolean;
+    NotePotentialConsumed, LinePotentialConsumed, LinePotentialReopened: boolean;
   end;
 
   PPLayer = ^TPlayer;
@@ -77,6 +77,8 @@ type
     _ScoreGoldenInt: integer;
     _ScoreTotalInt:  integer;
     ScoredBeatCount: integer;
+    ReopenedLineBonus: real;
+    function GetScoreRemaining: real;
     procedure SetScore(newScore: real);
     procedure SetScoreLine(newScoreLine: real);
     procedure SetScoreGolden(newScoreGolden: real);
@@ -119,6 +121,7 @@ type
 
 
     // Scores
+    property ScoreRemaining: real read GetScoreRemaining;
     property Score:       real read _Score write SetScore;
     property ScoreLine:   real read _ScoreLine write SetScoreLine;
     property ScoreGolden: real read _ScoreGolden write SetScoreGolden;
@@ -129,7 +132,9 @@ type
     property ScoreTotalInt:  integer read _ScoreTotalInt;
     procedure ResetScores;
     function ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
-    function SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean): boolean;
+    function SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean;
+      EarnedLineBonus: real = 0): boolean;
+    procedure UpdateReopenedLineBonus(Track, EndBeat: integer; BonusChange: real);
   end;
 
   TStats = record
@@ -302,6 +307,7 @@ begin
   _ScoreGoldenInt := 0;
   _ScoreTotalInt := 0;
   ScorePerfectRemaining := MAX_SONG_SCORE;
+  ReopenedLineBonus := 0;
   ScoredBeatCount := 0;
   SetLength(ScoredBeats, 0);
   SetLength(SentenceScore, 0);
@@ -378,7 +384,23 @@ begin
   ScoredBeats[I].SentenceIndex := SentenceIndex;
 end;
 
-function TPlayer.SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean): boolean;
+function TPlayer.GetScoreRemaining: real;
+begin
+  Result := ScorePerfectRemaining - ReopenedLineBonus;
+  if Result < 0 then Result := 0;
+end;
+
+procedure TPlayer.UpdateReopenedLineBonus(Track, EndBeat: integer; BonusChange: real);
+var I: integer;
+begin
+  if BonusChange = 0 then Exit;
+  I := ScoredBeatIndex(Track, EndBeat, false);
+  if (I >= 0) and ScoredBeats[I].LinePotentialReopened then
+    ReopenedLineBonus := ReopenedLineBonus + BonusChange;
+end;
+
+function TPlayer.SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean;
+  EarnedLineBonus: real): boolean;
 var I: integer;
 begin
   I := ScoredBeatIndex(Track, Beat, Consumed);
@@ -386,6 +408,13 @@ begin
   if ForLine then
   begin
     Result := ScoredBeats[I].LinePotentialConsumed <> Consumed;
+    if not Result then Exit;
+    // While replay is pending, the bar must not count earned line bonus as future points.
+    if not Consumed then
+      ReopenedLineBonus := ReopenedLineBonus + EarnedLineBonus
+    else if ScoredBeats[I].LinePotentialReopened then
+      ReopenedLineBonus := ReopenedLineBonus - EarnedLineBonus;
+    ScoredBeats[I].LinePotentialReopened := not Consumed;
     ScoredBeats[I].LinePotentialConsumed := Consumed;
   end
   else
@@ -675,6 +704,7 @@ var
   MaxSongPoints: integer;
   NotePotential: real;
   LinePotential: real;
+  EarnedLineBonus: real;
   PotentialPassed: real;
   LineBonus: real;
   Line: PLine;
@@ -747,8 +777,13 @@ begin
       if Line.Notes[0].StartBeat > CurrentBeat then
         Break;
 
-      if (OldBeat < SentenceEnd) and (CurrentBeat >= SentenceEnd) and
-         Player[TargetPlayer].SetBeatPotentialConsumed(CP, SentenceEnd, true, Consume) then
+      if CurrentBeat < SentenceEnd then Continue;
+      EarnedLineBonus := 0;
+      if (CP < Length(Player[TargetPlayer].SentenceBonus)) and
+         (LineIndex < Length(Player[TargetPlayer].SentenceBonus[CP])) then
+        EarnedLineBonus := Player[TargetPlayer].SentenceBonus[CP][LineIndex];
+      if Player[TargetPlayer].SetBeatPotentialConsumed(CP, SentenceEnd, true, Consume,
+        EarnedLineBonus) then
         LinePotential := LinePotential + LineBonus;
     end;
   end;
@@ -798,7 +833,7 @@ begin
     begin
       Screen.Scores.SetRemainingScore(
         byte(PlayerIndex),
-        Player[PlayerIndex].ScorePerfectRemaining / MAX_SONG_SCORE,
+        Player[PlayerIndex].ScoreRemaining / MAX_SONG_SCORE,
         Player[PlayerIndex].Score + Player[PlayerIndex].ScoreGolden + Player[PlayerIndex].ScoreLine
       );
     end;
@@ -987,8 +1022,8 @@ begin
   begin
     Track := 0;
     if CurrentSong.isDuet then Track := Player[PlayerIndex].Track;
-    UpdatePerfectScorePotential(Track, FirstBeat - 1, EndBeat - 1, Screen, PlayerIndex, false);
     ClearUnsampledScoredBeats(Screen, PlayerIndex, Track, FirstBeat, EndBeat - 1);
+    UpdatePerfectScorePotential(Track, FirstBeat - 1, EndBeat - 1, Screen, PlayerIndex, false);
   end;
 end;
 

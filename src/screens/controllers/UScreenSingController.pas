@@ -752,7 +752,7 @@ begin
       for I := 0 to PlayersPlay - 1 do
       begin
         Scores.AddPlayer(Tex_ScoreBG[I], Color, Player[I].ScoreTotalInt);
-        Scores.SetRemainingScore(I, Player[I].ScorePerfectRemaining / MAX_SONG_SCORE,
+        Scores.SetRemainingScore(I, Player[I].ScoreRemaining / MAX_SONG_SCORE,
           Player[I].Score + Player[I].ScoreGolden + Player[I].ScoreLine);
       end;
       Scores.Init;
@@ -2361,7 +2361,7 @@ var
   Line:      PLine;
   LinePerfection: real;  // perfection of singing performance on the current line
   LineScore: real;
-  LineBonus: real;
+  LineBonus, BonusChange: real;
   MaxSongScore: integer; // max. points for the song (without line bonus)
   MaxLineScore: real;    // max. points for the current line
 begin
@@ -2405,9 +2405,12 @@ begin
         CurrentPlayer.SentenceEffectsShown[Track][SentenceIndex] := true;
       end;
       // apply line-bonus
-      CurrentPlayer.ScoreLine :=
-        CurrentPlayer.ScoreLine + LineBonus - CurrentPlayer.SentenceBonus[Track][SentenceIndex];
+      BonusChange := LineBonus - CurrentPlayer.SentenceBonus[Track][SentenceIndex];
+      CurrentPlayer.ScoreLine := CurrentPlayer.ScoreLine + BonusChange;
       CurrentPlayer.SentenceBonus[Track][SentenceIndex] := LineBonus;
+      if (Line.HighNote >= 0) and (Line.HighNote < Length(Line.Notes)) then
+        CurrentPlayer.UpdateReopenedLineBonus(Track,
+          Line.Notes[Line.HighNote].StartBeat + Line.Notes[Line.HighNote].Duration, BonusChange);
       CurrentPlayer.SentenceFinalized[Track][SentenceIndex] := true;
 
       // spawn rating pop-up
@@ -2417,7 +2420,7 @@ begin
 
       if (Scores <> nil) then
         Scores.SetRemainingScore(PlayerIndex,
-          CurrentPlayer.ScorePerfectRemaining / MAX_SONG_SCORE,
+          CurrentPlayer.ScoreRemaining / MAX_SONG_SCORE,
           CurrentPlayer.Score + CurrentPlayer.ScoreGolden + CurrentPlayer.ScoreLine);
 
       // PerfectLineTwinkle (effect), part 1

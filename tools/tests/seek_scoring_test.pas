@@ -241,6 +241,22 @@ begin
     ClearRewoundScores(Screen, 10, 13);
     Equal(Player[0].ScoreTotalInt, 0, 'rewinding all scored beats clears their normal, golden and bonus points');
     Equal(Player[0].ScorePerfectRemaining, MAX_SONG_SCORE, 'rewinding the line end recovers its bonus potential');
+    SingBeat(10, true, true);
+    SingBeat(11, true, false);
+    SingBeat(12, false, false);
+    ClearRewoundScores(Screen, 11, 13);
+    Check(Player[0].ScoreLine > 0, 'partial rewind retains the line bonus earned before the replay');
+    Equal(Player[0].ScoreRemaining, PerBeat + MAX_SONG_LINE_BONUS - Player[0].ScoreLine,
+      'only the unearned part of the reopened bonus is still available');
+    ClearRewoundScores(Screen, 11, 13);
+    Equal(Player[0].ScoreRemaining, PerBeat + MAX_SONG_LINE_BONUS - Player[0].ScoreLine,
+      'repeating the rewind does not deduct the retained bonus twice');
+    Player[0].DetectionBeat := 10;
+    SingBeat(11, true, false);
+    Equal(Player[0].ScoreRemaining, 0, 'earned bonus no longer counts as future points during replay');
+    SingBeat(12, false, false);
+    Equal(Player[0].ScoreRemaining, 0, 'crossing the line end closes the reopened bonus');
+    Equal(Player[0].ScoreTotalInt, MAX_SONG_SCORE, 'the completed replay retains the full score');
     WriteLn('Real PCM retries, rewind score rollback and pending score display passed');
   finally
     Screen.Scores.Free; Screen.Scores := nil;
