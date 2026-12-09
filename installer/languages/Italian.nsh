@@ -61,10 +61,10 @@ ${LangFileString} update_download_connecting "Connessione in corso... "
 ${LangFileString} update_download_sec "s"
 ${LangFileString} update_download_min "min"
 ${LangFileString} update_download_hour "h"
-; NSIS needs a nonempty string. The Italian unit abbreviations take no plural suffix.
+; NSIS needs a nonempty plural argument. The Italian format below omits the suffix.
 ${LangFileString} update_download_multi " "
 ${LangFileString} update_download_progress "%dkiB (%d%%) di %dkiB @ %d.%02dkiB/s"
-${LangFileString} update_download_remaining " (ancora %d %s%s)"
+${LangFileString} update_download_remaining " (ancora %d %s)"
 ${LangFileString} update_download_remain_sec " (ancora 1 secondo)"
 ${LangFileString} update_download_remain_min " (ancora 1 minuto)"
 ${LangFileString} update_download_remain_hour " (ancora 1 ora)"
