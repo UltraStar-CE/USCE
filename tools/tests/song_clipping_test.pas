@@ -2,7 +2,7 @@ program SongClippingTest;
 {$mode Delphi}
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, SysUtils, UMusic, USong, UNote, UPath, ULog, UIni, UFiles;
 var Song: TSong; ChartFile: TextFile;
-    MedleyRange: TMedley; ClipEnd: integer; PreviewFrom, PreviewTo: real;
+    MedleyRange: TMedley; ClipEnd, OriginalLineEnd: integer; PreviewFrom, PreviewTo: real;
     Reopened: TSong;
 
 procedure Check(Value: boolean; const MessageText: string);
@@ -93,6 +93,18 @@ begin
     'end outside the audio falls back to a calculated range');
   Check((Song.Medley.Source = msTag) and (Song.Medley.EndBeat = 32),
     'playback fallback leaves the authored tags intact');
+
+  LoadChart(': 8 4 9 opening' + LineEnding + '- 16' + LineEnding +
+    ': 24 8 9 next phrase' + LineEnding,
+    '#MEDLEYSTARTBEAT:6' + LineEnding + '#MEDLEYENDBEAT:32' + LineEnding, 12);
+  Check(Song.TryMedleyRange(12, MedleyRange), 'select a tagged range with multiple phrases');
+  OriginalLineEnd := Song.Tracks[0].Lines[0].EndBeat;
+  Check(Song.TryMedleyClipEnd(MedleyRange, 0, ClipEnd) and (ClipEnd = 32),
+    'full tagged clip returns its authored endpoint');
+  Check(Song.TryMedleyClipEnd(MedleyRange, 4, ClipEnd) and (ClipEnd = 12),
+    'a timed medley uses the last complete phrase within the cap');
+  Check(Song.Tracks[0].Lines[0].EndBeat = OriginalLineEnd,
+    'choosing a medley clip must not change lyric line boundaries');
 
   LoadChart(': 8 4 60 excerpt' + LineEnding, '#MEDLEYSTARTBEAT:16' + LineEnding +
     '#MEDLEYENDBEAT:32' + LineEnding, 18);
