@@ -58,7 +58,7 @@ type
 implementation
 
 uses SysUtils, Classes, fpjson, jsonparser, Math, UNote, UGraphic, UInputSource, ULanguage, UHelp, ULog, UMusic, UPlaylist,
-  USongs, USong, UIni, UThemes, ULyrics, UDisplay, URemoteBridgeIPC,
+    USongs, USong, UIni, UThemes, ULyrics, UDisplay, URemoteBridgeIPC, UParty,
   UScreenScore, UScreenSingController, UCommandLine, ULibraryLockdown;
 
 
@@ -291,7 +291,8 @@ var Selection: TPlaybackSongs; Options: TJSONData; Obj: TJSONObject;
   Ids: TJSONArray; I: integer; IdText: UTF8String;
 begin
   Result := false;
-  if Session.Active or ((Display.CurrentScreen <> @ScreenSong) and
+  if Session.Active or Party.bPartyGame or (ScreenSong.Mode <> smNormal) or
+    (Display.NextScreen <> nil) or ((Display.CurrentScreen <> @ScreenSong) and
     (Display.CurrentScreen <> @ScreenMain)) then Exit;
   // Keep the legacy comma list for local callers; IPC sends the complete options.
   Obj := nil; Options := nil; IdText := SongIds;
