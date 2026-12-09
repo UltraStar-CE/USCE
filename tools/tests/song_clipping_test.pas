@@ -1,7 +1,7 @@
 program SongClippingTest;
 {$mode Delphi}
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, SysUtils, UMusic, USong, UNote, UPath, ULog, UIni;
-var Song: TSong; ChartFile: TextFile;
+var Song: TSong; ChartFile: TextFile; ClipEndBeat, OriginalLineEnd: integer;
 
 procedure Check(Value: boolean; const MessageText: string);
 begin
@@ -78,6 +78,17 @@ begin
   CheckNote(0, 0, false);
   LoadChart(': 48 4 60 unknown length' + LineEnding, '', 0);
   CheckNote(0, 0, false);
+
+  LoadChart(': 8 4 9 opening' + LineEnding + '- 16' + LineEnding +
+    ': 24 8 9 next phrase' + LineEnding,
+    '#MEDLEYSTARTBEAT:6' + LineEnding + '#MEDLEYENDBEAT:32' + LineEnding, 12);
+  OriginalLineEnd := Song.Tracks[0].Lines[0].EndBeat;
+  Check(Song.TryMedleyClipEnd(0, ClipEndBeat) and (ClipEndBeat = 32),
+    'full tagged clip returns its authored endpoint');
+  Check(Song.TryMedleyClipEnd(4, ClipEndBeat) and (ClipEndBeat = 12),
+    'a timed medley uses the last complete phrase within the cap');
+  Check(Song.Tracks[0].Lines[0].EndBeat = OriginalLineEnd,
+    'choosing a medley clip must not change lyric line boundaries');
 
   Ini.Free;
   Ini := nil;
