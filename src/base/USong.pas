@@ -236,7 +236,7 @@ type
     function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
-    function    TryMedleyClipEnd(MaxSeconds: integer; out EndBeat: integer): boolean;
+    function    TryMedleyClipEnd(MaxSeconds: integer; out ClipEndBeat: integer): boolean;
     procedure   SetMedleyMode();
     procedure   Clear();
     function    MD5SongFile(SongFileR: TTextFileStream): string;
@@ -2089,13 +2089,13 @@ begin
   end;
 end;
 
-function TSong.TryMedleyClipEnd(MaxSeconds: integer; out EndBeat: integer): boolean;
+function TSong.TryMedleyClipEnd(MaxSeconds: integer; out ClipEndBeat: integer): boolean;
 var
   LineIndex, NoteIndex, PhraseEnd: integer;
   Deadline: double;
   HasPoints: boolean;
 begin
-  EndBeat := Medley.StartBeat;
+  ClipEndBeat := Medley.StartBeat;
   if (Medley.Source < msCalculated) or (Length(Tracks) <> 1) or
      (Medley.EndBeat <= Medley.StartBeat) then Exit(false);
   Deadline := GetTimeFromBeat(Medley.EndBeat, Self);
@@ -2114,10 +2114,10 @@ begin
           PhraseEnd := Max(PhraseEnd, StartBeat + Duration);
         end;
       if HasPoints and (GetTimeFromBeat(PhraseEnd, Self) <= Deadline) then
-        EndBeat := Max(EndBeat, PhraseEnd);
+        ClipEndBeat := Max(ClipEndBeat, PhraseEnd);
     end;
-  Result := EndBeat > Medley.StartBeat;
-  if Result and (MaxSeconds = 0) then EndBeat := Medley.EndBeat;
+  Result := ClipEndBeat > Medley.StartBeat;
+  if Result and (MaxSeconds = 0) then ClipEndBeat := Medley.EndBeat;
 end;
 
 //sets a song to medley-mode:
