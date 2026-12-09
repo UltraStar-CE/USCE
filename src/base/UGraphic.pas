@@ -81,6 +81,7 @@ uses
   UScreenPartyWin,
   UScreenPartyPlayer,
   UScreenPartyRounds,
+  UScreenPartyTicTacToe,
   UScreenPartyTournamentRounds,
   UScreenPartyTournamentPlayer,
   UScreenPartyTournamentOptions,
@@ -161,6 +162,7 @@ var
   ScreenPartyOptions:     TScreenPartyOptions;
   ScreenPartyPlayer:      TScreenPartyPlayer;
   ScreenPartyRounds:      TScreenPartyRounds;
+  ScreenPartyTicTacToe:   TScreenPartyTicTacToe;
 
   // Tournament
   ScreenPartyTournamentRounds:   TScreenPartyTournamentRounds;
@@ -1292,6 +1294,7 @@ begin
   ScreenPartyPlayer :=      TScreenPartyPlayer.Create;
   SetLoadingTitle('Loading ScreenPartyRounds & ScreenTournamentX & ScreenStatMain');
   ScreenPartyRounds :=      TScreenPartyRounds.Create;
+  ScreenPartyTicTacToe :=    TScreenPartyTicTacToe.Create;
   ScreenPartyTournamentRounds :=      TScreenPartyTournamentRounds.Create;
   ScreenPartyTournamentPlayer :=      TScreenPartyTournamentPlayer.Create;
   ScreenPartyTournamentOptions :=      TScreenPartyTournamentOptions.Create;
@@ -1342,6 +1345,7 @@ begin
   FreeAndNil(ScreenPartyOptions);
   FreeAndNil(ScreenPartyPlayer);
   FreeAndNil(ScreenPartyRounds);
+  FreeAndNil(ScreenPartyTicTacToe);
   FreeAndNil(ScreenPartyTournamentRounds);
   FreeAndNil(ScreenPartyTournamentPlayer);
   FreeAndNil(ScreenPartyTournamentOptions);

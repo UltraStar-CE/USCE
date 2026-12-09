@@ -77,7 +77,7 @@ uses
   ULog,
   UMain,
   UNote,
-  UPartyTournament,
+  UParty,
   UPlaylist,
   USong,
   USongs,
@@ -87,15 +87,15 @@ procedure TScreenPartyTournamentOptions.UpdateTournament();
 begin
 
   if (SelectsS[SelectRounds8Final].Visible) then
-    PartyTournament.Rounds[0] := StrToInt(IRoundCount[Round8FinalCount]);
+    Party.Championship.Rounds[0] := StrToInt(IRoundCount[Round8FinalCount]);
 
   if (SelectsS[SelectRounds4Final].Visible) then
-    PartyTournament.Rounds[1] := StrToInt(IRoundCount[Round4FinalCount]);
+    Party.Championship.Rounds[1] := StrToInt(IRoundCount[Round4FinalCount]);
 
   if (SelectsS[SelectRounds2Final].Visible) then
-    PartyTournament.Rounds[2] := StrToInt(IRoundCount[Round2FinalCount]);
+    Party.Championship.Rounds[2] := StrToInt(IRoundCount[Round2FinalCount]);
 
-  PartyTournament.Rounds[3] := StrToInt(IRoundCount[RoundFinalCount]);
+  Party.Championship.Rounds[3] := StrToInt(IRoundCount[RoundFinalCount]);
 
 end;
 
@@ -192,13 +192,13 @@ begin
   SelectsS[SelectRounds4Final].Visible := false;
   SelectsS[SelectRounds8Final].Visible := false;
 
-  if (PartyTournament.PlayersCount > 2) then
+  if (Party.Championship.PlayersCount > 2) then
     SelectsS[SelectRounds2Final].Visible := true;
 
-  if (PartyTournament.PlayersCount > 4) then
+  if (Party.Championship.PlayersCount > 4) then
     SelectsS[SelectRounds4Final].Visible := true;
 
-  if (PartyTournament.PlayersCount > 8) then
+  if (Party.Championship.PlayersCount > 8) then
     SelectsS[SelectRounds8Final].Visible := true;
 
 end;

@@ -39,6 +39,7 @@ uses
   UIni,
   UMenu,
   UMusic,
+  UParty,
   UPartyTournament,
   UScreenPartyTournamentWin,
   UScreenSingController,
@@ -165,7 +166,7 @@ begin
       SDLK_RETURN :
         begin
 
-          if (PartyTournament.TournamentFinish) then
+          if (Party.Championship.TournamentFinish) then
           begin
             OnFinish(true, nil);
           end
@@ -191,11 +192,11 @@ begin
       // functions like this one, called so many times
       SDLK_DOWN:
       begin
-       if not (PartyTournament.TournamentFinish) then
+       if not (Party.Championship.TournamentFinish) then
        begin
         if (SDL_ModState = KMOD_LCTRL) then
          begin
-           if (Interaction = PartyTournament.Next.Player1) then
+           if (Interaction = Party.Championship.Next.Player1) then
              Player := 0
            else
              Player := 1;
@@ -210,11 +211,11 @@ begin
       end;
       SDLK_UP:
       begin
-       if not (PartyTournament.TournamentFinish) then
+       if not (Party.Championship.TournamentFinish) then
        begin
          if (SDL_ModState = KMOD_LCTRL) then
          begin
-           if (Interaction = PartyTournament.Next.Player1) then
+           if (Interaction = Party.Championship.Next.Player1) then
              Player := 0
            else
              Player := 1;
@@ -227,8 +228,8 @@ begin
            InteractPrev;
        end;
       end;
-      SDLK_RIGHT: if not (PartyTournament.TournamentFinish) then InteractNext;
-      SDLK_LEFT:  if not (PartyTournament.TournamentFinish) then InteractPrev;
+      SDLK_RIGHT: if not (Party.Championship.TournamentFinish) then InteractNext;
+      SDLK_LEFT:  if not (Party.Championship.TournamentFinish) then InteractPrev;
 
     end;
   end;
@@ -275,7 +276,7 @@ begin
   Button[Interact].DeselectColG:= DesCol.G;
   Button[Interact].DeselectColB:= DesCol.B;
 
-  If (Interact = PartyTournament.Next.Player1) then
+  If (Interact = Party.Championship.Next.Player1) then
   begin
     R1 := Col.R;
     G1 := Col.G;
@@ -388,7 +389,7 @@ end;
 
 procedure TScreenPartyTournamentRounds.OnShow;
 var
-  I, J, Count: integer;
+  I, J: integer;
   CountPlayer: integer;
 begin
   inherited;
@@ -397,7 +398,7 @@ begin
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentRounds)');
 
-  CountPlayer := PartyTournament.PlayersCount;
+  CountPlayer := Party.Championship.PlayersCount;
 
   for I := 0 to 1 do
   begin
@@ -422,8 +423,7 @@ begin
     J := BracketSeedOrder[I];
     Button[TextNamePlayer[J div 8, J mod 8]].Visible := true;
   end;
-  Count := 0;
-  PartyTournament.SelectNextPair;
+  Party.Championship.SelectNextPair;
 
   for I := 0 to 15 do
   begin
@@ -433,14 +433,12 @@ begin
     begin
 
       //Player Name
-      Button[I].Text[0].Text := ScreenPartyTournamentPlayer.PlayersName[Count];
+      Button[I].Text[0].Text := Party.Championship.TeamName(I);
 
-      if (PartyTournament.Next.Player1 = I) then
+      if (Party.Championship.Next.Player1 = I) then
       begin
 
-        PartyTournament.Next.NamePlayer1 := Button[I].Text[0].Text;
-
-        if not(PartyTournament.TournamentFinish) then
+        if not(Party.Championship.TournamentFinish) then
           Button[I].Selectable := true;
 
         Text[NextPlayersMark[I]].Text := 'P1';
@@ -456,12 +454,10 @@ begin
         Button[I].SetSelect(true);
       end;
 
-      if (PartyTournament.Next.Player2 = I) then
+      if (Party.Championship.Next.Player2 = I) then
       begin
 
-        PartyTournament.Next.NamePlayer2 := Button[I].Text[0].Text;
-
-        if not(PartyTournament.TournamentFinish) then
+        if not(Party.Championship.TournamentFinish) then
           Button[I].Selectable := true;
 
         Text[NextPlayersMark[I]].Text := 'P2';
@@ -479,35 +475,33 @@ begin
         Button[I].SetSelect(false);
       end;
 
-      Count := Count + 1;
-
     end;
 
   end;
 
   // eliminated players
-  for I := 0 to High(PartyTournament.EliminatedPlayers) do
+  for I := 0 to High(Party.Championship.EliminatedPlayers) do
   begin
-    Button[PartyTournament.EliminatedPlayers[I]].Texture.Alpha := 0.1;
-    Button[PartyTournament.EliminatedPlayers[I]].SetSelect(false);
+    Button[Party.Championship.EliminatedPlayers[I]].Texture.Alpha := 0.1;
+    Button[Party.Championship.EliminatedPlayers[I]].SetSelect(false);
   end;
 
-  if (PartyTournament.TournamentFinish = false) then
+  if (Party.Championship.TournamentFinish = false) then
   begin
-    Interaction := PartyTournament.Next.Player1;
+    Interaction := Party.Championship.Next.Player1;
   end
   else
   begin
-    Button[PartyTournament.Next.Player1].Selectable := false;
-    Button[PartyTournament.Next.Player2].Selectable := false;
+    Button[Party.Championship.Next.Player1].Selectable := false;
+    Button[Party.Championship.Next.Player2].Selectable := false;
 
-    Button[PartyTournament.Next.Player1].SetSelect(false);
-    Button[PartyTournament.Next.Player2].SetSelect(false);
+    Button[Party.Championship.Next.Player1].SetSelect(false);
+    Button[Party.Championship.Next.Player2].SetSelect(false);
 
-    ScreenPopupInfo.ShowPopup(Format(Language.Translate('PARTY_MODE_TOURNAMENT_CHAMPION'), [PartyTournament.Winner]))
+    ScreenPopupInfo.ShowPopup(Format(Language.Translate('PARTY_MODE_TOURNAMENT_CHAMPION'), [Party.Championship.Winner]))
   end;
 
-  Text[TextWinner].Text := PartyTournament.Winner;
+  Text[TextWinner].Text := Party.Championship.Winner;
 
 end;
 
@@ -531,8 +525,8 @@ begin
   SetFontItalic(false);
   SetFontColor(ColorResult.R, ColorResult.G, ColorResult.B, 1);
 
-  MaxPhase := PartyTournament.Phase;
-  if (PartyTournament.Phase = 3) then
+  MaxPhase := Party.Championship.Phase;
+  if (Party.Championship.Phase = 3) then
     MaxPhase := 2;
 
   // draw results
@@ -541,19 +535,19 @@ begin
     for J := 0 to 15 do
     begin
       SetFontPos(ResultPos[I, J].X, ResultPos[I, J].Y);
-      if PartyTournament.Wins(I, J) >= 0 then
-        PrintText(IntToStr(PartyTournament.Wins(I, J)));
+      if Party.Championship.Wins(I, J) >= 0 then
+        PrintText(IntToStr(Party.Championship.Wins(I, J)));
     end;
   end;
 
   // current players line
-  for I := 0 to PartyTournament.Phase do
+  for I := 0 to Party.Championship.Phase do
   begin
-    DrawLinePlayer1(Lines[I, PartyTournament.Next.Player1, 0].X, Lines[I, PartyTournament.Next.Player1, 0].Y, Lines[I, PartyTournament.Next.Player1, 0].W, Lines[I, PartyTournament.Next.Player1, 0].H);
-    DrawLinePlayer1(Lines[I, PartyTournament.Next.Player1, 1].X, Lines[I, PartyTournament.Next.Player1, 1].Y, Lines[I, PartyTournament.Next.Player1, 1].W, Lines[I, PartyTournament.Next.Player1, 1].H);
+    DrawLinePlayer1(Lines[I, Party.Championship.Next.Player1, 0].X, Lines[I, Party.Championship.Next.Player1, 0].Y, Lines[I, Party.Championship.Next.Player1, 0].W, Lines[I, Party.Championship.Next.Player1, 0].H);
+    DrawLinePlayer1(Lines[I, Party.Championship.Next.Player1, 1].X, Lines[I, Party.Championship.Next.Player1, 1].Y, Lines[I, Party.Championship.Next.Player1, 1].W, Lines[I, Party.Championship.Next.Player1, 1].H);
 
-    DrawLinePlayer2(Lines[I, PartyTournament.Next.Player2, 0].X, Lines[I, PartyTournament.Next.Player2, 0].Y, Lines[I, PartyTournament.Next.Player2, 0].W, Lines[I, PartyTournament.Next.Player2, 0].H);
-    DrawLinePlayer2(Lines[I, PartyTournament.Next.Player2, 1].X, Lines[I, PartyTournament.Next.Player2, 1].Y, Lines[I, PartyTournament.Next.Player2, 1].W, Lines[I, PartyTournament.Next.Player2, 1].H);
+    DrawLinePlayer2(Lines[I, Party.Championship.Next.Player2, 0].X, Lines[I, Party.Championship.Next.Player2, 0].Y, Lines[I, Party.Championship.Next.Player2, 0].W, Lines[I, Party.Championship.Next.Player2, 0].H);
+    DrawLinePlayer2(Lines[I, Party.Championship.Next.Player2, 1].X, Lines[I, Party.Championship.Next.Player2, 1].Y, Lines[I, Party.Championship.Next.Player2, 1].W, Lines[I, Party.Championship.Next.Player2, 1].H);
   end;
 
 end;
@@ -1223,7 +1217,7 @@ var
   R, G, B: real;
 begin
 
-  if not(PartyTournament.TournamentFinish) and (Interaction = PartyTournament.Next.Player1) then
+  if not(Party.Championship.TournamentFinish) and (Interaction = Party.Championship.Next.Player1) then
   begin
     R := R1;
     G := G1;
@@ -1244,7 +1238,7 @@ var
   R, G, B: real;
 begin
 
-  if not(PartyTournament.TournamentFinish) and (Interaction = PartyTournament.Next.Player2) then
+  if not(Party.Championship.TournamentFinish) and (Interaction = Party.Championship.Next.Player2) then
   begin
     R := R2;
     G := G2;

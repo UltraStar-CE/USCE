@@ -73,7 +73,7 @@ uses
   ULog,
   UMain,
   UNote,
-  UPartyTournament,
+  UParty,
   UScreenPartyTournamentRounds,
   UUnicodeUtils;
 
@@ -99,8 +99,8 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Start);
 
-          if (PartyTournament.Phase = High(PartyTournament.Rounds)) and
-             not PartyTournament.TournamentFinish then
+          if (Party.Championship.Phase = High(Party.Championship.Rounds)) and
+             not Party.Championship.TournamentFinish then
             FadeTo(@ScreenSong)
           else
             FadeTo(@ScreenPartyTournamentRounds);
@@ -151,11 +151,11 @@ begin
   Statics[StaticBGPlayer2].Texture.ColG := Col.G;
   Statics[StaticBGPlayer2].Texture.ColB := Col.B;
 
-  Text[TextNamePlayer1].Text := PartyTournament.Next.NamePlayer1;
-  Text[TextNamePlayer2].Text := PartyTournament.Next.NamePlayer2;
+  Text[TextNamePlayer1].Text := Party.Championship.Next.NamePlayer1;
+  Text[TextNamePlayer2].Text := Party.Championship.Next.NamePlayer2;
 
-  Text[TextScorePlayer1].Text := IntToStr(PartyTournament.Wins(PartyTournament.Phase, PartyTournament.Next.Player1));
-  Text[TextScorePlayer2].Text := IntToStr(PartyTournament.Wins(PartyTournament.Phase, PartyTournament.Next.Player2));
+  Text[TextScorePlayer1].Text := IntToStr(Party.Championship.Wins(Party.Championship.Phase, Party.Championship.Next.Player1));
+  Text[TextScorePlayer2].Text := IntToStr(Party.Championship.Wins(Party.Championship.Phase, Party.Championship.Next.Player2));
 end;
 
 end.

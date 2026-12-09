@@ -35,6 +35,7 @@ interface
 
 uses
   UCommon, UDataBase, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace,
+  UPartyTournament, UPartyTicTacToe,
   UPartyLegacyRules, UPartyConfiguredRules, UPartyConfiguredPlayback, UPartyConfiguredPresentation;
 
 type
@@ -43,6 +44,7 @@ type
     it is used as argument for TPartyGame.StartParty }
   ARounds = array of integer;
   TPartyAudienceTargets = array of UTF8String;
+  TPartyFormat = (pfRegular, pfChampionship, pfTicTacToe);
 
   TParty_TeamRanking = UPartyRoundResults.TParty_TeamRanking;
   AParty_TeamRanking = UPartyRoundResults.AParty_TeamRanking;
@@ -150,6 +152,10 @@ type
     FConfiguredHalfReached: boolean;
 
     FHostedHighscorePolicy: integer;
+    FSessionFormat: TPartyFormat;
+    FChampionship: TPartyTournament;
+    FTicTacToe: TTicTacToeBoard;
+    FTicTacToeDuel: integer;
     FPerformanceHistory: TIndividualScoreBaselines;
     FPerformanceLibraryAverage: double;
 
@@ -230,6 +236,9 @@ type
     procedure LockRoundRoster;
 
     property CurrentRound: Integer read CurRound;
+    property SessionFormat: TPartyFormat read FSessionFormat;
+    property Championship: TPartyTournament read FChampionship;
+    property TicTacToe: TTicTacToeBoard read FTicTacToe;
     property RoundRosterLocked: boolean read FRoundRosterLocked;
     // The round owns these records. Callers must treat them as read-only.
     property RoundTeams: TPartyTeams read GetRoundTeams;
@@ -256,7 +265,10 @@ type
     function GetAvailableModes: AParty_ModeList;
 
     { clears all party specific data previously stored }
-    procedure Clear;
+    procedure Clear(KeepFormat: boolean = false);
+    procedure SelectFormat(Value: TPartyFormat);
+    function StartTicTacToe: boolean;
+    function SelectTicTacToeTile(Tile: integer): boolean;
 
     { adds a team to the team array, returning its id
       can only be called when game is not already started }
@@ -382,7 +394,6 @@ uses
   UNote,
   UPartyAudience,
   UPartyQuizRules,
-  UPartyTournament,
   UScreenScore,
   USingScores,
   URenderer,
@@ -408,14 +419,18 @@ end;
 
 destructor TPartyGame.Destroy;
 begin
+  FChampionship.Free;
+  FTicTacToe.Free;
   inherited;
 end;
 
 { clears all party specific data previously stored }
-procedure TPartyGame.Clear;
+procedure TPartyGame.Clear(KeepFormat: boolean);
   var
     I: Integer;
 begin
+  if not KeepFormat then SelectFormat(pfRegular);
+  FreeAndNil(FTicTacToe);
   bPartyGame := false; // no party game
   CurRound := low(integer);
 
@@ -443,6 +458,45 @@ begin
   ShufflePool := nil;
   ShuffleOrder := nil;
   NextShuffleIndex := 0;
+end;
+
+procedure TPartyGame.SelectFormat(Value: TPartyFormat);
+begin
+  if FSessionFormat = Value then Exit;
+  FreeAndNil(FChampionship);
+  FreeAndNil(FTicTacToe);
+  FSessionFormat := Value;
+  if Value = pfChampionship then FChampionship := TPartyTournament.Create;
+end;
+
+function TPartyGame.StartTicTacToe: boolean;
+var Mode: integer;
+begin
+  Result := false;
+  if bPartyStarted or (SessionFormat <> pfTicTacToe) or
+    (Length(Teams) <> TicTacToeTeamCount) then Exit;
+  for Mode := 0 to High(Modes) do
+    if SameText(Modes[Mode].Name, 'Duel') and RosterFitsMode(Modes[Mode]) then
+    begin
+      FTicTacToeDuel := Mode;
+      FTicTacToe := TTicTacToeBoard.Create;
+      bPartyStarted := true;
+      bPartyGame := true;
+      Exit(true);
+    end;
+end;
+
+function TPartyGame.SelectTicTacToeTile(Tile: integer): boolean;
+var RoundIndex: integer;
+begin
+  Result := false;
+  if not bPartyStarted or not Assigned(FTicTacToe) then Exit;
+  RoundIndex := Length(Rounds);
+  if not FTicTacToe.TrySelectTile(FTicTacToe.Turn, Tile, RoundIndex) then Exit;
+  SetLength(Rounds, RoundIndex + 1);
+  Rounds[RoundIndex].Mode := FTicTacToeDuel;
+  Rounds[RoundIndex].VoiceCount := 1;
+  Result := NextRound = RoundIndex;
 end;
 
 { private: GetRandomPlayer - returns a random player
@@ -866,7 +920,7 @@ function TPartyGame.StartGame(Rounds: ARounds; const Options: TPartyRoundOptionV
 begin
   Result := false;
 
-  if (not bPartyStarted) and (Length(Rounds) > 0) and (Length(Modes) > 0) and
+  if (SessionFormat = pfRegular) and (not bPartyStarted) and (Length(Rounds) > 0) and (Length(Modes) > 0) and
      (Length(Teams) >= Party_Teams_Min) then
   begin
     // check teams for minimal player count
@@ -1217,15 +1271,20 @@ var
   Entry: TParty_TeamRanking;
   Kind: TPartyRoundKind;
   Winner: UTF8String;
+  Stored: TPartyRoundResult;
 begin
   Result := false;
   if ActiveMode < 0 then Exit;
   Kind := prkSinging;
   if IsPrivateQuiz then Kind := prkQuiz;
-  for Entry in Candidate.Ranking do
-    Candidate.Points[Entry.Team] := PointsForRank(Entry.Rank);
+  if SessionFormat = pfRegular then
+    for Entry in Candidate.Ranking do
+      Candidate.Points[Entry.Team] := PointsForRank(Entry.Rank);
   Winner := RoundWinnerString(Candidate.Ranking, RoundTeams);
-  if not TryCommitPartyRound(Rounds[CurRound].CommittedResult, CurRound, Kind, Candidate) then Exit;
+  Stored := Rounds[CurRound].CommittedResult;
+  if not TryCommitPartyRound(Stored, CurRound, Kind, Candidate) then Exit;
+  if Assigned(FTicTacToe) and not FTicTacToe.TryApplyRound(Stored) then Exit;
+  Rounds[CurRound].CommittedResult := Stored;
 
   if (Kind = prkSinging) and (Candidate.Outcome = proCompleted) then IncTimesPlayed;
   for Entry in Candidate.Ranking do
@@ -1507,6 +1566,8 @@ end;
 { returns true if last round was already played }
 function TPartyGame.GameFinished: Boolean;
 begin
+  if Assigned(FTicTacToe) then Exit(FTicTacToe.Finished);
+  if Assigned(FChampionship) then Exit(FChampionship.TournamentFinish);
   Result := (bPartyStarted and (CurRound = -1));
 end;
 
@@ -1697,8 +1758,8 @@ begin
     SetLength(Player, PlayersPlay);
     for Lane := 0 to PlayersPlay - 1 do
     begin
-      if Lane = 0 then Player[Lane].Name := PartyTournament.Next.NamePlayer1
-      else Player[Lane].Name := PartyTournament.Next.NamePlayer2;
+      if Lane = 0 then Player[Lane].Name := Championship.Next.NamePlayer1
+      else Player[Lane].Name := Championship.Next.NamePlayer2;
       Player[Lane].Level := Ini.Difficulty;
       ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
       ScreenSing.PlayerDuetNames[Lane + 1] := Player[Lane].Name;
@@ -2577,6 +2638,7 @@ end;
 procedure TPartyGame.CallAfterSing(FromTeamResults: boolean);
 var
   ShowHighscores: boolean;
+  Outcome: TPartyRoundOutcome;
 begin
   ShowHighscores := bPartyGame and not FromTeamResults and (AudienceRoundKind <> pakVote) and
     ScreenSing.LocalHighscoresAllowed;
@@ -2597,7 +2659,10 @@ begin
   end
   else if ScreenSong.Mode = smPartyTournament then
   begin
-    PartyTournament.RecordSong(Player[0].ScoreTotalInt, Player[1].ScoreTotalInt, ScreenSing.SungToEnd);
+    Outcome := proVoid;
+    if ScreenSing.SungToEnd then Outcome := proCompleted;
+    Championship.RecordRound(MakePartyRoundResult(0, prkSinging,
+      [Player[0].ScoreTotalInt, Player[1].ScoreTotalInt], nil, Outcome));
     Display.FadeTo(@ScreenPartyTournamentWin);
   end
   else
