@@ -62,13 +62,14 @@ type
       DisplayRolesChanged: boolean;
       DetectDisplaysButton, ApplyDisplaysButton: integer;
 {$IFDEF UseMpvVideo}
-      SelectVideoBackend, SelectVideoHardware: cardinal;
+      SelectVideoBackend: cardinal;
       VideoBackendIndex: integer;
-      VideoHardwareIndex: integer;
       VideoBackendOptions: array of UTF8String;
+{$ENDIF}
+      SelectVideoHardware: cardinal;
+      VideoHardwareIndex: integer;
       VideoHardwareOptions: array of UTF8String;
       procedure StoreVideoOptions;
-{$ENDIF}
 
       procedure RefreshDisplayOptions;
       procedure UpdateDisplayRole;
@@ -125,10 +126,10 @@ begin
   NewMenu.UseDesktopFullscreenResolution := OldMenu.UseDesktopFullscreenResolution;
 {$IFDEF UseMpvVideo}
   NewMenu.VideoBackendIndex := OldMenu.VideoBackendIndex;
-  NewMenu.VideoHardwareIndex := OldMenu.VideoHardwareIndex;
   NewMenu.UpdateSelectSlideOptions(NewMenu.SelectVideoBackend, NewMenu.VideoBackendOptions, NewMenu.VideoBackendIndex);
-  NewMenu.UpdateSelectSlideOptions(NewMenu.SelectVideoHardware, NewMenu.VideoHardwareOptions, NewMenu.VideoHardwareIndex);
 {$ENDIF}
+  NewMenu.VideoHardwareIndex := OldMenu.VideoHardwareIndex;
+  NewMenu.UpdateSelectSlideOptions(NewMenu.SelectVideoHardware, NewMenu.VideoHardwareOptions, NewMenu.VideoHardwareIndex);
   NewMenu.ShowFinish := OldMenu.ShowFinish;
   NewMenu.UpdateResolution;
   NewMenu.RefreshDisplayOptions;
@@ -238,12 +239,12 @@ begin
   SetLength(VideoBackendOptions, 2);
   VideoBackendOptions[0] := 'FFmpeg';
   VideoBackendOptions[1] := 'MPV';
+  VideoBackendIndex := Ord(Ini.VideoBackend = 'mpv');
+{$ENDIF}
   SetLength(VideoHardwareOptions, 2);
   VideoHardwareOptions[0] := Language.Translate('OPTION_VALUE_OFF');
   VideoHardwareOptions[1] := Language.Translate('OPTION_VALUE_AUTO');
-  VideoBackendIndex := Ord(Ini.VideoBackend = 'mpv');
   VideoHardwareIndex := Ord(Ini.VideoHardwareDecoding = 'auto');
-{$ENDIF}
   Description := Language.Translate('SING_OPTIONS_GRAPHICS_DESC');
   WhereAmI := Language.Translate('SING_OPTIONS_GRAPHICS_WHEREAMI');
   Load;
@@ -314,15 +315,15 @@ begin
 
 end;
 
-{$IFDEF UseMpvVideo}
 procedure TScreenOptionsGraphics.StoreVideoOptions;
 begin
+{$IFDEF UseMpvVideo}
   if VideoBackendIndex = 1 then Ini.VideoBackend := 'mpv'
   else Ini.VideoBackend := 'ffmpeg';
+{$ENDIF}
   if VideoHardwareIndex = 1 then Ini.VideoHardwareDecoding := 'auto'
   else Ini.VideoHardwareDecoding := 'no';
 end;
-{$ENDIF}
 
 procedure TScreenOptionsGraphics.LoadWidgets;
 var
@@ -348,8 +349,8 @@ begin
   AddSelectSlide('SING_OPTIONS_GRAPHICS_MOVIE_SIZE', Ini.MovieSize, IMovieSizeTranslated);
 {$IFDEF UseMpvVideo}
   SelectVideoBackend := AddSelectSlide('SING_OPTIONS_GRAPHICS_VIDEO_BACKEND', VideoBackendIndex, VideoBackendOptions);
-  SelectVideoHardware := AddSelectSlide('SING_OPTIONS_GRAPHICS_VIDEO_HWDEC', VideoHardwareIndex, VideoHardwareOptions);
 {$ENDIF}
+  SelectVideoHardware := AddSelectSlide('SING_OPTIONS_GRAPHICS_VIDEO_HWDEC', VideoHardwareIndex, VideoHardwareOptions);
 end;
 
 procedure TScreenOptionsGraphics.RefreshDisplayOptions;
@@ -443,9 +444,7 @@ end;
 
 procedure TScreenOptionsGraphics.ApplyOptions;
 begin
-{$IFDEF UseMpvVideo}
   StoreVideoOptions;
-{$ENDIF}
   ApplyDisplays;
   Ini.Save;
 end;

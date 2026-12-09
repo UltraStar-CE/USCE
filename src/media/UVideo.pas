@@ -67,6 +67,7 @@ uses
   UGraphic,
   URenderer,
   UVideoPresenter,
+  UVideoHWDecode,
   UPath;
 
 {$IF DEFINED(cpuarm)}
@@ -160,6 +161,11 @@ type
     fCodec:         PAVCodec;
 
     fAVFrame:     PAVFrame;
+    fSoftwareFrame: PAVFrame;  // worker-owned copy of a hardware surface
+    fHWPixFmt: integer;
+    fSoftwareCodec: PAVCodec;
+    fSwsSrcFormat: integer;
+    fHWLogged: boolean;
 
     fSwScaleContext: PSwsContext;
     fSwsColorSpace: integer; //**< frame colorspace last passed to swscale, -1: none yet (decode thread only)
@@ -171,6 +177,11 @@ type
     fPreferDTS: boolean;
 
     procedure Reset();
+    function OpenCodec(Codec: PAVCodec; UseHardware, RequireHardware: boolean): boolean;
+    procedure CloseCodec();
+    function RetrySoftware(): boolean;
+    function SetScaleFormat(Format: TAVPixelFormat): boolean;
+    function ScaleFrame(Slot: integer): integer;
     function DecodeFrame(): boolean;
     procedure SynchronizeTime(Frame: PAVFrame; pts: double);
     procedure UpdateColorspace(Frame: PAVFrame);
@@ -180,7 +191,7 @@ type
     function StartDecodeThread(): boolean;
     procedure StopDecodeThread();
     procedure DecodeLoop();
-    procedure DoSeek(Time: extended);
+    function DoSeek(Time: extended): boolean;
 
     procedure ShowDebugInfo();
 
@@ -232,7 +243,21 @@ begin
 end;
 
 function SelectFormat(CodecCtx: PAVCodecContext; Formats: PAVPixelFormat): TAVPixelFormat; cdecl;
+var
+  Video: TVideo_FFmpeg;
+  Fmt: PAVPixelFormat;
 begin
+  Video := TVideo_FFmpeg(CodecCtx^.opaque);
+  if Video.fHWPixFmt >= 0 then
+  begin
+    Fmt := Formats;
+    while Ord(Fmt^) <> -1 do
+    begin
+      if Ord(Fmt^) = Video.fHWPixFmt then
+        Exit(Fmt^);
+      Inc(Fmt);
+    end;
+  end;
   while ord(Formats^) <> -1 do
   begin
     if IsSupportedScalingInput(Formats^) then
@@ -377,6 +402,7 @@ end;
 
 function TVideoPlayback_FFmpeg.Finalize(): boolean;
 begin
+  FreeHWDevices();
   Result := true;
 end;
 
@@ -412,7 +438,9 @@ var
   AudioStreamIndex: integer;
   r_frame_rate: cdouble;
   PossibleCodecs: array of PAVCodec;
+  Codec, DefaultCodec, NativeCodec: PAVCodec;
   CodecID: TAVCodecID;
+  UseHardware: boolean;
 
   function ReduceSize: boolean;
   var
@@ -485,64 +513,51 @@ begin
   if (LeftStr(fFormatContext^.iformat^.name, 4) = 'mov,') or (fFormatContext^.iformat^.name = 'mov') then
     fPreferDTS := true;
 
-  SetLength(PossibleCodecs, 1);
-  for fCodec in PreferredCodecs do
-    if fCodec^.id = CodecID then
+  DefaultCodec := avcodec_find_decoder(CodecID);
+  UseHardware := HWDecodingWanted(CodecID);
+  NativeCodec := nil;
+  if UseHardware then
+    NativeCodec := FindHWDecoder(CodecID, DefaultCodec);
+
+  // Try the configured decoder order before the default. Where the default
+  // is software-only, try the native decoder immediately before it.
+  SetLength(PossibleCodecs, 0);
+  for Codec in PreferredCodecs do
+    if Codec^.id = CodecID then
     begin
-      PossibleCodecs[High(PossibleCodecs)] := fCodec;
       SetLength(PossibleCodecs, Length(PossibleCodecs) + 1);
+      PossibleCodecs[High(PossibleCodecs)] := Codec;
     end;
-  PossibleCodecs[High(PossibleCodecs)] := avcodec_find_decoder(CodecID);
-
-  errnum := -1;
-  for fCodec in PossibleCodecs do
+  if NativeCodec <> nil then
   begin
-    if fCodec = nil then
-      continue;
-
-    fCodecContext := FFmpegCore.GetCodecContext(fStream, fCodec);
-    if fCodecContext = nil then
-      continue;
-
-    fCodecContext^.get_format := @SelectFormat;
-
-    // set debug options
-    fCodecContext^.debug := 0;
-
-    // detect bug-workarounds automatically
-    fCodecContext^.workaround_bugs := FF_BUG_AUTODETECT;
-    // error resilience strategy (careful/compliant/agressive/very_aggressive)
-    //fCodecContext^.error_resilience := FF_ER_CAREFUL; //FF_ER_COMPLIANT;
-    // allow non spec compliant speedup tricks.
-
-    //fCodecContext^.flags2 := CODEC_FLAG2_FAST;
-
-    // Note: avcodec_open() and avcodec_close() are not thread-safe and will
-    // fail if called concurrently by different threads.
-    FFmpegCore.LockAVCodec();
-    try
-        // by setting this explicitly to 0, it won't default to a single thread
-        fCodecContext^.thread_count := 0;
-
-        errnum := avcodec_open2(fCodecContext, fCodec, nil);
-    finally
-      FFmpegCore.UnlockAVCodec();
-    end;
-    if errnum >= 0 then
-      Break;
-    Log.LogError('Error ' + IntToStr(errnum) + ' returned by ' + fCodec^.name, 'TVideoPlayback_ffmpeg.Open');
-    {$IF LIBAVFORMAT_VERSION >= 59000000}
-    avcodec_free_context(@fCodecContext);
-    {$ENDIF}
+    SetLength(PossibleCodecs, Length(PossibleCodecs) + 1);
+    PossibleCodecs[High(PossibleCodecs)] := NativeCodec;
   end;
-  if (errnum < 0) then
+  SetLength(PossibleCodecs, Length(PossibleCodecs) + 1);
+  PossibleCodecs[High(PossibleCodecs)] := DefaultCodec;
+
+  for Codec in PossibleCodecs do
+  begin
+    if Codec = nil then
+      Continue;
+    if OpenCodec(Codec, UseHardware, Codec = NativeCodec) then
+      Break;
+    if (Codec <> NativeCodec) and UseHardware and OpenCodec(Codec, false, false) then
+      Break;
+  end;
+  if fCodecContext = nil then
   begin
     Log.LogError('No matching codec found', 'TVideoPlayback_ffmpeg.Open');
     Close();
     Exit;
-  end
-  else
-    Log.LogInfo('Using ' + fCodec^.name + ' codec', 'TVideoPlayback_ffmpeg.Open');
+  end;
+  if fHWPixFmt >= 0 then
+  begin
+    fSoftwareCodec := fCodec;
+    if fCodec = NativeCodec then
+      fSoftwareCodec := DefaultCodec;
+  end;
+  Log.LogInfo('Using ' + fCodec^.name + ' codec', 'TVideoPlayback_ffmpeg.Open');
 
   {$ifdef DebugDisplay}
   DebugWriteln('Found a matching Codec: '+ fCodecContext^.Codec.Name + sLineBreak +
@@ -596,7 +611,9 @@ begin
   fFrameTex := Renderer.CreateTexture(nil, PATH_NONE, fTexWidth, fTexHeight, VIDEO_TEXTURE_TYP, false);
 
   fAVFrame := av_frame_alloc();
-  if (fAVFrame = nil) then
+  if fHWPixFmt >= 0 then
+    fSoftwareFrame := av_frame_alloc();
+  if (fAVFrame = nil) or ((fHWPixFmt >= 0) and (fSoftwareFrame = nil)) then
   begin
     Log.LogError('Failed to allocate buffers', 'TVideoPlayback_ffmpeg.Open');
     Close();
@@ -609,27 +626,17 @@ begin
     Exit;
   end;
 
-  // if available get a SWScale-context -> faster than the deprecated img_convert().
-  // SWScale has accelerated support for PIX_FMT_RGB32/PIX_FMT_BGR24/PIX_FMT_BGR565/PIX_FMT_BGR555.
-  // Note: PIX_FMT_RGB32 is a BGR- and not an RGB-format (maybe a bug)!!!
-  // The BGR565-formats (GL_UNSIGNED_SHORT_5_6_5) is way too slow because of its
-  // bad OpenGL support. The BGR formats have MMX(2) implementations but no speed-up
-  // could be observed in comparison to the RGB versions.
-  fSwScaleContext := sws_getContext(
-      fCodecContext^.width, fCodecContext^.height,
-      fCodecContext^.pix_fmt,
-      fScaledWidth, fScaledHeight,
-      PIXEL_FMT_FFMPEG,
-      SWS_FAST_BILINEAR, nil, nil, nil);
-  if (fSwScaleContext = nil) then
+  // The actual frame format is only known after the worker decodes it.
+  // Hardware surfaces are transferred to a software format such as NV12.
+  fSwsSrcFormat := -1;
+  fSwsColorSpace := -1;
+  fSwsColorRange := -1;
+  if (fHWPixFmt < 0) and not SetScaleFormat(fCodecContext^.pix_fmt) then
   begin
     Log.LogError('Failed to get swscale context', 'TVideoPlayback_ffmpeg.Open');
     Close();
     Exit;
   end;
-  // the colorspace details are set from the first decoded frame
-  fSwsColorSpace := -1;
-  fSwsColorRange := -1;
 
   fOpened := true;
   if not StartDecodeThread() then
@@ -638,6 +645,136 @@ begin
     Exit;
   end;
   Result := true;
+end;
+
+function TVideo_FFmpeg.OpenCodec(Codec: PAVCodec; UseHardware, RequireHardware: boolean): boolean;
+var
+  ErrorCode: integer;
+begin
+  Result := false;
+  fCodecContext := FFmpegCore.GetCodecContext(fStream, Codec);
+  if fCodecContext = nil then
+    Exit;
+
+  fCodec := Codec;
+  fHWPixFmt := -1;
+  fCodecContext^.opaque := Self;
+  fCodecContext^.get_format := @SelectFormat;
+  if UseHardware then
+    fHWPixFmt := AttachHWDevice(fCodecContext, Codec);
+  if RequireHardware and (fHWPixFmt < 0) then
+  begin
+    CloseCodec();
+    Exit;
+  end;
+
+  fCodecContext^.debug := 0;
+  fCodecContext^.workaround_bugs := FF_BUG_AUTODETECT;
+  fCodecContext^.thread_count := 0;
+  FFmpegCore.LockAVCodec();
+  try
+    ErrorCode := avcodec_open2(fCodecContext, Codec, nil);
+  finally
+    FFmpegCore.UnlockAVCodec();
+  end;
+  if ErrorCode < 0 then
+  begin
+    Log.LogInfo('Video codec open failed: ' + FFmpegCore.GetErrorString(ErrorCode), 'TVideo_FFmpeg.OpenCodec');
+    CloseCodec();
+    Exit;
+  end;
+  Result := true;
+end;
+
+procedure TVideo_FFmpeg.CloseCodec();
+begin
+  if fCodecContext = nil then
+    Exit;
+  FFmpegCore.LockAVCodec();
+  try
+    {$IF LIBAVFORMAT_VERSION < 59000000}
+    avcodec_close(fCodecContext);
+    if fHWPixFmt >= 0 then
+      av_buffer_unref(@fCodecContext^.hw_device_ctx);
+    fCodecContext := nil;
+    {$ELSE}
+    avcodec_free_context(@fCodecContext);
+    {$ENDIF}
+  finally
+    FFmpegCore.UnlockAVCodec();
+  end;
+  fHWPixFmt := -1;
+end;
+
+// Only the worker retries decoding. Keep already queued frames and resume at
+// the failed frame or seek target with the same clock and seek generation.
+function TVideo_FFmpeg.RetrySoftware(): boolean;
+var
+  Codec: PAVCodec;
+  ResumeTime: extended;
+begin
+  Codec := fSoftwareCodec;
+  if Codec = nil then
+    Exit(false);
+  fSoftwareCodec := nil;
+  ResumeTime := Max(fDecSeekTarget, fDecFrameTime);
+  Log.LogInfo('Retrying video with software decoding', 'TVideo_FFmpeg.RetrySoftware');
+  av_frame_unref(fAVFrame);
+  if fSoftwareFrame <> nil then
+    av_frame_unref(fSoftwareFrame);
+  CloseCodec();
+  Result := OpenCodec(Codec, false, false);
+  if Result then
+    Result := DoSeek(ResumeTime);
+  if not Result then
+    fDecodeFailed := true;
+end;
+
+function TVideo_FFmpeg.SetScaleFormat(Format: TAVPixelFormat): boolean;
+begin
+  if Ord(Format) <> fSwsSrcFormat then
+  begin
+    sws_freeContext(fSwScaleContext);
+    fSwScaleContext := sws_getContext(fCodecContext^.width, fCodecContext^.height,
+        Format, fScaledWidth, fScaledHeight, PIXEL_FMT_FFMPEG,
+        SWS_FAST_BILINEAR, nil, nil, nil);
+    fSwsSrcFormat := Ord(Format);
+    fSwsColorSpace := -1;
+    fSwsColorRange := -1;
+  end;
+  Result := fSwScaleContext <> nil;
+end;
+
+function TVideo_FFmpeg.ScaleFrame(Slot: integer): integer;
+var
+  Src: PAVFrame;
+begin
+  Src := fAVFrame;
+  if (fHWPixFmt >= 0) and (Src^.format = fHWPixFmt) then
+  begin
+    av_frame_unref(fSoftwareFrame);
+    Result := av_hwframe_transfer_data(fSoftwareFrame, Src, 0);
+    if Result < 0 then
+    begin
+      Log.LogError('Video surface transfer failed: ' + FFmpegCore.GetErrorString(Result), 'TVideo_FFmpeg.ScaleFrame');
+      Exit;
+    end;
+    Src := fSoftwareFrame;
+    if not fHWLogged then
+    begin
+      Log.LogInfo('Hardware video decoding active', 'TVideo_FFmpeg.ScaleFrame');
+      fHWLogged := true;
+    end;
+  end;
+
+  if not SetScaleFormat(TAVPixelFormat(Src^.format)) then
+    Exit(-1);
+
+  // Transfer does not copy frame properties. Colours still come from the
+  // decoded frame, while the scaler reads the transferred pixel planes.
+  UpdateColorspace(fAVFrame);
+  Result := sws_scale(fSwScaleContext, @Src^.data, @Src^.linesize,
+      0, fCodecContext^.height, @fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0]);
 end;
 
 {**
@@ -802,6 +939,8 @@ begin
       SDL_UnlockMutex(fLock);
 
       Success := DecodeFrame();
+      if not Success and fDecodeFailed and RetrySoftware() then
+        Success := DecodeFrame();
       FrameTime := fDecFrameTime;
 
       SDL_LockMutex(fLock);
@@ -837,12 +976,9 @@ begin
       LockHeld := false;
       SDL_UnlockMutex(fLock);
 
-      UpdateColorspace(fAVFrame);
       errnum := -1;
       try
-        errnum := sws_scale(fSwScaleContext, @fAVFrame.data, @fAVFrame.linesize,
-                0, fCodecContext^.Height,
-                @fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0]);
+        errnum := ScaleFrame(Slot);
       except
         ;
       end;
@@ -864,6 +1000,19 @@ begin
       if (errnum < 0) then
       begin
         Log.LogError('Image conversion failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
+        if (Gen = fSeekGen) and (fSoftwareCodec <> nil) and not fQuit then
+        begin
+          LockHeld := false;
+          SDL_UnlockMutex(fLock);
+          Success := RetrySoftware();
+          SDL_LockMutex(fLock);
+          LockHeld := true;
+          if not Success and (Gen = fSeekGen) then
+          begin
+            fDecoderFailed := true;
+            fDecoderEOF := true;
+          end;
+        end;
         Continue;
       end;
       if (Gen = fSeekGen) and not fQuit then
@@ -882,8 +1031,11 @@ end;
  * The stream is set to the first keyframe with timestamp <= Time, frames
  * before Time are then skipped by DecodeLoop().
  *}
-procedure TVideo_FFmpeg.DoSeek(Time: extended);
+function TVideo_FFmpeg.DoSeek(Time: extended): boolean;
 begin
+  Result := false;
+  if fCodecContext = nil then
+    Exit;
   fDecSeekTarget := Time;
   fDecFrameTime := Time;
   fDecNextFrameTime := Time;
@@ -907,6 +1059,7 @@ begin
   end;
 
   avcodec_flush_buffers(fCodecContext);
+  Result := true;
 end;
 
 procedure TVideo_FFmpeg.Reset();
@@ -922,6 +1075,9 @@ begin
   fStreamIndex := -1;
   fFrameTexValid := false;
   fTexHasContent := false;
+  fHWPixFmt := -1;
+  fSoftwareCodec := nil;
+  fHWLogged := false;
 
   fEOF := false;
   fDecodeFailed := false;
@@ -948,28 +1104,12 @@ begin
 
   FreeSlots();
   av_frame_free(@fAVFrame);
-
-  if (fCodecContext <> nil) then
-  begin
-    // avcodec_close() is not thread-safe
-    FFmpegCore.LockAVCodec();
-    try
-      {$IF LIBAVFORMAT_VERSION < 59000000)}
-      avcodec_close(fCodecContext);
-      {$ELSE}
-      avcodec_free_context(@fCodecContext);
-      {$ENDIF}
-    finally
-      FFmpegCore.UnlockAVCodec();
-    end;
-  end;
+  av_frame_free(@fSoftwareFrame);
+  CloseCodec();
 
   if (fFormatContext <> nil) then
     FFmpegCore.AVFormatCloseInput(@fFormatContext);
 
-  {$IF LIBAVFORMAT_VERSION < 59000000)}
-  fCodecContext  := nil;
-  {$ENDIF}
   fFormatContext := nil;
 
   sws_freeContext(fSwScaleContext);
@@ -1081,7 +1221,7 @@ begin
   FrameFinished := 0;
   AVPacket := nil;
 
-  if fEOF then
+  if fEOF or (fCodecContext = nil) then
     Exit;
 
   // read packets until we have a finished frame (or there are no more packets)
@@ -1149,9 +1289,15 @@ begin
     if (AVPacket^.stream_index = fStreamIndex) then
     begin
 
-      // decode packet
-      avcodec_send_packet(fCodecContext, AVPacket);
-
+      errnum := avcodec_send_packet(fCodecContext, AVPacket);
+      if (errnum < 0) and (errnum <> AVERROR(EAGAIN)) and (fSoftwareCodec <> nil) then
+      begin
+        Log.LogError('Hardware video packet decode failed: ' + FFmpegCore.GetErrorString(errnum),
+                     'TVideoPlayback_FFmpeg.DecodeFrame');
+        fDecodeFailed := true;
+        av_packet_free(@AVPacket);
+        Exit;
+      end;
     end;
 
     // free the packet from av_read_frame
