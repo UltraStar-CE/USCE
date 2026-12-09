@@ -100,7 +100,8 @@ type
         Handler: TPopupInsertUserHandler; HandlerData: Pointer);
 
       procedure ShowTextPrompt(const Title, Msg, Caption: UTF8String;
-        Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String = '');
+        Handler: TPopupInsertUserHandler; Data: Pointer;
+        const InitialText: UTF8String = ''; const FieldLabel: UTF8String = 'FILTER_PRESET_NAME');
       procedure ShowNumberPrompt(const Title, Msg, Caption: UTF8String;
         Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String;
         InitialValue, MinValue, MaxValue: integer);
@@ -621,14 +622,15 @@ begin
 end;
 
 procedure TScreenPopupInsertUser.ShowTextPrompt(const Title, Msg, Caption: UTF8String;
-  Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String);
+  Handler: TPopupInsertUserHandler; Data: Pointer; const InitialText, FieldLabel: UTF8String);
 begin
   ShowPopup(Title, Msg, Handler, Data);
+  Username := InitialText;
+  Button[0].Text[0].Text := InitialText;
   fTextOnly := true;
   Button[1].Visible := false;
   if Length(Button[0].Text) > 1 then
-    if FieldLabel <> '' then Button[0].Text[1].Text := FieldLabel
-    else Button[0].Text[1].Text := Language.Translate('FILTER_PRESET_NAME');
+    Button[0].Text[1].Text := Language.Translate(FieldLabel);
   Button[2].Text[0].Text := Caption;
   Interaction := 0;
 end;
@@ -637,11 +639,9 @@ procedure TScreenPopupInsertUser.ShowNumberPrompt(const Title, Msg, Caption: UTF
   Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String;
   InitialValue, MinValue, MaxValue: integer);
 begin
-  ShowTextPrompt(Title, Msg, Caption, Handler, Data, FieldLabel);
+  ShowTextPrompt(Title, Msg, Caption, Handler, Data, IntToStr(InitialValue), FieldLabel);
   fNumberMin := MinValue;
   fNumberMax := MaxValue;
-  Username := IntToStr(InitialValue);
-  Button[0].Text[0].Text := Username;
   fReplaceInitialText := true;
 end;
 
