@@ -94,6 +94,26 @@ begin
   Check((Song.Medley.Source = msTag) and (Song.Medley.EndBeat = 32),
     'playback fallback leaves the authored tags intact');
 
+  LoadChart(': 0 2 60 before audio' + LineEnding + ': 8 4 60 excerpt' + LineEnding,
+    '#GAP:-1000' + LineEnding, 18, false);
+  Check(Song.TryMedleyRange(0, MedleyRange) and (MedleyRange.Source = msCalculated) and
+    (MedleyRange.StartBeat = 0), 'calculated medley with a playable note after audio begins');
+  Check(Song.TryMedleyRange(18, MedleyRange), 'calculated medley remains playable with known audio length');
+
+  LoadChart(': 2 1 60 before audio' + LineEnding + '- 4' + LineEnding +
+    ': 4 4 60 at audio start' + LineEnding + '- 12' + LineEnding +
+    ': 16 4 60 next phrase' + LineEnding,
+    '#GAP:-1000' + LineEnding + '#MEDLEYSTARTBEAT:2' + LineEnding +
+    '#MEDLEYENDBEAT:32' + LineEnding, 18, false);
+  Check(Song.TryMedleyRange(18, MedleyRange) and (MedleyRange.Source = msTag) and
+    (MedleyRange.StartBeat = 2) and (MedleyRange.EndBeat = 32),
+    'tagged medley with a playable note at audio start retains its authored bounds');
+  Check(Song.TryMedleyClipEnd(MedleyRange, 1, ClipEnd) and (ClipEnd = 8),
+    'timed medley counts from audio start and ignores the earlier phrase');
+
+  LoadChart(': 0 2 60 only before audio' + LineEnding, '#GAP:-1000' + LineEnding, 18, false);
+  Check(not Song.TryMedleyRange(0, MedleyRange), 'a wholly negative range is unplayable');
+
   LoadChart(': 8 4 9 opening' + LineEnding + '- 16' + LineEnding +
     ': 24 8 9 next phrase' + LineEnding,
     '#MEDLEYSTARTBEAT:6' + LineEnding + '#MEDLEYENDBEAT:32' + LineEnding, 12);

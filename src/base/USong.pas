@@ -2077,8 +2077,7 @@ function TSong.TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
   var
     Track, LineIndex, NoteIndex: integer;
   begin
-    if (Candidate.Source = msNone) or (Candidate.EndBeat <= Candidate.StartBeat) or
-       (GetTimeFromBeat(Candidate.StartBeat, Self) < 0) then Exit(false);
+    if (Candidate.Source = msNone) or (Candidate.EndBeat <= Candidate.StartBeat) then Exit(false);
     // Tagged excerpts can include an instrumental tail after the last sung note.
     if (Candidate.Source = msTag) and (AudioEnd > 0) and
        (GetTimeFromBeat(Candidate.EndBeat, Self) > AudioEnd) then Exit(false);
@@ -2088,6 +2087,7 @@ function TSong.TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
           with Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
             if (StartBeat >= Candidate.StartBeat) and (StartBeat < Candidate.EndBeat) and
                (Duration > 0) and not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
+               (GetTimeFromBeat(StartBeat, Self) >= 0) and
                ((AudioEnd <= 0) or (GetTimeFromBeat(StartBeat, Self) < AudioEnd)) then
               Exit(true);
     Result := false;
@@ -2113,7 +2113,7 @@ begin
      (Range.EndBeat <= Range.StartBeat) then Exit(false);
   Deadline := GetTimeFromBeat(Range.EndBeat, Self);
   if MaxSeconds > 0 then
-    Deadline := Min(Deadline, GetTimeFromBeat(Range.StartBeat, Self) + MaxSeconds);
+    Deadline := Min(Deadline, Max(0.0, GetTimeFromBeat(Range.StartBeat, Self)) + MaxSeconds);
   for LineIndex := 0 to High(Tracks[0].Lines) do
     with Tracks[0].Lines[LineIndex] do
     begin
@@ -2123,7 +2123,8 @@ begin
         with Notes[NoteIndex] do
         begin
           if (StartBeat >= Range.StartBeat) and (Duration > 0) and
-             not ScoreExcluded and (ScoreFactor[NoteType] > 0) then HasPoints := true;
+             not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
+             (GetTimeFromBeat(StartBeat, Self) >= 0) then HasPoints := true;
           PhraseEnd := Max(PhraseEnd, StartBeat + Duration);
         end;
       if HasPoints and (GetTimeFromBeat(PhraseEnd, Self) <= Deadline) then
