@@ -78,9 +78,9 @@ def audit(root, extra_themes=(), english_path=None):
     for unit in ('UParty', 'UPartyAudience', 'UPartyQuizRules'):
         relative = f'src/base/{unit}.pas'
         text = sources.get(relative, '')
-        pattern = r"\bMode\.Name\s*:=\s*'([A-Za-z0-9_]+)'"
+        pattern = r"\b(?:Mode|Performance|TeamDuel)\.Name\s*:=\s*'([A-Za-z0-9_]+)'"
         if unit in ('UParty', 'UPartyAudience'):
-            pattern += r"|(?m:^\s*Add(?:Legacy)?)\('([A-Za-z0-9_]+)',"
+            pattern += r"|(?m:^\s*Add(?:Legacy|Configured)?)\('([A-Za-z0-9_]+)',"
         for match in re.finditer(pattern, text):
             name = match[1] or match[2]
             for suffix in ('NAME', 'DESC'):
