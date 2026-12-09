@@ -1,7 +1,8 @@
-"""Compare voiced energy peaks in a mono 16-bit mic WAV with expected syllables.
+"""Compare voiced energy peaks in a mono 16-bit mic WAV with expected peaks.
 
-Times are seconds relative to the start of the clip. This reports timing
-evidence only. It cannot tell whether the singer produced the expected words.
+Times are seconds relative to the start of the clip. A detection marks the
+strongest voiced energy frame within the syllable, typically in the vowel.
+This reports timing evidence only and cannot identify the words sung.
 """
 import argparse
 from array import array
@@ -68,44 +69,70 @@ def syllable_peaks(samples, rate):
         for i in range(len(energy))
     ]
     peaks = []
+    valley = math.inf
+    plateau_start = 0
     for i, level in enumerate(smooth):
-        if level < floor:
+        valley = min(valley, level)
+        if i and level != smooth[i - 1]:
+            plateau_start = i
+        before = smooth[plateau_start - 1] if plateau_start else 0
+        after = smooth[i + 1] if i + 1 < len(smooth) else 0
+        if level < floor or level <= max(before, after):
             continue
-        before = smooth[max(0, i - 5):i] or [0]
-        after = smooth[i + 1:i + 6] or [0]
-        if level < max(before[-2:] + after[:2]):
-            continue
-        if min(before) > level * 0.74 or min(after) > level * 0.74:
-            continue
-        offset = i * hop
+        offset = ((plateau_start + i) // 2) * hop
         if periodicity(padded[offset:offset + frame_size], rate) < 0.60:
             continue
         time = offset / rate
-        if peaks and time - peaks[-1][0] < 0.065:
-            if level > peaks[-1][1]:
-                peaks[-1] = time, level
+        # A long vowel can have ripple across its plateau. Keep its strongest
+        # peak unless the valley is deep enough relative to both peaks.
+        if peaks and (time - peaks[-1][0] < 0.065 or valley > 0.74 * min(level, peaks[-1][1])):
+            if level <= peaks[-1][1]:
+                continue
+            peaks[-1] = time, level
         else:
             peaks.append((time, level))
+        valley = level
     return [time for time, _ in peaks]
 
 
 def compare(expected, detected, tolerance):
-    """Match sorted events in order, pairing the earliest events within tolerance."""
+    """Maximize in-order matches, then minimize their total absolute offset."""
+    # Store one byte per decision to reconstruct the alignment. Only the score
+    # rows for the current and next expected event are needed at any step.
+    skip_expected, skip_detection, match = 0, 1, 2
+    decisions = [bytearray(len(detected)) for _ in expected]
+    next_scores = [(0, 0.0)] * (len(detected) + 1)
+    for i in range(len(expected) - 1, -1, -1):
+        scores = [(0, 0.0)] * (len(detected) + 1)
+        for j in range(len(detected) - 1, -1, -1):
+            best, decision = next_scores[j], skip_expected
+            if scores[j + 1] >= best:
+                best, decision = scores[j + 1], skip_detection
+            distance = abs(detected[j] - expected[i])
+            if distance <= tolerance or math.isclose(distance, tolerance, rel_tol=1e-12):
+                count, offset = next_scores[j + 1]
+                candidate = (count + 1, offset - distance)
+                if candidate >= best:
+                    best, decision = candidate, match
+            scores[j] = best
+            decisions[i][j] = decision
+        next_scores = scores
+
     matches, missed, extras = [], [], []
     i = j = 0
     while i < len(expected) and j < len(detected):
-        delta = detected[j] - expected[i]
-        if delta < -tolerance:
+        decision = decisions[i][j]
+        if decision == skip_detection:
             extras.append(detected[j])
             j += 1
-        elif delta > tolerance:
+        elif decision == skip_expected:
             missed.append(expected[i])
             i += 1
         else:
             matches.append({
                 "expected_s": round(expected[i], 4),
                 "detected_s": round(detected[j], 4),
-                "offset_ms": round(delta * 1000, 1),
+                "offset_ms": round((detected[j] - expected[i]) * 1000, 1),
             })
             i += 1
             j += 1
@@ -119,7 +146,7 @@ def compare(expected, detected, tolerance):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wav", type=Path, help="Path to a mono 16-bit PCM WAV clip")
-    parser.add_argument("expected", type=float, nargs="+", help="Expected syllable times in seconds")
+    parser.add_argument("expected", type=float, nargs="+", help="Expected voiced energy peaks in seconds")
     parser.add_argument("--tolerance-ms", type=float, default=65, help="Matching window in ms (default: 65)")
     args = parser.parse_args()
     if not math.isfinite(args.tolerance_ms) or args.tolerance_ms <= 0:
@@ -131,7 +158,7 @@ def main():
     if rate < 8000 or not samples:
         parser.error("Expected nonempty audio at 8 kHz or above")
     if any(not math.isfinite(t) or not 0 <= t < len(samples) / rate for t in args.expected):
-        parser.error("Expected syllable times must be inside the clip")
+        parser.error("Expected peak times must be inside the clip")
     peaks = syllable_peaks(samples, rate)
     print(json.dumps(compare(sorted(args.expected), peaks, args.tolerance_ms / 1000), indent=2))
 
