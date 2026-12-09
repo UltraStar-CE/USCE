@@ -14,6 +14,7 @@ type
   end;
   AParty_TeamRanking = array of TParty_TeamRanking;
   TPartyRoundScores = array of integer;
+  TPartyPerformanceBaselines = array of double;
   TPartyCheerBreakdown = record
     Singing, Audience, Total: integer;
   end;
@@ -24,6 +25,7 @@ type
     Kind: TPartyRoundKind;
     Outcome: TPartyRoundOutcome;
     RawScores: TPartyRoundScores; // Singer slots for singing, team slots for quiz.
+    PerformanceBaselines: TPartyPerformanceBaselines;
     CheerScores: TPartyCheerBreakdowns; // Rapid Tap breakdown by team slot.
     Ranking: AParty_TeamRanking; // In team or entrant slot order.
     Points: TPartyRoundScores; // Standings points by team or entrant slot.
@@ -32,6 +34,8 @@ type
 function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
   HasRoundCheers: boolean): TPartyCheerBreakdown;
 function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
+function RankPartyPerformance(const Scores: array of integer;
+  const Baselines: TPartyPerformanceBaselines): AParty_TeamRanking;
 function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
   const RawScores: array of integer; const Ranking: AParty_TeamRanking;
   Outcome: TPartyRoundOutcome): TPartyRoundResult;
@@ -56,10 +60,18 @@ begin
   Result.Total := Result.Singing + Result.Audience;
 end;
 
-function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
+function RankPartyValues(const Scores: array of integer; const Baselines: TPartyPerformanceBaselines;
+  Method: TPartyRankMethod): AParty_TeamRanking;
 var
   Slot, Index, InsertAt, Rank: integer;
   Ordered: TPartyRoundScores;
+
+  function Compare(Left, Right: integer): TValueRelationship;
+  begin
+    if Length(Baselines) = 0 then Exit(CompareValue(Scores[Left], Scores[Right]));
+    Result := CompareValue(Scores[Left] / Baselines[Left], Scores[Right] / Baselines[Right]);
+  end;
+
 begin
   Result := nil;
   SetLength(Result, Length(Scores));
@@ -67,7 +79,7 @@ begin
   for Slot := 0 to High(Scores) do
   begin
     InsertAt := Slot;
-    while (InsertAt > 0) and (Scores[Ordered[InsertAt - 1]] < Scores[Slot]) do
+    while (InsertAt > 0) and (Compare(Ordered[InsertAt - 1], Slot) = LessThanValue) do
     begin
       Ordered[InsertAt] := Ordered[InsertAt - 1];
       Dec(InsertAt);
@@ -78,11 +90,27 @@ begin
   for Index := 0 to High(Ordered) do
   begin
     Slot := Ordered[Index];
-    if (Index > 0) and (Scores[Slot] <> Scores[Ordered[Index - 1]]) then
+    if (Index > 0) and (Compare(Slot, Ordered[Index - 1]) <> EqualsValue) then
       if Method = prmCompetition then Rank := Index + 1 else Inc(Rank);
     Result[Slot].Team := Slot;
     Result[Slot].Rank := Rank;
   end;
+end;
+
+function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
+begin
+  Result := RankPartyValues(Scores, nil, Method);
+end;
+
+function RankPartyPerformance(const Scores: array of integer;
+  const Baselines: TPartyPerformanceBaselines): AParty_TeamRanking;
+var
+  Baseline: double;
+begin
+  if Length(Scores) <> Length(Baselines) then Exit(nil);
+  for Baseline in Baselines do
+    if Baseline <= 0 then Exit(nil);
+  Result := RankPartyValues(Scores, Baselines, prmDense);
 end;
 
 function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
@@ -123,6 +151,7 @@ begin
   if not Result then Exit;
   Target := Candidate;
   Target.RawScores := Copy(Candidate.RawScores);
+  Target.PerformanceBaselines := Copy(Candidate.PerformanceBaselines);
   Target.CheerScores := Copy(Candidate.CheerScores);
   Target.Ranking := Copy(Candidate.Ranking);
   Target.Points := Copy(Candidate.Points);

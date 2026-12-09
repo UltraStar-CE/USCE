@@ -34,7 +34,7 @@ interface
 {$I switches.inc}
 
 uses
-  UCommon, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace,
+  UCommon, UDataBase, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace,
   UPartyTournament, UPartyTicTacToe,
   UPartyLegacyRules, UPartyConfiguredRules, UPartyConfiguredPlayback, UPartyConfiguredPresentation;
 
@@ -76,6 +76,8 @@ type
     ConfiguredKind: TConfiguredPartyKind;
     PrivateQuiz: boolean;
     SessionOption: UTF8String;
+    SessionOptionDefault: integer;
+    PersonalPerformance: boolean;
 
     CanNonParty: Boolean; //< is playable when not in party mode
     CanParty: Boolean;    //< is playable in party mode
@@ -154,9 +156,12 @@ type
     FChampionship: TPartyTournament;
     FTicTacToe: TTicTacToeBoard;
     FTicTacToeDuel: integer;
+    FPerformanceHistory: TIndividualScoreBaselines;
+    FPerformanceLibraryAverage: double;
 
     TimesPlayed: array of Integer; //< times every mode was played in current party game (for random mode calculation)
 
+    function PerformanceBaseline(const Singer: UTF8String): double;
     procedure StartLegacyRule(Mode: integer);
     procedure AdvanceLegacyRule;
     function CommitCurrentRound(var Candidate: TPartyRoundResult): boolean;
@@ -373,7 +378,6 @@ implementation
 
 uses
   UBeatTimer,
-  UDataBase,
   UIni,
   UGraphic,
   ULanguage,
@@ -433,6 +437,8 @@ begin
   bPartyStarted := false; //game not startet
 
   FormationDefaults := nil;
+  FPerformanceHistory := nil;
+  FPerformanceLibraryAverage := 5000;
   FLegacyRule := Default(TPartyLegacyState);
   ReactionsEnabled := Assigned(Ini) and (Ini.PartyReactions = 1);
   FHostedHighscorePolicy := -1;
@@ -572,6 +578,8 @@ begin
   Info.ConfiguredKind := cpkNone;
   Info.PrivateQuiz := false;
   Info.SessionOption := '';
+  Info.SessionOptionDefault := 1;
+  Info.PersonalPerformance := false;
   Info.CanNonParty := false;
   Info.CanParty := false;
   Info.PlayerCount := High(Integer); //< no restrictions either on player count
@@ -632,9 +640,16 @@ const
   HideLyrics = 1;
   HideNotes = 2;
 var
-  TeamDuel: TParty_ModeInfo;
+  TeamDuel, Performance: TParty_ModeInfo;
 begin
   Add('Duel', 0, 0);
+  DefaultModeInfo(Performance);
+  Performance.Name := 'PersonalPerformance';
+  Performance.CanParty := true;
+  Performance.PersonalPerformance := true;
+  Performance.SessionOption := 'personal_performance';
+  Performance.SessionOptionDefault := 0;
+  RegisterMode(Performance);
   AddConfigured('RandomTargetTeam', cpkRandom);
   AddConfigured('TeamHandicap', cpkHandicap);
   DefaultModeInfo(TeamDuel);
@@ -672,7 +687,7 @@ begin
     LabelText := 'MODE_' + UpperCase(Activity.Name) + '_NAME';
     Values := TPartyOptionValues.Create(0, 1);
     ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE');
-    DefaultValue := 1;
+    DefaultValue := Activity.SessionOptionDefault;
   end;
   for I := 0 to High(Activity.Options) do
   begin
@@ -901,6 +916,7 @@ function TPartyGame.StartGame(Rounds: ARounds; const Options: TPartyRoundOptionV
   var
     I, Mode, Custom: integer;
     Settings: TPartyOptionValues;
+    UsesPerformance: boolean;
 begin
   Result := false;
 
@@ -918,6 +934,7 @@ begin
 
     // create rounds array
     SetLength(Self.Rounds, Length(Rounds));
+    UsesPerformance := false;
 
     for I := 0 to High(Rounds) do
     begin
@@ -945,6 +962,7 @@ begin
         Exit;
       end;
       Self.Rounds[I].Mode := Mode;
+      UsesPerformance := UsesPerformance or Modes[Mode].PersonalPerformance;
       Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Settings);
 
       Self.Rounds[I].Instruction := '';
@@ -961,6 +979,9 @@ begin
 
       SetLength(Self.Rounds[I].Ranking, 0);
     end;
+
+    if UsesPerformance and Assigned(DataBase) then
+      FPerformanceHistory := DataBase.GetIndividualScoreBaselines(FPerformanceLibraryAverage);
 
     // get the party started!11
     bPartyStarted := true;
@@ -1296,11 +1317,31 @@ begin
   Result := CombinePartyCheerScore(RawSinging, CheerPoints(Team), HasRoundCheers);
 end;
 
+function TPartyGame.PerformanceBaseline(const Singer: UTF8String): double;
+var
+  Name: UnicodeString;
+  History: TIndividualScoreBaseline;
+  Total, Count: int64;
+begin
+  Name := UTF8Decode(Trim(Singer));
+  Total := 0;
+  Count := 0;
+  for History in FPerformanceHistory do
+    if WideCompareText(UTF8Decode(Trim(History.Singer)), Name) = 0 then
+    begin
+      Inc(Total, History.Total);
+      Inc(Count, History.Count);
+    end;
+  if Count = 0 then Exit(FPerformanceLibraryAverage);
+  Result := Total / Count;
+end;
+
 procedure TPartyGame.CompleteSingingRound;
 var
   Mode, Lane: integer;
   Scores, CheerTotals: TPartyRoundScores;
   CheerScores: TPartyCheerBreakdowns;
+  Baselines: TPartyPerformanceBaselines;
   Candidate: TPartyRoundResult;
   Outcome: TPartyRoundOutcome;
   Eligible: boolean;
@@ -1336,11 +1377,22 @@ begin
       SetRanking(RankPartyScores(CheerTotals, prmDense));
     end
     else if not Rounds[CurRound].RankingSet and (Length(Scores) = Length(RoundTeams)) then
-      SetRanking(RankPartyScores(Scores, prmDense));
+    begin
+      if Modes[Mode].PersonalPerformance then
+      begin
+        SetLength(Baselines, Length(Scores));
+        for Lane := 0 to High(Scores) do
+          Baselines[Lane] := PerformanceBaseline(CurrentSingerName(Lane));
+        SetRanking(RankPartyPerformance(Scores, Baselines));
+      end
+      else
+        SetRanking(RankPartyScores(Scores, prmDense));
+    end;
     if Length(Rounds[CurRound].Ranking) > 0 then Outcome := proCompleted;
   end;
   Candidate := MakePartyRoundResult(CurRound, prkSinging, Scores, Rounds[CurRound].Ranking, Outcome);
   Candidate.CheerScores := CheerScores;
+  Candidate.PerformanceBaselines := Baselines;
   CommitCurrentRound(Candidate);
 end;
 
@@ -1869,7 +1921,8 @@ begin
   if not Result then Exit;
   // Shared-singer modes cannot produce an individual highscore.
   Result := (Modes[Mode].PlayerCount and 1 <> 0) and
-    ((HighscorePolicy in [2, PartyHighscoreAsk]) or SameText(Modes[Mode].Name, 'Duel'));
+    ((HighscorePolicy in [2, PartyHighscoreAsk]) or SameText(Modes[Mode].Name, 'Duel') or
+      Modes[Mode].PersonalPerformance);
 end;
 
 function TPartyGame.CurrentSingerName(Team: integer): UTF8String;
@@ -1948,7 +2001,7 @@ var
   Owner: TPartyMicOwner;
   Member: TParty_PlayerInfo;
   Active: boolean;
-  TeamIndex, MemberIndex, Singer, Count, SingingSlots: integer;
+  TeamIndex, MemberIndex, Singer, Count, SingingSlots, MicSlotLimit: integer;
   NowUs: Int64;
   Samples: array[0..4095] of SmallInt;
   Gate: LongInt;
@@ -1957,6 +2010,7 @@ begin
   if not PartyScoredChoirSupported or (ActiveMode < 0) or not Assigned(RemoteBridgeIPC) or
      not RemoteBridgeIPC.PartyMicOwners(Owners) then Exit;
   SingingSlots := Length(RoundTeams) * TeamVoiceCount;
+  MicSlotLimit := RemoteBridgeIPC.PhoneMicSlotLimit;
   NowUs := Int64(GetTickCount64) * 1000;
   for TeamIndex := 0 to High(RoundTeams) do
     for MemberIndex := 0 to High(RoundTeams[TeamIndex].Players) do
@@ -1969,7 +2023,7 @@ begin
       if Active then Continue;
       for Owner in Owners do
         if Owner.Connected and (Owner.PlayerId = Member.ParticipantId) and
-           (Owner.Slot > SingingSlots) and (Owner.Slot <= 12) and
+           (Owner.Slot > SingingSlots) and (Owner.Slot <= MicSlotLimit) and
            (RemoteInputProcessor.AssignedPlayerId(Owner.Slot - 1) = Owner.PlayerId) then
         begin
           if RequireRecentAudio and not PhoneAudio.ReadCaptureWindow(Owner.Slot - 1,
@@ -2359,16 +2413,22 @@ end;
 
 function TPartyGame.TeamRosterBlockReason: UTF8String;
 var
-  Team, Voice: integer;
+  Team, Voice, Slot, MicSlotLimit: integer;
   HasHandoff: boolean;
 begin
   Result := '';
   if not RequiresTeamInputPreflight then Exit;
   if IsPassMicRound and (TeamVoiceCount <> 1) then Exit('PARTY_PASS_MIC_ONE_VOICE');
   if Length(RoundTeams) * TeamVoiceCount > UIni.IMaxPlayerCount then Exit('PARTY_TEAM_VOICE_CAPACITY_UNAVAILABLE');
+  MicSlotLimit := RemoteBridgeIPC.PhoneMicSlotLimit;
   for Team := 0 to High(RoundTeams) do
     for Voice := 0 to TeamVoiceCount - 1 do
+    begin
       if TeamSingerName(Team, Voice) = '' then Exit('PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE');
+      Slot := Team * TeamVoiceCount + Voice;
+      if (Slot >= MicSlotLimit) and (TeamSingerPhoneId(Slot) <> '') then
+        Exit('PARTY_ROSTER_PHONE_LANE_UNAVAILABLE');
+    end;
   if IsPassMicRound then
   begin
     HasHandoff := false;
@@ -2475,7 +2535,8 @@ begin
   RemoteBridgeIPC.PublishPartyMicInputs(SingerCount, LocalCounts, Desired);
   for Slot := Low(Reserved) to High(Reserved) do
     Reserved[Slot] := (Slot <= SingerCount) or (LocalCounts[Slot - 1] <> 0);
-  if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments) then Exit;
+  if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments,
+    RemoteBridgeIPC.PhoneMicSlotLimit) then Exit;
   if (Length(Assignments) <> 0) or FMicNeedsAck then
   begin
     if NowTicks < FMicRetryAt then Exit;

@@ -113,6 +113,7 @@ implementation
 
 uses
   UGraphic,
+  URemoteBridgeIPC,
   UHelp,
   ULanguage,
   ULog,
@@ -392,6 +393,7 @@ var
   CountPlayer: integer;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_championship_bracket', 0, 0);
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentRounds)');

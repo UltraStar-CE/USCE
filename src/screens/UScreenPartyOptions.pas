@@ -92,6 +92,7 @@ uses
   UMain,
   UParty,
   UPlaylist,
+  URemoteBridgeIPC,
   USong,
   USongs,
   UUnicodeUtils;
@@ -347,7 +348,7 @@ begin
   // check if there are loaded modes
   if Party.ModesAvailable then
   begin
-    // modes are loaded
+    RemoteBridgeIPC.SendGameState('party_options', 0, 0);
     Randomize;
   end
   else

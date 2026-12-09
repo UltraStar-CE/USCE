@@ -50,7 +50,7 @@ type
       FResumingDesktopRoster: boolean;
       FRosterAvailability: string;
       FRosterHint, FAudienceHint: integer;
-      FCheerBreakdown: array[0..2] of integer;
+      FRoundBreakdown: array[0..2] of integer;
       procedure ShowTeamPage;
       procedure ContinueRound;
       procedure PublishRosterAvailability(const Status: string);
@@ -217,14 +217,14 @@ begin
   BreakdownStyle.Size := 16;
   BreakdownStyle.Reflection := false;
   BreakdownStyle.Text := '';
-  for Team := 0 to High(FCheerBreakdown) do
+  for Team := 0 to High(FRoundBreakdown) do
   begin
     BreakdownStyle.X := Round(Text[TextNameTeam[Team]].X);
     if Theme.PartyScore.RoundPointsEnabled[Team] then
       BreakdownStyle.Y := Theme.PartyScore.RoundPoints[Team].Y
     else
       BreakdownStyle.Y := Round(Text[TextNameTeam[Team]].Y) + 56;
-    FCheerBreakdown[Team] := AddText(BreakdownStyle);
+    FRoundBreakdown[Team] := AddText(BreakdownStyle);
   end;
 
   StaticTeam[0] := AddStatic (Theme.PartyScore.StaticTeam1);
@@ -387,7 +387,7 @@ var
   RoundResult: TPartyRoundResult;
   Index, Team, RoundPoints, TextIndex, Rank: integer;
   Decoration: TTexture;
-  HasTeam, HasCheerScore: boolean;
+  HasTeam, HasCheerScore, HasPerformanceScore: boolean;
   Total, Gain: UTF8String;
 begin
 
@@ -409,7 +409,9 @@ begin
     Index := FirstTeam + Team;
     HasTeam := Index < Length(RoundTeams);
     HasCheerScore := HasTeam and (Index < Length(CheerScores));
-    Text[FCheerBreakdown[Team]].Visible := HasCheerScore;
+    HasPerformanceScore := HasTeam and (Index < Length(RoundResult.PerformanceBaselines)) and
+      (Index < Length(RoundResult.RawScores));
+    Text[FRoundBreakdown[Team]].Visible := HasCheerScore or HasPerformanceScore;
     Text[TextScoreTeam[Team]].Visible := HasTeam and not Voting;
     TextIndex := TextRoundPoints[Team];
     if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam and not Voting and
@@ -424,8 +426,12 @@ begin
     Statics[StaticTeamBG[Team]].ApplyTeamColor(Team, RoundTeams[Index].ColorIndex);
 
     if HasCheerScore then
-      Text[FCheerBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_CHEER_BREAKDOWN'),
-        [CheerScores[Index].Singing, CheerScores[Index].Audience, CheerScores[Index].Total]);
+      Text[FRoundBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_CHEER_BREAKDOWN'),
+        [CheerScores[Index].Singing, CheerScores[Index].Audience, CheerScores[Index].Total])
+    else if HasPerformanceScore then
+      Text[FRoundBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_PERSONAL_PERFORMANCE'),
+        [FormatFloat('0.0', 100 * RoundResult.RawScores[Index] / RoundResult.PerformanceBaselines[Index]),
+         FormatFloat('0.0', RoundResult.PerformanceBaselines[Index])]);
 
     Text[TextNameTeam[Team]].Text := UTF8String(RoundTeams[Index].Name);
     if Theme.PartyScore.DecoTextures.ChangeTextures and (Index < Length(Ranking)) then
