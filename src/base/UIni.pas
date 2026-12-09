@@ -1876,7 +1876,9 @@ begin
   if LegacyWebApp = '' then LegacyWebApp := GetEnvironmentVariable('USDX_REMOTE_WEB_APP');
   RemoteBridgeDefaultView := CompanionViewFromName(Trim(
     IniFile.ReadString('RemoteBridge', 'DefaultView', LegacyWebApp)));
-  if not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
+  // An explicit choice in this version can differ from a stable release's view switches.
+  if not IniFile.ValueExists('RemoteBridge', 'DefaultView') and
+     not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
   begin
     RemoteBridgeDefaultView := cvFull;
     for View := Low(TCompanionView) to High(TCompanionView) do
