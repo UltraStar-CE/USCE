@@ -154,6 +154,7 @@ uses
   URemoteBridgeIPC  in 'base\URemoteBridgeIPC.pas',
   URemoteControl    in 'base\URemoteControl.pas',
   URemoteInput      in 'base\URemoteInput.pas',
+  URemoteMicSlots   in 'base\URemoteMicSlots.pas',
   URemoteOverlay    in 'base\URemoteOverlay.pas',
   UTime             in 'base\UTime.pas',
   UFramePacer       in 'base\UFramePacer.pas',

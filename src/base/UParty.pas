@@ -1887,7 +1887,7 @@ var
   Owner: TPartyMicOwner;
   Member: TParty_PlayerInfo;
   Active: boolean;
-  TeamIndex, MemberIndex, Singer, Count, SingingSlots: integer;
+  TeamIndex, MemberIndex, Singer, Count, SingingSlots, MicSlotLimit: integer;
   NowUs: Int64;
   Samples: array[0..4095] of SmallInt;
   Gate: LongInt;
@@ -1896,6 +1896,7 @@ begin
   if not PartyScoredChoirSupported or (ActiveMode < 0) or not Assigned(RemoteBridgeIPC) or
      not RemoteBridgeIPC.PartyMicOwners(Owners) then Exit;
   SingingSlots := Length(RoundTeams) * TeamVoiceCount;
+  MicSlotLimit := RemoteBridgeIPC.PhoneMicSlotLimit;
   NowUs := Int64(GetTickCount64) * 1000;
   for TeamIndex := 0 to High(RoundTeams) do
     for MemberIndex := 0 to High(RoundTeams[TeamIndex].Players) do
@@ -1908,7 +1909,7 @@ begin
       if Active then Continue;
       for Owner in Owners do
         if Owner.Connected and (Owner.PlayerId = Member.ParticipantId) and
-           (Owner.Slot > SingingSlots) and (Owner.Slot <= 12) and
+           (Owner.Slot > SingingSlots) and (Owner.Slot <= MicSlotLimit) and
            (RemoteInputProcessor.AssignedPlayerId(Owner.Slot - 1) = Owner.PlayerId) then
         begin
           if RequireRecentAudio and not PhoneAudio.ReadCaptureWindow(Owner.Slot - 1,
@@ -2298,16 +2299,22 @@ end;
 
 function TPartyGame.TeamRosterBlockReason: UTF8String;
 var
-  Team, Voice: integer;
+  Team, Voice, Slot, MicSlotLimit: integer;
   HasHandoff: boolean;
 begin
   Result := '';
   if not RequiresTeamInputPreflight then Exit;
   if IsPassMicRound and (TeamVoiceCount <> 1) then Exit('PARTY_PASS_MIC_ONE_VOICE');
   if Length(RoundTeams) * TeamVoiceCount > UIni.IMaxPlayerCount then Exit('PARTY_TEAM_VOICE_CAPACITY_UNAVAILABLE');
+  MicSlotLimit := RemoteBridgeIPC.PhoneMicSlotLimit;
   for Team := 0 to High(RoundTeams) do
     for Voice := 0 to TeamVoiceCount - 1 do
+    begin
       if TeamSingerName(Team, Voice) = '' then Exit('PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE');
+      Slot := Team * TeamVoiceCount + Voice;
+      if (Slot >= MicSlotLimit) and (TeamSingerPhoneId(Slot) <> '') then
+        Exit('PARTY_ROSTER_PHONE_LANE_UNAVAILABLE');
+    end;
   if IsPassMicRound then
   begin
     HasHandoff := false;
@@ -2414,7 +2421,8 @@ begin
   RemoteBridgeIPC.PublishPartyMicInputs(SingerCount, LocalCounts, Desired);
   for Slot := Low(Reserved) to High(Reserved) do
     Reserved[Slot] := (Slot <= SingerCount) or (LocalCounts[Slot - 1] <> 0);
-  if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments) then Exit;
+  if not PlanPartyMicHandoff(Desired, Enrolled, Room, Reserved, Assignments,
+    RemoteBridgeIPC.PhoneMicSlotLimit) then Exit;
   if (Length(Assignments) <> 0) or FMicNeedsAck then
   begin
     if NowTicks < FMicRetryAt then Exit;
