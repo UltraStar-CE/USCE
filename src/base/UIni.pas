@@ -1876,7 +1876,9 @@ begin
   if LegacyWebApp = '' then LegacyWebApp := GetEnvironmentVariable('USDX_REMOTE_WEB_APP');
   RemoteBridgeDefaultView := CompanionViewFromName(Trim(
     IniFile.ReadString('RemoteBridge', 'DefaultView', LegacyWebApp)));
-  if not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
+  // An explicit choice in this version can differ from a stable release's view switches.
+  if not IniFile.ValueExists('RemoteBridge', 'DefaultView') and
+     not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
   begin
     RemoteBridgeDefaultView := cvFull;
     for View := Low(TCompanionView) to High(TCompanionView) do
@@ -2140,7 +2142,6 @@ end;
 procedure TIni.Save;
 var
   I: integer;
-  View: TCompanionView;
   IniFile: TIniFile;
   NoteType: TNoteType;
 begin
@@ -2190,8 +2191,7 @@ begin
     IniFile.WriteInteger('Game', 'MicDelay', MicDelay);
     IniFile.WriteString('RemoteBridge', 'Enabled', ITabs[RemoteBridgeEnabled]);
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
-    for View := Low(TCompanionView) to High(TCompanionView) do
-      IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], View = RemoteBridgeDefaultView);
+    // Stable builds still use the independent View_* settings.
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
 
     // MaxFramerate

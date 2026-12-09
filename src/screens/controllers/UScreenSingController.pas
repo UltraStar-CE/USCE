@@ -129,6 +129,7 @@ type
     procedure AnnounceRemoteSongResumed;
     procedure AnnounceRemoteSongEnded;
     procedure AnnounceRemoteSongPosition(const Reason: UTF8String);
+    function ShowsRemoteLyrics: boolean;
     procedure SendRemoteLyrics;
     procedure SendRemoteScoreSheet;
     procedure SendRemoteScoreSnapshot(Force: boolean);
@@ -1997,6 +1998,11 @@ begin
   );
 end;
 
+function TScreenSingController.ShowsRemoteLyrics: boolean;
+begin
+  Result := not Party.bPartyGame or ShowsLyrics;
+end;
+
 procedure TScreenSingController.SendRemoteLyrics;
 var
   TrackIndex, I, CaptureOffsetMs: integer;
@@ -2014,7 +2020,7 @@ begin
   if (RemoteSongSeq <= 0) or (Length(CurrentSong.Tracks) = 0) then
     Exit;
 
-  FRemoteLyricsVisible := ShowsLyrics;
+  FRemoteLyricsVisible := ShowsRemoteLyrics;
   TracksJson := '[';
   for TrackIndex := 0 to High(CurrentSong.Tracks) do
   begin
@@ -2022,7 +2028,7 @@ begin
       TracksJson := TracksJson + ',';
 
     LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
-    Concealed := not FRemoteLyricsVisible or ((TrackIndex = 0) and
+    Concealed := not FRemoteLyricsVisible or (Party.bPartyGame and (TrackIndex = 0) and
       (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
       FHiddenLyricLines[LineIndex]);
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
@@ -2337,7 +2343,7 @@ begin
   if ShowFinish and not FadeOut and not Settings.Finish and Party.IsLegacyTeamDuel then
     FPartyHandoff.AdvanceLegacy(LyricsState.GetCurrentTime, Scores, SetPerformanceMessage);
   Audience.Update(not (Paused or FadeOut), PlaybackSeeked);
-  if not FadeOut and (FRemoteLyricsVisible <> ShowsLyrics) then SendRemoteLyrics;
+  if not FadeOut and (FRemoteLyricsVisible <> ShowsRemoteLyrics) then SendRemoteLyrics;
   if fShowWebcam then
   begin
     ErrorKey := Webcam.CaptureErrorKey;
