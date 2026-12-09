@@ -2384,6 +2384,7 @@ end;
 
 function TScreenSingController.PerformanceComplete: boolean;
 begin
+  if FPartyReachedChartEnd then Exit(true);
   if (ScreenSong.Mode = smMedley) and Party.bPartyGame then Exit(FPartyMedleyComplete);
   Result := SungToEnd and not PlaybackSeeked and not Settings.Finish and not PracticeLoop.HasEnd and
     (FinishedMusic or ((CurrentSong.Finish > 0) and
@@ -2392,7 +2393,7 @@ end;
 
 function TScreenSingController.PartySingingRoundComplete: boolean;
 begin
-  Result := FPartyReachedChartEnd or PerformanceComplete or
+  Result := PerformanceComplete or
     ((ScreenSong.Mode <> smMedley) and Settings.Finish and
      not PlaybackSeeked and not PracticeLoop.HasEnd);
 end;
@@ -2504,6 +2505,7 @@ procedure TScreenSingController.Finish;
 var
   I, J:     integer;
   len, num: integer;
+  PartyMedleyClipComplete: boolean;
 
 begin
   if ScreenContinuousPlayback.Session.Active and
@@ -2548,8 +2550,10 @@ begin
     end;
   end;
 
-  // Stopping the lyric clock would erase an explicit chart end before results commit.
+  // Keep the chart and medley boundaries available after stopping the lyric clock.
   FPartyReachedChartEnd := Party.bPartyGame and (CurrentSong.Finish > 0) and PerformanceComplete;
+  PartyMedleyClipComplete := (ScreenSong.Mode = smMedley) and Party.bPartyGame and
+    (LyricsState.GetCurrentTime >= GetTimeFromBeat(CurrentSong.Medley.EndBeat));
   LyricsState.Stop();
   LyricsState.SetSyncSource(nil);
 
@@ -2575,7 +2579,7 @@ begin
     if not FadeOut then
     begin
       if Party.bPartyGame and (FPartyMedleyFailed or PlaybackSeeked or Settings.Finish or
-         (LyricsState.GetCurrentTime < GetTimeFromBeat(CurrentSong.Medley.EndBeat))) then
+         not PartyMedleyClipComplete) then
       begin
         Party.CallAfterSing;
         FadeOut := true;
