@@ -349,6 +349,7 @@ type
       //Medley
       function  EnsureMedleyData(SongIndex: integer): boolean;
       procedure StartMedley(NumSongs: integer);
+      function  CanStartRandomMedley: boolean;
       procedure PromptRandomMedley;
 
       procedure ColorDuetNameSingers;
@@ -5790,7 +5791,7 @@ procedure SetRandomMedleyCount(Accepted: boolean; Data: Pointer);
 var
   Count: integer;
 begin
-  if not Accepted then Exit;
+  if not Accepted or not TScreenSong(Data).CanStartRandomMedley then Exit;
   if not TryStrToInt(Trim(ScreenPopupInsertUser.Username), Count) or
     (Count < MinRandomMedleySongs) or (Count > MaxRandomMedleySongs) then
   begin
@@ -5801,15 +5802,22 @@ begin
   TScreenSong(Data).StartMedley(Count);
 end;
 
+function TScreenSong.CanStartRandomMedley: boolean;
+begin
+  Result := (Display.CurrentScreen = @ScreenSong) and not Assigned(Display.NextScreen) and
+    (Mode = smNormal) and not MakeMedley and not Party.bPartyGame and
+    not ScreenContinuousPlayback.Session.Active and HasSelection;
+end;
+
 procedure TScreenSong.PromptRandomMedley;
 begin
-  if (Mode <> smNormal) or MakeMedley or not HasSelection then Exit;
+  if not CanStartRandomMedley then Exit;
   // The popup restores the song screen's input mode when it closes.
   SetTextInput(ModernKeyboard);
   ScreenPopupInsertUser.ShowNumberPrompt(Language.Translate('SONG_MENU_RANDOM_MEDLEY'),
     Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_PROMPT'), [MinRandomMedleySongs, MaxRandomMedleySongs]) + '  < / >',
     Language.Translate('SONG_MENU_START_MEDLEY'), SetRandomMedleyCount, Self,
-    Language.Translate('SONG_MENU_MEDLEY_COUNT'),
+    'SONG_MENU_MEDLEY_COUNT',
     DefaultRandomMedleySongs, MinRandomMedleySongs, MaxRandomMedleySongs);
 end;
 
