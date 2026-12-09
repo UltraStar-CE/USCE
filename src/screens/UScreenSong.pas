@@ -430,6 +430,7 @@ var
 function TScreenSong.EnsureMedleyData(SongIndex: integer): boolean;
 var
   PreviousSong: TSong;
+  Range: TMedley;
 begin
   Result := false;
 
@@ -449,8 +450,7 @@ begin
   end;
 
   with CatSongs.Song[SongIndex] do
-    Result := (Medley.Source >= msCalculated) and (Medley.EndBeat > Medley.StartBeat) and
-      Assigned(Audio) and Path.Append(Audio).IsFile;
+    Result := Assigned(Audio) and Path.Append(Audio).IsFile and TryMedleyRange(0, Range);
 end;
 
 function TScreenSong.HasSelection: boolean;
@@ -5784,6 +5784,7 @@ end;
 const
   MinRandomMedleySongs = 2;
   MaxRandomMedleySongs = 99;
+  DefaultRandomMedleySongs = 5;
 
 procedure SetRandomMedleyCount(Accepted: boolean; Data: Pointer);
 var
@@ -5805,10 +5806,11 @@ begin
   if (Mode <> smNormal) or MakeMedley or not HasSelection then Exit;
   // The popup restores the song screen's input mode when it closes.
   SetTextInput(ModernKeyboard);
-  ScreenPopupInsertUser.ShowTextPrompt(Language.Translate('SONG_MENU_RANDOM_MEDLEY'),
-    Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_PROMPT'), [MinRandomMedleySongs, MaxRandomMedleySongs]),
+  ScreenPopupInsertUser.ShowNumberPrompt(Language.Translate('SONG_MENU_RANDOM_MEDLEY'),
+    Format(Language.Translate('SONG_MENU_MEDLEY_COUNT_PROMPT'), [MinRandomMedleySongs, MaxRandomMedleySongs]) + '  < / >',
     Language.Translate('SONG_MENU_START_MEDLEY'), SetRandomMedleyCount, Self,
-    Language.Translate('SONG_MENU_MEDLEY_COUNT'));
+    Language.Translate('SONG_MENU_MEDLEY_COUNT'),
+    DefaultRandomMedleySongs, MinRandomMedleySongs, MaxRandomMedleySongs);
 end;
 
 //start Medley round

@@ -1,7 +1,9 @@
 program SongClippingTest;
 {$mode Delphi}
-uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, SysUtils, UMusic, USong, UNote, UPath, ULog, UIni;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, SysUtils, UMusic, USong, UNote, UPath, ULog, UIni, UFiles;
 var Song: TSong; ChartFile: TextFile;
+    MedleyRange: TMedley; ClipEnd: integer; PreviewFrom, PreviewTo: real;
+    Reopened: TSong;
 
 procedure Check(Value: boolean; const MessageText: string);
 begin
@@ -79,11 +81,50 @@ begin
   LoadChart(': 48 4 60 unknown length' + LineEnding, '', 0);
   CheckNote(0, 0, false);
 
+  ScoreFactor := StandardScoreFactor;
+  LoadChart(': 8 4 60 excerpt' + LineEnding,
+    '#MEDLEYSTARTBEAT:6' + LineEnding + '#MEDLEYENDBEAT:32' + LineEnding, 18);
+  Check(Song.Medley.Source = msTag, 'analysis preserves a tagged instrumental tail');
+  Check(Song.TryMedleyRange(18, MedleyRange) and (MedleyRange.Source = msTag) and
+    (MedleyRange.StartBeat = 6) and (MedleyRange.EndBeat = 32), 'medley retains its instrumental tail');
+  Check(Song.TryMedleyClipEnd(MedleyRange, 0, ClipEnd) and (ClipEnd = 32),
+    'full Party medley retains the instrumental tail');
+  Check(Song.TryMedleyRange(7, MedleyRange) and (MedleyRange.Source = msCalculated),
+    'end outside the audio falls back to a calculated range');
+  Check((Song.Medley.Source = msTag) and (Song.Medley.EndBeat = 32),
+    'playback fallback leaves the authored tags intact');
+
+  LoadChart(': 8 4 60 excerpt' + LineEnding, '#MEDLEYSTARTBEAT:16' + LineEnding +
+    '#MEDLEYENDBEAT:32' + LineEnding, 18);
+  Check(Song.TryMedleyRange(18, MedleyRange) and (MedleyRange.Source = msCalculated),
+    'tagged range without scoring notes falls back');
+  Check(SaveSong(Song, Song.Tracks, Song.Path.Append(Path('resaved.txt')), false) = ssrOK,
+    'save after calculating a medley');
+  Reopened := TSong.Create;
+  try
+    Reopened.Mult := 1;
+    Reopened.Path := Song.Path;
+    Reopened.FileName := Path('resaved.txt');
+    Check(Reopened.Analyse and (Reopened.Medley.Source = msTag) and
+      (Reopened.Medley.StartBeat = 16) and (Reopened.Medley.EndBeat = 32),
+      'saving an unrelated edit preserves the authored medley tags');
+    Reopened.GetPreviewRange(18, PreviewFrom, PreviewTo);
+    Check(Abs(PreviewFrom - 4.0) < 0.0001, 'saving preserves the tagged preview start');
+  finally
+    Reopened.Free;
+  end;
+
+  LoadChart(': 8 4 60 excerpt' + LineEnding,
+    '#MEDLEYSTARTBEAT:16' + LineEnding + '#MEDLEYENDBEAT:bad' + LineEnding, 18);
+  Check(Song.Analyse, 'read headers without notes');
+  Song.GetPreviewRange(18, PreviewFrom, PreviewTo);
+  Check(Abs(PreviewFrom - 4.0) < 0.0001, 'legacy preview uses the start without a valid end tag');
+
   Ini.Free;
   Ini := nil;
   Song.Free;
   CurrentSong := nil;
   Log.Free;
   Log := nil;
-  WriteLn('PASS: duration/pitch, audio boundaries, START/GAP, relative notes and weighted freestyle clipping');
+  WriteLn('PASS: audio and scoring clipping, authored medley fallback, save round trip and legacy preview');
 end.

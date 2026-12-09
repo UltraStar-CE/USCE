@@ -104,8 +104,8 @@ type
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
-    FClippedMedleySong: TSong;
-    FOriginalMedleyEnd: integer;
+    FPlaybackMedleySong: TSong;
+    FOriginalMedley: TMedley;
     FPerformanceMessageVisible: boolean;
     FPerformanceMessageEnd, FPerformanceMessageDuration: double;
     FPartyHandoff: TPartyHandoffPresenter;
@@ -1306,9 +1306,9 @@ end;
 
 procedure TScreenSingController.RestoreMedleyRange;
 begin
-  if not Assigned(FClippedMedleySong) then Exit;
-  FClippedMedleySong.Medley.EndBeat := FOriginalMedleyEnd;
-  FClippedMedleySong := nil;
+  if not Assigned(FPlaybackMedleySong) then Exit;
+  FPlaybackMedleySong.Medley := FOriginalMedley;
+  FPlaybackMedleySong := nil;
 end;
 
 procedure TScreenSingController.LoadNextSong();
@@ -1320,6 +1320,7 @@ var
   BgFile:     IPath;
   success:    boolean;
   AudioEnd:   real;
+  MedleyRange: TMedley;
 
   function CurrentSongHasNotes: boolean;
   var
@@ -1434,13 +1435,7 @@ begin
 
   if ScreenSong.Mode = smMedley then
   begin
-    if (CurrentSong.Medley.Source < msCalculated) or (Length(CurrentSong.Tracks) = 0) then
-    begin
-      SongError();
-      Exit;
-    end;
-
-    if not CurrentSongHasNotes then
+    if not CurrentSong.TryMedleyRange(AudioEnd, MedleyRange) then
     begin
       SongError();
       Exit;
@@ -1471,19 +1466,17 @@ begin
   begin
     if Party.PassMedleyOptions(SongCount, ClipSeconds) then
     begin
-      if not CurrentSong.TryMedleyClipEnd(ClipSeconds, ClipEnd) or
+      if not CurrentSong.TryMedleyClipEnd(MedleyRange, ClipSeconds, ClipEnd) or
          (GetTimeFromBeat(ClipEnd) > AudioEnd) then
       begin
         SongError;
         Exit;
       end;
-      if ClipEnd <> CurrentSong.Medley.EndBeat then
-      begin
-        FClippedMedleySong := CurrentSong;
-        FOriginalMedleyEnd := CurrentSong.Medley.EndBeat;
-        CurrentSong.Medley.EndBeat := ClipEnd;
-      end;
+      MedleyRange.EndBeat := ClipEnd;
     end;
+    FPlaybackMedleySong := CurrentSong;
+    FOriginalMedley := CurrentSong.Medley;
+    CurrentSong.Medley := MedleyRange;
     CurrentSong.SetMedleyMode();
 
     if (PlaylistMedley.NumMedleySongs > 1) then
