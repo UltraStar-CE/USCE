@@ -78,11 +78,13 @@ type
     _ScoreTotalInt:  integer;
     ScoredBeatCount: integer;
     FEvaluatedNotePotential: real;
+    ReopenedLineBonus: real;
+    function GetScoreRemaining: real;
     procedure SetScore(newScore: real);
     procedure SetScoreLine(newScoreLine: real);
     procedure SetScoreGolden(newScoreGolden: real);
     procedure UpdateIntScores;
-    function ScoredBeatIndex(Track, Beat: integer; Insert: boolean = true): integer;
+    function ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean = true): integer;
 
   public
     Name:           UTF8String;
@@ -346,7 +348,7 @@ begin
 end;
 
 // Sorted by track and beat: normal playback appends, retries find the old result.
-function TPlayer.ScoredBeatIndex(Track, Beat: integer; Insert: boolean): integer;
+function TPlayer.ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean): integer;
 var L, R, M, I: integer;
 begin
   L := 0;
@@ -363,7 +365,7 @@ begin
   Result := L;
   if (L < ScoredBeatCount) and
      (ScoredBeats[L].Track = Track) and (ScoredBeats[L].Beat = Beat) then Exit;
-  if not Insert then Exit(-1);
+  if not CreateMissing then Exit(-1);
   if ScoredBeatCount = Length(ScoredBeats) then
     SetLength(ScoredBeats, Max(64, 2 * ScoredBeatCount));
   for I := ScoredBeatCount downto L + 1 do ScoredBeats[I] := ScoredBeats[I - 1];
@@ -861,12 +863,15 @@ begin
     if (PlayerIndex = TargetPlayer) and
       ((not CurrentSong.isDuet) or (Player[PlayerIndex].Track = CP)) then
     begin
-      Player[PlayerIndex].ScorePerfectRemaining :=
-        Player[PlayerIndex].ScorePerfectRemaining - PotentialPassed;
-      Player[PlayerIndex].FEvaluatedNotePotential :=
-        Player[PlayerIndex].FEvaluatedNotePotential + NotePotential;
-      if Player[PlayerIndex].ScorePerfectRemaining < 0 then
-        Player[PlayerIndex].ScorePerfectRemaining := 0;
+      if Consume then PotentialPassed := -PotentialPassed;
+      Player[PlayerIndex].ScorePerfectRemaining := EnsureRange(
+        Player[PlayerIndex].ScorePerfectRemaining + PotentialPassed, 0.0, MAX_SONG_SCORE);
+      if Consume then
+        Player[PlayerIndex].FEvaluatedNotePotential :=
+          Player[PlayerIndex].FEvaluatedNotePotential + NotePotential
+      else
+        Player[PlayerIndex].FEvaluatedNotePotential :=
+          Max(0.0, Player[PlayerIndex].FEvaluatedNotePotential - NotePotential);
     end;
   end;
 end;

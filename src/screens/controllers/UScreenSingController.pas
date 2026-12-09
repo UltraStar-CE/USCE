@@ -805,6 +805,13 @@ begin
     Result := 1 - Remaining / FPerformanceMessageDuration;
 end;
 
+procedure TScreenSingController.SeekByPlayer(Position, PreviousPosition: real);
+begin
+  if Position < PreviousPosition then
+    ClearRewoundScores(Self, ScoringBeatAtOrAfter(Position), ScoringBeatAtOrAfter(PreviousPosition));
+  SeekTo(Position);
+end;
+
 procedure TScreenSingController.SeekTo(Position: real; DisqualifyScore, KeepScoreFeedback: boolean);
 var I: integer; Color: TRGB; VideoPosition: real;
 begin
