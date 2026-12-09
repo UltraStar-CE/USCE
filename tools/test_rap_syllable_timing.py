@@ -27,6 +27,16 @@ def voices(centers, amplitude=9000, pitch=155, rate=RATE):
     ]
 
 
+def voiced_holds(events):
+    samples = []
+    for i in range(RATE):
+        time = i / RATE
+        envelope = sum(max(0, min((time - start) / 0.01, 1, (end - time) / 0.03))
+                       for start, end in events)
+        samples.append(round(9000 * envelope * math.sin(2 * math.pi * 155 * time)))
+    return samples
+
+
 class RapSyllableTimingTests(unittest.TestCase):
     def test_synthetic_takes(self):
         cases = [
@@ -48,6 +58,35 @@ class RapSyllableTimingTests(unittest.TestCase):
     def test_offsets_are_signed_and_relative_to_clip_start(self):
         result = compare([0.2, 0.5], [0.17, 0.54], 0.05)
         self.assertEqual([match['offset_ms'] for match in result['matches']], [-30.0, 40.0])
+
+    def test_held_voiced_peak_survives_without_split(self):
+        for duration in (0.08, 0.16, 0.30):
+            with self.subTest(duration=duration):
+                peaks = syllable_peaks(voiced_holds([(0.2, 0.24 + duration)]), RATE)
+                self.assertEqual(len(peaks), 1)
+                self.assertTrue(0.20 < peaks[0] < 0.24 + duration)
+
+    def test_separate_held_and_short_peaks_across_a_dip(self):
+        peaks = syllable_peaks(voiced_holds([(0.16, 0.40), (0.48, 0.57)]), RATE)
+        self.assertEqual(len(peaks), 2)
+        self.assertTrue(0.16 < peaks[0] < 0.40)
+        self.assertTrue(0.48 < peaks[1] < 0.57)
+
+    def test_alignment_chooses_nearest_when_only_one_peak_can_match(self):
+        result = compare([0.20, 0.30], [0.26], 0.065)
+        self.assertEqual(result['matches'], [{'expected_s': 0.30, 'detected_s': 0.26, 'offset_ms': -40.0}])
+        self.assertEqual(result['missed_s'], [0.20])
+        self.assertEqual(result['extra_s'], [])
+        result = compare([0.30], [0.25, 0.31], 0.065)
+        self.assertEqual(result['matches'][0]['detected_s'], 0.31)
+        self.assertEqual(result['extra_s'], [0.25])
+
+    def test_alignment_preserves_match_count_at_the_tolerance_boundary(self):
+        # Matching 0.26 to the closer 0.30 would leave 0.365 unmatched.
+        result = compare([0.20, 0.30], [0.26, 0.365], 0.065)
+        self.assertEqual([match['offset_ms'] for match in result['matches']], [60.0, 65.0])
+        self.assertEqual(result['missed_s'], [])
+        self.assertEqual(result['extra_s'], [])
 
     def test_wav_to_json_at_recording_sample_rate(self):
         rate = 48000
