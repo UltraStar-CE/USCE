@@ -132,8 +132,8 @@ end;
 procedure TScreenPartyNewRound.ShowBlockedRound(const Reason: UTF8String);
 begin
   if (Reason = 'PARTY_ROSTER_PHONE_EXPECTED') and Party.UseLocalMicsForMissingPhones(false) then
-    ScreenPopupCheck.ShowPopup(Language.Translate(Reason) + ' ' +
-      Language.Translate('PARTY_ROSTER_USE_LOCAL_MICS'), UseLocalPartyMics, Self, false)
+    ScreenPopupCheck.ShowPopup(Language.Translate('PARTY_ROSTER_USE_LOCAL_MICS'),
+      UseLocalPartyMics, Self, false)
   else if (Reason <> 'PARTY_ROSTER_PHONE_HANDOFF_PENDING') and Party.OfferRegularRound(false) then
     ScreenPopupCheck.ShowPopup(Language.Translate(Reason) + ' ' +
       Language.Translate('PARTY_OFFER_DUEL'), UseRegularRound, Self, false)
