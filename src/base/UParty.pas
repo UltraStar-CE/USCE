@@ -312,6 +312,7 @@ type
     function CanEditRoster: boolean;
     function CanEditRoundMics: boolean;
     function ApplyRoundMics(const NewTeams: TPartyTeams): boolean;
+    function UseLocalMicsForMissingPhones(Apply: boolean): boolean;
     function RemainingRoundsAllow(Candidate: TPartyGame): boolean;
     procedure ReplaceCompletedRoster(const NewTeams: TPartyTeams);
     function StandingsTeams: TPartyTeams;
@@ -1461,6 +1462,56 @@ begin
   RefreshRoundRoster;
   RefreshMicHandoff;
   Result := true;
+end;
+
+function TPartyGame.UseLocalMicsForMissingPhones(Apply: boolean): boolean;
+var
+  Team, Voice, Slot, Member: integer;
+  LocalCounts: array[0..UIni.IMaxPlayerCount - 1] of integer;
+  Room: TPartyMicOwners;
+  Owner: TPartyMicOwner;
+  PhoneId: UTF8String;
+  Connected, ChangedTeam: boolean;
+  Updated: TPartyTeams;
+begin
+  Result := false;
+  if not CanEditRoundMics then Exit;
+  AudioInputProcessor.CountPhysicalChannels(LocalCounts);
+  RemoteBridgeIPC.PartyMicOwners(Room);
+  if Apply then Updated := Copy(Teams);
+  for Team := 0 to High(RoundTeams) do
+  begin
+    ChangedTeam := false;
+    for Voice := 0 to TeamVoiceCount - 1 do
+    begin
+      Slot := Team * TeamVoiceCount + Voice;
+      if Slot > High(LocalCounts) then Exit(false);
+      PhoneId := TeamSingerPhoneId(Slot);
+      if (PhoneId = '') or (LocalCounts[Slot] <> 1) or
+         (RemoteInputProcessor.AssignedPlayerId(Slot) <> '') then Continue;
+      Connected := false;
+      for Owner in Room do
+        if Owner.Connected and (Owner.PlayerId = PhoneId) then
+        begin
+          Connected := true;
+          Break;
+        end;
+      if Connected then Continue;
+      if not Apply then Exit(true);
+      Member := TeamSingerIndex(Team, Voice);
+      if not ChangedTeam then
+        Updated[Team].Players := Copy(Teams[Team].Players);
+      Updated[Team].Players[Member].PhoneMic := false;
+      ChangedTeam := true;
+      Result := true;
+    end;
+  end;
+  if Result then
+  begin
+    ReplaceRoster(Updated);
+    RefreshRoundRoster;
+    RefreshMicHandoff;
+  end;
 end;
 
 procedure TPartyGame.ReplaceCompletedRoster(const NewTeams: TPartyTeams);
