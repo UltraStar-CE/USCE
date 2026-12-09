@@ -29,6 +29,7 @@ interface
 
 {$IFDEF FPC}
   {$MODE Delphi}
+  {$CODEPAGE UTF8}
 {$ENDIF}
 
 {$I switches.inc}
@@ -47,7 +48,7 @@ type
     private
       FirstTeam: integer;
       VisibleRound:  Integer;
-      RoundPrompt: integer;
+      RoundPrompt, ResultHeader: integer;
       OriginalRoundPrompt: UTF8String;
       MicEditReadyShown: boolean;
       PoolBlockReason: UTF8String;
@@ -109,12 +110,17 @@ uses
   ULog,
   UMain,
   UMenuInteract,
+  UMenuList,
+  UMenuText,
   UParty,
-  UPartyOptions,
+  UPartyConfiguredRules,
+  UPartyRace,
+  UPartyRoundResults,
   UPlaylist,
   URemoteBridgeIPC,
   UScale,
   USong,
+  UText,
   UUnicodeUtils;
 
 procedure UseRegularRound(Proceed: boolean; Data: Pointer);
@@ -251,101 +257,119 @@ begin
   end;
 end;
 
-function RoundParameterCaption(const Option: TPartyModeOption; Value: integer): UTF8String;
-var
-  Index: integer;
-begin
-  Index := PartyOptionIndex(Option, Value);
-  if (Index >= 0) and (Index < Length(Option.ValueLabels)) and
-     (Option.ValueLabels[Index] <> '') then
-    Exit(Language.Translate(Option.ValueLabels[Index]));
-  Result := IntToStr(Value);
-end;
-
 function RoundListCaption(Index: integer): UTF8String;
 var
-  Round: TParty_Round;
   Mode: TParty_ModeInfo;
-  I: integer;
-  Minimum, Maximum: UTF8String;
 begin
-  Round := Party.Rounds[Index];
-  Mode := Party.Modes[Round.Mode];
-  if Round.Summary <> '' then
-  begin
-    Result := Round.Summary;
-    for I := 0 to High(Mode.Options) do
-      if (Mode.Options[I].Key = 'speed_changes') and (Round.Options[I] = 1) then
-        Result := Result + ' + ' + Language.Translate('PARTY_SPEED_CHANGES');
-    Exit;
-  end;
-
+  Mode := Party.Modes[Party.Rounds[Index].Mode];
+  if Mode.ConfiguredKind = cpkRandom then
+    with Party.Rounds[Index].ConfiguredPlan do
+      if Voices > 0 then
+      begin
+        case Medley of
+          1: Exit(Language.Translate('PARTY_PASS_MEDLEY'));
+          2: Exit(Language.Translate('PARTY_PASS_MICRO_MEDLEY'));
+        end;
+        case Survival of
+          csHold: Exit(Language.Translate('MODE_HOLDTHELINE_NAME'));
+          csPerfect: Exit(Language.Translate('PARTY_PERFECT_LINES_NAME'));
+        end;
+        if Handicap then Exit(Language.Translate('MODE_TEAMHANDICAP_NAME'));
+        if PassMic then Exit(Language.Translate('PARTY_PASS_MIC'));
+        if ShortSong then Exit(Language.Translate('MODE_SHORTSONG_NAME'));
+        if Target <> PartyRaceFull then Exit(Language.Translate('PARTY_ROUND_SCORE_RACE'));
+        Exit(Language.Translate('PARTY_OPTION_FULL'));
+      end;
   Result := Language.Translate('MODE_' + UpperCase(Mode.Name) + '_NAME');
-  if Mode.Name = Party_Formation_Mode then
-  begin
-    for I := 0 to High(Mode.Options) do
-      if Mode.Options[I].Key = 'min_target' then
-        Minimum := RoundParameterCaption(Mode.Options[I], Max(1000, Round.Options[I]))
-      else if Mode.Options[I].Key = 'max_target' then
-        Maximum := RoundParameterCaption(Mode.Options[I], Round.Options[I]);
-    Result := Result + ' - ' + Minimum;
-    if Minimum <> Maximum then Result := Result + ' - ' + Maximum;
-    Result := Result + ' (' + Language.Translate('PARTY_ROUND_DRAW_PENDING') + ')';
-    Exit;
-  end;
+end;
 
-  for I := 0 to High(Mode.Options) do
-    Result := Result + ' / ' + RoundParameterCaption(Mode.Options[I], Round.Options[I]);
+function RoundResultCaption(Index: integer; Column: TText): UTF8String;
+var
+  Entry: TParty_TeamRanking;
+  Tie: UTF8String;
+  TiedTeams: integer;
+begin
+  if Party.Rounds[Index].CommittedResult.Outcome = proVoid then
+    Exit(Language.Translate('PARTY_ROUND_NO_SCORE'));
+  Result := Party.GetWinnerString(Index);
+  Tie := Party.GetTieCaption(Party.Rounds[Index].Ranking);
+  if Tie = '' then Exit;
+
+  Result := Tie + ' ' + Result;
+  if MeasureTextMaxLineWidth(Result, ResolveThemeFont(Column.FontFile, Column.Font),
+    Column.Style, Column.Size) <= Column.SingleLineWidth then Exit;
+
+  TiedTeams := 0;
+  for Entry in Party.Rounds[Index].Ranking do
+    if Entry.Rank = PR_First then Inc(TiedTeams);
+  Result := Format(Language.Translate('PARTY_ROUND_TIE_COUNT'), [TiedTeams]);
+end;
+
+function RoundColumnWidth(Column: TText; LeftEdge, RightEdge: single): single;
+begin
+  case Column.Align of
+    1: Result := 2 * Min(Column.X - LeftEdge, RightEdge - Column.X);
+    2: Result := Column.X - LeftEdge;
+  else
+    Result := RightEdge - Column.X;
+  end;
+  Result := Max(1, Result);
 end;
 
 procedure TScreenPartyNewRound.Refresh;
+const
+  CompletedMark: UTF8String = '✓ ';
 var
-  N, I: Integer;
-  NumRounds: Integer;
-  RightEdge: single;
+  I, Index: integer;
+  Row: TMouseOverRect;
+  Caption, Outcome: TText;
+  LeftEdge, RightEdge, CaptionRight, ResultLeft: single;
+  LabelText: UTF8String;
+  HasResult, RowVisible, Played: boolean;
 begin
-  //Set Visibility of Round Infos
-  NumRounds := Length(Party.Rounds);
-
-  N := VisibleRound;
-
-  if ((NumRounds-7) < N) then
+  VisibleRound := Max(0, Min(VisibleRound, Length(Party.Rounds) - Length(TextRound)));
+  HasResult := false;
+  for I := 0 to High(TextRound) do
   begin
-    N := NumRounds - 7;
-    VisibleRound := N;
-  end;
+    Index := VisibleRound + I;
+    RowVisible := Index <= High(Party.Rounds);
+    Played := RowVisible and Party.Rounds[Index].AlreadyPlayed;
+    Caption := Text[TextRound[I]];
+    Outcome := Text[TextWinner[I]];
+    Statics[StaticRound[I]].Visible := RowVisible;
+    Caption.Visible := RowVisible;
+    Outcome.Visible := Played;
+    if not RowVisible then Continue;
 
-  if (N < 0) then
-  begin
-    N := 0;
-    VisibleRound := 0;
-  end;
-
-  //Set Visibility of Round Infos
-  for I := 0 to 6 do
-  begin
-    if (I <= High(Party.Rounds)) then
+    with Statics[StaticRound[I]].Texture do
     begin
-      Statics[StaticRound[I]].Visible := True;
-      Text[TextRound[I]].Visible := True;
-      Text[TextWinner[I]].Visible := True;
-
-      // update texts:
-      Text[TextRound[I]].Text := IntToStr(I + 1 + N) + ') ' + RoundListCaption(I + N);
-      Text[TextWinner[I]].Text := Party.GetWinnerString(I + N);
-      RightEdge := RenderW - 12;
-      if Text[TextWinner[I]].Text <> '' then
-        RightEdge := Text[TextWinner[I]].GetMouseOverArea.X - 8;
-      if Text[TextRound[I]].Align = 0 then
-        Text[TextRound[I]].SingleLineWidth := Max(1, RightEdge - Text[TextRound[I]].X);
-    end
-    else
-    begin
-      Statics[StaticRound[I]].Visible := False;
-      Text[TextRound[I]].Visible := False;
-      Text[TextWinner[I]].Visible := False;
+      Row.X := X;
+      Row.Y := Y;
+      Row.W := W;
+      Row.H := H;
+      ResolveLayoutRect(Row.X, Row.Y, Row.W, Row.H, ScaleMode);
     end;
+    LeftEdge := Max(0, Row.X + 8);
+    RightEdge := RenderW - 12;
+    if Row.W > 0 then RightEdge := Min(RightEdge, Row.X + Row.W - 8);
+    CaptionRight := RightEdge;
+    Outcome.Text := '';
+    LabelText := IntToStr(Index + 1) + ') ' + RoundListCaption(Index);
+    if Played then
+    begin
+      HasResult := true;
+      ResultLeft := Outcome.X;
+      if Outcome.Align <> 0 then ResultLeft := (LeftEdge + RightEdge) / 2;
+      CaptionRight := Min(RightEdge, ResultLeft - 8);
+      Outcome.SingleLineWidth := RoundColumnWidth(Outcome, ResultLeft, RightEdge);
+      Outcome.Text := RoundResultCaption(Index, Outcome);
+      if Party.Rounds[Index].CommittedResult.Outcome = proCompleted then
+        LabelText := CompletedMark + LabelText;
+    end;
+    Caption.SingleLineWidth := RoundColumnWidth(Caption, LeftEdge, CaptionRight);
+    Caption.Text := LabelText;
   end;
+  if ResultHeader >= 0 then Text[ResultHeader].Visible := HasResult;
 end;
 
 constructor TScreenPartyNewRound.Create;
@@ -415,12 +439,18 @@ begin
   FirstThemeText := Length(Text);
   LoadFromTheme(Theme.PartyNewRound);
   RoundPrompt := -1;
+  ResultHeader := -1;
   for I := FirstThemeText to High(Text) do
     if Text[I].Text = Language.Translate('PARTY_ROUND_DESC') then
     begin
       RoundPrompt := I;
       OriginalRoundPrompt := Text[I].Text;
-      Break;
+    end
+    else if Text[I].Text = Language.Translate('PARTY_ROUND_WINNER') then
+    begin
+      ResultHeader := I;
+      Text[I].Text := Language.Translate('PARTY_ROUND_RESULT');
+      Text[I].Visible := false;
     end;
 
   HandoffHint := AddText(Theme.PartyNewRound.TextNextPlayer1);
