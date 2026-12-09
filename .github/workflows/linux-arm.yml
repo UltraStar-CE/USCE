@@ -29,7 +29,7 @@ jobs:
             fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia \
             libsdl2-dev libsdl2-image-dev libavcodec-dev libavformat-dev \
             libavutil-dev libswresample-dev libswscale-dev \
-            libsqlite3-dev libfreetype6-dev liblua5.4-dev \
+            libsqlite3-dev libfreetype6-dev \
             portaudio19-dev libportmidi-dev libasound2-dev libgl1-mesa-dev
       - name: Bundle reviewed themes
         uses: ./.github/actions/bundle-themes
