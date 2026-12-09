@@ -1,5 +1,5 @@
-"""Collect exact-version release artifacts and checksum the six downloads."""
-import hashlib, json, re, sys, zipfile
+"""Collect and checksum exact-version release artifacts."""
+import hashlib, re, shutil, sys, zipfile
 from pathlib import Path
 
 def package(source, dest, version):
@@ -10,15 +10,20 @@ def package(source, dest, version):
         raise ValueError('Release output directory must be empty')
     dest.mkdir(parents=True, exist_ok=True)
     names = {'USCE-windows-installer-' + version: '.exe', 'USCE-windows-portable-' + version: '.zip',
-             'USCE-linux-' + version: '.AppImage', 'USCE-linux-deb-' + version: '.deb', 'USCE-mac-ARM-' + version: '.dmg', 'USCE-mac-x86-' + version: '.dmg'}
+             'USCE-linux-' + version: '.AppImage', 'USCE-linux-deb-' + version: '.deb',
+             'USCE-linux-flatpak-x86_64-' + version: '.flatpak', 'USCE-linux-flatpak-aarch64-' + version: '.flatpak',
+             'USCE-mac-ARM-' + version: '.dmg', 'USCE-mac-x86-' + version: '.dmg'}
     if set(p.name for p in source.iterdir()) != set(names):
-        raise ValueError('Expected exactly the six matching platform artifacts')
+        raise ValueError('Expected exactly the eight matching platform artifacts')
     for name, ext in names.items():
         directory = source / name
         files = sorted(p for p in directory.rglob('*') if p.is_file())
         if not files or any(p.is_symlink() for p in directory.rglob('*')):
             raise ValueError('Missing or unsupported artifact contents')
-        target = dest / (name + ext)
+        input_name = name + ext
+        # Keep the version in the build artifact while giving each published Flatpak a fixed URL.
+        output_name = name.removesuffix('-' + version) + ext if ext == '.flatpak' else input_name
+        target = dest / output_name
         if ext == '.zip':
             if not (directory / 'usce.exe').is_file():
                 raise ValueError('Portable artifact is missing the game executable')
@@ -30,9 +35,9 @@ def package(source, dest, version):
                     entry.external_attr = 0o100644 << 16
                     archive.writestr(entry, p.read_bytes())
         else:
-            if len(files) != 1 or files[0].name != target.name:
+            if len(files) != 1 or files[0].name != input_name:
                 raise ValueError('Platform artifact name does not match the release')
-            target.write_bytes(files[0].read_bytes())
+            shutil.copyfile(files[0], target)
     (dest / 'VERSION').write_text(version + '\n')
     manifest = [{'name': p.name, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(dest.iterdir())]
     (dest / 'SHA256SUMS').write_text(''.join('{}  {}\n'.format(p['sha256'], p['name']) for p in manifest))

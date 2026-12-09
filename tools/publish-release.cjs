@@ -82,12 +82,59 @@ async function planRelease({github, context, core}) {
   if (existing && existing.target_commitish !== context.sha) throw Error('The existing draft belongs to another revision; retry its original workflow run');
   core.setOutput('version', plan.version);
 }
-async function publishDraft({github, context, core}, version) {
+function releasePackages(version) {
   if (!versionPattern.test(version)) throw Error('Invalid release version');
+  return ['USCE-windows-installer-' + version + '.exe', 'USCE-windows-portable-' + version + '.zip',
+    'USCE-linux-' + version + '.AppImage', 'USCE-linux-deb-' + version + '.deb',
+    'USCE-linux-flatpak-x86_64.flatpak', 'USCE-linux-flatpak-aarch64.flatpak',
+    'USCE-mac-ARM-' + version + '.dmg', 'USCE-mac-x86-' + version + '.dmg'];
+}
+
+async function verifyPublishedDownloads({github, context, core, fetchDownload = fetch}) {
+  const tag = context.payload.release.tag_name;
+  if (!tag.startsWith('v')) throw Error('Invalid release tag');
+  const packages = releasePackages(tag.slice(1));
+  const args = {...context.repo, tag};
+  const {data: release} = await github.rest.repos.getReleaseByTag(args);
+  if (release.tag_name !== tag || release.draft !== false || release.prerelease !== false) {
+    throw Error('Expected the published stable release ' + tag);
+  }
+  const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
+    ...context.repo, release_id: release.id, per_page: 100,
+  });
+  const downloadRoot = 'https://github.com/' + context.repo.owner + '/' + context.repo.repo + '/releases/download/' + tag + '/';
+  const downloads = [];
+  for (const name of packages) {
+    const asset = assets.find(item => item.name === name);
+    if (asset?.state !== 'uploaded' || asset.browser_download_url !== downloadRoot + name ||
+        !Number.isSafeInteger(asset.size) || asset.size <= 0) {
+      throw Error('Missing published download for ' + name);
+    }
+    downloads.push(asset);
+  }
+  for (const asset of downloads) {
+    try {
+      const response = await fetchDownload(asset.browser_download_url, {
+        headers: {Range: 'bytes=0-0', 'Accept-Encoding': 'identity'},
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.status !== 206 || response.headers.get('content-range') !== 'bytes 0-0/' + asset.size ||
+          response.headers.get('content-length') !== '1') {
+        await response.body?.cancel();
+        throw Error('expected a one-byte range for the published file, received HTTP ' + response.status);
+      }
+      if ((await response.arrayBuffer()).byteLength !== 1) throw Error('missing response byte');
+    } catch (error) {
+      throw Error('Public download check failed for ' + asset.name + ': ' + error.message, {cause: error});
+    }
+  }
+  core.notice('Verified all website download links for ' + tag);
+}
+
+async function publishDraft({github, context, core}, version) {
+  const expected = [...releasePackages(version), 'SHA256SUMS', 'VERSION'].sort();
   const paths = fs.readdirSync('release-output').sort();
-  const expected = ['USCE-windows-installer-' + version + '.exe', 'USCE-windows-portable-' + version + '.zip',
-    'USCE-linux-' + version + '.AppImage', 'USCE-linux-deb-' + version + '.deb', 'USCE-mac-ARM-' + version + '.dmg', 'USCE-mac-x86-' + version + '.dmg', 'SHA256SUMS', 'VERSION'].sort();
-  if (JSON.stringify(paths) !== JSON.stringify(expected)) throw Error('Expected six packages, VERSION and SHA256SUMS');
+  if (JSON.stringify(paths) !== JSON.stringify(expected)) throw Error('Expected eight packages, VERSION and SHA256SUMS');
   const marker = '<!-- usce-source:' + context.sha + ' -->';
   const tag = 'v' + version;
   let tagExists = false;
@@ -146,4 +193,4 @@ async function publishDraft({github, context, core}, version) {
   }
   core.notice('Draft release ready for human testing: ' + release.html_url);
 }
-module.exports = {planRelease, publishDraft, releaseBaseline, releaseComparisons, releaseNoteFiles, comparisonGraphic};
+module.exports = {planRelease, publishDraft, verifyPublishedDownloads, releaseBaseline, releaseComparisons, releaseNoteFiles, comparisonGraphic};
