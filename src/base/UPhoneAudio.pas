@@ -5,7 +5,7 @@ unit UPhoneAudio;
 
 interface
 
-uses SysUtils, Dynlibs, UAudioCalibrationSessions;
+uses SysUtils, Dynlibs, UAudioCalibrationSessions, URemoteMicSlots;
 
 const
   PhoneGateUnknown = 0;
@@ -36,7 +36,7 @@ type
   TPhoneAudio = class
   private
     FLibrary: TLibHandle;
-    FContexts: array[0..11] of pointer;
+    FContexts: array[0..MaxPhoneMicSlots-1] of pointer;
     FSignalLock: TRTLCriticalSection;
     FError: string;
     FCalibration: TAudioCalibrationSessions;

@@ -6,6 +6,8 @@ unit UPartyPhoneIdentity;
 
 interface
 
+uses URemoteMicSlots;
+
 type
   TPartyPhoneStatus = (ppsLocal, ppsMissing, ppsDifferent, ppsMatched);
   TPartyMicOwner = record
@@ -19,11 +21,12 @@ type
     FromSlot, Slot: integer;
   end;
   TPartyMicAssignments = array of TPartyMicAssignment;
-  TPartyMicReservations = array[1..12] of boolean;
+  TPartyMicReservations = array[1..MaxPhoneMicSlots] of boolean;
 
 function PartyPhoneStatus(const ExpectedId, AssignedId: UTF8String): TPartyPhoneStatus;
 function PlanPartyMicHandoff(const Desired, Previous, Room: TPartyMicOwners;
-  const Reserved: TPartyMicReservations; out Assignments: TPartyMicAssignments): boolean;
+  const Reserved: TPartyMicReservations; out Assignments: TPartyMicAssignments;
+  SlotLimit: integer = LegacyPhoneMicSlots): boolean;
 
 implementation
 
@@ -36,7 +39,8 @@ begin
 end;
 
 function PlanPartyMicHandoff(const Desired, Previous, Room: TPartyMicOwners;
-  const Reserved: TPartyMicReservations; out Assignments: TPartyMicAssignments): boolean;
+  const Reserved: TPartyMicReservations; out Assignments: TPartyMicAssignments;
+  SlotLimit: integer): boolean;
 var
   Wanted, Prior, Occupant: TPartyMicOwner;
   Plan: TPartyMicAssignments;
@@ -61,15 +65,16 @@ var
 begin
   Result := false;
   Assignments := nil;
+  if (SlotLimit < 1) or (SlotLimit > High(Busy)) then Exit;
   Plan := nil;
   Busy := Reserved;
   for Occupant in Room do
-    if (Occupant.Slot >= Low(Busy)) and (Occupant.Slot <= High(Busy)) then
+    if (Occupant.Slot >= Low(Busy)) and (Occupant.Slot <= SlotLimit) then
       Busy[Occupant.Slot] := true;
   for J := 0 to High(Desired) do
   begin
     Wanted := Desired[J];
-    if (Wanted.PlayerId = '') or (Wanted.Slot < 1) or (Wanted.Slot > 12) then Exit;
+    if (Wanted.PlayerId = '') or (Wanted.Slot < 1) or (Wanted.Slot > SlotLimit) then Exit;
     Busy[Wanted.Slot] := true;
     for I := 0 to J - 1 do
       if (Desired[I].PlayerId = Wanted.PlayerId) or (Desired[I].Slot = Wanted.Slot) then Exit;
@@ -77,19 +82,19 @@ begin
     for Occupant in Room do
       if Occupant.Connected and (Occupant.PlayerId = Wanted.PlayerId) then
         FromSlot := Occupant.Slot;
-    if FromSlot < 0 then Exit;
+    if (FromSlot < 0) or (FromSlot > SlotLimit) then Exit;
     if FromSlot <> Wanted.Slot then MoveOwner(Wanted.PlayerId, FromSlot, Wanted.Slot);
   end;
   for Prior in Previous do
-    if (Prior.Slot >= Low(Reserved)) and (Prior.Slot <= High(Reserved)) and
+    if (Prior.Slot >= Low(Reserved)) and (Prior.Slot <= SlotLimit) and
        Reserved[Prior.Slot] and not IsDesired(Prior.PlayerId) then
       for Occupant in Room do
         if Occupant.Connected and (Occupant.PlayerId = Prior.PlayerId) and
            (Occupant.Slot = Prior.Slot) then
         begin
           I := Low(Busy);
-          while (I <= High(Busy)) and Busy[I] do Inc(I);
-          if I <= High(Busy) then
+          while (I <= SlotLimit) and Busy[I] do Inc(I);
+          if I <= SlotLimit then
           begin
             MoveOwner(Prior.PlayerId, Prior.Slot, I);
             Busy[I] := true;
