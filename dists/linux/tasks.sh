@@ -525,7 +525,8 @@ task_usce() {
 	sleep 1
 	make LDFLAGS="-O2 --sort-common --as-needed -z relro" INSTALL_DATADIR="../share/usce"
 	rm -rf "$OUTPUT"
-	make DESTDIR="$OUTPUT/" install
+	# AppImage stages its own desktop entry, icons and versioned AppStream metadata.
+	make DESTDIR="$OUTPUT/" install USCE_INSTALL_DESKTOP_METADATA=no
 	for i in 32 256 512 ; do
 		mkdir -p "$OUTPUT/usr/share/icons/hicolor/${i}x${i}/apps"
 		cp "$root/../../icons/usce-icon_${i}.png" "$OUTPUT/usr/share/icons/hicolor/${i}x${i}/apps/usce.png"
