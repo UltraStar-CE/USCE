@@ -14,7 +14,7 @@ procedure PollNativeMidiIn;
 implementation
 
 uses
-  CTypes, Dynlibs, ULog;
+  CTypes, Dynlibs, SysUtils, ULog;
 
 const
   SeqOpenInput = 2;
@@ -127,18 +127,37 @@ end;
 
 procedure OpenNativeMidiIn(const Callback: TMidiNoteProc);
 var
-  Port: cint;
+  Status, Port: cint;
 begin
-  if (MidiSequencer <> nil) or not Assigned(Callback) or not LoadALSA then Exit;
-  if SeqOpen(MidiSequencer, 'default', SeqOpenInput, SeqNonBlock) < 0 then Exit;
-  Port := CreatePort(MidiSequencer, 'USCE MIDI input', PortWrite, PortTypeMidi or PortTypeApplication);
-  if (Port < 0) or (NewDecoder(0, Decoder) < 0) or not ConnectFirstSource(Port) then
+  if (MidiSequencer <> nil) or not Assigned(Callback) then Exit;
+  if not LoadALSA then
   begin
-    CloseNativeMidiIn;
+    Log.LogWarn('Could not load ALSA MIDI support from libasound.so.2', 'UMidiInputALSA.OpenMidiIn');
     Exit;
   end;
-  DisableRunningStatus(Decoder, 1);
-  OnNote := Callback;
+  Status := SeqOpen(MidiSequencer, 'default', SeqOpenInput, SeqNonBlock);
+  if Status < 0 then
+  begin
+    Log.LogWarn(Format('Could not open ALSA MIDI sequencer (error %d)', [Status]), 'UMidiInputALSA.OpenMidiIn');
+    Exit;
+  end;
+  try
+    Port := CreatePort(MidiSequencer, 'USCE MIDI input', PortWrite, PortTypeMidi or PortTypeApplication);
+    if (Port < 0) or (NewDecoder(0, Decoder) < 0) then
+    begin
+      Log.LogWarn('Could not initialize ALSA MIDI input port or decoder', 'UMidiInputALSA.OpenMidiIn');
+      Exit;
+    end;
+    if not ConnectFirstSource(Port) then
+    begin
+      Log.LogInfo('No usable ALSA MIDI input source found', 'UMidiInputALSA.OpenMidiIn');
+      Exit;
+    end;
+    DisableRunningStatus(Decoder, 1);
+    OnNote := Callback;
+  finally
+    if not Assigned(OnNote) then CloseNativeMidiIn;
+  end;
 end;
 
 procedure CloseNativeMidiIn;

@@ -17,7 +17,7 @@ procedure PollNativeMidiIn;
 implementation
 
 uses
-  MacTypes, CFBase, CFString, MIDIServices, ULog;
+  MacTypes, CFBase, CFString, MIDIServices, SysUtils, ULog;
 
 type
   // CoreMIDI's C header packs these fields to four bytes. FPC's older
@@ -98,20 +98,45 @@ end;
 procedure OpenNativeMidiIn(const CB: TMidiNoteProc);
 var
   Name, DeviceName: CFStringRef;
+  NewClient: MIDIClientRef;
   Candidate: MIDIEndpointRef;
   Index, Offline: LongInt;
   Buffer: array[0..255] of AnsiChar;
   Session: PtrUInt;
+  Status: OSStatus;
 begin
   if (InputPort <> 0) or not Assigned(CB) then Exit;
-  if MIDIGetNumberOfSources = 0 then Exit;
+  if MIDIGetNumberOfSources = 0 then
+  begin
+    Log.LogInfo('No CoreMIDI input sources found', 'UMidiInputCoreMIDI.OpenMidiIn');
+    Exit;
+  end;
   Name := CFStringCreateWithCString(nil, 'UltraStar Community Edition', kCFStringEncodingUTF8);
-  if Name = nil then Exit;
+  if Name = nil then
+  begin
+    Log.LogWarn('Could not allocate the CoreMIDI client and port name', 'UMidiInputCoreMIDI.OpenMidiIn');
+    Exit;
+  end;
   try
-    if MIDIClientCreate(Name, nil, nil, Client) <> 0 then Exit;
+    // CoreMIDI releases this client when the process exits. Disposing the last
+    // client explicitly can prevent creating another in this process.
+    if Client = 0 then
+    begin
+      Status := MIDIClientCreate(Name, nil, nil, NewClient);
+      if Status <> 0 then
+      begin
+        Log.LogWarn(Format('Could not create MIDI client (CoreMIDI error %d)', [Status]), 'UMidiInputCoreMIDI.OpenMidiIn');
+        Exit;
+      end;
+      Client := NewClient;
+    end;
     Session := BeginMidiInput(CB);
-    if MIDIInputPortCreate(Client, Name, @ReceiveNotes, Pointer(Session), InputPort) <> 0 then
+    Status := MIDIInputPortCreate(Client, Name, @ReceiveNotes, Pointer(Session), InputPort);
+    if Status <> 0 then
+    begin
+      Log.LogWarn(Format('Could not create MIDI input port (CoreMIDI error %d)', [Status]), 'UMidiInputCoreMIDI.OpenMidiIn');
       Exit;
+    end;
     for Index := 0 to LongInt(MIDIGetNumberOfSources) - 1 do
     begin
       Candidate := MIDIGetSource(Index);
@@ -128,6 +153,7 @@ begin
       end;
       Exit;
     end;
+    Log.LogInfo('No usable CoreMIDI input source found', 'UMidiInputCoreMIDI.OpenMidiIn');
   finally
     CFRelease(Name);
     if InputSource = 0 then CloseNativeMidiIn;
@@ -139,10 +165,8 @@ begin
   EndMidiInput;
   if InputSource <> 0 then MIDIPortDisconnectSource(InputPort, InputSource);
   if InputPort <> 0 then MIDIPortDispose(InputPort);
-  if Client <> 0 then MIDIClientDispose(Client);
   InputSource := 0;
   InputPort := 0;
-  Client := 0;
 end;
 
 procedure PollNativeMidiIn;
