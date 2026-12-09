@@ -503,6 +503,9 @@ task_usce() {
 	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio --with-libprojectM
 	sleep 1
 	make LDFLAGS="-O2 --sort-common --as-needed -z relro" INSTALL_DATADIR="../share/usce"
+	if [ "${USCE_RUN_PARTY_TESTS:-0}" = 1 ]; then
+		SDL_AUDIODRIVER=dummy xvfb-run -a python3 tools/run_party_regressions.py --library-dir "$PREFIX/lib"
+	fi
 	rm -rf "$OUTPUT"
 	# AppImage stages its own desktop entry, icons and versioned AppStream metadata.
 	make DESTDIR="$OUTPUT/" install USCE_INSTALL_DESKTOP_METADATA=no
