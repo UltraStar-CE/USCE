@@ -101,6 +101,7 @@ type
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
+    FPartyReachedChartEnd: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
@@ -1006,6 +1007,7 @@ begin
 
   PracticeLoop := Default(TPracticeLoop);
   ScoringTailActive := false;
+  FPartyReachedChartEnd := false;
   PartyLineCheckpoints.Reset;
   RemoteBridgeIPC.RefreshRemoteInputs(true);
   if UsesSelectedLocalRoster then
@@ -2390,7 +2392,7 @@ end;
 
 function TScreenSingController.PartySingingRoundComplete: boolean;
 begin
-  Result := PerformanceComplete or
+  Result := FPartyReachedChartEnd or PerformanceComplete or
     ((ScreenSong.Mode <> smMedley) and Settings.Finish and
      not PlaybackSeeked and not PracticeLoop.HasEnd);
 end;
@@ -2546,6 +2548,8 @@ begin
     end;
   end;
 
+  // Stopping the lyric clock would erase an explicit chart end before results commit.
+  FPartyReachedChartEnd := Party.bPartyGame and (CurrentSong.Finish > 0) and PerformanceComplete;
   LyricsState.Stop();
   LyricsState.SetSyncSource(nil);
 
