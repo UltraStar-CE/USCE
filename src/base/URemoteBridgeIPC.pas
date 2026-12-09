@@ -882,7 +882,9 @@ begin
       PlayersJson,
       ControllerPlayerId,
       (Copy(State, 1, 6) = 'party_') or
-        ((State <> 'main_menu') and Assigned(Party) and Party.bPartyGame)
+        ((State <> 'main_menu') and
+          ((Assigned(Party) and Party.bPartyGame) or
+           (Assigned(ScreenSong) and (ScreenSong.Mode = smPartyTournament))))
     );
 end;
 

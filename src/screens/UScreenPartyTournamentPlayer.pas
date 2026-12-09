@@ -89,6 +89,7 @@ implementation
 uses
   URecentNames,
   UGraphic,
+  URemoteBridgeIPC,
   UHelp,
   ULog,
   UMain,
@@ -335,6 +336,7 @@ var
   I:    integer;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_championship_players', 0, 0);
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyPlayer)');
