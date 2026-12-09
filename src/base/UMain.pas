@@ -110,7 +110,6 @@ uses
   USongs,
   UThemes,
   UParty,
-  UPartyTournament,
   UTime,
   UFramePacer,
   UWebcam,
@@ -359,7 +358,6 @@ begin
     Webcam := TWebcam.Create;
 
     Party := TPartyGame.Create;
-    PartyTournament := TPartyTournament.Create;
 
 
     if (GetEnvironmentVariable('USCE_RAW_AUDIO') = '1') or (Ini.RemoteBridgeEnabled = 1) then

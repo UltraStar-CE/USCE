@@ -100,6 +100,11 @@ begin
   if AudienceOpen or ScreenPopupCheck.Visible or
      (ScreenPartyPlayer.RosterEditOpen and not ScreenPartyPlayer.RosterEditReady) then Exit;
   AudioPlayback.PlaySound(SoundLib.Start);
+  if Party.SessionFormat = pfTicTacToe then
+  begin
+    FadeTo(@ScreenPartyTicTacToe);
+    Exit;
+  end;
   Party.NextRound;
   if Party.GameFinished then FadeTo(@ScreenPartyWin)
   else FadeTo(@ScreenPartyNewRound);
@@ -409,7 +414,8 @@ begin
     Text[FRoundBreakdown[Team]].Visible := HasCheerScore or HasPerformanceScore;
     Text[TextScoreTeam[Team]].Visible := HasTeam and not Voting;
     TextIndex := TextRoundPoints[Team];
-    if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam and not Voting;
+    if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam and not Voting and
+      (Party.SessionFormat = pfRegular);
     Text[TextNameTeam[Team]].Visible := HasTeam;
     Statics[StaticTeam[Team]].Visible := HasTeam;
     Statics[StaticTeamBG[Team]].Visible := HasTeam;
@@ -453,6 +459,12 @@ begin
       Text[TextIndex].Text := Gain
     else
       Total := Total + ' (' + Gain + ')';
+    if Party.SessionFormat = pfTicTacToe then
+    begin
+      Total := '-';
+      if (RoundResult.Outcome = proCompleted) and (Index < Length(RoundResult.RawScores)) then
+        Total := IntToStr(RoundResult.RawScores[Index]);
+    end;
     if (RoundResult.Kind = prkSinging) and (Length(RoundTeams) = 1) and
        (Length(RoundResult.RawScores) = 1) and
        (RoundResult.Outcome = proCompleted) then

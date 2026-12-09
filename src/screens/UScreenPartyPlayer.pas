@@ -68,6 +68,8 @@ type
       FSetup, FSetupBeforeEdit: TDesktopPartySetup;
       FLoadedTeamNames, FLoadedPlayerNames: array of UTF8String;
       FDesktopEdit: boolean;
+      FSetupForTicTacToe: boolean;
+      FRegularTeamCount: integer;
       FTeamCountBeforeEdit, FTeamPageBeforeEdit, FMemberPageBeforeEdit: integer;
       FDesktopTeamSerial: QWord;
 
@@ -164,6 +166,7 @@ uses
   ULanguage,
   ULog,
   UMain,
+  UPartyTicTacToe,
   UScreenPartyOptions, URemoteBridgeIPC,
   USkins,
   UUnicodeUtils;
@@ -327,7 +330,7 @@ var
   HasTeam: boolean;
 begin
   UpdatePageSelectors;
-  SelectsS[SelectTeams].Visible := true;
+  SelectsS[SelectTeams].Visible := Party.SessionFormat <> pfTicTacToe;
   SelectsS[SelectTeams].SelectedOption := CountTeams;
   if FDesktopEdit then
     SelectsS[SelectTeams].Text.Text := Language.Translate('PARTY_SETUP_TEAM_SLOTS')
@@ -431,7 +434,7 @@ begin
   if not FinishParty(true) then
   begin
     ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
-    Party.Clear;
+    Party.Clear(true);
   end;
 end;
 
@@ -440,7 +443,8 @@ var
   I, J: integer;
   Col: TRGB;
 begin
-  Result := Party.ModesAvailable;
+  if Party.SessionFormat = pfTicTacToe then Result := Party.StartTicTacToe
+  else Result := Party.ModesAvailable;
   if not Result then Exit;
   for I := 0 to High(Party.Teams) do
   begin
@@ -489,7 +493,8 @@ begin
   end;
   if ManualSetup then SaveCurrentSetup;
   Ini.SaveNames;
-  FadeTo(@ScreenPartyRounds, SoundLib.Start);
+  if Party.SessionFormat = pfTicTacToe then FadeTo(@ScreenPartyTicTacToe, SoundLib.Start)
+  else FadeTo(@ScreenPartyRounds, SoundLib.Start);
 end;
 
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
@@ -935,7 +940,7 @@ var
   Values: TPartyOptionValues;
 begin
   Result := nil;
-  if not BetweenRounds then
+  if not BetweenRounds and (Party.SessionFormat = pfRegular) then
   begin
     Result := Copy(FormationOptions);
     Values := Ini.LoadPartyRandomOptions(Result);
@@ -1037,7 +1042,7 @@ procedure TScreenPartyPlayer.SendFormationOpen(Seed: TJSONObject);
 var
   Packet: TJSONObject;
   Connected: boolean;
-  Revision, Players: integer;
+  Revision, Players, MinTeams, MaxTeams: integer;
 begin
   RemoteBridgeIPC.GetRoomStatus(Connected, FFormationRoom, Revision, Players);
   if not Connected or (FFormationRoom = '') then
@@ -1047,9 +1052,19 @@ begin
   end;
   Inc(FFormationSerial);
   FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
+  if Party.SessionFormat = pfTicTacToe then
+  begin
+    MinTeams := TicTacToeTeamCount;
+    MaxTeams := TicTacToeTeamCount;
+  end
+  else
+  begin
+    MinTeams := Party_Teams_Min;
+    MaxTeams := IMaxPlayerCount;
+  end;
   Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
-    'requestId', FFormationId + '-open', 'minTeams', Party_Teams_Min,
-    'maxTeams', IMaxPlayerCount, 'formTeamsTogether', true,
+    'requestId', FFormationId + '-open', 'minTeams', MinTeams,
+    'maxTeams', MaxTeams, 'formTeamsTogether', true,
     'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', IMaxPlayerCount * IMaxPlayerCount]);
   try
     FPublishedFormationOptions := nil;
@@ -1517,12 +1532,13 @@ begin
     Party.SetHostedHighscorePolicy(IndividualPolicy);
     if FinishParty(false) then
     begin
-      Ini.SavePartyRandomOptions(FormationOptions, Defaults);
+      if Party.SessionFormat = pfRegular then
+        Ini.SavePartyRandomOptions(FormationOptions, Defaults);
       Result := '';
     end
     else
     begin
-      Party.Clear;
+      Party.Clear(true);
       Result := 'no_modes';
     end;
   finally
@@ -1617,7 +1633,18 @@ begin
   begin
     LoadSharedNames;
     FFormationOrganizer := '';
-    Party.Clear;
+    Party.Clear(true);
+    if Party.SessionFormat = pfTicTacToe then
+    begin
+      if not FSetupForTicTacToe then FRegularTeamCount := CountTeams;
+      FSetupForTicTacToe := true;
+      CountTeams := TicTacToeTeamCount - Party_Teams_Min;
+    end
+    else if FSetupForTicTacToe then
+    begin
+      FSetupForTicTacToe := false;
+      CountTeams := FRegularTeamCount;
+    end;
   end;
   UpdateInterface;
   PublishSeats(true);
