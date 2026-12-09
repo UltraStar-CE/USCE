@@ -116,7 +116,7 @@ commands:
 ```sh
 sudo apt install libsqlite3-0 libsdl2-2.0-0 libsdl2-image-2.0-0 libfreetype6 \
   libportaudio2 libavcodec60 libavformat60 libavutil58 libswresample4 libswscale7 \
-  liblua5.4-0 libx11-6
+  libx11-6
 sudo tar --no-overwrite-dir -xzf USCE-linux-arm64.tar.gz -C /
 usce
 ```
