@@ -39,6 +39,7 @@ function TPartySongPool.MedleySongEligible(SongIndex: integer): boolean;
 var
   Song, PreviousSong: TSong;
   SongCount, ClipSeconds, EndBeat: integer;
+  Range: TMedley;
 begin
   if not Party.PassMedleyOptions(SongCount, ClipSeconds) then Exit(false);
   Song := CatSongs.Song[SongIndex];
@@ -47,7 +48,7 @@ begin
   try
     Result := Song.Analyse(false, false, false, 0, true) and
       Assigned(Song.Audio) and Song.Path.Append(Song.Audio).IsFile and
-      Song.TryMedleyClipEnd(ClipSeconds, EndBeat);
+      Song.TryMedleyRange(0, Range) and Song.TryMedleyClipEnd(Range, ClipSeconds, EndBeat);
   finally
     CurrentSong := PreviousSong;
   end;
