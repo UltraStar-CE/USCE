@@ -20,4 +20,10 @@ def unit_flags(src):
                    if 'ctypes' not in path.parts and not any(
                        part.startswith('ffmpeg-') and part != ffmpeg for part in path.parts)}
     flags = ['-Fu' + str(directory) for directory in sorted(directories)]
-    return (['-Px86_64', '-WC'] if os.name == 'nt' else []) + flags
+    if os.name == 'nt':
+        return ['-Px86_64', '-WC'] + flags
+    # Match the configured game when linking a standalone test, including
+    # private library search paths and platform-specific linker flags.
+    configured = subprocess.check_output(
+        ['make', '--no-print-directory', '-s', 'test-link-flags'], cwd=src, text=True)
+    return flags + [flag for flag in configured.splitlines() if flag]
