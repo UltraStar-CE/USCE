@@ -1,52 +1,59 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "1592d0c8075aa86b83f50f101cf7020dbbeb1319",
-  "sha": "71ff858490448c627714bed80c46db962c1df9f2",
-  "meaning": "Assessed USDX tip. Applicable fixes are already in USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/1592d0c8075aa86b83f50f101cf7020dbbeb1319...71ff858490448c627714bed80c46db962c1df9f2",
+  "from": "71ff858490448c627714bed80c46db962c1df9f2",
+  "sha": "2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
+  "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/71ff858490448c627714bed80c46db962c1df9f2...2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
   "commits": [
     {
-      "sha": "ce74c554ea52af7e7644c80e6579b66b9e03b30f",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/ce74c554ea52af7e7644c80e6579b66b9e03b30f",
-      "authoredAt": "2026-12-04T18:00:49Z",
-      "subject": "fix: ignore key repeat for Return and Escape to prevent false confirms on Wayland + KWin"
+      "sha": "701be233e7cb74130ee00688bad5068396dab069",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/701be233e7cb74130ee00688bad5068396dab069",
+      "authoredAt": "2026-11-25T12:08:40+01:00",
+      "subject": "remove track parameter from SingDrawPlayerBGLine"
     },
     {
-      "sha": "fb143c2e497d2fdc1af25892825a0cc0d41dcc59",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/fb143c2e497d2fdc1af25892825a0cc0d41dcc59",
-      "authoredAt": "2026-12-06T19:20:50Z",
-      "subject": "Merge pull request #1507 from UltraStar-Deluxe/fix/ignore-return-key-repeat"
+      "sha": "1491ade54fdea0c898bc069df799730ad0d8db23",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1491ade54fdea0c898bc069df799730ad0d8db23",
+      "authoredAt": "2026-12-08T16:02:46+01:00",
+      "subject": "duetchange actively swaps tracks when loading, so introduce a helper method GetPlayerTrackIndex"
     },
     {
-      "sha": "2f8d0f965e3c75be0929dc29b962cbf85d5be87a",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2f8d0f965e3c75be0929dc29b962cbf85d5be87a",
-      "authoredAt": "2026-12-05T13:49:53Z",
-      "subject": "Ignore Freestyle pitches in note drawing logic"
+      "sha": "f103596c4843410bece21a6d3a34ef8c0eb47a20",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f103596c4843410bece21a6d3a34ef8c0eb47a20",
+      "authoredAt": "2026-12-09T14:42:38+01:00",
+      "subject": "Merge pull request #1491 from UltraStar-Deluxe/remove-track-from-singdrawplayerbgline"
     },
     {
-      "sha": "71ff858490448c627714bed80c46db962c1df9f2",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/71ff858490448c627714bed80c46db962c1df9f2",
-      "authoredAt": "2026-12-07T00:33:39Z",
-      "subject": "Merge pull request #1484 from UltraStar-Deluxe/highnote"
+      "sha": "3a6694450b54ea03991a95745bea9b71292b5cf1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3a6694450b54ea03991a95745bea9b71292b5cf1",
+      "authoredAt": "2026-12-08T22:26:21+01:00",
+      "subject": "fix(#1511): allow seeking back to the beginning of the song with Ctrl+Left"
+    },
+    {
+      "sha": "2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
+      "authoredAt": "2026-12-09T16:35:23+01:00",
+      "subject": "Merge pull request #1518 from UltraStar-Deluxe/fix/1511-seek-back-to-start"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-07",
-    "assessedAgainst": "899700f734e0f1d2514fc1d426e93f3fbf792339",
+    "assessedAt": "2026-12-09",
+    "assessedAgainst": "dfa8e64d3a1403b65c0e415739054608b33a6c73",
     "outcomes": {
-      "ce74c554ea5": "Already present in USCE #517. The USCE guard also catches keypad Enter before fullscreen routing and leaves independent key presses alone.",
-      "fb143c2e497": "The upstream merge adds the same Return/Escape repeat guard and no additional file changes.",
-      "2f8d0f965e3": "USCE #522 ports the editor fix, including refreshed mouse hit targets and stored pitch. Singing already recomputes display tones and their base note for unpitched notes.",
-      "71ff8584904": "The upstream merge only brings in the two assessed note layout hunks."
+      "701be233e7c": "Already covered. USCE SingDrawPlayerBGLine receives the visible TLine and has no separate Track parameter.",
+      "1491ade54fd": "USCE resolves the visible line from the actual player voice assignment, including charts with more than two voices. The USDX two-track modulo helper and DuetChange note do not apply.",
+      "3a6694450b5": "USCE #528 removes the early Ctrl+Left cutoff, and #551 adds the count-in floor and refreshes the paused lyrics and video while rolling back only scores in the rewound span.",
+      "f103596c484": "The upstream PR merge has no additional rendering or song-selection edits.",
+      "2801f8c636d": "The upstream PR merge has no additional seeking edits."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1507",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1484"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1491",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1518"
     ],
     "adoptions": [
-      "https://github.com/UltraStar-CE/USCE/pull/517",
-      "https://github.com/UltraStar-CE/USCE/pull/522"
+      "https://github.com/UltraStar-CE/USCE/pull/528",
+      "https://github.com/UltraStar-CE/USCE/pull/551"
     ]
   }
 }
