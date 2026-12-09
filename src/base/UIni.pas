@@ -41,6 +41,7 @@ uses
   UCompanionViews,
   UDisplayRoles,
   UContinuousPlayback,
+  UPartyOptions,
   Classes,
   IniFiles,
   SysUtils,
@@ -285,6 +286,8 @@ type
       procedure Save();
       procedure SaveRecordingAssignments;
       procedure SaveNames;
+      function LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+      procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
       procedure RememberUsedNames(const Values: array of UTF8String);
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
       function ReloadNames: boolean;
@@ -2415,6 +2418,49 @@ begin
   finally
     IniFile.Free;
   end;
+end;
+
+const
+  PartyRandomOptionsSection = 'PartyRandomOptions';
+
+function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+var
+  IniFile: TMemIniFile;
+  I: integer;
+begin
+  Result := nil;
+  if Length(Options) = 0 then Exit;
+  IniFile := TMemIniFile.Create(FileName.ToNative);
+  try
+    SetLength(Result, Length(Options));
+    for I := 0 to High(Options) do
+      Result[I] := IniFile.ReadInteger(PartyRandomOptionsSection, Options[I].Key, Options[I].DefaultValue);
+  finally
+    IniFile.Free;
+  end;
+  Result := ResolvePartyOptions(Options, Result);
+end;
+
+procedure TIni.SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
+var
+  IniFile: TIniFile;
+  Resolved: TPartyOptionValues;
+  I: integer;
+  PreviousAge, SavedAge: LongInt;
+begin
+  if (Length(Options) = 0) or (Length(Options) <> Length(Values)) then Exit;
+  Resolved := ResolvePartyOptions(Options, Values);
+  PreviousAge := FileAge(FileName.ToNative);
+  IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SavePartyRandomOptions');
+  try
+    for I := 0 to High(Options) do
+      IniFile.WriteInteger(PartyRandomOptionsSection, Options[I].Key, Resolved[I]);
+  finally
+    IniFile.Free;
+  end;
+  SavedAge := FileAge(FileName.ToNative);
+  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
+  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
 end;
 
 procedure TIni.SaveDelays(Slots: cardinal);

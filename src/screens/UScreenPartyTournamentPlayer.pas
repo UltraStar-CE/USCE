@@ -38,7 +38,7 @@ uses
   UFiles,
   UMenu,
   UMusic,
-  UPartyTournament,
+  UParty,
   UThemes,
   sdl2,
   SysUtils;
@@ -49,11 +49,11 @@ type
       SelectPlayers: cardinal;
 
       FRestoreNames: boolean;
+      FEntrantNames: array of UTF8String;
       procedure UpdateInterface;
       procedure ConfirmPlayers;
       procedure StartTournament;
     public
-      PlayersName: array of UTF8String;
       CountPlayer:   integer;
 
       Player1Name: cardinal;
@@ -89,6 +89,7 @@ implementation
 uses
   URecentNames,
   UGraphic,
+  URemoteBridgeIPC,
   UHelp,
   ULog,
   UMain,
@@ -120,9 +121,9 @@ var
   I: integer;
   Duplicate: UTF8String;
 begin
-  SetLength(PlayersName, CountPlayer + 2);
-  for I := 0 to High(PlayersName) do PlayersName[I] := Button[I].Text[0].Text;
-  Duplicate := FirstDuplicatePlayerName(PlayersName);
+  SetLength(FEntrantNames, CountPlayer + 2);
+  for I := 0 to High(FEntrantNames) do FEntrantNames[I] := Button[I].Text[0].Text;
+  Duplicate := FirstDuplicatePlayerName(FEntrantNames);
   if Duplicate = '' then StartTournament
   else ScreenPopupCheck.ShowPopup(Format(Language.Translate('DUPLICATE_PLAYER_NAME_WARNING'),
     [Duplicate]), OnDuplicateTournamentName, Self, false);
@@ -130,19 +131,11 @@ end;
 
 procedure TScreenPartyTournamentPlayer.StartTournament;
 var
-  I, Other: integer;
-  Name: UTF8String;
+  I: integer;
 begin
-  for I := High(PlayersName) downto 0 do Ini.RememberUsedNames([PlayersName[I]]);
+  for I := High(FEntrantNames) downto 0 do Ini.RememberUsedNames([FEntrantNames[I]]);
   Ini.SaveNames;
-  for I := High(PlayersName) downto 1 do
-  begin
-    Other := Random(I + 1);
-    Name := PlayersName[I];
-    PlayersName[I] := PlayersName[Other];
-    PlayersName[Other] := Name;
-  end;
-  PartyTournament.PlayersCount := Length(PlayersName);
+  Party.Championship.SeedTeams(FEntrantNames);
   FRestoreNames := true;
   FadeTo(@ScreenPartyTournamentOptions, SoundLib.Start);
 end;
@@ -335,11 +328,12 @@ var
   I:    integer;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_championship_players', 0, 0);
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyPlayer)');
 
-  PartyTournament.Clear;
+  Party.Championship.Clear;
 
   if not FRestoreNames then
   begin

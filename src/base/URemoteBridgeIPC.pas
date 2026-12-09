@@ -20,7 +20,8 @@ uses
   SysUtils,
   UPartyPhoneIdentity,
   URemoteControl,
-  URemoteInput;
+  URemoteInput,
+  URemoteMicSlots;
 
 type
   TPartyMicRequestStatus = (pmrsUnknown, pmrsPending, pmrsAccepted, pmrsRejected);
@@ -54,6 +55,7 @@ type
     FOnPartyFormation: TRemotePartyFormationEvent;
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
+    FPhoneMicSlotLimit: integer;
     FPartyQuizSupported, FPartyAudienceSupported, FPartyCheerSupported: boolean;
     FPartyFormationSupported, FPartyRosterEditSupported: boolean;
     FDisplayCode: UTF8String;
@@ -70,7 +72,8 @@ type
     FPartyMicRequestStatus: TPartyMicRequestStatus;
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
-    procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
+    procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
+      AdvertisedMicSlots: integer = LegacyPhoneMicSlots);
     procedure SetPartyAudienceSupported(Supported, Cheer: boolean);
     procedure SetPartyQuizSupported(Supported: boolean);
     procedure SetPartyFormationSupported(Supported, RosterEdit: boolean);
@@ -98,6 +101,7 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
+    function PhoneMicSlotLimit: integer;
     function PartyAudienceSupported: boolean;
     function PartyCheerSupported: boolean;
     function HasPartyClientsForAudience: boolean;
@@ -376,14 +380,21 @@ begin
   SetRoomStatus(false, '');
 end;
 
-procedure TRemoteBridgeIPC.SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String);
+procedure TRemoteBridgeIPC.SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
+  AdvertisedMicSlots: integer);
+var
+  SlotLimit: integer;
 begin
+  SlotLimit := LegacyPhoneMicSlots;
+  if Connected and (AdvertisedMicSlots = MaxPhoneMicSlots) then SlotLimit := MaxPhoneMicSlots;
   EnterCriticalSection(FStatusLock);
   try
-    if (FConnected <> Connected) or (FDisplayCode <> DisplayCode) then
+    if (FConnected <> Connected) or (FDisplayCode <> DisplayCode) or
+       (FPhoneMicSlotLimit <> SlotLimit) then
     begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
+      FPhoneMicSlotLimit := SlotLimit;
       FPartyAudienceSupported := false;
       FPartyCheerSupported := false;
       FPartyQuizSupported := false;
@@ -393,6 +404,17 @@ begin
       FPartyMicRequestStatus := pmrsUnknown;
       Inc(FStatusSeq);
     end;
+  finally
+    LeaveCriticalSection(FStatusLock);
+  end;
+end;
+
+function TRemoteBridgeIPC.PhoneMicSlotLimit: integer;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if FConnected then Result := FPhoneMicSlotLimit
+    else Result := LegacyPhoneMicSlots;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -882,7 +904,9 @@ begin
       PlayersJson,
       ControllerPlayerId,
       (Copy(State, 1, 6) = 'party_') or
-        ((State <> 'main_menu') and Assigned(Party) and Party.bPartyGame)
+        ((State <> 'main_menu') and
+          ((Assigned(Party) and Party.bPartyGame) or
+           (Assigned(ScreenSong) and (ScreenSong.Mode = smPartyTournament))))
     );
 end;
 
@@ -1159,7 +1183,7 @@ begin
     DisplayCode := JsonGetString(Obj, 'displayCode', '');
     if (DisplayCode <> '') then
     begin
-      FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetRoomStatus(true, UTF8String(DisplayCode), JsonGetInt(Obj, 'maxPhoneMicSlots', LegacyPhoneMicSlots));
       FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false), JsonGetBool(Obj, 'partyCheerV1', false));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
@@ -1172,7 +1196,7 @@ begin
     DisplayCode := JsonGetString(Obj, 'displayCode', '');
     if (DisplayCode <> '') then
     begin
-      FOwner.SetRoomStatus(true, UTF8String(DisplayCode));
+      FOwner.SetRoomStatus(true, UTF8String(DisplayCode), JsonGetInt(Obj, 'maxPhoneMicSlots', LegacyPhoneMicSlots));
       FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false), JsonGetBool(Obj, 'partyCheerV1', false));
       FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
       if Assigned(FOwner.OnPartyQuiz) and (Obj.Get('interruptedQuizId', '') <> '') then

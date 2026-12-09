@@ -1564,6 +1564,8 @@ begin
       Notes[CurrentNote[CurrentTrack]].NoteType := NoteType;
       Text[TextInfo].Text := Language.Translate('EDIT_INFO_NOTE_SET_TO_' + Names[NoteType]);
     end;
+  UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+  ShowInteractiveBackground;
   GoldenRec.KillAll;
 
   // update lyrics
@@ -2214,6 +2216,8 @@ begin
       begin
         CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].NoteType := ntFreestyle;
       end;
+      UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+      ShowInteractiveBackground;
       GoldenRec.KillAll;
 
       // update lyrics
@@ -2237,6 +2241,8 @@ begin
       begin
         CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].NoteType := ntGolden;
       end;
+      UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+      ShowInteractiveBackground;
       GoldenRec.KillAll;
       Exit;
     end;
@@ -4518,35 +4524,43 @@ end;
 
 procedure TScreenEditSub.UpdateLineBaseNote(const TrackIndex, LineIndex: Integer);
 var
-  NoteIndex: Integer;
+  Line: PLine;
   MinTone: Integer;
   MaxTone: Integer;
+
+  function ReadPitchBounds(IncludeUnpitched: boolean): boolean;
+  var
+    NoteIndex: Integer;
+  begin
+    Result := false;
+    MinTone := High(Integer);
+    MaxTone := Low(Integer);
+    for NoteIndex := 0 to Line.HighNote do
+      with Line.Notes[NoteIndex] do
+        if IncludeUnpitched or not IsUnpitchedNote(NoteType) then
+        begin
+          MinTone := Min(MinTone, Tone);
+          MaxTone := Max(MaxTone, Tone);
+          Result := true;
+        end;
+  end;
+
 begin
   if (TrackIndex < 0) or (TrackIndex > High(CurrentSong.Tracks)) then
     Exit;
   if (LineIndex < 0) or (LineIndex > High(CurrentSong.Tracks[TrackIndex].Lines)) then
     Exit;
 
-  with CurrentSong.Tracks[TrackIndex].Lines[LineIndex] do
+  Line := @CurrentSong.Tracks[TrackIndex].Lines[LineIndex];
+  if Line.HighNote < 0 then
   begin
-    if HighNote < 0 then
-    begin
-      BaseNote := 0;
-      Exit;
-    end;
-
-    MinTone := Notes[0].Tone;
-    MaxTone := Notes[0].Tone;
-    for NoteIndex := 1 to HighNote do
-    begin
-      if Notes[NoteIndex].Tone < MinTone then
-        MinTone := Notes[NoteIndex].Tone;
-      if Notes[NoteIndex].Tone > MaxTone then
-        MaxTone := Notes[NoteIndex].Tone;
-    end;
-
-    BaseNote := Round((MinTone + MaxTone) / 2) - 5;
+    Line.BaseNote := 0;
+    Exit;
   end;
+  if not ReadPitchBounds(false) then
+    ReadPitchBounds(true);
+  Line.BaseNote := EnsureRange(Round((Int64(MinTone) + MaxTone) / 2) - 5,
+    Low(Integer), High(Integer));
 end;
 
 procedure TScreenEditSub.ChangeWholeTone(Tone: Integer);
@@ -5509,8 +5523,7 @@ begin
           // left part
           Rec.Left  := 0;
           Rec.Right := 0;
-          BaseNote := CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].BaseNote;
-          Rec.Top := Y - (Tone-BaseNote)*Space/2 - NotesH[0];
+          Rec.Top := Y - EditNotePitchOffset(Notes[Count], BaseNote) * Space / 2 - NotesH[0];
           Rec.Bottom := Rec.Top + 2 * NotesH[0];
           // middle part
           Rec.Left := (StartBeat - CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat) * TempR + X + 0.5 + NotesW[0];
@@ -5562,6 +5575,7 @@ procedure TScreenEditSub.ShowInteractiveBackground;
 var
   TempR:     real;
   NoteIndex: Integer;
+  Line: PLine;
 begin
 
   for NoteIndex := 0 to High(TransparentNoteButtonId) do
@@ -5582,12 +5596,14 @@ begin
     //TransparentNoteButtonId[Length(TransparentNoteButtonId)-1] := AddButton(0, 0, 0, 0, Skin.GetTextureFileName(Theme.Main.Buttonsolo.Tex));
     InteractiveNoteId[Length(InteractiveNoteId) - 1] := Length(Interactions) - 1;
   end;
-  TempR := 720 / (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].EndBeat - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[0].StartBeat);
-  for NoteIndex := 0 to CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].HighNote do
+  Line := @CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine];
+  TempR := 720 / (Line.EndBeat - Line.Notes[0].StartBeat);
+  for NoteIndex := 0 to Line.HighNote do
   begin
-    Button[TransparentNoteButtonId[NoteIndex]].SetX(Theme.EditSub.NotesBackground.X + NotesSkipX + (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].StartBeat - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[0].StartBeat) * TempR + 0.5);
-    Button[TransparentNoteButtonId[NoteIndex]].SetY(Theme.EditSub.NotesBackground.Y + 7 * LineSpacing - (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Tone - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].BaseNote) * LineSpacing / 2 - NotesH[0]);
-    Button[TransparentNoteButtonId[NoteIndex]].SetW((CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Duration) * TempR - 0.5);
+    Button[TransparentNoteButtonId[NoteIndex]].SetX(Theme.EditSub.NotesBackground.X + NotesSkipX + (Line.Notes[NoteIndex].StartBeat - Line.Notes[0].StartBeat) * TempR + 0.5);
+    Button[TransparentNoteButtonId[NoteIndex]].SetY(Theme.EditSub.NotesBackground.Y + 7 * LineSpacing -
+      EditNotePitchOffset(Line.Notes[NoteIndex], Line.BaseNote) * LineSpacing / 2 - NotesH[0]);
+    Button[TransparentNoteButtonId[NoteIndex]].SetW(Line.Notes[NoteIndex].Duration * TempR - 0.5);
     Button[TransparentNoteButtonId[NoteIndex]].SetH(2 * NotesH[0]);
   end;
 end;
@@ -6496,6 +6512,7 @@ begin
       CurrentSong.Tracks[TrackIndex].CurrentLine := 0;
       CurrentNote[TrackIndex] := 0;
       CurrentSong.Tracks[TrackIndex].Lines[0].Notes[0].Color := P1_INVERTED;
+      UpdateLineBaseNote(TrackIndex, 0);
     end;
 
     AudioPlayBack.Open(CurrentSong.Path.Append(CurrentSong.Audio),nil);

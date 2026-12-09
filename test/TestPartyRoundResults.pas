@@ -161,6 +161,30 @@ begin
   Check(Length(State.Ranking) = 0, 'A full song with two survivors keeps the singing-score fallback');
 end;
 
+procedure CheckPersonalPerformance;
+var
+  Baselines: TPartyPerformanceBaselines;
+  Ranking: AParty_TeamRanking;
+  Candidate, Stored: TPartyRoundResult;
+begin
+  Baselines := TPartyPerformanceBaselines.Create(6000, 9000, 4000, 5000);
+  Ranking := RankPartyPerformance([5460, 7407, 4200, 4550], Baselines);
+  Check((Ranking[0].Rank = 2) and (Ranking[1].Rank = 3) and
+    (Ranking[2].Rank = 1) and (Ranking[3].Rank = 2),
+    'Rank relative to the baseline, permit over 100 percent, and tie equal ratios');
+  Check(Length(RankPartyPerformance([5460], nil)) = 0, 'Require a baseline for every singer');
+  Check(Length(RankPartyPerformance([5460], TPartyPerformanceBaselines.Create(0))) = 0,
+    'Reject a zero baseline');
+
+  Candidate := MakePartyRoundResult(0, prkSinging, [5460, 7407, 4200, 4550], Ranking, proCompleted);
+  Candidate.PerformanceBaselines := Baselines;
+  Stored := Default(TPartyRoundResult);
+  Check(TryCommitPartyRound(Stored, 0, prkSinging, Candidate), 'Commit relative placement');
+  Baselines[0] := 3000;
+  Check((Stored.PerformanceBaselines[0] = 6000) and (Stored.RawScores[0] = 5460),
+    'Keep the original baseline and raw score in results');
+end;
+
 function FirstDraw: double;
 begin
   Result := 0;
@@ -228,6 +252,7 @@ end;
 begin
   CheckCustomRound;
   CheckRapidTapRound;
+  CheckPersonalPerformance;
   CheckLegacyRules;
   CheckChoirAndSharedPhrases;
   WriteLn('Party round results passed');

@@ -119,8 +119,7 @@ end;
 
 procedure TStatic.Draw;
 var
-  X, Y, W, H, Size, LabelX, LabelY, Ascender, CapReflectionSpacing: real;
-  Bounds: TBoundsDbl;
+  X, Y, W, H, CapReflectionSpacing: real;
 begin
   if not Visible then Exit;
   if KeyCap <> '' then
@@ -131,7 +130,7 @@ begin
     X := X + 2; Y := Y + 4; W := W - 4; H := H - 8;
     if (W <= 0) or (H <= 0) then Exit;
     // Mirror the inset keycap at the original icon's reflection line.
-    CapReflectionSpacing := ReflectionSpacing + 8;
+    CapReflectionSpacing := KeycapReflectionSpacing(Y, H, ReflectionSpacing + 8);
     DrawKeyFrame(X, Y, Texture.Z, W, H, Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha,
       Reflection, CapReflectionSpacing);
     if KeyCap = '←↑↓→' then
@@ -142,22 +141,8 @@ begin
     end;
     SetFont(0, ftBold);
     SetFontItalic(false);
-    Size := H * 0.67;
-    SetFontSize(Size);
-    while (Size > 1) and (TextWidth(KeyCap) > W - 4) do
-    begin
-      Size := Size - 1;
-      SetFontSize(Size);
-    end;
-    Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(KeyCap, false);
-    Ascender := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.Ascender;
-    LabelX := X + (W - TextWidth(KeyCap)) / 2;
-    LabelY := Y + H / 2 - Ascender + (Bounds.Top + Bounds.Bottom) / 2;
-    SetFontReflection(Reflection, CapReflectionSpacing + 2 * (Y + H - LabelY - Ascender));
     SetFontColor(Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha);
-    SetFontZ(Texture.Z);
-    SetFontPos(LabelX, LabelY);
-    PrintText(KeyCap);
+    DrawKeyLabel(KeyCap, X, Y, Texture.Z, W, H, H * 0.67, Reflection, CapReflectionSpacing);
     ResetFont;
   end
   else

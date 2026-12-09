@@ -39,6 +39,7 @@ type
     function Claim(Revision: integer; const Id, Owner, DisplayName: UTF8String;
       PhoneMic: boolean; out Edits: TPartyLobbyNameEdits): string;
     procedure GetClaim(Team, Singer: integer; out Owner: UTF8String; out PhoneMic: boolean);
+    procedure ShuffleMembers(var Roster: TPartyLobbyRoster);
     property Revision: integer read FRevision;
   end;
 
@@ -183,6 +184,40 @@ begin
   if I < 0 then Exit;
   Owner := FSeats[I].Owner;
   PhoneMic := (Owner <> '') and FSeats[I].PhoneMic;
+end;
+
+procedure TPartyLobby.ShuffleMembers(var Roster: TPartyLobbyRoster);
+var
+  Members: TClaimedSeats;
+  Member: TClaimedSeat;
+  I, J: integer;
+begin
+  SetLength(Members, Length(Roster));
+  for I := 0 to High(Roster) do
+  begin
+    if FOpen then
+    begin
+      J := FindSeat(Roster[I].Team, Roster[I].Singer);
+      if (J >= 0) and (FSeats[J].Seat.Name = Roster[I].Name) then
+        Members[I] := FSeats[J];
+    end;
+    Members[I].Seat := Roster[I];
+  end;
+
+  // Shuffle the singer and claim together, then restore each seat's team and position.
+  for I := High(Members) downto 1 do
+  begin
+    J := Random(I + 1);
+    Member := Members[J];
+    Members[J] := Members[I];
+    Members[I] := Member;
+  end;
+  for I := 0 to High(Roster) do
+  begin
+    Roster[I].Name := Members[I].Seat.Name;
+    Members[I].Seat := Roster[I];
+  end;
+  if FOpen then FSeats := Members;
 end;
 
 end.

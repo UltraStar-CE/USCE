@@ -68,6 +68,8 @@ type
       FSetup, FSetupBeforeEdit: TDesktopPartySetup;
       FLoadedTeamNames, FLoadedPlayerNames: array of UTF8String;
       FDesktopEdit: boolean;
+      FSetupForTicTacToe: boolean;
+      FRegularTeamCount: integer;
       FTeamCountBeforeEdit, FTeamPageBeforeEdit, FMemberPageBeforeEdit: integer;
       FDesktopTeamSerial: QWord;
 
@@ -95,6 +97,7 @@ type
       procedure ShowClassicLegend(Visible: boolean);
       function ImportFormation(Draft: TJSONObject): string;
       function FinishParty(ManualSetup: boolean): boolean;
+      function DesktopRoster: TPartyLobbyRoster;
       procedure PublishSeats(Force: boolean = false);
       procedure InitializeSetup;
       procedure LoadSharedNames;
@@ -142,7 +145,6 @@ type
       
       function NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
       procedure TeamColorButton(K: integer; Interact: integer);
-      procedure ShuffleNames(var PlayerNames: array of UTF8String);
 
       procedure UpdateInterface;
       procedure UpdateParty;
@@ -164,6 +166,7 @@ uses
   ULanguage,
   ULog,
   UMain,
+  UPartyTicTacToe,
   UScreenPartyOptions, URemoteBridgeIPC,
   USkins,
   UUnicodeUtils;
@@ -327,7 +330,7 @@ var
   HasTeam: boolean;
 begin
   UpdatePageSelectors;
-  SelectsS[SelectTeams].Visible := true;
+  SelectsS[SelectTeams].Visible := Party.SessionFormat <> pfTicTacToe;
   SelectsS[SelectTeams].SelectedOption := CountTeams;
   if FDesktopEdit then
     SelectsS[SelectTeams].Text.Text := Language.Translate('PARTY_SETUP_TEAM_SLOTS')
@@ -367,30 +370,15 @@ end;
 
 procedure TScreenPartyPlayer.ShuffleRoster;
 var
-  Team, Member, Index: integer;
-  Names: array of UTF8String;
+  Roster: TPartyLobbyRoster;
+  Seat: TPartyLobbySeat;
 begin
   CaptureVisibleSetup;
-  Index := 0;
-  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-    Inc(Index, FSetup.MemberCounts[Team]);
-  SetLength(Names, Index);
-  Index := 0;
-  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-    for Member := 0 to FSetup.MemberCounts[Team] - 1 do
-    begin
-      Names[Index] := FSetup.MemberNames[Team, Member];
-      Inc(Index);
-    end;
-  ShuffleNames(Names);
-  Index := 0;
-  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-    for Member := 0 to FSetup.MemberCounts[Team] - 1 do
-    begin
-      FSetup.MemberNames[Team, Member] := Names[Index];
-      Inc(Index);
-    end;
+  Roster := DesktopRoster;
+  FLobby.ShuffleMembers(Roster);
+  for Seat in Roster do FSetup.MemberNames[Seat.Team, Seat.Singer] := Seat.Name;
   UpdateInterface;
+  if FLobbyOpen then PublishSeats;
 end;
 
 procedure TScreenPartyPlayer.UpdateParty;
@@ -446,7 +434,7 @@ begin
   if not FinishParty(true) then
   begin
     ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
-    Party.Clear;
+    Party.Clear(true);
   end;
 end;
 
@@ -455,7 +443,8 @@ var
   I, J: integer;
   Col: TRGB;
 begin
-  Result := Party.ModesAvailable;
+  if Party.SessionFormat = pfTicTacToe then Result := Party.StartTicTacToe
+  else Result := Party.ModesAvailable;
   if not Result then Exit;
   for I := 0 to High(Party.Teams) do
   begin
@@ -504,7 +493,8 @@ begin
   end;
   if ManualSetup then SaveCurrentSetup;
   Ini.SaveNames;
-  FadeTo(@ScreenPartyRounds, SoundLib.Start);
+  if Party.SessionFormat = pfTicTacToe then FadeTo(@ScreenPartyTicTacToe, SoundLib.Start)
+  else FadeTo(@ScreenPartyRounds, SoundLib.Start);
 end;
 
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
@@ -946,10 +936,16 @@ const
 
 function FormationSettings(BetweenRounds: boolean): TPartyModeOptions;
 var
-  OriginalCount: integer;
+  OriginalCount, I: integer;
+  Values: TPartyOptionValues;
 begin
   Result := nil;
-  if not BetweenRounds then Result := Copy(FormationOptions);
+  if not BetweenRounds and (Party.SessionFormat = pfRegular) then
+  begin
+    Result := Copy(FormationOptions);
+    Values := Ini.LoadPartyRandomOptions(Result);
+    for I := 0 to High(Result) do Result[I].DefaultValue := Values[I];
+  end;
   OriginalCount := Length(Result);
   SetLength(Result, OriginalCount + FormationSessionOptionCount);
   with Result[OriginalCount] do
@@ -1046,7 +1042,7 @@ procedure TScreenPartyPlayer.SendFormationOpen(Seed: TJSONObject);
 var
   Packet: TJSONObject;
   Connected: boolean;
-  Revision, Players: integer;
+  Revision, Players, MinTeams, MaxTeams: integer;
 begin
   RemoteBridgeIPC.GetRoomStatus(Connected, FFormationRoom, Revision, Players);
   if not Connected or (FFormationRoom = '') then
@@ -1056,9 +1052,19 @@ begin
   end;
   Inc(FFormationSerial);
   FFormationId := 'formation-' + IntToHex(GetTickCount64, 1) + '-' + UIntToStr(FFormationSerial);
+  if Party.SessionFormat = pfTicTacToe then
+  begin
+    MinTeams := TicTacToeTeamCount;
+    MaxTeams := TicTacToeTeamCount;
+  end
+  else
+  begin
+    MinTeams := Party_Teams_Min;
+    MaxTeams := IMaxPlayerCount;
+  end;
   Packet := TJSONObject.Create(['type', 'party.formation.open', 'lobbyId', FFormationId,
-    'requestId', FFormationId + '-open', 'minTeams', Party_Teams_Min,
-    'maxTeams', IMaxPlayerCount, 'formTeamsTogether', true,
+    'requestId', FFormationId + '-open', 'minTeams', MinTeams,
+    'maxTeams', MaxTeams, 'formTeamsTogether', true,
     'maxPlayersPerTeam', IMaxPlayerCount, 'maxParticipants', IMaxPlayerCount * IMaxPlayerCount]);
   try
     FPublishedFormationOptions := nil;
@@ -1289,13 +1295,30 @@ begin
     end;
 end;
 
+function TScreenPartyPlayer.DesktopRoster: TPartyLobbyRoster;
+var
+  Team, Singer, Index: integer;
+begin
+  Result := nil;
+  for Team := 0 to CountTeams + Party_Teams_Min - 1 do
+    for Singer := 0 to FSetup.MemberCounts[Team] - 1 do
+    begin
+      Index := Length(Result);
+      SetLength(Result, Index + 1);
+      Result[Index].Team := Team;
+      Result[Index].Singer := Singer;
+      Result[Index].Name := FSetup.MemberNames[Team, Singer];
+      Result[Index].TeamName := FSetup.TeamNames[Team];
+    end;
+end;
+
 procedure TScreenPartyPlayer.PublishSeats(Force: boolean);
 var
   Roster: TPartyLobbyRoster;
   Seat: TPartyLobbySeat;
   Seats: TJSONArray;
   Packet: TJSONObject;
-  Team, Singer, Seq, ConnectedPlayers, Index: integer;
+  Seq, ConnectedPlayers: integer;
   Connected, PhoneMic: boolean;
   RoomCode, Owner: UTF8String;
 begin
@@ -1304,17 +1327,7 @@ begin
   RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, ConnectedPlayers);
 
   Roster := nil;
-  if FLobbyOpen then
-    for Team := 0 to CountTeams + Party_Teams_Min - 1 do
-      for Singer := 0 to FSetup.MemberCounts[Team] - 1 do
-      begin
-        Index := Length(Roster);
-        SetLength(Roster, Index + 1);
-        Roster[Index].Team := Team;
-        Roster[Index].Singer := Singer;
-        Roster[Index].Name := FSetup.MemberNames[Team, Singer];
-        Roster[Index].TeamName := FSetup.TeamNames[Team];
-      end;
+  if FLobbyOpen then Roster := DesktopRoster;
   if not FLobby.Update(Roster, FLobbyOpen, Connected, RoomCode, Seq, Force) then Exit;
 
   Packet := TJSONObject.Create(['type', 'party.seats', 'revision', FLobby.Revision]);
@@ -1517,10 +1530,15 @@ begin
     Party.FormationDefaults := Defaults;
     Party.ReactionsEnabled := ReactionsEnabled;
     Party.SetHostedHighscorePolicy(IndividualPolicy);
-    if FinishParty(false) then Result := ''
+    if FinishParty(false) then
+    begin
+      if Party.SessionFormat = pfRegular then
+        Ini.SavePartyRandomOptions(FormationOptions, Defaults);
+      Result := '';
+    end
     else
     begin
-      Party.Clear;
+      Party.Clear(true);
       Result := 'no_modes';
     end;
   finally
@@ -1615,7 +1633,18 @@ begin
   begin
     LoadSharedNames;
     FFormationOrganizer := '';
-    Party.Clear;
+    Party.Clear(true);
+    if Party.SessionFormat = pfTicTacToe then
+    begin
+      if not FSetupForTicTacToe then FRegularTeamCount := CountTeams;
+      FSetupForTicTacToe := true;
+      CountTeams := TicTacToeTeamCount - Party_Teams_Min;
+    end
+    else if FSetupForTicTacToe then
+    begin
+      FSetupForTicTacToe := false;
+      CountTeams := FRegularTeamCount;
+    end;
   end;
   UpdateInterface;
   PublishSeats(true);
@@ -1680,20 +1709,6 @@ begin
     SBGDColG := DesCol.G;
     SBGDColB := DesCol.B;
     Selected := Selected;
-  end;
-end;
-
-// random permutation of player names according to Fisher-Yates
-procedure TScreenPartyPlayer.ShuffleNames(var PlayerNames: array of UTF8String);
-var
-  I, J: Integer;
-  tmp: UTF8String;
-begin
-  for I := Low(PlayerNames) to High(PlayerNames) do begin
-    J := I + Random(Length(PlayerNames) - I + Low(PlayerNames));
-    tmp := PlayerNames[J];
-    PlayerNames[J] := PlayerNames[I];
-    PlayerNames[I] := tmp;
   end;
 end;
 

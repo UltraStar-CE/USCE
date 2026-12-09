@@ -75,6 +75,7 @@ type
 
       procedure InitClassic;
       procedure InitTournament;
+      procedure InitTicTacToe;
   end;
 
 const
@@ -91,6 +92,7 @@ uses
   UMain,
   UParty,
   UPlaylist,
+  URemoteBridgeIPC,
   USong,
   USongs,
   UUnicodeUtils;
@@ -143,6 +145,7 @@ begin
           case Mode of
             0: InitClassic;
             1: InitTournament;
+            2: InitTicTacToe;
           end;
 
         end;
@@ -215,7 +218,9 @@ begin
 
   Theme.PartyOptions.SelectMode.oneItemOnly := true;
   Theme.PartyOptions.SelectMode.showArrows := true;
-  SelectMode     := AddSelectSlide(Theme.PartyOptions.SelectMode, Mode, Theme.IMode);
+  SelectMode := AddSelectSlide(Theme.PartyOptions.SelectMode, Mode,
+    [Language.Translate('PARTY_SESSION_REGULAR'), Language.Translate('PARTY_SESSION_CHAMPIONSHIP'),
+     Language.Translate('PARTY_SESSION_TIC_TAC_TOE')]);
 
   Theme.PartyOptions.SelectLevel.oneItemOnly := true;
   Theme.PartyOptions.SelectLevel.showArrows := true;
@@ -343,7 +348,7 @@ begin
   // check if there are loaded modes
   if Party.ModesAvailable then
   begin
-    // modes are loaded
+    RemoteBridgeIPC.SendGameState('party_options', 0, 0);
     Randomize;
   end
   else
@@ -408,9 +413,18 @@ begin
   if not ApplyPlaylistRestriction then
     Exit;
 
+  Party.SelectFormat(pfChampionship);
   ScreenSong.Mode := smPartyTournament;
   AudioPlayback.PlaySound(SoundLib.Start);
   FadeTo(@ScreenPartyTournamentPlayer);
+end;
+
+procedure TScreenPartyOptions.InitTicTacToe;
+begin
+  if not ApplyPlaylistRestriction then Exit;
+  Party.SelectFormat(pfTicTacToe);
+  ScreenSong.Mode := smPartyClassic;
+  FadeTo(@ScreenPartyPlayer, SoundLib.Start);
 end;
 
 end.

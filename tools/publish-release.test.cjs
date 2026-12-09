@@ -7,7 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const themePin = {repository:'UltraStar-CE/Themes',sha:'a'.repeat(40)};
-const {planRelease, publishDraft, releaseBaseline, releaseComparisons, releaseNoteFiles} = require('./publish-release.cjs');
+const {planRelease, publishDraft, verifyPublishedDownloads, releaseBaseline, releaseComparisons, releaseNoteFiles} = require('./publish-release.cjs');
 async function fixture(run) {
   const previous = process.cwd();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'usce-release-'));
@@ -27,7 +27,10 @@ async function fixture(run) {
     fs.mkdirSync('docs/images', {recursive:true});
     for (const kind of ['usce','upstream']) fs.writeFileSync('docs/images/release-2026.10.0-' + kind + '.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
     fs.mkdirSync('release-output');
-    for (const name of ['USCE-windows-installer-2026.10.0.exe','USCE-windows-portable-2026.10.0.zip','USCE-linux-2026.10.0.AppImage','USCE-linux-deb-2026.10.0.deb','USCE-mac-ARM-2026.10.0.dmg','USCE-mac-x86-2026.10.0.dmg','SHA256SUMS','VERSION']) fs.writeFileSync('release-output/'+name, name);
+    for (const name of ['USCE-windows-installer-2026.10.0.exe','USCE-windows-portable-2026.10.0.zip',
+      'USCE-linux-2026.10.0.AppImage','USCE-linux-deb-2026.10.0.deb',
+      'USCE-linux-flatpak-x86_64.flatpak','USCE-linux-flatpak-aarch64.flatpak',
+      'USCE-mac-ARM-2026.10.0.dmg','USCE-mac-x86-2026.10.0.dmg','SHA256SUMS','VERSION']) fs.writeFileSync('release-output/'+name, name);
     const state = {releases:[],assets:[],uploads:0,outputs:{}};
     const repos = {
       getCommit: async () => {const e=Error('missing tag');e.status=404;throw e;},
@@ -56,18 +59,19 @@ test('draft publisher pins source, retains attribution and retries matching asse
   assert(x.state.releases[0].body.includes('UltraStar-Deluxe/USDX#1460'));
   assert(x.state.releases[0].body.includes('https://github.com/UltraStar-Deluxe/USDX/pull/1460'));
   assert(x.state.releases[0].body.includes(themePin.sha));
-  assert.equal(x.state.uploads,8);
+  assert.equal(x.state.uploads,10);
   await publishDraft(x,'2026.10.0');
   assert.equal(x.state.releases.length,1);
-  assert.equal(x.state.uploads,8);
+  assert.equal(x.state.uploads,10);
   fs.writeFileSync('release-output/SHA256SUMS','changed');
   await assert.rejects(publishDraft(x,'2026.10.0'), /asset differs/);
 }));
 test('publisher rejects a missing package, a different tag and an already published release', async()=>fixture(async x=>{
-  fs.renameSync('release-output/SHA256SUMS','sums');
-  await assert.rejects(publishDraft(x,'2026.10.0'), /six packages/);
+  const flatpak = 'release-output/USCE-linux-flatpak-aarch64.flatpak';
+  fs.renameSync(flatpak,'bundle');
+  await assert.rejects(publishDraft(x,'2026.10.0'), /eight packages/);
   assert.equal(x.state.releases.length,0);
-  fs.renameSync('sums','release-output/SHA256SUMS');
+  fs.renameSync('bundle',flatpak);
   x.git.getRef=async()=>({data:{object:{type:'tag',sha:'annotated-tag'}}});
   x.repos.getCommit=async()=>({data:{sha:'different'}});
   await assert.rejects(publishDraft(x,'2026.10.0'), /tag points/);
@@ -75,6 +79,65 @@ test('publisher rejects a missing package, a different tag and an already publis
   x.repos.getCommit=async()=>({data:{sha:x.context.sha}});
   await assert.rejects(publishDraft(x,'2026.10.0'), /replace an existing/);
 }));
+
+test('published download verification reads one byte from each packaged binary', async () => {
+  const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
+  const tag = 'v2026.12.1';
+  const release = {id: 42, tag_name: tag, draft: false, prerelease: false};
+  const root = 'https://github.com/UltraStar-CE/USCE/releases/download/' + tag + '/';
+  const assets = ['USCE-windows-installer-2026.12.1.exe', 'USCE-windows-portable-2026.12.1.zip',
+    'USCE-linux-2026.12.1.AppImage', 'USCE-linux-deb-2026.12.1.deb', 'USCE-linux-flatpak-x86_64.flatpak',
+    'USCE-linux-flatpak-aarch64.flatpak', 'USCE-mac-ARM-2026.12.1.dmg', 'USCE-mac-x86-2026.12.1.dmg',
+    'VERSION', 'SHA256SUMS', 'singing.png'].map(name => ({
+    name, state: 'uploaded', browser_download_url: root + name, size: 1234,
+  }));
+  const repos = {
+    async getReleaseByTag(args) {
+      assert.deepEqual(args, {...repo, tag});
+      return {data: release};
+    },
+    listReleaseAssets() {},
+  };
+  const github = {
+    rest: {repos},
+    async paginate(method, args) {
+      assert.equal(method, repos.listReleaseAssets);
+      assert.deepEqual(args, {...repo, release_id: release.id, per_page: 100});
+      return assets;
+    },
+  };
+  const context = {repo, payload: {release: {tag_name: tag}}};
+  const requests = [];
+  let downloadResponse = () => new Response(Uint8Array.of(42), {
+    status: 206, headers: {'Content-Range': 'bytes 0-0/1234', 'Content-Length': '1'},
+  });
+  const args = {github, context, core: {notice() {}}, async fetchDownload(url, options) {
+    assert.deepEqual(options.headers, {Range: 'bytes=0-0', 'Accept-Encoding': 'identity'});
+    assert.ok(options.signal instanceof AbortSignal);
+    requests.push(url);
+    return downloadResponse(url);
+  }};
+  await verifyPublishedDownloads(args);
+  assert.deepEqual(requests.sort(), assets.slice(0, 8).map(asset => asset.browser_download_url).sort());
+
+  const goodResponse = downloadResponse;
+  downloadResponse = url => url.endsWith('-aarch64.flatpak') ? new Response('Not found', {status: 404}) : goodResponse();
+  await assert.rejects(verifyPublishedDownloads(args), /USCE-linux-flatpak-aarch64\.flatpak.*HTTP 404/);
+  downloadResponse = () => new Response(Uint8Array.of(42), {
+    status: 206, headers: {'Content-Range': 'bytes 0-0/1235', 'Content-Length': '1'},
+  });
+  await assert.rejects(verifyPublishedDownloads(args), /windows-installer.*one-byte range/);
+  downloadResponse = goodResponse;
+
+  const flatpak = assets[5];
+  flatpak.state = 'starter';
+  await assert.rejects(verifyPublishedDownloads(args), /Missing published download for USCE-linux-flatpak-aarch64/);
+  flatpak.state = 'uploaded';
+  flatpak.browser_download_url = root.replace(tag, 'v2026.12.0') + flatpak.name;
+  await assert.rejects(verifyPublishedDownloads(args), /Missing published download for USCE-linux-flatpak-aarch64/);
+  release.prerelease = true;
+  await assert.rejects(verifyPublishedDownloads(args), /Expected the published stable release/);
+});
 test('release planning requires a reviewed ready plan and skips published versions',async()=>fixture(async x=>{
   fs.writeFileSync('release-plan.json',JSON.stringify({ready:false}));
   await planRelease(x);assert.deepEqual(x.state.outputs,{});

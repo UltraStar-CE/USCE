@@ -2,7 +2,7 @@ program PartyPhoneIdentityTest;
 
 {$MODE Delphi}
 
-uses UPartyPhoneIdentity;
+uses UPartyPhoneIdentity, URemoteMicSlots;
 
 procedure Check(const Expected, Assigned: UTF8String; Status: TPartyPhoneStatus);
 begin
@@ -63,6 +63,35 @@ begin
      (Length(Plan) <> 1) or (Plan[0].Slot <> 0) then Halt(12);
 end;
 
+procedure CheckWideHandoff;
+var
+  I: integer;
+  Desired, Room: TPartyMicOwners;
+  Plan: TPartyMicAssignments;
+  Reserved: TPartyMicReservations;
+begin
+  FillChar(Reserved, SizeOf(Reserved), 0);
+  for I := 1 to LegacyPhoneMicSlots do Reserved[I] := true;
+  SetLength(Desired, 2);
+  Desired[0] := Owner('phone-a', 13);
+  Desired[1] := Owner('phone-b', MaxPhoneMicSlots);
+  SetLength(Room, 2);
+  Room[0] := Owner('phone-a', 0);
+  Room[1] := Owner('phone-b', 0);
+  if PlanPartyMicHandoff(Desired, nil, Room, Reserved, Plan) or (Length(Plan) <> 0) then Halt(13);
+  if not PlanPartyMicHandoff(Desired, nil, Room, Reserved, Plan, MaxPhoneMicSlots) then Halt(14);
+  if (Length(Plan) <> 2) or (Plan[0].Slot <> 13) or (Plan[1].Slot <> MaxPhoneMicSlots) then Halt(15);
+  Desired[1].Slot := MaxPhoneMicSlots + 1;
+  if PlanPartyMicHandoff(Desired, nil, Room, Reserved, Plan, MaxPhoneMicSlots) then Halt(16);
+  SetLength(Desired, 1);
+  Desired[0] := Owner('phone-a', 1);
+  Room[0].Slot := 1;
+  if not PlanPartyMicHandoff(nil, Desired, Room, Reserved, Plan, MaxPhoneMicSlots) or
+     (Length(Plan) <> 1) or (Plan[0].Slot <> 13) then Halt(17);
+  if not PlanPartyMicHandoff(nil, Desired, Room, Reserved, Plan) or
+     (Length(Plan) <> 1) or (Plan[0].Slot <> 0) then Halt(18);
+end;
+
 begin
   Check('', 'phone-a', ppsLocal);
   Check('phone-a', 'phone-a', ppsMatched);
@@ -71,5 +100,6 @@ begin
   Check('phone-a', 'PHONE-A', ppsDifferent);
   Check('phone-a', 'phone-a', ppsMatched);
   CheckHandoff;
+  CheckWideHandoff;
   WriteLn('Party phone identity preflight passed');
 end.

@@ -31,6 +31,8 @@ interface
   {$MODE DELPHI}
 {$ENDIF}
 
+uses UPartyRoundResults;
+
 const
   BracketSeedOrder: array[0..15] of byte = (0, 8, 4, 12, 3, 11, 7, 15, 1, 9, 5, 13, 2, 10, 6, 14);
 
@@ -46,8 +48,9 @@ type
   TPartyTournament = class
   private
     SeriesWins: array[0..3, 0..15] of integer;
+    FPlayersCount: integer;
+    FTeamNames: array[0..15] of UTF8String;
   public
-    PlayersCount: integer;
     Rounds: array[0..3] of integer;
     Winner: UTF8String;
 
@@ -58,16 +61,16 @@ type
     TournamentFinish: boolean;
 
     function Wins(Stage, Slot: integer): integer;
-    procedure RecordSong(Score1, Score2: integer; SungToEnd: boolean);
+    function TeamName(Slot: integer): UTF8String;
+    procedure SeedTeams(const Names: array of UTF8String);
+    procedure RecordRound(const Result: TPartyRoundResult);
 
     procedure SelectNextPair;
     constructor Create;
     procedure Clear;
+    property PlayersCount: integer read FPlayersCount;
 
   end;
-
-var
-  PartyTournament: TPartyTournament;
 
 implementation
 
@@ -79,6 +82,32 @@ begin
   inherited;
 
   Clear;
+end;
+
+procedure TPartyTournament.SeedTeams(const Names: array of UTF8String);
+var
+  Order: array of integer;
+  I, Other, Saved: integer;
+begin
+  Clear;
+  if (Length(Names) < 2) or (Length(Names) > Length(BracketSeedOrder)) then Exit;
+  FPlayersCount := Length(Names);
+  SetLength(Order, PlayersCount);
+  for I := 0 to High(Order) do Order[I] := I;
+  for I := High(Order) downto 1 do
+  begin
+    Other := Random(I + 1);
+    Saved := Order[I];
+    Order[I] := Order[Other];
+    Order[Other] := Saved;
+  end;
+  for I := 0 to High(Order) do FTeamNames[BracketSeedOrder[I]] := Names[Order[I]];
+end;
+
+function TPartyTournament.TeamName(Slot: integer): UTF8String;
+begin
+  if (Slot < Low(FTeamNames)) or (Slot > High(FTeamNames)) then Exit('');
+  Result := FTeamNames[Slot];
 end;
 
 procedure TPartyTournament.SelectNextPair;
@@ -104,6 +133,8 @@ var
         begin
           Next.Player1 := Left;
           Next.Player2 := Right;
+          Next.NamePlayer1 := TeamName(Left);
+          Next.NamePlayer2 := TeamName(Right);
           Exit(true);
         end;
       end;
@@ -131,6 +162,7 @@ begin
     if Phase = High(Rounds) then Break;
     Inc(Phase);
   end;
+  Next := Default(NextPlayers);
   Next.Player1 := -1;
   Next.Player2 := -1;
 end;
@@ -140,19 +172,20 @@ begin
   Result := SeriesWins[Stage, Slot];
 end;
 
-procedure TPartyTournament.RecordSong(Score1, Score2: integer; SungToEnd: boolean);
+procedure TPartyTournament.RecordRound(const Result: TPartyRoundResult);
 var
   A, B, WinSlot, LoseSlot: integer;
 begin
   A := Next.Player1;
   B := Next.Player2;
-  if TournamentFinish or (A < 0) or (B < 0) then Exit;
+  if TournamentFinish or (A < 0) or (B < 0) or (Result.Kind <> prkSinging) or
+    (Result.Outcome = proPending) or (Length(Result.RawScores) <> 2) then Exit;
   LastPlayer := B;
   if SeriesWins[Phase, A] < 0 then SeriesWins[Phase, A] := 0;
   if SeriesWins[Phase, B] < 0 then SeriesWins[Phase, B] := 0;
-  if not SungToEnd or (Score1 = Score2) then Exit;
+  if (Result.Outcome <> proCompleted) or (Result.RawScores[0] = Result.RawScores[1]) then Exit;
 
-  if Score1 > Score2 then
+  if Result.RawScores[0] > Result.RawScores[1] then
   begin
     WinSlot := A;
     LoseSlot := B;
@@ -181,7 +214,9 @@ procedure TPartyTournament.Clear;
 var
   I, J: Integer;
 begin
-
+  FPlayersCount := 0;
+  for I := Low(FTeamNames) to High(FTeamNames) do FTeamNames[I] := '';
+  Next := Default(NextPlayers);
   Next.Player1 := -1;
   Next.Player2 := -1;
 

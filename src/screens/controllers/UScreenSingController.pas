@@ -101,6 +101,7 @@ type
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
+    FPartyReachedChartEnd: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
@@ -114,6 +115,7 @@ type
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
+    procedure SeekByPlayer(Position, PreviousPosition: real);
     procedure SyncBackgroundVideo;
     procedure RepeatPracticePhrase;
     procedure LoadNextSong();
@@ -338,7 +340,7 @@ var
   SDL_ModState: word;
   ResumeAfterHelp: boolean;
   VoiceIndex: integer;
-  IntroPosition: real;
+  IntroPosition, SeekStart, PlaybackPosition: real;
 begin
   Result := true;
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit;
@@ -662,9 +664,15 @@ begin
 
       SDLK_LEFT:
       begin
-        if (SDL_ModState = KMOD_LCTRL) and (AudioPlayback.Position >= 20.0) then
-          SeekTo(AudioPlayback.Position - 5.0);
-
+        if SDL_ModState = KMOD_LCTRL then
+        begin
+          SeekStart := fStartTime;
+          if ScreenSong.Mode = smMedley then
+            SeekStart := MedleyStart;
+          PlaybackPosition := AudioPlayback.Position;
+          if PlaybackPosition > SeekStart then
+            SeekByPlayer(Max(SeekStart, PlaybackPosition - 5.0), PlaybackPosition);
+        end;
       end;
 
       SDLK_F10:
@@ -751,7 +759,7 @@ begin
               PracticeLoop.SelectPoint(Min(Position, AudioPlayback.Length));
           end
           else
-            SeekTo(Position);
+            SeekByPlayer(Position, AudioPlayback.Position);
         end;
         Exit(true);
       end;
@@ -797,8 +805,15 @@ begin
     Result := 1 - Remaining / FPerformanceMessageDuration;
 end;
 
+procedure TScreenSingController.SeekByPlayer(Position, PreviousPosition: real);
+begin
+  if Position < PreviousPosition then
+    ClearRewoundScores(Self, ScoringBeatAtOrAfter(Position), ScoringBeatAtOrAfter(PreviousPosition));
+  SeekTo(Position);
+end;
+
 procedure TScreenSingController.SeekTo(Position: real; DisqualifyScore, KeepScoreFeedback: boolean);
-var I: integer; Color: TRGB;
+var I: integer; Color: TRGB; VideoPosition: real;
 begin
   SetPerformanceEffects(false, false, false, false);
   SetPerformanceMessage('');
@@ -822,7 +837,12 @@ begin
       Scores.KillAllPopUps;
       Scores.ClearPlayers;
       Color.R := 0; Color.G := 0; Color.B := 0;
-      for I := 0 to PlayersPlay - 1 do Scores.AddPlayer(Tex_ScoreBG[I], Color, Player[I].ScoreTotalInt);
+      for I := 0 to PlayersPlay - 1 do
+      begin
+        Scores.AddPlayer(Tex_ScoreBG[I], Color, Player[I].ScoreTotalInt);
+        Scores.SetRemainingScore(I, Player[I].ScoreRemaining / MAX_SONG_SCORE,
+          Player[I].Score + Player[I].ScoreGolden + Player[I].ScoreLine);
+      end;
       Scores.Init;
     end;
     GoldenRec.KillAll;
@@ -844,9 +864,14 @@ begin
   LyricsState.UpdateBeats;
   ClearLyricEngines;
   ResetLinesAndLyrics;
-  fCountIn := Position < CurrentSong.Start;
+  UpdateSingingLines(Self);
+  fCountIn := (ScreenSong.Mode <> smMedley) and (Position < CurrentSong.Start);
   if Assigned(fCurrentVideo) then
-    fCurrentVideo.Position := CurrentSong.VideoGAP + Position;
+  begin
+    VideoPosition := Position;
+    if fCountIn then VideoPosition := CurrentSong.Start;
+    fCurrentVideo.Position := CurrentSong.VideoGAP + VideoPosition;
+  end;
   AnnounceRemoteSongPosition('seek');
 end;
 
@@ -989,6 +1014,7 @@ begin
 
   PracticeLoop := Default(TPracticeLoop);
   ScoringTailActive := false;
+  FPartyReachedChartEnd := false;
   PartyLineCheckpoints.Reset;
   RemoteBridgeIPC.RefreshRemoteInputs(true);
   if UsesSelectedLocalRoster then
@@ -2358,6 +2384,7 @@ end;
 
 function TScreenSingController.PerformanceComplete: boolean;
 begin
+  if FPartyReachedChartEnd then Exit(true);
   if (ScreenSong.Mode = smMedley) and Party.bPartyGame then Exit(FPartyMedleyComplete);
   Result := SungToEnd and not PlaybackSeeked and not Settings.Finish and not PracticeLoop.HasEnd and
     (FinishedMusic or ((CurrentSong.Finish > 0) and
@@ -2478,6 +2505,7 @@ procedure TScreenSingController.Finish;
 var
   I, J:     integer;
   len, num: integer;
+  PartyMedleyClipComplete: boolean;
 
 begin
   if ScreenContinuousPlayback.Session.Active and
@@ -2522,6 +2550,10 @@ begin
     end;
   end;
 
+  // Keep the chart and medley boundaries available after stopping the lyric clock.
+  FPartyReachedChartEnd := Party.bPartyGame and (CurrentSong.Finish > 0) and PerformanceComplete;
+  PartyMedleyClipComplete := (ScreenSong.Mode = smMedley) and Party.bPartyGame and
+    (LyricsState.GetCurrentTime >= GetTimeFromBeat(CurrentSong.Medley.EndBeat));
   LyricsState.Stop();
   LyricsState.SetSyncSource(nil);
 
@@ -2547,7 +2579,7 @@ begin
     if not FadeOut then
     begin
       if Party.bPartyGame and (FPartyMedleyFailed or PlaybackSeeked or Settings.Finish or
-         (LyricsState.GetCurrentTime < GetTimeFromBeat(CurrentSong.Medley.EndBeat))) then
+         not PartyMedleyClipComplete) then
       begin
         Party.CallAfterSing;
         FadeOut := true;
@@ -2675,7 +2707,7 @@ var
   Line:      PLine;
   LinePerfection: real;  // perfection of singing performance on the current line
   LineScore: real;
-  LineBonus: real;
+  LineBonus, BonusChange: real;
   MaxSongScore: integer; // max. points for the song (without line bonus)
   MaxLineScore: real;    // max. points for the current line
 begin
@@ -2719,9 +2751,12 @@ begin
         CurrentPlayer.SentenceEffectsShown[Track][SentenceIndex] := true;
       end;
       // apply line-bonus
-      CurrentPlayer.ScoreLine :=
-        CurrentPlayer.ScoreLine + LineBonus - CurrentPlayer.SentenceBonus[Track][SentenceIndex];
+      BonusChange := LineBonus - CurrentPlayer.SentenceBonus[Track][SentenceIndex];
+      CurrentPlayer.ScoreLine := CurrentPlayer.ScoreLine + BonusChange;
       CurrentPlayer.SentenceBonus[Track][SentenceIndex] := LineBonus;
+      if (Line.HighNote >= 0) and (Line.HighNote < Length(Line.Notes)) then
+        CurrentPlayer.UpdateReopenedLineBonus(Track,
+          Line.Notes[Line.HighNote].StartBeat + Line.Notes[Line.HighNote].Duration, BonusChange);
       CurrentPlayer.SentenceFinalized[Track][SentenceIndex] := true;
 
       // spawn rating pop-up
@@ -2731,7 +2766,7 @@ begin
 
       if (Scores <> nil) then
         Scores.SetRemainingScore(PlayerIndex,
-          CurrentPlayer.ScorePerfectRemaining / MAX_SONG_SCORE,
+          CurrentPlayer.ScoreRemaining / MAX_SONG_SCORE,
           CurrentPlayer.Score + CurrentPlayer.ScoreGolden + CurrentPlayer.ScoreLine);
 
       // PerfectLineTwinkle (effect), part 1
