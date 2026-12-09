@@ -1,59 +1,37 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "71ff858490448c627714bed80c46db962c1df9f2",
-  "sha": "2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
+  "from": "2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
+  "sha": "3cde228f395436adbfadaa539b6ab5306f764ed0",
   "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/71ff858490448c627714bed80c46db962c1df9f2...2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/2801f8c636d7fc0b2c5bb444d40bf04e75d0e285...3cde228f395436adbfadaa539b6ab5306f764ed0",
   "commits": [
     {
-      "sha": "701be233e7cb74130ee00688bad5068396dab069",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/701be233e7cb74130ee00688bad5068396dab069",
-      "authoredAt": "2026-11-25T12:08:40+01:00",
-      "subject": "remove track parameter from SingDrawPlayerBGLine"
+      "sha": "02b7ceb3e4dc31801908a378bb0b487ff1539c44",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/02b7ceb3e4dc31801908a378bb0b487ff1539c44",
+      "authoredAt": "2026-12-09T14:57:37+01:00",
+      "subject": "remove track parameter from SingDrawLine"
     },
     {
-      "sha": "1491ade54fdea0c898bc069df799730ad0d8db23",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1491ade54fdea0c898bc069df799730ad0d8db23",
-      "authoredAt": "2026-12-08T16:02:46+01:00",
-      "subject": "duetchange actively swaps tracks when loading, so introduce a helper method GetPlayerTrackIndex"
-    },
-    {
-      "sha": "f103596c4843410bece21a6d3a34ef8c0eb47a20",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f103596c4843410bece21a6d3a34ef8c0eb47a20",
-      "authoredAt": "2026-12-09T14:42:38+01:00",
-      "subject": "Merge pull request #1491 from UltraStar-Deluxe/remove-track-from-singdrawplayerbgline"
-    },
-    {
-      "sha": "3a6694450b54ea03991a95745bea9b71292b5cf1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3a6694450b54ea03991a95745bea9b71292b5cf1",
-      "authoredAt": "2026-12-08T22:26:21+01:00",
-      "subject": "fix(#1511): allow seeking back to the beginning of the song with Ctrl+Left"
-    },
-    {
-      "sha": "2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
-      "authoredAt": "2026-12-09T16:35:23+01:00",
-      "subject": "Merge pull request #1518 from UltraStar-Deluxe/fix/1511-seek-back-to-start"
+      "sha": "3cde228f395436adbfadaa539b6ab5306f764ed0",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3cde228f395436adbfadaa539b6ab5306f764ed0",
+      "authoredAt": "2026-12-09T16:44:34+01:00",
+      "subject": "Merge pull request #1519 from UltraStar-Deluxe/remove-track-from-singdrawline"
     }
   ],
   "assessment": {
     "assessedAt": "2026-12-09",
-    "assessedAgainst": "dfa8e64d3a1403b65c0e415739054608b33a6c73",
+    "assessedAgainst": "b9498e87705bfc963e2510cfb6aae264116efce4",
     "outcomes": {
-      "701be233e7c": "Already covered. USCE SingDrawPlayerBGLine receives the visible TLine and has no separate Track parameter.",
-      "1491ade54fd": "USCE resolves the visible line from the actual player voice assignment, including charts with more than two voices. The USDX two-track modulo helper and DuetChange note do not apply.",
-      "3a6694450b5": "USCE #528 removes the early Ctrl+Left cutoff, and #551 adds the count-in floor and refreshes the paused lyrics and video while rolling back only scores in the rewound span.",
-      "f103596c484": "The upstream PR merge has no additional rendering or song-selection edits.",
-      "2801f8c636d": "The upstream PR merge has no additional seeking edits."
+      "02b7ceb3e4d": "USCE already passes the visible line from the player's assigned voice to SingDrawLine. Visibility is indexed by player.",
+      "3cde228f395": "The upstream merge adds no further rendering edits."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1491",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1518"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1519"
     ],
-    "adoptions": [
-      "https://github.com/UltraStar-CE/USCE/pull/528",
-      "https://github.com/UltraStar-CE/USCE/pull/551"
+    "evidence": [
+      "https://github.com/UltraStar-CE/USCE/blob/b9498e87705bfc963e2510cfb6aae264116efce4/src/base/UDraw.pas#L488",
+      "https://github.com/UltraStar-CE/USCE/blob/b9498e87705bfc963e2510cfb6aae264116efce4/src/base/UDraw.pas#L1227"
     ]
   }
 }
