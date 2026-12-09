@@ -148,6 +148,8 @@ var
       for Index := 0 to High(Headers) do
       begin
         Header := OldFile.ReadLine(ReadOK);
+        if (Index = 0) and (Copy(Header, 1, Length(UTF8_BOM)) = RawByteString(UTF8_BOM)) then
+          Delete(Header, 1, Length(UTF8_BOM));
         if (not ReadOK) or (Header = '') or (Header[1] <> '#') then
           Exit;
         Match := HeaderIndices.IndexOf(HeaderKey(Header));
