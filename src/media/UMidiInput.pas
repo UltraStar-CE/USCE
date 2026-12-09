@@ -83,6 +83,7 @@ begin
     EndMidiInput;
     Log.LogWarn(Format('Could not start MIDI-IN ID %d (WinMM error %d)', [Device, Error]), 'UMidiInput.OpenMidiIn');
   end;
+  Log.LogInfo('No usable WinMM MIDI input device found', 'UMidiInput.OpenMidiIn');
 end;
 
 procedure CloseMidiIn;
