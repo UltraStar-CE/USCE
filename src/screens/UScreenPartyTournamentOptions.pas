@@ -70,6 +70,7 @@ implementation
 
 uses
   UGraphic,
+  URemoteBridgeIPC,
   UHelp,
   UIni,
   ULanguage,
@@ -182,6 +183,7 @@ end;
 procedure TScreenPartyTournamentOptions.OnShow;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_championship_options', 0, 0);
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentOptions)');
