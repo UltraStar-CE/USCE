@@ -30,7 +30,7 @@ type
 implementation
 
 uses Math, SysUtils, sdl2, UCommon, UGraphic, ULanguage, UMusic, UParty, URemoteBridgeIPC,
-  UMenuBackground, URenderer, UThemes;
+  UHelp, ULog, UMenuBackground, URenderer, UThemes;
 
 const
   Mark: array[TTicTacToeTeam] of UTF8String = ('', 'X', 'O');
@@ -85,6 +85,8 @@ var
   Owner: TTicTacToeTeam;
 begin
   inherited;
+  if not Help.SetHelpID('ID_086') then
+    Log.LogWarn('No Entry for Help-ID ID_086', 'ScreenPartyTicTacToe');
   Board := Party.TicTacToe;
   if not Assigned(Board) then Exit;
   if Assigned(RemoteBridgeIPC) then RemoteBridgeIPC.SendGameState('party_tic_tac_toe', 0, 0);
@@ -193,6 +195,8 @@ begin
     SDLK_UP: FSelected := (FSelected + 6) mod TicTacToeTileCount;
     SDLK_DOWN: FSelected := (FSelected + 3) mod TicTacToeTileCount;
     SDLK_RETURN: if not Repeated then ContinueParty;
+    SDLK_TAB: if not Repeated then ScreenPopupHelp.ShowPopup;
+    SDLK_Q: Result := false;
     SDLK_ESCAPE, SDLK_BACKSPACE:
       if not Repeated then
         if Assigned(Party.TicTacToe) and Party.TicTacToe.Finished then ContinueParty
