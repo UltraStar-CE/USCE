@@ -2140,7 +2140,6 @@ end;
 procedure TIni.Save;
 var
   I: integer;
-  View: TCompanionView;
   IniFile: TIniFile;
   NoteType: TNoteType;
 begin
@@ -2190,8 +2189,7 @@ begin
     IniFile.WriteInteger('Game', 'MicDelay', MicDelay);
     IniFile.WriteString('RemoteBridge', 'Enabled', ITabs[RemoteBridgeEnabled]);
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
-    for View := Low(TCompanionView) to High(TCompanionView) do
-      IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], View = RemoteBridgeDefaultView);
+    // Stable builds still use the independent View_* settings.
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
 
     // MaxFramerate
