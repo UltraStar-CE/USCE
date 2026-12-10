@@ -285,6 +285,7 @@ type
       has to be added by AddTeam and AddPlayer }
 
     function StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues = nil): Boolean;
+    function RoundModeOption(RoundIndex: integer; const Key: UTF8String; out Value: integer): boolean;
     function CurrentModeOption(const Key: UTF8String; out Value: integer): boolean;
     function HasLineCheckpoint: boolean;
     function HasSingingRules: boolean;
@@ -995,21 +996,26 @@ begin
   end;
 end;
 
-function TPartyGame.CurrentModeOption(const Key: UTF8String; out Value: integer): boolean;
+function TPartyGame.RoundModeOption(RoundIndex: integer; const Key: UTF8String; out Value: integer): boolean;
 var
   Mode, Option: integer;
 begin
   Result := false;
   Value := 0;
-  if not bPartyStarted or (CurRound < 0) or (CurRound > High(Rounds)) then Exit;
-  Mode := Rounds[CurRound].Mode;
+  if not bPartyStarted or (RoundIndex < 0) or (RoundIndex > High(Rounds)) then Exit;
+  Mode := Rounds[RoundIndex].Mode;
   if (Mode < 0) or (Mode > High(Modes)) then Exit;
   for Option := 0 to High(Modes[Mode].Options) do
     if Modes[Mode].Options[Option].Key = Key then
     begin
-      Value := Rounds[CurRound].Options[Option];
+      Value := Rounds[RoundIndex].Options[Option];
       Exit(true);
     end;
+end;
+
+function TPartyGame.CurrentModeOption(const Key: UTF8String; out Value: integer): boolean;
+begin
+  Result := RoundModeOption(CurRound, Key, Value);
 end;
 
 function TPartyGame.ActiveMode: integer;
