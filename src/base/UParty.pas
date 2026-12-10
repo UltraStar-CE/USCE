@@ -118,7 +118,7 @@ type
     Mode:   Integer;
     Teams: TPartyTeams;
     Options: TPartyOptionValues;
-    Instruction, Summary: UTF8String;
+    Instruction: UTF8String;
     UnavailableReason: UTF8String;
     VoiceCount: integer;
     SharedLines: boolean;
@@ -967,7 +967,6 @@ begin
       Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Settings);
 
       Self.Rounds[I].Instruction := '';
-      Self.Rounds[I].Summary := '';
       Self.Rounds[I].AlreadyPlayed := false;
       Self.Rounds[I].VoiceCount := 1;
       Self.Rounds[I].SharedLines := false;
@@ -1214,7 +1213,6 @@ begin
   with Rounds[CurRound] do
   begin
     Instruction := '';
-    Summary := '';
     UnavailableReason := '';
     ConfiguredPlan := Default(TConfiguredPartyPlan);
   end;
@@ -1243,11 +1241,7 @@ begin
     end;
     ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
-    if UnavailableReason <> '' then
-    begin
-      Summary := ConfiguredPartyInstruction(ConfiguredPlan, false, true);
-      Exit;
-    end;
+    if UnavailableReason <> '' then Exit;
     FPreparingRound := true;
     try
       ConfigureSingingRules(ConfiguredPlan.Voices, ConfiguredPlan.Cues, ConfiguredPlan.Target,
@@ -1257,10 +1251,7 @@ begin
       LineCheckpointEnabled := ConfiguredPlan.Shared or ConfiguredPlan.ShortSong or
         (ConfiguredPlan.Survival = csPerfect);
       if Modes[Mode].ConfiguredKind = cpkRandom then
-      begin
         Instruction := ConfiguredPartyInstruction(ConfiguredPlan, SharedFallback);
-        Summary := ConfiguredPartyInstruction(ConfiguredPlan, SharedFallback, true);
-      end;
     finally
       FPreparingRound := false;
     end;
