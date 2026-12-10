@@ -48,7 +48,7 @@ type
     private
       FirstTeam: integer;
       VisibleRound:  Integer;
-      RoundPrompt, ResultHeader: integer;
+      RoundPrompt, ResultHeader, TeamPageHint: integer;
       OriginalRoundPrompt: UTF8String;
       MicEditReadyShown: boolean;
       PoolBlockReason: UTF8String;
@@ -115,6 +115,7 @@ uses
   UParty,
   UPartyConfiguredRules,
   UPartyRace,
+  UPartyResultPresenter,
   UPartyRoundResults,
   UPlaylist,
   URemoteBridgeIPC,
@@ -324,17 +325,6 @@ begin
   Result := Format(Language.Translate('PARTY_ROUND_TIE_COUNT'), [TiedTeams]);
 end;
 
-function RoundColumnWidth(Column: TText; LeftEdge, RightEdge: single): single;
-begin
-  case Column.Align of
-    1: Result := 2 * Min(Column.X - LeftEdge, RightEdge - Column.X);
-    2: Result := Column.X - LeftEdge;
-  else
-    Result := RightEdge - Column.X;
-  end;
-  Result := Max(1, Result);
-end;
-
 procedure TScreenPartyNewRound.Refresh;
 const
   CompletedMark: UTF8String = '✓ ';
@@ -380,12 +370,12 @@ begin
       ResultLeft := Outcome.X;
       if Outcome.Align <> 0 then ResultLeft := (LeftEdge + RightEdge) / 2;
       CaptionRight := Min(RightEdge, ResultLeft - 8);
-      Outcome.SingleLineWidth := RoundColumnWidth(Outcome, ResultLeft, RightEdge);
+      Outcome.SingleLineWidth := PartyColumnTextWidth(Outcome, ResultLeft, RightEdge);
       Outcome.Text := RoundResultCaption(Index, Outcome);
       if Party.Rounds[Index].CommittedResult.Outcome = proCompleted then
         LabelText := CompletedMark + LabelText;
     end;
-    Caption.SingleLineWidth := RoundColumnWidth(Caption, LeftEdge, CaptionRight);
+    Caption.SingleLineWidth := PartyColumnTextWidth(Caption, LeftEdge, CaptionRight);
     Caption.Text := LabelText;
   end;
   if ResultHeader >= 0 then Text[ResultHeader].Visible := HasResult;
@@ -394,6 +384,7 @@ end;
 constructor TScreenPartyNewRound.Create;
 var
   I, FirstThemeText: integer;
+  PageStyle: TThemeText;
 begin
   inherited Create;
 
@@ -472,6 +463,16 @@ begin
       Text[I].Visible := false;
     end;
 
+  PageStyle := Theme.PartyNewRound.TextTeam1Players;
+  if RoundPrompt >= 0 then PageStyle := Theme.PartyNewRound.Text[RoundPrompt - FirstThemeText];
+  PageStyle.Size := 16;
+  PageStyle.Align := 2;
+  PageStyle.W := 0;
+  PageStyle.Reflection := false;
+  PageStyle.Text := '';
+  TeamPageHint := AddText(PageStyle);
+  Text[TeamPageHint].Visible := false;
+
   HandoffHint := AddText(Theme.PartyNewRound.TextNextPlayer1);
   for I := 0 to High(HandoffName) do
   begin
@@ -529,6 +530,7 @@ var
   Visible, PrivateQuiz, ShowHandoff, PassMic: boolean;
   HandoffRosters: array[0..2] of TUTF8StringDynArray;
   Singer, Source: UTF8String;
+  PageCard: TMouseOverRect;
 
   function SingerNames(TeamIndex: integer; ActiveOnly: boolean): UTF8String;
   var
@@ -587,6 +589,7 @@ begin
     Statics[StaticNextPlayer[Team]].ApplyTeamColor(Team, Party.RoundTeams[Index].ColorIndex);
     Text[TextScoreTeam[Team]].Text := IntToStr(Party.Teams[Index].Score);
     Text[TextNameTeam[Team]].Text := UTF8String(Party.RoundTeams[Index].Name);
+    FitPartyTeamName(Text[TextNameTeam[Team]], Text[TextScoreTeam[Team]], Statics[StaticTeam[Team]]);
     Text[TextTeamPlayers[Team]].SingleLineWidth := Max(0, Statics[StaticTeam[Team]].Texture.W - 20);
     Text[TextTeamPlayers[Team]].Text := SingerNames(Index, false);
     if ShowHandoff then
@@ -634,9 +637,22 @@ begin
   if PoolBlockReason <> '' then Text[TextNextRound].Text := Language.Translate(PoolBlockReason);
   Text[TextNextRoundNo].Text := InttoStr(Party.CurrentRound + 1);
 
-  if Length(Party.RoundTeams) > 3 then
-    Text[TextNextRoundNo].Text := Text[TextNextRoundNo].Text + Format('  < %d/%d >',
-      [FirstTeam div 3 + 1, (Length(Party.RoundTeams) + 2) div 3]);
+  Text[TeamPageHint].Visible := Length(Party.RoundTeams) > Length(StaticTeam);
+  if Text[TeamPageHint].Visible then
+  begin
+    with Statics[StaticTeam[0]].Texture do
+    begin
+      PageCard.X := X;
+      PageCard.Y := Y;
+      PageCard.W := W;
+      PageCard.H := H;
+      ResolveLayoutRect(PageCard.X, PageCard.Y, PageCard.W, PageCard.H, ScaleMode);
+    end;
+    Text[TeamPageHint].X := PageCard.X + PageCard.W - 8;
+    Text[TeamPageHint].Y := PageCard.Y - 16;
+    Text[TeamPageHint].Text := Language.Translate('PARTY_SETUP_TEAM_PAGE') + Format(' < %d/%d >',
+      [FirstTeam div Length(StaticTeam) + 1, (Length(Party.RoundTeams) + High(StaticTeam)) div Length(StaticTeam)]);
+  end;
 
 end;
 
