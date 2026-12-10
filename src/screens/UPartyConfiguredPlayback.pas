@@ -21,15 +21,13 @@ type
     procedure ClearEffects;
   end;
 
-function ConfiguredPartyInstruction(const Plan: TConfiguredPartyPlan; SharedFallback: boolean;
-  Summary: boolean = false): UTF8String;
+function ConfiguredPartyInstruction(const Plan: TConfiguredPartyPlan; SharedFallback: boolean): UTF8String;
 
 implementation
 
 uses Math, SysUtils, UBeatTimer, UGraphic, ULanguage, ULyrics, UMusic, UNote, UPartyRace;
 
-function ConfiguredPartyInstruction(const Plan: TConfiguredPartyPlan; SharedFallback: boolean;
-  Summary: boolean): UTF8String;
+function ConfiguredPartyInstruction(const Plan: TConfiguredPartyPlan; SharedFallback: boolean): UTF8String;
 var
   Goal, Names: UTF8String;
   Effect: TConfiguredEffect;
@@ -45,13 +43,8 @@ begin
   begin
     if Plan.Medley = 2 then Goal := Language.Translate('PARTY_PASS_MICRO_MEDLEY')
     else Goal := Language.Translate('PARTY_PASS_MEDLEY');
-    if Summary then
-      Goal := Goal + ' x' + IntToStr(Plan.MedleySongs)
-    else
-    begin
-      Goal := StringReplace(Language.Translate('PARTY_MEDLEY_INTRO'), '{mode}', Goal, []);
-      Goal := StringReplace(Goal, '{count}', IntToStr(Plan.MedleySongs), []);
-    end;
+    Goal := StringReplace(Language.Translate('PARTY_MEDLEY_INTRO'), '{mode}', Goal, []);
+    Goal := StringReplace(Goal, '{count}', IntToStr(Plan.MedleySongs), []);
     if Plan.Medley = 2 then
       Goal := Goal + ' (' + StringReplace(Language.Translate('PARTY_ROUND_CLIP_LIMIT'),
         '{seconds}', IntToStr(Plan.MicroSeconds), []) + ')';
@@ -92,11 +85,10 @@ begin
     end;
   if Names <> '' then
   begin
-    if Summary then Exit(Goal + ' + ' + Names);
     Result := StringReplace(Language.Translate('PARTY_RACE_CHALLENGES_INTRO'), '{goal}', Goal, []);
     Exit(StringReplace(Result, '{challenges}', Names, []));
   end;
-  if Summary or Compact then Exit(Goal);
+  if Compact then Exit(Goal);
   if Plan.Survival = csHold then Exit(Language.Translate('PARTY_HOLD_LINE_INTRO'));
   if Plan.Survival = csPerfect then Exit(Language.Translate('PARTY_PERFECT_LINES_INTRO'));
   if Plan.Target = PartyRaceFull then Exit(Language.Translate('PARTY_RACE_FULL_INTRO'));
