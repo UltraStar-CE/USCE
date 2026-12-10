@@ -16434,9 +16434,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAgainst": "4f149f17b66610d6f26ad81aa7ad93d1cf667683",
+        "assessedAt": "2026-12-10",
+        "usceReferences": [
+          "https://github.com/IchbinkeinReh/USDX/blob/d3f57313bda2b8f11ffbb8f1d50671bbca643e2d/ios/README.md",
+          "https://github.com/IchbinkeinReh/USDX/commit/b51a9b81905bf5694bbcac1a26d79a38c5bbf8ad",
+          "https://github.com/UltraStar-CE/USCE/blob/4f149f17b66610d6f26ad81aa7ad93d1cf667683/.github/workflows/platform-builds.yml#L68-L95",
+          "https://github.com/UltraStar-CE/USCE/blob/4f149f17b66610d6f26ad81aa7ad93d1cf667683/docs/native-phone-audio.md"
+        ],
+        "reason": "The iOS/CarPlay app wraps the fork's own web service and its CarPlay flow uses the fork's song catalog, audio and Siri integration. The app, its runner and unsigned IPA, and the optional Siri startup fix are outside the desktop game and current relay companion scope. The Windows change removes mingw-w64-x86_64-tools from the fork's MINGW64 workflow. USCE already uses UCRT64 and does not request that package.",
+        "reviewedCommitCount": 5
       },
       "previousHead": "3bc82f668710ac1f44832ae4306cf2297569553f",
       "previousAssessment": {
