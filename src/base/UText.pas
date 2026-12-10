@@ -217,6 +217,10 @@ var
   FontIniPath: IPath;
   I: integer;
 begin
+  // Reloading settings must preserve the font table and its theme font indices.
+  if Length(FontFamilyNames) > 0 then
+    Exit;
+
   CurrentFont.FontFamily := 0;
   CurrentFont.FontStyle := 0;
 
