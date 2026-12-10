@@ -60,6 +60,8 @@ type
   end;
   TPartyResultMemberRows = array[0..2] of TPartyResultMemberRow;
 
+function PartyColumnTextWidth(Column: TText; LeftEdge, RightEdge: single): single;
+procedure FitPartyTeamName(NameText, ScoreText: TText; Background: TStatic);
 function PartyResultTitleTheme(Slot: integer): TThemeText;
 function BuildPartyResultLayout(const Teams: TPartyScoreRows;
   const Slots: array of TPartyResultSlot): TPartyResultLayout;
@@ -71,6 +73,47 @@ procedure DrawPartyResultMembers(const Card: TPartyResultCard; Page: integer;
 implementation
 
 uses Math, SysUtils, UMenuList, UScale, UText;
+
+function PartyColumnTextWidth(Column: TText; LeftEdge, RightEdge: single): single;
+begin
+  case Column.Align of
+    1: Result := 2 * Min(Column.X - LeftEdge, RightEdge - Column.X);
+    2: Result := Column.X - LeftEdge;
+  else
+    Result := RightEdge - Column.X;
+  end;
+  Result := Max(1, Result);
+end;
+
+procedure FitPartyTeamName(NameText, ScoreText: TText; Background: TStatic);
+var
+  CardX, CardY, CardWidth, CardHeight, LeftEdge, RightEdge, ScoreLeft, ScoreWidth: single;
+begin
+  with Background.Texture do
+  begin
+    CardX := X;
+    CardY := Y;
+    CardWidth := W;
+    CardHeight := H;
+    ResolveLayoutRect(CardX, CardY, CardWidth, CardHeight, ScaleMode);
+  end;
+  if CardWidth <= 0 then Exit;
+  LeftEdge := CardX + 8;
+  RightEdge := CardX + CardWidth - 8;
+  if ScoreText.Visible then
+  begin
+    ScoreLeft := ScoreText.X;
+    if ScoreText.Align <> 0 then
+    begin
+      ScoreWidth := MeasureTextMaxLineWidth(ScoreText.Text,
+        ResolveThemeFont(ScoreText.FontFile, ScoreText.Font), ScoreText.Style, ScoreText.Size);
+      if ScoreText.Align = 1 then ScoreWidth := ScoreWidth / 2;
+      ScoreLeft := ScoreLeft - ScoreWidth;
+    end;
+    RightEdge := Min(RightEdge, ScoreLeft - 8);
+  end;
+  NameText.SingleLineWidth := PartyColumnTextWidth(NameText, LeftEdge, RightEdge);
+end;
 
 procedure LayoutTeamRows(var Card: TPartyResultCard; Slot: integer; HeaderHeight: real);
 var

@@ -166,6 +166,7 @@ uses
   ULanguage,
   ULog,
   UMain,
+  UPartyResultPresenter,
   UPartyTicTacToe,
   UScreenPartyOptions, URemoteBridgeIPC,
   USkins,
@@ -355,13 +356,21 @@ begin
         CountPlayer[Row])
     else
       SelectsS[SelectPlayers[Row]].SelectedOption := CountPlayer[Row];
-    Button[Base].Text[0].Text := FSetup.TeamNames[Team];
+    with Button[Base] do
+    begin
+      Text[0].SingleLineWidth := PartyColumnTextWidth(Text[0], X + 8, X + W - 8);
+      Text[0].Text := FSetup.TeamNames[Team];
+    end;
     for Field := 0 to SetupPlayersPerTeam - 1 do
     begin
       Member := FMemberPage * SetupPlayersPerTeam + Field;
       if Member >= FSetup.MemberCounts[Team] then Break;
-      Button[Base + Field + 1].Text[0].Text := FSetup.MemberNames[Team, Member];
-      Button[Base + Field + 1].Visible := true;
+      with Button[Base + Field + 1] do
+      begin
+        Text[0].SingleLineWidth := PartyColumnTextWidth(Text[0], X + 8, X + W - 8);
+        Text[0].Text := FSetup.MemberNames[Team, Member];
+        Visible := true;
+      end;
     end;
     TeamColorButton(FSetup.TeamColors[Team], Row);
   end;

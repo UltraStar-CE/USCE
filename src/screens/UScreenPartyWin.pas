@@ -82,6 +82,7 @@ uses
   ULog,
   UMain,
   UParty,
+  UPartyResultPresenter,
   UUnicodeUtils;
 
 function TScreenPartyWin.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -223,6 +224,7 @@ var
     Team := Standings[Ranking[FirstTeam + RowIndex].Team];
     Text[ScoreText].Text := IntToStr(Team.Score);
     Text[NameText].Text := Team.Name;
+    FitPartyTeamName(Text[NameText], Text[ScoreText], Statics[TeamStatic]);
     Statics[TeamStatic].ApplyTeamColor(RowIndex, Team.ColorIndex);
     Statics[Background].ApplyTeamColor(RowIndex, Team.ColorIndex);
   end;
