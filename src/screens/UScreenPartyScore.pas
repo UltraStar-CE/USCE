@@ -84,7 +84,7 @@ uses
   ULanguage,
   ULog,
   UMain,
-  UParty, UPartyAudience, UPartyRoundResults, URemoteBridgeIPC,
+  UParty, UPartyAudience, UPartyResultPresenter, UPartyRoundResults, URemoteBridgeIPC,
   USkins,
   USong,
   UUnicodeUtils;
@@ -473,6 +473,7 @@ begin
       else Total := IntToStr(RoundResult.RawScores[0]);
     end;
     Text[TextScoreTeam[Team]].Text := Total;
+    FitPartyTeamName(Text[TextNameTeam[Team]], Text[TextScoreTeam[Team]], Statics[StaticTeam[Team]]);
   end;
 
   Text[TextWinner].Visible := not Voting;
