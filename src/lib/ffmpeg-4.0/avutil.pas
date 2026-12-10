@@ -122,8 +122,8 @@ type
     data: array [0..AV_NUM_DATA_POINTERS-1] of ^cuint8;
     linesize: array [0..AV_NUM_DATA_POINTERS-1] of cint;
     extended_data: ^pcuint8;
-    we_do_not_use_width: cint;
-    we_do_not_use_height: cint;
+    width: cint;
+    height: cint;
     nb_samples: cint;
     format: cint;
     we_do_not_use_key_frame: cint;
@@ -179,6 +179,7 @@ function avutil_version(): cuint; cdecl; external av__util;
 function av_frame_alloc(): PAVFrame; cdecl; external av__util;
 procedure av_frame_free(frame: PPAVFrame); cdecl; external av__util;
 procedure av_frame_unref(frame: PAVFrame); cdecl; external av__util;
+function av_frame_clone(src: PAVFrame): PAVFrame; cdecl; external av__util;
 function av_buffer_ref(buf: PAVBufferRef): PAVBufferRef; cdecl; external av__util;
 procedure av_buffer_unref(buf: PPAVBufferRef); cdecl; external av__util;
 function av_hwdevice_ctx_create(device_ctx: PPAVBufferRef; type_: TAVHWDeviceType; device: PAnsiChar; opts: PAVDictionary; flags: cint): cint; cdecl; external av__util;

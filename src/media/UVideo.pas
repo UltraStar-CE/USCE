@@ -92,6 +92,11 @@ const
 {$ENDIF}
 
   BUFFER_ALIGN = 32;
+  // Stable FFmpeg pixel-format values across the supported ABI versions.
+  PIX_FMT_YUV420P = 0;
+  PIX_FMT_YUVJ420P = 12;
+  PIX_FMT_NV12 = 23;
+  AVCOL_SPC_UNSPECIFIED = 2;
 
   // Decoded (RGB) frames are prepared ahead of time by a background thread.
   // The queue length is derived from this memory budget so that 1080p videos
@@ -112,10 +117,13 @@ type
     function Open(const FileName: IPath; const Media: TBytes = nil): boolean;
   end;
 
-  // A converted frame waiting in the queue
+  // A decoded frame waiting in the queue. A slot owns either an RGB
+  // buffer or a reference to an 8-bit YUV frame for upload by the main thread.
   TVideoFrameSlot = record
     Data:     array[0..3] of pcuint8;
     Linesize: array[0..3] of cint;
+    YUV:      PAVFrame;
+    BT709, FullRange: boolean;
     Time:     extended; //**< presentation time of the frame (stream time)
   end;
 
@@ -151,6 +159,8 @@ type
     fDecNextFrameTime: extended; //**< expected time of the next frame (decode thread only)
     fDecSeekTarget: extended;    //**< time of the last seek (decode thread only)
     fTexHasContent: boolean;   //**< texture was filled at least once
+    fRGBTexture, fYUVTexture: TTexture;
+    fYUVLogged: boolean;
 
     fLoop: boolean;       //**< looping enabled
 
@@ -181,7 +191,9 @@ type
     procedure CloseCodec();
     function RetrySoftware(): boolean;
     function SetScaleFormat(Format: TAVPixelFormat): boolean;
+    function QueueYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
     function ScaleFrame(Slot: integer): integer;
+    function AllocRGBSlot(Slot: integer): integer;
     function DecodeFrame(): boolean;
     procedure SynchronizeTime(Frame: PAVFrame; pts: double);
     procedure UpdateColorspace(Frame: PAVFrame);
@@ -607,8 +619,11 @@ begin
       Exit;
     end;
   end;
-  FreeAndNil(fFrameTex);
-  fFrameTex := Renderer.CreateTexture(nil, PATH_NONE, fTexWidth, fTexHeight, VIDEO_TEXTURE_TYP, false);
+  fRGBTexture := Renderer.CreateTexture(nil, PATH_NONE, fTexWidth, fTexHeight, VIDEO_TEXTURE_TYP, false);
+  if (fScaledWidth = cardinal(fCodecContext^.width)) and
+     (fScaledHeight = cardinal(fCodecContext^.height)) then
+    fYUVTexture := Renderer.CreateYUVTexture(fTexWidth, fTexHeight);
+  fFrameTex := fRGBTexture;
 
   fAVFrame := av_frame_alloc();
   if fHWPixFmt >= 0 then
@@ -756,7 +771,7 @@ begin
     Result := av_hwframe_transfer_data(fSoftwareFrame, Src, 0);
     if Result < 0 then
     begin
-      Log.LogError('Video surface transfer failed: ' + FFmpegCore.GetErrorString(Result), 'TVideo_FFmpeg.ScaleFrame');
+      Log.LogWarn('Video surface transfer failed: ' + FFmpegCore.GetErrorString(Result), 'TVideo_FFmpeg.ScaleFrame');
       Exit;
     end;
     Src := fSoftwareFrame;
@@ -765,6 +780,16 @@ begin
       Log.LogInfo('Hardware video decoding active', 'TVideo_FFmpeg.ScaleFrame');
       fHWLogged := true;
     end;
+  end;
+
+  av_frame_free(@fSlots[Slot].YUV);
+  if QueueYUVFrame(Slot, Src) then
+    Exit(0);
+  if fSlots[Slot].Data[0] = nil then
+  begin
+    Result := AllocRGBSlot(Slot);
+    if Result < 0 then
+      Exit;
   end;
 
   if not SetScaleFormat(TAVPixelFormat(Src^.format)) then
@@ -777,13 +802,56 @@ begin
       0, fCodecContext^.height, @fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0]);
 end;
 
+// Only use the shader when it can keep the source format and color matrix.
+function TVideo_FFmpeg.QueueYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
+var
+  BT709: boolean;
+begin
+  Result := false;
+  if (fYUVTexture = nil) or (Frame^.width <> integer(fScaledWidth)) or
+     (Frame^.height <> integer(fScaledHeight)) or
+     not (Frame^.format in [PIX_FMT_YUV420P, PIX_FMT_YUVJ420P, PIX_FMT_NV12]) then
+    Exit;
+
+  // Hardware transfer omits metadata. Use the original frame's tags.
+  case fAVFrame^.colorspace of
+    AVCOL_SPC_BT709: BT709 := true;
+    AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE170M: BT709 := false;
+    AVCOL_SPC_UNSPECIFIED: BT709 := (Frame^.width >= 1280) or (Frame^.height > 576);
+    else Exit;
+  end;
+
+  fSlots[Slot].YUV := av_frame_clone(Frame);
+  if fSlots[Slot].YUV = nil then
+    Exit;
+  av_freep(@fSlots[Slot].Data[0]);
+  fSlots[Slot].BT709 := BT709;
+  fSlots[Slot].FullRange := (fAVFrame^.color_range = AVCOL_RANGE_JPEG) or
+                           (Frame^.format = PIX_FMT_YUVJ420P);
+  if not fYUVLogged then
+  begin
+    Log.LogInfo('GPU video color conversion active', 'TVideo_FFmpeg.QueueYUVFrame');
+    fYUVLogged := true;
+  end;
+  Result := true;
+end;
+
+function TVideo_FFmpeg.AllocRGBSlot(Slot: integer): integer;
+begin
+  Result := av_image_alloc(@fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0],
+                           (fScaledWidth + BUFFER_ALIGN - 1) and -BUFFER_ALIGN,
+                           fScaledHeight, PIXEL_FMT_FFMPEG, BUFFER_ALIGN);
+  if Result < 0 then
+    Log.LogError('av_image_alloc failed: ' + FFmpegCore.GetErrorString(Result), 'TVideo_FFmpeg.AllocRGBSlot');
+end;
+
 {**
  * Allocates the ring buffer of converted frames. The number of slots depends
  * on the frame size (see VIDEO_QUEUE_BYTES).
  *}
 function TVideo_FFmpeg.AllocSlots(): boolean;
 var
-  I, NumSlots, errnum: integer;
+  I, NumSlots: integer;
   FrameBytes: int64;
 begin
   Result := false;
@@ -799,17 +867,10 @@ begin
   for I := 0 to High(fSlots) do
     FillChar(fSlots[I], SizeOf(TVideoFrameSlot), 0);
 
-  for I := 0 to High(fSlots) do
-  begin
-    errnum := av_image_alloc(@fSlots[I].Data[0], @fSlots[I].Linesize[0],
-                             (fScaledWidth + BUFFER_ALIGN - 1) and -BUFFER_ALIGN, fScaledHeight,
-                             PIXEL_FMT_FFMPEG, BUFFER_ALIGN);
-    if (errnum < 0) then
-    begin
-      Log.LogError('av_image_alloc failed: ' + FFmpegCore.GetErrorString(errnum), 'TVideoPlayback_ffmpeg.Open');
-      Exit;
-    end;
-  end;
+  if fYUVTexture = nil then
+    for I := 0 to High(fSlots) do
+      if AllocRGBSlot(I) < 0 then
+        Exit;
 
   fSlotHead := 0;
   fSlotCount := 0;
@@ -822,7 +883,10 @@ var
   I: integer;
 begin
   for I := 0 to High(fSlots) do
+  begin
+    av_frame_free(@fSlots[I].YUV);
     av_freep(@fSlots[I].Data[0]);
+  end;
   SetLength(fSlots, 0);
   fSlotHead := 0;
   fSlotCount := 0;
@@ -999,8 +1063,9 @@ begin
       LockHeld := true;
       if (errnum < 0) then
       begin
-        Log.LogError('Image conversion failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
-        if (Gen = fSeekGen) and (fSoftwareCodec <> nil) and not fQuit then
+        if (Gen <> fSeekGen) or fQuit then
+          Continue;
+        if fSoftwareCodec <> nil then
         begin
           LockHeld := false;
           SDL_UnlockMutex(fLock);
@@ -1011,8 +1076,11 @@ begin
           begin
             fDecoderFailed := true;
             fDecoderEOF := true;
+            Log.LogError('Software video retry failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
           end;
-        end;
+        end
+        else
+          Log.LogError('Image conversion failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
         Continue;
       end;
       if (Gen = fSeekGen) and not fQuit then
@@ -1078,6 +1146,7 @@ begin
   fHWPixFmt := -1;
   fSoftwareCodec := nil;
   fHWLogged := false;
+  fYUVLogged := false;
 
   fEOF := false;
   fDecodeFailed := false;
@@ -1115,7 +1184,9 @@ begin
   sws_freeContext(fSwScaleContext);
   fSwScaleContext := nil;
 
-  FreeAndNil(fFrameTex);
+  fFrameTex := nil;
+  FreeAndNil(fRGBTexture);
+  FreeAndNil(fYUVTexture);
   fOpened := False;
 end;
 
@@ -1329,6 +1400,7 @@ var
   SlotTime: Extended;
   Freed: boolean;
   ReachedEnd, DecodeFailed: boolean;
+  YUV: PAVFrame;
 begin
   if not fOpened then
     Exit;
@@ -1390,8 +1462,20 @@ begin
   begin
     // The decode thread does not touch queued slots, so the upload can be
     // done without holding the lock.
-    fFrameTex.UpdateData(fSlots[Slot].Data[0], fScaledWidth, fScaledHeight,
-                         fSlots[Slot].Linesize[0] div PIXEL_FMT_SIZE, VIDEO_TEXTURE_TYP);
+    YUV := fSlots[Slot].YUV;
+    if YUV <> nil then
+    begin
+      fFrameTex := fYUVTexture;
+      Renderer.UpdateYUVTexture(fFrameTex, [YUV^.data[0], YUV^.data[1], YUV^.data[2]],
+          [YUV^.linesize[0], YUV^.linesize[1], YUV^.linesize[2]],
+          YUV^.format = PIX_FMT_NV12, fSlots[Slot].BT709, fSlots[Slot].FullRange);
+    end
+    else
+    begin
+      fFrameTex := fRGBTexture;
+      fFrameTex.UpdateData(fSlots[Slot].Data[0], fScaledWidth, fScaledHeight,
+                           fSlots[Slot].Linesize[0] div PIXEL_FMT_SIZE, VIDEO_TEXTURE_TYP);
+    end;
     fFrameTime := SlotTime;
     fFrameTexValid := true;
     fTexHasContent := true;
