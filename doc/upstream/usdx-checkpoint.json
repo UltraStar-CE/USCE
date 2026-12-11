@@ -1,37 +1,161 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "2801f8c636d7fc0b2c5bb444d40bf04e75d0e285",
-  "sha": "3cde228f395436adbfadaa539b6ab5306f764ed0",
+  "from": "3cde228f395436adbfadaa539b6ab5306f764ed0",
+  "sha": "b669b138d8395e254221ab96800baca5c9e78f3f",
   "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/2801f8c636d7fc0b2c5bb444d40bf04e75d0e285...3cde228f395436adbfadaa539b6ab5306f764ed0",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/3cde228f395436adbfadaa539b6ab5306f764ed0...b669b138d8395e254221ab96800baca5c9e78f3f",
   "commits": [
     {
-      "sha": "02b7ceb3e4dc31801908a378bb0b487ff1539c44",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/02b7ceb3e4dc31801908a378bb0b487ff1539c44",
-      "authoredAt": "2026-12-09T14:57:37+01:00",
-      "subject": "remove track parameter from SingDrawLine"
+      "sha": "9fb41e9bb4589a26a7c11828cf1e26bc9f65f8b1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9fb41e9bb4589a26a7c11828cf1e26bc9f65f8b1",
+      "authoredAt": "2026-10-02T23:58:57Z",
+      "subject": "Add -song parameter to sing a single song and exit"
     },
     {
-      "sha": "3cde228f395436adbfadaa539b6ab5306f764ed0",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3cde228f395436adbfadaa539b6ab5306f764ed0",
-      "authoredAt": "2026-12-09T16:44:34+01:00",
-      "subject": "Merge pull request #1519 from UltraStar-Deluxe/remove-track-from-singdrawline"
+      "sha": "4ae18b218278bebcf97e3375c2df255c4d96c5ec",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4ae18b218278bebcf97e3375c2df255c4d96c5ec",
+      "authoredAt": "2026-10-03T12:07:37Z",
+      "subject": "Load player avatars in single song mode"
+    },
+    {
+      "sha": "4a9b859b5d37f9993c7b548d9e9963eed0275a13",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4a9b859b5d37f9993c7b548d9e9963eed0275a13",
+      "authoredAt": "2026-10-11T17:11:17Z",
+      "subject": "Extract player setup from the name screen into a method"
+    },
+    {
+      "sha": "f847a6864a81c43540045255a391d99d3928e659",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f847a6864a81c43540045255a391d99d3928e659",
+      "authoredAt": "2026-10-11T17:11:48Z",
+      "subject": "Use the name screen's player setup in the song screen"
+    },
+    {
+      "sha": "22f0d7c14c3c180d65251266d168fd83bca8dc48",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/22f0d7c14c3c180d65251266d168fd83bca8dc48",
+      "authoredAt": "2026-10-11T17:12:11Z",
+      "subject": "Load only the given song when -song is used"
+    },
+    {
+      "sha": "dc5a2f55f099dfdb36d8b359aed2c2b650ed493c",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/dc5a2f55f099dfdb36d8b359aed2c2b650ed493c",
+      "authoredAt": "2026-10-11T17:12:34Z",
+      "subject": "Move single song start to UMain"
+    },
+    {
+      "sha": "f3f349b644bb1af007bada3205e704246541d3d1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f3f349b644bb1af007bada3205e704246541d3d1",
+      "authoredAt": "2026-10-11T17:25:42Z",
+      "subject": "Shorten the -song help text"
+    },
+    {
+      "sha": "327ee94532101d01a3fa5c30eeeb12dc10f4b7a2",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/327ee94532101d01a3fa5c30eeeb12dc10f4b7a2",
+      "authoredAt": "2026-11-30T21:31:14Z",
+      "subject": "chore: remove some more dead core"
+    },
+    {
+      "sha": "9bcec9b46f90cbd75fee9adbc2fe0b323ee6959e",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9bcec9b46f90cbd75fee9adbc2fe0b323ee6959e",
+      "authoredAt": "2026-12-09T15:53:09Z",
+      "subject": "fix: check note visibility per player in SingDrawLine"
+    },
+    {
+      "sha": "966c8f575c26039263e738709c7cce99cad2708e",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/966c8f575c26039263e738709c7cce99cad2708e",
+      "authoredAt": "2026-12-06T14:05:02Z",
+      "subject": "Add --enable-flatpak configuration option"
+    },
+    {
+      "sha": "f376fef0300ec156c5ca2af2ab3a0313e7ef59ab",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f376fef0300ec156c5ca2af2ab3a0313e7ef59ab",
+      "authoredAt": "2026-12-06T14:20:57Z",
+      "subject": "Upstream debinfo.patch"
+    },
+    {
+      "sha": "e064fe10cfa66a6f2444815f1a18069ff11c80ae",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e064fe10cfa66a6f2444815f1a18069ff11c80ae",
+      "authoredAt": "2026-12-06T14:34:01Z",
+      "subject": "Upstream find-debinfo.patch"
+    },
+    {
+      "sha": "d204e5aa8b20a21d1aa6b9940d4dd20e13f08646",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/d204e5aa8b20a21d1aa6b9940d4dd20e13f08646",
+      "authoredAt": "2026-12-07T00:35:37Z",
+      "subject": "Upstream install-data.patch"
+    },
+    {
+      "sha": "ce44b96bc9717975d5c42606e2f549cf32f07671",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ce44b96bc9717975d5c42606e2f549cf32f07671",
+      "authoredAt": "2026-12-07T00:43:58Z",
+      "subject": "Upstream instructions.patch"
+    },
+    {
+      "sha": "a48ad3445098af2b95bb01a1a3cc3e9146b5d847",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a48ad3445098af2b95bb01a1a3cc3e9146b5d847",
+      "authoredAt": "2026-12-07T03:43:05Z",
+      "subject": "Upstream ldflags.patch"
+    },
+    {
+      "sha": "bce7613d8ebdac03fd09088cd7b2f2994cc0ec1d",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/bce7613d8ebdac03fd09088cd7b2f2994cc0ec1d",
+      "authoredAt": "2026-12-10T14:27:02Z",
+      "subject": "Merge pull request #1515 from UltraStar-Deluxe/flatpak"
+    },
+    {
+      "sha": "1baa09d22e4d6a3e94b59dcf8e4849c004f2aea1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1baa09d22e4d6a3e94b59dcf8e4849c004f2aea1",
+      "authoredAt": "2026-12-10T15:02:15Z",
+      "subject": "Merge pull request #1444 from Yannis4444/single-song"
+    },
+    {
+      "sha": "f82513187a5beabaeff2fd860a2c7270ed2136f9",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f82513187a5beabaeff2fd860a2c7270ed2136f9",
+      "authoredAt": "2026-12-10T15:22:32Z",
+      "subject": "Merge pull request #1520 from UltraStar-Deluxe/fix/notes-visible-per-player"
+    },
+    {
+      "sha": "b669b138d8395e254221ab96800baca5c9e78f3f",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/b669b138d8395e254221ab96800baca5c9e78f3f",
+      "authoredAt": "2026-12-10T15:23:59Z",
+      "subject": "Merge pull request #1500 from UltraStar-Deluxe/chore/remove-dead-code"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-09",
-    "assessedAgainst": "b9498e87705bfc963e2510cfb6aae264116efce4",
+    "assessedAt": "2026-12-11",
+    "assessedAgainst": "896a9da72478ecbc074672b25cc23f18093bafd8",
     "outcomes": {
-      "02b7ceb3e4d": "USCE already passes the visible line from the player's assigned voice to SingDrawLine. Visibility is indexed by player.",
-      "3cde228f395": "The upstream merge adds no further rendering edits."
+      "9fb41e9bb458": "USCE #47 already supports -song for a specific file.",
+      "4ae18b218278": "USCE StartSingleSong uses LoadPlayersFromIni with avatars.",
+      "4a9b859b5d37": "USCE shares LoadPlayersFromIni in player setup.",
+      "f847a6864a81": "USCE song screen uses that same helper and retains its avatar handling.",
+      "22f0d7c14c3c": "USCE requests only the explicit chart when -song is used.",
+      "dc5a2f55f099": "USCE starts the single song from UMain and exits on finish or abort.",
+      "f3f349b644bb": "USCE already includes -song in its CLI help.",
+      "327ee9453210": "Exact upstream head addressed by USCE #503; fork-specific live helpers were retained.",
+      "9bcec9b46f90": "USCE main already checks NotesVisible by PlayerIndex in the shared drawing paths.",
+      "966c8f575c26": "The Flathub configure switch supports its package and debug extensions. USCE uses its own manifest and desktop-install switch.",
+      "f376fef0300e": "Flathub .Debug symbol flags do not apply to USCE packaging.",
+      "e064fe10cfa6": "The Flathub .Debug working directory does not apply to USCE packaging.",
+      "d204e5aa8b20": "USCE #533 installs Linux desktop integration and keeps one desktop metadata component in AppImage.",
+      "ce44b96bc971": "USCE #533 documents the native and sandboxed Flatpak song locations.",
+      "a48ad3445098": "USCE already passes hardening flags directly to the linker from its manifest.",
+      "bce7613d8ebd": "Verified merge tree. Applicable packaging changes landed in USCE #533.",
+      "1baa09d22e4d": "Verified merge tree. No additional changes to the previously adopted single-song mode.",
+      "f82513187a5b": "Verified merge tree. No additional note visibility changes.",
+      "b669b138d839": "Verified merge tree. No additional dead-code cleanup outside the previously assessed patch."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1519"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1444",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1500",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1515",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1520"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/blob/b9498e87705bfc963e2510cfb6aae264116efce4/src/base/UDraw.pas#L488",
-      "https://github.com/UltraStar-CE/USCE/blob/b9498e87705bfc963e2510cfb6aae264116efce4/src/base/UDraw.pas#L1227"
+      "https://github.com/UltraStar-CE/USCE/pull/47",
+      "https://github.com/UltraStar-CE/USCE/pull/503",
+      "https://github.com/UltraStar-CE/USCE/pull/533",
+      "https://github.com/UltraStar-CE/USCE/blob/896a9da72478ecbc074672b25cc23f18093bafd8/src/base/UDraw.pas"
     ]
   }
 }
