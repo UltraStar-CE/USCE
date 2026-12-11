@@ -42,14 +42,9 @@ def build(version, output, themes, projectm_prefix, opencv_prefix):
         executable = stage / 'usr/bin/usce'
         if not executable.is_file():
             raise ValueError('Configure with --prefix=/usr before building the package')
-        for relative, source in [('usr/share/applications/usce.desktop', ROOT / 'dists/usce.desktop'),
-                                 ('usr/share/doc/usce/copyright', ROOT / 'LICENSE')]:
-            target = stage / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
-        icon = stage / 'usr/share/icons/hicolor/256x256/apps/usce.png'
-        icon.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / 'icons/usce-icon_256.png', icon)
+        copyright_path = stage / 'usr/share/doc/usce/copyright'
+        copyright_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / 'LICENSE', copyright_path)
         soname = subprocess.check_output(['patchelf', '--print-soname', str(library)], text=True).strip()
         match = re.fullmatch(r'(libprojectM-4)\.so\.(\d+)', soname)
         if not match:

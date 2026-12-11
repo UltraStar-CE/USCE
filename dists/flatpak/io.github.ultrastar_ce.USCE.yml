@@ -138,7 +138,7 @@ modules:
         install -Dm644 flatpak-sources/json/LICENSE.MIT /app/share/licenses/io.github.ultrastar_ce.USCE/nlohmann-json/LICENSE.MIT
       # FPC passes these flags to ld directly rather than through gcc.
       - make -j"$FLATPAK_BUILDER_N_JOBS" LDFLAGS='-z relro -z now --as-needed'
-      - make install USCE_THEMES_DIR="$PWD/flatpak-themes"
+      - make install USCE_THEMES_DIR="$PWD/flatpak-themes" USCE_INSTALL_DESKTOP_METADATA=no
       - |
         set -eu
         libraries=$(ldd /app/bin/usce)
