@@ -127,8 +127,9 @@ The archive installs the game at `/usr/bin/usce` and its data at
 
 Select **Build the experimental AppImage** instead to try a portable ARM64
 build on Debian 12 or a newer compatible Linux distribution. The AppImage
-uses SDL microphone capture. The Ubuntu installation tree uses PortAudio,
-so it also covers that capture backend on ARM64.
+uses SDL microphone capture and the default OpenGL ES renderer. ProjectM
+visualizations are disabled in this ARM64 build. The Ubuntu installation tree
+uses PortAudio, so it also covers that capture backend on ARM64.
 
 ## Flatpak packaging
 

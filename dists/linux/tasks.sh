@@ -518,13 +518,18 @@ task_opencv() {
 task_usce() {
 	start_build ../../.. UltraStar Community Edition
 	local OUTPUT="$root/build/$ARCH"
+	local projectm_option=--with-libprojectM
+	# Linux ARM defaults to OpenGL ES, while this ProjectM build uses desktop GLSL.
+	if [ "$ARCH" = aarch64 ]; then
+		projectm_option=--without-libprojectM
+	fi
 	cmake -S native/phone-audio -B build/phone-audio -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr -DOPENSSL_USE_STATIC_LIBS=TRUE
 	cmake --build build/phone-audio --parallel 3
 	ctest --test-dir build/phone-audio --output-on-failure
 	python3 tools/test_native_relay.py
 	python3 tools/stage-phone-audio.py --platform linux --openssl-license /usr/share/doc/libssl-dev/copyright --openssl-license /usr/share/common-licenses/Apache-2.0
 	bash ./autogen.sh
-	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio --with-libprojectM
+	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio "$projectm_option"
 	sleep 1
 	make LDFLAGS="-O2 --sort-common --as-needed -z relro" INSTALL_DATADIR="../share/usce"
 	rm -rf "$OUTPUT"
@@ -628,7 +633,9 @@ if [ "$1" == "all_deps" ]; then
 	echo
 	task_opencv
 	echo
-	task_projectm
+	if [ "$ARCH" != aarch64 ]; then
+		task_projectm
+	fi
 
 	touch "$PREFIX/built_libs"
 
