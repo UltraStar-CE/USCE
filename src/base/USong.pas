@@ -128,7 +128,7 @@ type
     procedure NormalizeUnpitchedNoteTones;
     procedure UpdateCompletion;
     procedure NewSentence(LineNumberP: integer; Param1, Param2: integer);
-    procedure FindRefrain(); // tries to find a refrain for the medley mode and preview start
+    procedure CalculateMedley(out Range: TMedley);
 
     function ParseLyricStringParam(const Line: RawByteString; var LinePos: integer): RawByteString;
     function ParseLyricIntParam(const Line: RawByteString; var LinePos: integer): integer;
@@ -236,7 +236,8 @@ type
     function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
-    function    TryMedleyClipEnd(MaxSeconds: integer; out ClipEndBeat: integer): boolean;
+    function    TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
+    function    TryMedleyClipEnd(const Range: TMedley; MaxSeconds: integer; out ClipEndBeat: integer): boolean;
     procedure   SetMedleyMode();
     procedure   Clear();
     function    MD5SongFile(SongFileR: TTextFileStream): string;
@@ -1825,10 +1826,8 @@ begin
   Tracks[LineNumberP].Lines[Tracks[LineNumberP].High].LastLine := false;
 end;
 
-{* new procedure for preview
-   tries find out the beginning of a refrain
-   and the end... *}
-procedure TSong.FindRefrain();
+// Calculate a playable excerpt without replacing the chart's authored metadata.
+procedure TSong.CalculateMedley(out Range: TMedley);
 Const
   MEDLEY_MIN_DURATION = 40;   //minimum duration of a medley-song in seconds
 
@@ -1848,15 +1847,6 @@ var
   CandidateEndBeat:     integer;
   CandidateSeriesLength: integer;
   FoundMedley:          boolean;
-
-  procedure SetMedleyRange(StartBeat, EndBeat: integer; Source: TMedleySource);
-  begin
-    self.Medley.StartBeat := StartBeat;
-    self.Medley.EndBeat := EndBeat;
-    self.Medley.Source := Source;
-    self.Medley.FadeIn_time := DEFAULT_FADE_IN_TIME;
-    self.Medley.FadeOut_time := DEFAULT_FADE_OUT_TIME;
-  end;
 
   function FindFirstNoteStart(TrackIndex: integer; out StartBeat: integer): boolean;
   var
@@ -2041,9 +2031,7 @@ var
     end;
   end;
 begin
-  if self.Medley.Source = msTag then
-    Exit;
-
+  Range := Default(TMedley);
   if Length(Tracks) = 0 then
     Exit;
 
@@ -2076,48 +2064,74 @@ begin
     end;
   end;
 
-  if FoundMedley then
-    SetMedleyRange(BestStartBeat, BestEndBeat, msCalculated)
-  else
-    Exit;
-
-  //set PreviewStart if not set
-  if self.PreviewStart = 0 then
-  begin
-    if self.Medley.Source = msCalculated then
-      self.PreviewStart := GetTimeFromBeat(self.Medley.StartBeat, self);
-  end;
+  if not FoundMedley then Exit;
+  Range.Source := msCalculated;
+  Range.StartBeat := BestStartBeat;
+  Range.EndBeat := BestEndBeat;
+  Range.FadeIn_time := DEFAULT_FADE_IN_TIME;
+  Range.FadeOut_time := DEFAULT_FADE_OUT_TIME;
 end;
 
-function TSong.TryMedleyClipEnd(MaxSeconds: integer; out ClipEndBeat: integer): boolean;
+function TSong.TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
+  function Playable(const Candidate: TMedley): boolean;
+  var
+    Track, LineIndex, NoteIndex: integer;
+  begin
+    if (Candidate.Source = msNone) or (Candidate.EndBeat <= Candidate.StartBeat) then Exit(false);
+    // Tagged excerpts can include an instrumental tail after the last sung note.
+    if (Candidate.Source = msTag) and (AudioEnd > 0) and
+       (GetTimeFromBeat(Candidate.EndBeat, Self) > AudioEnd) then Exit(false);
+    for Track := 0 to High(Tracks) do
+      for LineIndex := 0 to High(Tracks[Track].Lines) do
+        for NoteIndex := 0 to High(Tracks[Track].Lines[LineIndex].Notes) do
+          with Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
+            if (StartBeat >= Candidate.StartBeat) and (StartBeat < Candidate.EndBeat) and
+               (Duration > 0) and not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
+               (GetTimeFromBeat(StartBeat, Self) >= 0) and
+               ((AudioEnd <= 0) or (GetTimeFromBeat(StartBeat, Self) < AudioEnd)) then
+              Exit(true);
+    Result := false;
+  end;
+begin
+  if (Finish > 0) and ((AudioEnd <= 0) or (Finish / 1000 < AudioEnd)) then
+    AudioEnd := Finish / 1000;
+  Range := Medley;
+  if Playable(Range) then Exit(true);
+  if Range.Source <> msTag then Exit(false);
+  CalculateMedley(Range);
+  Result := Playable(Range);
+end;
+
+function TSong.TryMedleyClipEnd(const Range: TMedley; MaxSeconds: integer; out ClipEndBeat: integer): boolean;
 var
   LineIndex, NoteIndex, PhraseEnd: integer;
   Deadline: double;
   HasPoints: boolean;
 begin
-  ClipEndBeat := Medley.StartBeat;
-  if (Medley.Source < msCalculated) or (Length(Tracks) <> 1) or
-     (Medley.EndBeat <= Medley.StartBeat) then Exit(false);
-  Deadline := GetTimeFromBeat(Medley.EndBeat, Self);
+  ClipEndBeat := Range.StartBeat;
+  if (Range.Source < msCalculated) or (Length(Tracks) <> 1) or
+     (Range.EndBeat <= Range.StartBeat) then Exit(false);
+  Deadline := GetTimeFromBeat(Range.EndBeat, Self);
   if MaxSeconds > 0 then
-    Deadline := Min(Deadline, GetTimeFromBeat(Medley.StartBeat, Self) + MaxSeconds);
+    Deadline := Min(Deadline, Max(0.0, GetTimeFromBeat(Range.StartBeat, Self)) + MaxSeconds);
   for LineIndex := 0 to High(Tracks[0].Lines) do
     with Tracks[0].Lines[LineIndex] do
     begin
       HasPoints := false;
-      PhraseEnd := Medley.StartBeat;
+      PhraseEnd := Range.StartBeat;
       for NoteIndex := 0 to High(Notes) do
         with Notes[NoteIndex] do
         begin
-          if (StartBeat >= Medley.StartBeat) and (Duration > 0) and
-             not ScoreExcluded and (ScoreFactor[NoteType] > 0) then HasPoints := true;
+          if (StartBeat >= Range.StartBeat) and (Duration > 0) and
+             not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
+             (GetTimeFromBeat(StartBeat, Self) >= 0) then HasPoints := true;
           PhraseEnd := Max(PhraseEnd, StartBeat + Duration);
         end;
       if HasPoints and (GetTimeFromBeat(PhraseEnd, Self) <= Deadline) then
         ClipEndBeat := Max(ClipEndBeat, PhraseEnd);
     end;
-  Result := ClipEndBeat > Medley.StartBeat;
-  if Result and (MaxSeconds = 0) then ClipEndBeat := Medley.EndBeat;
+  Result := ClipEndBeat > Range.StartBeat;
+  if Result and (MaxSeconds = 0) then ClipEndBeat := Range.EndBeat;
 end;
 
 //sets a song to medley-mode:
@@ -2235,6 +2249,7 @@ begin
   NotesGAP   := 0;
   Creator    := '';
   PreviewStart := 0;
+  HasPreview := false;
   Medley.Source := msNone;
 
   isDuet := false;
@@ -2293,8 +2308,12 @@ begin
       Result := Result and NotesLoaded;
     end;
 
-    if Result and NotesLoaded then
-      Self.FindRefrain();
+    if Result and NotesLoaded and (Medley.Source <> msTag) then
+    begin
+      CalculateMedley(Medley);
+      if (PreviewStart = 0) and not HasPreview and (Medley.Source = msCalculated) then
+        PreviewStart := GetTimeFromBeat(Medley.StartBeat, Self);
+    end;
   except
     Log.LogSongError('Reading headers from file failed. File incomplete or not Ultrastar txt?: ' + FileNamePath.ToUTF8(true));
   end;

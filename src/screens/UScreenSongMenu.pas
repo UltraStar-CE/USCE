@@ -59,7 +59,6 @@ type
       function Draw: boolean; override;
       procedure MenuShow(sMenu: byte);
       procedure HandleReturn;
-      function CountMedleySongs: integer;
   end;
 
 const
@@ -300,27 +299,6 @@ begin
   inherited;
 end;
 
-function TScreenSongMenu.CountMedleySongs: integer;
-var
-  Count, I: integer;
-begin
-
-  Count := 0;
-
-  for I:= 0 to High(CatSongs.Song) do
-  begin
-
-    if (CatSongs.Song[I].Visible) and not CatSongs.Song[I].Main then
-      Count := Count + 1;
-
-    if (Count = 5) then
-      break;
-
-  end;
-
-  Result := Count;
-end;
-
 procedure TScreenSongMenu.ChangeJokerPage(Delta: integer);
 var
   Pages: integer;
@@ -332,7 +310,7 @@ end;
 
 procedure TScreenSongMenu.MenuShow(sMenu: byte);
 var
-  I, MSongs, Team: integer;
+  I, Team: integer;
 begin
   StopTextInput;
   Interaction := 0; // reset interaction
@@ -389,7 +367,6 @@ begin
       begin
         ID := 'ID_017';
         CurMenu := sMenu;
-        MSongs := CountMedleySongs;
 
         Text[0].Text := Language.Translate('SONG_MENU_NAME_MEDLEY');
 
@@ -397,7 +374,7 @@ begin
         Button[1].Visible := (Length(PlaylistMedley.Song)>0);
         Button[2].Visible := (Length(PlaylistMedley.Song)>0) or
           not CatSongs.Song[ScreenSong.Interaction].Main;
-        Button[3].Visible := (not ScreenSong.MakeMedley) and (MSongs > 1);
+        Button[3].Visible := not ScreenSong.MakeMedley;
         Button[4].Visible := true;
 
         SelectsS[0].Visible := false;
@@ -407,7 +384,7 @@ begin
         Button[0].Text[0].Text := Language.Translate('SONG_MENU_ADD_SONG');
         Button[1].Text[0].Text := Language.Translate('SONG_MENU_DELETE_SONG');
         Button[2].Text[0].Text := Language.Translate('SONG_MENU_START_MEDLEY');
-        Button[3].Text[0].Text := Format(Language.Translate('SONG_MENU_START_5_MEDLEY'), [MSongs]);
+        Button[3].Text[0].Text := Language.Translate('SONG_MENU_RANDOM_MEDLEY');
         Button[4].Text[0].Text := Language.Translate('SONG_MENU_CANCEL');
       end;
 
@@ -924,8 +901,8 @@ begin
 
           6: //Button 4
             begin
-              ScreenSong.StartMedley(5);
               Visible := False;
+              ScreenSong.PromptRandomMedley;
             end;
 
           7: // button 5
