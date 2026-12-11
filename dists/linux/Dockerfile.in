@@ -12,10 +12,21 @@ RUN apt-get install -y --no-install-recommends \
     libdbus-1-dev libsystemd-dev zlib1g-dev libffi-dev libexpat1-dev libxml2-dev libssl-dev libtool python3-pip python3-venv pkg-config \
     wget curl ca-certificates vim-common xxd desktop-file-utils libglib2.0-dev libcairo2-dev libfuse-dev libarchive-dev libgl1-mesa-glx
 
-RUN mkdir /tmp/fpcinst \
-    && wget --progress=dot:giga -O - %%fpcpackage%% | tar xC /tmp/fpcinst --strip-components=1 \
-    && (echo /usr/local ; echo n ; echo n) | (cd /tmp/fpcinst ; ./install.sh) \
-    && rm -Rf /tmp/fpcinst
+# The upstream ARM64 FPC 3.2.2 RTL uses glibc startup symbols removed in glibc 2.34.
+# Bookworm's ARM64 packages include the fix for linking against its glibc.
+RUN if [ "$(dpkg --print-architecture)" = arm64 ]; then \
+      apt-get install -y --no-install-recommends \
+        fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia; \
+    else \
+      mkdir /tmp/fpcinst \
+      && wget --progress=dot:giga -O /tmp/fpc.tar \
+        https://downloads.freepascal.org/fpc/dist/3.2.2/x86_64-linux/fpc-3.2.2.x86_64-linux.tar \
+      && echo "5adac308a5534b6a76446d8311fc340747cbb7edeaacfe6b651493ff3fe31e83  /tmp/fpc.tar" | sha256sum -c - \
+      && tar xf /tmp/fpc.tar -C /tmp/fpcinst --strip-components=1 \
+      && rm /tmp/fpc.tar \
+      && (echo /usr/local ; echo n ; echo n) | (cd /tmp/fpcinst ; ./install.sh) \
+      && rm -Rf /tmp/fpcinst; \
+    fi
 
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
