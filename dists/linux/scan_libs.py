@@ -10,6 +10,7 @@ import shutil
 
 system_libs = [
     'ld-linux.so.2',
+    'ld-linux-aarch64.so.1',
     'ld-linux-x86-64.so.2',
     'libanl.so.1',
     'libc.so.6',
