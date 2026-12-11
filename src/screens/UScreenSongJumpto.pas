@@ -1089,17 +1089,22 @@ begin
 end;
 
 procedure TScreenSongJumpto.SetTextFound(Count: cardinal; SelectedSong: TSong);
-var I, NewSelection: integer;
+var
+  I, NewSelection: integer;
+  Summary: UTF8String;
 begin
   if Count = 0 then
     Text[0].Text := Theme.SongJumpto.NoSongsFound
   else
     Text[0].Text := Format(Theme.SongJumpto.SongsFound, [Count]);
 
-  if FilterSummary = '' then
+  Summary := FilterSummary;
+  if fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist) then
+    PlaylistMan.ShowPlayListContext(fPlaylist, Summary)
+  else if Summary = '' then
     ScreenSong.HideCatTL
   else
-    ScreenSong.ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [FilterSummary]));
+    ScreenSong.ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [Summary]));
 
   //Set visSongs
   fVisSongs := Count;
