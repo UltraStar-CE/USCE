@@ -89,6 +89,7 @@ type
 
       procedure   RestoreSongOrder;
       procedure   SetPlayList(Index: Integer; SongID: Integer = -1);
+      procedure   ShowPlayListContext(Index: Integer; const SearchSummary: UTF8String = '');
       procedure   UnsetPlaylist;
 
       function    AddPlaylist(const Name: UTF8String): Cardinal;
@@ -406,14 +407,27 @@ begin
   //Set CurPlaylist
   CurPlaylist := Index;
 
-  //Show Cat in Topleft:
-  // Append order status to the displayed playlist name
-  if Playlists[Index].FixedOrder then
-    ScreenSong.ShowCatTLCustom(Format(Theme.Playlist.CatText,[Playlists[Index].Name + '  [Fixed Order: On]']))
-  else
-    ScreenSong.ShowCatTLCustom(Format(Theme.Playlist.CatText,[Playlists[Index].Name + '  [Fixed Order: Off]']));
+  ShowPlayListContext(Index);
 
   Result := True;
+end;
+
+procedure TPlayListManager.ShowPlayListContext(Index: Integer; const SearchSummary: UTF8String);
+var
+  Caption: UTF8String;
+begin
+  if (Index < 0) or (Index > High(Playlists)) then
+    Exit;
+
+  Caption := Playlists[Index].Name;
+  if Playlists[Index].FixedOrder then
+    Caption := Caption + '  [Fixed Order: On]'
+  else
+    Caption := Caption + '  [Fixed Order: Off]';
+  Caption := Format(Theme.Playlist.CatText, [Caption]);
+  if SearchSummary <> '' then
+    Caption := Caption + ' | ' + Format(Theme.SongJumpto.CatText, [SearchSummary]);
+  ScreenSong.ShowCatTLCustom(Caption);
 end;
 
 procedure TPlayListManager.SetPlayList(Index: Integer; SongID: Integer = -1);

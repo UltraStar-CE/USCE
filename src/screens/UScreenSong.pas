@@ -3710,7 +3710,7 @@ var
   Query, Shown: UTF8String;
   X, Y, W, H, TX, TY, TW, TH, FontSize: real;
   Panel: TThemeStatic; Bounds: TBoundsDbl;
-  LowChar, HighChar, MidChar, Count: integer;
+  LowChar, HighChar, MidChar, Count, PlaylistIndex: integer;
   function Abbreviated(Chars: integer): UTF8String;
   begin
     Result := '...' + UTF8Copy(Query, Count - Chars + 1, Chars);
@@ -3726,6 +3726,12 @@ begin
   if Query <> '' then Query := Language.Translate('SONG_TYPING_SEARCH') + ': ' + Query
   else if CatSongs.CatNumShow = -2 then Query := ScreenSongJumpto.SearchSummary;
   if Query = '' then Query := Language.Translate('SONG_TYPING_SEARCH_HINT');
+  if (PlaylistMan.Mode = smPlaylist) and ((CatSongs.CatNumShow = -3) or (CatSongs.CatNumShow = -2)) then
+  begin
+    PlaylistIndex := PlaylistMan.CurPlayList;
+    if (PlaylistIndex >= 0) and (PlaylistIndex <= High(PlaylistMan.Playlists)) then
+      Query := PlaylistMan.Playlists[PlaylistIndex].Name + ' | ' + Query;
+  end;
   Query := StringReplace(StringReplace(Query, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]);
   TX := Theme.Song.SearchText.X; TY := Theme.Song.SearchText.Y;
   TW := Theme.Song.SearchText.W; TH := Theme.Song.SearchText.H;
