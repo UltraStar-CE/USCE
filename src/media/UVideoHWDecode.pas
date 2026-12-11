@@ -54,6 +54,9 @@ function FindHWDecoder(CodecID: TAVCodecID; DefaultCodec: PAVCodec): PAVCodec;
 // if no device could be used.
 function AttachHWDevice(CodecCtx: PAVCodecContext; Codec: PAVCodec): integer;
 
+// Try a texture-ready software format before the hardware device's own format.
+function DownloadHWFrame(Dst, Src: PAVFrame; var PreferredFormat: integer): integer;
+
 // Releases the shared hardware devices.
 procedure FreeHWDevices();
 
@@ -209,6 +212,20 @@ begin
       Config := avcodec_get_hw_config(Codec, I);
     end;
   end;
+end;
+
+function DownloadHWFrame(Dst, Src: PAVFrame; var PreferredFormat: integer): integer;
+begin
+  if PreferredFormat >= 0 then
+  begin
+    Dst^.format := PreferredFormat;
+    Result := av_hwframe_transfer_data(Dst, Src, 0);
+    if Result >= 0 then
+      Exit;
+    PreferredFormat := -1;
+    av_frame_unref(Dst);
+  end;
+  Result := av_hwframe_transfer_data(Dst, Src, 0);
 end;
 
 procedure FreeHWDevices();

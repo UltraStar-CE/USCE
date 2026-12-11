@@ -101,13 +101,14 @@ type
     AV_SAMPLE_FMT_FLT,
     AV_SAMPLE_FMT_DBL
   );
+const
+  AV_PIX_FMT_RGB24 = 2;
+  AV_PIX_FMT_BGR24 = 3;
+  AV_PIX_FMT_RGBA = 26;
+  AV_PIX_FMT_BGRA = 28;
+type
+  TAVPixelFormat = cenum;
   PAVPixelFormat = ^TAVPixelFormat;
-  TAVPixelFormat = (
-    AV_PIX_FMT_RGB24 = 2,
-    AV_PIX_FMT_BGR24,
-    AV_PIX_FMT_RGBA = 26,
-    AV_PIX_FMT_BGRA = 28
-  );
   TAVMediaType = (
     AVMEDIA_TYPE_VIDEO,
     AVMEDIA_TYPE_AUDIO
@@ -142,7 +143,7 @@ type
     we_do_not_use_flags: cint;
     color_range: TAVColorRange;
     we_do_not_use_color_primaries: cenum;
-    we_do_not_use_color_trc: cenum;
+    color_trc: cenum;
     colorspace: TAVColorSpace;
     do_not_instantiate_this_record: incomplete_record;
   end;
@@ -183,6 +184,8 @@ function av_frame_alloc(): PAVFrame; cdecl; external av__util;
 procedure av_frame_free(frame: PPAVFrame); cdecl; external av__util;
 procedure av_frame_unref(frame: PAVFrame); cdecl; external av__util;
 function av_frame_clone(src: PAVFrame): PAVFrame; cdecl; external av__util;
+function av_frame_get_buffer(frame: PAVFrame; align: cint): cint; cdecl; external av__util;
+function av_get_pix_fmt(name: PAnsiChar): TAVPixelFormat; cdecl; external av__util;
 function av_buffer_ref(buf: PAVBufferRef): PAVBufferRef; cdecl; external av__util;
 procedure av_buffer_unref(buf: PPAVBufferRef); cdecl; external av__util;
 function av_hwdevice_ctx_create(device_ctx: PPAVBufferRef; type_: TAVHWDeviceType; device: PAnsiChar; opts: PAVDictionary; flags: cint): cint; cdecl; external av__util;
