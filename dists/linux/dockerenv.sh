@@ -23,15 +23,11 @@ targetarch="${ARCH-$(uname -m)}"
 if [ "$targetarch" == "x86_64" ]; then
 	imagename="usce/buildenv:bookworm"
 	from="debian:bookworm"
-	fpcpackage="https://downloads.freepascal.org/fpc/dist/3.2.2/x86_64-linux/fpc-3.2.2.x86_64-linux.tar"
-	fpcsha256="5adac308a5534b6a76446d8311fc340747cbb7edeaacfe6b651493ff3fe31e83"
 	prefixcmd="linux64"
 	platform="linux/amd64"
 elif [ "$targetarch" == "aarch64" ]; then
 	imagename="usce/buildenv:bookworm-aarch64"
 	from="debian:bookworm"
-	fpcpackage="https://downloads.freepascal.org/fpc/dist/3.2.2/aarch64-linux/fpc-3.2.2.aarch64-linux.tar"
-	fpcsha256="b39470f9b6b5b82f50fc8680a5da37d2834f2129c65c24c5628a80894d565451"
 	prefixcmd="linux64"
 	platform="linux/arm64"
 else
@@ -39,11 +35,7 @@ else
 	exit 1
 fi
 
-replacements="
-	s!%%from%%!$from!g;
-	s!%%fpcpackage%%!$fpcpackage!g;
-	s!%%fpcsha256%%!$fpcsha256!g;
-"
+replacements="s!%%from%%!$from!g"
 
 if [ "$only_dockerfile" = 1 ] ; then
 	sed -r "$replacements" Dockerfile.in
