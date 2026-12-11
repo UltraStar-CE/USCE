@@ -1,161 +1,112 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "3cde228f395436adbfadaa539b6ab5306f764ed0",
-  "sha": "b669b138d8395e254221ab96800baca5c9e78f3f",
-  "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/3cde228f395436adbfadaa539b6ab5306f764ed0...b669b138d8395e254221ab96800baca5c9e78f3f",
+  "from": "b669b138d8395e254221ab96800baca5c9e78f3f",
+  "sha": "80a94ec29949ddd445e97fd6cdea99f8d365ca9c",
+  "meaning": "Assessed upstream tip, not a claim that changes have been incorporated",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/b669b138d8395e254221ab96800baca5c9e78f3f...80a94ec29949ddd445e97fd6cdea99f8d365ca9c",
   "commits": [
     {
-      "sha": "9fb41e9bb4589a26a7c11828cf1e26bc9f65f8b1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9fb41e9bb4589a26a7c11828cf1e26bc9f65f8b1",
-      "authoredAt": "2026-10-02T23:58:57Z",
-      "subject": "Add -song parameter to sing a single song and exit"
+      "sha": "764d8e3609e52431db197836ff932e73c776e8ef",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/764d8e3609e52431db197836ff932e73c776e8ef",
+      "authoredAt": "2026-12-03T22:35:59Z",
+      "subject": "Medley support for party mode."
     },
     {
-      "sha": "4ae18b218278bebcf97e3375c2df255c4d96c5ec",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4ae18b218278bebcf97e3375c2df255c4d96c5ec",
-      "authoredAt": "2026-10-03T12:07:37Z",
-      "subject": "Load player avatars in single song mode"
+      "sha": "2c175d035083f50e8d55c0cdb0734312532694e1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2c175d035083f50e8d55c0cdb0734312532694e1",
+      "authoredAt": "2026-12-04T10:51:33Z",
+      "subject": "Address review feedback."
     },
     {
-      "sha": "4a9b859b5d37f9993c7b548d9e9963eed0275a13",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4a9b859b5d37f9993c7b548d9e9963eed0275a13",
-      "authoredAt": "2026-10-11T17:11:17Z",
-      "subject": "Extract player setup from the name screen into a method"
+      "sha": "ba5dd5434322e3b1c5f7c3d3a040e433480be7ef",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ba5dd5434322e3b1c5f7c3d3a040e433480be7ef",
+      "authoredAt": "2026-12-04T22:12:37Z",
+      "subject": "Address additional feedback."
     },
     {
-      "sha": "f847a6864a81c43540045255a391d99d3928e659",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f847a6864a81c43540045255a391d99d3928e659",
-      "authoredAt": "2026-10-11T17:11:48Z",
-      "subject": "Use the name screen's player setup in the song screen"
+      "sha": "21f3052fedcff035c9ec46c5b8f8f1bfe5cdb022",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/21f3052fedcff035c9ec46c5b8f8f1bfe5cdb022",
+      "authoredAt": "2026-12-04T22:16:41Z",
+      "subject": "Merge branch 'master' into medley-in-party-mode"
     },
     {
-      "sha": "22f0d7c14c3c180d65251266d168fd83bca8dc48",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/22f0d7c14c3c180d65251266d168fd83bca8dc48",
-      "authoredAt": "2026-10-11T17:12:11Z",
-      "subject": "Load only the given song when -song is used"
+      "sha": "788de2d160ae780aeba7285657aa86d0491f4f4b",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/788de2d160ae780aeba7285657aa86d0491f4f4b",
+      "authoredAt": "2026-12-07T20:47:12Z",
+      "subject": "Use CurPlayList for Medleys in Party mode."
     },
     {
-      "sha": "dc5a2f55f099dfdb36d8b359aed2c2b650ed493c",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/dc5a2f55f099dfdb36d8b359aed2c2b650ed493c",
-      "authoredAt": "2026-10-11T17:12:34Z",
-      "subject": "Move single song start to UMain"
+      "sha": "6734e7d3bf45092f41c721eb124745809561160d",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/6734e7d3bf45092f41c721eb124745809561160d",
+      "authoredAt": "2026-12-08T20:40:30Z",
+      "subject": "Define and pass MEDLEY_SONG_COUNT parameter"
     },
     {
-      "sha": "f3f349b644bb1af007bada3205e704246541d3d1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f3f349b644bb1af007bada3205e704246541d3d1",
-      "authoredAt": "2026-10-11T17:25:42Z",
-      "subject": "Shorten the -song help text"
+      "sha": "11d88d0a4807f398af977b83652b5d568d8cb3b1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/11d88d0a4807f398af977b83652b5d568d8cb3b1",
+      "authoredAt": "2026-12-10T15:25:40Z",
+      "subject": "Merge branch 'master' into medley-in-party-mode"
     },
     {
-      "sha": "327ee94532101d01a3fa5c30eeeb12dc10f4b7a2",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/327ee94532101d01a3fa5c30eeeb12dc10f4b7a2",
-      "authoredAt": "2026-11-30T21:31:14Z",
-      "subject": "chore: remove some more dead core"
+      "sha": "6460baaf950f2c016638cff846e0bbfead421960",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/6460baaf950f2c016638cff846e0bbfead421960",
+      "authoredAt": "2026-12-10T15:54:44Z",
+      "subject": "AI-assisted translations, refined only German."
     },
     {
-      "sha": "9bcec9b46f90cbd75fee9adbc2fe0b323ee6959e",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9bcec9b46f90cbd75fee9adbc2fe0b323ee6959e",
-      "authoredAt": "2026-12-09T15:53:09Z",
-      "subject": "fix: check note visibility per player in SingDrawLine"
+      "sha": "a3b673086bb4fcf83bb4e978330d5e039eece9eb",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a3b673086bb4fcf83bb4e978330d5e039eece9eb",
+      "authoredAt": "2026-12-10T15:57:00Z",
+      "subject": "Merge branch 'master' into medley-in-party-mode"
     },
     {
-      "sha": "966c8f575c26039263e738709c7cce99cad2708e",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/966c8f575c26039263e738709c7cce99cad2708e",
-      "authoredAt": "2026-12-06T14:05:02Z",
-      "subject": "Add --enable-flatpak configuration option"
+      "sha": "a215c0deca0c416fc28a4518a8c62ecc9e343a15",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a215c0deca0c416fc28a4518a8c62ecc9e343a15",
+      "authoredAt": "2026-12-10T16:05:21Z",
+      "subject": "Fix merge from master regression."
     },
     {
-      "sha": "f376fef0300ec156c5ca2af2ab3a0313e7ef59ab",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f376fef0300ec156c5ca2af2ab3a0313e7ef59ab",
-      "authoredAt": "2026-12-06T14:20:57Z",
-      "subject": "Upstream debinfo.patch"
+      "sha": "e205bdf5c3f8373cd4e5e46a399c85b366b49588",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e205bdf5c3f8373cd4e5e46a399c85b366b49588",
+      "authoredAt": "2026-12-10T21:00:43Z",
+      "subject": "Remove previous return values."
     },
     {
-      "sha": "e064fe10cfa66a6f2444815f1a18069ff11c80ae",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e064fe10cfa66a6f2444815f1a18069ff11c80ae",
-      "authoredAt": "2026-12-06T14:34:01Z",
-      "subject": "Upstream find-debinfo.patch"
+      "sha": "c9c626fdf5cd84ff819a35315bfea10387c571f4",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c9c626fdf5cd84ff819a35315bfea10387c571f4",
+      "authoredAt": "2026-12-10T21:09:55Z",
+      "subject": "Restore the party mode chosen in Party Options"
     },
     {
-      "sha": "d204e5aa8b20a21d1aa6b9940d4dd20e13f08646",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/d204e5aa8b20a21d1aa6b9940d4dd20e13f08646",
-      "authoredAt": "2026-12-07T00:35:37Z",
-      "subject": "Upstream install-data.patch"
+      "sha": "38b93db8abf549c071d4a5bc749859e9a4667cbe",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/38b93db8abf549c071d4a5bc749859e9a4667cbe",
+      "authoredAt": "2026-12-10T21:24:05Z",
+      "subject": "Fix medley selection to open only the party’s configured category or playlist."
     },
     {
-      "sha": "ce44b96bc9717975d5c42606e2f549cf32f07671",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ce44b96bc9717975d5c42606e2f549cf32f07671",
-      "authoredAt": "2026-12-07T00:43:58Z",
-      "subject": "Upstream instructions.patch"
+      "sha": "87f9b4c085267ffd0bb127b85e29e751842a56f3",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/87f9b4c085267ffd0bb127b85e29e751842a56f3",
+      "authoredAt": "2026-12-10T21:30:25Z",
+      "subject": "Removed shadowed nested functions"
     },
     {
-      "sha": "a48ad3445098af2b95bb01a1a3cc3e9146b5d847",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a48ad3445098af2b95bb01a1a3cc3e9146b5d847",
-      "authoredAt": "2026-12-07T03:43:05Z",
-      "subject": "Upstream ldflags.patch"
+      "sha": "ece31719ded9a2fab39bcc6f16e57f6d62111520",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ece31719ded9a2fab39bcc6f16e57f6d62111520",
+      "authoredAt": "2026-12-10T21:34:59Z",
+      "subject": "Add medley descriptions to help screen"
     },
     {
-      "sha": "bce7613d8ebdac03fd09088cd7b2f2994cc0ec1d",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/bce7613d8ebdac03fd09088cd7b2f2994cc0ec1d",
-      "authoredAt": "2026-12-10T14:27:02Z",
-      "subject": "Merge pull request #1515 from UltraStar-Deluxe/flatpak"
+      "sha": "09c56b237cf486603858bb3eb7098d63fa85b3de",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/09c56b237cf486603858bb3eb7098d63fa85b3de",
+      "authoredAt": "2026-12-11T08:12:49Z",
+      "subject": "Fix Esc behaviour"
     },
     {
-      "sha": "1baa09d22e4d6a3e94b59dcf8e4849c004f2aea1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1baa09d22e4d6a3e94b59dcf8e4849c004f2aea1",
-      "authoredAt": "2026-12-10T15:02:15Z",
-      "subject": "Merge pull request #1444 from Yannis4444/single-song"
-    },
-    {
-      "sha": "f82513187a5beabaeff2fd860a2c7270ed2136f9",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f82513187a5beabaeff2fd860a2c7270ed2136f9",
-      "authoredAt": "2026-12-10T15:22:32Z",
-      "subject": "Merge pull request #1520 from UltraStar-Deluxe/fix/notes-visible-per-player"
-    },
-    {
-      "sha": "b669b138d8395e254221ab96800baca5c9e78f3f",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/b669b138d8395e254221ab96800baca5c9e78f3f",
-      "authoredAt": "2026-12-10T15:23:59Z",
-      "subject": "Merge pull request #1500 from UltraStar-Deluxe/chore/remove-dead-code"
+      "sha": "80a94ec29949ddd445e97fd6cdea99f8d365ca9c",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/80a94ec29949ddd445e97fd6cdea99f8d365ca9c",
+      "authoredAt": "2026-12-11T19:37:49Z",
+      "subject": "Merge pull request #1505 from UltraStar-Deluxe/medley-in-party-mode"
     }
-  ],
-  "assessment": {
-    "assessedAt": "2026-12-11",
-    "assessedAgainst": "896a9da72478ecbc074672b25cc23f18093bafd8",
-    "outcomes": {
-      "9fb41e9bb458": "USCE #47 already supports -song for a specific file.",
-      "4ae18b218278": "USCE StartSingleSong uses LoadPlayersFromIni with avatars.",
-      "4a9b859b5d37": "USCE shares LoadPlayersFromIni in player setup.",
-      "f847a6864a81": "USCE song screen uses that same helper and retains its avatar handling.",
-      "22f0d7c14c3c": "USCE requests only the explicit chart when -song is used.",
-      "dc5a2f55f099": "USCE starts the single song from UMain and exits on finish or abort.",
-      "f3f349b644bb": "USCE already includes -song in its CLI help.",
-      "327ee9453210": "Exact upstream head addressed by USCE #503; fork-specific live helpers were retained.",
-      "9bcec9b46f90": "USCE main already checks NotesVisible by PlayerIndex in the shared drawing paths.",
-      "966c8f575c26": "The Flathub configure switch supports its package and debug extensions. USCE uses its own manifest and desktop-install switch.",
-      "f376fef0300e": "Flathub .Debug symbol flags do not apply to USCE packaging.",
-      "e064fe10cfa6": "The Flathub .Debug working directory does not apply to USCE packaging.",
-      "d204e5aa8b20": "USCE #533 installs Linux desktop integration and keeps one desktop metadata component in AppImage.",
-      "ce44b96bc971": "USCE #533 documents the native and sandboxed Flatpak song locations.",
-      "a48ad3445098": "USCE already passes hardening flags directly to the linker from its manifest.",
-      "bce7613d8ebd": "Verified merge tree. Applicable packaging changes landed in USCE #533.",
-      "1baa09d22e4d": "Verified merge tree. No additional changes to the previously adopted single-song mode.",
-      "f82513187a5b": "Verified merge tree. No additional note visibility changes.",
-      "b669b138d839": "Verified merge tree. No additional dead-code cleanup outside the previously assessed patch."
-    },
-    "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1444",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1500",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1515",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1520"
-    ],
-    "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/47",
-      "https://github.com/UltraStar-CE/USCE/pull/503",
-      "https://github.com/UltraStar-CE/USCE/pull/533",
-      "https://github.com/UltraStar-CE/USCE/blob/896a9da72478ecbc074672b25cc23f18093bafd8/src/base/UDraw.pas"
-    ]
-  }
+  ]
 }
