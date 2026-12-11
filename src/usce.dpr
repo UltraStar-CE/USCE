@@ -266,6 +266,7 @@ uses
   UVideo_MPV                in 'media\UVideo_MPV.pas',
 {$ENDIF}
 {$IFDEF UseFFmpegVideo}
+  UVideoHWDecode            in 'media\UVideoHWDecode.pas',
   UVideo                    in 'media\UVideo.pas',
 {$ENDIF}
 {$IFDEF UseProjectM}

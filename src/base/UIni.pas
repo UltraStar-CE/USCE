@@ -193,8 +193,8 @@ type
       PreferredCodecNames: string;
 {$IFDEF UseMpvVideo}
       VideoBackend: string;
-      VideoHardwareDecoding: string;
 {$ENDIF}
+      VideoHardwareDecoding: string;
 
       // Sound
       MicBoost:       integer;
@@ -1972,13 +1972,13 @@ begin
     Log.LogError('Unknown VideoBackend; using ffmpeg', 'TIni.Load');
     VideoBackend := 'ffmpeg';
   end;
+{$ENDIF}
   VideoHardwareDecoding := LowerCase(IniFile.ReadString('Graphics', 'VideoHardwareDecoding', 'auto'));
   if (VideoHardwareDecoding <> 'auto') and (VideoHardwareDecoding <> 'no') then
   begin
     Log.LogError('Unknown VideoHardwareDecoding; using auto', 'TIni.Load');
     VideoHardwareDecoding := 'auto';
   end;
-{$ENDIF}
 
   ClickSound := ReadArrayIndex(IClickSound, IniFile, 'Sound', 'ClickSound', IGNORE_INDEX, 'Original');
   SynthTone := ReadArrayIndex(ISynthTone, IniFile, 'Sound', 'SynthTone', IGNORE_INDEX, 'Organ');
@@ -2240,8 +2240,8 @@ begin
     IniFile.WriteString('Graphics', 'VideoEnabled', IVideoEnabled[VideoEnabled]);
 {$IFDEF UseMpvVideo}
     IniFile.WriteString('Graphics', 'VideoBackend', VideoBackend);
-    IniFile.WriteString('Graphics', 'VideoHardwareDecoding', VideoHardwareDecoding);
 {$ENDIF}
+    IniFile.WriteString('Graphics', 'VideoHardwareDecoding', VideoHardwareDecoding);
 
     IniFile.WriteString('Sound', 'ClickSound', IClickSound[ClickSound]);
     IniFile.WriteString('Sound', 'SynthTone', ISynthTone[SynthTone]);

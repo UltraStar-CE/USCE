@@ -790,9 +790,9 @@ begin
   Ini := TIni.Create;
   {$IFDEF UseMpvVideo}
   Ini.VideoBackend:='mpv';
+  {$ENDIF}
   Ini.VideoHardwareDecoding:=ParamStr(3);
   if Ini.VideoHardwareDecoding='' then Ini.VideoHardwareDecoding:='no';
-  {$ENDIF}
   SDL_SetHint(SDL_HINT_WINDOWS_DISABLE_THREAD_NAMING, '1');
   if SDL_Init(SDL_INIT_VIDEO or SDL_INIT_TIMER) <> 0 then
     raise Exception.Create('SDL initialization failed: ' + string(SDL_GetError()));
