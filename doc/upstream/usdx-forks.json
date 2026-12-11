@@ -10528,37 +10528,61 @@
     {
       "repository": "CactusQ/USDX",
       "branch": "longq",
-      "head": "c6266ba6cbeb72d924d826f2fac2340a383787de",
-      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
-      "comparisonBase": "a65c9080e51259ad36e34e1b2e97f532593e711f",
+      "head": "c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85",
+      "upstreamHead": "b669b138d8395e254221ab96800baca5c9e78f3f",
+      "comparisonBase": "c6266ba6cbeb72d924d826f2fac2340a383787de",
       "comparisonKind": "since-checkpoint",
-      "ahead": 4,
+      "ahead": 8,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/a65c9080e51259ad36e34e1b2e97f532593e711f...c6266ba6cbeb72d924d826f2fac2340a383787de",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c6266ba6cbeb72d924d826f2fac2340a383787de...c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85",
       "novelCommits": [
         {
-          "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
-          "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
+          "sha": "9b8fbe02d963ab07d010bbd73c50a450f52dcbbc",
+          "title": "ASK5113_1209: dev build installs to ~/.local/state/ultrastar_dev, /Applications keeps one UltraStar app (the promoted one)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T20:25:17Z"
+          "authoredAt": "2026-12-09T06:06:42Z"
         },
         {
-          "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
-          "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
+          "sha": "cbafc0db2b66ae82cbbab83a6351773dc4ba827b",
+          "title": "longq: export song position for Karaoke FX key follow",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:03:12Z"
+          "authoredAt": "2026-12-10T19:38:01Z"
         },
         {
-          "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
-          "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+          "sha": "c590cbed4a611512f5d2b807085a19d02e9e936b",
+          "title": "longq: game volume up to 200% (operator 12-10), boost above 100 stops at -1 dBTP, unknown peak = no boost (#10673)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:16:18Z"
+          "authoredAt": "2026-12-10T19:43:51Z"
         },
         {
-          "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
-          "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+          "sha": "416080a0fd919f5fcf12bfc02a00d1e6672b92f4",
+          "title": "longq odtest: 200% peak-cap cases",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:16:19Z"
+          "authoredAt": "2026-12-10T19:44:09Z"
+        },
+        {
+          "sha": "7b18534e662c155badcc5414d642ad52e84d4902",
+          "title": "longq ondemand: only the n-word is censored (operator 12-10), regression test faggot/chink/spic shown in full",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T19:54:26Z"
+        },
+        {
+          "sha": "95dea4e294f85335ed9774648f50abf29d5ad677",
+          "title": "longq reading line: Korean/Japanese syllables of one word joined with '-' (operator 12-10, easier to pronounce)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:14:31Z"
+        },
+        {
+          "sha": "900493682ae3c2781be3fbe26c999346c27d2055",
+          "title": "on-demand: keep Hangul/kana in query matching + bracketed alt titles (operator 12-10 Korean on-demand); 'IU 좋은 날', '김광석 서른 즈음에' now resolve",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:28:40Z"
+        },
+        {
+          "sha": "c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85",
+          "title": "reading line: whole-word Hangul notes split per syllable (eo-jjeom); on-demand builds write the reading line (operator 12-10)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:29:29Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -10566,57 +10590,127 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
-          "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
+          "sha": "9b8fbe02d963ab07d010bbd73c50a450f52dcbbc",
+          "title": "ASK5113_1209: dev build installs to ~/.local/state/ultrastar_dev, /Applications keeps one UltraStar app (the promoted one)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T20:25:17Z"
+          "authoredAt": "2026-12-09T06:06:42Z"
         },
         {
-          "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
-          "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
+          "sha": "cbafc0db2b66ae82cbbab83a6351773dc4ba827b",
+          "title": "longq: export song position for Karaoke FX key follow",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:03:12Z"
+          "authoredAt": "2026-12-10T19:38:01Z"
         },
         {
-          "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
-          "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+          "sha": "c590cbed4a611512f5d2b807085a19d02e9e936b",
+          "title": "longq: game volume up to 200% (operator 12-10), boost above 100 stops at -1 dBTP, unknown peak = no boost (#10673)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:16:18Z"
+          "authoredAt": "2026-12-10T19:43:51Z"
         },
         {
-          "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
-          "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+          "sha": "416080a0fd919f5fcf12bfc02a00d1e6672b92f4",
+          "title": "longq odtest: 200% peak-cap cases",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:16:19Z"
+          "authoredAt": "2026-12-10T19:44:09Z"
+        },
+        {
+          "sha": "7b18534e662c155badcc5414d642ad52e84d4902",
+          "title": "longq ondemand: only the n-word is censored (operator 12-10), regression test faggot/chink/spic shown in full",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T19:54:26Z"
+        },
+        {
+          "sha": "95dea4e294f85335ed9774648f50abf29d5ad677",
+          "title": "longq reading line: Korean/Japanese syllables of one word joined with '-' (operator 12-10, easier to pronounce)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:14:31Z"
+        },
+        {
+          "sha": "900493682ae3c2781be3fbe26c999346c27d2055",
+          "title": "on-demand: keep Hangul/kana in query matching + bracketed alt titles (operator 12-10 Korean on-demand); 'IU 좋은 날', '김광석 서른 즈음에' now resolve",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:28:40Z"
+        },
+        {
+          "sha": "c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85",
+          "title": "reading line: whole-word Hangul notes split per syllable (eo-jjeom); on-demand builds write the reading line (operator 12-10)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:29:29Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
-          "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
+          "sha": "9b8fbe02d963ab07d010bbd73c50a450f52dcbbc",
+          "title": "ASK5113_1209: dev build installs to ~/.local/state/ultrastar_dev, /Applications keeps one UltraStar app (the promoted one)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T20:25:17Z"
+          "authoredAt": "2026-12-09T06:06:42Z"
         },
         {
-          "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
-          "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
+          "sha": "cbafc0db2b66ae82cbbab83a6351773dc4ba827b",
+          "title": "longq: export song position for Karaoke FX key follow",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:03:12Z"
+          "authoredAt": "2026-12-10T19:38:01Z"
         },
         {
-          "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
-          "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+          "sha": "c590cbed4a611512f5d2b807085a19d02e9e936b",
+          "title": "longq: game volume up to 200% (operator 12-10), boost above 100 stops at -1 dBTP, unknown peak = no boost (#10673)",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:16:18Z"
+          "authoredAt": "2026-12-10T19:43:51Z"
         },
         {
-          "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
-          "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+          "sha": "416080a0fd919f5fcf12bfc02a00d1e6672b92f4",
+          "title": "longq odtest: 200% peak-cap cases",
           "author": "Long Nguyen",
-          "authoredAt": "2026-12-07T22:16:19Z"
+          "authoredAt": "2026-12-10T19:44:09Z"
+        },
+        {
+          "sha": "7b18534e662c155badcc5414d642ad52e84d4902",
+          "title": "longq ondemand: only the n-word is censored (operator 12-10), regression test faggot/chink/spic shown in full",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T19:54:26Z"
+        },
+        {
+          "sha": "95dea4e294f85335ed9774648f50abf29d5ad677",
+          "title": "longq reading line: Korean/Japanese syllables of one word joined with '-' (operator 12-10, easier to pronounce)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:14:31Z"
+        },
+        {
+          "sha": "900493682ae3c2781be3fbe26c999346c27d2055",
+          "title": "on-demand: keep Hangul/kana in query matching + bracketed alt titles (operator 12-10 Korean on-demand); 'IU 좋은 날', '김광석 서른 즈음에' now resolve",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:28:40Z"
+        },
+        {
+          "sha": "c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85",
+          "title": "reading line: whole-word Hangul notes split per syllable (eo-jjeom); on-demand builds write the reading line (operator 12-10)",
+          "author": "Long Nguyen",
+          "authoredAt": "2026-12-10T20:29:29Z"
         }
       ],
       "assessment": {
+        "decision": "not-adopted",
+        "assessedAgainst": "a3cb1922751c4c92759105c07f2deaf04996aff8",
+        "assessedAt": "2026-12-11",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/a3cb1922751c4c92759105c07f2deaf04996aff8/docs/usce-game-bridge-ipc.md",
+          "https://github.com/UltraStar-CE/USCE/blob/a3cb1922751c4c92759105c07f2deaf04996aff8/src/base/USongs.pas#L1106"
+        ],
+        "reason": "The install, position file and gain changes serve the fork’s macOS deployment and Karaoke FX. The remaining work is for its own on-demand song and lyric generation pipeline.",
+        "reviewedCommitCount": 8,
+        "outcomes": {
+          "9b8fbe02d963": "Fork-only macOS development install and promotion paths.",
+          "cbafc0db2b66": "A position file for the fork-specific Karaoke FX process. USCE already exposes song.position on its game bridge.",
+          "c590cbed4a61": "Optional volume boost depends on the fork’s gain control file and scanned loudness and peak metadata.",
+          "416080a0fd91": "Regression tests for the same fork-specific gain path.",
+          "7b18534e662c": "Filtering policy for the fork’s on-demand generated charts. USCE reads the lyrics from the user’s chart.",
+          "95dea4e294f8": "Hyphenated Korean/Japanese reading line in the fork’s chart generator.",
+          "900493682ae3": "Query and alternative-title matching for the fork’s on-demand request tool. USCE already transliterates local song searches.",
+          "c2c15a7985b7": "Hangul reading tracks in the fork’s generated charts."
+        }
+      },
+      "previousHead": "c6266ba6cbeb72d924d826f2fac2340a383787de",
+      "previousAssessment": {
         "decision": "not-adopted",
         "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
         "assessedAt": "2026-12-08",
@@ -10627,18 +10721,6 @@
         ],
         "reason": "Keep USCE song-end handling and the existing skip behavior. The maintainer declined the new S-key outro shortcut. The fork uses a fixed delay after the last note to trigger Finish, while USCE can wait for delayed microphone scoring before finishing. Keep the existing Delay wording for the configured compensation values. The remaining cover updater and backfill reports are tools for this fork's library pipeline.",
         "reviewedCommitCount": 4
-      },
-      "previousHead": "a65c9080e51259ad36e34e1b2e97f532593e711f",
-      "previousAssessment": {
-        "decision": "already-covered",
-        "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
-        "assessedAt": "2026-12-07",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/pull/405",
-          "https://github.com/UltraStar-CE/USCE/blob/329c593d42b042008362ab30a2405e6e2c98edfe/src/base/UAudioCalibration.pas"
-        ],
-        "reason": "The standalone chirp estimator and fixtures are not connected to the fork capture or scoring path. USCE already calibrates game-detected pitch in player setup and saves the measured slot delay. The other commit retries a fork-only backfill job and changes its local LaunchAgent.",
-        "reviewedCommitCount": 2
       },
       "assessmentHistory": [
         {
@@ -11236,6 +11318,47 @@
             ],
             "reason": "The standalone chirp estimator and fixtures are not connected to the fork capture or scoring path. USCE already calibrates game-detected pitch in player setup and saves the measured slot delay. The other commit retries a fork-only backfill job and changes its local LaunchAgent.",
             "reviewedCommitCount": 2
+          }
+        },
+        {
+          "head": "c6266ba6cbeb72d924d826f2fac2340a383787de",
+          "commits": [
+            {
+              "sha": "2afccc67de712d45352fca3b23ebfe8f0930affa",
+              "title": "English menu text says latency, not delay (#10599); applies on the next rebuild",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-12-07T20:25:17Z"
+            },
+            {
+              "sha": "ec808e5f2a1d880c48b9b04d9121f8b90df2d14c",
+              "title": "longq: cover art fetcher reads BOM headers, never takes another artist's art, runs after the night backfill (#5850)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-12-07T22:03:12Z"
+            },
+            {
+              "sha": "364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+              "title": "longq: S after the last note ends the song like a natural end (#5091 skip outro)",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-12-07T22:16:18Z"
+            },
+            {
+              "sha": "c6266ba6cbeb72d924d826f2fac2340a383787de",
+              "title": "longq: report the cost of a full pitch backfill + worst songs (#5102); shown on every report rebuild",
+              "author": "Long Nguyen",
+              "authoredAt": "2026-12-07T22:16:19Z"
+            }
+          ],
+          "assessment": {
+            "decision": "not-adopted",
+            "assessedAgainst": "1df265efabad780228225d76732b8bb1d913cc76",
+            "assessedAt": "2026-12-08",
+            "usceReferences": [
+              "https://github.com/CactusQ/USDX/commit/364b6271f235c3d0cc3985b7499a3edee88a2ec4",
+              "https://github.com/UltraStar-CE/USCE/blob/1df265efabad780228225d76732b8bb1d913cc76/src/screens/views/UScreenSingView.pas#L940",
+              "https://github.com/UltraStar-CE/USCE/blob/1df265efabad780228225d76732b8bb1d913cc76/src/screens/controllers/UScreenSingController.pas#L2153"
+            ],
+            "reason": "Keep USCE song-end handling and the existing skip behavior. The maintainer declined the new S-key outro shortcut. The fork uses a fixed delay after the last note to trigger Finish, while USCE can wait for delayed microphone scoring before finishing. Keep the existing Delay wording for the configured compensation values. The remaining cover updater and backfill reports are tools for this fork's library pipeline.",
+            "reviewedCommitCount": 4
           }
         }
       ]
