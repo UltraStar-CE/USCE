@@ -1149,7 +1149,10 @@ begin
     else
     begin
       ScreenSing.Lyrics.Draw(LyricsState.MidBeat);
-      SingDrawLyricHelper(0, 20, 380, Theme.LyricBar.IndicatorYOffset);
+      // Keep the left margin and aim at the theme's lyric center.
+      SingDrawLyricHelper(0, 20,
+        ScreenSing.Lyrics.UpperLineX + ScreenSing.Lyrics.UpperLineW / 2 - 20,
+        Theme.LyricBar.IndicatorYOffset);
     end;
   end;
 end;
