@@ -105,7 +105,10 @@ task_projectm() {
 	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF
 	make $makearg
 	make install
-	ln -s /usr/lib/x86_64-linux-gnu/pkgconfig/gl.pc $PREFIX/lib/pkgconfig/opengl.pc
+	local gl_pkgconfig
+	gl_pkgconfig=$(pkg-config --variable=pcfiledir gl)
+	test -f "$gl_pkgconfig/gl.pc"
+	ln -s "$gl_pkgconfig/gl.pc" "$PREFIX/lib/pkgconfig/opengl.pc"
 }
 
 task_desktop_file_utils() {
