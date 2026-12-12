@@ -378,7 +378,7 @@ jobs:
       - name: Build
         run: |
           cd dists/linux
-          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_THEMES_DIR=/src/.release-themes/bundle make compress
+          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_RUN_SONG_TESTS=1 USCE_THEMES_DIR=/src/.release-themes/bundle make compress
           mv USCE*.AppImage ../../USCE-linux-${{ env.versionName }}.AppImage
       - name: Upload Image Artifact
         uses: actions/upload-artifact@v6
