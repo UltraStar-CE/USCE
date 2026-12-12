@@ -85,7 +85,9 @@ async function planRelease({github, context, core}) {
 function releasePackages(version) {
   if (!versionPattern.test(version)) throw Error('Invalid release version');
   return ['USCE-windows-installer-' + version + '.exe', 'USCE-windows-portable-' + version + '.zip',
-    'USCE-linux-' + version + '.AppImage', 'USCE-linux-deb-' + version + '.deb',
+    'USCE-linux-' + version + '.AppImage', 'USCE-linux-aarch64-' + version + '.AppImage',
+    'USCE-linux-deb-' + version + '.deb', 'USCE-linux-deb-arm64-' + version + '.deb',
+    'USCE-linux-binary-amd64-' + version + '.tar.gz', 'USCE-linux-binary-arm64-' + version + '.tar.gz',
     'USCE-linux-flatpak-x86_64.flatpak', 'USCE-linux-flatpak-aarch64.flatpak',
     'USCE-mac-ARM-' + version + '.dmg', 'USCE-mac-x86-' + version + '.dmg'];
 }
@@ -134,7 +136,7 @@ async function verifyPublishedDownloads({github, context, core, fetchDownload = 
 async function publishDraft({github, context, core}, version) {
   const expected = [...releasePackages(version), 'SHA256SUMS', 'VERSION'].sort();
   const paths = fs.readdirSync('release-output').sort();
-  if (JSON.stringify(paths) !== JSON.stringify(expected)) throw Error('Expected eight packages, VERSION and SHA256SUMS');
+  if (JSON.stringify(paths) !== JSON.stringify(expected)) throw Error(`Expected ${expected.length - 2} packages, VERSION and SHA256SUMS`);
   const marker = '<!-- usce-source:' + context.sha + ' -->';
   const tag = 'v' + version;
   let tagExists = false;

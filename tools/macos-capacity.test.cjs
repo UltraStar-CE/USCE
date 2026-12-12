@@ -10,7 +10,7 @@ const acquisition = {annotation_level: 'failure', message: 'The job was not acqu
 const arm = {id: 145154153412, name: 'Platforms / Build for MacOS (ARM)', conclusion: 'cancelled',
   status: 'completed', labels: ['macos-15'], runner_id: 0, runner_name: '', steps: []};
 const intel = {...arm, id: 145133119202, name: 'Platforms / Build for MacOS (x86)'};
-const other = ['Resolve build source', 'Build for Windows', 'Build for Linux'].map(name =>
+const other = ['Resolve build source', 'Build for Windows', 'Build for Linux', 'Build for Linux (ARM64)'].map(name =>
   ({name: 'Platforms / ' + name, status: 'completed', conclusion: 'success', run_attempt: 1}));
 
 async function classify({jobs = [arm, ...other], notes = [acquisition], data = run} = {}) {

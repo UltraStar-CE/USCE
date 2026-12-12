@@ -104,10 +104,9 @@ identity alone does not guarantee that macOS will retain microphone permission.
 ## Experimental Linux ARM64 builds
 
 The experimental Linux ARM workflow builds on a native Ubuntu 24.04 ARM64
-runner. Run it manually to get an installation tree for that distribution.
-Pull requests that change the ARM workflow also validate it on that runner.
-The archive is available with the workflow run while ARM packaging is being
-validated for releases. It includes all themes from the reviewed
+runner. Run it manually to try the installation tree or AppImage on that
+distribution. Ordinary platform CI compiles the ARM64 binaries, and the release
+workflow builds the installable downloads. The experimental archive includes all themes from the reviewed
 `themes.json` revision.
 
 On Ubuntu 24.04 ARM64, download and unzip the `USCE-linux-arm64` workflow
@@ -166,12 +165,13 @@ Omitted options use the saved continuous-playback profile.
 
 ## Ubuntu package
 
-The native Ubuntu 22.04 amd64 CI build also produces a `.deb` with the reviewed
-Themes bundle. Download it from the build artifacts or release and install with
-`sudo apt install ./USCE-linux-deb-VERSION.deb`. APT resolves the system runtime
-dependencies. The package bundles private OpenCV libraries for webcam support
-and projectM 4 for visualizations. Songs, configuration and scores remain in
-your user directory after uninstalling the package.
+Releases include native DEBs for Ubuntu 22.04 amd64 and Ubuntu 24.04 arm64 with
+the reviewed Themes bundle. Install the matching download with `sudo apt install
+./FILE.deb`. APT resolves the system runtime dependencies. The DEBs include
+private OpenCV libraries for webcam support. The amd64 package also includes
+projectM 4 for visualizations. Songs, configuration and scores remain in your
+user directory after uninstalling the package. The matching binary archive
+contains the same `/usr` tree and uses the same system dependencies.
 
 For a local package, install the native build dependencies including `patchelf`.
 Follow the **Build projectM 4** and **Build minimal OpenCV for the DEB** steps in
@@ -185,6 +185,7 @@ the native phone receiver, then run:
 python3 tools/build-deb.py --version VERSION --output deb-output --themes PATH --projectm-prefix PROJECTM_PREFIX --opencv-prefix OPENCV_PREFIX
 ```
 The equivalent make target accepts `make deb USCE_PROJECTM_PREFIX=PROJECTM_PREFIX USCE_OPENCV_PREFIX=OPENCV_PREFIX USCE_THEMES_DIR=PATH`.
+On ARM64, configure with `--without-libprojectM` and omit `--projectm-prefix`.
 The package builder derives linked dependencies from the native executable and
 adds the dynamically loaded runtime libraries.
 

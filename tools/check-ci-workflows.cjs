@@ -48,6 +48,12 @@ assert.match(releaseDownloads, /^on:\n  release:\n    types: \[published\]\nperm
 assert.match(releaseDownloads, /ref: refs\/heads\/main\n +persist-credentials: false/,
   'Website download verification must use the trusted main checkout');
 assert.match(workflow('platform-builds.yml'), /  build_deb:\n    needs: resolve\n    if: inputs\.release-version != ''/, 'Ubuntu packages must build for releases only');
+const linux = workflow('platform-builds.yml').split('  build_linux:\n')[1].split('  build_deb:\n')[0];
+assert.match(linux, /name: Build for Linux \(ARM64\)/, 'ARM64 binaries must build in platform CI');
+assert.match(linux, /make build\n/, 'Normal Linux CI must compile the binaries');
+assert.match(linux, /name: Build and verify release AppImage\n        if: inputs\.release-version != ''/, 'AppImages must build for releases only in platform CI');
+assert(!workflow('flatpak.yml').includes('pull_request:'), 'Flatpak packaging is release or manual only');
+assert(!workflow('linux-arm.yml').includes('pull_request:'), 'The experimental ARM packaging workflow is manual only');
 for (const [file, job] of [['upstream-tracking.yml', 'track'], ['usce-agents.yml', 'publish']]) {
   assert(workflow(file).includes('  ' + job + ':\n    concurrency:\n      group: usce-pr-publication\n      cancel-in-progress: false\n      queue: max'), `${file}: bot publishers must share the publication lock`);
 }

@@ -10,11 +10,13 @@ def package(source, dest, version):
         raise ValueError('Release output directory must be empty')
     dest.mkdir(parents=True, exist_ok=True)
     names = {'USCE-windows-installer-' + version: '.exe', 'USCE-windows-portable-' + version: '.zip',
-             'USCE-linux-' + version: '.AppImage', 'USCE-linux-deb-' + version: '.deb',
+             'USCE-linux-' + version: '.AppImage', 'USCE-linux-aarch64-' + version: '.AppImage',
+             'USCE-linux-deb-' + version: '.deb', 'USCE-linux-deb-arm64-' + version: '.deb',
+             'USCE-linux-binary-amd64-' + version: '.tar.gz', 'USCE-linux-binary-arm64-' + version: '.tar.gz',
              'USCE-linux-flatpak-x86_64-' + version: '.flatpak', 'USCE-linux-flatpak-aarch64-' + version: '.flatpak',
              'USCE-mac-ARM-' + version: '.dmg', 'USCE-mac-x86-' + version: '.dmg'}
     if set(p.name for p in source.iterdir()) != set(names):
-        raise ValueError('Expected exactly the eight matching platform artifacts')
+        raise ValueError(f'Expected exactly {len(names)} matching platform artifacts')
     for name, ext in names.items():
         directory = source / name
         files = sorted(p for p in directory.rglob('*') if p.is_file())

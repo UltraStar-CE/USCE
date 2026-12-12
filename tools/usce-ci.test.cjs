@@ -152,7 +152,7 @@ test('candidate publisher requires every platform and whitespace on the resolved
   const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/candidate-validation.yml'), 'utf8');
   const body = text.slice(text.lastIndexOf('          script: |') + '          script: |'.length)
     .split('\n').map(line => line.replace(/^            /, '')).join('\n');
-  const names = ['Build for Windows', 'Build for Linux', 'Build for MacOS (ARM)'];
+  const names = ['Build for Windows', 'Build for Linux', 'Build for Linux (ARM64)', 'Build for MacOS (ARM)'];
   async function publish(results, lint = 'success', platform = 'success') {
     const statuses = [];
     const github = {paginate: async () => results, rest: {actions: {listJobsForWorkflowRun() {}},

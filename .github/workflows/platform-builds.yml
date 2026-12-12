@@ -326,8 +326,22 @@ jobs:
       USCE_BUILD_CHANNEL: development
       USCE_DOCKER_TTY: ''
     needs: resolve
-    name: Build for Linux
-    runs-on: ubuntu-22.04
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            name: Build for Linux
+            runner: ubuntu-22.04
+            machine: 'Advanced Micro Devices X86-64'
+            suffix: ''
+          - arch: aarch64
+            name: Build for Linux (ARM64)
+            runner: ubuntu-24.04-arm
+            machine: AArch64
+            suffix: '-aarch64'
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -345,7 +359,7 @@ jobs:
         if: inputs.use-caches
         uses: actions/cache@v5
         with:
-          key: linux-docker-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
+          key: linux-docker-${{ matrix.arch }}-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
           path: |
             dists/linux/prefix
       - name: Install native test compiler
@@ -371,28 +385,72 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: dists/linux
-          cache-from: ${{ inputs.use-caches && 'type=gha' || '' }}
-          cache-to: ${{ inputs.use-caches && 'type=gha,mode=max,ignore-error=true' || '' }}
+          cache-from: ${{ inputs.use-caches && format('type=gha,scope=linux-{0}', matrix.arch) || '' }}
+          cache-to: ${{ inputs.use-caches && format('type=gha,scope=linux-{0},mode=max,ignore-error=true', matrix.arch) || '' }}
           load: true
           tags: usce/buildenv:latest
-      - name: Build
+      - name: Build Linux binaries
+        env:
+          ARCH: ${{ matrix.arch }}
+          ELF_MACHINE: ${{ matrix.machine }}
+        run: |
+          cd dists/linux
+          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_THEMES_DIR=/src/.release-themes/bundle make build
+          for binary in build/"$ARCH"/usr/bin/{usce,libusce-phone-audio.so}; do
+            LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
+          done
+      - name: Upload compiled binaries
+        if: inputs.release-version == ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: USCE-linux-ci-${{ matrix.arch }}-${{ env.versionName }}
+          path: |
+            dists/linux/build/${{ matrix.arch }}/usr/bin/usce
+            dists/linux/build/${{ matrix.arch }}/usr/bin/libusce-phone-audio.so
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build and verify release AppImage
+        if: inputs.release-version != ''
+        env:
+          ARCH: ${{ matrix.arch }}
+          ELF_MACHINE: ${{ matrix.machine }}
+          IMAGE_NAME: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}.AppImage
         run: |
           cd dists/linux
           ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_THEMES_DIR=/src/.release-themes/bundle make compress
-          mv USCE*.AppImage ../../USCE-linux-${{ env.versionName }}.AppImage
+          image="USCE-$ARCH.AppImage"
+          LC_ALL=C readelf -h "$image" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
+          "./$image" --appimage-extract >/dev/null
+          for binary in squashfs-root/usr/bin/{usce,libusce-phone-audio.so}; do
+            LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
+          done
+          test -f squashfs-root/usr/share/usce/runtime/native-licenses.txt
+          test -f squashfs-root/usr/share/usce/themes/BUNDLE-SOURCE.json
+          mv "$image" "../../$IMAGE_NAME"
       - name: Upload Image Artifact
+        if: inputs.release-version != ''
         uses: actions/upload-artifact@v6
         with:
-          name: USCE-linux-${{ env.versionName }}
-          path: USCE-linux-${{ env.versionName }}.AppImage
+          name: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}
+          path: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}.AppImage
           if-no-files-found: error
           retention-days: 7
 
   build_deb:
     needs: resolve
     if: inputs.release-version != ''
-    name: Build Ubuntu 22.04 package (amd64)
-    runs-on: ubuntu-22.04
+    name: Build native Linux downloads (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+            suffix: ''
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            suffix: '-arm64'
+    runs-on: ${{ matrix.runner }}
     env:
       USCE_RELEASE_VERSION: ${{ inputs.release-version }}
       USCE_BUILD_CHANNEL: development
@@ -407,8 +465,9 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fpc automake build-essential cmake ninja-build libssl-dev pkg-config libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev liblua5.3-dev fonts-dejavu-core dpkg-dev desktop-file-utils libjpeg-dev libgl-dev patchelf
+          sudo apt-get install -y fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia automake build-essential cmake ninja-build libssl-dev pkg-config libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev liblua5.3-dev fonts-dejavu-core dpkg-dev desktop-file-utils libjpeg-dev libgl-dev patchelf
       - name: Build projectM 4
+        if: matrix.arch == 'amd64'
         env:
           PROJECTM_VERSION: 4.1.7
           PROJECTM_SHA: 16e4610b4d58981f7a2351faa58d507d3f40163a7b26ba81e19aec928c66641f
@@ -463,27 +522,53 @@ jobs:
       - name: Build native game
         run: |
           ./autogen.sh
-          PKG_CONFIG_PATH="$USCE_PROJECTM_PREFIX/lib/pkgconfig:$USCE_OPENCV_PREFIX/lib/pkgconfig" \
-            ./configure --prefix=/usr --with-opencv --with-libprojectM
+          export PKG_CONFIG_PATH="$USCE_OPENCV_PREFIX/lib/pkgconfig"
+          projectm=--without-libprojectM
+          if [[ -n "$USCE_PROJECTM_PREFIX" ]]; then
+            export PKG_CONFIG_PATH="$USCE_PROJECTM_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
+            projectm=--with-libprojectM
+          fi
+          ./configure --prefix=/usr --with-opencv "$projectm"
           make -j2
           v=$(python3 tools/generate-version.py)
           echo "versionName=${v/-dev./~dev.}" >> "$GITHUB_ENV"
       - name: Build and inspect Debian package
+        env:
+          DEB_ARCH: ${{ matrix.arch }}
         run: |
           python3 tools/build-deb.py --version "$versionName" --output deb-output --themes .release-themes/bundle --projectm-prefix "$USCE_PROJECTM_PREFIX" --opencv-prefix "$USCE_OPENCV_PREFIX"
+          test "$(dpkg-deb --field deb-output/*.deb Architecture)" = "$DEB_ARCH"
           python3 tools/check_deb_install.py deb-output/*.deb
           sudo apt-get install -y ./deb-output/*.deb
           ldd -r /usr/bin/usce | tee deb-linkage.txt
           if grep -E "not found|undefined symbol" deb-linkage.txt; then
             exit 1
           fi
-          grep -E "libprojectM-4.* => /usr/(bin/\.\./)?lib/usce/" deb-linkage.txt
+          if [[ "$DEB_ARCH" == amd64 ]]; then
+            grep -E "libprojectM-4.* => /usr/(bin/\.\./)?lib/usce/" deb-linkage.txt
+          fi
           grep -E "libopencv_videoio.* => /usr/(bin/\.\./)?lib/usce/" deb-linkage.txt
           usce -help
+      - name: Archive the native installation tree
+        env:
+          DEB_ARCH: ${{ matrix.arch }}
+        run: |
+          set -o pipefail
+          mkdir binary-output
+          dpkg-deb --extract deb-output/*.deb binary-output
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" \
+            -C binary-output -cf - usr | gzip -n > "USCE-linux-binary-$DEB_ARCH-$versionName.tar.gz"
+      - name: Upload native binary archive
+        uses: actions/upload-artifact@v6
+        with:
+          name: USCE-linux-binary-${{ matrix.arch }}-${{ env.versionName }}
+          path: USCE-linux-binary-${{ matrix.arch }}-${{ env.versionName }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload Debian package
         uses: actions/upload-artifact@v6
         with:
-          name: USCE-linux-deb-${{ env.versionName }}
+          name: USCE-linux-deb${{ matrix.suffix }}-${{ env.versionName }}
           path: deb-output/*.deb
           if-no-files-found: error
           retention-days: 7
