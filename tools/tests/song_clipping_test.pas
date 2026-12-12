@@ -94,6 +94,22 @@ begin
   Check((Song.Medley.Source = msTag) and (Song.Medley.EndBeat = 32),
     'playback fallback leaves the authored tags intact');
 
+  LoadChart(': 8 4 60 playable phrase' + LineEnding + '- 16' + LineEnding +
+    ': 80 4 60 after audio end' + LineEnding, '#END:7000' + LineEnding, 18, false);
+  Check(Song.TryMedleyRange(0, MedleyRange) and (MedleyRange.Source = msCalculated),
+    'a calculated medley can use the playable phrase before the chart end');
+  Check(Song.TryMedleyClipEnd(MedleyRange, 0, ClipEnd) and (ClipEnd = 28),
+    'full calculated medley must stop at the chart end');
+  Check(Song.TryMedleyRange(5, MedleyRange) and
+    Song.TryMedleyClipEnd(MedleyRange, 0, ClipEnd) and (ClipEnd = 20),
+    'full calculated medley must also stop at the shorter audio end');
+  LoadChart(': 20 12 60 extends past audio' + LineEnding, '', 18, false);
+  Check(not Song.TryMedleyRange(7, MedleyRange),
+    'a note extending beyond the audio cannot make a medley playable');
+  LoadChart(': 8 4 60 before chart start' + LineEnding, '#START:6' + LineEnding, 18, false);
+  Check(not Song.TryMedleyRange(18, MedleyRange),
+    'a note before the chart start cannot make a medley playable');
+
   LoadChart(': 0 2 60 before audio' + LineEnding + ': 8 4 60 excerpt' + LineEnding,
     '#GAP:-1000' + LineEnding, 18, false);
   Check(Song.TryMedleyRange(0, MedleyRange) and (MedleyRange.Source = msCalculated) and

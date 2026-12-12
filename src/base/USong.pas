@@ -2073,22 +2073,27 @@ begin
 end;
 
 function TSong.TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
-  function Playable(const Candidate: TMedley): boolean;
+  function Playable(var Candidate: TMedley): boolean;
   var
     Track, LineIndex, NoteIndex: integer;
   begin
-    if (Candidate.Source = msNone) or (Candidate.EndBeat <= Candidate.StartBeat) then Exit(false);
-    // Tagged excerpts can include an instrumental tail after the last sung note.
-    if (Candidate.Source = msTag) and (AudioEnd > 0) and
-       (GetTimeFromBeat(Candidate.EndBeat, Self) > AudioEnd) then Exit(false);
+    if Candidate.Source = msNone then Exit(false);
+    // Keep an authored tail when it fits. A calculated excerpt can end earlier.
+    if (AudioEnd > 0) and (GetTimeFromBeat(Candidate.EndBeat, Self) > AudioEnd) then
+    begin
+      if (Candidate.Source = msTag) or (BPM < MIN_BPM) or
+         (GetTimeFromBeat(Candidate.StartBeat, Self) >= AudioEnd) then Exit(false);
+      Candidate.EndBeat := Floor((AudioEnd - Gap / 1000) * BPM / 60);
+    end;
+    if Candidate.EndBeat <= Candidate.StartBeat then Exit(false);
     for Track := 0 to High(Tracks) do
       for LineIndex := 0 to High(Tracks[Track].Lines) do
         for NoteIndex := 0 to High(Tracks[Track].Lines[LineIndex].Notes) do
           with Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
             if (StartBeat >= Candidate.StartBeat) and (StartBeat < Candidate.EndBeat) and
                (Duration > 0) and not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
-               (GetTimeFromBeat(StartBeat, Self) >= 0) and
-               ((AudioEnd <= 0) or (GetTimeFromBeat(StartBeat, Self) < AudioEnd)) then
+               (GetTimeFromBeat(StartBeat, Self) >= Max(0.0, Self.Start)) and
+               ((AudioEnd <= 0) or (GetTimeFromBeat(StartBeat + Duration, Self) < AudioEnd)) then
               Exit(true);
     Result := false;
   end;
