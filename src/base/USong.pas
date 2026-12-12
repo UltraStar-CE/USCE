@@ -2129,7 +2129,7 @@ begin
         begin
           if (StartBeat >= Range.StartBeat) and (Duration > 0) and
              not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
-             (GetTimeFromBeat(StartBeat, Self) >= 0) then HasPoints := true;
+             (GetTimeFromBeat(StartBeat, Self) >= Max(0.0, Self.Start)) then HasPoints := true;
           PhraseEnd := Max(PhraseEnd, StartBeat + Duration);
         end;
       if HasPoints and (GetTimeFromBeat(PhraseEnd, Self) <= Deadline) then

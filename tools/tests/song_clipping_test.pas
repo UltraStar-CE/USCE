@@ -110,6 +110,14 @@ begin
   Check(not Song.TryMedleyRange(18, MedleyRange),
     'a note before the chart start cannot make a medley playable');
 
+  LoadChart(': 8 4 60 before chart start' + LineEnding + '- 16' + LineEnding +
+    ': 48 4 60 outside timed clip' + LineEnding, '#START:6' + LineEnding, 18, false);
+  Check(Song.TryMedleyRange(0, MedleyRange), 'a later phrase is playable in the full medley');
+  Check(not Song.TryMedleyClipEnd(MedleyRange, 5, ClipEnd),
+    'preflight must not qualify a timed medley on a phrase before #START');
+  Check(Song.TryMedleyClipEnd(MedleyRange, 15, ClipEnd) and (ClipEnd = 52),
+    'preflight accepts a longer clip containing a playable phrase');
+
   LoadChart(': 0 2 60 before audio' + LineEnding + ': 8 4 60 excerpt' + LineEnding,
     '#GAP:-1000' + LineEnding, 18, false);
   Check(Song.TryMedleyRange(0, MedleyRange) and (MedleyRange.Source = msCalculated) and
