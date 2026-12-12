@@ -33,11 +33,13 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError): version_info('2026.10.0', sha, 1, True, '2026.10.0')
         with self.assertRaises(ValueError): version_info('2026.10.0', sha, 1, release='2026.11.0')
 
-    def test_matching_eight_packages_and_portable_archive(self):
+    def test_matching_packages_and_portable_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             source, dest = Path(temp) / 'source', Path(temp) / 'out'
             source.mkdir()
             for stem, ext in [('windows-installer', '.exe'), ('linux', '.AppImage'), ('linux-deb', '.deb'),
+                              ('linux-aarch64', '.AppImage'), ('linux-deb-arm64', '.deb'),
+                              ('linux-binary-amd64', '.tar.gz'), ('linux-binary-arm64', '.tar.gz'),
                               ('linux-flatpak-x86_64', '.flatpak'), ('linux-flatpak-aarch64', '.flatpak'),
                               ('mac-ARM', '.dmg'), ('mac-x86', '.dmg')]:
                 name = 'USCE-' + stem + '-2026.10.0'
@@ -48,9 +50,9 @@ class ReleaseTests(unittest.TestCase):
             portable.mkdir()
             (portable / 'usce.exe').write_bytes(b'game')
             manifest = package(source, dest, '2026.10.0')
-            self.assertEqual(len(manifest), 9)
+            self.assertEqual(len(manifest), 13)
             checksums = (dest / 'SHA256SUMS').read_text().splitlines()
-            self.assertEqual(len(checksums), 9)
+            self.assertEqual(len(checksums), 13)
             for arch in ('x86_64', 'aarch64'):
                 name = 'USCE-linux-flatpak-' + arch + '.flatpak'
                 payload = ('USCE-linux-flatpak-' + arch + '-2026.10.0').encode()
@@ -72,7 +74,7 @@ class ReleaseTests(unittest.TestCase):
             wrong_arch.rename(bundle)
             bundle.unlink()
             flatpak.rmdir()
-            with self.assertRaisesRegex(ValueError, 'eight matching platform artifacts'):
+            with self.assertRaisesRegex(ValueError, '12 matching platform artifacts'):
                 package(source, Path(temp) / 'missing_flatpak', '2026.10.0')
             flatpak.mkdir()
             bundle.write_bytes(b'package')
