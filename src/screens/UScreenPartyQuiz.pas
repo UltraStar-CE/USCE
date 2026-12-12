@@ -90,14 +90,16 @@ begin
   Style.ColG := 1;
   Style.ColB := 1;
   Style.Text := '';
-  Style.X := 400;
+  Style.X := RenderW div 2;
   Style.Y := 48;
   Style.Align := 1;
-  Style.Size := Max(24, Style.Size);
+  Style.Size := 26;
   FTitle := AddText(Style);
+  Text[FTitle].SingleLineWidth := 274;
   Style.Y := 430;
   Style.Size := 30;
   FClock := AddText(Style);
+  Text[FClock].SingleLineWidth := 680;
   Style.Y := 480;
   Style.Size := 20;
   FDetails := AddText(Style);
@@ -110,17 +112,17 @@ begin
   Text[FHint].SingleLineWidth := 680;
   for I := 0 to High(FTeamRows) do
   begin
-    Style.X := 62;
+    Style.X := RenderW div 2 - 338;
     Style.Align := 0;
     Style.Size := 17;
     Style.Y := TeamRowTop + 1 + I * TeamRowHeight;
     FTeamRows[I] := AddText(Style);
-    Text[FTeamRows[I]].SingleLineWidth := TeamBarX - Style.X - 12;
+    Text[FTeamRows[I]].SingleLineWidth := TeamBarX - 62 - 12;
     Inc(Style.Y, 15);
     Style.Size := 13;
     FTeamSingers[I] := AddText(Style);
-    Text[FTeamSingers[I]].SingleLineWidth := TeamBarX - Style.X - 12;
-    Style.X := 738;
+    Text[FTeamSingers[I]].SingleLineWidth := TeamBarX - 62 - 12;
+    Style.X := RenderW div 2 + 338;
     Style.Align := 2;
     Style.Size := 17;
     Dec(Style.Y, 8);
@@ -270,6 +272,11 @@ begin
   FGuess := nil;
   CloseQuestion;
   FreeAndNil(FRules);
+  if FState <> pqFinished then
+  begin
+    Party.CancelQuizRound(FRoundId);
+    SoundLib.StartBgMusic;
+  end;
   inherited;
 end;
 
@@ -587,7 +594,7 @@ var
 begin
   if not Assigned(FRules) then Exit;
   Roster := Party.RoundTeams;
-  Renderer.DrawQuad(42, TeamRowTop - 1, 0, 716, TeamRowHeight * Min(Length(Roster), Length(FTeamRows)), 0, 0, 0, 0.75);
+  Renderer.DrawQuad(RenderW div 2 - 358, TeamRowTop - 1, 0, 716, TeamRowHeight * Min(Length(Roster), Length(FTeamRows)), 0, 0, 0, 0.75);
   for I := 0 to High(FTeamRows) do
   begin
     Team := FTeamPage * Length(FTeamRows) + I;
@@ -613,11 +620,11 @@ begin
     Text[FTeamScores[I]].Text := Format('%d / %d', [Points, QuizMaxPoints]);
     Text[FTeamScores[I]].Visible := true;
     BarY := TeamRowTop + 10 + I * TeamRowHeight;
-    Renderer.DrawQuad(TeamBarX, BarY, 0, TeamBarWidth, 9, 1, 1, 1, 0.22);
+    Renderer.DrawQuad(RenderW div 2 - 400 + TeamBarX, BarY, 0, TeamBarWidth, 9, 1, 1, 1, 0.22);
     if Points > 0 then
     begin
       Color := GetPlayerColor(Roster[Team].ColorIndex);
-      Renderer.DrawQuad(TeamBarX, BarY, 0, TeamBarWidth * Points / QuizMaxPoints, 9,
+      Renderer.DrawQuad(RenderW div 2 - 400 + TeamBarX, BarY, 0, TeamBarWidth * Points / QuizMaxPoints, 9,
         Color.R, Color.G, Color.B, 1);
     end;
   end;
@@ -723,11 +730,11 @@ begin
   DrawBG;
   if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
   begin
-    FMedia.DrawVideo(FVideoMode, VideoElapsed, FState = pqReveal);
+    FMedia.DrawVideo(FVideoMode, VideoElapsed, FState = pqReveal, RenderW, RenderH);
   end;
-  Renderer.DrawQuad(255, 40, 0, 290, 43, 0, 0, 0, 0.75);
-  if Text[FHint].Visible then Renderer.DrawQuad(42, 420, 0, 716, 132, 0, 0, 0, 0.75)
-  else Renderer.DrawQuad(42, 420, 0, 716, 88, 0, 0, 0, 0.75);
+  Renderer.DrawQuad(RenderW div 2 - 145, 40, 0, 290, 43, 0, 0, 0, 0.75);
+  if Text[FHint].Visible then Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 132, 0, 0, 0, 0.75)
+  else Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 88, 0, 0, 0, 0.75);
   if FState in [pqOpen, pqTyping, pqReveal] then DrawTeamScores;
   DrawFG;
   Result := true;

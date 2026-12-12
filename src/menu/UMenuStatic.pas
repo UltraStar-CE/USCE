@@ -71,7 +71,8 @@ var
   Tint: TRGB;
 begin
   Prefix := 'P' + IntToStr(Row + 1);
-  if SameText(ThemeColor, 'TeamColor') or SameText(ThemeColor, Prefix + 'Dark') then
+  if SameText(ThemeColor, 'TeamColor') or SameText(ThemeColor, 'P1Dark') or
+     SameText(ThemeColor, Prefix + 'Dark') then
     Tint := GetPlayerColor(ColorIndex)
   else if SameText(ThemeColor, Prefix + 'Light') then
     Tint := GetPlayerLightColor(ColorIndex)

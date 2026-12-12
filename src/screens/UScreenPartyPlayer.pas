@@ -67,7 +67,7 @@ type
       FTeamPage, FMemberPage: integer;
       FSetup, FSetupBeforeEdit: TDesktopPartySetup;
       FLoadedTeamNames, FLoadedPlayerNames: array of UTF8String;
-      FDesktopEdit: boolean;
+      FDesktopEdit, FRosterAppearancePending: boolean;
       FSetupForTicTacToe: boolean;
       FRegularTeamCount: integer;
       FTeamCountBeforeEdit, FTeamPageBeforeEdit, FMemberPageBeforeEdit: integer;
@@ -107,6 +107,7 @@ type
       procedure ShuffleRoster;
       procedure OpenDesktopRosterEdit;
       procedure FinishDesktopRosterEdit;
+      procedure RefreshRosterColors;
     public
       Team1Name: cardinal;
       Player1Name: cardinal;
@@ -128,6 +129,7 @@ type
 
       function ClaimSeat(Claim: TJSONObject): string;
       procedure CloseFormation;
+      procedure ApplyRosterAppearance;
       procedure TransferFormation;
       procedure ToggleRosterEdit(PreferPhone: boolean = false; RoundMicsOnly: boolean = false);
       function DesktopRosterEditAvailable: boolean;
@@ -447,18 +449,15 @@ begin
   end;
 end;
 
-function TScreenPartyPlayer.FinishParty(ManualSetup: boolean): boolean;
+procedure TScreenPartyPlayer.RefreshRosterColors;
 var
-  I, J: integer;
+  I: integer;
   Col: TRGB;
 begin
-  if Party.SessionFormat = pfTicTacToe then Result := Party.StartTicTacToe
-  else Result := Party.ModesAvailable;
-  if not Result then Exit;
+  FRosterAppearancePending := false;
   for I := 0 to High(Party.Teams) do
   begin
-    if ManualSetup then Ini.TeamColor[I] := FSetup.TeamColors[I];
-    Party.Teams[I].ColorIndex := Ini.TeamColor[I];
+    Ini.TeamColor[I] := Party.Teams[I].ColorIndex;
     Ini.SingColor[I] := Ini.TeamColor[I];
     AvatarPlayerTextures[I + 1] := NoAvatarTexture[I + 1];
 
@@ -474,10 +473,35 @@ begin
 
 
   // MOD Colors
-  Ini.SaveTeamColors;
   LoadTeamsColors;
   Theme.ThemePartyLoad;
   ScreenSong.ColorizeJokers;
+end;
+
+procedure TScreenPartyPlayer.ApplyRosterAppearance;
+begin
+  // Keep the completed take alive until the host decides on individual scores.
+  if not FRosterAppearancePending then Exit;
+  RefreshRosterColors;
+  PlayersPlay := Length(Party.Teams);
+  FreeAndNil(ScreenSing);
+  ScreenSing := TScreenSingController.Create;
+end;
+
+function TScreenPartyPlayer.FinishParty(ManualSetup: boolean): boolean;
+var
+  I, J: integer;
+begin
+  if Party.SessionFormat = pfTicTacToe then Result := Party.StartTicTacToe
+  else Result := Party.ModesAvailable;
+  if not Result then Exit;
+  for I := 0 to High(Party.Teams) do
+  begin
+    if ManualSetup then Ini.TeamColor[I] := FSetup.TeamColors[I];
+    Party.Teams[I].ColorIndex := Ini.TeamColor[I];
+  end;
+  Ini.SaveTeamColors;
+  RefreshRosterColors;
 
   // Reload ScreenSing and ScreenScore because of player colors
   // TODO: do this better
@@ -682,7 +706,6 @@ const
   PageValueWidth = 66;
   PageValueGap = 3;
   SlideGap = 12;
-  ScreenRight = 776;
   PageSlidesWidth = 2 * (PageLabelWidth + PageValueWidth + PageValueGap + SlideGap);
 var
   ButtonID: integer;
@@ -713,9 +736,9 @@ begin
   TeamSlide.SBGW := 80;
   // Reserve room on this row for both paging selectors in every theme.
   if TeamSlide.X + TeamSlide.W + TeamSlide.SkipX + TeamSlide.SBGW +
-    PageSlidesWidth > ScreenRight then
+    PageSlidesWidth > RenderW - 24 then
     TeamSlide.SkipX := Min(TeamSlide.SkipX, SlideGap);
-  TeamSlide.W := Min(TeamSlide.W, ScreenRight - TeamSlide.X - TeamSlide.SkipX -
+  TeamSlide.W := Min(TeamSlide.W, RenderW - 24 - TeamSlide.X - TeamSlide.SkipX -
     TeamSlide.SBGW - PageSlidesWidth);
   SelectTeams := AddSelectSlide(TeamSlide, CountTeams, TeamOptions);
 
@@ -1185,6 +1208,7 @@ begin
       Exit;
     end;
     Party.ReplaceCompletedRoster(Candidate.Teams);
+    FRosterAppearancePending := true;
     // The phone editor matches local placeholders by slot. The desktop editor knows their names.
     for Team := 0 to High(Party.Teams) do
       for Member := 0 to High(Party.Teams[Team].Players) do
@@ -1538,6 +1562,7 @@ begin
       Party.ReactionsEnabled := ReactionsEnabled;
       Party.SetHostedHighscorePolicy(IndividualPolicy);
       Party.ReplaceCompletedRoster(Candidate.Teams);
+      FRosterAppearancePending := true;
       Exit('');
     end;
     Candidate.Modes := Party.Modes;

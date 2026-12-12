@@ -100,7 +100,8 @@ begin
   if CardWidth <= 0 then Exit;
   LeftEdge := CardX + 8;
   RightEdge := CardX + CardWidth - 8;
-  if ScoreText.Visible then
+  if ScoreText.Visible and (ScoreText.X > NameText.X) and
+     (Abs(ScoreText.Y - NameText.Y) < Min(ScoreText.Size, NameText.Size)) then
   begin
     ScoreLeft := ScoreText.X;
     if ScoreText.Align <> 0 then

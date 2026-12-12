@@ -39,7 +39,7 @@ type
     procedure ResumeClue(StartedAt: QWord; ElapsedMs: integer);
     procedure StopAudio;
     procedure HideVideo;
-    procedure DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean);
+    procedure DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean; Width, Height: integer);
     property Song: TSong read FSong;
     property HasInstrumental: boolean read FInstrumental;
   end;
@@ -281,7 +281,7 @@ begin
   FVideo := nil;
 end;
 
-procedure TPartyQuizMedia.DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean);
+procedure TPartyQuizMedia.DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean; Width, Height: integer);
 var
   Frame: TRectCoords;
   Scale, Position: double;
@@ -297,8 +297,8 @@ begin
       HideVideo;
       Exit;
     end;
-    FVideo.SetWidth(800);
-    FVideo.SetHeight(600);
+    FVideo.SetWidth(Width);
+    FVideo.SetHeight(Height);
     FVideo.SetScreenPosition(0, 0);
     FVideo.AspectCorrection := acoCrop;
     FVideo.Play;

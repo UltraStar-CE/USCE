@@ -234,6 +234,7 @@ type
     function RefreshMicHandoff: boolean;
     procedure RefreshRoundRoster;
     procedure LockRoundRoster;
+    procedure CancelQuizRound(RoundId: integer);
 
     property CurrentRound: Integer read CurRound;
     property SessionFormat: TPartyFormat read FSessionFormat;
@@ -1536,7 +1537,8 @@ var
   OldTeam, NewTeam: TParty_TeamInfo;
   OldMember, NewMember: TParty_PlayerInfo;
   Active, StillOnMic: boolean;
-  I, Count, OldIndex, LocalIndex: integer;
+  I, Count, OldIndex, LocalIndex, Tint: integer;
+  UsedColors: array of boolean;
   function PlayedRound(const TeamId: UTF8String): boolean;
   var
     Round: integer;
@@ -1578,6 +1580,12 @@ begin
         end;
       end;
   end;
+  // Reserve existing colors before assigning new teams, even after reordering.
+  SetLength(UsedColors, GetPlayerColorOptionCount + 1);
+  for OldTeam in Teams do
+    if (OldTeam.ColorIndex >= 0) and (OldTeam.ColorIndex <= High(UsedColors)) then
+      for NewTeam in Updated do
+        if NewTeam.FormationId = OldTeam.FormationId then UsedColors[OldTeam.ColorIndex] := true;
   for I := 0 to High(Updated) do
   begin
     OldIndex := -1;
@@ -1592,6 +1600,20 @@ begin
       Updated[I].ColorIndex := Teams[OldIndex].ColorIndex;
       Updated[I].Score := Teams[OldIndex].Score;
       Updated[I].JokersLeft := Teams[OldIndex].JokersLeft;
+    end
+    else
+    begin
+      Tint := Updated[I].ColorIndex;
+      if (Tint < 0) or (Tint > High(UsedColors)) or UsedColors[Tint] then
+      begin
+        Tint := 1;
+        while (Tint <= High(UsedColors)) and UsedColors[Tint] do Inc(Tint);
+      end;
+      if Tint <= High(UsedColors) then
+      begin
+        Updated[I].ColorIndex := Tint;
+        UsedColors[Tint] := true;
+      end;
     end;
     Updated[I].Players := Copy(Updated[I].Players);
     LocalIndex := 0;
@@ -2008,6 +2030,12 @@ begin
   Rounds[CurRound].Teams := Copy(Teams);
   for Team := 0 to High(Teams) do
     Rounds[CurRound].Teams[Team].Players := Copy(Teams[Team].Players);
+end;
+
+procedure TPartyGame.CancelQuizRound(RoundId: integer);
+begin
+  if (RoundId = CurRound) and IsPrivateQuiz and not Rounds[CurRound].AlreadyPlayed then
+    FRoundRosterLocked := false;
 end;
 
 procedure TPartyGame.LockRoundRoster;

@@ -184,7 +184,7 @@ begin
   if WinnerCaption < 0 then
   begin
     HintStyle := Theme.PartyWin.TextNameTeam1;
-    HintStyle.X := 400;
+    HintStyle.X := RenderW div 2;
     HintStyle.Y := 497;
     HintStyle.W := 690;
     HintStyle.H := 24;
@@ -224,7 +224,7 @@ var
     Team := Standings[Ranking[FirstTeam + RowIndex].Team];
     Text[ScoreText].Text := IntToStr(Team.Score);
     Text[NameText].Text := Team.Name;
-    FitPartyTeamName(Text[NameText], Text[ScoreText], Statics[TeamStatic]);
+    FitPartyTeamName(Text[NameText], Text[ScoreText], Statics[Background]);
     Statics[TeamStatic].ApplyTeamColor(RowIndex, Team.ColorIndex);
     Statics[Background].ApplyTeamColor(RowIndex, Team.ColorIndex);
   end;

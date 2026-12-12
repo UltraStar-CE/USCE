@@ -78,7 +78,7 @@ const
 implementation
 
 uses
-  fpjson,
+  Math, fpjson,
   UGraphic,
   UHelp,
   ULanguage,
@@ -99,6 +99,7 @@ procedure TScreenPartyScore.ContinueRound;
 begin
   if AudienceOpen or ScreenPopupCheck.Visible or
      (ScreenPartyPlayer.RosterEditOpen and not ScreenPartyPlayer.RosterEditReady) then Exit;
+  ScreenPartyPlayer.ApplyRosterAppearance;
   AudioPlayback.PlaySound(SoundLib.Start);
   if Party.SessionFormat = pfTicTacToe then
   begin
@@ -224,7 +225,14 @@ begin
       BreakdownStyle.Y := Theme.PartyScore.RoundPoints[Team].Y
     else
       BreakdownStyle.Y := Round(Text[TextNameTeam[Team]].Y) + 56;
+    // Keep details below the progress bar and clear of the points column.
+    case Team of
+      0: BreakdownStyle.Y := Max(BreakdownStyle.Y, Theme.PartyScore.StaticTeam1.Y + Theme.PartyScore.StaticTeam1.H + 2);
+      1: BreakdownStyle.Y := Max(BreakdownStyle.Y, Theme.PartyScore.StaticTeam2.Y + Theme.PartyScore.StaticTeam2.H + 2);
+      2: BreakdownStyle.Y := Max(BreakdownStyle.Y, Theme.PartyScore.StaticTeam3.Y + Theme.PartyScore.StaticTeam3.H + 2);
+    end;
     FRoundBreakdown[Team] := AddText(BreakdownStyle);
+    Text[FRoundBreakdown[Team]].SingleLineWidth := Max(1, Text[TextScoreTeam[Team]].X - BreakdownStyle.X - 90);
   end;
 
   StaticTeam[0] := AddStatic (Theme.PartyScore.StaticTeam1);
@@ -250,8 +258,8 @@ begin
   TextOffset := Length(Text);
   LoadFromTheme(Theme.PartyScore);
   HintStyle := Theme.PartyScore.TextWinner;
-  HintStyle.X := 400;
-  HintStyle.Y := 497;
+  HintStyle.X := RenderW div 2;
+  HintStyle.Y := Max(497, BreakdownStyle.Y + 46);
   HintStyle.W := 690;
   HintStyle.H := 24;
   HintStyle.Reflection := false;
@@ -259,7 +267,7 @@ begin
   HintStyle.Align := 1;
   HintStyle.Text := '';
   FRosterHint := AddText(HintStyle);
-  HintStyle.Y := 471;
+  Dec(HintStyle.Y, 23);
   FAudienceHint := AddText(HintStyle);
   WinnerCaption := -1;
   for CaptionIndex := 0 to High(Theme.PartyScore.Text) do
@@ -473,7 +481,7 @@ begin
       else Total := IntToStr(RoundResult.RawScores[0]);
     end;
     Text[TextScoreTeam[Team]].Text := Total;
-    FitPartyTeamName(Text[TextNameTeam[Team]], Text[TextScoreTeam[Team]], Statics[StaticTeam[Team]]);
+    FitPartyTeamName(Text[TextNameTeam[Team]], Text[TextScoreTeam[Team]], Statics[StaticTeamBG[Team]]);
   end;
 
   Text[TextWinner].Visible := not Voting;
