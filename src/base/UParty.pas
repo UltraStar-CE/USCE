@@ -1337,6 +1337,7 @@ end;
 procedure TPartyGame.CompleteSingingRound;
 var
   Mode, Lane: integer;
+  Rows: TPartyScoreRows;
   Scores, CheerTotals: TPartyRoundScores;
   CheerScores: TPartyCheerBreakdowns;
   Baselines: TPartyPerformanceBaselines;
@@ -1351,7 +1352,13 @@ begin
   Eligible := ScreenSing.PartySingingRoundComplete;
   if Modes[Mode].ConfiguredKind = cpkRandom then
   begin
-    if Eligible then UpdateConfiguredRound(true);
+    if Eligible then
+    begin
+      UpdateConfiguredRound(true);
+      // A single lead skips the multi-voice results screen. Keep the final
+      // published totals, including any frozen survival score.
+      if TeamVoiceCount = 1 then Rows := ScreenSing.Scores.CurrentTeamRows;
+    end;
     FConfiguredPlayback.ClearEffects;
     FConfiguredPresentation.Clear;
   end
@@ -1389,6 +1396,16 @@ begin
     if Length(Rounds[CurRound].Ranking) > 0 then Outcome := proCompleted;
   end;
   Candidate := MakePartyRoundResult(CurRound, prkSinging, Scores, Rounds[CurRound].Ranking, Outcome);
+  if (Outcome = proCompleted) and (Length(Rows) > 0) and
+     (Length(Rows) = Length(RoundTeams)) and Rows[0].HasChoirBonus then
+  begin
+    SetLength(Candidate.ChoirScores, Length(Rows));
+    for Lane := 0 to High(Rows) do
+    begin
+      Candidate.ChoirScores[Lane].Total := Rows[Lane].Value;
+      Candidate.ChoirScores[Lane].Bonus := Rows[Lane].ChoirBonus;
+    end;
+  end;
   Candidate.CheerScores := CheerScores;
   Candidate.PerformanceBaselines := Baselines;
   CommitCurrentRound(Candidate);

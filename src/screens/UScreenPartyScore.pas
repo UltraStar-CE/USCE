@@ -395,7 +395,7 @@ var
   RoundResult: TPartyRoundResult;
   Index, Team, RoundPoints, TextIndex, Rank: integer;
   Decoration: TTexture;
-  HasTeam, HasCheerScore, HasPerformanceScore: boolean;
+  HasTeam, HasCheerScore, HasChoirScore, HasPerformanceScore: boolean;
   Total, Gain: UTF8String;
 begin
 
@@ -416,10 +416,11 @@ begin
   begin
     Index := FirstTeam + Team;
     HasTeam := Index < Length(RoundTeams);
+    HasChoirScore := HasTeam and (Index < Length(RoundResult.ChoirScores));
     HasCheerScore := HasTeam and (Index < Length(CheerScores));
     HasPerformanceScore := HasTeam and (Index < Length(RoundResult.PerformanceBaselines)) and
       (Index < Length(RoundResult.RawScores));
-    Text[FRoundBreakdown[Team]].Visible := HasCheerScore or HasPerformanceScore;
+    Text[FRoundBreakdown[Team]].Visible := HasCheerScore or HasChoirScore or HasPerformanceScore;
     Text[TextScoreTeam[Team]].Visible := HasTeam and not Voting;
     TextIndex := TextRoundPoints[Team];
     if TextIndex >= 0 then Text[TextIndex].Visible := HasTeam and not Voting and
@@ -436,6 +437,9 @@ begin
     if HasCheerScore then
       Text[FRoundBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_CHEER_BREAKDOWN'),
         [CheerScores[Index].Singing, CheerScores[Index].Audience, CheerScores[Index].Total])
+    else if HasChoirScore then
+      Text[FRoundBreakdown[Team]].Text := Language.Translate('PARTY_CHOIR_BONUS') + ': +' +
+        IntToStr(RoundResult.ChoirScores[Index].Bonus)
     else if HasPerformanceScore then
       Text[FRoundBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_PERSONAL_PERFORMANCE'),
         [FormatFloat('0.0', 100 * RoundResult.RawScores[Index] / RoundResult.PerformanceBaselines[Index]),
@@ -478,6 +482,7 @@ begin
        (RoundResult.Outcome = proCompleted) then
     begin
       if HasCheerScore then Total := IntToStr(CheerScores[Index].Total)
+      else if HasChoirScore then Total := IntToStr(RoundResult.ChoirScores[Index].Total)
       else Total := IntToStr(RoundResult.RawScores[0]);
     end;
     Text[TextScoreTeam[Team]].Text := Total;

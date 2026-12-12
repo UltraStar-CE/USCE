@@ -17,6 +17,7 @@ var
   Mode: TParty_ModeInfo;
   Options: TPartyRoundOptionValues;
   Index: integer;
+  Rows: TPartyScoreRows;
 begin
   Ini := TIni.Create;
   Language := TLanguage(TLanguage.NewInstance);
@@ -58,5 +59,19 @@ begin
   Check(ScreenSing.Settings.Finish and (Party.Rounds[0].Ranking[1].Rank = 1), 'Retry awards the new winner');
   Check((Length(ScreenSing.Scores.CurrentTeamRows) = 2) and
     (ScreenSing.Scores.CurrentTeamRows[1].Value = 1200), 'Retry publishes fresh team scores');
+  // Simulate settled choir credit after the winning frame froze the ranking.
+  Rows := ScreenSing.Scores.CurrentTeamRows;
+  Rows[1].HasChoirBonus := true;
+  Rows[0].HasChoirBonus := true;
+  Rows[1].ChoirBonus := 500;
+  Rows[1].Value := 1700;
+  Party.CompleteSingingRound;
+  Rows[1].Value := 0;
+  with Party.Rounds[0].CommittedResult do
+  begin
+    Check(Length(ChoirScores) = 2, 'Single-voice choir scores committed');
+    Check((ChoirScores[1].Total = 1700) and (ChoirScores[1].Bonus = 500), 'Keep the published choir score');
+    Check(RawScores[1] = 1200, 'Choir bonus must not change singer scores');
+  end;
   WriteLn('Configured Party restart passed');
 end.

@@ -20,12 +20,17 @@ type
   end;
   TPartyCheerBreakdowns = array of TPartyCheerBreakdown;
 
+  TPartyChoirScore = record
+    Bonus, Total: integer;
+  end;
+
   TPartyRoundResult = record
     Id: integer;
     Kind: TPartyRoundKind;
     Outcome: TPartyRoundOutcome;
     RawScores: TPartyRoundScores; // Singer slots for singing, team slots for quiz.
     PerformanceBaselines: TPartyPerformanceBaselines;
+    ChoirScores: array of TPartyChoirScore; // Final team totals, separate from singer scores.
     CheerScores: TPartyCheerBreakdowns; // Rapid Tap breakdown by team slot.
     Ranking: AParty_TeamRanking; // In team or entrant slot order.
     Points: TPartyRoundScores; // Standings points by team or entrant slot.
@@ -152,6 +157,7 @@ begin
   Target := Candidate;
   Target.RawScores := Copy(Candidate.RawScores);
   Target.PerformanceBaselines := Copy(Candidate.PerformanceBaselines);
+  Target.ChoirScores := Copy(Candidate.ChoirScores);
   Target.CheerScores := Copy(Candidate.CheerScores);
   Target.Ranking := Copy(Candidate.Ranking);
   Target.Points := Copy(Candidate.Points);
