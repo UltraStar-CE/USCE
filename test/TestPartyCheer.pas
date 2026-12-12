@@ -2,13 +2,45 @@ program TestPartyCheer;
 
 {$IFDEF FPC}{$MODE Delphi}{$ENDIF}
 
-uses Math, UPartyCheer;
+uses Math, fpjson, UPartyCheer, UPartyAudienceInput;
 
 procedure Check(Condition: Boolean; const MessageText: string);
 begin
   if Condition then Exit;
   WriteLn(MessageText);
   Halt(1);
+end;
+
+procedure CheckAudienceCounts;
+var
+  Packet: TJSONObject;
+  Values: TJSONArray;
+  Counts: TAudienceCounts;
+begin
+  Packet := TJSONObject.Create;
+  try
+    Check(not ReadAudienceCounts(Packet, 2, Counts), 'Missing counts');
+    Packet.Add('counts', 'invalid');
+    Check(not ReadAudienceCounts(Packet, 2, Counts), 'Wrong counts type');
+    Packet.Clear;
+    Values := TJSONArray.Create([1]);
+    Packet.Add('counts', Values);
+    Check(not ReadAudienceCounts(Packet, 2, Counts), 'Incomplete tally');
+    Values.Add('2');
+    Check(not ReadAudienceCounts(Packet, 2, Counts), 'String count');
+    Values.Delete(1);
+    Values.Add(Int64(High(integer)) + 1);
+    Check(not ReadAudienceCounts(Packet, 2, Counts), 'Oversized count');
+    Values.Delete(1);
+    Values.Add(1.5);
+    Check(not ReadAudienceCounts(Packet, 2, Counts), 'Fractional count');
+    Values.Delete(1);
+    Values.Add(0);
+    Check(ReadAudienceCounts(Packet, 2, Counts) and (Counts[0] = 1) and
+      (Counts[1] = 0), 'Valid tally after malformed snapshots');
+  finally
+    Packet.Free;
+  end;
 end;
 
 const
@@ -20,6 +52,7 @@ var
   Cheer: TPartyCheerScore;
   Step: Integer;
 begin
+  CheckAudienceCounts;
   // The playable union is [5, 15], [100, 114] and [124, 125].
   Cheer.Start(Notes, 5, 125, 2);
   Cheer.Advance(15, true, [4, 1], 4);
@@ -62,6 +95,12 @@ begin
   Cheer.Advance(5, true, [3], 3);
   Cheer.Advance(112, true, [3], 3);
   Check(Cheer.Points(0) = 4750, 'A backward clock jump also cannot replay scoring');
+
+  Cheer.Start(Notes, 5, 125, 1);
+  Check((Cheer.Points(0) = 0) and (Cheer.SingableProgress = 0),
+    'Restart clears support and played intervals');
+  Cheer.Advance(15, true, [1], 1);
+  Check(Cheer.Points(0) = 2500, 'Restart can score the same opening again');
 
   Cheer.Start([], 5, 125, 2);
   Cheer.Advance(125, true, [3, 3], 3);

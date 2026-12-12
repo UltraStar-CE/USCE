@@ -61,7 +61,7 @@ procedure AdvanceCheering(Position: double; Playing: boolean);
 
 implementation
 
-uses SysUtils, Math, Generics.Collections, ULanguage, UMusic, UNote, USong, URemoteBridgeIPC;
+uses SysUtils, Math, Generics.Collections, ULanguage, UMusic, UNote, USong, URemoteBridgeIPC, UPartyAudienceInput;
 
 procedure RegisterStockAudience(Game: TPartyGame);
 
@@ -94,7 +94,8 @@ var
   ExpiresAt: QWord;
   ReceivedFinal: boolean;
   Labels: TAudienceLabels;
-  Counts: array of integer;
+  Counts: TAudienceCounts;
+  VoteRoomSeq: integer;
   BurstText: UTF8String;
   BurstExpiresAt, CheerSnapshotTick: QWord;
   CheerEligible, NextBurst: integer;
@@ -144,6 +145,15 @@ begin
   else if Name = 'SpectatorChallenge' then Result := pakChallenge;
 end;
 
+function RoomSequence: integer;
+var
+  Connected: boolean;
+  DisplayCode: UTF8String;
+  Players: integer;
+begin
+  RemoteBridgeIPC.GetRoomStatus(Connected, DisplayCode, Result, Players);
+end;
+
 function OpenAudience(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
   DurationMs: integer): boolean;
 var
@@ -153,6 +163,7 @@ var
   Now: QWord;
 begin
   CloseAudience;
+  if Kind = pakVote then VoteRoomSeq := RoomSequence;
   Result := RemoteBridgeIPC.PartyAudienceSupported and (Length(Targets) > 0);
   if Kind = pakCheer then
   begin
@@ -218,12 +229,12 @@ begin
   begin
     if not (Bursts.Items[I] is TJSONObject) then Continue;
     Burst := Bursts.Objects[I];
-    Team := Burst.Get('target', -1);
+    Team := AudienceNumber(Burst.Find('target'), -1);
     if (Team < 0) or (Team >= Length(Counts)) then Continue;
     Symbol := Burst.Get('reaction', '');
     if Symbol = 'heart' then Kind := 0 else if Symbol = 'thumb' then Kind := 1
     else if Symbol = 'clap' then Kind := 2 else Continue;
-    N := Burst.Get('count', 0);
+    N := AudienceNumber(Burst.Find('count'), 0);
     if N > 3 then N := 3;
     for J := 1 to N do
     begin
@@ -237,34 +248,33 @@ end;
 
 procedure ReceiveAudience(Message: TJSONObject);
 var
-  Values: TJSONArray;
+  Values: TAudienceCounts;
   Burst: TJSONObject;
   I, N: integer;
   function Group(const Key, Caption: UTF8String): UTF8String;
   var Count: integer;
   begin
     Result := '';
-    Count := Burst.Get(Key, 0);
+    Count := AudienceNumber(Burst.Find(Key), 0);
     if Count > 0 then Result := '  ' + Caption + ' x' + IntToStr(Count);
   end;
 begin
   if (CurrentId = '') or (Message.Get('id', '') <> CurrentId) or
      (Message.Get('kind', '') <> KindName[CurrentKind]) then Exit;
-  Values := Message.Arrays['counts'];
-  if (Values = nil) or (Values.Count <> Length(Counts)) then Exit;
+  if not ReadAudienceCounts(Message, Length(Counts), Values) then Exit;
   if (CurrentKind in [pakReaction, pakCheer]) and (Message.Find('bursts') is TJSONArray) then
     CaptureCheerBursts(Message.Arrays['bursts']);
   if CurrentKind = pakCheer then
   begin
     CheerSnapshotTick := GetTickCount64;
-    CheerEligible := Message.Get('eligibleCount', 0);
-    for I := 0 to High(Counts) do Counts[I] := Values.Integers[I];
+    CheerEligible := AudienceNumber(Message.Find('eligibleCount'), 0);
+    Counts := Values;
     if Message.Get('closed', false) then CheerEligible := 0;
     Exit;
   end;
   for I := 0 to High(Counts) do
   begin
-    N := Values.Integers[I];
+    N := Values[I];
     if N >= Counts[I] then Counts[I] := N;
   end;
   if Message.Get('closed', false) then
@@ -274,8 +284,9 @@ begin
   end;
   if CurrentKind = pakReaction then
   begin
+    if not (Message.Find('burst') is TJSONObject) then Exit;
     Burst := Message.Objects['burst'];
-    if (Burst = nil) or (Burst.Count = 0) then Exit;
+    if Burst.Count = 0 then Exit;
     BurstText := Group('heart', Language.Translate('PARTY_REACTION_HEART')) +
       Group('thumb', Language.Translate('PARTY_REACTION_THUMB')) +
       Group('clap', Language.Translate('PARTY_REACTION_CLAP'));
@@ -287,6 +298,8 @@ function AudienceOpen: boolean;
 begin
   Result := (CurrentId <> '') and RemoteBridgeIPC.PartyAudienceSupported and
     (GetTickCount64 < ExpiresAt);
+  // The relay closes a pending vote on disconnect, even if the room resumes.
+  if Result and (CurrentKind = pakVote) then Result := RoomSequence = VoteRoomSeq;
 end;
 
 function AudienceCount(Index: integer): integer;
@@ -516,7 +529,12 @@ end;
 
 procedure TSongAudience.Seek(Position: real);
 begin
-  if AudienceRoundKind = pakCheer then RoundCheer.Seek(Position) else Reset;
+  // Reactions span the song. Only challenges depend on a particular phrase.
+  // A full restart resets and starts a new window in AnnounceRemoteSongStarted.
+  case AudienceRoundKind of
+    pakCheer: RoundCheer.Seek(Position);
+    pakChallenge: Reset;
+  end;
 end;
 
 procedure TSongAudience.Pause;
