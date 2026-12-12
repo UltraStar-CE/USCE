@@ -54,7 +54,7 @@ implementation
 
 uses
   Math, SysUtils, UAudioCalibrationSessions, UGraphic, ULanguage, UMusic, UNote,
-  UParty, URecord, USong;
+  UParty, URecord, URemoteBridgeIPC, USong;
 
 type
   TTrackChoir = record
@@ -140,7 +140,8 @@ var
   Phone: TPartyChoirPhone;
 begin
   Result := false;
-  if (Slot < 1) or (Slot > 12) or not ScreenSing.ShowFinish or ScreenSing.Paused then Exit;
+  if (Slot < 1) or not Assigned(RemoteBridgeIPC) or
+     (Slot > RemoteBridgeIPC.PhoneMicSlotLimit) or not ScreenSing.ShowFinish or ScreenSing.Paused then Exit;
   Offset := LyricsState.Tempo.ToPlayback(SongTime) - LyricsState.Tempo.ToPlayback(LyricsState.FrameTime);
   if (Offset < -1) or (Offset > 0) then Exit;
   CaptureTrimMs := ConfiguredPhoneCaptureOffsetMs(Slot - 1);
