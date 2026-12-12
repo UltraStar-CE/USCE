@@ -10689,9 +10689,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "The existing longq on-demand song builder, chart fixers and external SSD workflow have their own storage and writer assumptions. This delta changes those scripts and their game adapter, including retry and cancellation behavior. Keep the existing USCE library and USDB proposal.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/367",
+          "https://github.com/UltraStar-CE/USCE/pull/562"
+        ],
+        "reviewedCommitCount": 8,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds.",
+        "previousHead": "c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85"
       },
       "previousHead": "c2c15a7985b7aeb24c8c54dbdd94a4a1462a6d85",
       "previousAssessment": {
@@ -20818,9 +20826,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "The exact fork tip is the USDX #1517 proposal already assessed and ported to USCE #549. The source proposal is still open.",
+        "usceReferences": [
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1517",
+          "https://github.com/UltraStar-CE/USCE/pull/549"
+        ],
+        "reviewedCommitCount": 0,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -20861,9 +20876,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Builds the fork's branded Windows reference release. USCE has its own release lanes and installer.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/f84b2976c63eee079618a092e3890ad7209aa191/.github/workflows/release-candidate.yml"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -21084,9 +21105,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Encore branding and packaging stay with the fork. The relevant configurable song count and eligible-pool validation have native USCE counterparts in #530 and #491. The remaining selection options are recorded in #197.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530",
+          "https://github.com/UltraStar-CE/USCE/pull/491",
+          "https://github.com/UltraStar-CE/USCE/issues/197"
+        ],
+        "reviewedCommitCount": 11,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -21373,9 +21402,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "The six-slot shortcut, N-key behavior, and parallel Encore medley planner assume the fork's player screen and chart model. USCE keeps its slot and scoring semantics and its current calculated medley fallback. There is no comparative evidence that the Encore vocal-density heuristic improves the selected excerpts.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530",
+          "https://github.com/UltraStar-CE/USCE/pull/551",
+          "https://github.com/UltraStar-CE/USCE/blob/f84b2976c63eee079618a092e3890ad7209aa191/src/base/USong.pas#L1848"
+        ],
+        "reviewedCommitCount": 11,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -21548,9 +21585,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "FPC numeric conversion fix only for the Encore medley planner.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -22035,9 +22078,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "The resumable SQLite index stores intermediate analysis for the Encore medley planner. Its F5 and progress changes depend on that index. USCE uses its existing song refresh and medley calculation.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530",
+          "https://github.com/UltraStar-CE/USCE/blob/f84b2976c63eee079618a092e3890ad7209aa191/src/screens/UScreenSong.pas#L1523"
+        ],
+        "reviewedCommitCount": 18,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -22612,9 +22662,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "A separate transactional header snapshot and startup modes restore entries from offline song roots. USCE refreshes the actual library, including adding the first song after startup. Replacing that path needs measured cold-start benefit and compatible refresh semantics.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/471",
+          "https://github.com/UltraStar-CE/USCE/blob/f84b2976c63eee079618a092e3890ad7209aa191/src/base/USongs.pas"
+        ],
+        "reviewedCommitCount": 17,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -23003,9 +23060,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Renames the constructor helper in the Encore-specific cache. No equivalent class or compilation failure exists in USCE.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/471"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -23418,9 +23481,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Optimizes restoration from the same optional Encore cache without discovering source folders. Keep USCE's live library behavior.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/471"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -23989,9 +24058,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "routed",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "The broad Encore snapshot and lineage system is separate. Its recovery work prompted a confirmed USCE data-loss fix. Main deletes the scores file when SQLite initialization fails, including on a temporary exclusive lock. The focused fix preserves both locked and malformed databases byte-for-byte.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/567"
+        ],
+        "reviewedCommitCount": 10,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -24476,9 +24551,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Recovery generation and lineage publication rules apply to the unadopted Encore backup store. The independently reproduced USCE deletion has its own fix.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/567"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -24975,9 +25056,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Backup retention markers and writer-lock cleanup belong to the same Encore snapshot store. The USCE deletion fix does not add a recovery store.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/567"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -25612,9 +25699,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Installer-cache logic belongs to the Encore workflow. The new persistent traversal state changes the reset boundary across sessions and depends on the fork's medley/cache stack. USCE already has bounded per-pool shuffle and per-session no-repeat Party behavior.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/222",
+          "https://github.com/UltraStar-CE/USCE/issues/198",
+          "https://github.com/UltraStar-CE/USCE/pull/491"
+        ],
+        "reviewedCommitCount": 9,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -26159,9 +26254,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Roulette identity and tracing changes apply to the prior Encore traversal store. USCE keeps its existing eligible-pool shuffle.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/222",
+          "https://github.com/UltraStar-CE/USCE/issues/198"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -26382,9 +26484,18 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Exact alias of USDX #1522, including its shared #1521 ancestors. The candidate work is tracked on the existing video ports. The native USCE queue and first-frame cover handling already exist.",
+        "usceReferences": [
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1521",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1522",
+          "https://github.com/UltraStar-CE/USCE/pull/558",
+          "https://github.com/UltraStar-CE/USCE/pull/560"
+        ],
+        "reviewedCommitCount": 0,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -26455,9 +26566,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "The delta removes libportaudio.dll on Windows uninstall for USDX #1512. USCE's Windows installer does not install that DLL; its native PortAudio option is Linux/macOS only.",
+        "usceReferences": [
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1512",
+          "https://github.com/UltraStar-CE/USCE/blob/f84b2976c63eee079618a092e3890ad7209aa191/configure.ac#L91"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -26588,9 +26706,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Exact alias of the assessed USDX #1524 revision. Playlist scope already works, and the remaining caption is in USCE #563.",
+        "usceReferences": [
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1524",
+          "https://github.com/UltraStar-CE/USCE/pull/563"
+        ],
+        "reviewedCommitCount": 0,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     },
     {
@@ -26631,9 +26756,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-12",
+        "assessedAgainst": "f84b2976c63eee079618a092e3890ad7209aa191",
+        "reason": "Exact alias of the assessed USDX #1525 source head. The existing playlist test reproduced the controls against USCE's own search path; the upstream test targets its different song-screen state.",
+        "usceReferences": [
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1525",
+          "https://github.com/UltraStar-CE/USCE/pull/563"
+        ],
+        "reviewedCommitCount": 0,
+        "scope": "Immutable source diff, original author-date cutoff, known history and overlapping branches checked. Source code was read without running fork builds."
       }
     }
   ],
