@@ -12,8 +12,9 @@ DMG for Apple Silicon or the x86 DMG for Intel.
 
 | Option | Availability |
 | --- | --- |
-| AppImage | Download the x86-64 AppImage from the release, make the file executable, and run it. |
-| Ubuntu package | Download the Ubuntu 22.04 amd64 `.deb` from the release. From its folder, run `sudo apt install ./USCE-linux-deb-VERSION.deb` with the downloaded filename. |
+| AppImage | Choose the x86-64 or ARM64 AppImage from the release, make the file executable, and run it. |
+| Ubuntu package | Choose the Ubuntu 22.04 amd64 or Ubuntu 24.04 arm64 `.deb`. From its folder, run `sudo apt install ./FILE.deb` with the downloaded filename. |
+| Native binary archive | The `USCE-linux-binary-*.tar.gz` downloads contain the native `/usr` installation tree for the same Ubuntu releases. The archive uses the corresponding DEB's system dependencies. |
 | Automatic APT updates | Add the [signed USCE APT archive](https://github.com/UltraStar-CE/apt) on Ubuntu 22.04 amd64 to install `usce` and receive updates through APT. |
 | Flatpak | Starting with 2026.12.1, [GitHub releases](https://github.com/UltraStar-CE/USCE/releases) include x86-64 and ARM64 bundles. [Installation instructions](../dists/flatpak/README.md). |
 

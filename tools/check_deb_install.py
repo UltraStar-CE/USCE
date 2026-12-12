@@ -6,6 +6,7 @@ import sys
 import tempfile
 
 package = Path(sys.argv[1]).resolve()
+arch = subprocess.check_output(['dpkg-deb', '--field', str(package), 'Architecture'], text=True).strip()
 with tempfile.TemporaryDirectory(prefix='usce-deb-test-') as temp:
     root = Path(temp) / 'root'
     admin = root / 'var/lib/dpkg'
@@ -26,15 +27,18 @@ with tempfile.TemporaryDirectory(prefix='usce-deb-test-') as temp:
     subprocess.run(command + ['--install', str(package)], check=True)
     assert (root / 'usr/bin/usce').is_file()
     assert (root / 'usr/bin/libusce-phone-audio.so').is_file()
-    assert len(list((root / 'usr/lib/usce').glob('libprojectM-4.so.*'))) == 1
-    assert any((root / 'usr/share/usce/visuals/projectM/presets').glob('*.milk'))
+    projectm = list((root / 'usr/lib/usce').glob('libprojectM-4.so.*'))
+    assert len(projectm) == (0 if arch == 'arm64' else 1)
     for module in ('core', 'imgproc', 'imgcodecs', 'videoio'):
         assert len(list((root / 'usr/lib/usce').glob(f'libopencv_{module}.so.*'))) == 1
     notices = (root / 'usr/share/doc/usce/copyright').read_text(encoding='utf-8')
-    for notice in ('copyright', 'copying', 'milkdrop-fft-license', 'hlslparser-license',
-                   'projectm-eval-license', 'glm-license', 'soil2-etc1-notice', 'soil2-etc1-license'):
-        assert f'--- projectM {notice} ---' in notices
-    assert 'Nullsoft' in notices and '--- OpenCV LICENSE ---' in notices
+    if arch != 'arm64':
+        assert any((root / 'usr/share/usce/visuals/projectM/presets').glob('*.milk'))
+        for notice in ('copyright', 'copying', 'milkdrop-fft-license', 'hlslparser-license',
+                       'projectm-eval-license', 'glm-license', 'soil2-etc1-notice', 'soil2-etc1-license'):
+            assert f'--- projectM {notice} ---' in notices
+        assert 'Nullsoft' in notices
+    assert '--- OpenCV LICENSE ---' in notices
     softfloat_notice = notices.partition('--- OpenCV SoftFloat-COPYING.txt ---')[2]
     assert 'License for Berkeley SoftFloat Release 3c' in softfloat_notice
     assert 'John R. Hauser' in softfloat_notice
