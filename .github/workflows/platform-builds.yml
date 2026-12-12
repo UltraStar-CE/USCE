@@ -351,7 +351,7 @@ jobs:
       - name: Install native test compiler
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fp-compiler
+          sudo apt-get install --no-install-recommends -y fp-compiler fp-units-fcl
       - name: Test video clock synchronization
         run: |
           mkdir -p build/video-tests
