@@ -515,10 +515,12 @@ var
     end;
   end;
 begin
-  // Only navigation keys go to the active text prompt. Direct commands would
-  // otherwise act on the screen beneath it.
-  if Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible and
-     not (Command in [rccMenuUp, rccMenuDown, rccMenuLeft, rccMenuRight, rccMenuSelect, rccMenuBack]) then
+  // The preset chooser, name entry and overwrite confirmation all operate
+  // on the live filter rows. A direct command must not change them mid-dialog.
+  if not IsMenuRemoteControlCommand(Command) and
+     ((Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible) or
+      (Assigned(ScreenPopupCheck) and ScreenPopupCheck.Visible) or
+      ((Display.CurrentScreen = @ScreenSong) and Assigned(ScreenPopupInfo) and ScreenPopupInfo.Visible)) then
     Exit(false);
   Result := true;
   Key := 0;
