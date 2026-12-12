@@ -2635,7 +2635,7 @@ begin
   Result := '';
   if ActiveMode < 0 then Exit;
   Result := Rounds[CurRound].UnavailableReason;
-  if Result = '' then Result := TeamRosterBlockReason;
+  if (Result = '') and not IsPrivateQuiz then Result := TeamRosterBlockReason;
   if Result <> '' then Exit;
   // A scheduled Rapid Tap round can still run as a singing round if its audience leaves.
   if (Modes[ActiveMode].SessionOption <> 'rapid_tap') and

@@ -2,7 +2,7 @@ program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, UIni, UPartyOptions, UParty;
+  SysUtils, UIni, UPartyOptions, UParty, URemoteMicSlots;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
@@ -145,6 +145,30 @@ begin
   Check(Party.LocalTeamSingerSlot(0) and (Party.TeamSingerParticipantId(0) = 'physical-participant') and
     (Party.TeamSingerPhoneId(0) = ''), 'Keep phone ownership separate from physical participant identity');
   Check(Party.Rounds[0].Teams[0].Name = 'First team', 'Keep completed roster after advancing');
+end;
+
+procedure CheckQuizWithoutSingingLanes;
+var
+  Item: TParty_ModeInfo;
+  Index: integer;
+begin
+  Party.Clear;
+  Party.DefaultModeInfo(Item);
+  Item.Name := 'Quiz without singing lanes';
+  Item.PrivateQuiz := true;
+  Check(Party.RegisterMode(Item), 'Register a quiz for a large room');
+  for Index := 0 to LegacyPhoneMicSlots do
+  begin
+    Party.AddTeam('Team ' + IntToStr(Index));
+    if Index = LegacyPhoneMicSlots then
+      Party.AddPlayer(Index, 'Phone singer', 'phone', true)
+    else
+      Party.AddPlayer(Index, 'Local singer');
+  end;
+  Check(Party.StartGame([High(Party.Modes)]), 'Start a quiz with a phone singer beyond the legacy lane limit');
+  Check(Party.RoundBlockReason = '', 'Guessing does not need a microphone lane');
+  Check(Party.OfferRegularRound(true, true) and (Party.RoundBlockReason = 'PARTY_ROSTER_PHONE_LANE_UNAVAILABLE'),
+    'Switching to a Duel must restore singing lane checks');
 end;
 
 procedure CheckUnavailableQuizFallback;
@@ -393,6 +417,7 @@ begin
     Check(not Party.LocalHighscoresEnabled, 'Inactive Party must not save');
     CheckMixedPassMic;
     CheckFrozenRoster;
+    CheckQuizWithoutSingingLanes;
     CheckUnavailableQuizFallback;
     CheckRosterTeamReplacement;
     CheckSessionDraw;
