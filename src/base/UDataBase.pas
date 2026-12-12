@@ -1711,7 +1711,7 @@ begin
 
   try
     // Joint duet scores set more than one voice bit. Older individual scores use mask 1.
-    Scores := ScoreDB.GetTable('SELECT [Player], SUM([Score]), COUNT(*) FROM [' + cUS_Scores + '] ' +
+    Scores := ScoreDB.GetTable('SELECT [Player], CAST(SUM([Score]) AS INTEGER), COUNT(*) FROM [' + cUS_Scores + '] ' +
       'WHERE TRIM([Player]) <> '''' AND [Score] BETWEEN 1 AND 10000 AND [TrackMask] > 0 ' +
       'AND ([TrackMask] & ([TrackMask] - 1)) = 0 GROUP BY [Player];');
     try

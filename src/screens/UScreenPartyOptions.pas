@@ -339,6 +339,9 @@ begin
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyOptions');
 
   Party.Clear;
+  ScreenSong.Mode := smNormal;
+  PlaylistMan.Mode := smAll;
+  PlaylistMan.CurPlayList := -1;
   ReactionChoice := Ini.PartyReactions;
   UpdateSelectSlideOptions(SelectReactions,
     [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')], ReactionChoice);

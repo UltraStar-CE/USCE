@@ -41,7 +41,7 @@ features introduce remote input or services.
 Remote connections are disabled by default. When enabled, the Pascal client
 connects directly to the configured hosted relay; there is no local Node adapter.
 The bundled native transport provides bounded signaling/PCM queues and TLS-verified
-WebSocket I/O. Only assigned remote slots 1 through 12 receive authenticated,
+WebSocket I/O. Only assigned remote slots (up to 24, or 12 on legacy relays) receive authenticated,
 size-limited PCM; local microphones retain their assignments. Stale frames expire
 and duplicated direct/server packets share sequence de-duplication.
 

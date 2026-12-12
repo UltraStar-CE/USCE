@@ -1444,6 +1444,7 @@ begin
   if TeamResults then
   begin
     PrepareTeamResults;
+    RemoteBridgeIPC.SendGameState('results', 0, 0);
     Exit;
   end;
   // intially show total score

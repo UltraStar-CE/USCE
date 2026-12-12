@@ -183,6 +183,7 @@ end;
 procedure TScreenPartyTournamentOptions.OnShow;
 begin
   inherited;
+  Interaction := 0;
   RemoteBridgeIPC.SendGameState('party_championship_options', 0, 0);
 
   if not Help.SetHelpID(ID) then

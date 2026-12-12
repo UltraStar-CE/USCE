@@ -3511,6 +3511,14 @@ begin
 
   SongReturnPending := false;
 
+  if (Mode = smPartyTournament) and (PlaylistMan.Mode = smCategory) and
+     (PlaylistMan.CurPlayList >= 0) and (PlaylistMan.CurPlayList <= High(CatSongs.Song)) and
+     CatSongs.Song[PlaylistMan.CurPlayList].Main then
+  begin
+    CatSongs.ShowCategoryList;
+    CatSongs.ClickCategoryButton(PlaylistMan.CurPlayList);
+    ShowCatTL(PlaylistMan.CurPlayList);
+  end;
   FilterDuetsInPartyMode; // in party mode
 
   if (Mode = smPartyClassic) then
@@ -5373,11 +5381,14 @@ begin
       ScreenPopupError.ShowPopup(Language.Translate(BlockReason));
       Exit;
     end;
-    if (Party.TeamVoiceCount > 1) and not PartySongEligible(Mode, CatSongs.Song[Interaction]) then
-    begin
-      ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'));
-      Exit;
-    end;
+  end;
+  if not PartySongEligible(Mode, CatSongs.Song[Interaction]) then
+  begin
+    if (Mode <> smPartyTournament) and (Party.TeamChartVoiceCount > 1) then
+      ScreenPopupError.ShowPopup(Language.Translate('PARTY_TEAM_DUET_REQUIRED'))
+    else
+      ScreenPopupError.ShowPopup(Language.Translate('SING_ERROR_DUET_MODE_PARTY'));
+    Exit;
   end;
   // The sing and score screens are created by player setup.
   if not Assigned(ScreenSing) then

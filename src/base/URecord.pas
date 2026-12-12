@@ -319,7 +319,7 @@ begin
       GetTickCount64 - Capture.LastInputTicks, Capture.LastAnalysisMicroseconds, Capture.ToneString]), 'Audio timing');
   end;
   if PhoneAudio.Enabled then
-    for I := 0 to Min(11, High(AudioInputProcessor.Sound)) do
+    for I := 0 to Min(UIni.IMaxPlayerCount - 1, High(AudioInputProcessor.Sound)) do
       if RemoteInputProcessor.HasAssignedPlayer(I) then
         Log.LogStatus('slot=' + IntToStr(I+1) + ' ' + string(PhoneAudio.Status(I)), 'Native audio timing');
 end;

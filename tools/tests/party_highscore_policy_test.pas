@@ -26,7 +26,7 @@ var
           (Mode.DefaultTarget = Target) and (Mode.DefaultCues = Cues) and
           (Mode.ThresholdRanking = (Target > 0)), 'Wrong stock rules for ' + Name);
         if TeamDuel then
-          Check(Mode.PlayerCount = $3E, 'Team Duel uses the native multi-member handoff');
+          Check((Mode.PlayerCount and 1 = 0) and (Mode.PlayerCount and (1 shl (IMaxPlayerCount - 1)) <> 0), 'Team Duel uses the native multi-member handoff');
       end;
     Check(Count = 1, 'Expected exactly one stock preset named ' + Name);
   end;

@@ -471,7 +471,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           ScreenSing.Settings.TimeBarVisible := not ScreenSing.Settings.TimeBarVisible;
@@ -495,7 +495,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           ScreenSing.Settings.ScoresVisible := not ScreenSing.Settings.ScoresVisible;
@@ -526,7 +526,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           ScreenSing.Settings.OscilloscopeVisible := not ScreenSing.Settings.OscilloscopeVisible;
@@ -539,7 +539,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           if (ScreenSing.Settings.NotesVisible[0]) then begin
@@ -558,7 +558,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           ScreenSing.Settings.LyricsVisible := not ScreenSing.Settings.LyricsVisible;
@@ -571,7 +571,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           ScreenSing.Settings.AvatarsVisible := not ScreenSing.Settings.AvatarsVisible;
@@ -595,7 +595,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           ScreenSing.Settings.InputVisible := not ScreenSing.Settings.InputVisible;
@@ -608,7 +608,7 @@ begin
       begin
         if (SDL_ModState = KMOD_LSHIFT) then
         begin
-          if (ScreenSong.Mode <> smNormal) and (ScreenSong.Mode <> smMedley) then
+          if Party.bPartyGame or not (ScreenSong.Mode in [smNormal, smMedley]) then
             Exit;
 
           if (ScreenSing.Settings.NotesVisible[0]) then begin
@@ -638,7 +638,11 @@ begin
         // record sound hack:
         //Sound[0].BufferLong
         if ScreenSong.Mode = smMedley then
-          PlaylistMedley.NumMedleySongs := PlaylistMedley.CurrentMedleySong;
+        begin
+          // Escape during the fade still abandons the whole Party round.
+          if Party.bPartyGame then FPartyMedleyFailed := true
+          else PlaylistMedley.NumMedleySongs := PlaylistMedley.CurrentMedleySong;
+        end;
 
         Finish;
         FadeOut := true;
@@ -2570,7 +2574,8 @@ begin
   end;
 
   // Keep the chart and medley boundaries available after stopping the lyric clock.
-  FPartyReachedChartEnd := Party.bPartyGame and (CurrentSong.Finish > 0) and PerformanceComplete;
+  FPartyReachedChartEnd := (Party.bPartyGame or (ScreenSong.Mode = smPartyTournament)) and
+    (CurrentSong.Finish > 0) and PerformanceComplete;
   PartyMedleyClipComplete := (ScreenSong.Mode = smMedley) and Party.bPartyGame and
     (LyricsState.GetCurrentTime >= GetTimeFromBeat(CurrentSong.Medley.EndBeat));
   LyricsState.Stop();

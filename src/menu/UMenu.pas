@@ -2042,7 +2042,8 @@ begin
         Button[Interactions[Index].Num].Selectable and
         ((not Button[Interactions[Index].Num].Scrollable) or InRegion(X, Y, ScrollArea));
     iSelectS:
-      Result := InRegion(X, Y, SelectSs[Interactions[Index].Num].GetMouseOverArea) and
+      Result := SelectSs[Interactions[Index].Num].Visible and
+        InRegion(X, Y, SelectSs[Interactions[Index].Num].GetMouseOverArea) and
         ((not SelectSs[Interactions[Index].Num].Scrollable) or InRegion(X, Y, ScrollArea));
   end;
 end;

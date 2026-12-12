@@ -506,7 +506,7 @@ task_usce() {
 	local -x LDFLAGS="-O2 --sort-common --as-needed -z relro"
 	make LDFLAGS="$LDFLAGS" INSTALL_DATADIR="../share/usce"
 	if [ "${USCE_RUN_PARTY_TESTS:-0}" = 1 ]; then
-		SDL_AUDIODRIVER=dummy xvfb-run -a python3 tools/run_party_regressions.py --library-dir "$PREFIX/lib"
+		SDL_AUDIODRIVER=dummy xvfb-run -a python3 tools/run_party_regressions.py --library-dir "$PREFIX/lib" --phone-library build/phone-audio/libusce-phone-audio.so
 	fi
 	rm -rf "$OUTPUT"
 	# AppImage stages its own desktop entry, icons and versioned AppStream metadata.

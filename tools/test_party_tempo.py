@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import os
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -103,7 +104,7 @@ def main():
         command += [str(ROOT / 'tools/tests/party_tempo_test.pas')]
         subprocess.run(command, cwd=source, check=True)
         env = os.environ.copy()
-        search_path = 'PATH' if os.name == 'nt' else 'LD_LIBRARY_PATH'
+        search_path = 'PATH' if os.name == 'nt' else ('DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH')
         env[search_path] = library + os.pathsep + env.get(search_path, '')
         env['SDL_AUDIODRIVER'] = 'dummy'
         exe = out / ('party_tempo_test.exe' if os.name == 'nt' else 'party_tempo_test')

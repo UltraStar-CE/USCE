@@ -617,7 +617,6 @@ procedure TPartyGame.RegisterStockPresets;
     Mode.DefaultCues := Cues;
     if Rule = plrMissedLines then Mode.TeamCount := 1 shl (2 - 1);
     if Rule in [plrBlindLead, plrHoldRating] then Mode.TeamCount := Mode.TeamCount and not 1;
-    if Rule = plrHoldRating then Mode.PlayerCount := (1 shl 6) - 1;
     SetLength(Mode.Options, 1);
     Mode.Options[0].Key := Key;
     Mode.Options[0].LabelText := LabelText;
@@ -657,7 +656,7 @@ begin
   DefaultModeInfo(TeamDuel);
   TeamDuel.Name := 'teamduel';
   TeamDuel.CanParty := true;
-  TeamDuel.PlayerCount := $3E; // Two through six members on every team.
+  TeamDuel.PlayerCount := High(Integer) and not 1; // At least two members on every team.
   RegisterMode(TeamDuel);
   Add('Blind', 0, HideNotes);
   Add('BlindLyrics', 0, HideLyrics);
@@ -2708,7 +2707,7 @@ begin
   else if ScreenSong.Mode = smPartyTournament then
   begin
     Outcome := proVoid;
-    if ScreenSing.SungToEnd then Outcome := proCompleted;
+    if ScreenSing.PerformanceComplete then Outcome := proCompleted;
     Championship.RecordRound(MakePartyRoundResult(0, prkSinging,
       [Player[0].ScoreTotalInt, Player[1].ScoreTotalInt], nil, Outcome));
     Display.FadeTo(@ScreenPartyTournamentWin);

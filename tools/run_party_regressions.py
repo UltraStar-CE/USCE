@@ -23,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fpc', default=shutil.which('fpc'))
     parser.add_argument('--library-dir', type=Path, default=ROOT / 'game')
+    parser.add_argument('--phone-library', type=Path, help='Run mixed microphone tests against this receiver')
     args = parser.parse_args()
     if not args.fpc:
         parser.error('FPC was not found; pass --fpc')
@@ -30,7 +31,7 @@ def main():
     source = ROOT / 'src'
     libraries = str(args.library_dir.resolve())
     env = os.environ.copy()
-    loader_path = 'PATH' if os.name == 'nt' else 'LD_LIBRARY_PATH'
+    loader_path = 'PATH' if os.name == 'nt' else ('DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH')
     env[loader_path] = libraries + os.pathsep + env.get(loader_path, '')
     env.setdefault('SDL_AUDIODRIVER', 'dummy')
 
@@ -43,12 +44,18 @@ def main():
         common = [args.fpc, '-B', '-Si', '-Ciro', '-gl', '-v0', f'-Fi{source}',
                   f'-Fi{source / "base"}', f'-FU{out}', f'-FE{out}', f'-Fl{libraries}']
         common += unit_flags(source)
-        for name in TEST_PROGRAMS:
+        programs = TEST_PROGRAMS + (('mixed_input_pitch_test',) if args.phone_library else ())
+        for name in programs:
             print(f'Running {name}', flush=True)
             subprocess.run(common + [str(ROOT / 'tools' / 'tests' / (name + '.pas'))],
                            cwd=source, check=True, timeout=180)
             exe = out / (name + ('.exe' if os.name == 'nt' else ''))
-            subprocess.run([str(exe)], cwd=out, env=env, check=True, timeout=30)
+            if name == 'mixed_input_pitch_test':
+                for mode in ('normal', 'party'):
+                    subprocess.run([str(exe), str(args.phone_library.resolve()), mode],
+                                   cwd=out, env=env, check=True, timeout=30)
+            else:
+                subprocess.run([str(exe)], cwd=out, env=env, check=True, timeout=30)
 
         subprocess.run([sys.executable, str(ROOT / 'tools' / 'test_party_tempo.py'),
                         '--fpc', args.fpc, '--library-dir', libraries],

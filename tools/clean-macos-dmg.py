@@ -15,7 +15,7 @@ STOCK_PLUGINS = {
     "party-audience.usdx", "party-choir.lua", "party-guess-song.lua", "party-handicap.lua",
     "party-line-effects.lua", "party-pass-mic.lua", "party-round-finish.lua",
     "party-team-scores.lua", "shortsong.usdx", "team-handicap.usdx",
-    "team-score-race.usdx", "teamduel.usdx",
+    "PluginDescription.odt", "hooks.txt", "team-score-race.usdx", "teamduel.usdx",
 }
 # The source-built library used liblua5.x. Homebrew used liblua.5.x.
 LUA_LIBRARY = re.compile(r"liblua(?:\.?5\.[1-5](?:\.\d+)?)?\.dylib")
@@ -36,7 +36,10 @@ def clean_staged_bundle(bundle):
     remove_matches(contents / "MacOS", LUA_LIBRARY.fullmatch)
     resources = contents / "Resources"
     if not resources.is_symlink():
-        remove_matches(resources / "plugins", lambda name: name in STOCK_PLUGINS)
+        plugins = resources / "plugins"
+        remove_matches(plugins, lambda name: name in STOCK_PLUGINS)
+        if not plugins.is_symlink() and plugins.is_dir() and not any(plugins.iterdir()):
+            plugins.rmdir()
 
 
 if __name__ == "__main__":

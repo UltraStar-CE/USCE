@@ -139,6 +139,7 @@ uses
   UDraw             in 'base\UDraw.pas',
   URecord           in 'base\URecord.pas',
   UInputSource      in 'base\UInputSource.pas',
+  UPhoneAudioSnapshot in 'base\UPhoneAudioSnapshot.pas',
   UPhoneAudio       in 'base\UPhoneAudio.pas',
   UAudioCalibration in 'base\UAudioCalibration.pas',
   USlotDelayMeasurement in 'base\USlotDelayMeasurement.pas',
@@ -358,6 +359,7 @@ uses
 
   UPartyRoundResults            in 'base\UPartyRoundResults.pas',
   UPartyCheer                   in 'base\UPartyCheer.pas',
+  UPartyAudienceInput           in 'base\UPartyAudienceInput.pas',
   UPartyAudience                in 'base\UPartyAudience.pas',
   UPartyLineCheckpoints         in 'base\UPartyLineCheckpoints.pas',
   UPartyRace                    in 'base\UPartyRace.pas',

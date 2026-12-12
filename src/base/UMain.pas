@@ -100,7 +100,7 @@ uses
   fpjson,
   URemoteBridgeIPC, UPartyAudience,
   URemoteSongLibrary,
-  URemoteControl,
+  URemoteControl, UScreenPartyQuiz,
   UBeatTimer,
   UPlatform,
   URenderer,
@@ -455,6 +455,18 @@ begin
   {$ENDIF}
 end;
 
+function RemoteModalOpen: boolean;
+begin
+  Result := (Assigned(ScreenPopupError) and ScreenPopupError.Visible) or
+    (Assigned(ScreenPopupInfo) and ScreenPopupInfo.Visible) or
+    (Assigned(ScreenPopupCheck) and ScreenPopupCheck.Visible) or
+    (Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible) or
+    (Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible) or
+    (Assigned(ScreenPopupSendScore) and ScreenPopupSendScore.Visible) or
+    (Assigned(ScreenPopupScoreDownload) and ScreenPopupScoreDownload.Visible) or
+    (Assigned(ScreenPopupHelp) and ScreenPopupHelp.Visible);
+end;
+
 function DispatchRemoteCommand(Command: TRemoteControlCommand; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer): boolean;
 var
@@ -507,6 +519,14 @@ var
     end;
   end;
 begin
+  if Assigned(Display.NextScreen) then Exit(false);
+  if RemoteModalOpen then
+  begin
+    if not IsMenuRemoteControlCommand(Command) then Exit(false);
+  end
+  else if ((Display.CurrentScreen = @ScreenPartyRounds) and ScreenPartyRounds.EditingOptions) or
+          ((Display.CurrentScreen = @ScreenPartyQuiz) and (ScreenPartyQuiz.QuizState = pqTyping)) then
+    Exit(false);
   Result := true;
   Key := 0;
 
@@ -636,7 +656,8 @@ begin
       end;
     rccPlaylistLoad:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
+        Result := not Party.bPartyGame and (ScreenSong.Mode = smNormal) and
+          (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
           (ArgsIndex <= High(PlaylistMan.Playlists));
         if Result then
         begin
@@ -787,6 +808,8 @@ begin
       begin ScreenPopupInfo.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupCheck <> nil) and ScreenPopupCheck.Visible then
       begin ScreenPopupCheck.ParseInput(Key, 0, true); Exit(true); end
+    else if Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible then
+      begin DuplicateSongPopup.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
       begin ScreenPopupInsertUser.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
@@ -928,7 +951,7 @@ begin
     if Kind = 'party.formation.request' then
     begin
       if Assigned(ScreenPartyScore) and (Display.CurrentScreen = @ScreenPartyScore) and
-         not Assigned(Display.NextScreen) and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
+         not Assigned(Display.NextScreen) and not RemoteModalOpen and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
       Response := TJSONObject.Create(['type', 'party.formation.request.result',
         'playerId', MessageObject.Get('playerId', ''), 'requestId', MessageObject.Get('requestId', ''),
         'accepted', Reason = '', 'reason', Reason]);
@@ -938,7 +961,7 @@ begin
       if Assigned(ScreenPartyPlayer) and
        ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore) or
         (Display.CurrentScreen = @ScreenPartyNewRound)) and
-         not Assigned(Display.NextScreen) then
+         not Assigned(Display.NextScreen) and ((Kind <> 'party.formation.ready') or not RemoteModalOpen) then
         Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
       if Kind <> 'party.formation.ready' then Exit;
       Response := TJSONObject.Create(['type', 'party.formation.result',

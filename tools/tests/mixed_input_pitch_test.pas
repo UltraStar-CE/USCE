@@ -3,15 +3,13 @@ program mixed_input_pitch_test;
 {$MODE Delphi}{$H+}
 
 uses
-  {$IFDEF UNIX}cthreads,{$ENDIF}
+  {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
   SysUtils, Math, Base64, UIni, UMusic, UParty, URecord, UPhoneAudio, URemoteInput;
 
 type
   TSimulatedUsb = class(TAudioInputDevice)
     function Start: boolean; override;
     function Stop: boolean; override;
-    function GetVolume: single; override;
-    procedure SetVolume(Volume: single); override;
   end;
   TSimulatedCapture = class(TAudioInputBase)
     function GetName: string; override;
@@ -36,15 +34,6 @@ end;
 function TSimulatedUsb.Stop: boolean;
 begin
   Result := true;
-end;
-
-function TSimulatedUsb.GetVolume: single;
-begin
-  Result := 1;
-end;
-
-procedure TSimulatedUsb.SetVolume(Volume: single);
-begin
 end;
 
 procedure Check(Condition: boolean; const MessageText: string);
@@ -172,6 +161,8 @@ begin
         Party.AddPlayer(1, 'Same name', 'waiting-controller', false);
         Party.AddPlayer(1, 'Same name');
         SetLength(Party.Modes, 1);
+        Party.DefaultModeInfo(Party.Modes[0]);
+        Party.Modes[0].CanParty := true;
         SetLength(Rounds, 1);
         Check(Party.StartGame(Rounds), 'Start the real Party roster');
         Party.Teams[0].NextPlayer := 0;

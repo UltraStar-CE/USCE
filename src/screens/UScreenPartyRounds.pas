@@ -79,6 +79,7 @@ type
       procedure InteractNext; override;
       procedure InteractPrev; override;
       function SelectedPartyModeId: integer;
+      function EditingOptions: boolean;
   end;
 
 const
@@ -99,6 +100,11 @@ uses
   USong,
   USongs,
   UUnicodeUtils;
+
+function TScreenPartyRounds.EditingOptions: boolean;
+begin
+  Result := EditingRow >= 0;
+end;
 
 procedure TScreenPartyRounds.InteractNext;
 var

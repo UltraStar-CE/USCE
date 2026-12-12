@@ -47,6 +47,7 @@ type
     procedure Unavailable(const Reason: UTF8String = 'PARTY_QUIZ_UNAVAILABLE');
     procedure FinishRound;
   public
+    property QuizState: TPartyQuizState read FState;
     function CancelInterrupted(const QuizId: UTF8String): boolean;
     procedure Receive(const MessageObject: TJSONObject);
     constructor Create; override;
