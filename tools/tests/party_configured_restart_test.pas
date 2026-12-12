@@ -59,19 +59,32 @@ begin
   Check(ScreenSing.Settings.Finish and (Party.Rounds[0].Ranking[1].Rank = 1), 'Retry awards the new winner');
   Check((Length(ScreenSing.Scores.CurrentTeamRows) = 2) and
     (ScreenSing.Scores.CurrentTeamRows[1].Value = 1200), 'Retry publishes fresh team scores');
+  Party.CompleteSingingRound;
+  Check(Length(Party.Rounds[0].CommittedResult.ChoirScores) = 0, 'No choir in an ordinary race');
+
+  Party.Clear;
+  Party.AddTeam('Solo team');
+  Party.AddPlayer(0, 'Lead');
+  SetLength(Player, 1);
+  Player[0].ResetScores;
+  ScreenSing.Settings.Finish := false;
+  Check(Party.StartGame(ARounds.Create(0), Options), 'Start solo round');
+  Party.CallBeforeSing;
+  Player[0].Score := 8000;
+  Party.CallOnSing;
   // Simulate settled choir credit after the winning frame froze the ranking.
   Rows := ScreenSing.Scores.CurrentTeamRows;
-  Rows[1].HasChoirBonus := true;
+  Check(Length(Rows) = 1, 'Expected one solo team row');
   Rows[0].HasChoirBonus := true;
-  Rows[1].ChoirBonus := 500;
-  Rows[1].Value := 1700;
+  Rows[0].ChoirBonus := 500;
+  Rows[0].Value := 8500;
   Party.CompleteSingingRound;
-  Rows[1].Value := 0;
+  Rows[0].Value := 0;
   with Party.Rounds[0].CommittedResult do
   begin
-    Check(Length(ChoirScores) = 2, 'Single-voice choir scores committed');
-    Check((ChoirScores[1].Total = 1700) and (ChoirScores[1].Bonus = 500), 'Keep the published choir score');
-    Check(RawScores[1] = 1200, 'Choir bonus must not change singer scores');
+    Check(Length(ChoirScores) = 1, 'Single-voice choir scores committed');
+    Check((ChoirScores[0].Total = 8500) and (ChoirScores[0].Bonus = 500), 'Keep the published choir score');
+    Check(RawScores[0] = 8000, 'Choir bonus must not change singer scores');
   end;
   WriteLn('Configured Party restart passed');
 end.
