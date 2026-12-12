@@ -148,6 +148,8 @@ type
       function HasLocalCapture: boolean;
       function AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer = 0;
         MeasurePhone: boolean = false): boolean;
+      function AnalyzeOwnedChoirWindow(PlayerIndex: integer; const ExpectedOwner: UTF8String;
+        CenterHostUs: Int64; out Rms, PitchClass: integer): boolean;
       // Experimental native phone input, mono S16 at 48 kHz. Main thread only.
       procedure SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte = nil);
       procedure LockAnalysisBuffer();
@@ -226,6 +228,7 @@ type
        * Same as the array version but it does not output a state for each player.
        *}
       function CheckPlayersConfig(PlayerCount: cardinal): integer; overload;
+      procedure CountPhysicalChannels(var Counts: array of integer);
       function ConfiguredPlayerCount(LocalCount: integer; out Slots: cardinal): integer;
 
       {**
@@ -271,6 +274,7 @@ implementation
 uses
   ULog,
   UPhoneAudio,
+  UParty,
   URemoteBridgeIPC,
   URemoteInput,
   UTime,
@@ -326,7 +330,7 @@ var Samples: array[0..9599] of smallint;
     Count, I: integer;
     Generation: LongWord;
     Capture: TCaptureBuffer;
-    Message, Owner: UTF8String;
+    Message, Owner, ExpectedOwner: UTF8String;
     NowUs: int64;
     NeedsAnalysis: boolean;
 begin
@@ -334,8 +338,17 @@ begin
   for I := 0 to High(AudioInputProcessor.Sound) do
   begin
     Capture := AudioInputProcessor.Sound[I];
-    Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0]);
+    ExpectedOwner := '';
+    if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(I);
+    Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0], ExpectedOwner);
+    if Assigned(Party) and Party.LocalTeamSingerSlot(I) then Continue;
     Owner := RemoteInputProcessor.AssignedPlayerId(I);
+    if (ExpectedOwner <> '') and ((Owner <> ExpectedOwner) or (Count < 0)) then
+    begin
+      Capture.Clear;
+      PhoneInputWasLive[I] := false;
+      Continue;
+    end;
     if RemoteInputProcessor.HasAssignedPlayer(I) or (Count > 0) then
       Capture.SubmitPhonePcm(nil, 0);
     if Count > 0 then
@@ -809,14 +822,19 @@ function TCaptureBuffer.AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: I
 var Window: array[0..4095] of SmallInt;
     Count: integer;
     Gate: LongInt;
+    ExpectedOwner: UTF8String;
     function ReadWindow: boolean;
     begin
       Result := PhoneAudio.ReadCaptureWindow(PlayerIndex,
         CenterHostUs + Round(Count * 500000.0 / PhonePcmSampleRate),
-        @Window[Length(Window) - Count], Count, Gate);
+        @Window[Length(Window) - Count], Count, Gate, ExpectedOwner);
     end;
 begin
   Result := false;
+  ExpectedOwner := '';
+  if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(PlayerIndex);
+  if (ExpectedOwner <> '') and
+     (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) then Exit;
   Count := WindowSamples;
   if Count = 0 then Count := AnalysisBufferSize;
   if (Count < 1) or (Count > Length(Window)) then Exit;
@@ -828,6 +846,34 @@ begin
     if not ReadWindow then Exit;
   end;
   AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate, MeasurePhone);
+  Result := true;
+end;
+
+function TCaptureBuffer.AnalyzeOwnedChoirWindow(PlayerIndex: integer; const ExpectedOwner: UTF8String;
+  CenterHostUs: Int64; out Rms, PitchClass: integer): boolean;
+var
+  Window: array[0..4095] of SmallInt;
+  Sample: SmallInt;
+  Energy: Int64;
+  Gate: LongInt;
+begin
+  Result := false;
+  Rms := 0;
+  PitchClass := -1;
+  if (ExpectedOwner = '') or (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) or
+     not PhoneAudio.ReadCaptureWindow(PlayerIndex,
+       CenterHostUs + Round(Length(Window) * 500000.0 / PhonePcmSampleRate),
+       @Window[0], Length(Window), Gate, ExpectedOwner) then Exit;
+  Energy := 0;
+  for Sample in Window do Energy := Energy + Int64(Sample) * Sample;
+  Rms := Round(Sqrt(Energy / Length(Window)));
+  // The browser gate is useful for ordinary singing controls, but only the
+  // host's sample assessment is used for choir bonuses.
+  if Rms >= 96 then
+  begin
+    AnalyzeSamples(Window, Length(Window), PhonePcmSampleRate, 1, PhoneGateAbove);
+    if ToneValid then PitchClass := Tone;
+  end;
   Result := true;
 end;
 
@@ -1300,48 +1346,37 @@ begin
   Result := 0;
 end;
 
+procedure TAudioInputProcessor.CountPhysicalChannels(var Counts: array of integer);
+var
+  Slot, Channel: integer;
+  Device: TAudioInputDevice;
+begin
+  for Slot := 0 to High(Counts) do Counts[Slot] := 0;
+  for Device in DeviceList do
+    if Assigned(Device) and (Device.CfgIndex >= 0) and
+       (Device.CfgIndex < Length(Ini.InputDeviceConfig)) then
+      with Ini.InputDeviceConfig[Device.CfgIndex] do
+        for Channel := 0 to High(ChannelToPlayerMap) do
+        begin
+          Slot := ChannelToPlayerMap[Channel] - 1;
+          if (Channel < Length(Device.CaptureChannel)) and (Slot >= 0) and (Slot < Length(Counts)) then
+            Inc(Counts[Slot]);
+        end;
+end;
+
 function TAudioInputProcessor.CheckPlayersConfig(PlayerCount: cardinal;
   var PlayerState: TBooleanDynArray): integer;
 var
-  DeviceIndex:  integer;
-  ChannelIndex: integer;
-  Device:       TAudioInputDevice;
-  DeviceCfg:    PInputDeviceConfig;
-  PlayerIndex:  integer;
+  Counts: array[0..UIni.IMaxPlayerCount-1] of integer;
   I: integer;
 begin
+  CountPhysicalChannels(Counts);
   SetLength(PlayerState, PlayerCount);
-  // set all entries to "not configured"
-  for I := 0 to High(PlayerState) do
-  begin
-    PlayerState[I] := false;
-  end;
-
-  // check each used device
-  for DeviceIndex := 0 to High(AudioInputProcessor.DeviceList) do
-  begin
-    Device := AudioInputProcessor.DeviceList[DeviceIndex];
-    if not assigned(Device) then
-      continue;
-    DeviceCfg := @Ini.InputDeviceConfig[Device.CfgIndex];
-
-    // check if device is used
-    for ChannelIndex := 0 to High(DeviceCfg.ChannelToPlayerMap) do
-    begin
-      PlayerIndex := DeviceCfg.ChannelToPlayerMap[ChannelIndex] - 1;
-      if (PlayerIndex >= 0) and (PlayerIndex < PlayerCount) then
-        PlayerState[PlayerIndex] := true;
-    end;
-  end;
-
   Result := 0;
   for I := 0 to High(PlayerState) do
   begin
-    if (PlayerState[I] = false) then
-    begin
-      Result := I + 1;
-      Break;
-    end;
+    PlayerState[I] := (I < Length(Counts)) and (Counts[I] > 0);
+    if not PlayerState[I] and (Result = 0) then Result := I + 1;
   end;
 end;
 
@@ -1535,7 +1570,8 @@ begin
     for ChannelIndex := 0 to High(DeviceCfg.ChannelToPlayerMap) do
     begin
       Player := DeviceCfg.ChannelToPlayerMap[ChannelIndex] - 1;
-      if (Player < 0) or (Player >= PlayerCount) or ((LocalLimit >= 0) and (Player >= LocalLimit)) then
+      if (Player < 0) or (Player >= PlayerCount) or ((LocalLimit >= 0) and (Player >= LocalLimit)) or
+         (not MonitorOnly and Assigned(Party) and (Party.TeamSingerPhoneId(Player) <> '')) then
       begin
         Device.LinkCaptureBuffer(ChannelIndex, nil);
       end

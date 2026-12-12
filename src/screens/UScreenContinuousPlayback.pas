@@ -439,12 +439,12 @@ begin
   RestartSing := Display.CurrentScreen = @ScreenSing;
   if RestartSing then
   begin
-    // Restart through the existing lifecycle only after both viewports finish
-    // drawing, so no frame retains references to the previous song's lyrics.
+    // Restart only after both viewports finish drawing, so no frame retains
+    // references to the previous song's lyrics.
     AudioPlayback.Stop;
     ScreenSing.OnHide;
     ScreenSing.OnShow;
-    ScreenSing.OnShowFinish;
+    ScreenSing.StartLoadedSong;
   end
   else FadeTo(@ScreenSing);
 end;

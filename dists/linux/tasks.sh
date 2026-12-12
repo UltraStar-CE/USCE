@@ -435,27 +435,6 @@ task_patchelf() {
 	hide make distclean
 }
 
-task_lua() {
-	start_build lua Lua || return 0
-	eval `make pc | grep ^version=`
-	patch -p1 < $root/lua-relocatable.patch
-	make INSTALL_TOP="$PREFIX" MYCFLAGS="-DLUA_COMPAT_5_3 -DLUA_COMPAT_5_2 -DLUA_COMPAT_5_1 $CFLAGS -fPIC" LUA_A="liblua.so.$version" AR="\$(CC) -shared -ldl -lm -Wl,-soname,liblua.so.${version%.*} -o" RANLIB=true ALL='$(LUA_A)' linux $makearg
-	make INSTALL_TOP="$PREFIX" TO_LIB="liblua.so.$version" INSTALL_EXEC=true INSTALL_BIN= install
-	ln -s liblua.so.$version "$PREFIX/lib/liblua.so.${version%.*}"
-	ln -s liblua.so.$version "$PREFIX/lib/liblua.so"
-	mkdir -p $PREFIX/lib/pkgconfig
-	make -s INSTALL_TOP="$PREFIX" pc > "$PREFIX/lib/pkgconfig/lua.pc"
-	cat >> "$PREFIX/lib/pkgconfig/lua.pc" <<"EOF"
-Name: Lua
-Description: An Extensible Language
-Version: ${version}
-Requires:
-Libs: -L${libdir} -llua
-Cflags: -I${includedir}
-EOF
-	make clean
-}
-
 task_opencv() {
 	start_build opencv OpenCV || return 0
 	rm -rf build
@@ -523,7 +502,12 @@ task_usce() {
 	bash ./autogen.sh
 	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio --with-libprojectM
 	sleep 1
-	make LDFLAGS="-O2 --sort-common --as-needed -z relro" INSTALL_DATADIR="../share/usce"
+	# The game and regression builds both pass these flags directly to ld.
+	local -x LDFLAGS="-O2 --sort-common --as-needed -z relro"
+	make LDFLAGS="$LDFLAGS" INSTALL_DATADIR="../share/usce"
+	if [ "${USCE_RUN_PARTY_TESTS:-0}" = 1 ]; then
+		SDL_AUDIODRIVER=dummy xvfb-run -a python3 tools/run_party_regressions.py --library-dir "$PREFIX/lib"
+	fi
 	rm -rf "$OUTPUT"
 	# AppImage stages its own desktop entry, icons and versioned AppStream metadata.
 	make DESTDIR="$OUTPUT/" install USCE_INSTALL_DESKTOP_METADATA=no
@@ -607,7 +591,6 @@ if [ "$1" == "all_deps" ]; then
 
 	task_sqlite
 	echo
-	task_lua
 	echo
 
 	task_dav1d

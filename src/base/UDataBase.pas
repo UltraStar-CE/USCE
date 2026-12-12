@@ -59,6 +59,12 @@ type
   );
   TStatFilters = set of TStatFilter;
 
+  TIndividualScoreBaseline = record
+    Singer: UTF8String;
+    Total, Count: int64;
+  end;
+  TIndividualScoreBaselines = array of TIndividualScoreBaseline;
+
   TScoreStatMetric = (
     ssmAverageScore,
     ssmScoreCount,
@@ -204,6 +210,7 @@ type
       procedure FreeStats(StatList: TList);
       function GetTotalEntrys(Typ: TStatType; Filters: TStatFilters = []; SinceDate: TDateTime = 0): cardinal;
       function GetAverageScore(SinceDate: TDateTime = 0): integer;
+      function GetIndividualScoreBaselines(out LibraryAverage: double): TIndividualScoreBaselines;
       function GetScoreCount(SinceDate: TDateTime = 0): cardinal;
       function GetScoredSongCount(SinceDate: TDateTime = 0): cardinal;
       function GetLibraryScoredSongCount(SinceDate: TDateTime = 0): cardinal;
@@ -763,10 +770,7 @@ begin
   TableData.Free;
 end;
 
-(**
- * Not needed with new system.
- * Used to increment played count
- *)
+(** Increments the played count for an existing song. *)
 procedure TDataBaseSystem.WriteScore(Song: TSong);
 begin
   if not Assigned(ScoreDB) then
@@ -1694,6 +1698,49 @@ end;
 function TDataBaseSystem.GetAverageScore(SinceDate: TDateTime): integer;
 begin
   Result := GetScoreStatValue(ssmAverageScore, SinceDate);
+end;
+
+function TDataBaseSystem.GetIndividualScoreBaselines(out LibraryAverage: double): TIndividualScoreBaselines;
+var
+  Scores: TSQLiteTable;
+  Index: integer;
+  SingerTotal, LibraryTotal, ScoreCount: int64;
+begin
+  Result := nil;
+  LibraryAverage := 5000;
+  if not Assigned(ScoreDB) then Exit;
+
+  try
+    // Joint duet scores set more than one voice bit. Older individual scores use mask 1.
+    Scores := ScoreDB.GetTable('SELECT [Player], SUM([Score]), COUNT(*) FROM [' + cUS_Scores + '] ' +
+      'WHERE TRIM([Player]) <> '''' AND [Score] BETWEEN 1 AND 10000 AND [TrackMask] > 0 ' +
+      'AND ([TrackMask] & ([TrackMask] - 1)) = 0 GROUP BY [Player];');
+    try
+      SetLength(Result, Scores.RowCount);
+      Index := 0;
+      LibraryTotal := 0;
+      ScoreCount := 0;
+      while not Scores.EOF do
+      begin
+        SingerTotal := Scores.FieldAsInteger(1);
+        Result[Index].Singer := Scores.Fields[0];
+        Result[Index].Total := SingerTotal;
+        Result[Index].Count := Scores.FieldAsInteger(2);
+        Inc(LibraryTotal, SingerTotal);
+        Inc(ScoreCount, Result[Index].Count);
+        Inc(Index);
+        Scores.Next;
+      end;
+      if ScoreCount > 0 then LibraryAverage := LibraryTotal / ScoreCount;
+    finally
+      Scores.Free;
+    end;
+  except on E: Exception do
+    begin
+      Result := nil;
+      Log.LogError(E.Message, 'TDataBaseSystem.GetIndividualScoreBaselines');
+    end;
+  end;
 end;
 
 function TDataBaseSystem.GetScoreCount(SinceDate: TDateTime): cardinal;

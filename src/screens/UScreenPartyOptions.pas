@@ -51,6 +51,8 @@ type
       SelectPlayList:  cardinal;
       SelectPlayList2: cardinal;
       SelectHighscores: cardinal;
+      SelectReactions: cardinal;
+      ReactionChoice: integer;
 
       ILevel:     array of UTF8String;
       IPlaylist:  array of UTF8String;
@@ -72,8 +74,8 @@ type
       procedure OnShow; override;
 
       procedure InitClassic;
-      procedure InitFree;
       procedure InitTournament;
+      procedure InitTicTacToe;
   end;
 
 const
@@ -90,6 +92,7 @@ uses
   UMain,
   UParty,
   UPlaylist,
+  URemoteBridgeIPC,
   USong,
   USongs,
   UUnicodeUtils;
@@ -134,13 +137,15 @@ begin
 
           //Save Difficulty
           Ini.Difficulty := SelectsS[SelectLevel].SelectedOption;
+          Ini.PartyReactions := ReactionChoice;
+          Party.ReactionsEnabled := ReactionChoice = 1;
           Ini.SaveLevel;
           Ini.Save;
 
           case Mode of
             0: InitClassic;
-            1: InitFree;
-            2: InitTournament;
+            1: InitTournament;
+            2: InitTicTacToe;
           end;
 
         end;
@@ -188,6 +193,8 @@ begin
 end;
 
 constructor TScreenPartyOptions.Create;
+var
+  ReactionsControl: TThemeSelectSlide;
 begin
   inherited Create;
 
@@ -211,7 +218,9 @@ begin
 
   Theme.PartyOptions.SelectMode.oneItemOnly := true;
   Theme.PartyOptions.SelectMode.showArrows := true;
-  SelectMode     := AddSelectSlide(Theme.PartyOptions.SelectMode, Mode, Theme.IMode);
+  SelectMode := AddSelectSlide(Theme.PartyOptions.SelectMode, Mode,
+    [Language.Translate('PARTY_SESSION_REGULAR'), Language.Translate('PARTY_SESSION_CHAMPIONSHIP'),
+     Language.Translate('PARTY_SESSION_TIC_TAC_TOE')]);
 
   Theme.PartyOptions.SelectLevel.oneItemOnly := true;
   Theme.PartyOptions.SelectLevel.showArrows := true;
@@ -229,6 +238,12 @@ begin
   Theme.PartyOptions.SelectHighscores.showArrows := true;
   SelectHighscores := AddSelectSlide(Theme.PartyOptions.SelectHighscores,
     Ini.PartyHighscores, IPartyHighscoresTranslated);
+  ReactionsControl := Theme.PartyOptions.SelectHighscores;
+  Inc(ReactionsControl.Y, ReactionsControl.H + 10);
+  ReactionsControl.Text := Language.Translate('PARTY_OPTION_AUDIENCE_REACTIONS');
+  ReactionChoice := Ini.PartyReactions;
+  SelectReactions := AddSelectSlide(ReactionsControl, ReactionChoice,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
 
   FillLevel;
 
@@ -324,18 +339,21 @@ begin
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenPartyOptions');
 
   Party.Clear;
+  ReactionChoice := Ini.PartyReactions;
+  UpdateSelectSlideOptions(SelectReactions,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')], ReactionChoice);
 
   SetPlaylists;
 
   // check if there are loaded modes
   if Party.ModesAvailable then
   begin
-    // modes are loaded
+    RemoteBridgeIPC.SendGameState('party_options', 0, 0);
     Randomize;
   end
   else
   begin // no modes found
-    ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_PLUGINS'));
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_NO_AVAILABLE_ROUNDS'));
     Display.AbortScreenChange;
   end;
 end;
@@ -390,24 +408,23 @@ begin
   FadeTo(@ScreenPartyPlayer);
 end;
 
-procedure TScreenPartyOptions.InitFree;
-begin
-  if not ApplyPlaylistRestriction then
-    Exit;
-
-  ScreenSong.Mode := smPartyFree;
-  AudioPlayback.PlaySound(SoundLib.Start);
-  FadeTo(@ScreenPartyPlayer);
-end;
-
 procedure TScreenPartyOptions.InitTournament;
 begin
   if not ApplyPlaylistRestriction then
     Exit;
 
+  Party.SelectFormat(pfChampionship);
   ScreenSong.Mode := smPartyTournament;
   AudioPlayback.PlaySound(SoundLib.Start);
   FadeTo(@ScreenPartyTournamentPlayer);
+end;
+
+procedure TScreenPartyOptions.InitTicTacToe;
+begin
+  if not ApplyPlaylistRestriction then Exit;
+  Party.SelectFormat(pfTicTacToe);
+  ScreenSong.Mode := smPartyClassic;
+  FadeTo(@ScreenPartyPlayer, SoundLib.Start);
 end;
 
 end.

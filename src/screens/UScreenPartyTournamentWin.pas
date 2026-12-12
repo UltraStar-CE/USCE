@@ -58,7 +58,6 @@ type
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
-      procedure UpdateRounds;
   end;
 
 const
@@ -68,12 +67,13 @@ implementation
 
 uses
   UGraphic,
+  URemoteBridgeIPC,
   UHelp,
   ULanguage,
   ULog,
   UMain,
   UNote,
-  UPartyTournament,
+  UParty,
   UScreenPartyTournamentRounds,
   UUnicodeUtils;
 
@@ -99,43 +99,11 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Start);
 
-          if ((StrToInt(Text[TextScorePlayer1].Text) > PartyTournament.Rounds[PartyTournament.Phase] / 2) or (StrToInt(Text[TextScorePlayer2].Text) > PartyTournament.Rounds[PartyTournament.Phase] / 2)) then
-          begin
-
-            if (PartyTournament.Phase <> 3) then
-            begin
-              SetLength(PartyTournament.EliminatedPlayers, Length(PartyTournament.EliminatedPlayers) + 1);
-
-              if (StrToInt(Text[TextScorePlayer1].Text) > StrToInt(Text[TextScorePlayer2].Text)) then
-                PartyTournament.EliminatedPlayers[High(PartyTournament.EliminatedPlayers)] := PartyTournament.Next.Player2
-              else
-                PartyTournament.EliminatedPlayers[High(PartyTournament.EliminatedPlayers)] := PartyTournament.Next.Player1;
-
-            end
-            else
-            begin
-              if (StrToInt(Text[TextScorePlayer1].Text) > StrToInt(Text[TextScorePlayer2].Text)) then
-                PartyTournament.Winner := PartyTournament.Next.NamePlayer1
-              else
-                PartyTournament.Winner := PartyTournament.Next.NamePlayer2;
-
-              PartyTournament.TournamentFinish := true;
-
-            end;
-          end;
-
-          PartyTournament.LastPlayer := PartyTournament.Next.Player2;
-
-          if (PartyTournament.Phase = 3) then
-          begin
-            if not (PartyTournament.TournamentFinish) then
-              FadeTo(@ScreenSong)
-            else
-              FadeTo(@ScreenPartyTournamentRounds);
-          end
+          if (Party.Championship.Phase = High(Party.Championship.Rounds)) and
+             not Party.Championship.TournamentFinish then
+            FadeTo(@ScreenSong)
           else
             FadeTo(@ScreenPartyTournamentRounds);
-
         end;
       SDLK_TAB:
         begin
@@ -166,6 +134,7 @@ var
   Col: TRGB;
 begin
   inherited;
+  RemoteBridgeIPC.SendGameState('party_championship_result', 0, 0);
 
   if not Help.SetHelpID(ID) then
     Log.LogError('No Entry for Help-ID ' + ID + ' (ScreenPartyTournamentWin)');
@@ -182,33 +151,11 @@ begin
   Statics[StaticBGPlayer2].Texture.ColG := Col.G;
   Statics[StaticBGPlayer2].Texture.ColB := Col.B;
 
-  Text[TextNamePlayer1].Text := PartyTournament.Next.NamePlayer1;
-  Text[TextNamePlayer2].Text := PartyTournament.Next.NamePlayer2;
+  Text[TextNamePlayer1].Text := Party.Championship.Next.NamePlayer1;
+  Text[TextNamePlayer2].Text := Party.Championship.Next.NamePlayer2;
 
-  UpdateRounds;
-
-  Text[TextScorePlayer1].Text := PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text;
-  Text[TextScorePlayer2].Text := PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text;
-
-end;
-
-procedure TScreenPartyTournamentWin.UpdateRounds;
-begin
-  if (PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text = '') then
-    PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text := '0';
-
-  if (PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text = '') then
-    PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text := '0';
-
-  if (ScreenSing.SungToEnd) then
-  begin
-    if (player[0].ScoreTotalInt > player[1].ScoreTotalInt) then
-      PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text := IntToStr(StrToInt(PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player1].Text) + 1);
-
-    if (player[0].ScoreTotalInt < player[1].ScoreTotalInt) then
-      PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text := IntToStr(StrToInt(PartyTournament.ResultPlayer[PartyTournament.Phase, PartyTournament.Next.Player2].Text) + 1);
-  end;
-
+  Text[TextScorePlayer1].Text := IntToStr(Party.Championship.Wins(Party.Championship.Phase, Party.Championship.Next.Player1));
+  Text[TextScorePlayer2].Text := IntToStr(Party.Championship.Wins(Party.Championship.Phase, Party.Championship.Next.Player2));
 end;
 
 end.

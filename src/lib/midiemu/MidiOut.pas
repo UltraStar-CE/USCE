@@ -50,6 +50,7 @@ type
     function PlaybackPosition: double;
     procedure SetSyncSource(Source: TSyncSource);
     procedure Play;
+    procedure Pause;
     procedure Stop;
 
     property ProductName: string read FProductName write FProductName;
@@ -222,6 +223,12 @@ procedure TMidiOutput.Stop;
 begin
   if Assigned(FPlaybackStream) then
     FPlaybackStream.Stop;
+end;
+
+procedure TMidiOutput.Pause;
+begin
+  if Assigned(FPlaybackStream) then
+    FPlaybackStream.Pause;
 end;
 
 procedure Register;

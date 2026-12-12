@@ -72,7 +72,7 @@ type
     function GetLoop(): boolean; virtual; abstract;
     procedure SetPosition(Time: real); virtual; abstract;
     function GetPosition: real; virtual; abstract;
-    procedure GetFrame(Time: Extended); virtual; abstract;
+    procedure GetFrame(Time: Extended; NominalRate: double = 1); virtual; abstract;
     function Finished: boolean; virtual; abstract;
     function HasFrame: boolean;
 

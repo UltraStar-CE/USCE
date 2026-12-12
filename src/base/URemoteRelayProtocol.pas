@@ -12,6 +12,12 @@ type
   TRelayProtocolEvent = procedure(Message: TJSONObject) of object;
   TRelayProtocolSend = function(Message: TJSONObject): boolean of object;
   TRelayClock = function: int64;
+  TRemoteLyricNote = record
+    Text: UTF8String;
+    StartUs, EndUs: int64;
+    Pitched: boolean;
+  end;
+  TRemoteLyricNotes = array of TRemoteLyricNote;
   TRemoteRelayProtocol = class
   private
     FPlayers, FCache: TJSONObject;
@@ -51,9 +57,33 @@ type
     property Clock: TRelayClock read FClock write FClock;
   end;
 
+function RemoteLyricTrack(TrackIndex, LineIndex: integer; RestUntilUs: int64;
+  const Text: UTF8String; const Notes: TRemoteLyricNotes; Concealed: boolean): TJSONObject;
+
 implementation
 
 uses URemoteControl;
+
+function RemoteLyricTrack(TrackIndex, LineIndex: integer; RestUntilUs: int64;
+  const Text: UTF8String; const Notes: TRemoteLyricNotes; Concealed: boolean): TJSONObject;
+var
+  Note: TRemoteLyricNote;
+  NoteArray: TJSONArray;
+
+  function PublicText(const Value: UTF8String): UTF8String;
+  begin
+    if Concealed then Result := '' else Result := Value;
+  end;
+
+begin
+  Result := TJSONObject.Create(['track', TrackIndex, 'line', LineIndex,
+    'restUntilUs', RestUntilUs, 'text', PublicText(Text)]);
+  NoteArray := TJSONArray.Create;
+  Result.Add('notes', NoteArray);
+  for Note in Notes do
+    NoteArray.Add(TJSONObject.Create(['text', PublicText(Note.Text),
+      'startUs', Note.StartUs, 'endUs', Note.EndUs, 'pitched', Note.Pitched]));
+end;
 
 function NativeCapabilities: TJSONArray;
 var Command: TRemoteControlCommand; Name: UTF8String;
@@ -180,8 +210,9 @@ begin
 end;
 
 procedure TRemoteRelayProtocol.Replay;
-const Order: array[0..12] of string = ('input.state', 'game.state', 'continuous.state', 'continuous.handoff', 'api.state', 'song.results', 'screen.info',
-  'playlist.state', 'song.select.state', 'song.clock', 'song.lyrics', 'score.snapshot', 'score.sheet');
+const Order: array[0..13] of string = ('input.state', 'game.state', 'continuous.state', 'continuous.handoff', 'api.state', 'song.results', 'screen.info',
+  'playlist.state', 'song.select.state', 'song.clock', 'song.lyrics', 'score.snapshot', 'score.sheet',
+  'party.formation.availability');
 var I: integer;
     Data: TJSONData;
     Message: TJSONObject;
@@ -606,7 +637,8 @@ begin
     end;
     if (Kind = 'input.state') or (Kind = 'game.state') or (Kind = 'screen.info') or
       (Kind = 'playlist.state') or (Kind = 'song.select.state') or (Kind = 'continuous.state') or
-      (Kind = 'continuous.handoff') or (Kind = 'song.lyrics') or (Kind = 'score.sheet') or (Kind = 'score.snapshot') then Cache(PublicMessage);
+      (Kind = 'continuous.handoff') or (Kind = 'song.lyrics') or (Kind = 'score.sheet') or (Kind = 'score.snapshot') or
+      (Kind = 'party.formation.availability') then Cache(PublicMessage);
     // Cache state even offline. Obsolete ACKs/signaling must not block later
     // state/results or replay into a freshly negotiated connection.
     Result := Send(PublicMessage);
