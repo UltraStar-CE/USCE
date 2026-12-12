@@ -515,6 +515,11 @@ var
     end;
   end;
 begin
+  // Only navigation keys go to the active text prompt. Direct commands would
+  // otherwise act on the screen beneath it.
+  if Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible and
+     not (Command in [rccMenuUp, rccMenuDown, rccMenuLeft, rccMenuRight, rccMenuSelect, rccMenuBack]) then
+    Exit(false);
   Result := true;
   Key := 0;
 
