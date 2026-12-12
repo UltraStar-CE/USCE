@@ -33,10 +33,13 @@ assert 'game/usce' in read('COMPILING.md')
 assert '"usce"' in read('installer/settings/variables.nsh')
 assert '$APPDATA\\ultrastardx' not in read('installer/UltraStar Community Edition.nsi')
 assert '"ultrastardx.exe"' not in read('installer/UltraStar Community Edition.nsi')
-assert 'USCE-windows-installer-' in read('.github/workflows/platform-builds.yml')
-assert 'USCE-mac-' in read('.github/workflows/platform-builds.yml')
-assert 'USCE-linux-' in read('.github/workflows/platform-builds.yml')
-assert 'mv USCE*.AppImage' in read('.github/workflows/platform-builds.yml')
+platform_builds = read('.github/workflows/platform-builds.yml')
+assert 'USCE-windows-installer-' in platform_builds
+assert 'USCE-mac-' in platform_builds
+assert 'USCE-linux-' in platform_builds
+assert 'image="USCE-$ARCH.AppImage"' in platform_builds
+assert 'IMAGE_NAME: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}.AppImage' in platform_builds
+assert 'mv "$image" "../../$IMAGE_NAME"' in platform_builds
 for size in (16,32,48,64,128,256,512,1024):
     data=(root / f'icons/usce-icon_{size}.png').read_bytes()
     assert data[:8] == b'\x89PNG\r\n\x1a\n'
