@@ -17,6 +17,7 @@ uses
   CTypes, Dynlibs, SysUtils, ULog;
 
 const
+  MidiThroughClient = 14; // SNDRV_SEQ_CLIENT_DUMMY, including all numbered and duplex ports
   SeqOpenInput = 2;
   SeqNonBlock = 1;
   PortRead = 1 shl 0;
@@ -101,7 +102,7 @@ begin
       while NextClient(MidiSequencer, ClientInfo) >= 0 do
       begin
         Client := GetClient(ClientInfo);
-        if Client = LocalClient then Continue;
+        if (Client = LocalClient) or (Client = MidiThroughClient) then Continue;
         SetPortClient(PortInfo, Client);
         SetPort(PortInfo, -1);
         while NextPort(MidiSequencer, PortInfo) >= 0 do
@@ -109,7 +110,6 @@ begin
           if (GetPortCaps(PortInfo) and SourceCapabilities) <> SourceCapabilities then Continue;
           if (GetPortType(PortInfo) and PortTypeMidi) = 0 then Continue;
           SourceName := AnsiString(GetPortName(PortInfo));
-          if SourceName = 'Midi Through Port-0' then Continue;
           if ConnectFrom(MidiSequencer, DestinationPort, Client, GetPort(PortInfo)) = 0 then
           begin
             Log.LogInfo('Opened MIDI-IN: ' + SourceName, 'UMidiInputALSA.OpenMidiIn');
