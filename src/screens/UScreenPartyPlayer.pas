@@ -824,6 +824,15 @@ var
   People: TJSONData;
   Person: TJSONObject;
 begin
+  if FFormationId <> '' then
+  begin
+    RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, Count);
+    if Connected and (RoomCode <> FFormationRoom) then
+    begin
+      ToggleFormation;
+      Exit;
+    end;
+  end;
   if FFormationHint < 0 then Exit;
   if FFormationId = '' then
   begin
@@ -833,7 +842,6 @@ begin
     Text[FFormationHint].Text := Language.Translate(TextKey);
     Exit;
   end;
-  RemoteBridgeIPC.GetRoomStatus(Connected, RoomCode, Seq, Count);
   if not Connected then
   begin
     Text[FFormationHint].Text := Language.Translate('PARTY_FORMATION_DISCONNECTED');
@@ -1078,7 +1086,8 @@ begin
   try
     FPublishedFormationOptions := nil;
     if not FEditRoundMics then FPublishedFormationOptions := FormationSettings(Assigned(Seed));
-    Packet.Add('roundSchema', FormationSchema(FPublishedFormationOptions));
+    if Length(FPublishedFormationOptions) > 0 then
+      Packet.Add('roundSchema', FormationSchema(FPublishedFormationOptions));
     if Assigned(Seed) then Packet.Add('betweenRounds', Seed);
     RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
   finally
@@ -1565,7 +1574,7 @@ begin
   if (FFormationId = '') or (MessageObject.Get('lobbyId', '') <> FFormationId) then Exit;
   if not FormationRoomMatches then
   begin
-    CloseFormation;
+    if FBetweenRounds then CloseFormation else ToggleFormation;
     Exit;
   end;
   Kind := MessageObject.Get('type', '');

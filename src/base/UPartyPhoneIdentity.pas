@@ -69,7 +69,8 @@ begin
   Plan := nil;
   Busy := Reserved;
   for Occupant in Room do
-    if (Occupant.Slot >= Low(Busy)) and (Occupant.Slot <= SlotLimit) then
+    if (Occupant.Slot >= Low(Busy)) and (Occupant.Slot <= SlotLimit) and
+       not IsDesired(Occupant.PlayerId) then
       Busy[Occupant.Slot] := true;
   for J := 0 to High(Desired) do
   begin
@@ -89,9 +90,15 @@ begin
     if (Prior.Slot >= Low(Reserved)) and (Prior.Slot <= SlotLimit) and
        Reserved[Prior.Slot] and not IsDesired(Prior.PlayerId) then
       for Occupant in Room do
-        if Occupant.Connected and (Occupant.PlayerId = Prior.PlayerId) and
-           (Occupant.Slot = Prior.Slot) then
+        if (Occupant.PlayerId = Prior.PlayerId) and (Occupant.Slot = Prior.Slot) then
         begin
+          if not Occupant.Connected then
+          begin
+            // Only release a disconnected phone when another singer needs its slot.
+            for Wanted in Desired do
+              if Wanted.Slot = Prior.Slot then MoveOwner(Prior.PlayerId, Prior.Slot, 0);
+            Continue;
+          end;
           I := Low(Busy);
           while (I <= SlotLimit) and Busy[I] do Inc(I);
           if I <= SlotLimit then
@@ -110,6 +117,19 @@ begin
         while (I < Length(Plan)) and (Plan[I].PlayerId <> Occupant.PlayerId) do Inc(I);
         if I = Length(Plan) then Exit;
       end;
+  if Length(Plan) > MaxPhoneMicSlots then
+  begin
+    // The relay accepts at most 24 moves. Move all current owners atomically
+    // (including cycles), then replan the unslotted arrivals after the ack.
+    J := 0;
+    for I := 0 to High(Plan) do
+      if Plan[I].FromSlot > 0 then
+      begin
+        Plan[J] := Plan[I];
+        Inc(J);
+      end;
+    SetLength(Plan, J);
+  end;
   Assignments := Plan;
   Result := true;
 end;

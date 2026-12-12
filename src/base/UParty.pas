@@ -1469,6 +1469,21 @@ var
   PhoneId: UTF8String;
   Connected, ChangedTeam: boolean;
   Updated: TPartyTeams;
+  function CanVacate(const Id: UTF8String): boolean;
+  var
+    Retired: TPartyMicOwner;
+    RosterTeam: TParty_TeamInfo;
+    Singer: TParty_PlayerInfo;
+  begin
+    if Id = '' then Exit(true);
+    // RefreshMicHandoff can move enrolled phones, never unrelated guests.
+    for Retired in FRetiredMicOwners do
+      if Retired.PlayerId = Id then Exit(true);
+    for RosterTeam in RoundTeams do
+      for Singer in RosterTeam.Players do
+        if Singer.PhoneMic and (Singer.ParticipantId = Id) then Exit(true);
+    Result := false;
+  end;
 begin
   Result := false;
   if not CanEditRoundMics then Exit;
@@ -1484,7 +1499,7 @@ begin
       if Slot > High(LocalCounts) then Exit(false);
       PhoneId := TeamSingerPhoneId(Slot);
       if (PhoneId = '') or (LocalCounts[Slot] <> 1) or
-         (RemoteInputProcessor.AssignedPlayerId(Slot) <> '') then Continue;
+         not CanVacate(RemoteInputProcessor.AssignedPlayerId(Slot)) then Continue;
       Connected := false;
       for Owner in Room do
         if Owner.Connected and (Owner.PlayerId = PhoneId) then

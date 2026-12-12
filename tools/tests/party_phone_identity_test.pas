@@ -2,7 +2,7 @@ program PartyPhoneIdentityTest;
 
 {$MODE Delphi}
 
-uses UPartyPhoneIdentity, URemoteMicSlots;
+uses SysUtils, UPartyPhoneIdentity, URemoteMicSlots;
 
 procedure Check(const Expected, Assigned: UTF8String; Status: TPartyPhoneStatus);
 begin
@@ -63,6 +63,53 @@ begin
      (Length(Plan) <> 1) or (Plan[0].Slot <> 0) then Halt(12);
 end;
 
+procedure CheckRotation;
+var
+  I: integer;
+  Desired, Previous, Room: TPartyMicOwners;
+  Plan: TPartyMicAssignments;
+  Reserved: TPartyMicReservations;
+begin
+  FillChar(Reserved, SizeOf(Reserved), 0);
+  Reserved[1] := true;
+  SetLength(Desired, 1);
+  SetLength(Previous, 1);
+  SetLength(Room, 2);
+  Previous[0] := Owner('old', 1);
+  Desired[0] := Owner('new', 1);
+  Room[0] := Previous[0];
+  Room[1] := Owner('new', 2);
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan, 2) or
+     (Length(Plan) <> 2) or (Plan[1].Slot <> 2) then Halt(19);
+  Room[0].Connected := false;
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan, 2) or
+     (Length(Plan) <> 2) or (Plan[1].Slot <> 0) then Halt(20);
+  if PlanPartyMicHandoff(Desired, nil, Room, Reserved, Plan, 2) then Halt(21);
+
+  FillChar(Reserved, SizeOf(Reserved), 1);
+  SetLength(Desired, MaxPhoneMicSlots);
+  SetLength(Previous, MaxPhoneMicSlots);
+  SetLength(Room, 2 * MaxPhoneMicSlots);
+  for I := 0 to High(Desired) do
+  begin
+    Previous[I] := Owner('old' + IntToStr(I), I + 1);
+    Desired[I] := Owner('new' + IntToStr(I), I + 1);
+    Room[I] := Previous[I];
+    Room[I + MaxPhoneMicSlots] := Owner(Desired[I].PlayerId, 0);
+  end;
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan, MaxPhoneMicSlots) or
+     (Length(Plan) <> MaxPhoneMicSlots) then Halt(22);
+  for I := 0 to High(Plan) do
+  begin
+    if (Plan[I].PlayerId <> Room[I].PlayerId) or (Plan[I].Slot <> 0) then Halt(23);
+    Room[I].Slot := 0;
+  end;
+  if not PlanPartyMicHandoff(Desired, Previous, Room, Reserved, Plan, MaxPhoneMicSlots) or
+     (Length(Plan) <> MaxPhoneMicSlots) then Halt(24);
+  for I := 0 to High(Plan) do
+    if (Plan[I].PlayerId <> Desired[I].PlayerId) or (Plan[I].Slot <> I + 1) then Halt(25);
+end;
+
 procedure CheckWideHandoff;
 var
   I: integer;
@@ -101,5 +148,6 @@ begin
   Check('phone-a', 'phone-a', ppsMatched);
   CheckHandoff;
   CheckWideHandoff;
+  CheckRotation;
   WriteLn('Party phone identity preflight passed');
 end.

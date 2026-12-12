@@ -152,8 +152,11 @@ begin
     Check(not Lobby.Update(Roster, true, true, 'ABC', 2), 'Repeat claim must preserve the roster');
     Check(Lobby.Claim(Before, '1/1', 'phone-a', 'Daniel', true, Edits) = '', 'Phone intent may change');
     ClaimIs(0, 0, 'phone-a', true);
+    Check(Lobby.Update(Roster, true, true, 'ABC', 2), 'A mic-only change must publish');
+    Check(Lobby.Revision = Before + 1, 'A mic-only change must advance the wire revision');
+    Before := Lobby.Revision;
     Check(Lobby.Update(Roster, true, true, 'ABC', 2, true), 'A forced snapshot must send');
-    Check(Lobby.Revision = Before, 'Private phone intent must preserve the wire roster revision');
+    Check(Lobby.Revision = Before, 'An unchanged snapshot must preserve the wire revision');
 
     Check(Lobby.Claim(Before, '1/1', 'phone-b', 'Maria', true, Edits) = 'seat_unavailable',
       'Contest must reject the other claimant');

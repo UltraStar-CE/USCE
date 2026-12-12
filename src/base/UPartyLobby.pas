@@ -70,6 +70,7 @@ begin
        (Seats[I].Seat.Singer <> FPublished[I].Seat.Singer) or
        (Seats[I].Seat.Name <> FPublished[I].Seat.Name) or
        (Seats[I].Seat.TeamName <> FPublished[I].Seat.TeamName) or
+       (Seats[I].PhoneMic <> FPublished[I].PhoneMic) or
        (Seats[I].Owner <> FPublished[I].Owner) then
       Exit(false);
   Result := true;
