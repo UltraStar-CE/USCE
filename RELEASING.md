@@ -33,10 +33,13 @@ ready for review starts PR checks, including when the workflow token created it.
 
 After the preparation PR merges, release CI builds Windows, Linux, ARM macOS and
 Intel macOS from that exact revision. It also tests video rendering and playback
-with and without libmpv. The draft GitHub release waits for every platform build
-and both video configurations to pass. It contains the Windows installer,
-portable ZIP, Linux AppImage, Ubuntu 22.04 amd64 DEB, x86-64 and ARM64
-Flatpaks, two macOS DMGs, the VERSION update feed and SHA256SUMS.
+with and without libmpv. The draft GitHub release waits for every platform build,
+both Flatpak builds and both video configurations to pass. It contains the
+Windows installer and portable ZIP, two macOS DMGs, and a native binary archive,
+DEB, AppImage and Flatpak for each Linux architecture (x86-64 and ARM64).
+The Linux binary archives and DEBs target Ubuntu 22.04 on x86-64 and Ubuntu
+24.04 on ARM64. VERSION and SHA256SUMS cover the resulting release. Ordinary
+Linux platform CI compiles and uploads the Linux binaries for both architectures.
 Retries retain matching assets and refuse to replace
 different files or move an existing tag. An already published version is never
 overwritten. No workflow merges PRs or publishes a release automatically.
@@ -53,7 +56,7 @@ publication. README download links point to publicly available tested packages. 
 Publishing a new latest stable release updates the website's platform suggestion
 and download list through GitHub's release API. The website uses the exact
 download URL GitHub returns for each package. The **Verify published release
-downloads** workflow checks the eight asset URLs on the published tag and
+downloads** workflow checks all package URLs on the published tag and
 requests one byte from each public download. Check that run after publishing.
 The website needs no separate deploy for a new release.
 

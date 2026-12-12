@@ -6,9 +6,6 @@ on:
         description: Build the experimental AppImage
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - .github/workflows/linux-arm.yml
 permissions:
   contents: read
 concurrency:
@@ -18,7 +15,7 @@ concurrency:
 jobs:
   arm64:
     name: Build for Linux ARM64
-    if: github.event_name == 'pull_request' || !inputs.appimage
+    if: ${{ !inputs.appimage }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -78,7 +75,7 @@ jobs:
 
   arm64_appimage:
     name: Build experimental ARM64 AppImage
-    if: github.event_name == 'pull_request' || inputs.appimage
+    if: inputs.appimage
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
