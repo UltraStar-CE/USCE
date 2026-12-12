@@ -152,140 +152,65 @@ end;
 procedure SingDrawBackground;
 var
   Rec:    TRecR;
-  TexRec: TRecR;
   // TODO: these (especially the aspects) should just be precomputed
   ScreenAspect: double;  // aspect of screen resolution and image
   ScaledTexWidth, ScaledTexHeight: double;
 begin
-  if TMenuBackground.SuppressDrawing then Exit;
-  // TODO: this is also called if a video is playing
-  if (ScreenSing.Tex_Background <> nil) then
-  begin
-    if (Ini.MovieSize <= 1) then  //HalfSize BG
-    begin
-      (* half screen + gradient *)
-      Rec.Top := 110; // 80
-      Rec.Bottom := Rec.Top + 20;
-      Rec.Left  := 0;
-      Rec.Right := RenderW;
+  if TMenuBackground.SuppressDrawing or (ScreenSing.Tex_Background = nil) then Exit;
 
-      TexRec.Top := (Rec.Top / RenderH);
-      TexRec.Bottom := (Rec.Bottom / RenderH);
-      TexRec.Left := 0;
-      TexRec.Right := 1;
+  ScreenAspect := ScreenW / ScreenH;
 
-      (* gradient draw *)
-      (* top *)
-      with ScreenSing.Tex_Background do
+  case ScreenSing.PictureAspectCorrection of
+    acoCrop: begin
+      if (ScreenAspect >= ScreenSing.Tex_BackgroundAspectRatio) then
       begin
-        X := Rec.Left;
-        Y := Rec.Top;
-        W := Rec.Right - Rec.Left;
-        H := Rec.Bottom - Rec.Top;
-        TexX1 := TexRec.Left;
-        TexX2 := TexRec.Right;
-        TexY1 := TexRec.Top;
-        TexY2 := TexRec.Bottom;
-        AlphaGradient := gdVertical;
-        Alpha := 0; // Top alpha
-        Alpha2 := 1; // Bottom alpha
-      end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
-
-      (* mid *)
-      Rec.Top := Rec.Bottom;
-      Rec.Bottom := 490 - 20; // 490 - 20
-      TexRec.Top := TexRec.Bottom;
-      TexRec.Bottom := (Rec.Bottom / RenderH);
-      with ScreenSing.Tex_Background do
+        ScaledTexWidth  := RenderW;
+        ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
+      end else
       begin
-        Y := Rec.Top;
-        H := Rec.Bottom - Rec.Top;
-        TexY1 := TexRec.Top;
-        TexY2 := TexRec.Bottom;
-        AlphaGradient := gdNone;
-        Alpha := 1;
+        ScaledTexHeight := RenderH;
+        ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
       end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
-
-      (* bottom *)
-      Rec.Top := Rec.Bottom;
-      Rec.Bottom := 490; // 490
-      TexRec.Top := TexRec.Bottom;
-      TexRec.Bottom := (Rec.Bottom / RenderH);
-      with ScreenSing.Tex_Background do
-      begin
-        Y := Rec.Top;
-        H := Rec.Bottom - Rec.Top;
-        TexY1 := TexRec.Top;
-        TexY2 := TexRec.Bottom;
-        AlphaGradient := gdVertical;
-        Alpha := 1; // Top alpha
-        Alpha2 := 0; // Bottom alpha
-      end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
-    end
-    else //Full Size BG
-    begin
-      // Three aspects to take into account:
-      //  1. Screen/display resolution (e.g. 1920x1080 -> 16:9)
-      //  2. Render aspect (fWidth x fHeight -> variable)
-      //  3. Movie aspect (video frame aspect stored in fAspect)
-      ScreenAspect := ScreenW / ScreenH;
-
-      case ScreenSing.PictureAspectCorrection of
-        acoCrop: begin
-          if (ScreenAspect >= ScreenSing.Tex_BackgroundAspectRatio) then
-          begin
-            ScaledTexWidth  := RenderW;
-            ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
-          end else
-          begin
-            ScaledTexHeight := RenderH;
-            ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
-          end;
-        end;
-
-        acoHalfway: begin
-          ScaledTexWidth  := (RenderW + RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect)/2;
-          ScaledTexHeight := (RenderH + RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio)/2;
-        end;
-
-        acoLetterBox: begin
-          if (ScreenAspect <= ScreenSing.Tex_BackgroundAspectRatio) then
-          begin
-            ScaledTexWidth  := RenderW;
-            ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
-          end else
-          begin
-            ScaledTexHeight := RenderH;
-            ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
-          end;
-        end else
-          raise Exception.Create('Unhandled aspect correction!');
-      end;
-
-      //center video
-      Rec.Left  := (RenderW - ScaledTexWidth) / 2;
-      Rec.Right := Rec.Left + ScaledTexWidth;
-      Rec.Top := (RenderH - ScaledTexHeight) / 2;
-      Rec.Bottom := Rec.Top + ScaledTexHeight;
-      with ScreenSing.Tex_Background do
-      begin
-        X := Rec.Left;
-        Y := Rec.Top;
-        W := Rec.Right - Rec.Left;
-        H := Rec.Bottom - Rec.Top;
-        TexX1 := 0;
-        TexX2 := 1;
-        TexY1 := 0;
-        TexY2 := 1;
-        AlphaGradient := gdNone;
-        Alpha := 1;
-      end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
     end;
+
+    acoHalfway: begin
+      ScaledTexWidth  := (RenderW + RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect)/2;
+      ScaledTexHeight := (RenderH + RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio)/2;
+    end;
+
+    acoLetterBox: begin
+      if (ScreenAspect <= ScreenSing.Tex_BackgroundAspectRatio) then
+      begin
+        ScaledTexWidth  := RenderW;
+        ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
+      end else
+      begin
+        ScaledTexHeight := RenderH;
+        ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
+      end;
+    end else
+      raise Exception.Create('Unhandled aspect correction!');
   end;
+
+  // Center the picture.
+  Rec.Left  := (RenderW - ScaledTexWidth) / 2;
+  Rec.Right := Rec.Left + ScaledTexWidth;
+  Rec.Top := (RenderH - ScaledTexHeight) / 2;
+  Rec.Bottom := Rec.Top + ScaledTexHeight;
+  with ScreenSing.Tex_Background do
+  begin
+    X := Rec.Left;
+    Y := Rec.Top;
+    W := Rec.Right - Rec.Left;
+    H := Rec.Bottom - Rec.Top;
+    TexX1 := 0;
+    TexX2 := 1;
+    TexY1 := 0;
+    TexY2 := 1;
+    AlphaGradient := gdNone;
+    Alpha := 1;
+  end;
+  Renderer.DrawTexture(ScreenSing.Tex_Background);
 end;
 
 

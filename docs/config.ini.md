@@ -106,7 +106,6 @@ containing `PositionX`/`PositionY` once. The legacy `-screens 1` and
 Each player window needs an available display.
 | `TextureSize` | `64`, `128`, `256`, `512`; `256` | Cached cover texture size. Larger covers use more memory. |
 | `Oscilloscope` | `Off`, `On`; `On` | Shows the microphone waveform during singing. |
-| `MovieSize` | `Half`, `Full [Vid]`, `Full [BG+Vid]`; `Full [BG+Vid]` | Background/video size during singing. |
 | `VideoPreview` | `Off`, `On`; `On` | Song video previews in the browser. |
 | `VideoEnabled` | `Off`, `On`; `On` | Video playback during songs. |
 | `Visualization` | `Off`, `WhenNoVideo`, `WhenNoVideoAndImage`, `On`; `Off` | When to use visualizations. Needs projectM support and installed presets. |

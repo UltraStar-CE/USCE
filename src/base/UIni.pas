@@ -188,7 +188,6 @@ type
       // not used
       //Spectrum:       integer;
       //Spectrograph:   integer;
-      MovieSize:      integer;
       VideoPreview:   integer;
       VideoEnabled:   integer;
       PreferredCodecNames: string;
@@ -378,7 +377,6 @@ const
 
   ISpectrum:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrograph:     array[0..1] of UTF8String  = ('Off', 'On');
-  IMovieSize:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
   IVideoPreview:     array[0..1] of UTF8String  = ('Off', 'On');
   IVideoEnabled:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -513,7 +511,6 @@ var
 
   ISpectrumTranslated:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrographTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
-  IMovieSizeTranslated:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
   IVideoPreviewTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
   IVideoEnabledTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -923,10 +920,6 @@ begin
 
   ISpectrographTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISpectrographTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
-
-  IMovieSizeTranslated[0]             := ULanguage.Language.Translate('OPTION_VALUE_HALF');
-  IMovieSizeTranslated[1]             := ULanguage.Language.Translate('OPTION_VALUE_FULL_VID');
-  IMovieSizeTranslated[2]             := ULanguage.Language.Translate('OPTION_VALUE_FULL_VID_BG');
 
   IVideoPreviewTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IVideoPreviewTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -1950,9 +1943,6 @@ begin
   // Spectrograph
   //Spectrograph := ReadArrayIndex(ISpectrograph, IniFile, 'Graphics', 'Spectrograph', IGNORE_INDEX, 'Off');
 
-  // MovieSize
-  MovieSize := ReadArrayIndex(IMovieSize, IniFile, 'Graphics', 'MovieSize', 2);
-
   // VideoPreview
   VideoPreview := ReadArrayIndex(IVideoPreview, IniFile, 'Graphics', 'VideoPreview', 1);
 
@@ -2223,9 +2213,6 @@ begin
 
     // Spectrograph
     //IniFile.WriteString('Graphics', 'Spectrograph', ISpectrograph[Spectrograph]);
-
-    // Movie Size
-    IniFile.WriteString('Graphics', 'MovieSize', IMovieSize[MovieSize]);
 
     // VideoPreview
     IniFile.WriteString('Graphics', 'VideoPreview', IVideoPreview[VideoPreview]);
