@@ -167,7 +167,7 @@ type
     procedure FlushNativeWrites;
     function SendNativeMessage(Message: TJSONObject): boolean;
     procedure HandleMessage(Obj: TJSONObject);
-    procedure HandlePlayerAssigned(Obj: TJSONObject);
+    procedure HandlePlayerAssigned(Obj: TJSONObject; FromSnapshot: boolean = false);
     procedure HandlePlayersSnapshot(Obj: TJSONObject);
     procedure HandleSettingsUpdate(Obj: TJSONObject);
     procedure HandlePlayerDisconnected(Obj: TJSONObject);
@@ -794,6 +794,15 @@ begin
   end;
 end;
 
+function InputColorHex(Index: integer): string;
+var
+  Color: TRGB;
+begin
+  Color := GetPlayerColor(Ini.PlayerColor[Index]);
+  Result := '#' + IntToHex(Round(Color.R * 255), 2) +
+    IntToHex(Round(Color.G * 255), 2) + IntToHex(Round(Color.B * 255), 2);
+end;
+
 procedure TRemoteBridgeIPC.PublishPartyMicInputs(SingerCount: integer; const LocalCounts: array of integer;
   const PhoneOwners: TPartyMicOwners);
 var
@@ -817,13 +826,17 @@ begin
     Message.Add('inputs', Entries);
     for Slot := 1 to Length(LocalCounts) do
     begin
-      if LocalCounts[Slot - 1] = 0 then Continue;
       PhoneSlot := false;
       for Owner in PhoneOwners do
         if Owner.Slot = Slot then PhoneSlot := true;
-      if not PhoneSlot then
+      if PhoneSlot then
+        Entries.Add(TJSONObject.Create(['slot', Slot, 'local', false, 'source', 'server', 'name', '']))
+      else if LocalCounts[Slot - 1] <> 0 then
         Entries.Add(TJSONObject.Create(['slot', Slot, 'local', true, 'source', 'local', 'name', '']));
     end;
+    Entries := TJSONArray.Create;
+    Message.Add('playerColors', Entries);
+    for Slot := 0 to IMaxPlayerCount - 1 do Entries.Add(InputColorHex(Slot));
     State := Message.AsJSON;
   finally
     Message.Free;
@@ -1276,7 +1289,6 @@ var
   Count, I, Slot, A: integer;
   Local: TBooleanDynArray;
   InputState, SourceName: string;
-  PlayerColor: TRGB;
   Remote, LocalInput: boolean;
   Profiles: array of TRemoteBridgePlayer;
 begin
@@ -1353,9 +1365,7 @@ begin
     for I := 0 to IMaxPlayerCount - 1 do
     begin
       if I > 0 then InputState := InputState + ',';
-      PlayerColor := GetPlayerColor(Ini.PlayerColor[I]);
-      InputState := InputState + '"#' + IntToHex(Round(PlayerColor.R * 255), 2) +
-        IntToHex(Round(PlayerColor.G * 255), 2) + IntToHex(Round(PlayerColor.B * 255), 2) + '"';
+      InputState := InputState + '"' + InputColorHex(I) + '"';
     end;
     InputState := InputState + ']}';
     if InputState <> FLastInputState then
@@ -1384,13 +1394,13 @@ begin
     if Players.Items[I].JSONType = jtObject then
     begin
       Entry := TJSONObject(Players.Items[I]);
-      HandlePlayerAssigned(Entry);
+      HandlePlayerAssigned(Entry, true);
       FOwner.SetPlayerConnected(UTF8String(JsonGetString(Entry, 'playerId', '')),
           JsonGetBool(Entry, 'connected', true));
     end;
 end;
 
-procedure TRemoteBridgeIPCThread.HandlePlayerAssigned(Obj: TJSONObject);
+procedure TRemoteBridgeIPCThread.HandlePlayerAssigned(Obj: TJSONObject; FromSnapshot: boolean);
 var
   Slot: integer;
   PlayerIndex: integer;
@@ -1431,7 +1441,9 @@ begin
       MicDelayMs,
       UTF8String(JsonGetString(Obj, 'microphoneCalibrationId', ''))
     );
-  FOwner.SendPlayerAssigned(PlayerId, Role, Slot);
+  // A snapshot already reflects the relay assignments. Echoing the entire
+  // roster would crowd out other updates and replay stale slot changes.
+  if not FromSnapshot then FOwner.SendPlayerAssigned(PlayerId, Role, Slot);
 end;
 
 procedure TRemoteBridgeIPCThread.HandleSettingsUpdate(Obj: TJSONObject);

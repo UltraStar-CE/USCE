@@ -1,6 +1,6 @@
 program relay_protocol_test;
 {$MODE Delphi}{$H+}{$ASSERTIONS ON}
-uses Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol;
+uses Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol, UPhoneAudioSnapshot;
 type
   TProbe = class
     Sent, Received: TJSONArray;
@@ -37,6 +37,43 @@ procedure Game(const Text: string);
 begin
   Data := GetJSON(Text);
   try Assert(Adapter.FromGame(TJSONObject(Data))); finally Data.Free; end;
+end;
+
+procedure CheckLargeRoom;
+var
+  Roster: TJSONObject;
+  Players: TJSONArray;
+  Owners: TPhoneSnapshotOwners;
+  I: integer;
+  Lane: TJSONData;
+begin
+  Roster := TJSONObject.Create(['type', 'remote.players.snapshot']);
+  try
+    Players := TJSONArray.Create;
+    Roster.Add('players', Players);
+    for I := 1 to 574 do
+      Players.Add(TJSONObject.Create(['playerId', IntToStr(I), 'slot', 0,
+        'name', StringOfChar('x', 240)]));
+    Players.Add(TJSONObject.Create(['playerId', 'old', 'slot', 1, 'connected', false]));
+    Players.Add(TJSONObject.Create(['playerId', 'last', 'slot', 24, 'role', 'singer']));
+    Assert(Length(Roster.AsJSON) > 128 * 1024);
+    Adapter.FromRelay(Roster);
+    Relay('{"type":"settings.update","playerId":"last"}');
+    Assert(Probe.Last.Get('slot', 0) = 24, 'Last participant keeps its mic');
+    Assert(ReadPhoneSnapshot(Roster, Owners));
+    Assert((Owners[0] = '') and (Owners[23] = 'last'));
+    Lane := GetJSON(PhoneLaneSnapshot(Owners[23]));
+    try
+      Assert(Length(Lane.AsJSON) < 256);
+      Assert(TJSONObject(Lane).Arrays['players'].Objects[0].Get('slot', 0) = 1);
+      Assert(TJSONObject(Lane).Arrays['players'].Objects[0].Get('playerId', '') = 'last');
+    finally Lane.Free; end;
+    Players.Clear;
+    Assert(ReadPhoneSnapshot(Roster, Owners));
+    Lane := GetJSON(PhoneLaneSnapshot(Owners[23]));
+    try Assert(TJSONObject(Lane).Arrays['players'].Count = 0);
+    finally Lane.Free; end;
+  finally Roster.Free; end;
 end;
 
 procedure VerifyLyricLine(LineIndex: integer; const Text: UTF8String; Concealed: boolean);
@@ -295,6 +332,7 @@ begin
     for I := Before to Probe.Sent.Count - 1 do
       Assert(TJSONObject(Probe.Sent.Items[I]).Get('type', '') <> 'continuous.handoff',
         'Started songs must not replay an obsolete confirmation request');
+    CheckLargeRoom;
   finally Adapter.Free; Probe.Free; end;
   WriteLn('Native relay protocol: profile/slot merge, controls, clocks, state authority, privacy and ended-song replay passed');
 end.

@@ -108,7 +108,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
   void offer(const Json &message) {
     // Slot and player identity come from the authenticated relay, not audio data.
     if (message.value("slot", 0) != 1) return;
-    if (assignmentKnown && message.value("playerId", "") != owner) return;
+    if (assignmentKnown && (owner.empty() || message.value("playerId", "") != owner)) return;
     closePeer();
     player = message.at("playerId").get<std::string>();
     attempt = message.value("attempt", 0);

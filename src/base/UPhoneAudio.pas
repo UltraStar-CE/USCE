@@ -81,7 +81,7 @@ function PhoneAudio: TPhoneAudio;
 
 implementation
 
-uses URemoteBridgeIPC, fpjson, jsonparser;
+uses URemoteBridgeIPC, fpjson, jsonparser, UPhoneAudioSnapshot;
 
 var Instance: TPhoneAudio;
 
@@ -270,8 +270,8 @@ begin
 end;
 
 procedure TPhoneAudio.Signal(const Json: UTF8String);
-var Data: TJSONData; Obj: TJSONObject; Entries: TJSONArray;
-    I, J, Slot, OriginalSlot: integer; Kind, Text: UTF8String;
+var Data: TJSONData; Obj: TJSONObject; Owners: TPhoneSnapshotOwners;
+    I, Slot, OriginalSlot: integer; Kind, Text: UTF8String;
 begin
   EnterCriticalSection(FSignalLock);
   try
@@ -283,6 +283,17 @@ begin
       if Data.JSONType <> jtObject then Exit;
       Obj := TJSONObject(Data);
       Kind := UTF8String(Obj.Get('type', ''));
+      if Kind = 'remote.players.snapshot' then
+      begin
+        if not ReadPhoneSnapshot(Obj, Owners) then Exit;
+        for I := Low(FContexts) to High(FContexts) do
+          if FContexts[I] <> nil then
+          begin
+            Text := PhoneLaneSnapshot(Owners[I]);
+            FSignal(FContexts[I], PAnsiChar(Text));
+          end;
+        Exit;
+      end;
       OriginalSlot := Obj.Get('slot', 0);
       for I := Low(FContexts) to High(FContexts) do
       begin
@@ -295,22 +306,6 @@ begin
           Slot := 0;
           if OriginalSlot = I + 1 then Slot := 1;
           Obj.Integers['slot'] := Slot;
-        end;
-        if Kind = 'remote.players.snapshot' then
-        begin
-          // Reparse per lane so each snapshot preserves its original slot numbers.
-          Data.Free;
-          Data := nil;
-          Data := GetJSON(string(Json));
-          Obj := TJSONObject(Data);
-          Entries := Obj.Arrays['players'];
-          for J := 0 to Entries.Count - 1 do
-            if Entries.Items[J].JSONType = jtObject then
-            begin
-              Slot := TJSONObject(Entries.Items[J]).Get('slot', 0);
-              if Slot = I + 1 then Slot := 1 else Slot := 0;
-              TJSONObject(Entries.Items[J]).Integers['slot'] := Slot;
-            end;
         end;
         Text := UTF8String(Obj.AsJSON);
         FSignal(FContexts[I], PAnsiChar(Text));

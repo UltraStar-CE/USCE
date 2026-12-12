@@ -317,7 +317,8 @@ begin
   else Existing := nil;
   if Existing = nil then
   begin
-    if FPlayers.Count >= 256 then Exit;
+    // The relay admits 24 teams of 24, including participants without mic slots.
+    if FPlayers.Count >= 24 * 24 then Exit;
     Profile := TJSONObject.Create(['playerId', Id, 'slot', 0, 'connected', true]);
     FPlayers.Add(Id, Profile);
   end
