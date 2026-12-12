@@ -428,7 +428,6 @@ begin
     begin
       Log.LogError(E.Message, 'TDataBaseSystem.Init');;
       FreeAndNil(ScoreDB);
-      DeleteFile(Filename.ToNative());
       Log.LogCritical(E.Message, 'TDataBaseSystem.Init');
     end;
   end;
