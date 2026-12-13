@@ -627,7 +627,8 @@ begin
       end;
     rccSongStart:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ScreenSong.Interaction >= 0) and
+        Result := (Display.CurrentScreen = @ScreenSong) and
+          (ScreenSong.Interaction >= 0) and
           (ScreenSong.Interaction <= High(CatSongs.Song)) and (not CatSongs.Song[ScreenSong.Interaction].Main);
         if Result then
           ScreenSong.StartSong;
