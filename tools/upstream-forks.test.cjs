@@ -62,6 +62,26 @@ function fixture({pending = false, failed = false, previous = null} = {}) {
     core: {notice() {}}, now, proposals, trees, comparisons};
 }
 
+test('large checkpoint keeps assessed heads when GitHub omits inline content', async () => {
+  const x = fixture();
+  const sha = 'a'.repeat(40);
+  const previous = forkChanges(null, [snapshot()]).checkpoint;
+  x.github.rest.repos.listBranches = async () => ({data: [{name: 'master', commit: {sha: 'b'.repeat(40)}}]});
+  const bytes = Buffer.from(JSON.stringify(previous));
+  x.github.rest.repos.getContent = async () => ({data: {encoding: 'none', content: '', sha, size: bytes.length}});
+  x.github.rest.git.getBlob = async args => {
+    assert.deepEqual(args, {...x.context.repo, file_sha: sha});
+    return {data: {sha, encoding: 'base64', content: bytes.toString('base64')}};
+  };
+  await trackForks(x);
+  assert.equal(x.proposals.length, 0);
+  x.github.rest.git.getBlob = async () => ({data: {sha, encoding: 'base64', content: 'e30='}});
+  await assert.rejects(trackForks(x), /Incomplete fork checkpoint blob/);
+  x.github.rest.git.getBlob = async () => { throw Object.assign(Error('missing blob'), {status: 404}); };
+  await assert.rejects(trackForks(x), /missing blob/);
+  assert.equal(x.proposals.length, 0);
+});
+
 test('daily scan uses immutable source heads and creates a metadata-only draft with source comparisons', async () => {
   const x = fixture(); await trackForks(x);
   assert.equal(x.comparisons[0].basehead, 'd'.repeat(40) + '...' + 'b'.repeat(40));
