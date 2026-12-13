@@ -9,6 +9,7 @@ uses SysUtils, IniFiles;
 type TRecentNames = array of UTF8String;
 const MaxRecentNames = 256;
 
+function FirstDuplicatePlayerName(const Names: array of UTF8String): UTF8String;
 function TypeNameInput(var Editing: boolean; const Current, Input: UTF8String): UTF8String;
 procedure RememberRecentName(var Names: TRecentNames; const Value: UTF8String);
 function PredictRecentName(const Names: TRecentNames; const Prefix: UTF8String): UTF8String;
@@ -16,6 +17,22 @@ function LoadRecentNames(Ini: TCustomIniFile; const Section: string = 'RecentNam
 procedure SaveRecentNames(Ini: TCustomIniFile; const Names: TRecentNames; const Section: string = 'RecentNames');
 
 implementation
+
+function FirstDuplicatePlayerName(const Names: array of UTF8String): UTF8String;
+var
+  I, J: integer;
+  Value: UnicodeString;
+begin
+  for I := 0 to High(Names) do
+  begin
+    Value := UTF8Decode(Trim(Names[I]));
+    if Value = '' then Continue;
+    for J := 0 to I - 1 do
+      if WideCompareText(Value, UTF8Decode(Trim(Names[J]))) = 0 then
+        Exit(Trim(Names[I]));
+  end;
+  Result := '';
+end;
 
 function TypeNameInput(var Editing: boolean; const Current, Input: UTF8String): UTF8String;
 begin

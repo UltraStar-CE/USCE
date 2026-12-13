@@ -89,7 +89,7 @@ uses
   ULanguage,
   ULog,
   UNote,
-  UParty,
+  UParty, UPlaylist,
   URenderer,
   USkins,
   USongs,
@@ -307,6 +307,11 @@ begin
 
   SoundLib.StartBgMusic;
 
+  if Party.bPartyGame or (ScreenSong.Mode in [smPartyClassic, smPartyTournament, smPartyFree]) then
+  begin
+    PlaylistMan.Mode := smAll;
+    PlaylistMan.CurPlayList := -1;
+  end;
   ScreenSong.Mode := smNormal;
 
   if not Help.SetHelpID(ID) then

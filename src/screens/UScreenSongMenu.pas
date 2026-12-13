@@ -46,8 +46,10 @@ uses
 type
   TScreenSongMenu = class(TMenu)
     private
+      FJokerFirstTeam: integer;
       CurMenu: byte; // num of the cur. shown menu
       ID:       String; //for help-system
+      procedure ChangeJokerPage(Delta: integer);
     public
       Visible: boolean; // whether the menu should be drawn
 
@@ -57,7 +59,6 @@ type
       function Draw: boolean; override;
       procedure MenuShow(sMenu: byte);
       procedure HandleReturn;
-      function CountMedleySongs: integer;
   end;
 
 const
@@ -96,6 +97,7 @@ var
 implementation
 
 uses
+  Math,
   UDatabase,
   UGraphic,
   UHelp,
@@ -192,13 +194,17 @@ begin
 
       SDLK_RIGHT:
         begin
-          if (Interaction=3) or (Interaction=4) or (Interaction=5)
+          if CurMenu = SM_Party_Joker then
+            ChangeJokerPage(1)
+          else if (Interaction=3) or (Interaction=4) or (Interaction=5)
             or (Interaction=8) or (Interaction=9) or (Interaction=10) then
               InteractInc;
         end;
       SDLK_LEFT:
         begin
-          if (Interaction=3) or (Interaction=4) or (Interaction=5)
+          if CurMenu = SM_Party_Joker then
+            ChangeJokerPage(-1)
+          else if (Interaction=3) or (Interaction=4) or (Interaction=5)
             or (Interaction=8) or (Interaction=9) or (Interaction=10) then
               InteractDec;
         end;
@@ -293,30 +299,18 @@ begin
   inherited;
 end;
 
-function TScreenSongMenu.CountMedleySongs: integer;
+procedure TScreenSongMenu.ChangeJokerPage(Delta: integer);
 var
-  Count, I: integer;
+  Pages: integer;
 begin
-
-  Count := 0;
-
-  for I:= 0 to High(CatSongs.Song) do
-  begin
-
-    if (CatSongs.Song[I].Visible) and not CatSongs.Song[I].Main then
-      Count := Count + 1;
-
-    if (Count = 5) then
-      break;
-
-  end;
-
-  Result := Count;
+  Pages := Max(1, (Length(Party.Teams) + 2) div 3);
+  FJokerFirstTeam := 3 * ((FJokerFirstTeam div 3 + Delta + Pages) mod Pages);
+  MenuShow(SM_Party_Joker);
 end;
 
 procedure TScreenSongMenu.MenuShow(sMenu: byte);
 var
-  I, MSongs: integer;
+  I, Team: integer;
 begin
   StopTextInput;
   Interaction := 0; // reset interaction
@@ -373,7 +367,6 @@ begin
       begin
         ID := 'ID_017';
         CurMenu := sMenu;
-        MSongs := CountMedleySongs;
 
         Text[0].Text := Language.Translate('SONG_MENU_NAME_MEDLEY');
 
@@ -381,7 +374,7 @@ begin
         Button[1].Visible := (Length(PlaylistMedley.Song)>0);
         Button[2].Visible := (Length(PlaylistMedley.Song)>0) or
           not CatSongs.Song[ScreenSong.Interaction].Main;
-        Button[3].Visible := (not ScreenSong.MakeMedley) and (MSongs > 1);
+        Button[3].Visible := not ScreenSong.MakeMedley;
         Button[4].Visible := true;
 
         SelectsS[0].Visible := false;
@@ -391,7 +384,7 @@ begin
         Button[0].Text[0].Text := Language.Translate('SONG_MENU_ADD_SONG');
         Button[1].Text[0].Text := Language.Translate('SONG_MENU_DELETE_SONG');
         Button[2].Text[0].Text := Language.Translate('SONG_MENU_START_MEDLEY');
-        Button[3].Text[0].Text := Format(Language.Translate('SONG_MENU_START_5_MEDLEY'), [MSongs]);
+        Button[3].Text[0].Text := Language.Translate('SONG_MENU_RANDOM_MEDLEY');
         Button[4].Text[0].Text := Language.Translate('SONG_MENU_CANCEL');
       end;
 
@@ -642,39 +635,27 @@ begin
     SM_Party_Joker:
       begin
         ID := 'ID_018';
+        if CurMenu <> sMenu then FJokerFirstTeam := 0;
         CurMenu := sMenu;
         Text[0].Text := Language.Translate('SONG_MENU_NAME_PARTY_JOKER');
-        // to-do : Party
-        Button[0].Visible := (Length(Party.Teams) >= 1) AND (Party.Teams[0].JokersLeft > 0);
-        Button[1].Visible := (Length(Party.Teams) >= 2) AND (Party.Teams[1].JokersLeft > 0);
-        Button[2].Visible := (Length(Party.Teams) >= 3) AND (Party.Teams[2].JokersLeft > 0);
-        Button[3].Visible := True;
-        Button[4].Visible := false;
-
-        SelectsS[0].Visible := False;
-        SelectsS[1].Visible := False;
-        SelectsS[2].Visible := False;
-
-        if (Button[0].Visible) then
-          Button[0].Text[0].Text := UTF8String(Party.Teams[0].Name);
-        if (Button[1].Visible) then
-          Button[1].Text[0].Text := UTF8String(Party.Teams[1].Name);
-        if (Button[2].Visible) then
-          Button[2].Text[0].Text := UTF8String(Party.Teams[2].Name);
+        if Length(Party.Teams) > 3 then
+          Text[0].Text := Text[0].Text + Format(' %d/%d',
+            [FJokerFirstTeam div 3 + 1, (Length(Party.Teams) + 2) div 3]);
+        Button[3].Visible := true;
+        Button[4].Visible := Length(Party.Teams) > 3;
         Button[3].Text[0].Text := Language.Translate('SONG_MENU_CANCEL');
-
-        // set right interaction
-        if (not Button[0].Visible) then
+        Button[4].Text[0].Text := Language.Translate('PARTY_TEAM_NEXT_PAGE');
+        Interaction := 6;
+        for I := 2 downto 0 do
         begin
-          if (not Button[1].Visible) then
+          SelectsS[I].Visible := false;
+          Team := FJokerFirstTeam + I;
+          Button[I].Visible := (Team < Length(Party.Teams)) and (Party.Teams[Team].JokersLeft > 0);
+          if Button[I].Visible then
           begin
-            if (not Button[2].Visible) then
-              Interaction := 4
-            else
-              Interaction := 2;
-          end
-          else
-            Interaction := 1;
+            Button[I].Text[0].Text := UTF8String(Party.Teams[Team].Name);
+            Interaction := I;
+          end;
         end;
 
       end;
@@ -920,8 +901,8 @@ begin
 
           6: //Button 4
             begin
-              ScreenSong.StartMedley(5);
               Visible := False;
+              ScreenSong.PromptRandomMedley;
             end;
 
           7: // button 5
@@ -1178,31 +1159,15 @@ begin
 
     SM_Party_Joker:
       begin
-        Visible := false;
         case Interaction of
-          0: // button 1
+          0..2:
+            if Button[Interaction].Visible then
             begin
-              // joker team 1
-              ScreenSong.DoJoker(0, SDL_ModState);
+              Visible := false;
+              ScreenSong.DoJoker(FJokerFirstTeam + Interaction, SDL_ModState);
             end;
-
-          1: // button 2
-            begin
-              // joker team 2
-              ScreenSong.DoJoker(1, SDL_ModState);
-            end;
-
-          2: // button 3
-            begin
-              // joker team 3
-              ScreenSong.DoJoker(2, SDL_ModState);
-            end;
-
-          6: // button 4
-            begin
-              // cancel... (go back to old menu)
-              MenuShow(SM_Party_Main);
-            end;
+          6: MenuShow(SM_Party_Main);
+          7: if Button[4].Visible then ChangeJokerPage(1);
         end;
       end;
 
