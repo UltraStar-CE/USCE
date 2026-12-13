@@ -2536,7 +2536,7 @@ begin
   AudioPlayback.SetSyncSource(nil);
 
   if PerformanceComplete then DispatchPartyLines(true);
-  if (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and PerformanceComplete then
+  if (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and PartySingingRoundComplete then
     TeamOutcome.Capture(Scores);
   if Party.bPartyGame then
   begin
