@@ -27424,9 +27424,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Random draws already use NextShuffled, SkipTo and SetScrollRefresh. The changed roulette handler and role groups are Encore-only. The staged import requires its separate cache schema.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenSong.pas",
+          "https://github.com/UltraStar-CE/USCE/pull/530"
+        ],
+        "reviewedCommitCount": 7,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -28739,9 +28746,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The publisher, SERIES editor, repair queue and duration estimates require the Encore chart schema and desktop transfer model. USCE validates playable medley ranges and lets the player choose an exact song count.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530",
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/USong.pas"
+        ],
+        "reviewedCommitCount": 41,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -29850,9 +29864,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Settings bind to the Encore traversal planner. USCE configures the song pool and singing rules through Party.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/491",
+          "https://github.com/UltraStar-CE/USCE/pull/530"
+        ],
+        "reviewedCommitCount": 16,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -30949,9 +30970,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Cache startup choices depend on the fork snapshot store. USCE refreshes the live library.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/USongs.pas"
+        ],
+        "reviewedCommitCount": 10,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -32162,9 +32189,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The staged network paths configure the fork snapshot publisher and paired restore. USCE has no such store.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/USongs.pas"
+        ],
+        "reviewedCommitCount": 13,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -33471,9 +33504,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Review and export operate on the fork repair observation queue. No matching queue or migration is present in USCE.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/USong.pas"
+        ],
+        "reviewedCommitCount": 14,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -34918,9 +34957,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Shortcut families dispatch to Encore screens. USCE has its own keyboard layouts, game input handling and companion dispatch.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/UMain.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/UIni.pas"
+        ],
+        "reviewedCommitCount": 17,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -36467,9 +36513,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The Midnight home tiles target the fork menu and artwork. They do not update a USCE theme definition.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenMain.pas"
+        ],
+        "reviewedCommitCount": 17,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -38082,9 +38134,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The control center navigates to Encore-only settings and uses opt-in tile geometry.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenOptions.pas"
+        ],
+        "reviewedCommitCount": 15,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -39877,9 +39935,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Medley Studio uses the fork planner. USCE has native Party medleys and standalone selection with eligibility checks and cancellation.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/491",
+          "https://github.com/UltraStar-CE/USCE/pull/530"
+        ],
+        "reviewedCommitCount": 20,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -41450,9 +41515,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The TSingMode import fixes compilation of the Encore-only studio.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -43245,9 +43316,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The status view reads version identity and repair cache snapshots from the fork. Its library details overlap the parallel cp012d presentation.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/USongs.pas"
+        ],
+        "reviewedCommitCount": 13,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -45016,9 +45093,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Parallel Midnight list and detail layout. It depends on the fork controls, metadata and skin rather than the USCE theme interface.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenSong.pas"
+        ],
+        "reviewedCommitCount": 12,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -46817,9 +46900,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Midnight HUD colors and result title fitting address the fork layout. USCE uses mapped score slots and native medley results.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/491",
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenScore.pas"
+        ],
+        "reviewedCommitCount": 9,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -48744,9 +48834,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "Logo, installer icons and splash assets identify Encore. USCE keeps its own branding.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenMain.pas"
+        ],
+        "reviewedCommitCount": 13,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -50533,9 +50629,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The menu slot change only launches the fork control center and Medley Studio.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/530"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -52364,9 +52466,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The contextual help and layout edits target DasDeX menus and the fork settings registry.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenOptions.pas"
+        ],
+        "reviewedCommitCount": 3,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -54195,9 +54303,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "USCE already maps layouts through GetScoreSlotIndex and PlayerPositionMap. Optional WinMM detection is scoped to the editor. Fork-specific loading diagnostics target its snapshot parser.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/screens/UScreenScore.pas",
+          "https://github.com/UltraStar-CE/USCE/pull/535"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -56416,9 +56531,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "USCE initializes Karaoke to PATH_NONE and accepts an instrumental only after IsFile. It does not restore empty paths from Encore snapshots. Database preservation landed in #567. UUID journals and Songwelten depend on the fork storage and menu model.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/59e04c010f6965cab3161c18cb4d16901ff4fb3f/src/base/USong.pas",
+          "https://github.com/UltraStar-CE/USCE/pull/567"
+        ],
+        "reviewedCommitCount": 23,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     },
     {
@@ -59495,9 +59617,18 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-13",
+        "assessedAgainst": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+        "reason": "The managed score pair, migration, recovery and outbox extend the same fork-only store. BASS acoustic rebinding, raw traces and post-song voice reports require new profile and recording policies. Keep existing capture identity, clipping feedback and slot calibration across backends. No raw recording added.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/567",
+          "https://github.com/UltraStar-CE/USCE/pull/388",
+          "https://github.com/UltraStar-CE/USCE/pull/398",
+          "https://github.com/UltraStar-CE/USCE/pull/405"
+        ],
+        "reviewedCommitCount": 63,
+        "scope": "Only original-author-date eligible changes after previously assessed history. Source inspected without executing fork code."
       }
     }
   ],
