@@ -55,6 +55,7 @@ type
     Freestyle:  boolean;  // is freestyle?
   end;
   TLyricWordArray = array of TLyricWord;
+  TLyricLineMask = array of boolean;
 
   TLyricLine = class
     public
@@ -76,6 +77,7 @@ type
 
   TLyricEngine = class
     private
+      HiddenLines: TLyricLineMask;
       LastDrawBeat:   real;
       UpperLine:      TLyricLine;    // first line displayed (top)
       LowerLine:      TLyricLine;    // second lind displayed (bottom)
@@ -93,6 +95,9 @@ type
       procedure DrawLyricsLine(X, W, Y, H: real; Line: TLyricLine; Beat: real);
       procedure DrawBall(XBall, YBall, Alpha: real);
 
+    public
+      function IsLineHidden(LineIndex: integer): boolean;
+      procedure SetHiddenLines(const Lines: TLyricLineMask);
     public
       // positions, line specific settings
       Compact: boolean;
@@ -355,7 +360,19 @@ function TLyricEngine.HasVisibleText(Beat: real): boolean;
         Result := Beat < Start + Length + 15;
   end;
 begin
-  Result := LineVisible(UpperLine) or LineVisible(LowerLine);
+  if Compact and IsLineHidden(GetUpperLineIndex) then Exit(false);
+  Result := (not IsLineHidden(GetUpperLineIndex) and LineVisible(UpperLine)) or
+    (not IsLineHidden(GetUpperLineIndex + 1) and LineVisible(LowerLine));
+end;
+
+function TLyricEngine.IsLineHidden(LineIndex: integer): boolean;
+begin
+  Result := (LineIndex >= 0) and (LineIndex < Length(HiddenLines)) and HiddenLines[LineIndex];
+end;
+
+procedure TLyricEngine.SetHiddenLines(const Lines: TLyricLineMask);
+begin
+  HiddenLines := Lines;
 end;
 
 procedure TLyricEngine.Draw(Beat: real);
@@ -368,17 +385,24 @@ end;
  * Main Drawing procedure.
  *}
 procedure TLyricEngine.DrawLyrics(Beat: real);
-var Gap: real;
+var
+  Gap: real;
+  DrawUpper, DrawLower: boolean;
 begin
   DrawAlphaScale := 1;
+  DrawUpper := not IsLineHidden(GetUpperLineIndex);
+  DrawLower := not IsLineHidden(GetUpperLineIndex + 1);
   if not Compact then
   begin
-    DrawLyricsLine(UpperLineX, UpperLineW, UpperLineY, UpperLineH, UpperLine, Beat);
-    DrawLyricsLine(LowerLineX, LowerLineW, LowerLineY, LowerLineH, LowerLine, Beat);
+    if DrawUpper then
+      DrawLyricsLine(UpperLineX, UpperLineW, UpperLineY, UpperLineH, UpperLine, Beat);
+    if DrawLower then
+      DrawLyricsLine(LowerLineX, LowerLineW, LowerLineY, LowerLineH, LowerLine, Beat);
     Exit;
   end;
+  if not DrawUpper then Exit;
   Gap := UpperLineH * 0.4;
-  if (Length(UpperLine.Words) > 0) and (Length(LowerLine.Words) > 0) and
+  if DrawLower and (Length(UpperLine.Words) > 0) and (Length(LowerLine.Words) > 0) and
     (UpperLine.Width + Gap + LowerLine.Width <= UpperLineW) then
   begin
     DrawLyricsLine(UpperLineX, UpperLine.Width, UpperLineY, UpperLineH, UpperLine, Beat);

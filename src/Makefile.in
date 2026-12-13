@@ -138,7 +138,9 @@ PLINKFLAGS := -k"$(linkflags)"
 endif
 endif
 
-PFLAGS_ALL = $(PFLAGS) $(PDEFINES) $(PLINKFLAGS) $(PLDFLAGS) $(PINC_FLAGS) $(PUNIT_FLAGS) $(PCUNIT_FLAGS) $(PFLAGS_WINDOWS_GUI)
+PFLAGS_LINK = $(PDEFINES) $(PLINKFLAGS) $(PLDFLAGS)
+
+PFLAGS_ALL = $(PFLAGS) $(PFLAGS_LINK) $(PINC_FLAGS) $(PUNIT_FLAGS) $(PCUNIT_FLAGS) $(PFLAGS_WINDOWS_GUI)
 
 #################################################
 # USCE project config
@@ -245,6 +247,11 @@ SRC_FILES = $(shell find $(srcdir) -name "*.inc" -o -name "*.pas" -o -name "*.pp
 .PHONY: create-pathinfo
 create-pathinfo:
 	echo "INSTALL_DATADIR = '$(INSTALL_DATADIR)';" > paths.inc
+
+# The Pascal regression tools link outside the normal game target.
+.PHONY: test-link-flags
+test-link-flags:
+	@printf '%s\n' $(PFLAGS_EXTRA) $(PFLAGS_LINK)
 
 # Keep the embedded Windows icon and manifest in sync with their sources.
 WINDOW_RESOURCES :=

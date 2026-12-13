@@ -228,18 +228,22 @@ begin
     FinalizeLine(0, 0);
     ClearRewoundScores(Screen, 11, 12);
     Equal(Player[0].Score, PerBeat, 'rewind removes the old hit immediately');
+    Equal(Player[0].EvaluatedNotePotential, PerBeat, 'rewind restores only the evaluated note potential in the replay span');
     Equal(Player[0].ScoreGolden, 25, 'rewind keeps a later beat outside the interval');
     Equal(Player[0].ScorePerfectRemaining, PerBeat, 'the rewound beat can earn points again');
     Check(Player[0].ScoreLine < MAX_SONG_LINE_BONUS, 'the affected line bonus follows the retained hits');
     ClearRewoundScores(Screen, 11, 12);
     Equal(Player[0].ScorePerfectRemaining, PerBeat, 'repeating the rewind cannot restore potential twice');
+    Equal(Player[0].EvaluatedNotePotential, PerBeat, 'a repeated rewind cannot subtract potential twice');
     // The real seek initializes the detector at the new scoring floor.
     Player[0].DetectionBeat := 10;
     SingBeat(11, true, false);
     Equal(Player[0].Score, PerBeat * 2, 'singing the rewound beat earns its score once');
     Equal(Player[0].ScorePerfectRemaining, 0, 'the replay consumes the recovered potential once');
+    Equal(Player[0].EvaluatedNotePotential, PerBeat * 2, 'replay evaluates the restored note potential exactly once');
     ClearRewoundScores(Screen, 10, 13);
     Equal(Player[0].ScoreTotalInt, 0, 'rewinding all scored beats clears their normal, golden and bonus points');
+    Equal(Player[0].EvaluatedNotePotential, 0, 'a full rewind returns evaluated note potential to zero');
     Equal(Player[0].ScorePerfectRemaining, MAX_SONG_SCORE, 'rewinding the line end recovers its bonus potential');
     SingBeat(10, true, true);
     SingBeat(11, true, false);

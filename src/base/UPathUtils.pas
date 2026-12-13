@@ -47,7 +47,6 @@ var
   ScreenshotsPath:  IPath;
   CoverPaths:       IInterfaceList;
   LanguagesPath:    IPath;
-  PluginPaths:      IInterfaceList;
   FontPaths:        IInterfaceList;
   ResourcesPath:    IPath;
   PlaylistPath:     IPath;
@@ -199,7 +198,6 @@ begin
   FindPath(SoundPath,     SharedPath.Append('sounds'),    false);
   FindPaths(ThemePaths, ModifiableAssetPaths, 'themes');
   FindPath(LanguagesPath, SharedPath.Append('languages'), false);
-  FindPaths(PluginPaths, ModifiableAssetPaths, 'plugins');
   FindPaths(FontPaths, ModifiableAssetPaths, 'fonts');
   FindPath(ResourcesPath, SharedPath.Append('resources'), false);
   FindPaths(WebsitePaths, Platform.GetWebsitePaths, 'webs');

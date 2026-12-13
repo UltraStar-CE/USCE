@@ -151,7 +151,7 @@ type
       procedure SetReflectionSpacing(Spacing: double);
       function GetReflectionSpacing(): double;
 
-      procedure GetFrame(Time: Extended);
+      procedure GetFrame(Time: Extended; NominalRate: double = 1);
       function Finished: boolean;
       function HasFrame: boolean;
       procedure Draw();
@@ -544,7 +544,7 @@ begin
   Result := false;
 end;
 
-procedure TVideo_ProjectM.GetFrame(Time: Extended);
+procedure TVideo_ProjectM.GetFrame(Time: Extended; NominalRate: double = 1);
 var
   nSamples: cardinal;
   nBytes: integer;

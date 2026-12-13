@@ -38,6 +38,7 @@ uses
   Classes,
   UTime,
   UBeatTimer,
+  UPartyTempo,
   UPath,
   UWebcam;
 
@@ -293,7 +294,7 @@ type
     public
       constructor Create();
       function ReadData(Buffer: PByte; BufferSize: integer): integer; virtual; abstract;
-      function GetReplayGain(): single;
+      function GetReplayGain(): single; virtual;
 
       property EOF: boolean read IsEOF;
       property Error: boolean read IsError;
@@ -445,7 +446,7 @@ type
       procedure SetReflectionSpacing(Spacing: double);
       function GetReflectionSpacing(): double;
 
-      procedure GetFrame(Time: Extended);
+      procedure GetFrame(Time: Extended; NominalRate: double = 1);
       function Finished: boolean;
       function HasFrame: boolean;
       procedure Draw();
@@ -485,6 +486,7 @@ type
       procedure SetAppVolume(Volume: single);
       procedure SetVolume(Volume: single);
       procedure SetVocalsBalance(Balance: single);
+      procedure SetPerformanceMute(Music, Vocals: boolean);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
       function GetOverallVolume: single;
@@ -499,7 +501,8 @@ type
       function  Length: real;
       function  GetFileName: string;
 
-      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): boolean; // true if succeed
+      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
+      function TempoPlan: TPartyTempo;
       procedure Close;
 
       procedure Play;

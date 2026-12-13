@@ -41,6 +41,7 @@ uses
   UCompanionViews,
   UDisplayRoles,
   UContinuousPlayback,
+  UPartyOptions,
   Classes,
   IniFiles,
   SysUtils,
@@ -138,7 +139,7 @@ type
       
       Name:           array[0..(IMaxPlayerCount-1)] of UTF8String;
       PlayerColor:    array[0..(IMaxPlayerCount-1)] of integer;
-      TeamColor:      array[0..2] of integer;
+      TeamColor:      array[0..IMaxPlayerCount-1] of integer;
       SlotDelay:    array[0..(IMaxPlayerCount-1)] of integer;
 
       PlayerAvatar:   array[0..(IMaxPlayerCount-1)] of UTF8String;
@@ -245,7 +246,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyHighscores: integer;
+      PartyHighscores, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
@@ -278,15 +279,15 @@ type
       // Remote bridge
       RemoteBridgeEnabled: integer;
       RemoteBridgeServerUrl: string;
-      RemoteBridgeViews: array[TCompanionView] of integer;
       RemoteBridgeDefaultView: TCompanionView;
-      procedure NormalizeRemoteBridgeViews;
       function RemoteBridgeViewPolicy: LongInt;
 
       procedure Load();
       procedure Save();
       procedure SaveRecordingAssignments;
       procedure SaveNames;
+      function LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+      procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
       procedure RememberUsedNames(const Values: array of UTF8String);
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
       function ReloadNames: boolean;
@@ -459,7 +460,8 @@ const
   sOpenMenu = 2;
 
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
-  IPartyHighscores: array[0..2] of UTF8String = ('Nothing', 'Duels', 'FullSongs');
+  PartyHighscoreAsk = 3;
+  IPartyHighscores: array[0..PartyHighscoreAsk] of UTF8String = ('Nothing', 'Duels', 'FullSongs', 'Ask');
 
   ISongKeyboard: array[0..1] of UTF8String = ('Modern', 'Classic');
   ISongKeyboardTranslated: array[0..1] of UTF8String = ('Modern', 'Classic');
@@ -559,7 +561,7 @@ var
   IAskbeforeDelTranslated:     array[0..1] of UTF8String = ('Off', 'On');
   IOnSongClickTranslated:      array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   IPartyPopupTranslated:       array[0..1] of UTF8String = ('Off', 'On');
-  IPartyHighscoresTranslated: array[0..2] of UTF8String;
+  IPartyHighscoresTranslated: array[0..PartyHighscoreAsk] of UTF8String;
   ISingScoresTranslated:       array[0..3] of UTF8String = ('Off', 'On', 'Bar Rating', 'Remaining Score');
   IDuetScoresTranslated:       array[0..3] of UTF8String = ('Off', 'Separate', 'Combined', 'Both');
   ITopScoresTranslated:        array[0..1] of UTF8String = ('All', 'Player');
@@ -1090,6 +1092,7 @@ begin
   IPartyHighscoresTranslated[0] := ULanguage.Language.Translate('PARTY_HIGHSCORES_NOTHING');
   IPartyHighscoresTranslated[1] := ULanguage.Language.Translate('PARTY_HIGHSCORES_DUELS');
   IPartyHighscoresTranslated[2] := ULanguage.Language.Translate('PARTY_HIGHSCORES_FULL');
+  IPartyHighscoresTranslated[PartyHighscoreAsk] := ULanguage.Language.Translate('PARTY_HIGHSCORES_ASK');
 
   ISingScoresTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISingScoresTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -1709,26 +1712,9 @@ begin
     Result[i] := Values[i];
 end;
 
-procedure TIni.NormalizeRemoteBridgeViews;
-var View: TCompanionView;
-begin
-  if RemoteBridgeViews[RemoteBridgeDefaultView] <> 0 then Exit;
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    if RemoteBridgeViews[View] <> 0 then
-    begin
-      RemoteBridgeDefaultView := View;
-      Exit;
-    end;
-  RemoteBridgeViews[cvFull] := 1;
-  RemoteBridgeDefaultView := cvFull;
-end;
-
 function TIni.RemoteBridgeViewPolicy: LongInt;
-var View: TCompanionView;
 begin
-  Result := Ord(RemoteBridgeDefaultView) shl 3;
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    if RemoteBridgeViews[View] <> 0 then Result := Result or (1 shl Ord(View));
+  Result := (Ord(RemoteBridgeDefaultView) shl 3) or (1 shl Ord(RemoteBridgeDefaultView));
 end;
 
 procedure TIni.LoadSlotDelays(IniFile: TMemIniFile);
@@ -1839,8 +1825,8 @@ begin
   LoadSlotDelays(IniFile);
 
   // Color Team
-  for I := 0 to 2 do
-    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), I + 1);
+  for I := 0 to High(TeamColor) do
+    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), GetDefaultPlayerColor(I));
 
   // Templates for Names Mod
   for I := 0 to 2 do
@@ -1890,9 +1876,18 @@ begin
   if LegacyWebApp = '' then LegacyWebApp := GetEnvironmentVariable('USDX_REMOTE_WEB_APP');
   RemoteBridgeDefaultView := CompanionViewFromName(Trim(
     IniFile.ReadString('RemoteBridge', 'DefaultView', LegacyWebApp)));
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    RemoteBridgeViews[View] := Ord(IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true));
-  NormalizeRemoteBridgeViews;
+  // An explicit choice in this version can differ from a stable release's view switches.
+  if not IniFile.ValueExists('RemoteBridge', 'DefaultView') and
+     not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
+  begin
+    RemoteBridgeDefaultView := cvFull;
+    for View := Low(TCompanionView) to High(TCompanionView) do
+      if IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true) then
+      begin
+        RemoteBridgeDefaultView := View;
+        Break;
+      end;
+  end;
 
   // Read Users Info (Network)
   DataBase.ReadUsers;
@@ -2064,7 +2059,8 @@ begin
 
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
-  PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
+  PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Ask');
+  PartyReactions := Ord(IniFile.ReadBool('Party', 'Reactions', false));
 
   // SingScores
   SingScores := ReadArrayIndex(ISingScores, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'On');
@@ -2146,7 +2142,6 @@ end;
 procedure TIni.Save;
 var
   I: integer;
-  View: TCompanionView;
   IniFile: TIniFile;
   NoteType: TNoteType;
 begin
@@ -2196,8 +2191,7 @@ begin
     IniFile.WriteInteger('Game', 'MicDelay', MicDelay);
     IniFile.WriteString('RemoteBridge', 'Enabled', ITabs[RemoteBridgeEnabled]);
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
-    for View := Low(TCompanionView) to High(TCompanionView) do
-      IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], RemoteBridgeViews[View] <> 0);
+    // Stable builds still use the independent View_* settings.
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
 
     // MaxFramerate
@@ -2325,6 +2319,7 @@ begin
     //Party Popup
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);
+    IniFile.WriteBool('Party', 'Reactions', PartyReactions = 1);
 
     //SingScores
     IniFile.WriteString('Advanced', 'SingScores', ISingScores[SingScores]);
@@ -2423,6 +2418,49 @@ begin
   finally
     IniFile.Free;
   end;
+end;
+
+const
+  PartyRandomOptionsSection = 'PartyRandomOptions';
+
+function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+var
+  IniFile: TMemIniFile;
+  I: integer;
+begin
+  Result := nil;
+  if Length(Options) = 0 then Exit;
+  IniFile := TMemIniFile.Create(FileName.ToNative);
+  try
+    SetLength(Result, Length(Options));
+    for I := 0 to High(Options) do
+      Result[I] := IniFile.ReadInteger(PartyRandomOptionsSection, Options[I].Key, Options[I].DefaultValue);
+  finally
+    IniFile.Free;
+  end;
+  Result := ResolvePartyOptions(Options, Result);
+end;
+
+procedure TIni.SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
+var
+  IniFile: TIniFile;
+  Resolved: TPartyOptionValues;
+  I: integer;
+  PreviousAge, SavedAge: LongInt;
+begin
+  if (Length(Options) = 0) or (Length(Options) <> Length(Values)) then Exit;
+  Resolved := ResolvePartyOptions(Options, Values);
+  PreviousAge := FileAge(FileName.ToNative);
+  IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SavePartyRandomOptions');
+  try
+    for I := 0 to High(Options) do
+      IniFile.WriteInteger(PartyRandomOptionsSection, Options[I].Key, Resolved[I]);
+  finally
+    IniFile.Free;
+  end;
+  SavedAge := FileAge(FileName.ToNative);
+  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
+  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
 end;
 
 procedure TIni.SaveDelays(Slots: cardinal);
@@ -2581,8 +2619,8 @@ begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveTeamColors');
   try
     //Colors for Names Mod
-    for I := 1 to 3 do
-      IniFile.WriteString('TeamColor', 'T' + IntToStr(I), IntToStr(TeamColor[I-1]));
+    for I := 0 to High(TeamColor) do
+      IniFile.WriteString('TeamColor', 'T' + IntToStr(I + 1), IntToStr(TeamColor[I]));
   finally
     IniFile.Free;
   end;

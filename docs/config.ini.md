@@ -229,7 +229,7 @@ slots run from `P1` to `P12`; the normal game menu selects up to six singers.
 | `[PlayerColor]` | `P1`–`P12`; `1,4,3,2,5,6,7,8,9,10,11,12` for successive slots | Color IDs `1`–`16`; prefer the player screen. |
 | `[PlayerAvatar]` | `P1`–`P12`; empty | Avatar selections. |
 | `[PlayerLevel]` | `P1`–`P12`; `1` | Difficulty: `0` Easy, `1` Medium, `2` Hard. |
-| `[TeamColor]` | `T1`–`T3`; `1`, `2`, `3` | Team color IDs; prefer the party screen. |
+| `[TeamColor]` | `T1`–`T24`; player palette defaults | Team color IDs; prefer the party screen. |
 | `[NameTeam]` | `T1`–`T3`; `Team1`–`Team3` | Party team names. |
 | `[NameTemplate]` | `Name1`–`Name12`; `Template1`–`Template12` | Reusable name templates. |
 
@@ -290,8 +290,19 @@ Older builds can have different settings and defaults. `Spectrum` and
 `Spectrograph` are no longer read here. `AudioInputBufferSize` is not a current
 INI key. Adding these keys does not enable those features.
 
-Theme definitions, song TXT files, plugin settings and projectM's own
-configuration are separate files. Do not paste their sections into `config.ini`.
+Theme definitions, song TXT files and projectM's own configuration are separate
+files. Do not paste their sections into `config.ini`.
+
+Party uses native modes. The game ignores legacy `.usdx` files and the
+`plugins` folder. Existing plugin files stay on disk during upgrades and
+uninstall.
+
+`[Party] Reactions` enables phone reactions during singing (off by default).
+`[PartyRandomOptions]` stores the accepted random round settings by option key.
+
+`[Party] Highscores` controls individual scores. `Nothing` disables saving,
+`Duels` saves regular rounds, and `FullSongs` saves eligible full-length rounds.
+`Ask` is the default and prompts before continuing from the results of an eligible full-length round.
 
 ### Age rating country
 
@@ -332,8 +343,11 @@ relay. No local adapter, Node runtime or HTTP server is needed.
 | --- | --- | --- |
 | `Enabled` | `Off`, `On`; `Off` | Enables the native relay and room code. |
 | `ServerUrl` | `wss://usdx.at/ws/host` | Hosted relay endpoint. An empty value restores this default. |
-| `View_full`, `View_catalog`, `View_radio` | On | Companion views enabled for the room. At least one view is required. |
-| `DefaultView` | `full` | Enabled view opened by the room link. Existing `WebApp=catalog` settings initialize this to `catalog`. |
+| `DefaultView` | `full`, `catalog`, `radio`; `full` | The game's **Phone view** setting chooses what the room link opens for everyone. Existing `WebApp=catalog` settings initialize this to `catalog`. |
+
+The legacy `View_full`, `View_catalog`, and `View_radio` flags help load existing
+settings when `DefaultView` is missing. Saving updates `DefaultView` and leaves
+the legacy flags intact for older releases.
 
 Enable the connection in Network settings, then enter the displayed room code
 at https://usdx.at/. Downloaded builds already include the native library and

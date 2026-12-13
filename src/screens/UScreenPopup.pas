@@ -81,11 +81,13 @@ type
 
   TScreenPopupInsertUser = class(TMenu)
     private
-      fPasswordOnly, fTextOnly: boolean;
+      fPasswordOnly, fTextOnly, fReplaceInitialText: boolean;
+      fNumberMin, fNumberMax: integer;
       fRestoreTextInput: boolean;
       fNameCaption: UTF8String;
       fHandler: TPopupInsertUserHandler;
       fHandlerData: Pointer;
+      procedure AdjustNumber(Delta: integer);
 
     public
       Visible: boolean; // whether the menu should be drawn
@@ -98,7 +100,11 @@ type
         Handler: TPopupInsertUserHandler; HandlerData: Pointer);
 
       procedure ShowTextPrompt(const Title, Msg, Caption: UTF8String;
-        Handler: TPopupInsertUserHandler; Data: Pointer);
+        Handler: TPopupInsertUserHandler; Data: Pointer;
+        const InitialText: UTF8String = ''; const FieldLabel: UTF8String = 'FILTER_PRESET_NAME');
+      procedure ShowNumberPrompt(const Title, Msg, Caption: UTF8String;
+        Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String;
+        InitialValue, MinValue, MaxValue: integer);
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
@@ -438,8 +444,13 @@ begin
       begin
         if (Interaction = 0) then
         begin
-          Button[0].Text[0].Text := Button[0].Text[0].Text + UCS4ToUTF8String(CharCode);
+          if fReplaceInitialText then
+          begin
+            Username := '';
+            fReplaceInitialText := false;
+          end;
           Username := Username + UCS4ToUTF8String(CharCode);
+          Button[0].Text[0].Text := Username;
         end
         else
         begin
@@ -465,7 +476,10 @@ begin
           Button[Interaction].Text[0].DeleteLastLetter();
 
           if (Interaction = 0) then
-            Username := Button[Interaction].Text[0].Text;
+          begin
+            Username := Button[0].Text[0].Text;
+            fReplaceInitialText := false;
+          end;
 
           if (Interaction = 1) then
           begin
@@ -493,8 +507,10 @@ begin
       SDLK_DOWN:  InteractNext;
       SDLK_UP:    InteractPrev;
 
-      SDLK_RIGHT: InteractNext;
-      SDLK_LEFT:  InteractPrev;
+      SDLK_RIGHT:
+        if (Interaction = 0) and (fNumberMax > 0) then AdjustNumber(1) else InteractNext;
+      SDLK_LEFT:
+        if (Interaction = 0) and (fNumberMax > 0) then AdjustNumber(-1) else InteractPrev;
     end;
   end;
 
@@ -562,6 +578,8 @@ begin
   fHandlerData := HandlerData;
   fPasswordOnly := false;
   fTextOnly := false;
+  fReplaceInitialText := false;
+  fNumberMax := 0;
   if Length(Button[0].Text) > 1 then Button[0].Text[1].Text := fNameCaption;
 
   Text[0].Text := Language.Translate(Msg);
@@ -604,15 +622,42 @@ begin
 end;
 
 procedure TScreenPopupInsertUser.ShowTextPrompt(const Title, Msg, Caption: UTF8String;
-  Handler: TPopupInsertUserHandler; Data: Pointer);
+  Handler: TPopupInsertUserHandler; Data: Pointer; const InitialText, FieldLabel: UTF8String);
 begin
   ShowPopup(Title, Msg, Handler, Data);
+  Username := InitialText;
+  Button[0].Text[0].Text := InitialText;
   fTextOnly := true;
   Button[1].Visible := false;
   if Length(Button[0].Text) > 1 then
-    Button[0].Text[1].Text := Language.Translate('FILTER_PRESET_NAME');
+    Button[0].Text[1].Text := Language.Translate(FieldLabel);
   Button[2].Text[0].Text := Caption;
   Interaction := 0;
+end;
+
+procedure TScreenPopupInsertUser.ShowNumberPrompt(const Title, Msg, Caption: UTF8String;
+  Handler: TPopupInsertUserHandler; Data: Pointer; const FieldLabel: UTF8String;
+  InitialValue, MinValue, MaxValue: integer);
+begin
+  ShowTextPrompt(Title, Msg, Caption, Handler, Data, IntToStr(InitialValue), FieldLabel);
+  fNumberMin := MinValue;
+  fNumberMax := MaxValue;
+  fReplaceInitialText := true;
+end;
+
+procedure TScreenPopupInsertUser.AdjustNumber(Delta: integer);
+var
+  Value: integer;
+begin
+  Value := StrToIntDef(Username, fNumberMin);
+  if Value < fNumberMin then Value := fNumberMin;
+  if Value > fNumberMax then Value := fNumberMax;
+  Value := Value + Delta;
+  if Value < fNumberMin then Value := fNumberMin;
+  if Value > fNumberMax then Value := fNumberMax;
+  Username := IntToStr(Value);
+  Button[0].Text[0].Text := Username;
+  fReplaceInitialText := true;
 end;
 
 { TScreenPopupSendScore }

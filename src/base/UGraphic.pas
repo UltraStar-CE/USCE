@@ -75,11 +75,13 @@ uses
   UScreenSongJumpto,
   {Party Screens}
   UScreenPartyNewRound,
+  UScreenPartyQuiz,
   UScreenPartyScore,
   UScreenPartyOptions,
   UScreenPartyWin,
   UScreenPartyPlayer,
   UScreenPartyRounds,
+  UScreenPartyTicTacToe,
   UScreenPartyTournamentRounds,
   UScreenPartyTournamentPlayer,
   UScreenPartyTournamentOptions,
@@ -154,11 +156,13 @@ var
   //Party Screens
   //ScreenSingModi:         TScreenSingModi;
   ScreenPartyNewRound:    TScreenPartyNewRound;
+  ScreenPartyQuiz:        TScreenPartyQuiz;
   ScreenPartyScore:       TScreenPartyScore;
   ScreenPartyWin:         TScreenPartyWin;
   ScreenPartyOptions:     TScreenPartyOptions;
   ScreenPartyPlayer:      TScreenPartyPlayer;
   ScreenPartyRounds:      TScreenPartyRounds;
+  ScreenPartyTicTacToe:   TScreenPartyTicTacToe;
 
   // Tournament
   ScreenPartyTournamentRounds:   TScreenPartyTournamentRounds;
@@ -1281,6 +1285,7 @@ begin
   ScreenPopupSendScore := TScreenPopupSendScore.Create;
   ScreenPopupScoreDownload := TScreenPopupScoreDownload.Create;
   ScreenPartyNewRound :=    TScreenPartyNewRound.Create;
+  ScreenPartyQuiz :=        TScreenPartyQuiz.Create;
   SetLoadingTitle('Loading ScreenPartyScore & ScreenPartyWin');
   ScreenPartyScore :=       TScreenPartyScore.Create;
   ScreenPartyWin :=         TScreenPartyWin.Create;
@@ -1289,6 +1294,7 @@ begin
   ScreenPartyPlayer :=      TScreenPartyPlayer.Create;
   SetLoadingTitle('Loading ScreenPartyRounds & ScreenTournamentX & ScreenStatMain');
   ScreenPartyRounds :=      TScreenPartyRounds.Create;
+  ScreenPartyTicTacToe :=    TScreenPartyTicTacToe.Create;
   ScreenPartyTournamentRounds :=      TScreenPartyTournamentRounds.Create;
   ScreenPartyTournamentPlayer :=      TScreenPartyTournamentPlayer.Create;
   ScreenPartyTournamentOptions :=      TScreenPartyTournamentOptions.Create;
@@ -1332,12 +1338,14 @@ begin
   FreeAndNil(ScreenPopupInsertUser);
   FreeAndNil(ScreenPopupSendScore);
   FreeAndNil(ScreenPopupScoreDownload);
+  FreeAndNil(ScreenPartyQuiz);
   FreeAndNil(ScreenPartyNewRound);
   FreeAndNil(ScreenPartyScore);
   FreeAndNil(ScreenPartyWin);
   FreeAndNil(ScreenPartyOptions);
   FreeAndNil(ScreenPartyPlayer);
   FreeAndNil(ScreenPartyRounds);
+  FreeAndNil(ScreenPartyTicTacToe);
   FreeAndNil(ScreenPartyTournamentRounds);
   FreeAndNil(ScreenPartyTournamentPlayer);
   FreeAndNil(ScreenPartyTournamentOptions);

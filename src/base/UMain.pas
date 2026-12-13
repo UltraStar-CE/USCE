@@ -97,9 +97,10 @@ uses
   UAudioInput_SDL,
 {$ENDIF}
   UPhoneAudio,
-  URemoteBridgeIPC,
+  fpjson,
+  URemoteBridgeIPC, UPartyAudience,
   URemoteSongLibrary,
-  URemoteControl,
+  URemoteControl, UScreenPartyQuiz,
   UBeatTimer,
   UPlatform,
   URenderer,
@@ -109,13 +110,6 @@ uses
   USongs,
   UThemes,
   UParty,
-  UPartyTournament,
-  ULuaCore,
-  ULuaRenderer,
-  ULuaLog,
-  ULuaText,
-  ULuaParty,
-  ULuaScreenSing,
   UTime,
   UFramePacer,
   UWebcam,
@@ -140,6 +134,10 @@ procedure EnqueueRemoteCommand(Data: Pointer); forward;
 procedure RemoteBridgeCommandReceived(PlayerIndex: integer; const PlayerId: UTF8String;
   Command: TRemoteControlCommand; CommandId: integer; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer); forward;
+procedure RemoteSeatClaimReceived(Claim: TJSONObject); forward;
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject); forward;
+procedure RemotePartyAudienceReceived(MessageObject: TJSONObject); forward;
+procedure RemotePartyFormationReceived(MessageObject: TJSONObject); forward;
 procedure DoQuit; forward;
 
 const
@@ -284,8 +282,6 @@ begin
     SDL_Init(SDL_INIT_VIDEO or SDL_INIT_TIMER);
     //SDL_EnableUnicode(1);  //not necessary in SDL2 any more
 
-    // create luacore first so other classes can register their events
-    LuaCore := TLuaCore.Create;
 
 
     USTime := TTime.Create;
@@ -361,22 +357,8 @@ begin
     //Log.LogStatus('WebCam', 'Initialization');
     Webcam := TWebcam.Create;
 
-    // Lua
     Party := TPartyGame.Create;
-    PartyTournament := TPartyTournament.Create;
 
-    LuaCore.RegisterModule('Log', ULuaLog_Lib_f);
-    LuaCore.RegisterModule('Renderer', ULuaRenderer_Lib_f);
-    LuaCore.RegisterModule('Text', ULuaText_Lib_f);
-    LuaCore.RegisterModule('Party', ULuaParty_Lib_f);
-    LuaCore.RegisterModule('ScreenSing', ULuaScreenSing_Lib_f);
-
-    LuaCore.LoadPlugins;
-
-    LuaCore.DumpPlugins;
-
-    { prepare software cursor }
-    Display.SetCursor;
 
     if (GetEnvironmentVariable('USCE_RAW_AUDIO') = '1') or (Ini.RemoteBridgeEnabled = 1) then
     begin
@@ -394,10 +376,20 @@ begin
         Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
     end;
 
+
+    Party.RegisterStockPresets;
+
+    { prepare software cursor }
+    Display.SetCursor;
+
     if (Ini.RemoteBridgeEnabled = 1) then
     begin
       Log.LogStatus('Remote Bridge IPC', 'Initialization');
       RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
+      RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
+      RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
+      RemoteBridgeIPC.OnPartyAudience := RemotePartyAudienceReceived;
+      RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
       RemoteBridgeIPC.Start;
       // Seed generic song/media queries before any screen is opened.
       RemoteBridgeIPC.SendJsonMessage(
@@ -463,6 +455,18 @@ begin
   {$ENDIF}
 end;
 
+function RemoteModalOpen: boolean;
+begin
+  Result := (Assigned(ScreenPopupError) and ScreenPopupError.Visible) or
+    (Assigned(ScreenPopupInfo) and ScreenPopupInfo.Visible) or
+    (Assigned(ScreenPopupCheck) and ScreenPopupCheck.Visible) or
+    (Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible) or
+    (Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible) or
+    (Assigned(ScreenPopupSendScore) and ScreenPopupSendScore.Visible) or
+    (Assigned(ScreenPopupScoreDownload) and ScreenPopupScoreDownload.Visible) or
+    (Assigned(ScreenPopupHelp) and ScreenPopupHelp.Visible);
+end;
+
 function DispatchRemoteCommand(Command: TRemoteControlCommand; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer): boolean;
 var
@@ -515,6 +519,14 @@ var
     end;
   end;
 begin
+  if Assigned(Display.NextScreen) then Exit(false);
+  if RemoteModalOpen then
+  begin
+    if not IsMenuRemoteControlCommand(Command) then Exit(false);
+  end
+  else if ((Display.CurrentScreen = @ScreenPartyRounds) and ScreenPartyRounds.EditingOptions) or
+          ((Display.CurrentScreen = @ScreenPartyQuiz) and (ScreenPartyQuiz.QuizState = pqTyping)) then
+    Exit(false);
   Result := true;
   Key := 0;
 
@@ -615,7 +627,8 @@ begin
       end;
     rccSongStart:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ScreenSong.Interaction >= 0) and
+        Result := (Display.CurrentScreen = @ScreenSong) and
+          (ScreenSong.Interaction >= 0) and
           (ScreenSong.Interaction <= High(CatSongs.Song)) and (not CatSongs.Song[ScreenSong.Interaction].Main);
         if Result then
           ScreenSong.StartSong;
@@ -644,7 +657,8 @@ begin
       end;
     rccPlaylistLoad:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
+        Result := not Party.bPartyGame and (ScreenSong.Mode = smNormal) and
+          (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
           (ArgsIndex <= High(PlaylistMan.Playlists));
         if Result then
         begin
@@ -795,6 +809,8 @@ begin
       begin ScreenPopupInfo.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupCheck <> nil) and ScreenPopupCheck.Visible then
       begin ScreenPopupCheck.ParseInput(Key, 0, true); Exit(true); end
+    else if Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible then
+      begin DuplicateSongPopup.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
       begin ScreenPopupInsertUser.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
@@ -897,6 +913,129 @@ begin
     AckRemoteCommand(CommandData, false, 'remote_command_stale');
     FreeRemoteCommandData(CommandData);
   end;
+end;
+
+procedure ProcessPartySeatClaim(Data: Pointer);
+var
+  Claim, Ack: TJSONObject;
+  Reason: string;
+begin
+  Claim := TJSONObject(Data);
+  try
+    Reason := 'lobby_closed';
+    if Assigned(ScreenPartyPlayer) and (Display.CurrentScreen = @ScreenPartyPlayer) and
+       not Assigned(Display.NextScreen) then
+      Reason := ScreenPartyPlayer.ClaimSeat(Claim);
+    Ack := TJSONObject.Create(['type', 'party.seat.ack',
+      'targetPlayerId', Claim.Get('playerId', ''), 'requestId', Claim.Get('requestId', ''),
+      'seatId', Claim.Get('seatId', ''), 'accepted', Reason = '', 'reason', Reason]);
+    try RemoteBridgeIPC.SendJsonMessage(Ack.AsJSON); finally Ack.Free; end;
+  finally
+    Claim.Free;
+  end;
+end;
+
+procedure RemoteSeatClaimReceived(Claim: TJSONObject);
+begin
+  MainThreadExec(ProcessPartySeatClaim, Claim.Clone);
+end;
+
+procedure ProcessPartyFormation(Data: Pointer);
+var
+  MessageObject, Response: TJSONObject;
+  Kind, Reason: string;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    Kind := MessageObject.Get('type', '');
+    Reason := 'lobby_closed';
+    if Kind = 'party.formation.request' then
+    begin
+      if Assigned(ScreenPartyScore) and (Display.CurrentScreen = @ScreenPartyScore) and
+         not Assigned(Display.NextScreen) and not RemoteModalOpen and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
+      Response := TJSONObject.Create(['type', 'party.formation.request.result',
+        'playerId', MessageObject.Get('playerId', ''), 'requestId', MessageObject.Get('requestId', ''),
+        'accepted', Reason = '', 'reason', Reason]);
+    end
+    else
+    begin
+      if Assigned(ScreenPartyPlayer) and
+       ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore) or
+        (Display.CurrentScreen = @ScreenPartyNewRound)) and
+         not Assigned(Display.NextScreen) and ((Kind <> 'party.formation.ready') or not RemoteModalOpen) then
+        Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
+      if Kind <> 'party.formation.ready' then Exit;
+      Response := TJSONObject.Create(['type', 'party.formation.result',
+        'lobbyId', MessageObject.Get('lobbyId', ''), 'requestId', MessageObject.Get('requestId', ''),
+        'accepted', Reason = '', 'reason', Reason]);
+    end;
+    try
+      RemoteBridgeIPC.SendJsonMessage(Response.AsJSON);
+    finally
+      Response.Free;
+    end;
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyFormationReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyFormation, MessageObject.Clone);
+end;
+
+procedure ProcessPartyAudienceMessage(Data: Pointer);
+var
+  Message: TJSONObject;
+begin
+  Message := TJSONObject(Data);
+  try
+    if Assigned(ScreenSing) and Assigned(Display) and (Display.CurrentScreen = @ScreenSing) and
+       Assigned(LyricsState) then
+      AdvanceCheering(LyricsState.GetCurrentTime, not (ScreenSing.Paused or ScreenSing.FadeOut));
+    ReceiveAudience(Message);
+  finally
+    Message.Free;
+  end;
+end;
+
+procedure RemotePartyAudienceReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyAudienceMessage, MessageObject.Clone);
+end;
+
+procedure ProcessPartyQuizMessage(Data: Pointer);
+var
+  MessageObject, Reply: TJSONObject;
+  QuizId, Code: UTF8String;
+  Connected: boolean;
+  Sequence, Players: integer;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    if MessageObject.Get('type', '') = 'room.resumed' then
+    begin
+      if not Assigned(RemoteBridgeIPC) then Exit;
+      QuizId := MessageObject.Get('interruptedQuizId', '');
+      RemoteBridgeIPC.GetRoomStatus(Connected, Code, Sequence, Players);
+      if not Connected or (QuizId = '') or (Code <> MessageObject.Get('displayCode', '')) then Exit;
+      if Assigned(ScreenPartyQuiz) and ScreenPartyQuiz.CancelInterrupted(QuizId) then Exit;
+      // The quiz screen may already have closed while the game was offline.
+      Reply := TJSONObject.Create(['type', 'party.quiz.state', 'quizId', QuizId, 'phase', 'clear']);
+      try RemoteBridgeIPC.SendJsonMessage(Reply.AsJSON); finally Reply.Free; end;
+      Exit;
+    end;
+    if Assigned(ScreenPartyQuiz) and (Display.CurrentScreen = @ScreenPartyQuiz) and
+       not Assigned(Display.NextScreen) then
+      ScreenPartyQuiz.Receive(MessageObject);
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyQuizMessage, MessageObject.Clone);
 end;
 
 procedure ProcessRemoteCommandQueue;
@@ -1067,7 +1206,7 @@ var
   KeyCharUnicode: UCS4Char;
   KeyTextUnicode: UCS4String;
   KeyTextIndex: integer;
-  ContinueSearchText: boolean;
+  ContinueTextInput: boolean;
   SimKey: LongWord;
   mouseDown: boolean;
   mouseBtn:  integer;
@@ -1323,17 +1462,19 @@ begin
             else if (Display.ShouldHandleInput(LongWord(SimKey), KeyCharUnicode, true, SuppressKey)) then
             begin
               // check if screen wants to exit
-              ContinueSearchText := (Event.type_ = SDL_TEXTINPUT) and
-                (Display.CurrentScreen = @ScreenSong) and (Ini.SongKeyboard = 0) and
-                not ScreenSongMenu.Visible and not ScreenSongJumpto.Visible;
+              ContinueTextInput := (Event.type_ = SDL_TEXTINPUT) and
+                ((Display.CurrentScreen = @ScreenPartyQuiz) or
+                ((Display.CurrentScreen = @ScreenSong) and (Ini.SongKeyboard = 0) and
+                not ScreenSongMenu.Visible and not ScreenSongJumpto.Visible));
               ControllerKeyInput := ShouldSimulateJoystickKeyInput(Event);
               try
-                KeepGoing := Display.ParseInput(SimKey, KeyCharUnicode, true, Event.key._repeat > 0);
+                KeepGoing := Display.ParseInput(SimKey, KeyCharUnicode, true,
+                  (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat > 0));
               finally
                 ControllerKeyInput := false;
               end;
               // SDL can deliver several composed Unicode characters in one event.
-              if ContinueSearchText and KeepGoing then
+              if ContinueTextInput and KeepGoing then
                 for KeyTextIndex := 1 to High(KeyTextUnicode)-1 do
                   if Display.ShouldHandleInput(0, KeyTextUnicode[KeyTextIndex], true, SuppressKey) then
                   begin

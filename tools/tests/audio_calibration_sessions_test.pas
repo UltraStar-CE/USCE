@@ -1,6 +1,6 @@
 program audio_calibration_sessions_test;
 {$mode Delphi}{$H+}{$ASSERTIONS ON}
-uses SysUtils, fpjson, jsonparser, UAudioCalibration, UAudioCalibrationSessions;
+uses SysUtils, fpjson, jsonparser, UAudioCalibration, UAudioCalibrationSessions, URemoteMicSlots;
 var Sessions: TAudioCalibrationSessions;
     Message: UTF8String; Data: TJSONObject;
     I, Lane, Tone, Fitted, Effective: integer;
@@ -25,12 +25,12 @@ begin
     Assert(Sessions.CaptureOffset('phone-a', 0) = -1, 'a signed effective offset is still usable');
     Assert(Sessions.CaptureOffset('phone-b') = 64, 'each phone keeps its own baseline');
     Assert(not Sessions.Queue(-1, 'p', 'id', 0, 1000000));
-    Assert(not Sessions.Queue(12, 'p', 'id', 0, 1000000));
+    Assert(not Sessions.Queue(MaxPhoneMicSlots, 'p', 'id', 0, 1000000));
     Assert(not Sessions.Queue(0, '', 'id', 0, 1000000));
     Assert(not Sessions.Queue(0, 'p', '', 0, 1000000));
     Assert(not Sessions.Queue(0, 'p', 'id', 101, 1000000));
     // Every lane runs independently and replies only to its requesting player.
-    for Lane := 0 to 11 do
+    for Lane := 0 to MaxPhoneMicSlots - 1 do
     begin
       Assert(Sessions.Queue(Lane, 'p'+IntToStr(Lane), 'trial'+IntToStr(Lane), 3, 1000000));
       Assert(not Sessions.Queue(Lane, 'other', 'overwrite', 0, 1000001));
@@ -93,6 +93,7 @@ begin
       Assert(Data.Get('reason', '') = 'interrupted');
     finally Data.Free; end;
     Assert(Sessions.EffectivePlayerDelay(0, 140, -20) = -20);
-    WriteLn('Calibration sessions: twelve lanes, ownership, cancellation and compensation without double global delay passed');
+    WriteLn('Calibration sessions: ', MaxPhoneMicSlots,
+      ' lanes, ownership, cancellation and compensation without double global delay passed');
   finally Sessions.Free; end;
 end.
