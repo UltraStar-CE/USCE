@@ -505,6 +505,9 @@ task_usce() {
 	# The game and regression builds both pass these flags directly to ld.
 	local -x LDFLAGS="-O2 --sort-common --as-needed -z relro"
 	make LDFLAGS="$LDFLAGS" INSTALL_DATADIR="../share/usce"
+	if [ "${USCE_RUN_SONG_TESTS:-0}" = 1 ]; then
+		SDL_AUDIODRIVER=dummy python3 tools/test_song_completion.py --library-dir "$PREFIX/lib"
+	fi
 	if [ "${USCE_RUN_PARTY_TESTS:-0}" = 1 ]; then
 		SDL_AUDIODRIVER=dummy xvfb-run -a python3 tools/run_party_regressions.py --library-dir "$PREFIX/lib" --phone-library build/phone-audio/libusce-phone-audio.so
 	fi
