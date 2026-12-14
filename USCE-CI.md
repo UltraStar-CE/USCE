@@ -38,9 +38,15 @@ check stays expected, so the PR cannot merge. Choose **Re-run failed jobs**
 to retry the Mac on the same revision. Windows and Linux keep their results.
 The wait uses no runner between attempts.
 
-A scheduled workflow checks open PRs and the latest code build on `main`
+After either of the first two failed PR builds, the recovery workflow checks
+the completed attempt against the latest run for the same open PR. If GitHub
+confirmed an unassigned Mac and all other required jobs passed, it retries
+the failed jobs immediately on the next runner label. The required check
+still waits for a successful native build.
+
+As a fallback, a scheduled workflow checks open PRs and the latest code build on `main`
 twice an hour. It leaves queued and running builds alone. After a confirmed
-allocation failure, the next attempt can start at least 50 minutes after the
+allocation failure, the next scheduled attempt can start at least 50 minutes after the
 previous attempt started and at least 30 minutes after GitHub reported the
 failure. The second delay doubles on later attempts, up to 24 hours.
 A documentation-only update to `main` keeps the preceding code build eligible.
