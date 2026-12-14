@@ -1140,6 +1140,8 @@ begin
         (Display.NextScreen <> @ScreenSing));
       RemoteBridgeIPC.RefreshRemoteInputs;
       ProcessRemoteCommandQueue;
+      if Assigned(AudioPlayback()) then
+        AudioPlayback.CheckOutputDevice;
 
       // display
       Done := not Display.Draw;
