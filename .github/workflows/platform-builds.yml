@@ -52,8 +52,9 @@ jobs:
     env:
       USCE_RELEASE_VERSION: ${{ inputs.release-version }}
       USCE_BUILD_CHANNEL: development
-      FPC_VERSION: 3.2.2
-      FPC_SHA256: 8C255390544B051388B577EB61C6191A04883264AFE0E3369B3600A56DAF7BDE
+      FPC_VERSION: 3.2.4
+      FPC32_SHA256: 476D558F271BF13525B8F4E7394FF07C350AFCD1CC6C05D2E616E0C7B4175586
+      FPC64_SHA256: CF6FFDA042EA784141FCA8B44E1F470202DF3D4D49F80EB7B7ECD7480D62B32C
       NSIS_VERSION: 3.05
       NSIS_SHA256: 1A3CC9401667547B9B9327A177B13485F7C59C2303D4B6183E7BC9E6C8D6BFDB
     steps:
@@ -102,20 +103,31 @@ jobs:
           key: windows-fpc-nsis-v1-${{ runner.arch }}-fpc-${{ env.FPC_VERSION }}-nsis-${{ env.NSIS_VERSION }}
       - name: Install Dependencies
         if: steps.cache-fpc-nsis.outputs.cache-hit != 'true'
-        timeout-minutes: 10
+        timeout-minutes: 40
         run: |
-          curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 --output fpc-installer.exe "https://downloads.freepascal.org/fpc/dist/$($env:FPC_VERSION)/i386-win32/fpc-$($env:FPC_VERSION).win32.and.win64.exe"
-          if ($LASTEXITCODE -ne 0) { throw 'Compiler download failed; refusing to execute a partial installer' }
+          $base = "https://downloads.freepascal.org/fpc/dist/$($env:FPC_VERSION)/i386-win32"
+          $compilers = @(
+            @{ Package = 'i386-win32'; Hash = $env:FPC32_SHA256 }
+            @{ Package = 'i386-win32.cross.x86_64-win64'; Hash = $env:FPC64_SHA256 }
+          )
+          foreach ($compiler in $compilers) {
+            $file = "fpc-$($env:FPC_VERSION).$($compiler.Package).exe"
+            curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 --output $file "$base/$file"
+            if ($LASTEXITCODE -ne 0) { throw "Download failed for $file" }
+            if ((Get-FileHash -Algorithm SHA256 $file).Hash -ne $compiler.Hash) { throw "Unexpected SHA256 for $file" }
+          }
           curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 120 --output nsis-installer.exe "https://downloads.sourceforge.net/project/nsis/NSIS%203/$($env:NSIS_VERSION)/nsis-$($env:NSIS_VERSION)-setup.exe"
           if ($LASTEXITCODE -ne 0) { throw 'NSIS download failed; refusing to execute a partial installer' }
-          if ((Get-FileHash -Algorithm SHA256 fpc-installer.exe).Hash -ne $env:FPC_SHA256) { throw 'Unexpected FPC installer SHA256' }
           if ((Get-FileHash -Algorithm SHA256 nsis-installer.exe).Hash -ne $env:NSIS_SHA256) { throw 'Unexpected NSIS installer SHA256' }
-          $compilerInstaller = Start-Process -FilePath ".\\fpc-installer.exe" -WindowStyle Hidden -ArgumentList "/TYPE=full /VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=fpc-install.log" -PassThru
-          if (-not $compilerInstaller.WaitForExit(600000)) {
-            Stop-Process -Id $compilerInstaller.Id -Force
-            throw 'Compiler installation exceeded ten minutes'
+          foreach ($compiler in $compilers) {
+            $file = "fpc-$($env:FPC_VERSION).$($compiler.Package).exe"
+            $compilerInstaller = Start-Process -FilePath ".\$file" -WindowStyle Hidden -ArgumentList "/TYPE=full /VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=$file.log" -PassThru
+            if (-not $compilerInstaller.WaitForExit(600000)) {
+              Stop-Process -Id $compilerInstaller.Id -Force
+              throw "Installation of $file exceeded ten minutes"
+            }
+            if ($compilerInstaller.ExitCode -ne 0) { throw "$file failed with exit code $($compilerInstaller.ExitCode)" }
           }
-          if ($compilerInstaller.ExitCode -ne 0) { throw "Compiler installation failed: $($compilerInstaller.ExitCode)" }
           $nsisInstaller = Start-Process -FilePath ".\\nsis-installer.exe" -WindowStyle Hidden -ArgumentList "/S" -PassThru
           if (-not $nsisInstaller.WaitForExit(300000)) {
             Stop-Process -Id $nsisInstaller.Id -Force
@@ -158,10 +170,10 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
-          export PATH="$PATH:/c/FPC/3.2.2/bin/i386-win32"
-          export FPCCFG="/c/FPC/3.2.2/bin/i386-win32/fpc.cfg"
-          export FPCDIR="/c/FPC/3.2.2"
-          export FPCMAKE="/c/FPC/3.2.2/bin/i386-win32/fpcmake"
+          export PATH="$PATH:/c/FPC/$FPC_VERSION/bin/i386-win32"
+          export FPCCFG="/c/FPC/$FPC_VERSION/bin/i386-win32/fpc.cfg"
+          export FPCDIR="/c/FPC/$FPC_VERSION"
+          export FPCMAKE="/c/FPC/$FPC_VERSION/bin/i386-win32/fpcmake"
           ./autogen.sh
           ./configure --with-opencv --with-libprojectM
           make
@@ -174,7 +186,7 @@ jobs:
           python tools/stage-phone-audio.py --platform windows --openssl-license /ucrt64/share/licenses/openssl/LICENSE
       - name: Test native library notifications
         env:
-          USCE_FPC: C:/FPC/3.2.2/bin/i386-win32/fpc.exe
+          USCE_FPC: C:/FPC/${{ env.FPC_VERSION }}/bin/i386-win32/fpc.exe
         run: python -m unittest discover -s tools -p "test_library*.py" -v
       - name: Verify packaged Windows DLL loading without development paths
         run: python tools/check_windows_runtime.py game
