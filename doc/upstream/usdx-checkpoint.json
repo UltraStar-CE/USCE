@@ -1,190 +1,37 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "b669b138d8395e254221ab96800baca5c9e78f3f",
-  "sha": "ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273",
+  "from": "ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273",
+  "sha": "c79ca8ca4afe0a6b23f26215140b6f30316ed806",
   "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/b669b138d8395e254221ab96800baca5c9e78f3f...ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273...c79ca8ca4afe0a6b23f26215140b6f30316ed806",
   "commits": [
     {
-      "sha": "764d8e3609e52431db197836ff932e73c776e8ef",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/764d8e3609e52431db197836ff932e73c776e8ef",
-      "authoredAt": "2026-12-03T22:35:59Z",
-      "subject": "Medley support for party mode."
+      "sha": "f1812ec7bdb233781e89cb83e7e910de2e2739be",
+      "url": "https://github.com/UltraStar-CE/USCE/commit/f1812ec7bdb233781e89cb83e7e910de2e2739be",
+      "authoredAt": "2026-12-14T14:51:50Z",
+      "subject": "Windows: Update FPC to 3.2.4"
     },
     {
-      "sha": "2c175d035083f50e8d55c0cdb0734312532694e1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2c175d035083f50e8d55c0cdb0734312532694e1",
-      "authoredAt": "2026-12-04T10:51:33Z",
-      "subject": "Address review feedback."
-    },
-    {
-      "sha": "ba5dd5434322e3b1c5f7c3d3a040e433480be7ef",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ba5dd5434322e3b1c5f7c3d3a040e433480be7ef",
-      "authoredAt": "2026-12-04T22:12:37Z",
-      "subject": "Address additional feedback."
-    },
-    {
-      "sha": "21f3052fedcff035c9ec46c5b8f8f1bfe5cdb022",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/21f3052fedcff035c9ec46c5b8f8f1bfe5cdb022",
-      "authoredAt": "2026-12-04T22:16:41Z",
-      "subject": "Merge branch 'master' into medley-in-party-mode"
-    },
-    {
-      "sha": "788de2d160ae780aeba7285657aa86d0491f4f4b",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/788de2d160ae780aeba7285657aa86d0491f4f4b",
-      "authoredAt": "2026-12-07T20:47:12Z",
-      "subject": "Use CurPlayList for Medleys in Party mode."
-    },
-    {
-      "sha": "62d64112b743f5ba1badcd5b28cfcd6a84be628f",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/62d64112b743f5ba1badcd5b28cfcd6a84be628f",
-      "authoredAt": "2026-12-08T15:25:27Z",
-      "subject": "always draw beat delimiters"
-    },
-    {
-      "sha": "6734e7d3bf45092f41c721eb124745809561160d",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/6734e7d3bf45092f41c721eb124745809561160d",
-      "authoredAt": "2026-12-08T20:40:30Z",
-      "subject": "Define and pass MEDLEY_SONG_COUNT parameter"
-    },
-    {
-      "sha": "2618be541779472cbb040069d85fca3570832a6b",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/2618be541779472cbb040069d85fca3570832a6b",
-      "authoredAt": "2026-12-10T15:12:49Z",
-      "subject": "remove useless assignment"
-    },
-    {
-      "sha": "11d88d0a4807f398af977b83652b5d568d8cb3b1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/11d88d0a4807f398af977b83652b5d568d8cb3b1",
-      "authoredAt": "2026-12-10T15:25:40Z",
-      "subject": "Merge branch 'master' into medley-in-party-mode"
-    },
-    {
-      "sha": "6460baaf950f2c016638cff846e0bbfead421960",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/6460baaf950f2c016638cff846e0bbfead421960",
-      "authoredAt": "2026-12-10T15:54:44Z",
-      "subject": "AI-assisted translations, refined only German."
-    },
-    {
-      "sha": "a3b673086bb4fcf83bb4e978330d5e039eece9eb",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a3b673086bb4fcf83bb4e978330d5e039eece9eb",
-      "authoredAt": "2026-12-10T15:57:00Z",
-      "subject": "Merge branch 'master' into medley-in-party-mode"
-    },
-    {
-      "sha": "a215c0deca0c416fc28a4518a8c62ecc9e343a15",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a215c0deca0c416fc28a4518a8c62ecc9e343a15",
-      "authoredAt": "2026-12-10T16:05:21Z",
-      "subject": "Fix merge from master regression."
-    },
-    {
-      "sha": "e205bdf5c3f8373cd4e5e46a399c85b366b49588",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e205bdf5c3f8373cd4e5e46a399c85b366b49588",
-      "authoredAt": "2026-12-10T21:00:43Z",
-      "subject": "Remove previous return values."
-    },
-    {
-      "sha": "c9c626fdf5cd84ff819a35315bfea10387c571f4",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c9c626fdf5cd84ff819a35315bfea10387c571f4",
-      "authoredAt": "2026-12-10T21:09:55Z",
-      "subject": "Restore the party mode chosen in Party Options"
-    },
-    {
-      "sha": "38b93db8abf549c071d4a5bc749859e9a4667cbe",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/38b93db8abf549c071d4a5bc749859e9a4667cbe",
-      "authoredAt": "2026-12-10T21:24:05Z",
-      "subject": "Fix medley selection to open only the party’s configured category or playlist."
-    },
-    {
-      "sha": "87f9b4c085267ffd0bb127b85e29e751842a56f3",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/87f9b4c085267ffd0bb127b85e29e751842a56f3",
-      "authoredAt": "2026-12-10T21:30:25Z",
-      "subject": "Removed shadowed nested functions"
-    },
-    {
-      "sha": "ece31719ded9a2fab39bcc6f16e57f6d62111520",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ece31719ded9a2fab39bcc6f16e57f6d62111520",
-      "authoredAt": "2026-12-10T21:34:59Z",
-      "subject": "Add medley descriptions to help screen"
-    },
-    {
-      "sha": "09c56b237cf486603858bb3eb7098d63fa85b3de",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/09c56b237cf486603858bb3eb7098d63fa85b3de",
-      "authoredAt": "2026-12-11T08:12:49Z",
-      "subject": "Fix Esc behaviour"
-    },
-    {
-      "sha": "80a94ec29949ddd445e97fd6cdea99f8d365ca9c",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/80a94ec29949ddd445e97fd6cdea99f8d365ca9c",
-      "authoredAt": "2026-12-11T19:37:49Z",
-      "subject": "Merge pull request #1505 from UltraStar-Deluxe/medley-in-party-mode"
-    },
-    {
-      "sha": "9d16b520d16bdeb899c39c4e8f20bbf6a7c4b900",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9d16b520d16bdeb899c39c4e8f20bbf6a7c4b900",
-      "authoredAt": "2026-12-12T10:49:50Z",
-      "subject": "Merge pull request #1517 from UltraStar-Deluxe/always-draw-beat-delimiters"
-    },
-    {
-      "sha": "ba8cb38c0d0bf1ccb7a23de17e9ace9b68cdab27",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ba8cb38c0d0bf1ccb7a23de17e9ace9b68cdab27",
-      "authoredAt": "2026-12-12T12:47:06Z",
-      "subject": "remove Track parameter from SingDrawPlayerLine"
-    },
-    {
-      "sha": "59bbd6c031771ecbc254f45406b6c3ada3d9f3db",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/59bbd6c031771ecbc254f45406b6c3ada3d9f3db",
-      "authoredAt": "2026-12-12T12:50:21Z",
-      "subject": "delete no-longer-necessary TrackPx variables"
-    },
-    {
-      "sha": "ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273",
-      "authoredAt": "2026-12-12T14:41:08Z",
-      "subject": "Merge pull request #1527 from UltraStar-Deluxe/remove-track-from-singdrawplayerline"
+      "sha": "c79ca8ca4afe0a6b23f26215140b6f30316ed806",
+      "url": "https://github.com/UltraStar-CE/USCE/commit/c79ca8ca4afe0a6b23f26215140b6f30316ed806",
+      "authoredAt": "2026-12-14T18:48:18Z",
+      "subject": "Merge pull request #1530 from UltraStar-Deluxe/fpc"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-13",
-    "assessedAgainst": "45346dde0c00e08ed9468df8694e76be654cb050",
+    "assessedAt": "2026-12-14",
+    "assessedAgainst": "e0adfb0be3a41dfb19159743685d958dec66de2c",
     "outcomes": {
-      "764d8e3609e5": "USCE #491 and #530 provide native configurable medleys without the Lua plugin.",
-      "2c175d035083": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "ba5dd5434322": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "21f3052fedcf": "Upstream synchronization within the medley branch. No separate feature.",
-      "788de2d160ae": "USCE selects from the configured Party pool. Manual ordering remains tracked separately in #197.",
-      "62d64112b743": "USCE #549 matches the final USDX #1517 beat-guide patch, including the removed redundant calculation.",
-      "6734e7d3bf45": "USCE #491 and #530 provide native configurable medleys without the Lua plugin.",
-      "2618be541779": "USCE #549 matches the final USDX #1517 beat-guide patch, including the removed redundant calculation.",
-      "11d88d0a4807": "Upstream synchronization within the medley branch. No separate feature.",
-      "6460baaf950f": "Strings for the legacy Lua medley menu. USCE uses its native Party prompts.",
-      "a3b673086bb4": "Upstream synchronization within the medley branch. No separate feature.",
-      "a215c0deca0c": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "e205bdf5c3f8": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "c9c626fdf5cd": "USCE #491 handles return and cancellation in the native Party flow.",
-      "38b93db8abf5": "USCE selects from the configured Party pool. Manual ordering remains tracked separately in #197.",
-      "87f9b4c08526": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "ece31719ded9": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "09c56b237cf4": "USCE #491 handles return and cancellation in the native Party flow.",
-      "80a94ec29949": "Part of the legacy Party medley implementation covered by USCE #491 and #530. No separate Lua change required.",
-      "9d16b520d16b": "USCE #549 matches the final USDX #1517 beat-guide patch, including the removed redundant calculation.",
-      "ba8cb38c0d0b": "USCE already derives TrackIndex from Player[PlayerIndex].Track in the shared lane loop, with no TrackP1 through TrackP6 variables.",
-      "59bbd6c03177": "USCE already derives TrackIndex from Player[PlayerIndex].Track in the shared lane loop, with no TrackP1 through TrackP6 variables.",
-      "ea42126d9dcb": "USCE already derives TrackIndex from Player[PlayerIndex].Track in the shared lane loop, with no TrackP1 through TrackP6 variables."
+      "f1812ec7bdb2": "USCE #574 adopts the FPC 3.2.4 Windows upgrade by complexlogic with a native Win64 compiler. The Win32 host and cross-compiler installers were intentionally declined. Windows CI passed on the rebased PR.",
+      "c79ca8ca4afe": "USDX #1530 merge. The tree is identical to f1812ec7bdb2. No further changes."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1505",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1517",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1527"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1530"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/491",
-      "https://github.com/UltraStar-CE/USCE/pull/530",
-      "https://github.com/UltraStar-CE/USCE/pull/549",
-      "https://github.com/UltraStar-CE/USCE/pull/565",
-      "https://github.com/UltraStar-CE/USCE/blob/45346dde0c00e08ed9468df8694e76be654cb050/src/base/UDraw.pas#L1234-L1257",
-      "https://github.com/UltraStar-CE/USCE/issues/197"
+      "https://github.com/UltraStar-CE/USCE/pull/574",
+      "https://github.com/UltraStar-CE/USCE/actions/runs/49399871313"
     ]
   }
 }
