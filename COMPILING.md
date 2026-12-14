@@ -29,11 +29,18 @@ Optional libraries:
 
 #### Windows using MSYS2
 - Install [MSYS2](https://www.msys2.org). Use the UCRT64 environment
-- Install [FPC](https://www.freepascal.org). Use the Win32 cross-to-Win64 installer so you get the Win64 RTL units.
+- Download the [native Win64 FPC 3.2.4 archive](https://downloads.freepascal.org/fpc/dist/3.2.4/x86_64-win64/fpc-3.2.4.x86_64-win64.tar).
+  From the repository root in PowerShell, use Python 3.12+ to verify and unpack it:
+  `python tools/install-windows-fpc.py PATH_TO_ARCHIVE C:/FPC/3.2.4`
 - `pacman -S base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-autotools mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-git mingw-w64-ucrt-x86_64-ntldd mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-python patch unzip`
-- Add some information to `.bash_profile`:
-  * Path to the cross compiler: `PATH="${PATH}:/c/FPC/3.2.2/bin/i386-win32"`
-  * FPC config and base: `FPCCFG="/c/FPC/3.2.2/bin/i386-win32/fpc.cfg"` and `FPCDIR="/c/FPC/3.2.2"`
+- Add these exports to your MSYS2 `.bash_profile`:
+
+  ```bash
+  export FPCDIR=/c/FPC/3.2.4
+  export PATH="$PATH:$FPCDIR/bin/x86_64-win64:$FPCDIR/bin"
+  export FPCCFG="$FPCDIR/bin/x86_64-win64/fpc.cfg"
+  export FPCMAKE="$FPCDIR/bin/fpcmake.exe"
+  ```
 
 Keep MSYS2's `/ucrt64/bin` and `/usr/bin` ahead of the FPC directory in `PATH`.
 In particular, `command -v patch` should select `/usr/bin/patch`, not FPC's old
@@ -201,7 +208,7 @@ or `libmpv.so.1` on Linux, `libmpv-2.dll` or `mpv-2.dll` with its dependencies
 beside the executable on Windows, `libmpv.2.dylib` or `libmpv.1.dylib` on macOS.
 Without it the game uses FFmpeg.
 
-To use it, choose MPV under Video playback in Tools » Options » Graphics.
+To use it, choose MPV under Video playback in Tools Â» Options Â» Graphics.
 Newly opened videos use the selected backend. Restart to also apply the choice
 to cached menu video backgrounds. Hardware video decoding `Auto` tries the
 available decoders; `Off` decodes in software.
