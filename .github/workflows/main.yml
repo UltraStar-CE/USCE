@@ -95,6 +95,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git -c core.whitespace=blank-at-eol diff --check --no-ext-diff "$BASE_SHA...$HEAD_SHA" -- . ':!src/lib' ':!src/webSDK'
+      - name: Check About translations
+        run: python3 tools/test_about_translations.py
       - name: Read pinned Modern revision
         id: modern-pin
         run: python3 tools/bundle-themes.py pin >> "$GITHUB_OUTPUT"
