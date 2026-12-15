@@ -102,7 +102,11 @@ task_cmake() {
 task_projectm() {
 	start_build projectm projectm || return 0
 
-	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF
+	# USCE defaults to the GLES renderer on ARM, and projectM 4.0 can only be built for either GL or GLES
+	local gles=OFF
+	[ "$ARCH" != "aarch64" ] || gles=ON
+
+	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF -DENABLE_GLES=$gles
 	make $makearg
 	make install
 	local gl_pkgconfig
@@ -497,18 +501,13 @@ task_opencv() {
 task_usce() {
 	start_build ../../.. UltraStar Community Edition
 	local OUTPUT="$root/build/$ARCH"
-	local projectm_option=--with-libprojectM
-	# Linux ARM defaults to OpenGL ES, while this ProjectM build uses desktop GLSL.
-	if [ "$ARCH" = aarch64 ]; then
-		projectm_option=--without-libprojectM
-	fi
 	cmake -S native/phone-audio -B build/phone-audio -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR=/usr -DOPENSSL_USE_STATIC_LIBS=TRUE
 	cmake --build build/phone-audio --parallel 3
 	ctest --test-dir build/phone-audio --output-on-failure
 	python3 tools/test_native_relay.py
 	python3 tools/stage-phone-audio.py --platform linux --openssl-license /usr/share/doc/libssl-dev/copyright --openssl-license /usr/share/common-licenses/Apache-2.0
 	bash ./autogen.sh
-	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio "$projectm_option"
+	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio --with-libprojectM
 	sleep 1
 	# The game and regression builds both pass these flags directly to ld.
 	local -x LDFLAGS="-O2 --sort-common --as-needed -z relro"
@@ -619,9 +618,7 @@ if [ "$1" == "all_deps" ]; then
 	echo
 	task_opencv
 	echo
-	if [ "$ARCH" != aarch64 ]; then
-		task_projectm
-	fi
+	task_projectm
 
 	touch "$PREFIX/built_libs"
 
