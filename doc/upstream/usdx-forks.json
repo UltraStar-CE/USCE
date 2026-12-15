@@ -10581,9 +10581,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "The longq checker imports a private Desktop/COD/scripts originals index, matches a local download queue and computes chart duration using only one BPM. It cannot validate general USCE libraries or variable-tempo charts. Keep the existing library scan.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/ULibraryRefresh.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/USong.pas"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       },
       "previousHead": "88bd3c892bada18ef03e2868ec0a203949ddc95c",
       "previousAssessment": {
@@ -20360,9 +20367,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "Exact USDX #1514 translation series. The backend selector keys have no consumer yet. Already tracked alongside USDX #1512 in USCE #532.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1514"
+        ],
+        "reviewedCommitCount": 3,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       },
       "previousHead": "019e5974748275b07183a2ce09fa466941b999a7",
       "previousAssessment": {
@@ -20759,9 +20773,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "Exact USDX #1516 Italian installer series. USCE #548 already carries the translation and shared installer/updater registration.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/548",
+          "https://github.com/UltraStar-Deluxe/USDX/pull/1516"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       },
       "previousHead": "9d32b28594dc2d7ac1fdba130677f5edcc0b678f",
       "previousAssessment": {
@@ -57997,9 +58018,20 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "Encore CP016 adds UUID-bound history, paired NAS databases, repair receipts and playlist writer locks for its own data model. USCE preserves existing scores without that store. CP019-020 add a vocal diary, coaching and analysis menus tied to Encore profiles and design tokens. Keep USCE pitch trace and score slot mapping. CP035-037 add separate blackout, roulette and survival rules built on the fork party state. USCE already has configurable blind, survival and medley rounds. No new game or profile system imported.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/567",
+          "https://github.com/UltraStar-CE/USCE/pull/491",
+          "https://github.com/UltraStar-CE/USCE/pull/530",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/UDraw.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/screens/UScreenScore.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/UParty.pas"
+        ],
+        "reviewedCommitCount": 78,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       },
       "previousHead": "4e319f24227e07717fd73b9f9fecd83b418647a5",
       "previousAssessment": {
@@ -60974,9 +61006,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "Encore releases and German product changelog only. No USCE changes.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/491"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       }
     },
     {
@@ -63801,9 +63839,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "The B205 launch and acceptance files validate the Encore paired SMB store. USCE does not use this deployment or its journal.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/567",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/UDataBase.pas"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       }
     },
     {
@@ -66970,9 +67015,18 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-15",
+        "assessedAgainst": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+        "reason": "Ratings require Encore profile IDs and assets. Layout, reflection, attract and progress cards target the DasDeX menu and synchronous reload flow. USCE uses mapped score slots and background library refresh. The 2.5 second first-start music fade is a presentation choice. Keep immediate playback at the configured volume, including when first enabled in sound options.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/screens/UScreenScore.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/ULibraryRefresh.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/base/UMusic.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e/src/screens/UScreenOptionsSound.pas"
+        ],
+        "reviewedCommitCount": 21,
+        "scope": "Original author dates after 2026-09-15T04:31:53.207Z. Previously assessed and shared histories excluded. No fork code executed."
       }
     }
   ],
