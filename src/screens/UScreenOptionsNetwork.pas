@@ -68,6 +68,7 @@ type
     procedure RefreshRemoteSlides;
     procedure StartRemoteTextEdit(Slide: integer);
     procedure StopRemoteTextEdit(Save: boolean);
+    procedure RefreshScrollRange;
     procedure SetWebsiteControlsVisible(WebsiteVisible, UserVisible: boolean);
 
   public
@@ -400,6 +401,7 @@ begin
   begin
     SetRemoteText(RemoteEditingSlide, RemoteEditingText);
     Ini.Save;
+    ApplyRemoteBridgeSettings;
   end
   else
     RefreshRemoteSlide(RemoteEditingSlide, GetRemoteDisplayText(RemoteEditingSlide));
@@ -409,6 +411,31 @@ begin
   RemoteEditingText := '';
 end;
 
+procedure TScreenOptionsNetwork.RefreshScrollRange;
+var
+  I: integer;
+  Bottom: real;
+begin
+  // LoadWidgets also runs before the scroll area has been sized.
+  if ScrollArea.H <= 0 then Exit;
+  for I := High(SelectsS) downto 0 do
+    if SelectsS[I].Visible then
+    begin
+      Bottom := SelectsS[I].YInit + SelectsS[I].H;
+      if Scrollable and (Abs(ScrollRatio * ScrollArea.H + ScrollArea.Y - Bottom) < 0.01) then Exit;
+      if Scrollable then ResetScroll;
+      Scrolling := false;
+      FreeAndNil(ScrollBar);
+      Scrollable := Bottom > ScrollArea.Y + ScrollArea.H;
+      if Scrollable then
+      begin
+        InitScrollBar(Bottom);
+        if InteractionIsScrollable then UpdateScrollPosition;
+      end;
+      Exit;
+    end;
+end;
+
 procedure TScreenOptionsNetwork.SetWebsiteControlsVisible(WebsiteVisible, UserVisible: boolean);
 var
   I: integer;
@@ -416,6 +443,7 @@ begin
   SelectsS[Ord(iWebsiteSlide)].Visible := WebsiteVisible;
   for I := Ord(iUsernameSlide) to Ord(iAutoScoreHardSlide) do
     SelectsS[I].Visible := UserVisible;
+  if not UserVisible then RefreshScrollRange;
 end;
 
 function TScreenOptionsNetwork.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -464,6 +492,7 @@ begin
           if HasWebsiteConfig then
             DataBase.UpdateUsers;
           Ini.Save;
+          ApplyRemoteBridgeSettings;
           AudioPlayback.PlaySound(SoundLib.Back);
           FadeTo(@ScreenOptions);
         end;
@@ -494,6 +523,7 @@ begin
             if HasWebsiteConfig then
               DataBase.UpdateUsers;
             Ini.Save;
+            ApplyRemoteBridgeSettings;
             AudioPlayback.PlaySound(SoundLib.Back);
             FadeTo(@ScreenOptions);
           end;
@@ -820,7 +850,8 @@ begin
     SelectsS[Ord(iAutoScoreEasySlide)].Visible := true;
     SelectsS[Ord(iAutoScoreMediumSlide)].Visible := true;
     SelectsS[Ord(iAutoScoreHardSlide)].Visible := true;
-  end
+  end;
+  RefreshScrollRange;
 end;
 
 procedure TScreenOptionsNetwork.DeleteUser;
