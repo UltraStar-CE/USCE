@@ -123,8 +123,7 @@ type
       _Enabled: boolean;
 
       LastMouseState: TJoyMouse;
-      MouseRepeatThread: PSDL_Thread;
-      MouseRepeatThreadFlag: boolean;
+      LastMouseEmit: cardinal;
       MouseMode: boolean;
 
     protected
@@ -146,6 +145,7 @@ type
       function SimulateKeyboard(Key: TSDL_KeyCode; Pressed: boolean; NoMouseOverride: boolean = false): boolean; virtual;
 
       procedure SimulateMouseSend();
+      procedure PumpMouseRepeat;
       function SimulateMouse(ButtonId: byte; Pressed: boolean): boolean; virtual; overload;
       function SimulateMouse(Axis: byte; Delta: real): boolean; virtual; overload;
 
@@ -246,9 +246,9 @@ type
 
       function AddController(DeviceId: integer; out Error: string): boolean;
       function RemoveController(InstanceId: integer): boolean;
-      function GetControllerByDeviceId(Id: integer; out Controller: TJoyController): boolean;
       function GetControllerByInstanceId(Id: integer; out Controller: TJoyController): boolean;
-      function HasControllerByDeviceId(Id: integer): boolean;
+      procedure EnsureEnabledController;
+      function HasControllerByInstanceId(Id: integer): boolean;
 
     public
 
@@ -273,6 +273,7 @@ type
 
       { called when real mouse moved }
       procedure OnMouseMove(X, Y: integer);
+      procedure PumpMouseRepeat;
 
   end;
 
@@ -289,8 +290,6 @@ procedure OnJoystickPollEvent(Event: TSDL_event);
 
 function ifthen(val:boolean;const iftrue:TJoyButtonState; const iffalse:TJoyButtonState = bsReleased): TJoyButtonState; overload;
 function ifthen(val:boolean;const iftrue:TSDL_KeyCode; const iffalse:TSDL_KeyCode = 0): TSDL_KeyCode; overload;
-
-function MouseRepeatHandlerFunc(Data: Pointer): integer; cdecl;// forward;
 
 implementation
 
@@ -383,34 +382,14 @@ begin
       Joy.OnControllerButton(which, button, ifthen(state = SDL_PRESSED, bsPressed, bsReleased));
     end;
   SDL_JOYDEVICEADDED:
-    begin
-      Joy := TJoy.Create;
-    end;
+    Joy.OnControllerAdded(Event.jdevice.which);
+  SDL_JOYDEVICEREMOVED:
+    Joy.OnControllerRemoved(Event.jdevice.which);
   end; // case
-end;
-
-function MouseRepeatHandlerFunc(Data: Pointer): integer; cdecl;
-var
-  JoyC: TJoyController;
-begin
-  try
-  JoyC := TJoyController(Data);
-  while (JoyC <> nil) and (JoyC.MouseRepeatThreadFlag) do
-  begin
-    JoyC.SimulateMouseSend();
-    Sleep(JOYSTICK_MOUSE_REPEAT);
-  end;
-
-  Result := 0;
-  except
-    LogWorkerException('MouseRepeatHandlerFunc');
-    raise;
-  end;
 end;
 
 constructor TJoy.Create;
 var
-  Controller, LoopController: TJoyController;
   Error: string;
 
   N: integer;
@@ -420,8 +399,6 @@ begin
 
   Controllers := TControllerIDMap.Create;
   Controllers.Sorted := true;
-  Controller := nil;
-
   SDL_InitSubSystem( SDL_INIT_JOYSTICK or SDL_INIT_GAMECONTROLLER );
   N := SDL_NumJoysticks;
   Log.LogStatus(Format('Joystick count: %d', [N]), 'TJoy.Create');
@@ -433,61 +410,34 @@ begin
     end;
   end;
 
-  if Controllers.Count < 1 then
+  EnsureEnabledController;
+end;
+
+procedure TJoy.EnsureEnabledController;
+var
+  I: integer;
+  Candidate, Best: TJoyController;
+begin
+  Best := nil;
+  for I := 0 to Controllers.Count-1 do
   begin
-    Log.LogStatus('No GameController/Joystick connected.', 'TJoy.Create');
-    Exit;
+    Candidate := Controllers.Data[I];
+    if Candidate.Enabled then Exit; // never steal the current selection
+    if Best=nil then
+      Best := Candidate
+    else if (Candidate.ControllerType=ctGameController) and
+            (Best.ControllerType<>ctGameController) then
+      Best := Candidate
+    else if (Candidate.ControllerType=Best.ControllerType) and
+            (Candidate.ButtonCount>Best.ButtonCount) then
+      Best := Candidate;
   end;
-
-  // if only 1 controller, just activate it
-  if Controllers.Count = 1 then
+  if Assigned(Best) then
   begin
-    Controller := Controllers.Data[0];
-    Log.LogStatus(Format('Using controller: %s', [Controller.Name]), 'TJoy.Create');
+    Best.Enable;
+    Log.LogStatus(Format('Enable input for controller %s [InstanceID=%d]',
+      [Best.Name, Best.InstanceId]), 'TJoy.EnsureEnabledController');
   end;
-
-
-  if not assigned(Controller) then
-  begin
-    // try finding game controller with best button count
-    for i := 0 to Controllers.Count -1 do
-    begin
-      LoopController := Controllers.Data[i];
-      if (LoopController.ControllerType = ctGameController) and ((not assigned(Controller)) or (LoopController.ButtonCount > Controller.ButtonCount)) then begin
-        Controller := LoopController;
-      end;
-    end;
-
-    if assigned(Controller) then begin
-      Log.LogStatus(Format('Using game controller: %s', [Controller.Name]), 'TJoy.Create');
-    end;
-  end;
-
-  // fallback using best legacy joystick
-  if not assigned(Controller) then
-  begin
-    // try finding joystick with best button count
-    for i := 0 to Controllers.Count -1 do
-    begin
-      LoopController := Controllers.Data[i];
-      if (LoopController.ControllerType = ctJoystick) and ((not assigned(Controller)) or (LoopController.ButtonCount > Controller.ButtonCount)) then begin
-        Controller := LoopController;
-      end;
-    end;
-
-    if assigned(Controller) then begin
-      Log.LogStatus(Format('Using legacy Joystick: %s', [Controller.Name]), 'TJoy.Create');
-    end;
-  end;
-
-  if not assigned(Controller) then
-  begin
-    Log.LogWarn('Unable to find a suited controller', 'TJoy.Create');
-    Exit;
-  end;
-
-  Log.LogStatus(Format('Enable input for controller %s [ID=%d]', [Controller.Name, Controller.DeviceId]), 'TJoy.Create');
-  Controller.Enable;
 end;
 
 destructor TJoy.Destroy;
@@ -511,49 +461,64 @@ end;
 
 function TJoy.AddController(DeviceId: integer; out Error: string): boolean;
 var
-  JoyStick:    PSDL_Joystick;
-  GameController:    PSDL_GameController;
+  JoyStick: PSDL_Joystick;
+  GameController: PSDL_GameController;
   Controller: TJoyController;
-  s: string;
+  InstanceId: integer;
+  S: string;
 begin
-  Result := true;
+  Result := false;
+  Error := '';
+  Controller := nil;
   if SDL_IsGameController(DeviceId) = SDL_TRUE then
   begin
-    s := SDL_GameControllerNameForIndex(DeviceId);
-    Log.LogStatus(Format('Is a game controller: %s [ID=%d]', [s, DeviceId]), 'TJoy.AddController');
+    S := SDL_GameControllerNameForIndex(DeviceId);
     GameController := SDL_GameControllerOpen(DeviceId);
-    if GameController = nil then
+    if GameController=nil then
     begin
       Error := 'SDL_GameControllerOpen failed';
-      Result := false;
-    end
-    else
-    begin
-      Controller := TJoyControllerGameController.Create(DeviceId, GameController, s);
-      Controllers.Add(Controller.InstanceId, Controller);
+      Exit;
     end;
+    JoyStick := SDL_GameControllerGetJoystick(GameController);
+    if JoyStick=nil then
+    begin
+      SDL_GameControllerClose(GameController);
+      Error := 'SDL_GameControllerGetJoystick failed';
+      Exit;
+    end;
+    InstanceId := SDL_JoystickInstanceID(JoyStick);
+    if (InstanceId<0) or HasControllerByInstanceId(InstanceId) then
+    begin
+      SDL_GameControllerClose(GameController);
+      Result := InstanceId>=0;
+      if not Result then Error := 'Invalid controller instance ID';
+      Exit;
+    end;
+    Controller := TJoyControllerGameController.Create(DeviceId, GameController, S);
   end
   else
   begin
-    s := SDL_JoystickNameForIndex(DeviceId);
-    Log.LogStatus(Format('Is a Joystick: %s [ID=%d]', [s, DeviceId]), 'TJoy.AddController');
+    S := SDL_JoystickNameForIndex(DeviceId);
     JoyStick := SDL_JoystickOpen(DeviceId);
-    if JoyStick = nil then
+    if JoyStick=nil then
     begin
       Error := 'SDL_JoystickOpen failed';
-      Result := false;
-    end
-    else
-    begin
-      Controller := TJoyControllerJoyStick.Create(DeviceId, JoyStick, s);
-      Controllers.Add(Controller.InstanceId, TJoyControllerJoyStick.Create(DeviceId, JoyStick, s));
+      Exit;
     end;
+    InstanceId := SDL_JoystickInstanceID(JoyStick);
+    if (InstanceId<0) or HasControllerByInstanceId(InstanceId) then
+    begin
+      SDL_JoystickClose(JoyStick);
+      Result := InstanceId>=0;
+      if not Result then Error := 'Invalid joystick instance ID';
+      Exit;
+    end;
+    Controller := TJoyControllerJoyStick.Create(DeviceId, JoyStick, S);
   end;
-
-  if Controller <> nil then
-  begin
-    Log.LogStatus(Format('Controller@%d  %d Buttons  %d Axes  %d Hats/DPads', [DeviceId, Controller.ButtonCount, Controller.AxesCount, Controller.HatsCount]), 'TJoy.AddController');
-  end;
+  Controllers.Add(InstanceId, Controller);
+  Result := true;
+  Log.LogStatus(Format('Controller@%d [InstanceID=%d] %d Buttons %d Axes %d Hats/DPads',
+    [DeviceId, InstanceId, Controller.ButtonCount, Controller.AxesCount, Controller.HatsCount]), 'TJoy.AddController');
 end;
 
 function TJoy.RemoveController(InstanceId: integer): boolean;
@@ -562,11 +527,11 @@ begin
   Result := false;
   if GetControllerByInstanceId(InstanceId, Controller) then
   begin
-    Controllers.Remove(Controller.DeviceId);
-    Controller.Destroy;
+    Controllers.Remove(InstanceId);
+    Controller.Free;
     Result := true;
-  end
-  else Log.LogError(Format('Unable to disconnect controller with Instance ID: %d', [InstanceId]), 'TJoy.RemoveController');
+  end;
+  // SDL can deliver both legacy and controller removal for one instance.
 end;
 
 function TJoy.GetControllerByInstanceId(Id: integer; out Controller: TJoyController): boolean;
@@ -581,41 +546,23 @@ begin
   end;
 end;
 
-function TJoy.GetControllerByDeviceId(Id: integer; out Controller: TJoyController): boolean;
-var
-  i: integer;
-begin
-  Result := false;
-
-  for i := 0 to Controllers.Count - 1 do
-  begin
-    if (Controllers.Data[i] <> nil) and (Id = Controllers.Data[i].DeviceId) then
-    begin
-      Controller := Controllers.Data[i];
-      Result := true;
-      Exit;
-    end;
-  end;
-end;
-
-function TJoy.HasControllerByDeviceId(Id: integer): boolean;
+function TJoy.HasControllerByInstanceId(Id: integer): boolean;
 var Controller: TJoyController;
 begin
-  Result := GetControllerByDeviceId(Id, Controller);
+  Result := GetControllerByInstanceId(Id, Controller);
 end;
 
 procedure TJoy.OnControllerAdded(DeviceId: integer);
 var Error: string;
 begin
-  if not HasControllerByDeviceId(DeviceId) then
-  begin
-    if not AddController(DeviceId, Error) then Log.LogError(Error, 'TJoy.Connect');
-  end;
+  if not AddController(DeviceId, Error) then
+    Log.LogError(Error, 'TJoy.Connect')
+  else EnsureEnabledController;
 end;
 
 procedure TJoy.OnControllerRemoved(InstanceId: integer);
 begin
-  RemoveController(InstanceId);
+  if RemoveController(InstanceId) then EnsureEnabledController;
 end;
 
 procedure TJoy.OnControllerRemapped(InstanceId: integer);
@@ -711,8 +658,6 @@ destructor TJoyController.Destroy();
 begin
   inherited;
 
-  MouseRepeatThread := nil;
-
   DPadStates.Free;
   AxesStates.Free;
 end;
@@ -746,6 +691,11 @@ end;
 procedure TJoyController.SetEnabled(Enable: boolean);
 begin
   _Enabled := Enable;
+  if not Enable then
+  begin
+    LastMouseState.DeltaX := 0;
+    LastMouseState.DeltaY := 0;
+  end;
 end;
 
 function TJoyController.GetControllerType(): TJoyControllerType;
@@ -797,13 +747,16 @@ begin
   // directly set mouse which switches button simulation for mouse
   MouseMode := true;
 
-  DiffTime := SDL_GetTicks() - LastMouseState.Time;
+  DiffTime := Min(cardinal(SDL_GetTicks()-cardinal(LastMouseState.Time)), cardinal(100));
   Speed := (DiffTime / 1000.0) * JOYSTICK_MOUSE_DEFAULTSPEED;
 
-  MouseEvent := Default(TSDL_Event);
-  MouseEvent.type_ := SDL_MOUSEMOTION;
+  FillChar(MouseEvent, SizeOf(MouseEvent), 0);
+  MouseEvent.motion.type_ := SDL_MOUSEMOTION;
   MouseEvent.motion.x := LastMouseState.X + Round(LastMouseState.DeltaX * Speed);
   MouseEvent.motion.y := LastMouseState.Y + Round(LastMouseState.DeltaY * Speed);
+  MouseEvent.motion.xrel := MouseEvent.motion.x-LastMouseState.X;
+  MouseEvent.motion.yrel := MouseEvent.motion.y-LastMouseState.Y;
+  LastMouseEmit := SDL_GetTicks;
   SDL_PushEvent(@MouseEvent);
 end;
 
@@ -839,6 +792,7 @@ begin
     LastMouseState.X := mousex;
     LastMouseState.Y := mousey;
     LastMouseState.Time := SDL_GetTicks();
+    LastMouseState.IsSet := true;
   end;
 
   if Axis = 0 then LastMouseState.DeltaX := Delta
@@ -846,20 +800,22 @@ begin
 
   SimulateMouseSend();
 
-  // check whether we should stop the thread or re-create it, in order to send repeated simulated mouse events
-  if (abs(LastMouseState.DeltaX) < JOYSTICK_MOUSE_DEADZONE) and (abs(LastMouseState.DeltaY) < JOYSTICK_MOUSE_DEADZONE) then
-  begin
-    if assigned(MouseRepeatThread) then
-    begin
-      MouseRepeatThreadFlag := false;
-      MouseRepeatThread := nil;
-    end;
-  end
-  else if not assigned(MouseRepeatThread) then
-  begin
-    MouseRepeatThreadFlag := true;
-    MouseRepeatThread := SDL_CreateThread(@MouseRepeatHandlerFunc, nil, Self);
-  end;
+end;
+
+procedure TJoyController.PumpMouseRepeat;
+begin
+  if not Enabled then Exit;
+  if (Abs(LastMouseState.DeltaX)<JOYSTICK_MOUSE_DEADZONE) and
+     (Abs(LastMouseState.DeltaY)<JOYSTICK_MOUSE_DEADZONE) then Exit;
+  if cardinal(SDL_GetTicks-LastMouseEmit)>=JOYSTICK_MOUSE_REPEAT then
+    SimulateMouseSend;
+end;
+
+procedure TJoy.PumpMouseRepeat;
+var I: integer;
+begin
+  for I := 0 to Controllers.Count-1 do
+    Controllers.Data[I].PumpMouseRepeat;
 end;
 
 function TJoyController.HandleControllerDPad(ControllerId: integer; PadId: integer; X, Y: integer): boolean;
