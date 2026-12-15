@@ -2902,6 +2902,8 @@ begin
       ThemeLoadButton(AboutMain.ButtonCredits, 'AboutMainButtonCredits');
       ThemeLoadButton(AboutMain.ButtonExit, 'AboutMainButtonExit');
       ThemeLoadText (AboutMain.TextOverview, 'AboutMainTextOverview');
+      if (AboutMain.TextOverview.H <= 0) and (AboutMain.TextOverview.Y < 485) then
+        AboutMain.TextOverview.H := 485 - AboutMain.TextOverview.Y;
 
       // Stats
       ThemeLoadBasic(StatMain, 'StatMain');
