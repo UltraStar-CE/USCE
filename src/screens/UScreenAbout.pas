@@ -190,7 +190,14 @@ var
   S: UTF8String;
 begin
   ShowCreditsRequested := true;
-  S := 'Thank you to everyone who contributed to UltraStar Deluxe, including pre-Github contributors: alexanders, blindy, brunzel, canni, hennymcc, jaybinks, krueger, mezzox, mischi, mog, and whiteshark                                                                   Thanks to all our more recent contributors: s09bQ5, basisbit, barbeque-squared, RattleSN4K3, dgruss, AlexanderS, DeinAlptraum, daniel-j, complexlogic, bohning, HermannDppes, TheNailDev, ePirat, brianch, memcopy, kamischi, rhaamo, TheNotary, GaryCXJk, shazzzzam, jose1711, mrtnmtth, sleumas2000, tobijdc, pkerling, mkinoo, ricardosdl, jmfergeau, PonPonTheDreambunny, sarrchri, j-lag, hoehermann, finn-wa, Goostav5, letscodehu, raulmt, luto, douardda, marcszy91, seigneurfuo, DoubleDee73, mobacon, Bronkoknorb, Travisrowe, qamil95, gitter-badger, taligentx, samcarton, and everyone who helped with reporting bugs, testing, translating, creating themes or in any other way!';
+  S := 'USCE maintainers: Daniel Gruss and Tycho Schottdorf\n' +
+    'Wiccio: translations, Windows installer and testing\n' +
+    'Thallion: microphone reconnects and testing\n' +
+    'Supergecki: German translation\n\n' +
+    'Based on UltraStar by corvus5 and UltraStar Deluxe.\n' +
+    'Early USDX contributors: alexanders, blindy, brunzel, canni, hennymcc, jaybinks, krueger, mezzox, mischi, mog, and whiteshark.\n' +
+    'Later USDX contributors: s09bQ5, basisbit, barbeque-squared, RattleSN4K3, dgruss, AlexanderS, DeinAlptraum, daniel-j, complexlogic, bohning, HermannDppes, TheNailDev, ePirat, brianch, memcopy, kamischi, rhaamo, TheNotary, GaryCXJk, shazzzzam, jose1711, mrtnmtth, sleumas2000, tobijdc, pkerling, mkinoo, ricardosdl, jmfergeau, PonPonTheDreambunny, sarrchri, j-lag, hoehermann, finn-wa, Goostav5, letscodehu, raulmt, luto, douardda, marcszy91, seigneurfuo, DoubleDee73, mobacon, Bronkoknorb, Travisrowe, qamil95, gitter-badger, taligentx, samcarton.\n' +
+    'Thanks to everyone who reported bugs, tested, translated or created themes!';
 
   // Assign text to the about text control. Some code paths set Text[0],
   // some store the index in TextOverview — update both to be safe.
