@@ -1535,6 +1535,10 @@ begin
     end; // case
   end; // while
 
+  // Process hotplug events before repeating motion for live controllers.
+  if HasJoyStick then
+    Joy.PumpMouseRepeat;
+
   if Display.NeedsCursorUpdate() then
   begin
 
