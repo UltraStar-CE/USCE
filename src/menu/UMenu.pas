@@ -98,7 +98,7 @@ type
       ScrollYPrev: real; // Y coordinate of the mouse on the last call to ParseInput
       ScrollMouseYMax, ScrollMouseYMin: real; // Y coordinates of the mouse between which the menu should scroll
 
-      procedure InitScrollBar;
+      procedure InitScrollBar(MaxY2: real = 0);
       procedure ResetScroll();
 
     public
@@ -1262,14 +1262,14 @@ begin
   Result := true;
 end;
 
-procedure TMenu.InitScrollBar;
+procedure TMenu.InitScrollBar(MaxY2: real);
 var
-  MaxY2, ScrollBarH: real;
+  ScrollBarH: real;
   J: integer;
 begin
-  MaxY2 := 0.0;
-  for J := Low(Widgets) to High(Widgets) do
-    MaxY2 := Max(MaxY2, Widgets[J].Y + Widgets[J].H);
+  if MaxY2 = 0 then
+    for J := Low(Widgets) to High(Widgets) do
+      MaxY2 := Max(MaxY2, Widgets[J].Y + Widgets[J].H);
   ScrollRatio := (MaxY2 - ScrollArea.Y) / ScrollArea.H;
   ScrollBarH := ScrollArea.H / ScrollRatio;
   if (ScrollBarH > ScrollArea.H) then

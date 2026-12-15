@@ -160,6 +160,7 @@ type
     FQueueLock: TRTLCriticalSection;
     FSendQueue: TStringList;
     FSendQueueBytes: int64;
+    FServerUrl: string;
     FNativeRelay: TRemoteRelaySession;
     FNativeProtocol: TRemoteRelayProtocol;
 
@@ -727,6 +728,7 @@ begin
   FThread.Terminate;
   FThread.WaitFor;
   FreeAndNil(FThread);
+  ClearRoomStatus;
 end;
 
 procedure TRemoteBridgeIPC.SendAck(const PlayerId: UTF8String; CommandId: integer;
@@ -930,6 +932,7 @@ begin
   inherited Create(true);
   FreeOnTerminate := false;
   FOwner := Owner;
+  FServerUrl := Ini.RemoteBridgeServerUrl;
   InitCriticalSection(FQueueLock);
   FSendQueue := TStringList.Create;
 end;
@@ -1134,7 +1137,7 @@ begin
     FNativeProtocol.OnGame := HandleMessage;
     FNativeProtocol.OnSend := SendNativeMessage;
     Url := GetEnvironmentVariable('USDX_REMOTE_SERVER');
-    if Url = '' then Url := Ini.RemoteBridgeServerUrl;
+    if Url = '' then Url := FServerUrl;
     if Url = '' then Url := DEFAULT_REMOTE_BRIDGE_SERVER_URL;
     FNativeRelay.Start(Url, GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY'), USCE_VERSION,
       PhoneAudio.SupportsCaptureTimestamps, PhoneAudio.SupportsPhoneThreshold);

@@ -43,6 +43,7 @@ var
   MAX_FPS: Byte; // 0 to 255 is enough
 
 
+procedure ApplyRemoteBridgeSettings;
 procedure Main;
 procedure MainLoop;
 procedure CheckEvents;
@@ -98,7 +99,7 @@ uses
 {$ENDIF}
   UPhoneAudio,
   fpjson,
-  URemoteBridgeIPC, UPartyAudience,
+  URemoteBridgeIPC, URemoteInput, UPartyAudience,
   URemoteSongLibrary,
   URemoteControl, UScreenPartyQuiz,
   UBeatTimer,
@@ -128,6 +129,7 @@ type
     ArgsIndex: integer;
     ArgsItemIndex: integer;
     EnqueuedTick: cardinal;
+    BridgeSession: cardinal;
   end;
 
 procedure EnqueueRemoteCommand(Data: Pointer); forward;
@@ -148,6 +150,10 @@ const
 var
   RemoteCommandQueue: array of PRemoteCommandData;
   LastRemoteCommandTick: cardinal = 0;
+  BridgeSession: cardinal = 0;
+  BridgeActive: boolean = false;
+  BridgeInitialized: boolean = false;
+  BridgeUrl: string;
 // starts singing the song given with the -song parameter
 procedure StartSingleSong;
 var
@@ -233,6 +239,57 @@ begin
   if Params.Lockdown or (Params.StartupError <> '') then StartLockedPlayback
   else if Params.Song.IsSet then StartSingleSong
   else SoundLib.StartBgMusic;
+end;
+
+procedure ApplyRemoteBridgeSettings;
+var
+  Enabled: boolean;
+  AudioUrl: UTF8String;
+begin
+  Enabled := Ini.RemoteBridgeEnabled = 1;
+  if BridgeInitialized and (BridgeActive = Enabled) and
+     (not Enabled or (BridgeUrl = Ini.RemoteBridgeServerUrl)) then
+    Exit;
+  if BridgeActive then
+  begin
+    RemoteBridgeIPC.Stop;
+    // Commands already in SDL or the input queue belong to the previous room.
+    Inc(BridgeSession);
+    RemoteInputProcessor.Clear;
+    PhoneAudio.Stop;
+  end;
+  BridgeInitialized := true;
+  BridgeActive := Enabled;
+  BridgeUrl := Ini.RemoteBridgeServerUrl;
+  if Enabled then
+    AudioUrl := 'ipc://'
+  else if GetEnvironmentVariable('USCE_RAW_AUDIO') = '1' then
+    AudioUrl := UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_RELAY'))
+  else
+    Exit;
+  if not PhoneAudio.Start(AudioUrl,
+    UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_ICE')),
+    GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
+    Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
+
+  if Enabled then
+  begin
+    Log.LogStatus('Remote Bridge IPC', 'Initialization');
+    RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
+    RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
+    RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
+    RemoteBridgeIPC.OnPartyAudience := RemotePartyAudienceReceived;
+    RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
+    RemoteBridgeIPC.Start;
+    // A replacement session needs its own library snapshot.
+    RemoteBridgeIPC.SendJsonMessage(
+      '{"type":"song.library","library":' + RemoteSongLibraryJson +
+      RemotePlaylistFieldsJson + '}');
+    if (Display.CurrentScreen = @ScreenMain) or (Display.CurrentScreen = @ScreenOptionsNetwork) then
+      RemoteBridgeIPC.SendGameState('main_menu', 0, 0)
+    else
+      RemoteBridgeIPC.SendGameState('boot', 0, 0);
+  end;
 end;
 
 procedure Main;
@@ -360,46 +417,12 @@ begin
     Party := TPartyGame.Create;
 
 
-    if (GetEnvironmentVariable('USCE_RAW_AUDIO') = '1') or (Ini.RemoteBridgeEnabled = 1) then
-    begin
-      if Ini.RemoteBridgeEnabled = 1 then
-      begin
-        if not PhoneAudio.Start('ipc://',
-          UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_ICE')),
-          GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
-          Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
-      end
-      else if not PhoneAudio.Start(
-        UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_RELAY')),
-        UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_ICE')),
-        GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
-        Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
-    end;
-
-
     Party.RegisterStockPresets;
 
     { prepare software cursor }
     Display.SetCursor;
 
-    if (Ini.RemoteBridgeEnabled = 1) then
-    begin
-      Log.LogStatus('Remote Bridge IPC', 'Initialization');
-      RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
-      RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
-      RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
-      RemoteBridgeIPC.OnPartyAudience := RemotePartyAudienceReceived;
-      RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
-      RemoteBridgeIPC.Start;
-      // Seed generic song/media queries before any screen is opened.
-      RemoteBridgeIPC.SendJsonMessage(
-        '{"type":"song.library","library":' + RemoteSongLibraryJson +
-        RemotePlaylistFieldsJson + '}');
-      if Display.CurrentScreen = @ScreenMain then
-        RemoteBridgeIPC.SendGameState('main_menu', 0, 0)
-      else
-        RemoteBridgeIPC.SendGameState('boot', 0, 0);
-    end;
+    ApplyRemoteBridgeSettings;
 
     {**
       * Start background music
@@ -423,11 +446,7 @@ begin
     // call an uninitialize routine for every initialize step
     // or at least use the corresponding Free methods
 
-    if (Ini.RemoteBridgeEnabled = 1) then
-    begin
-      Log.LogStatus('Remote Bridge IPC', 'Finalization');
-      RemoteBridgeIPC.Stop;
-    end;
+    RemoteBridgeIPC.Stop;
     if Assigned(Songs) then Songs.StopRefresh;
 
     Log.LogStatus('Closing DB file', 'Finalization');
@@ -834,7 +853,7 @@ end;
 
 procedure AckRemoteCommand(CommandData: PRemoteCommandData; Accepted: boolean; const Reason: UTF8String);
 begin
-  if (CommandData = nil) then
+  if (CommandData = nil) or (CommandData^.BridgeSession <> BridgeSession) then
     Exit;
 
   Log.LogStatus(
@@ -906,7 +925,8 @@ begin
   while (Length(RemoteCommandQueue) > 0) do
   begin
     CommandData := RemoteCommandQueue[0];
-    if (CommandData <> nil) and (Tick - CommandData^.EnqueuedTick <= REMOTE_COMMAND_MAX_AGE_MS) then
+    if (CommandData <> nil) and (CommandData^.BridgeSession = BridgeSession) and
+       (Tick - CommandData^.EnqueuedTick <= REMOTE_COMMAND_MAX_AGE_MS) then
       Exit;
 
     DropRemoteCommandQueueHead;
@@ -1075,6 +1095,7 @@ var
   Data: PRemoteCommandData;
 begin
   New(Data);
+  Data^.BridgeSession := BridgeSession;
   Data^.PlayerIndex := PlayerIndex;
   Data^.PlayerId := PlayerId;
   Data^.Command := Command;
