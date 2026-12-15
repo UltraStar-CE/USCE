@@ -190,10 +190,10 @@ var
   S: UTF8String;
 begin
   ShowCreditsRequested := true;
-  S := 'UltraStar Community Edition\n' +
+  S := 'UltraStar Community Edition:\n' +
     'Daniel Gruss, Tycho Schottdorf, Wiccio, Supergecki, Thallion\n\n' +
-    'UltraStar Deluxe\n' +
-    'Karl-Michael Schindler, Tobias Gunkel, s09bQ5, basisbit, Philipp Steinhardt, ' +
+    'UltraStar Deluxe & UltraStar:\n' +
+    'corvus5, Karl-Michael Schindler, Tobias Gunkel, s09bQ5, basisbit, Philipp Steinhardt, ' +
     'barbeque-squared, Jay Binks, Daniel Gruss, bohning, mog, complexlogic, RattleSN4K3, ' +
     'blindy, canni, brianch, eddie-0815, Alexander S., mota, AlexanderS, DeinAlptraum, ' +
     'daniel-j, Alexander Eckart, f1fth_freed0m, HermannDppes, TheNailDev, ePirat, memcopy, ' +
@@ -204,9 +204,7 @@ begin
     'Bronkoknorb, Christoph, diogotcorreia, douardda, DoubleDee73, Kapouy, letscodehu, luto, ' +
     'Marcus Haehnel, mawiak, mobacon, philocalyst, qamil95, raulmt, samcarton, seigneurfuo, ' +
     'skerit, sresjure, taligentx, Travisrowe, Tycho Schottdorf, profoX, d0ccrazy, ' +
-    'elBandito07, flokuep, hawkear, UltraStar Deluxe World Party MOD team\n\n' +
-    'UltraStar\n' +
-    'corvus5';
+    'elBandito07, flokuep, hawkear,\nUltraStar Deluxe World Party MOD team';
 
   // Assign text to the about text control. Some code paths set Text[0],
   // some store the index in TextOverview — update both to be safe.
