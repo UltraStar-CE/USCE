@@ -710,6 +710,10 @@ begin
   if (FThread <> nil) then
     Exit;
 
+  // The main loop also samples local inputs while no bridge is running.
+  // Always send the first snapshot to a new session.
+  FLastInputState := '';
+  FLastInputTick := 0;
   UpdateCompanionViews;
   FThread := TRemoteBridgeIPCThread.Create(Self);
   FThread.Start;
