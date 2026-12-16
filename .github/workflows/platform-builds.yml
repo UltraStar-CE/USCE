@@ -404,7 +404,7 @@ jobs:
           ELF_MACHINE: ${{ matrix.machine }}
         run: |
           cd dists/linux
-          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_THEMES_DIR=/src/.release-themes/bundle make build
+          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_RUN_SONG_TESTS=1 USCE_RUN_PARTY_TESTS=1 USCE_THEMES_DIR=/src/.release-themes/bundle make build
           for binary in build/"$ARCH"/usr/bin/{usce,libusce-phone-audio.so}; do
             LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
           done
@@ -426,7 +426,7 @@ jobs:
           IMAGE_NAME: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}.AppImage
         run: |
           cd dists/linux
-          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_RUN_SONG_TESTS=1 USCE_RUN_PARTY_TESTS=1 USCE_THEMES_DIR=/src/.release-themes/bundle make compress
+          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_THEMES_DIR=/src/.release-themes/bundle make compress
           image="USCE-$ARCH.AppImage"
           LC_ALL=C readelf -h "$image" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
           "./$image" --appimage-extract >/dev/null
