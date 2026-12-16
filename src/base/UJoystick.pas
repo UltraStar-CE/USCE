@@ -90,7 +90,6 @@ type
   TJoyMouse = record
     X, Y: integer;
     DeltaX, DeltaY: double;
-    Time: LongInt;
     IsSet: boolean;
   end;
 
@@ -123,7 +122,7 @@ type
       _Enabled: boolean;
 
       LastMouseState: TJoyMouse;
-      LastMouseEmit: cardinal;
+      LastMouseEmit: QWord;
       MouseMode: boolean;
 
     protected
@@ -740,14 +739,12 @@ end;
 procedure TJoyController.SimulateMouseSend();
 var
   MouseEvent: TSDL_Event;
-  DiffTime: integer;
+  DiffTime: QWord;
   Speed: real;
 begin
 
-  // directly set mouse which switches button simulation for mouse
-  MouseMode := true;
-
-  DiffTime := Min(cardinal(SDL_GetTicks()-cardinal(LastMouseState.Time)), cardinal(100));
+  // Consuming the previous SDL motion updates position, not the repeat clock.
+  DiffTime := Min(GetTickCount64 - LastMouseEmit, QWord(100));
   Speed := (DiffTime / 1000.0) * JOYSTICK_MOUSE_DEFAULTSPEED;
 
   FillChar(MouseEvent, SizeOf(MouseEvent), 0);
@@ -756,7 +753,7 @@ begin
   MouseEvent.motion.y := LastMouseState.Y + Round(LastMouseState.DeltaY * Speed);
   MouseEvent.motion.xrel := MouseEvent.motion.x-LastMouseState.X;
   MouseEvent.motion.yrel := MouseEvent.motion.y-LastMouseState.Y;
-  LastMouseEmit := SDL_GetTicks;
+  LastMouseEmit := GetTickCount64;
   SDL_PushEvent(@MouseEvent);
 end;
 
@@ -791,15 +788,16 @@ begin
     SDL_GetMouseState(@mouseX, @mouseY);
     LastMouseState.X := mousex;
     LastMouseState.Y := mousey;
-    LastMouseState.Time := SDL_GetTicks();
     LastMouseState.IsSet := true;
   end;
 
+  if (Abs(LastMouseState.DeltaX) < JOYSTICK_MOUSE_DEADZONE) and
+     (Abs(LastMouseState.DeltaY) < JOYSTICK_MOUSE_DEADZONE) then
+    LastMouseEmit := GetTickCount64;
   if Axis = 0 then LastMouseState.DeltaX := Delta
   else LastMouseState.DeltaY := Delta;
 
-  SimulateMouseSend();
-
+  MouseMode := true;
 end;
 
 procedure TJoyController.PumpMouseRepeat;
@@ -807,7 +805,7 @@ begin
   if not Enabled then Exit;
   if (Abs(LastMouseState.DeltaX)<JOYSTICK_MOUSE_DEADZONE) and
      (Abs(LastMouseState.DeltaY)<JOYSTICK_MOUSE_DEADZONE) then Exit;
-  if cardinal(SDL_GetTicks-LastMouseEmit)>=JOYSTICK_MOUSE_REPEAT then
+  if GetTickCount64 - LastMouseEmit >= JOYSTICK_MOUSE_REPEAT then
     SimulateMouseSend;
 end;
 
@@ -967,7 +965,6 @@ begin
   LastMouseState.Y := Y;
   //LastMouseState.DeltaX := 0.0;
   //LastMouseState.DeltaY := 0.0;
-  LastMouseState.Time := SDL_GetTicks();
   LastMouseState.IsSet := true;
 end;
 
