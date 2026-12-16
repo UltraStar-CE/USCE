@@ -1143,6 +1143,10 @@ begin
     Url := GetEnvironmentVariable('USDX_REMOTE_SERVER');
     if Url = '' then Url := FServerUrl;
     if Url = '' then Url := DEFAULT_REMOTE_BRIDGE_SERVER_URL;
+    if (GetEnvironmentVariable('USCE_APPIMAGE_NO_CA') = '1') and
+       SameText(Copy(Url, 1, 6), 'wss://') then
+      Log.LogWarn('AppImage found no system CA bundle or hashed certificate directory. ' +
+        'Install ca-certificates or set SSL_CERT_FILE to a trusted CA bundle.', 'Remote relay');
     FNativeRelay.Start(Url, GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY'), USCE_VERSION,
       PhoneAudio.SupportsCaptureTimestamps, PhoneAudio.SupportsPhoneThreshold);
     Log.LogStatus('In-process relay enabled', 'Remote relay');
