@@ -1,6 +1,11 @@
 name: Experimental Linux ARM build
 on:
   workflow_dispatch:
+    inputs:
+      appimage:
+        description: Build the experimental AppImage
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/linux-arm.yml
@@ -13,6 +18,7 @@ concurrency:
 jobs:
   arm64:
     name: Build for Linux ARM64
+    if: github.event_name == 'pull_request' || !inputs.appimage
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
@@ -67,5 +73,43 @@ jobs:
         with:
           name: USCE-linux-arm64
           path: USCE-linux-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  arm64_appimage:
+    name: Build experimental ARM64 AppImage
+    if: github.event_name == 'pull_request' || inputs.appimage
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bundle reviewed themes
+        uses: ./.github/actions/bundle-themes
+      - name: Build AppImage on native ARM64
+        working-directory: dists/linux
+        env:
+          TERM: xterm
+          USCE_DOCKER_TTY: ''
+        run: ./dockerenv.sh env USCE_THEMES_DIR=/src/.release-themes/bundle make compress
+      - name: Verify the ARM64 bundle without FUSE
+        working-directory: dists/linux
+        run: |
+          image=USCE-aarch64.AppImage
+          LC_ALL=C readelf -h "$image" | grep -Eq 'Machine:[[:space:]]+AArch64$'
+          "./$image" --appimage-extract >/dev/null
+          for binary in squashfs-root/usr/bin/{usce,libusce-phone-audio.so}; do
+            LC_ALL=C readelf -h "$binary" | grep -Eq 'Machine:[[:space:]]+AArch64$'
+          done
+          test -f squashfs-root/usr/share/usce/runtime/native-licenses.txt
+          test -f squashfs-root/usr/share/usce/themes/BUNDLE-SOURCE.json
+      - name: Upload experimental ARM64 AppImage
+        uses: actions/upload-artifact@v6
+        with:
+          name: USCE-linux-aarch64-AppImage
+          path: dists/linux/USCE-aarch64.AppImage
           if-no-files-found: error
           retention-days: 7

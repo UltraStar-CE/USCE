@@ -24,7 +24,7 @@ build/$(ARCH)/usr/bin/usce build/$(ARCH)/usr/bin/VERSION: prefix/$(ARCH)/built_l
 
 # run with Docker:
 # ./dockerenv.sh make bundle # x86_64
-# linux32 ./dockerenv.sh make bundle # i386/i686
+# ARCH=aarch64 ./dockerenv.sh make bundle # aarch64 on a native or emulated ARM64 builder
 bundle: clean compress
 	@echo Complete!
 

@@ -14,6 +14,10 @@ First you need to install a few dependencies:
 
 To build the game, run `make`.
 
+To build the experimental AppImage on an ARM64 builder, run
+`ARCH=aarch64 ./dockerenv.sh make compress`. In GitHub Actions, select
+**Build the experimental AppImage** when starting **Experimental Linux ARM build**.
+
 To clean up, run `make clean`. This will only remove the built compressed file and build dir.
 
 To do a complete clean, run `make distclean`. This will delete downloaded dependencies, build prefix and build. Run this to free disk space.
