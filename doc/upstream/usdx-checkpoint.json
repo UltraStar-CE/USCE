@@ -1,37 +1,51 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273",
-  "sha": "c79ca8ca4afe0a6b23f26215140b6f30316ed806",
+  "from": "c79ca8ca4afe0a6b23f26215140b6f30316ed806",
+  "sha": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
   "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/ea42126d9dcbcf8e8fa413ac96ca3c76dfbab273...c79ca8ca4afe0a6b23f26215140b6f30316ed806",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/c79ca8ca4afe0a6b23f26215140b6f30316ed806...e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
   "commits": [
     {
-      "sha": "f1812ec7bdb233781e89cb83e7e910de2e2739be",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/f1812ec7bdb233781e89cb83e7e910de2e2739be",
-      "authoredAt": "2026-12-14T14:51:50Z",
-      "subject": "Windows: Update FPC to 3.2.4"
+      "sha": "cdd480dab7c3614c8744d7ea3bfa478835bfcba1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/cdd480dab7c3614c8744d7ea3bfa478835bfcba1",
+      "authoredAt": "2026-12-11T20:12:29Z",
+      "subject": "ci: add aarch64 Linux AppImage build"
     },
     {
-      "sha": "c79ca8ca4afe0a6b23f26215140b6f30316ed806",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/c79ca8ca4afe0a6b23f26215140b6f30316ed806",
-      "authoredAt": "2026-12-14T18:48:18Z",
-      "subject": "Merge pull request #1530 from UltraStar-Deluxe/fpc"
+      "sha": "9547d1fd7a3725a8a481bbac699493bac4c9835e",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9547d1fd7a3725a8a481bbac699493bac4c9835e",
+      "authoredAt": "2026-12-14T22:38:32Z",
+      "subject": "build: keep libwebp NEON enabled on aarch64"
+    },
+    {
+      "sha": "47f35e6fbe6fb4c34e01aad298f0da0cf9caf2a3",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/47f35e6fbe6fb4c34e01aad298f0da0cf9caf2a3",
+      "authoredAt": "2026-12-15T13:54:28Z",
+      "subject": "build: build projectM with GLES on aarch64"
+    },
+    {
+      "sha": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+      "authoredAt": "2026-12-15T23:40:15Z",
+      "subject": "Merge pull request #1526 from UltraStar-Deluxe/feat/linux-aarch64-appimage"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-14",
-    "assessedAgainst": "e0adfb0be3a41dfb19159743685d958dec66de2c",
+    "assessedAt": "2026-12-16",
+    "assessedAgainst": "4437099d64fd4545174a97e99f681ca4eb075b9d",
     "outcomes": {
-      "f1812ec7bdb2": "USCE #574 adopts the FPC 3.2.4 Windows upgrade by complexlogic with a native Win64 compiler. The Win32 host and cross-compiler installers were intentionally declined. Windows CI passed on the rebased PR.",
-      "c79ca8ca4afe": "USDX #1530 merge. The tree is identical to f1812ec7bdb2. No further changes."
+      "cdd480dab7c3": "USCE #564 adopts the ARM64 AppImage build by basisbit with a Debian 12 toolchain and retains native binary archives, Debian packages and Flatpaks.",
+      "9547d1fd7a37": "The port retains ARM64 NEON for libwebp.",
+      "47f35e6fbe6f": "The port selects GLES for ARM64 projectM and desktop OpenGL for x86-64.",
+      "e62ba9f02c9c": "USDX #1526 merge. Its first-parent patch matches the upstream branch delta."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1530"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1526"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/574",
-      "https://github.com/UltraStar-CE/USCE/actions/runs/49399871313"
+      "https://github.com/UltraStar-CE/USCE/pull/564",
+      "https://github.com/UltraStar-CE/USCE/actions/runs/49737581528"
     ]
   }
 }
