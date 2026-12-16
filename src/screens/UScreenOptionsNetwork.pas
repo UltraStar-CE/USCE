@@ -44,7 +44,7 @@ uses
   UMusic,
   UThemes,
   UWebSDK,
-  sdl2;
+  UShortcutKeys, sdl2;
 
 type
   TScreenOptionsNetwork = class(TOptionsMenu)
@@ -481,7 +481,7 @@ begin
       Exit;
     end;
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     // check special keys

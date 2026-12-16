@@ -54,6 +54,7 @@ uses
   Math,
   MidiOut,
   UMidiInput,
+  UShortcutKeys,
   sdl2,
   strutils,
   SysUtils;
@@ -577,7 +578,7 @@ begin
   else
     Inc(RepeatCounter);
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT + KMOD_RALT {+ KMOD_CAPS});
 
   // Alt+Tab belongs to the system task switch, not the editor help popup.
@@ -2658,7 +2659,7 @@ begin
   // used when in Text Edit Mode
   Result := true;
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   if (PressedDown) then
@@ -2983,7 +2984,7 @@ begin
   // used when in Text Edit Mode
   Result := true;
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   if (PressedDown) then
@@ -3226,7 +3227,7 @@ begin
   // used when in Piano Edit Mode
   Result := true;
   NewNote := -1000;
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   Shift := 0;
@@ -3436,7 +3437,7 @@ begin
       LastY := CurrentY;
       MouseDownX := CurrentX;
       MouseDownY := CurrentY;
-      MouseDownModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+      MouseDownModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
       PressedNoteId := NoteIndex;
       DragStartTone := CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Tone;
@@ -3463,7 +3464,7 @@ begin
 
       SelectNote(NoteIndex);
 
-      SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+      SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
       if (MouseButton = SDL_BUTTON_LEFT) and PendingNoteClick and
          (PendingNoteClickTrack = CurrentTrack) and

@@ -40,6 +40,7 @@ uses
   UMusic,
   UParty,
   UThemes,
+  UShortcutKeys,
   sdl2,
   SysUtils;
 
@@ -180,7 +181,7 @@ begin
   if HandleNameSuggestionKey(PressedKey) then Exit;
 
   if (PressedDown) then
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT)
   else
     SDL_ModState := 0;

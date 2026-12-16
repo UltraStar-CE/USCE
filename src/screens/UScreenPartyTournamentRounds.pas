@@ -44,6 +44,7 @@ uses
   UScreenPartyTournamentWin,
   UScreenSingController,
   UThemes,
+  UShortcutKeys,
   sdl2,
   SysUtils,
   UText;
@@ -149,7 +150,7 @@ begin
         end;
     end;
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     // check special keys

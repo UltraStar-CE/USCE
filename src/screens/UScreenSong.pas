@@ -61,6 +61,7 @@ uses
   UThemes,
   UTime,
   UUnicodeStringHelper,
+  UShortcutKeys,
   sdl2,
   SysUtils;
 
@@ -671,7 +672,7 @@ begin
   if not HasSelection then Exit;
   CloseMessage();
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
   if (Songs.SongList.Count > 0) and (FreeListMode) then
@@ -710,7 +711,7 @@ begin
   if not HasSelection then Exit;
   CloseMessage();
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
   if (Songs.SongList.Count > 0) and (FreeListMode) then
@@ -917,7 +918,7 @@ begin
   if (PressedDown) then
   begin // Key Down
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     // Ctrl+F is shared by both modes; Ctrl+Shift+F retains custom medley.
@@ -1145,7 +1146,7 @@ begin
     // **********************
 
     // check normal keys
-    if (not ModernKeyboard) or (SDL_GetModState and KMOD_CTRL <> 0) then
+    if (not ModernKeyboard) or (ShortcutModState and KMOD_CTRL <> 0) then
     case PressedKey of
       SDLK_Q:
         begin

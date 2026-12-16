@@ -61,6 +61,7 @@ uses
   USongs,
   UThemes,
   UTime,
+  UShortcutKeys,
   sdl2,
   SysUtils,
   UText;
@@ -349,7 +350,7 @@ begin
   if (PressedDown) then
   begin // key down
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     // check normal keys
@@ -685,7 +686,7 @@ begin
         if not Repeated then Audience.ToggleReactions(fStartTime);
       SDLK_TAB:
       begin
-        if (SDL_ModState = KMOD_LCTRL) then // change visualization preset
+        if IsVisualizationShortcut(SDL_ModState) then // change visualization preset
         begin
           if fShowVisualization then
             fCurrentVideo.Position := now; // move to a random position
@@ -758,7 +759,7 @@ begin
         if EndTime > StartTime then
         begin
           Position := StartTime + (EndTime - StartTime) * (LocalX - X) / W;
-          if ((SDL_GetModState and KMOD_CTRL) <> 0) and
+          if ((ShortcutModState and KMOD_CTRL) <> 0) and
              (ScreenSong.Mode = smNormal) and not Party.bPartyGame then
           begin
             if AudioPlayback.Length > StartTime then

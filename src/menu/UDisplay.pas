@@ -37,6 +37,7 @@ uses
   UDisplayRoles,
   UCommon,
   Math,
+  UShortcutKeys,
   sdl2,
   SysUtils,
   UMenu,
@@ -806,7 +807,7 @@ end;
 function TDisplay.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown : boolean; Repeated : boolean = false): boolean;
 var Song: TSong;
 begin
-  if (PressedKey = SDLK_INSERT) and (SDL_GetModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT) = 0) then
+  if (PressedKey = SDLK_INSERT) and (ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT) = 0) then
   begin
     Song := ProblemSong;
     if Song <> nil then
