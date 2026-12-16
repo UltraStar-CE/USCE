@@ -64375,9 +64375,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+        "reason": "Controller removal could leave a mouse repeat worker using the removed object. The isolated controller port is tracked separately in #585. The remaining Encore changes implement its attract loop, input drain, audio programs, timed video and lyrics, six-tile hub, branded icons and shaders. USCE has no matching attract or hub contract.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/585",
+          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/src/screens/UScreenMain.pas"
+        ],
+        "reviewedCommitCount": 28,
+        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       },
       "previousHead": "ae7d912a830975d52ba08bd22d74acd7f232cedc",
       "previousAssessment": {
@@ -67364,9 +67371,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+        "reason": "USCE already routes -song through StartSingleSong and tests song completion. Keep the cross-platform build matrix instead of the Batocera-only workflow.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/src/base/UMain.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/tools/test_song_completion.py"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       }
     },
     {
@@ -67443,9 +67457,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+        "reason": "Shared ASIO channel naming work from USDX #1531. Keep the existing backend adoption decision.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/532"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       }
     },
     {
@@ -67528,9 +67548,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+        "reason": "Same playback recovery as USDX #1533. Existing draft port.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/577"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       }
     },
     {
@@ -67571,9 +67597,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+        "reason": "Same player color generation as USDX #1528. Existing 24-slot port.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/569"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       }
     },
     {
@@ -67614,9 +67646,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+        "reason": "USDX #1529 inlines single-use duet engines. USCE selects VoiceLyrics by track and uses the selected engine across draw operations. The two duet locals are absent.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/src/base/UDraw.pas"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       }
     }
   ],
