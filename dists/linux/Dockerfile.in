@@ -16,7 +16,7 @@ RUN apt-get install -y --no-install-recommends \
 # Bookworm's ARM64 packages include the fix for linking against its glibc.
 RUN if [ "$(dpkg --print-architecture)" = arm64 ]; then \
       apt-get install -y --no-install-recommends \
-        fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia; \
+        libgles2-mesa-dev fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia; \
     else \
       mkdir /tmp/fpcinst \
       && wget --progress=dot:giga -O /tmp/fpc.tar \
