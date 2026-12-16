@@ -494,6 +494,13 @@ begin
       BlackScreen := true;
   end;
 
+  // Single-song startup has no previous browser or main menu to return to.
+  if Params.Song.IsSet and ((NextScreen = @ScreenSong) or (NextScreen = @ScreenMain)) then
+  begin
+    NextScreen := nil;
+    BlackScreen := true;
+  end;
+
   ScreenAtStart := CurrentScreen;
   Target := NextScreen;
   Transition := Assigned(Target) or BlackScreen;
