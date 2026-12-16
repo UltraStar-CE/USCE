@@ -546,7 +546,7 @@ task_usce() {
 			fi
 		fi
 	fi
-	ln -s usr/bin/usce "$OUTPUT/AppRun"
+	install -m 755 "$root/AppRun.sh" "$OUTPUT/AppRun"
 	make clean
 }
 
