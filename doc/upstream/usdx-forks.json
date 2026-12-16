@@ -64159,9 +64159,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+        "reason": "The eight UI changes build on the staging head assessed below. The Pascal declaration fixes, rating art lookup, metadata cards and display aspect handling belong to the Encore theme and carousel. Retain the USCE theme footers, Modern default and existing language selection.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/base/UIni.pas"
+        ],
+        "reviewedCommitCount": 8,
+        "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
       },
       "previousHead": "c55066c4db78a5a0547f4638d499d59566a4673c",
       "previousAssessment": {
@@ -67313,9 +67319,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+        "reason": "Playlist and Party initialization already precede CheckStartupSongIdentities(@ContinueStartup), which gates StartSingleSong. Same startup ordering patch as song-option.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/base/UMain.pas#L401-L430"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
       },
       "previousHead": "896249694f239b940e59093f14451b632566b1a1",
       "previousAssessment": {
@@ -71148,9 +71160,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+        "reason": "The loaded chart fingerprint and reload regression are adapted for website submissions in #587. Encore managed scores, theme migration, series filters and sorting rely on its own metadata and screens. Keep the existing OGG sounds and medley applause behavior.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/587",
+          "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/screens/controllers/UScreenSingController.pas"
+        ],
+        "reviewedCommitCount": 24,
+        "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
       }
     },
     {
@@ -71197,9 +71216,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "covered",
+        "assessedAt": "2026-12-16",
+        "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+        "reason": "Same startup patch as batocera (stable patch ID 646d4e08c0fe9ebd61b2c35679879e922dfa1413). ContinueStartup already runs after playlist and Party initialization.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/base/UMain.pas#L401-L430"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
       }
     }
   ],
