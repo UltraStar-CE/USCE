@@ -33,6 +33,7 @@ interface
 
 uses
   UCommon,
+  UCommandLine,
   UDataBase,
   UDisplay,
   UDLLManager,
@@ -2139,7 +2140,8 @@ begin
       end
     end else
     begin
-      select := ScreenSong.Interaction;
+      if Params.Song.IsSet then select := CatSongs.Selected
+      else select := ScreenSong.Interaction;
       ScreenSong.SongIndex := select;
       changed := true;
     end;
