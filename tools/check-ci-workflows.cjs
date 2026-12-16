@@ -50,7 +50,8 @@ assert.match(releaseDownloads, /ref: refs\/heads\/main\n +persist-credentials: f
 assert.match(workflow('platform-builds.yml'), /  build_deb:\n    needs: resolve\n    if: inputs\.release-version != ''/, 'Ubuntu packages must build for releases only');
 const linux = workflow('platform-builds.yml').split('  build_linux:\n')[1].split('  build_deb:\n')[0];
 assert.match(linux, /name: Build for Linux \(ARM64\)/, 'ARM64 binaries must build in platform CI');
-assert.match(linux, /make build\n/, 'Normal Linux CI must compile the binaries');
+assert.match(linux, /env USCE_RUN_SONG_TESTS=1 USCE_RUN_PARTY_TESTS=1 [^\n]*make build\n/,
+  'Run song and Party tests when compiling Linux binaries, before release packaging');
 assert.match(linux, /name: Build and verify release AppImage\n        if: inputs\.release-version != ''/, 'AppImages must build for releases only in platform CI');
 assert(!workflow('flatpak.yml').includes('pull_request:'), 'Flatpak packaging is release or manual only');
 assert(!workflow('linux-arm.yml').includes('pull_request:'), 'The experimental ARM packaging workflow is manual only');
