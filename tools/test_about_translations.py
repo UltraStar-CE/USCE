@@ -18,6 +18,11 @@ def about_entries(path):
 
 
 class AboutTranslationTests(unittest.TestCase):
+    def test_portuguese_about_is_complete(self):
+        active = {key for _, key, value, todo in about_entries(LANGUAGES / "Portuguese.ini")
+                  if value and not todo}
+        self.assertEqual(active, KEYS)
+
     def test_product_name(self):
         english = {key: value for _, key, value, todo in about_entries(LANGUAGES / "English.ini")
                    if not todo}
