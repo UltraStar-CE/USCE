@@ -36,7 +36,7 @@ interface
 uses
   UDisplayRoles,
   SysUtils,
-  SDL2;
+  UShortcutKeys, SDL2;
 
 var
   CheckMouseButton: boolean; // for checking mouse motion
@@ -1411,7 +1411,7 @@ begin
 
           if (Event.type_ = SDL_KEYDOWN) and (Event.key.keysym.sym = SDLK_RETURN) then
           begin
-            if (SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT) = KMOD_LALT) then
+            if (ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT) = KMOD_LALT) then
             begin
               if SwitchVideoMode(Mode_Fullscreen) = Mode_Fullscreen then Ini.FullScreen := 1
               else Ini.FullScreen := 0;

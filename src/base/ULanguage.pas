@@ -185,6 +185,10 @@ begin
 
     Entry[E].ID := S.Names[E];
     Entry[E].Text := S.ValueFromIndex[E];
+    {$IFDEF DARWIN}
+    Entry[E].Text := StringReplace(Entry[E].Text, 'Ctrl+', 'Cmd+', [rfReplaceAll]);
+    Entry[E].Text := StringReplace(Entry[E].Text, 'Strg+', 'Cmd+', [rfReplaceAll]);
+    {$ENDIF}
   end;
 
   S.Free;

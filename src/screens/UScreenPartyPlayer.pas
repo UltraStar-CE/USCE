@@ -46,6 +46,7 @@ uses
   UScreenPartyScore,
   UScreenPartyWin,
   UThemes,
+  UShortcutKeys,
   sdl2,
   SysUtils;
 
@@ -533,7 +534,7 @@ end;
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
 begin
   Result := inherited;
-  if ((PressedKey = SDLK_F8) and ((SDL_GetModState and KMOD_CTRL) <> 0) and
+  if ((PressedKey = SDLK_F8) and ((ShortcutModState and KMOD_CTRL) <> 0) and
       not FDesktopEdit and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> ''))) or
      ((PressedKey = SDLK_F9) and (FFormationId <> '')) then
   begin
@@ -573,7 +574,7 @@ function TScreenPartyPlayer.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
 begin
   Result := true;
   if not PressedDown then Exit;
-  if (PressedKey = SDLK_F8) and ((SDL_GetModState and KMOD_CTRL) <> 0) and
+  if (PressedKey = SDLK_F8) and ((ShortcutModState and KMOD_CTRL) <> 0) and
      not FDesktopEdit and (RemoteBridgeIPC.PartyFormationSupported or (FFormationId <> '')) then
   begin
     if not Repeated then ToggleFormation;
@@ -588,7 +589,7 @@ begin
   if HandleNameSuggestionKey(PressedKey) then Exit;
 
   if (PressedDown) then
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT)
   else
     SDL_ModState := 0;
