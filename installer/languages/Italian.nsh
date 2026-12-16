@@ -75,9 +75,9 @@ ${LangFileString} update_download_remain_hours " (ancora %u ore)"
 ; Welcome Page:
 
 ${LangFileString} page_welcome_title_update "Benvenuto nella procedura guidata di aggiornamento di ${name}"
-${LangFileString} page_welcome_txt_update "Questa procedura guidata ti accompagnerà nell'aggiornamento di ${name}. ${name} è un gioco di karaoke gratuito e open source, simile a SingStar.$\r$\n$\r$\n${publisher} ti augura buon divertimento.$\r$\n$\r$\nSito web del progetto:$\r$\n${homepage}$\r$\n$\r$\nForum di supporto:$\n$\r${forum}"
+${LangFileString} page_welcome_txt_update "Questa procedura guidata ti accompagnerà nell'aggiornamento di ${name}. ${name} è un gioco di karaoke gratuito e open source, simile a SingStar.$\r$\n$\r$\nBuon divertimento!$\r$\n$\r$\nSito web del progetto:$\r$\n${homepage}$\r$\n$\r$\nForum di supporto:$\n$\r${forum}"
 ${LangFileString} page_welcome_title "Benvenuto nella procedura guidata di installazione di ${name}"
-${LangFileString} page_welcome_txt "Questa procedura guidata ti accompagnerà nell'installazione di ${name}. ${name} è un gioco di karaoke gratuito e open source, simile a SingStar.$\r$\n$\r$\n${publisher} ti augura buon divertimento.$\r$\n$\r$\nSito web del progetto:$\r$\n${homepage}$\r$\n$\r$\nForum di supporto:$\r$\n${forum}"
+${LangFileString} page_welcome_txt "Questa procedura guidata ti accompagnerà nell'installazione di ${name}. ${name} è un gioco di karaoke gratuito e open source, simile a SingStar.$\r$\n$\r$\nBuon divertimento!$\r$\n$\r$\nSito web del progetto:$\r$\n${homepage}$\r$\n$\r$\nForum di supporto:$\r$\n${forum}"
 ${LangFileString} page_un_welcome_title "Benvenuto nella procedura guidata di disinstallazione di ${name}"
 
 ; Components Page:
