@@ -72,6 +72,8 @@ type
       ConfigFile: IPath;
       ScoreFile:  IPath;
       Song:       IPath;
+      AskPlayers: boolean;
+      ShowScores: boolean;
 
       Renderer: string;
       Lockdown: boolean;
@@ -99,6 +101,8 @@ const
   cIgnoreDuplicateSongs = 'ignore-duplicate-song-warnings';
   cMediaInterfaces = 'showinterfaces';
   cSong            = 'song';
+  cAskPlayers      = 'askplayers';
+  cShowScores      = 'showscores';
 
 
 implementation
@@ -146,6 +150,8 @@ begin
   writeln('  -song-display <lyrics-progress|lyrics|progress|none>');
   writeln('  -singing-display <full|notes-info|notes|info|none>');
   writeln('    Start locked playback with one playlist.');
+  writeln('  '+ Fmt(cAskPlayers) +' : With -song, show the player screen before singing');
+  writeln('  '+ Fmt(cShowScores) +' : With -song, show the score and highscore screens before exiting');
   writeln;
 
   platform.halt;
@@ -182,6 +188,8 @@ begin
   ConfigFile  := PATH_NONE;
   ScoreFile   := PATH_NONE;
   Song        := PATH_NONE;
+  AskPlayers  := False;
+  ShowScores  := False;
 end;
 
 {**
@@ -278,6 +286,10 @@ begin
       else if (Command = cIgnoreDuplicateSongs) or (Command = '-' + cIgnoreDuplicateSongs) or
         (Command = 'ignore-duplicate-songs') or (Command = '-ignore-duplicate-songs') then
         IgnoreDuplicateSongs := True
+      else if (Command = cAskPlayers) then
+        AskPlayers  := True
+      else if (Command = cShowScores) then
+        ShowScores  := True
       else if (Command = 'benchmark') then
         Benchmark   := True
       else if (Command = 'nolog') then
