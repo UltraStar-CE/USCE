@@ -71,6 +71,7 @@ type
       PlayersCountIID: integer;
       PlayerAvatar:  cardinal;
       PlayerName:    cardinal;
+      KnownNames: array of UTF8String;
       PlayerNameIID: integer;
       PlayerColor:   cardinal;
       PlayerColorIID: integer;
@@ -166,6 +167,8 @@ type
       function DifficultySegmentRect(PlayerID, Segment: integer): TMouseOverRect;
       procedure DrawCards;
       procedure RefreshVoice;
+      procedure LoadKnownNames;
+      procedure CycleName(Step: integer);
     public
       Goto_SingScreen: boolean; //If true then next Screen in SingScreen
 
@@ -212,6 +215,7 @@ implementation
 uses
 
   UCommandLine,
+  UDataBase,
   URecentNames,
   UAudioCalibration,
   UText,
@@ -902,6 +906,66 @@ begin
   end;
 end;
 
+// names that can be picked without a keyboard
+procedure TScreenName.LoadKnownNames;
+
+  procedure Add(const Name: UTF8String);
+  var
+    J: integer;
+  begin
+    if Trim(Name) = '' then
+      Exit;
+    for J := 0 to High(KnownNames) do
+      if UTF8CompareText(KnownNames[J], Name) = 0 then
+        Exit;
+    SetLength(KnownNames, Length(KnownNames) + 1);
+    KnownNames[High(KnownNames)] := Name;
+  end;
+
+var
+  I: integer;
+  Scored: TPlayerNameList;
+begin
+  SetLength(KnownNames, 0);
+  for I := 0 to High(Ini.NameTemplate) do
+    if Ini.NameTemplate[I] <> 'Template' + IntToStr(I+1) then
+      Add(Ini.NameTemplate[I]);
+  // a list of name templates is the list to pick from; without one, offer the names already in use
+  if Length(KnownNames) > 0 then
+    Exit;
+  for I := 0 to High(Ini.RecentNames) do
+    Add(Ini.RecentNames[I]);
+  Scored := DataBase.GetPlayerNames;
+  for I := 0 to High(Scored) do
+    Add(Scored[I]);
+  for I := 0 to UIni.IMaxPlayerCount-1 do
+    if Ini.Name[I] <> 'Player' + IntToStr(I+1) then
+      Add(Ini.Name[I]);
+end;
+
+procedure TScreenName.CycleName(Step: integer);
+var
+  I, Index: integer;
+begin
+  if Length(KnownNames) = 0 then LoadKnownNames;
+  if Length(KnownNames) = 0 then Exit;
+
+  Index := -1;
+  for I := 0 to High(KnownNames) do
+    if UTF8CompareText(KnownNames[I], PlayerNames[PlayerIndex]) = 0 then
+    begin
+      Index := I;
+      Break;
+    end;
+
+  if (Index < 0) and (Step < 0) then
+    Index := 0;
+  Index := (Index + Step + Length(KnownNames)) mod Length(KnownNames);
+
+  PlayerNames[PlayerIndex] := KnownNames[Index];
+  Button[PlayerName].Text[0].Text := KnownNames[Index];
+end;
+
 function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
   var
     I: integer;
@@ -917,6 +981,7 @@ function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
     if isAlternate then
     begin
       Ini.NameTemplate[index] := Button[PlayerName].Text[0].Text;
+      SetLength(KnownNames, 0);
     end
     else
     begin
@@ -1051,6 +1116,7 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Change);
           if Interaction = PlayerMicIID then ChangeMic(1);
+          if Interaction = PlayerNameIID then CycleName(1);
 
           if (Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID]) then
             InteractInc;
@@ -1098,6 +1164,7 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Change);
           if Interaction = PlayerMicIID then ChangeMic(-1);
+          if Interaction = PlayerNameIID then CycleName(-1);
 
           if (Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID]) then
             InteractDec;
@@ -2031,6 +2098,7 @@ begin
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 
   Ini.ReloadNames;
+  SetLength(KnownNames, 0);
   RemoteBridgeIPC.RefreshRemoteInputs(true);
   if Party.bPartyGame then
   begin
