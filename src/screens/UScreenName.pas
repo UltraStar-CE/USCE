@@ -210,6 +210,7 @@ implementation
 
 uses
 
+  UCommandLine,
   URecentNames,
   UAudioCalibration,
   UText,
@@ -886,7 +887,9 @@ begin
     AudioPlayback.SetVolume(1.0);
     ScreenSong.StopMusicPreview();
     ScreenSong.StopVideoPreview();
-    if ScreenContinuousPlayback.WaitingForPlayers then
+    if Params.Song.IsSet then
+      FadeTo(@ScreenSing)
+    else if ScreenContinuousPlayback.WaitingForPlayers then
       ScreenContinuousPlayback.PlayersReady
     else ScreenSong.StartSong;
     GoTo_SingScreen := false;
