@@ -63854,311 +63854,65 @@
     {
       "repository": "DasDeX/USDX-Encore-",
       "branch": "encore/ui-ratings-v1",
-      "head": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
+      "head": "1e645bf169e07d296f1bd2ebf0a68b61d5a56e95",
       "upstreamHead": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
-      "comparisonBase": "c55066c4db78a5a0547f4638d499d59566a4673c",
+      "comparisonBase": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
       "comparisonKind": "since-checkpoint",
-      "ahead": 32,
+      "ahead": 2,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c55066c4db78a5a0547f4638d499d59566a4673c...93bf57cb084066fe5d9676b90b02ebded3a6c034",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/93bf57cb084066fe5d9676b90b02ebded3a6c034...1e645bf169e07d296f1bd2ebf0a68b61d5a56e95",
       "novelCommits": [
         {
-          "sha": "49534fea042c71bd24382298b139844f1c939cd9",
-          "title": "B249c.2: declare theme fields before methods for Free Pascal",
+          "sha": "35041e4ffabf983154cc2b98f4a92c97dc9b9cde",
+          "title": "Align the Encore carousel card, shared footer and highscores",
           "author": "DasDeX",
-          "authoredAt": "2026-12-16T14:02:25Z"
+          "authoredAt": "2026-12-16T17:29:33Z"
         },
         {
-          "sha": "a210e3356c86c97034fcabded5d9e2b416929046",
-          "title": "B249c.2: avoid undeclared Max in theme migration fallback",
+          "sha": "1e645bf169e07d296f1bd2ebf0a68b61d5a56e95",
+          "title": "Map the Encore song footer to J search and G song worlds",
           "author": "DasDeX",
-          "authoredAt": "2026-12-16T14:06:36Z"
-        },
-        {
-          "sha": "6ea5723c8dc1c1d721f65c853075f8325492c57c",
-          "title": "Encore: share two-row footer and align song metadata",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:27:59Z"
-        },
-        {
-          "sha": "02955cc0dc077f479ecdf07fa41b443739c4ebd0",
-          "title": "Encore: keep footer geometry and key assertions on shared component",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:29:33Z"
-        },
-        {
-          "sha": "191e350c67aa9c036aa570bc03044ff3d66d739e",
-          "title": "Encore: keep cover proportions and distinguish the focused song",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:50:00Z"
-        },
-        {
-          "sha": "c0821debd60907eb4939b05932e8d42bfcda8d8f",
-          "title": "Encore: keep long song headings readable in the info card",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T16:12:06Z"
-        },
-        {
-          "sha": "e0415db47429a4e16e3ebe541340f0010f0c5b33",
-          "title": "Polish Encore carousel and resolve rating art by typed name",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T16:59:31Z"
-        },
-        {
-          "sha": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
-          "title": "Ship the canonical Encore theme and default to German",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T17:14:21Z"
+          "authoredAt": "2026-12-16T17:43:34Z"
         }
       ],
-      "ignoredKnownHistoryCommitCount": 24,
+      "ignoredKnownHistoryCommitCount": 0,
       "ignoredUpstreamCommitCount": 0,
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "15afe0c86780f7713445f081f3f0a3c00265b388",
-          "title": "B249b: remove two unreferenced legacy UI sound assets from distribution",
+          "sha": "35041e4ffabf983154cc2b98f4a92c97dc9b9cde",
+          "title": "Align the Encore carousel card, shared footer and highscores",
           "author": "DasDeX",
-          "authoredAt": "2026-12-16T05:23:48Z"
+          "authoredAt": "2026-12-16T17:29:33Z"
         },
         {
-          "sha": "b10bfb7ca75abeab6be1f14d834bbe6e38a499b2",
-          "title": "B249c.1: retain applause and play once for naturally completed songs",
+          "sha": "1e645bf169e07d296f1bd2ebf0a68b61d5a56e95",
+          "title": "Map the Encore song footer to J search and G song worlds",
           "author": "DasDeX",
-          "authoredAt": "2026-12-16T05:39:22Z"
-        },
-        {
-          "sha": "59c1a978bc8d4a5db217244bcdaf0da190f79d60",
-          "title": "Derive Encore chart fingerprint from the parsed stream",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T12:27:48Z"
-        },
-        {
-          "sha": "56e17a21d4e9392388d28c8d58bf9854248282ee",
-          "title": "Use fresh chart fingerprint before managed normal play",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T12:27:50Z"
-        },
-        {
-          "sha": "f0ac7b2cf4ab20debdcc5e3157f45ebc5c7afb9e",
-          "title": "Regression-test managed score booking after real chart reload",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T12:27:55Z"
-        },
-        {
-          "sha": "32029215794cdea125288d783bd54890e69a2d97",
-          "title": "B249c.2: game/Encore/test_theme.py",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:47Z"
-        },
-        {
-          "sha": "78f6dd63c8408a088aa7e0a3d96588f6a617d7be",
-          "title": "B249c.2: game/languages/English.ini",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:50Z"
-        },
-        {
-          "sha": "df838a8b88f078e5e752b6d92d0a4e561181c0a0",
-          "title": "B249c.2: game/languages/German.ini",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:51Z"
-        },
-        {
-          "sha": "773b57c58d9a4092a3b398c1f203bb2a7a0ce76c",
-          "title": "B249c.2: src/base/UIni.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:53Z"
-        },
-        {
-          "sha": "191436290fb6fe45083b84b0da107f3e2093767e",
-          "title": "B249c.2: src/base/USkins.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:54Z"
-        },
-        {
-          "sha": "92b0098323adb72d392dbeab824b6a9dc1cc9d2c",
-          "title": "B249c.2: src/base/UThemes.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:56Z"
-        },
-        {
-          "sha": "b7d082ea0778977eae95b06ce23e38d13276348d",
-          "title": "B249c.2: src/menu/UDisplay.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:55:58Z"
-        },
-        {
-          "sha": "7114dae2cadbd3fdfd42adffb6bf0cd8c8ff5402",
-          "title": "B249c.2: src/screens/UScreenLoading.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:00Z"
-        },
-        {
-          "sha": "7166dedc43d7e5d60e52146bbdaf182cd7952b76",
-          "title": "B249c.2: src/screens/UScreenMain.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:01Z"
-        },
-        {
-          "sha": "1f9876cbb357af63cd346b2bb0a5ed1f7aef8d6f",
-          "title": "B249c.2: src/screens/UScreenOptions.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:03Z"
-        },
-        {
-          "sha": "571efcf2a17f149fd0de4b90ed5fa08f3a728c17",
-          "title": "B249c.2: src/screens/UScreenOptionsAdvanced.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:04Z"
-        },
-        {
-          "sha": "570af52ebc4546823770116b0a2d1fa592b636f0",
-          "title": "B249c.2: src/screens/UScreenOptionsEncore.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:05Z"
-        },
-        {
-          "sha": "47fd2506fa10bdb5e220e2eec52f9c82fa5a8486",
-          "title": "B249c.2: src/screens/UScreenPopup.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:07Z"
-        },
-        {
-          "sha": "65727aa745762d23152bde5cbff7b61fb34ce93c",
-          "title": "B249c.2: src/screens/UScreenScore.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:09Z"
-        },
-        {
-          "sha": "896921427c27bf64bcdf7a89869976a86fecaa02",
-          "title": "B249c.2: src/screens/UScreenSong.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:11Z"
-        },
-        {
-          "sha": "8b8ac41ac3a61146d066da1a1f804b7591f0e04e",
-          "title": "B249c.2: src/screens/UScreenSongJumpto.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:13Z"
-        },
-        {
-          "sha": "2c97e737caf5eed84715e767356e9fa1c92bf1a1",
-          "title": "B249c.2: src/screens/UScreenSongMenu.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:15Z"
-        },
-        {
-          "sha": "0dc324e29c76b2251efabcdf756eeacbd9900cbe",
-          "title": "B249c.2: src/screens/controllers/UScreenSingController.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:17Z"
-        },
-        {
-          "sha": "82429d74cab1345a53a7829d1442d6f307a5084e",
-          "title": "B249c.2: src/screens/views/UScreenSingView.pas",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T13:56:19Z"
-        },
-        {
-          "sha": "49534fea042c71bd24382298b139844f1c939cd9",
-          "title": "B249c.2: declare theme fields before methods for Free Pascal",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T14:02:25Z"
-        },
-        {
-          "sha": "a210e3356c86c97034fcabded5d9e2b416929046",
-          "title": "B249c.2: avoid undeclared Max in theme migration fallback",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T14:06:36Z"
-        },
-        {
-          "sha": "6ea5723c8dc1c1d721f65c853075f8325492c57c",
-          "title": "Encore: share two-row footer and align song metadata",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:27:59Z"
-        },
-        {
-          "sha": "02955cc0dc077f479ecdf07fa41b443739c4ebd0",
-          "title": "Encore: keep footer geometry and key assertions on shared component",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:29:33Z"
-        },
-        {
-          "sha": "191e350c67aa9c036aa570bc03044ff3d66d739e",
-          "title": "Encore: keep cover proportions and distinguish the focused song",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:50:00Z"
-        },
-        {
-          "sha": "c0821debd60907eb4939b05932e8d42bfcda8d8f",
-          "title": "Encore: keep long song headings readable in the info card",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T16:12:06Z"
-        },
-        {
-          "sha": "e0415db47429a4e16e3ebe541340f0010f0c5b33",
-          "title": "Polish Encore carousel and resolve rating art by typed name",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T16:59:31Z"
-        },
-        {
-          "sha": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
-          "title": "Ship the canonical Encore theme and default to German",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T17:14:21Z"
+          "authoredAt": "2026-12-16T17:43:34Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "49534fea042c71bd24382298b139844f1c939cd9",
-          "title": "B249c.2: declare theme fields before methods for Free Pascal",
+          "sha": "35041e4ffabf983154cc2b98f4a92c97dc9b9cde",
+          "title": "Align the Encore carousel card, shared footer and highscores",
           "author": "DasDeX",
-          "authoredAt": "2026-12-16T14:02:25Z"
+          "authoredAt": "2026-12-16T17:29:33Z"
         },
         {
-          "sha": "a210e3356c86c97034fcabded5d9e2b416929046",
-          "title": "B249c.2: avoid undeclared Max in theme migration fallback",
+          "sha": "1e645bf169e07d296f1bd2ebf0a68b61d5a56e95",
+          "title": "Map the Encore song footer to J search and G song worlds",
           "author": "DasDeX",
-          "authoredAt": "2026-12-16T14:06:36Z"
-        },
-        {
-          "sha": "6ea5723c8dc1c1d721f65c853075f8325492c57c",
-          "title": "Encore: share two-row footer and align song metadata",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:27:59Z"
-        },
-        {
-          "sha": "02955cc0dc077f479ecdf07fa41b443739c4ebd0",
-          "title": "Encore: keep footer geometry and key assertions on shared component",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:29:33Z"
-        },
-        {
-          "sha": "191e350c67aa9c036aa570bc03044ff3d66d739e",
-          "title": "Encore: keep cover proportions and distinguish the focused song",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T15:50:00Z"
-        },
-        {
-          "sha": "c0821debd60907eb4939b05932e8d42bfcda8d8f",
-          "title": "Encore: keep long song headings readable in the info card",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T16:12:06Z"
-        },
-        {
-          "sha": "e0415db47429a4e16e3ebe541340f0010f0c5b33",
-          "title": "Polish Encore carousel and resolve rating art by typed name",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T16:59:31Z"
-        },
-        {
-          "sha": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
-          "title": "Ship the canonical Encore theme and default to German",
-          "author": "DasDeX",
-          "authoredAt": "2026-12-16T17:14:21Z"
+          "authoredAt": "2026-12-16T17:43:34Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
+      "previousAssessment": {
         "decision": "not-applicable",
         "assessedAt": "2026-12-16",
         "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
@@ -64168,19 +63922,6 @@
         ],
         "reviewedCommitCount": 8,
         "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
-      },
-      "previousHead": "c55066c4db78a5a0547f4638d499d59566a4673c",
-      "previousAssessment": {
-        "decision": "tracked",
-        "assessedAt": "2026-12-16",
-        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
-        "reason": "Controller removal could leave a mouse repeat worker using the removed object. The isolated controller port is tracked separately in #585. The remaining Encore changes implement its attract loop, input drain, audio programs, timed video and lyrics, six-tile hub, branded icons and shaders. USCE has no matching attract or hub contract.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/pull/585",
-          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/src/screens/UScreenMain.pas"
-        ],
-        "reviewedCommitCount": 28,
-        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       },
       "assessmentHistory": [
         {
@@ -67278,25 +67019,245 @@
             "reviewedCommitCount": 28,
             "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
           }
+        },
+        {
+          "head": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
+          "commits": [
+            {
+              "sha": "15afe0c86780f7713445f081f3f0a3c00265b388",
+              "title": "B249b: remove two unreferenced legacy UI sound assets from distribution",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T05:23:48Z"
+            },
+            {
+              "sha": "b10bfb7ca75abeab6be1f14d834bbe6e38a499b2",
+              "title": "B249c.1: retain applause and play once for naturally completed songs",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T05:39:22Z"
+            },
+            {
+              "sha": "59c1a978bc8d4a5db217244bcdaf0da190f79d60",
+              "title": "Derive Encore chart fingerprint from the parsed stream",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T12:27:48Z"
+            },
+            {
+              "sha": "56e17a21d4e9392388d28c8d58bf9854248282ee",
+              "title": "Use fresh chart fingerprint before managed normal play",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T12:27:50Z"
+            },
+            {
+              "sha": "f0ac7b2cf4ab20debdcc5e3157f45ebc5c7afb9e",
+              "title": "Regression-test managed score booking after real chart reload",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T12:27:55Z"
+            },
+            {
+              "sha": "32029215794cdea125288d783bd54890e69a2d97",
+              "title": "B249c.2: game/Encore/test_theme.py",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:47Z"
+            },
+            {
+              "sha": "78f6dd63c8408a088aa7e0a3d96588f6a617d7be",
+              "title": "B249c.2: game/languages/English.ini",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:50Z"
+            },
+            {
+              "sha": "df838a8b88f078e5e752b6d92d0a4e561181c0a0",
+              "title": "B249c.2: game/languages/German.ini",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:51Z"
+            },
+            {
+              "sha": "773b57c58d9a4092a3b398c1f203bb2a7a0ce76c",
+              "title": "B249c.2: src/base/UIni.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:53Z"
+            },
+            {
+              "sha": "191436290fb6fe45083b84b0da107f3e2093767e",
+              "title": "B249c.2: src/base/USkins.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:54Z"
+            },
+            {
+              "sha": "92b0098323adb72d392dbeab824b6a9dc1cc9d2c",
+              "title": "B249c.2: src/base/UThemes.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:56Z"
+            },
+            {
+              "sha": "b7d082ea0778977eae95b06ce23e38d13276348d",
+              "title": "B249c.2: src/menu/UDisplay.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:55:58Z"
+            },
+            {
+              "sha": "7114dae2cadbd3fdfd42adffb6bf0cd8c8ff5402",
+              "title": "B249c.2: src/screens/UScreenLoading.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:00Z"
+            },
+            {
+              "sha": "7166dedc43d7e5d60e52146bbdaf182cd7952b76",
+              "title": "B249c.2: src/screens/UScreenMain.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:01Z"
+            },
+            {
+              "sha": "1f9876cbb357af63cd346b2bb0a5ed1f7aef8d6f",
+              "title": "B249c.2: src/screens/UScreenOptions.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:03Z"
+            },
+            {
+              "sha": "571efcf2a17f149fd0de4b90ed5fa08f3a728c17",
+              "title": "B249c.2: src/screens/UScreenOptionsAdvanced.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:04Z"
+            },
+            {
+              "sha": "570af52ebc4546823770116b0a2d1fa592b636f0",
+              "title": "B249c.2: src/screens/UScreenOptionsEncore.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:05Z"
+            },
+            {
+              "sha": "47fd2506fa10bdb5e220e2eec52f9c82fa5a8486",
+              "title": "B249c.2: src/screens/UScreenPopup.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:07Z"
+            },
+            {
+              "sha": "65727aa745762d23152bde5cbff7b61fb34ce93c",
+              "title": "B249c.2: src/screens/UScreenScore.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:09Z"
+            },
+            {
+              "sha": "896921427c27bf64bcdf7a89869976a86fecaa02",
+              "title": "B249c.2: src/screens/UScreenSong.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:11Z"
+            },
+            {
+              "sha": "8b8ac41ac3a61146d066da1a1f804b7591f0e04e",
+              "title": "B249c.2: src/screens/UScreenSongJumpto.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:13Z"
+            },
+            {
+              "sha": "2c97e737caf5eed84715e767356e9fa1c92bf1a1",
+              "title": "B249c.2: src/screens/UScreenSongMenu.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:15Z"
+            },
+            {
+              "sha": "0dc324e29c76b2251efabcdf756eeacbd9900cbe",
+              "title": "B249c.2: src/screens/controllers/UScreenSingController.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:17Z"
+            },
+            {
+              "sha": "82429d74cab1345a53a7829d1442d6f307a5084e",
+              "title": "B249c.2: src/screens/views/UScreenSingView.pas",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T13:56:19Z"
+            },
+            {
+              "sha": "49534fea042c71bd24382298b139844f1c939cd9",
+              "title": "B249c.2: declare theme fields before methods for Free Pascal",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T14:02:25Z"
+            },
+            {
+              "sha": "a210e3356c86c97034fcabded5d9e2b416929046",
+              "title": "B249c.2: avoid undeclared Max in theme migration fallback",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T14:06:36Z"
+            },
+            {
+              "sha": "6ea5723c8dc1c1d721f65c853075f8325492c57c",
+              "title": "Encore: share two-row footer and align song metadata",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T15:27:59Z"
+            },
+            {
+              "sha": "02955cc0dc077f479ecdf07fa41b443739c4ebd0",
+              "title": "Encore: keep footer geometry and key assertions on shared component",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T15:29:33Z"
+            },
+            {
+              "sha": "191e350c67aa9c036aa570bc03044ff3d66d739e",
+              "title": "Encore: keep cover proportions and distinguish the focused song",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T15:50:00Z"
+            },
+            {
+              "sha": "c0821debd60907eb4939b05932e8d42bfcda8d8f",
+              "title": "Encore: keep long song headings readable in the info card",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T16:12:06Z"
+            },
+            {
+              "sha": "e0415db47429a4e16e3ebe541340f0010f0c5b33",
+              "title": "Polish Encore carousel and resolve rating art by typed name",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T16:59:31Z"
+            },
+            {
+              "sha": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
+              "title": "Ship the canonical Encore theme and default to German",
+              "author": "DasDeX",
+              "authoredAt": "2026-12-16T17:14:21Z"
+            }
+          ],
+          "assessment": {
+            "decision": "not-applicable",
+            "assessedAt": "2026-12-16",
+            "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+            "reason": "The eight UI changes build on the staging head assessed below. The Pascal declaration fixes, rating art lookup, metadata cards and display aspect handling belong to the Encore theme and carousel. Retain the USCE theme footers, Modern default and existing language selection.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/base/UIni.pas"
+            ],
+            "reviewedCommitCount": 8,
+            "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
+          }
         }
       ]
     },
     {
       "repository": "zognic/USDX",
       "branch": "batocera",
-      "head": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
+      "head": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
       "upstreamHead": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
-      "comparisonBase": "896249694f239b940e59093f14451b632566b1a1",
+      "comparisonBase": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
       "comparisonKind": "since-checkpoint",
-      "ahead": 1,
+      "ahead": 3,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/896249694f239b940e59093f14451b632566b1a1...d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b...97366bf99aec1eaec4bbeb3037aca3575ce11edd",
       "novelCommits": [
         {
-          "sha": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
-          "title": "Start the -song song once everything is initialised",
+          "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
+          "title": "Add -askplayers, and pick known player names without a keyboard",
           "author": "zognic",
-          "authoredAt": "2026-12-16T08:21:03Z"
+          "authoredAt": "2026-12-16T21:23:30Z"
+        },
+        {
+          "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
+          "title": "CI: give the smoke test its own config and score files",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T21:54:50Z"
+        },
+        {
+          "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+          "title": "Player screen: when name templates are set, pick among them only",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T22:37:20Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -67304,21 +67265,51 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
-          "title": "Start the -song song once everything is initialised",
+          "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
+          "title": "Add -askplayers, and pick known player names without a keyboard",
           "author": "zognic",
-          "authoredAt": "2026-12-16T08:21:03Z"
+          "authoredAt": "2026-12-16T21:23:30Z"
+        },
+        {
+          "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
+          "title": "CI: give the smoke test its own config and score files",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T21:54:50Z"
+        },
+        {
+          "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+          "title": "Player screen: when name templates are set, pick among them only",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T22:37:20Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
-          "title": "Start the -song song once everything is initialised",
+          "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
+          "title": "Add -askplayers, and pick known player names without a keyboard",
           "author": "zognic",
-          "authoredAt": "2026-12-16T08:21:03Z"
+          "authoredAt": "2026-12-16T21:23:30Z"
+        },
+        {
+          "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
+          "title": "CI: give the smoke test its own config and score files",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T21:54:50Z"
+        },
+        {
+          "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+          "title": "Player screen: when name templates are set, pick among them only",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T22:37:20Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
+      "previousAssessment": {
         "decision": "covered",
         "assessedAt": "2026-12-16",
         "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
@@ -67328,19 +67319,6 @@
         ],
         "reviewedCommitCount": 1,
         "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
-      },
-      "previousHead": "896249694f239b940e59093f14451b632566b1a1",
-      "previousAssessment": {
-        "decision": "covered",
-        "assessedAt": "2026-12-16",
-        "assessedAgainst": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
-        "reason": "USCE already routes -song through StartSingleSong and tests song completion. Keep the cross-platform build matrix instead of the Batocera-only workflow.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/src/base/UMain.pas",
-          "https://github.com/UltraStar-CE/USCE/blob/6bf2fd5b39718f77f8f2462402a250ae6819edea/tools/test_song_completion.py"
-        ],
-        "reviewedCommitCount": 2,
-        "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
       },
       "assessmentHistory": [
         {
@@ -67370,6 +67348,28 @@
             ],
             "reviewedCommitCount": 2,
             "scope": "Original author dates after 2026-09-16T04:42:26.252Z. Shared and previously assessed history excluded."
+          }
+        },
+        {
+          "head": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
+          "commits": [
+            {
+              "sha": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
+              "title": "Start the -song song once everything is initialised",
+              "author": "zognic",
+              "authoredAt": "2026-12-16T08:21:03Z"
+            }
+          ],
+          "assessment": {
+            "decision": "covered",
+            "assessedAt": "2026-12-16",
+            "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+            "reason": "Playlist and Party initialization already precede CheckStartupSongIdentities(@ContinueStartup), which gates StartSingleSong. Same startup ordering patch as song-option.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/base/UMain.pas#L401-L430"
+            ],
+            "reviewedCommitCount": 1,
+            "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
           }
         }
       ]
@@ -71225,6 +71225,134 @@
         ],
         "reviewedCommitCount": 1,
         "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
+      }
+    },
+    {
+      "repository": "zognic/USDX",
+      "branch": "player-names-without-keyboard",
+      "head": "008003c6fa9a1094792fa572abe1cd1a8882fdac",
+      "upstreamHead": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+      "comparisonBase": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1104,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e7c7957d13157baaf8bac14b56c6300e597d1c62...008003c6fa9a1094792fa572abe1cd1a8882fdac",
+      "novelCommits": [
+        {
+          "sha": "008003c6fa9a1094792fa572abe1cd1a8882fdac",
+          "title": "Player screen: pick a name with left and right",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "008003c6fa9a1094792fa572abe1cd1a8882fdac",
+          "title": "Player screen: pick a name with left and right",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "008003c6fa9a1094792fa572abe1cd1a8882fdac",
+          "title": "Player screen: pick a name with left and right",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "zognic/USDX",
+      "branch": "pr-test",
+      "head": "9c26ac525e23984bea1f6b974577e32f0a245ea8",
+      "upstreamHead": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+      "comparisonBase": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+      "comparisonKind": "outside-usce",
+      "ahead": 4,
+      "behind": 1104,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e7c7957d13157baaf8bac14b56c6300e597d1c62...9c26ac525e23984bea1f6b974577e32f0a245ea8",
+      "novelCommits": [
+        {
+          "sha": "5b1ed2e2e409e65d911e6e4d6db56cd065018d55",
+          "title": "Add -askplayers and -showscores options to single song mode",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "49601e5a8de808e75305ae83ec612efa9c27a9be",
+          "title": "Merge branch 'player-names-without-keyboard' into pr-test",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "9c26ac525e23984bea1f6b974577e32f0a245ea8",
+          "title": "CI for the two pull request branches (not for upstream)",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 1,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "008003c6fa9a1094792fa572abe1cd1a8882fdac",
+          "title": "Player screen: pick a name with left and right",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "5b1ed2e2e409e65d911e6e4d6db56cd065018d55",
+          "title": "Add -askplayers and -showscores options to single song mode",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "49601e5a8de808e75305ae83ec612efa9c27a9be",
+          "title": "Merge branch 'player-names-without-keyboard' into pr-test",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "9c26ac525e23984bea1f6b974577e32f0a245ea8",
+          "title": "CI for the two pull request branches (not for upstream)",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "5b1ed2e2e409e65d911e6e4d6db56cd065018d55",
+          "title": "Add -askplayers and -showscores options to single song mode",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "49601e5a8de808e75305ae83ec612efa9c27a9be",
+          "title": "Merge branch 'player-names-without-keyboard' into pr-test",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        },
+        {
+          "sha": "9c26ac525e23984bea1f6b974577e32f0a245ea8",
+          "title": "CI for the two pull request branches (not for upstream)",
+          "author": "zognic",
+          "authoredAt": "2026-12-16T23:10:38Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
       }
     }
   ],
