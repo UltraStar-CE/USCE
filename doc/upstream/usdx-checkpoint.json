@@ -1,51 +1,36 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "c79ca8ca4afe0a6b23f26215140b6f30316ed806",
-  "sha": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+  "from": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+  "sha": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
   "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/c79ca8ca4afe0a6b23f26215140b6f30316ed806...e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/e62ba9f02c9cc03883cbc741a1ff4620f4666f31...3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
   "commits": [
     {
-      "sha": "cdd480dab7c3614c8744d7ea3bfa478835bfcba1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/cdd480dab7c3614c8744d7ea3bfa478835bfcba1",
-      "authoredAt": "2026-12-11T20:12:29Z",
-      "subject": "ci: add aarch64 Linux AppImage build"
+      "sha": "79de9e42dc996340e516500c64c76f15e6b02d9a",
+      "url": "https://github.com/UltraStar-CE/USCE/commit/79de9e42dc996340e516500c64c76f15e6b02d9a",
+      "authoredAt": "2026-12-12T14:11:58Z",
+      "subject": "refactor LoadPlayersColors to have less hardcoding"
     },
     {
-      "sha": "9547d1fd7a3725a8a481bbac699493bac4c9835e",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/9547d1fd7a3725a8a481bbac699493bac4c9835e",
-      "authoredAt": "2026-12-14T22:38:32Z",
-      "subject": "build: keep libwebp NEON enabled on aarch64"
-    },
-    {
-      "sha": "47f35e6fbe6fb4c34e01aad298f0da0cf9caf2a3",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/47f35e6fbe6fb4c34e01aad298f0da0cf9caf2a3",
-      "authoredAt": "2026-12-15T13:54:28Z",
-      "subject": "build: build projectM with GLES on aarch64"
-    },
-    {
-      "sha": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
-      "authoredAt": "2026-12-15T23:40:15Z",
-      "subject": "Merge pull request #1526 from UltraStar-Deluxe/feat/linux-aarch64-appimage"
+      "sha": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+      "url": "https://github.com/UltraStar-CE/USCE/commit/3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+      "authoredAt": "2026-12-17T15:44:10Z",
+      "subject": "Merge pull request #1528 from UltraStar-Deluxe/refactor-loadplayerscolors"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-16",
-    "assessedAgainst": "4437099d64fd4545174a97e99f681ca4eb075b9d",
+    "assessedAt": "2026-12-17",
+    "assessedAgainst": "cda4b699a6d34df4c21ab0f17c45477442c72be6",
     "outcomes": {
-      "cdd480dab7c3": "USCE #564 adopts the ARM64 AppImage build by basisbit with a Debian 12 toolchain and retains native binary archives, Debian packages and Flatpaks.",
-      "9547d1fd7a37": "The port retains ARM64 NEON for libwebp.",
-      "47f35e6fbe6f": "The port selects GLES for ARM64 projectM and desktop OpenGL for x86-64.",
-      "e62ba9f02c9c": "USDX #1526 merge. Its first-parent patch matches the upstream branch delta."
+      "79de9e42dc99": "USCE #569 already adopted the player color loop by barbeque-squared. Both patches have stable patch ID d5e1870cb7a856ad2eb062ef1ff12b6a2262f9e0.",
+      "3e3f4c8eee55": "USDX #1528 merge has the same first-parent diff as the feature patch. No further changes."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1526"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1528"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/564",
-      "https://github.com/UltraStar-CE/USCE/actions/runs/49737581528"
+      "https://github.com/UltraStar-CE/USCE/pull/569"
     ]
   }
 }
