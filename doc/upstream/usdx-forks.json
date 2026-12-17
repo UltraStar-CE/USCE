@@ -63907,9 +63907,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "assessedAt": "2026-12-17",
+        "assessedAgainst": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+        "reason": "The rating carousel card, shared footer, highscore placement and J/G shortcuts depend on Encore song worlds and its dedicated theme. USCE keeps the existing browser, search and theme controls.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/e7c7957d13157baaf8bac14b56c6300e597d1c62/src/screens/UScreenSong.pas"
+        ],
+        "reviewedCommitCount": 2,
+        "scope": "Original author dates after 2026-09-17T18:00:03.070Z. Shared and previously assessed history excluded."
       },
       "previousHead": "93bf57cb084066fe5d9676b90b02ebded3a6c034",
       "previousAssessment": {
@@ -67304,9 +67310,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-17",
+        "assessedAgainst": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+        "reason": "The launch options and keyboard-free singer picker are covered by the dedicated source ports. The picker already restricts choices to configured templates when present. The smoke fixture changes target the Batocera workflow.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/589",
+          "https://github.com/UltraStar-CE/USCE/pull/590"
+        ],
+        "reviewedCommitCount": 3,
+        "scope": "Original author dates after 2026-09-17T18:00:03.070Z. Shared and previously assessed history excluded."
       },
       "previousHead": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
       "previousAssessment": {
@@ -71265,9 +71278,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-17",
+        "assessedAgainst": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+        "reason": "Identical head to USDX #1535. USCE #590 adapts this to the existing recent names and dynamic interaction IDs.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/590"
+        ],
+        "reviewedCommitCount": 1,
+        "scope": "Original author dates after 2026-09-17T18:00:03.070Z. Shared and previously assessed history excluded."
       }
     },
     {
@@ -71350,9 +71369,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-17",
+        "assessedAgainst": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+        "reason": "Combines the two known source heads. The additional test workflow replaces upstream CI for this fork only. USCE retains its own platform checks and separate tested ports.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/589",
+          "https://github.com/UltraStar-CE/USCE/pull/590"
+        ],
+        "reviewedCommitCount": 3,
+        "scope": "Original author dates after 2026-09-17T18:00:03.070Z. Shared and previously assessed history excluded."
       }
     }
   ],
