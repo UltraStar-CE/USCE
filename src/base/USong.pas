@@ -234,7 +234,7 @@ type
     constructor Create(const aFileName : IPath); overload;
     destructor  Destroy; override;
     function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
-    function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
+    function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false; ForPlayback: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
     function    TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
     function    TryMedleyClipEnd(const Range: TMedley; MaxSeconds: integer; out ClipEndBeat: integer): boolean;
@@ -2276,7 +2276,7 @@ begin
   Result := ReadTXTHeader(Stream, false, DefaultEncoding, AgeCountry);
 end;
 
-function TSong.Analyse(const ReadCustomTags: Boolean; DuetChange: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real; ForceLoadNotes: boolean): boolean;
+function TSong.Analyse(const ReadCustomTags: Boolean; DuetChange: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real; ForceLoadNotes, ForPlayback: boolean): boolean;
 var
   SongFile: TTextFileStream;
   FileNamePath: IPath;
@@ -2311,6 +2311,19 @@ begin
       CurrentSong := Self;
       NotesLoaded := LoadOpenedSong(SongFile, FileNamePath, DuetChange, OutOfBoundsToFreestyle, AudioLength);
       Result := Result and NotesLoaded;
+      // The website score must describe the chart we parsed, even if the
+      // library changes before playback starts. Keep scanning lazy.
+      if Result and ForPlayback then
+      begin
+        FMD5Cached := true;
+        FMD5 := '';
+        try
+          FMD5 := MD5SongFile(SongFile);
+        except
+          on E: Exception do
+            Log.LogWarn('Failed to compute playback MD5: ' + E.Message, 'TSong.Analyse');
+        end;
+      end;
     end;
 
     if Result and NotesLoaded and (Medley.Source <> msTag) then
