@@ -52,6 +52,7 @@ uses
   UPartyMicHandoff,
   UPartyHandoffPresenter,
   UPartyTempo,
+  {$IFDEF LINUX}UDuetLink,{$ENDIF}
   UPath,
   URenderer,
   UScreenSingView,
@@ -105,6 +106,10 @@ type
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
+    {$IFDEF LINUX}
+    FDuet: TDuetLink;
+    FWaitingForPeer: boolean;
+    {$ENDIF}
     FPlaybackMedleySong: TSong;
     FOriginalMedley: TMedley;
     FPerformanceMessageVisible: boolean;
@@ -121,6 +126,11 @@ type
     procedure LoadNextSong();
     procedure SongError();
     procedure ResetLinesAndLyrics();
+    {$IFDEF LINUX}
+    function DuetSample: TDuetSample;
+    procedure PrepareDuet;
+    {$ENDIF}
+    procedure BeginPlayback;
     procedure ClearLyricEngines();
     procedure CalculateStartTime;
     procedure SaveLocalScores;
@@ -229,6 +239,9 @@ type
     procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
     property PlaybackRevision: cardinal read FPlaybackRevision;
     function AudienceCaption: UTF8String;
+    {$IFDEF LINUX}
+    property WaitingForPeer: boolean read FWaitingForPeer;
+    {$ENDIF}
     property PerformanceMessageVisible: boolean read FPerformanceMessageVisible;
     procedure SetPerformanceMessage(const Caption: UTF8String; WarningEnd: double = 0;
       WarningDuration: double = 0);
@@ -296,6 +309,7 @@ implementation
 
 uses
   UCommandLine,
+  {$IFDEF LINUX}MD5,{$ENDIF}
   UContinuousPlayback,
   UDatabase,
   UScreenScore,
@@ -948,6 +962,9 @@ end;
 
 procedure TScreenSingController.Pause;
 begin
+  {$IFDEF LINUX}
+  if FWaitingForPeer then Exit;
+  {$ENDIF}
   if (not Paused) then  // enable pause
   begin
     // pause time
@@ -999,6 +1016,7 @@ end;
 
 destructor TScreenSingController.Destroy;
 begin
+  {$IFDEF LINUX}FreeAndNil(FDuet);{$ENDIF}
   FreeAndNil(screenSingViewRef);
   Lyrics.Free;
   ClearVoiceLyrics;
@@ -1223,6 +1241,50 @@ begin
   else
     LyricsState.SetSyncSource(nil);
 
+  {$IFDEF LINUX}
+  PrepareDuet;
+  if FWaitingForPeer then Exit;
+  {$ENDIF}
+  BeginPlayback;
+end;
+
+{$IFDEF LINUX}
+procedure TScreenSingController.PrepareDuet;
+var Role, Identity: string; Port: integer;
+begin
+  FWaitingForPeer := false;
+  FreeAndNil(FDuet);
+  if not Params.Song.IsSet or (PlayersPlay <> 1) then Exit;
+  Role := GetEnvironmentVariable('USCE_DUET');
+  if (Role <> 'host') and (Role <> 'join') then Exit;
+  Port := StrToIntDef(GetEnvironmentVariable('USCE_DUET_PORT'), 46521);
+  if (Port < 1024) or (Port > 65535) then Exit;
+  Identity := MD5Print(MD5File(Params.Song.ToNative)) +
+    MD5Print(MD5File(CurrentSong.Path.Append(CurrentSong.Audio).ToNative));
+  FDuet := TDuetLink.Create(Role = 'host', Port, Identity);
+  FWaitingForPeer := FDuet.Status = dsWaiting;
+  if FWaitingForPeer then Paused := true;
+end;
+
+function TScreenSingController.DuetSample: TDuetSample;
+begin
+  Result := Default(TDuetSample);
+  Result.Tone := Low(LongInt);
+  if FWaitingForPeer or (Length(Player) = 0) then Exit;
+  Result.TimeMs := Round(LyricsState.GetCurrentTime * 1000);
+  Result.Score := Player[0].ScoreTotalInt;
+  if Player[0].DetectionReady and (Player[0].LengthNote > 0) then
+    with Player[0].Note[Player[0].LengthNote - 1] do
+      if not IsGap and (Start + Duration >= Player[0].DetectionBeat) then
+      begin
+        Result.TimeMs := Round(GetTimeFromBeat(Start + Duration - 1) * 1000);
+        Result.Tone := Round(Tone);
+      end;
+end;
+{$ENDIF}
+
+procedure TScreenSingController.BeginPlayback;
+begin
   // start lyrics
   LyricsState.Start(true);
 
@@ -2311,6 +2373,10 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  {$IFDEF LINUX}
+  FWaitingForPeer := false;
+  FreeAndNil(FDuet);
+  {$ENDIF}
   Audience.Reset;
   if LyricsState.Tempo.Active then
   begin
@@ -2349,6 +2415,23 @@ function TScreenSingController.Draw: boolean;
 var
   ErrorKey: string;
 begin
+  {$IFDEF LINUX}
+  if Assigned(FDuet) and not FadeOut and not Settings.Finish then
+  begin
+    FDuet.Pump(DuetSample, Round(LyricsState.GetCurrentTime * 1000));
+    if FDuet.Status = dsStopped then
+    begin
+      PlaybackSeeked := true;
+      Settings.Finish := true;
+    end;
+    if FWaitingForPeer and (FDuet.Status <> dsWaiting) then
+    begin
+      FWaitingForPeer := false;
+      Paused := false;
+      BeginPlayback;
+    end;
+  end;
+  {$ENDIF}
   RepeatPracticePhrase;
   if ShowFinish and not FadeOut and not Settings.Finish and Party.IsLegacyTeamDuel then
     FPartyHandoff.AdvanceLegacy(LyricsState.GetCurrentTime, Scores, SetPerformanceMessage);
@@ -2380,6 +2463,9 @@ var
   Key, Rate: UTF8String;
 begin
   Result := '';
+  {$IFDEF LINUX}
+  if Assigned(FDuet) then Exit(FDuet.Caption);
+  {$ENDIF}
   if FadeOut or ScoringTailActive or not LyricsState.Tempo.Active then Exit;
   case LyricsState.Tempo.Status(LyricsState.GetCurrentTime, Seconds) of
     1: if LyricsState.Tempo.Rate > 1 then Key := 'PARTY_SPEED_FASTER'
@@ -2395,6 +2481,9 @@ end;
 
 function TScreenSingController.FinishedMusic: boolean;
 begin
+  {$IFDEF LINUX}
+  if FWaitingForPeer then Exit(false);
+  {$ENDIF}
   Result := AudioPlayback.Finished;
 end;
 
@@ -2527,6 +2616,9 @@ begin
   if ScreenContinuousPlayback.Session.Active and
     (ScreenContinuousPlayback.Session.Stage <> psSong) then Exit;
   if FadeOut then Exit;
+  {$IFDEF LINUX}
+  if Assigned(FDuet) then FDuet.Finish(DuetSample, Settings.Finish or not SungToEnd);
+  {$ENDIF}
   Audience.Finish(not Paused);
   SetPerformanceEffects(false, false, false, false);
   AnnounceRemoteSongEnded;

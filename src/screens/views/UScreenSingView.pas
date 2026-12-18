@@ -1098,7 +1098,7 @@ begin
   // draw pausepopup
   // FIXME: this is a workaround that the static is drawn over the lyrics, lines, scores and effects
   // maybe someone could find a better solution
-  if ScreenSing.Paused then
+  if ScreenSing.Paused {$IFDEF LINUX}and not ScreenSing.WaitingForPeer{$ENDIF} then
   begin
     ScreenSing.Statics[StaticPausePopup].Texture.Z := 1;
     ScreenSing.Statics[StaticPausePopup].Visible := true;
