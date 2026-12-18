@@ -492,8 +492,7 @@ function TScreenPartyPlayer.FinishParty(ManualSetup: boolean): boolean;
 var
   I, J: integer;
 begin
-  if Party.SessionFormat = pfTicTacToe then Result := Party.StartTicTacToe
-  else Result := Party.ModesAvailable;
+  Result := Party.ModesAvailable;
   if not Result then Exit;
   for I := 0 to High(Party.Teams) do
   begin
@@ -526,8 +525,7 @@ begin
   end;
   if ManualSetup then SaveCurrentSetup;
   Ini.SaveNames;
-  if Party.SessionFormat = pfTicTacToe then FadeTo(@ScreenPartyTicTacToe, SoundLib.Start)
-  else FadeTo(@ScreenPartyRounds, SoundLib.Start);
+  FadeTo(@ScreenPartyRounds, SoundLib.Start);
 end;
 
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
