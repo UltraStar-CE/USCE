@@ -17,11 +17,13 @@ type
     FSource: TAudioSourceStream;
     FPlan: TPartyTempo;
     FFormat: TAudioFormatInfo;
-    FPCM, FOutput, FTail: array of byte;
+    FPCM, FOutput, FTail, FSpare: array of byte;
+    FPitch: double;
     FBase, FFrame, FFirst, FLast: int64;
     FFrames, FReady, FUsed, FOverlap, FHop, FSearch, FTailFrames: integer;
     procedure BufferThrough(Frame: int64);
     procedure MakeBlock;
+    procedure PitchGrain(Offset, Frames, FrameSize: integer);
     function Sample(Data: PByte): double;
     procedure Store(Data: PByte; Value: double);
   protected
@@ -62,13 +64,16 @@ begin
   FFormat := Source.GetAudioFormatInfo;
   FPlan := Plan;
   FFirst := Round(Plan.Start * FFormat.SampleRate);
-  FLast := Round((Plan.Start + PartyTempoDuration) * FFormat.SampleRate);
+  FPitch := 1;
+  if Plan.KeyEnd > Plan.Start then FPitch := Power(2, 2 / 12);
+  FLast := Round((Plan.Start + Plan.Duration) * FFormat.SampleRate);
   FHop := Round(0.030 * FFormat.SampleRate);
   FOverlap := Round(0.012 * FFormat.SampleRate);
   FSearch := Round(0.006 * FFormat.SampleRate);
   SetLength(FPCM, 4 * (FHop + FOverlap + FSearch) * FFormat.FrameSize);
   SetLength(FOutput, FHop * FFormat.FrameSize);
   SetLength(FTail, FOverlap * FFormat.FrameSize);
+  if FPitch <> 1 then SetLength(FSpare, System.Length(FTail));
 end;
 
 destructor TPartyTempoStream.Destroy;
@@ -182,17 +187,46 @@ begin
   end;
 end;
 
+// Resample within each grain, keeping its output length and the next
+// grain's nominal start fixed. Use the same phase on every channel.
+procedure TPartyTempoStream.PitchGrain(Offset, Frames, FrameSize: integer);
+var
+  I, Channel, Source, ByteIndex: integer;
+  Target: PByte;
+  Fraction, A, B: double;
+begin
+  FTailFrames := Min(FOverlap, Floor((FFrames - Offset - 1) / FPitch) - Frames);
+  FTailFrames := Max(0, FTailFrames);
+  for I := 0 to Frames + FTailFrames - 1 do
+  begin
+    Source := Trunc(I * FPitch);
+    Fraction := I * FPitch - Source;
+    if I < Frames then Target := @FOutput[I * FrameSize]
+    else Target := @FTail[(I - Frames) * FrameSize];
+    for Channel := 0 to FFormat.Channels - 1 do
+    begin
+      ByteIndex := (Offset + Source) * FrameSize + Channel * FFormat.SampleSize;
+      A := Sample(@FPCM[ByteIndex]);
+      B := Sample(@FPCM[ByteIndex + FrameSize]);
+      Store(@Target[Channel * FFormat.SampleSize], A + Fraction * (B - A));
+    end;
+  end;
+end;
+
 procedure TPartyTempoStream.MakeBlock;
 var
   Expected, Keep, Position: int64;
   Frames, FrameSize, Offset, Candidate, Best, I, Channel, Step, OffsetBytes, ReferenceOffset: integer;
-  Stretching: boolean;
+  Stretching, Pitching: boolean;
+  Needed, OldTail: integer;
+  Previous: array of byte;
   A, B, Weight, Dot, EnergyA, EnergyB, Score, BestScore, Energy: double;
 begin
   FUsed := 0;
   FReady := 0;
   Frames := FHop;
   Stretching := (FFrame >= FFirst) and (FFrame < FLast);
+  Pitching := Stretching and (FPitch <> 1);
   if FFrame < FFirst then Frames := Min(Frames, FFirst - FFrame)
   else if Stretching then Frames := Min(Frames, FLast - FFrame);
   Expected := Round(FPlan.ToSong(GetPosition) * FFormat.SampleRate);
@@ -209,7 +243,9 @@ begin
   Position := Expected;
   if Stretching then
   begin
-    BufferThrough(Expected + FSearch + Frames + FOverlap);
+    Needed := Frames + FOverlap;
+    if Pitching then Needed := Ceil(Needed * FPitch) + 1;
+    BufferThrough(Expected + FSearch + Needed);
     if FTailFrames > 0 then
     begin
       Offset := Expected - FBase;
@@ -238,7 +274,7 @@ begin
       end;
       // Find the best phase match with the previous grain's unplayed tail.
       Candidate := Max(0, Offset - FSearch);
-      while Candidate <= Min(Offset + FSearch, FFrames - Frames - FOverlap) do
+      while Candidate <= Min(Offset + FSearch, FFrames - Needed) do
       begin
         Dot := 0;
         EnergyB := 0;
@@ -246,7 +282,7 @@ begin
         while I < FTailFrames do
         begin
           A := Sample(@FTail[I * FrameSize + ReferenceOffset]);
-          B := Sample(@FPCM[(Candidate + I) * FrameSize + ReferenceOffset]);
+          B := Sample(@FPCM[(Candidate + Trunc(I * FPitch)) * FrameSize + ReferenceOffset]);
           Dot := Dot + A * B;
           EnergyB := EnergyB + B * B;
           Inc(I, Step);
@@ -269,19 +305,32 @@ begin
     BufferThrough(Expected + Frames);
   Offset := Position - FBase;
   Frames := Min(Frames, FFrames - Offset);
+  if Pitching and (FFrames - Offset < Ceil(Frames * FPitch) + 1) then
+    Pitching := false; // truncated audio: drain the final partial grain unmodified
   if Frames <= 0 then Exit;
-  Move(FPCM[Offset * FrameSize], FOutput[0], Frames * FrameSize);
-  for I := 0 to Min(Frames, FTailFrames) - 1 do
+  OldTail := FTailFrames;
+  Previous := FTail;
+  if Pitching then
   begin
-    Weight := (I + 1) / (Min(Frames, FTailFrames) + 1);
+    FTail := FSpare;
+    FSpare := Previous;
+    PitchGrain(Offset, Frames, FrameSize);
+  end
+  else
+    Move(FPCM[Offset * FrameSize], FOutput[0], Frames * FrameSize);
+  for I := 0 to Min(Frames, OldTail) - 1 do
+  begin
+    Weight := (I + 1) / (Min(Frames, OldTail) + 1);
     for Channel := 0 to FFormat.Channels - 1 do
     begin
       OffsetBytes := I * FrameSize + Channel * FFormat.SampleSize;
-      A := Sample(@FTail[OffsetBytes]);
+      A := Sample(@Previous[OffsetBytes]);
       B := Sample(@FOutput[OffsetBytes]);
       Store(@FOutput[OffsetBytes], A + (B - A) * Weight);
     end;
   end;
+  FReady := Frames;
+  if Pitching then Exit;
   FTailFrames := 0;
   if Stretching then
   begin
@@ -289,7 +338,6 @@ begin
     if FTailFrames > 0 then
       Move(FPCM[(Offset + Frames) * FrameSize], FTail[0], FTailFrames * FrameSize);
   end;
-  FReady := Frames;
 end;
 
 function TPartyTempoStream.ReadData(Buffer: PByte; BufferSize: integer): integer;
