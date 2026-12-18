@@ -108,7 +108,34 @@ begin
   end;
 end;
 
+procedure CheckPersonalPerformance;
+var
+  Board: TTicTacToeBoard;
+  Candidate, Stored: TPartyRoundResult;
+  Baselines: TPartyPerformanceBaselines;
 begin
+  Board := TTicTacToeBoard.Create;
+  try
+    Check(Board.TrySelectTile(ptFirstTeam, 0, 0), 'Choose a performance tile');
+    Baselines := TPartyPerformanceBaselines.Create(6000, 9000);
+    Candidate := MakePartyRoundResult(0, prkSinging, [5460, 7407],
+      RankPartyPerformance([5460, 7407], Baselines), proCompleted);
+    Candidate.PerformanceBaselines := Baselines;
+    Stored := Default(TPartyRoundResult);
+    Check(TryCommitPartyRound(Stored, 0, prkSinging, Candidate), 'Commit relative ranking');
+    Check(Board.TryApplyRound(Stored), 'Apply relative ranking');
+    Check(Board.Owner[0] = ptFirstTeam, '91% beats 82.3% despite the lower raw score');
+    Check((Stored.RawScores[0] = 5460) and (Stored.RawScores[1] = 7407), 'Preserve raw scores');
+    Check(Board.TrySelectTile(ptSecondTeam, 1, 1), 'Choose an ordinary duel tile');
+    Check(Board.TryApplyRound(SingingResult(1, 5460, 7407)), 'Apply ordinary ranking');
+    Check(Board.Owner[1] = ptSecondTeam, 'Ordinary duels use raw scores');
+  finally
+    Board.Free;
+  end;
+end;
+
+begin
+  CheckPersonalPerformance;
   CheckTurnAndRoundIdentity;
   CheckWinningLines;
   CheckFullBoard([ptFirstTeam, ptFirstTeam, ptSecondTeam, ptSecondTeam, ptSecondTeam, ptFirstTeam,

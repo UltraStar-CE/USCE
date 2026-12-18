@@ -51,6 +51,10 @@ type
       Actual: integer;
       FDuplicatePromptName: UTF8String;
 
+      FBoardPage: integer;
+      FBoardKeys: array of integer;
+      FBoardChoice: array[0..6] of integer;
+      FCountCaption: UTF8String;
       SelectRoundCount: cardinal;
       SelectRound: array [0..6] of cardinal;
 
@@ -66,6 +70,7 @@ type
       EditingSettings, EditingValues: TPartyOptionValues;
       EditingRow, EditingOption, OptionIndex, ContinueLegend: integer;
 
+      procedure ShowTileOptions;
       procedure UpdateInterface;
       procedure UpdateRoundSlide(Row: integer);
       procedure ShowRoundOption;
@@ -111,6 +116,7 @@ var
   I: integer;
 begin
 
+  if Party.SessionFormat = pfTicTacToe then begin inherited InteractNext; Exit; end;
   if (Interaction = high(Theme.PartyRounds.SelectRound) + 1) and (Actual + Length(SelectRound) < RoundCount) then
   begin
     Actual := Actual + 1;
@@ -130,6 +136,7 @@ var
   I: integer;
 begin
 
+  if Party.SessionFormat = pfTicTacToe then begin inherited InteractPrev; Exit; end;
   if (Interaction = 1) and (Actual > 0) then
   begin
     Actual := Actual - 1;
@@ -174,6 +181,7 @@ var
   RoundIndex: integer;
 begin
   Result := Party_Round_Random;
+  if Party.SessionFormat = pfTicTacToe then Exit;
   if (Interaction <= 0) or (Interaction > Length(SelectRound)) then Exit;
   RoundIndex := Actual + Interaction - 1;
   if RoundIndex < RoundCount then Result := RoundMode[RoundIndex];
@@ -340,6 +348,16 @@ begin
       [Duplicate]), OnDuplicatePartyName, Self, false);
     Exit;
   end;
+  if Party.SessionFormat = pfTicTacToe then
+  begin
+    Party.FormationDefaults := Copy(FRandomSettings);
+    if Party.StartTicTacToe then
+      FadeTo(@ScreenPartyTicTacToe, SoundLib.Start)
+    else
+      ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
+    Exit;
+  end;
+
   SetLength(GameRounds, RoundCount);
   SetLength(Settings, Length(GameRounds));
 
@@ -423,6 +441,7 @@ begin
       SDLK_TAB:
       begin
         if Repeated then Exit;
+        if Party.SessionFormat = pfTicTacToe then Exit;
         if (Interaction <= 0) or (Interaction > Length(SelectRound)) or
            (Actual + Interaction - 1 >= RoundCount) then Exit;
         Mode := RoundOptionsMode(SelectedPartyModeId);
@@ -452,6 +471,19 @@ begin
       SDLK_RIGHT, SDLK_LEFT:
         begin
           AudioPlayback.PlaySound(SoundLib.Option);
+          if Party.SessionFormat = pfTicTacToe then
+          begin
+            if PressedKey = SDLK_RIGHT then InteractInc else InteractDec;
+            if Interaction > 0 then
+            begin
+              Mode := RoundOptionsMode(Party_Round_Random);
+              RoundIndex := FBoardKeys[FBoardPage * Length(SelectRound) + Interaction - 1];
+              SetPartyOptionValue(Party.Modes[Mode].Options, FRandomSettings, RoundIndex,
+                Party.Modes[Mode].Options[RoundIndex].Values[FBoardChoice[Interaction - 1]]);
+            end;
+            ShowTileOptions;
+            Exit;
+          end;
           if Interaction = 0 then
           begin
             if PressedKey = SDLK_RIGHT then Inc(RoundCount)
@@ -466,6 +498,37 @@ begin
           end;
         end;
     end;
+  end;
+end;
+
+procedure TScreenPartyRounds.ShowTileOptions;
+var
+  Row, I, Key, Pages: integer;
+  Options: TPartyModeOptions;
+  Captions: array of UTF8String;
+begin
+  Options := Party.Modes[RoundOptionsMode(Party_Round_Random)].Options;
+  Pages := (Length(FBoardKeys) + High(SelectRound)) div Length(SelectRound);
+  SetLength(Captions, Pages);
+  for I := 0 to Pages - 1 do Captions[I] := Format('%d / %d', [I + 1, Pages]);
+  SelectsS[SelectRoundCount].Text.Text := Language.Translate('PARTY_SESSION_TIC_TAC_TOE');
+  UpdateSelectSlideOptions(SelectRoundCount, Captions, FBoardPage);
+  for Row := 0 to High(SelectRound) do
+  begin
+    I := FBoardPage * Length(SelectRound) + Row;
+    SelectsS[SelectRound[Row]].Visible := I < Length(FBoardKeys);
+    if I >= Length(FBoardKeys) then Continue;
+    Key := FBoardKeys[I];
+    with SelectsS[SelectRound[Row]] do
+    begin
+      Text.SingleLineWidth := Max(1, GetX + GetW - GetSBGW - Text.X - 8);
+      Text.Text := Language.Translate(Options[Key].LabelText);
+    end;
+    SetLength(Captions, Length(Options[Key].Values));
+    for I := 0 to High(Captions) do
+      Captions[I] := PartyOptionCaption(Options[Key], Options[Key].Values[I]);
+    FBoardChoice[Row] := PartyOptionIndex(Options[Key], FRandomSettings[Key]);
+    UpdateSelectSlideOptions(SelectRound[Row], Captions, FBoardChoice[Row]);
   end;
 end;
 
@@ -493,6 +556,7 @@ begin
   Theme.PartyRounds.SelectRoundCount.showArrows := true;
   SelectRoundCount := AddSelectSlide(Theme.PartyRounds.SelectRoundCount, RoundCountChoice, ['7']);
 
+  FCountCaption := SelectsS[SelectRoundCount].Text.Text;
   SetLength(IModeNames, 1);
   IModeNames[0] := '---';
   for I := 0 to high(Theme.PartyRounds.SelectRound) do
@@ -517,12 +581,43 @@ procedure TScreenPartyRounds.OnShow;
     I, J, RandomMode: integer;
 begin
   inherited;
+  SelectsS[SelectRoundCount].Text.Text := FCountCaption;
+  for I := 0 to High(SelectRound) do
+    SelectsS[SelectRound[I]].Text.SingleLineWidth := 0;
   if Length(Party.FormationDefaults) > 0 then
     FRandomSettings := Copy(Party.FormationDefaults)
   else
   begin
     RandomMode := RoundOptionsMode(Party_Round_Random);
     if RandomMode >= 0 then FRandomSettings := Ini.LoadPartyRandomOptions(Party.Modes[RandomMode].Options);
+  end;
+
+  if Party.SessionFormat = pfTicTacToe then
+  begin
+    RandomMode := RoundOptionsMode(Party_Round_Random);
+    if RandomMode < 0 then
+    begin
+      ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
+      Display.AbortScreenChange;
+      Exit;
+    end;
+    with Party.Modes[RandomMode] do
+    begin
+      FRandomSettings := ResolvePartyOptions(Options, FRandomSettings);
+      FBoardKeys := nil;
+      // Keep the scoring choice visible alongside the target range.
+      for J := 0 to 1 do
+        for I := 0 to High(Options) do
+          if ((Options[I].Key = 'personal_performance') = (J = 0)) and Party.BoardOption(Options[I].Key) then
+          begin
+            SetLength(FBoardKeys, Length(FBoardKeys) + 1);
+            FBoardKeys[High(FBoardKeys)] := I;
+          end;
+    end;
+    FBoardPage := 0;
+    Interaction := 0;
+    ShowTileOptions;
+    Exit;
   end;
 
   if not Help.SetHelpID(ID) then
