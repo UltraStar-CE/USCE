@@ -14,6 +14,8 @@ type
   TPartyTempo = record
     Start: double;
     Rate: double;
+    KeyEnd: double; // one whole phrase, in song seconds
+    function Duration: double;
     function Active: boolean;
     function ToSong(Time: double): double;
     function ToPlayback(Time: double): double;
@@ -43,9 +45,14 @@ begin
   if Faster then Result.Rate := 1.15 else Result.Rate := 0.85;
 end;
 
+function TPartyTempo.Duration: double;
+begin
+  if KeyEnd > Start then Result := KeyEnd - Start else Result := PartyTempoDuration;
+end;
+
 function TPartyTempo.Active: boolean;
 begin
-  Result := (Rate > 0) and (Rate <> 1);
+  Result := (Rate > 0) and ((Rate <> 1) or (KeyEnd > Start));
 end;
 
 function TPartyTempo.ToSong(Time: double): double;
@@ -101,7 +108,7 @@ begin
   Seconds := 0;
   if not Active then Exit;
   Time := ToPlayback(SongTime) - Start;
-  if (Time < -PartyTempoWarning) or (Time >= PartyTempoDuration) then Exit;
+  if (Time < -PartyTempoWarning) or (Time >= Duration) then Exit;
   if Time < 0 then
   begin
     Seconds := Ceil(-Time);
@@ -109,7 +116,7 @@ begin
   end
   else
   begin
-    Seconds := Ceil(PartyTempoDuration - Time);
+    Seconds := Ceil(Duration - Time);
     Result := 2;
   end;
 end;

@@ -105,6 +105,9 @@ type
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
+    FKeyTrack: TLines;
+    FOriginalPhrase: TLine;
+    FKeyLine: integer;
     FPlaybackMedleySong: TSong;
     FOriginalMedley: TMedley;
     FPerformanceMessageVisible: boolean;
@@ -121,6 +124,8 @@ type
     procedure LoadNextSong();
     procedure SongError();
     procedure ResetLinesAndLyrics();
+    procedure RestoreKey;
+    function FindKeyLine(var First, Last: real): integer;
     procedure ClearLyricEngines();
     procedure CalculateStartTime;
     procedure SaveLocalScores;
@@ -1138,11 +1143,53 @@ begin
   StartLoadedSong;
 end;
 
+procedure TScreenSingController.RestoreKey;
+begin
+  if Length(FKeyTrack.Lines) = 0 then Exit;
+  FKeyTrack.Lines[FKeyLine].Notes := FOriginalPhrase.Notes;
+  FOriginalPhrase := Default(TLine);
+  FKeyTrack := Default(TLines);
+end;
+
+// Never change key in the middle of a held note. Start with one
+// single-voice phrase and leave the opening and closing lines alone.
+function TScreenSingController.FindKeyLine(var First, Last: real): integer;
+var
+  I, J: integer;
+  A, B: real;
+  Pitched: boolean;
+begin
+  Result := -1;
+  if Length(CurrentSong.Tracks) <> 1 then Exit;
+  with CurrentSong.Tracks[0] do
+    for I := 1 to System.High(Lines) - 1 do
+    begin
+      if Length(Lines[I].Notes) = 0 then Continue;
+      A := GetTimeFromBeat(Lines[I].Notes[0].StartBeat);
+      B := GetTimeFromBeat(Lines[I].Notes[System.High(Lines[I].Notes)].EndBeat);
+      if (A < First + PartyTempoWarning) or (B > Last - 1) or
+        (B - A < 3) or (B - A > 15) then Continue;
+      Pitched := false;
+      for J := 0 to System.High(Lines[I].Notes) do
+        with Lines[I].Notes[J] do
+        begin
+          if (Tone > System.High(integer) - 2) or (DisplayTone > System.High(integer) - 2) then Exit;
+          Pitched := Pitched or not IsUnpitchedNote(NoteType);
+        end;
+      if not Pitched then Continue;
+      First := A;
+      Last := B;
+      Exit(I);
+    end;
+end;
+
 procedure TScreenSingController.StartLoadedSong;
 var
   PlayerIndex: integer;
   BlockReason: UTF8String;
-  TempoLast: real;
+  TempoFirst, TempoLast: real;
+  KeyOption, J: integer;
+  KeyChange: boolean;
   KaraokePath: IPath;
 begin
   BlockReason := Party.RoundBlockReason;
@@ -1179,11 +1226,39 @@ begin
     KaraokePath := CurrentSong.Path.Append(CurrentSong.Karaoke);
   TempoLast := AudioPlayback.Length;
   if CurrentSong.Finish > 0 then TempoLast := CurrentSong.Finish / 1000;
-  if FPartySpeedRound then TempoLast := Party.SpeedChangeWindowEnd(CurrentSong.Start, TempoLast);
+  RestoreKey;
+  TempoFirst := Max(fFirstNote, fStartTime);
+  KeyChange := Party.bPartyGame and (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and
+    Party.CurrentModeOption('key_change', KeyOption) and (KeyOption = 1);
+  if FPartySpeedRound or KeyChange then TempoLast := Party.SpeedChangeWindowEnd(CurrentSong.Start, TempoLast);
+  if KeyChange then
+  begin
+    FKeyLine := FindKeyLine(TempoFirst, TempoLast);
+    KeyChange := FKeyLine >= 0;
+  end;
   AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), KaraokePath, nil, nil,
-    FPartySpeedRound and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
-    Max(fFirstNote, fStartTime), TempoLast);
+    (FPartySpeedRound or KeyChange) and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
+    TempoFirst, TempoLast, KeyChange);
   LyricsState.Tempo := AudioPlayback.TempoPlan;
+  if KeyChange and (LyricsState.Tempo.KeyEnd > 0) then
+  begin
+    // Keep a reference to the original line array even if a different
+    // song is selected during cancellation. Never write chart files.
+    FKeyTrack := CurrentSong.Tracks[0];
+    FOriginalPhrase := FKeyTrack.Lines[FKeyLine];
+    with FKeyTrack.Lines[FKeyLine] do
+    begin
+      Notes := Copy(FOriginalPhrase.Notes);
+      for J := 0 to High(Notes) do
+        if not IsUnpitchedNote(Notes[J].NoteType) then
+        begin
+          Inc(Notes[J].Tone, 2);
+          Inc(Notes[J].DisplayTone, 2);
+        end;
+    end;
+    FPartySpeedRound := true;
+    FPartySpeedHighscores := false;
+  end;
 
   if ScreenContinuousPlayback.Session.Active and (AudioPlayback.Length <= 0) then
   begin
@@ -2311,6 +2386,7 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  RestoreKey;
   Audience.Reset;
   if LyricsState.Tempo.Active then
   begin
@@ -2382,9 +2458,10 @@ begin
   Result := '';
   if FadeOut or ScoringTailActive or not LyricsState.Tempo.Active then Exit;
   case LyricsState.Tempo.Status(LyricsState.GetCurrentTime, Seconds) of
-    1: if LyricsState.Tempo.Rate > 1 then Key := 'PARTY_SPEED_FASTER'
+    1: if LyricsState.Tempo.KeyEnd > 0 then Key := 'PARTY_KEY_WARNING'
+       else if LyricsState.Tempo.Rate > 1 then Key := 'PARTY_SPEED_FASTER'
        else Key := 'PARTY_SPEED_SLOWER';
-    2: Key := 'PARTY_SPEED_ACTIVE';
+    2: if LyricsState.Tempo.KeyEnd > 0 then Key := 'PARTY_KEY_ACTIVE' else Key := 'PARTY_SPEED_ACTIVE';
   else
     Exit;
   end;
