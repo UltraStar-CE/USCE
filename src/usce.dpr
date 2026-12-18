@@ -206,6 +206,9 @@ uses
   UVoiceAssignments in 'base\UVoiceAssignments.pas',
   UNote             in 'base\UNote.pas',
   UBeatTimer        in 'base\UBeatTimer.pas',
+  {$IFDEF LINUX}
+  UDuetLink         in 'base\UDuetLink.pas',
+  {$ENDIF}
   UPartyTempo       in 'base\UPartyTempo.pas',
   UPlayerLayout     in 'base\UPlayerLayout.pas',
 
