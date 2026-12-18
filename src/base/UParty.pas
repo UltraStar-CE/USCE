@@ -155,7 +155,9 @@ type
     FSessionFormat: TPartyFormat;
     FChampionship: TPartyTournament;
     FTicTacToe: TTicTacToeBoard;
-    FTicTacToeDuel: integer;
+    FTileModes: array[TTicTacToeTile] of integer;
+    FTilePlans: array[TTicTacToeTile] of TConfiguredPartyPlan;
+    FTileOptions: array[TTicTacToeTile] of TPartyOptionValues;
     FPerformanceHistory: TIndividualScoreBaselines;
     FPerformanceLibraryAverage: double;
 
@@ -268,6 +270,7 @@ type
     { clears all party specific data previously stored }
     procedure Clear(KeepFormat: boolean = false);
     procedure SelectFormat(Value: TPartyFormat);
+    function BoardOption(const Key: UTF8String): boolean;
     function StartTicTacToe: boolean;
     function SelectTicTacToeTile(Tile: integer): boolean;
 
@@ -472,21 +475,52 @@ begin
   if Value = pfChampionship then FChampionship := TPartyTournament.Create;
 end;
 
+// Board claims require a singing result. Keep the shared singing options
+// and Personal Performance, excluding separate quiz and audience activities.
+function TPartyGame.BoardOption(const Key: UTF8String): boolean;
+var
+  Mode: TParty_ModeInfo;
+begin
+  for Mode in Modes do
+    if (Mode.SessionOption <> '') and not Mode.PersonalPerformance and
+       ((Key = Mode.SessionOption) or (Pos(Mode.SessionOption + '_', Key) = 1)) then Exit(false);
+  Result := true;
+end;
+
 function TPartyGame.StartTicTacToe: boolean;
-var Mode: integer;
+var
+  Custom, I, Tile, Mode: integer;
+  Settings: TPartyOptionValues;
+  UsesPerformance: boolean;
 begin
   Result := false;
   if bPartyStarted or (SessionFormat <> pfTicTacToe) or
     (Length(Teams) <> TicTacToeTeamCount) then Exit;
-  for Mode := 0 to High(Modes) do
-    if SameText(Modes[Mode].Name, 'Duel') and RosterFitsMode(Modes[Mode]) then
-    begin
-      FTicTacToeDuel := Mode;
-      FTicTacToe := TTicTacToeBoard.Create;
-      bPartyStarted := true;
-      bPartyGame := true;
-      Exit(true);
-    end;
+  Custom := -1;
+  for I := 0 to High(Modes) do
+    if Modes[I].Name = Party_Formation_Mode then Custom := I;
+  if (Custom < 0) or not ModePlayable(Custom) then Exit;
+  Settings := ResolvePartyOptions(Modes[Custom].Options, FormationDefaults);
+  for I := 0 to High(Settings) do
+    if not BoardOption(Modes[Custom].Options[I].Key) then Settings[I] := 0;
+
+  UsesPerformance := false;
+  for Tile := Low(FTileModes) to High(FTileModes) do
+  begin
+    Mode := DrawSessionMode(Custom, Settings);
+    if Mode < 0 then Exit;
+    FTileModes[Tile] := Mode;
+    FTilePlans[Tile] := Default(TConfiguredPartyPlan);
+    FTileOptions[Tile] := nil;
+    if Mode = Custom then FTileOptions[Tile] := Copy(Settings);
+    UsesPerformance := UsesPerformance or Modes[Mode].PersonalPerformance;
+  end;
+  if UsesPerformance and Assigned(DataBase) then
+    FPerformanceHistory := DataBase.GetIndividualScoreBaselines(FPerformanceLibraryAverage);
+  FTicTacToe := TTicTacToeBoard.Create;
+  bPartyStarted := true;
+  bPartyGame := true;
+  Result := true;
 end;
 
 function TPartyGame.SelectTicTacToeTile(Tile: integer): boolean;
@@ -497,9 +531,15 @@ begin
   RoundIndex := Length(Rounds);
   if not FTicTacToe.TrySelectTile(FTicTacToe.Turn, Tile, RoundIndex) then Exit;
   SetLength(Rounds, RoundIndex + 1);
-  Rounds[RoundIndex].Mode := FTicTacToeDuel;
+  Rounds[RoundIndex].Mode := FTileModes[Tile];
+  Rounds[RoundIndex].Options := Copy(FTileOptions[Tile]);
   Rounds[RoundIndex].VoiceCount := 1;
   Result := NextRound = RoundIndex;
+  if Result then
+  begin
+    FTilePlans[Tile] := Rounds[RoundIndex].ConfiguredPlan;
+    FTileOptions[Tile] := Copy(Rounds[RoundIndex].Options);
+  end;
 end;
 
 { private: GetRandomPlayer - returns a random player
@@ -1233,19 +1273,26 @@ begin
   if Modes[Mode].ConfiguredKind = cpkNone then Exit;
   with Rounds[CurRound] do
   begin
-    if Modes[Mode].ConfiguredKind = cpkRandom then
+    // A tied or interrupted square keeps its first draw, including effects.
+    if Assigned(FTicTacToe) and (FTicTacToe.PendingTile >= 0) and
+       (FTilePlans[FTicTacToe.PendingTile].Voices > 0) then
+      ConfiguredPlan := FTilePlans[FTicTacToe.PendingTile]
+    else
     begin
-      MaxVoices := UIni.IMaxPlayerCount div Length(RoundTeams);
-      CanPassMic := false;
-      for Team := 0 to High(RoundTeams) do
+      if Modes[Mode].ConfiguredKind = cpkRandom then
       begin
-        MaxVoices := Min(MaxVoices, Length(RoundTeams[Team].Players));
-        if not CanPassMic then CanPassMic := Length(PassMicRoster(Team)) > 1;
+        MaxVoices := UIni.IMaxPlayerCount div Length(RoundTeams);
+        CanPassMic := false;
+        for Team := 0 to High(RoundTeams) do
+        begin
+          MaxVoices := Min(MaxVoices, Length(RoundTeams[Team].Players));
+          if not CanPassMic then CanPassMic := Length(PassMicRoster(Team)) > 1;
+        end;
+        DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic,
+          Length(RoundTeams), (Length(RoundTeams) = 1) and (Length(RoundTeams[0].Players) = 1));
       end;
-      DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic,
-        Length(RoundTeams), (Length(RoundTeams) = 1) and (Length(RoundTeams[0].Players) = 1));
+      ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
     end;
-    ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
     if UnavailableReason <> '' then Exit;
     FPreparingRound := true;
