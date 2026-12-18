@@ -67,6 +67,7 @@ uses
   UGraphic,
   URenderer,
   UVideoPresenter,
+  UVideoHWDecode,
   UPath;
 
 {$IF DEFINED(cpuarm)}
@@ -91,6 +92,14 @@ const
 {$ENDIF}
 
   BUFFER_ALIGN = 32;
+  // Stable FFmpeg pixel-format values across the supported ABI versions.
+  PIX_FMT_YUV420P = 0;
+  PIX_FMT_YUVJ420P = 12;
+  PIX_FMT_NV12 = 23;
+  HW_TRANSFER_UNTESTED = -2;
+  AVCOL_SPC_UNSPECIFIED = 2;
+  AVCOL_TRC_SMPTE2084 = 16;
+  AVCOL_TRC_ARIB_STD_B67 = 18;
 
   // Decoded (RGB) frames are prepared ahead of time by a background thread.
   // The queue length is derived from this memory budget so that 1080p videos
@@ -111,10 +120,14 @@ type
     function Open(const FileName: IPath; const Media: TBytes = nil): boolean;
   end;
 
-  // A converted frame waiting in the queue
+  // A decoded frame waiting in the queue. A slot owns either an RGB
+  // buffer or a reference to an 8-bit YUV frame for upload by the main thread.
   TVideoFrameSlot = record
     Data:     array[0..3] of pcuint8;
     Linesize: array[0..3] of cint;
+    YUV:      PAVFrame;
+    YUVConverted: boolean;
+    BT709, FullRange: boolean;
     Time:     extended; //**< presentation time of the frame (stream time)
   end;
 
@@ -150,6 +163,8 @@ type
     fDecNextFrameTime: extended; //**< expected time of the next frame (decode thread only)
     fDecSeekTarget: extended;    //**< time of the last seek (decode thread only)
     fTexHasContent: boolean;   //**< texture was filled at least once
+    fRGBTexture, fYUVTexture: TTexture;
+    fYUVLogged: boolean;
 
     fLoop: boolean;       //**< looping enabled
 
@@ -160,10 +175,18 @@ type
     fCodec:         PAVCodec;
 
     fAVFrame:     PAVFrame;
+    fSoftwareFrame: PAVFrame;  // worker-owned copy of a hardware surface
+    fHWPixFmt: integer;
+    fHWTransferFormat: integer;
+    fSoftwareCodec: PAVCodec;
+    fSwsSrcFormat: integer;
+    fSwsYUV: boolean;
+    fHWLogged: boolean;
 
     fSwScaleContext: PSwsContext;
     fSwsColorSpace: integer; //**< frame colorspace last passed to swscale, -1: none yet (decode thread only)
     fSwsColorRange: integer; //**< frame color range last passed to swscale, -1: none yet (decode thread only)
+    fSwsColorsValid: boolean;
 
     fFrameDuration: extended; //**< duration of a video frame in seconds (= 1/fps)
     fFrameTime: extended; //**< time of the frame in the texture (main thread)
@@ -171,16 +194,25 @@ type
     fPreferDTS: boolean;
 
     procedure Reset();
+    function OpenCodec(Codec: PAVCodec; UseHardware, RequireHardware: boolean): boolean;
+    procedure CloseCodec();
+    function RetrySoftware(): boolean;
+    function SetScaleFormat(Format: TAVPixelFormat; OutputYUV: boolean = false): boolean;
+    function ShaderColors(Frame: PAVFrame; out BT709: boolean): boolean;
+    function ConvertYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
+    function QueueYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
+    function ScaleFrame(Slot: integer): integer;
+    function AllocRGBSlot(Slot: integer): integer;
     function DecodeFrame(): boolean;
     procedure SynchronizeTime(Frame: PAVFrame; pts: double);
-    procedure UpdateColorspace(Frame: PAVFrame);
+    function UpdateColorspace(Frame: PAVFrame): boolean;
 
     function AllocSlots(): boolean;
     procedure FreeSlots();
     function StartDecodeThread(): boolean;
     procedure StopDecodeThread();
     procedure DecodeLoop();
-    procedure DoSeek(Time: extended);
+    function DoSeek(Time: extended): boolean;
 
     procedure ShowDebugInfo();
 
@@ -223,6 +255,18 @@ var
   FFmpegCore: TMediaCore_FFmpeg;
   PreferredCodecs: array of PAVCodec;
   PreferredCodecsParsed: boolean = false;
+  Main10Formats: array[0..3] of TAVPixelFormat = (-1, -1, -1, -1);
+
+function IsMain10(Format: TAVPixelFormat): boolean;
+var
+  KnownFormat: TAVPixelFormat;
+begin
+  if Format >= 0 then
+    for KnownFormat in Main10Formats do
+      if Format = KnownFormat then
+        Exit(true);
+  Result := false;
+end;
 
 function IsSupportedScalingInput(Fmt: TAVPixelFormat): boolean;
 begin
@@ -232,7 +276,22 @@ begin
 end;
 
 function SelectFormat(CodecCtx: PAVCodecContext; Formats: PAVPixelFormat): TAVPixelFormat; cdecl;
+var
+  Video: TVideo_FFmpeg;
+  Fmt: PAVPixelFormat;
 begin
+  Video := TVideo_FFmpeg(CodecCtx^.opaque);
+  Video.fHWTransferFormat := HW_TRANSFER_UNTESTED;
+  if Video.fHWPixFmt >= 0 then
+  begin
+    Fmt := Formats;
+    while Ord(Fmt^) <> -1 do
+    begin
+      if Ord(Fmt^) = Video.fHWPixFmt then
+        Exit(Fmt^);
+      Inc(Fmt);
+    end;
+  end;
   while ord(Formats^) <> -1 do
   begin
     if IsSupportedScalingInput(Formats^) then
@@ -372,11 +431,16 @@ begin
   fInitialized := true;
 
   FFmpegCore := TMediaCore_FFmpeg.GetInstance();
-
+  // The numeric IDs of later pixel formats differ between FFmpeg releases.
+  Main10Formats[0] := av_get_pix_fmt('yuv420p10le');
+  Main10Formats[1] := av_get_pix_fmt('yuv420p10be');
+  Main10Formats[2] := av_get_pix_fmt('p010le');
+  Main10Formats[3] := av_get_pix_fmt('p010be');
 end;
 
 function TVideoPlayback_FFmpeg.Finalize(): boolean;
 begin
+  FreeHWDevices();
   Result := true;
 end;
 
@@ -412,7 +476,9 @@ var
   AudioStreamIndex: integer;
   r_frame_rate: cdouble;
   PossibleCodecs: array of PAVCodec;
+  Codec, DefaultCodec, NativeCodec: PAVCodec;
   CodecID: TAVCodecID;
+  UseHardware: boolean;
 
   function ReduceSize: boolean;
   var
@@ -485,64 +551,51 @@ begin
   if (LeftStr(fFormatContext^.iformat^.name, 4) = 'mov,') or (fFormatContext^.iformat^.name = 'mov') then
     fPreferDTS := true;
 
-  SetLength(PossibleCodecs, 1);
-  for fCodec in PreferredCodecs do
-    if fCodec^.id = CodecID then
+  DefaultCodec := avcodec_find_decoder(CodecID);
+  UseHardware := HWDecodingWanted(CodecID);
+  NativeCodec := nil;
+  if UseHardware then
+    NativeCodec := FindHWDecoder(CodecID, DefaultCodec);
+
+  // Try the configured decoder order before the default. Where the default
+  // is software-only, try the native decoder immediately before it.
+  SetLength(PossibleCodecs, 0);
+  for Codec in PreferredCodecs do
+    if Codec^.id = CodecID then
     begin
-      PossibleCodecs[High(PossibleCodecs)] := fCodec;
       SetLength(PossibleCodecs, Length(PossibleCodecs) + 1);
+      PossibleCodecs[High(PossibleCodecs)] := Codec;
     end;
-  PossibleCodecs[High(PossibleCodecs)] := avcodec_find_decoder(CodecID);
-
-  errnum := -1;
-  for fCodec in PossibleCodecs do
+  if NativeCodec <> nil then
   begin
-    if fCodec = nil then
-      continue;
-
-    fCodecContext := FFmpegCore.GetCodecContext(fStream, fCodec);
-    if fCodecContext = nil then
-      continue;
-
-    fCodecContext^.get_format := @SelectFormat;
-
-    // set debug options
-    fCodecContext^.debug := 0;
-
-    // detect bug-workarounds automatically
-    fCodecContext^.workaround_bugs := FF_BUG_AUTODETECT;
-    // error resilience strategy (careful/compliant/agressive/very_aggressive)
-    //fCodecContext^.error_resilience := FF_ER_CAREFUL; //FF_ER_COMPLIANT;
-    // allow non spec compliant speedup tricks.
-
-    //fCodecContext^.flags2 := CODEC_FLAG2_FAST;
-
-    // Note: avcodec_open() and avcodec_close() are not thread-safe and will
-    // fail if called concurrently by different threads.
-    FFmpegCore.LockAVCodec();
-    try
-        // by setting this explicitly to 0, it won't default to a single thread
-        fCodecContext^.thread_count := 0;
-
-        errnum := avcodec_open2(fCodecContext, fCodec, nil);
-    finally
-      FFmpegCore.UnlockAVCodec();
-    end;
-    if errnum >= 0 then
-      Break;
-    Log.LogError('Error ' + IntToStr(errnum) + ' returned by ' + fCodec^.name, 'TVideoPlayback_ffmpeg.Open');
-    {$IF LIBAVFORMAT_VERSION >= 59000000}
-    avcodec_free_context(@fCodecContext);
-    {$ENDIF}
+    SetLength(PossibleCodecs, Length(PossibleCodecs) + 1);
+    PossibleCodecs[High(PossibleCodecs)] := NativeCodec;
   end;
-  if (errnum < 0) then
+  SetLength(PossibleCodecs, Length(PossibleCodecs) + 1);
+  PossibleCodecs[High(PossibleCodecs)] := DefaultCodec;
+
+  for Codec in PossibleCodecs do
+  begin
+    if Codec = nil then
+      Continue;
+    if OpenCodec(Codec, UseHardware, Codec = NativeCodec) then
+      Break;
+    if (Codec <> NativeCodec) and UseHardware and OpenCodec(Codec, false, false) then
+      Break;
+  end;
+  if fCodecContext = nil then
   begin
     Log.LogError('No matching codec found', 'TVideoPlayback_ffmpeg.Open');
     Close();
     Exit;
-  end
-  else
-    Log.LogInfo('Using ' + fCodec^.name + ' codec', 'TVideoPlayback_ffmpeg.Open');
+  end;
+  if fHWPixFmt >= 0 then
+  begin
+    fSoftwareCodec := fCodec;
+    if fCodec = NativeCodec then
+      fSoftwareCodec := DefaultCodec;
+  end;
+  Log.LogInfo('Using ' + fCodec^.name + ' codec', 'TVideoPlayback_ffmpeg.Open');
 
   {$ifdef DebugDisplay}
   DebugWriteln('Found a matching Codec: '+ fCodecContext^.Codec.Name + sLineBreak +
@@ -592,11 +645,16 @@ begin
       Exit;
     end;
   end;
-  FreeAndNil(fFrameTex);
-  fFrameTex := Renderer.CreateTexture(nil, PATH_NONE, fTexWidth, fTexHeight, VIDEO_TEXTURE_TYP, false);
+  fRGBTexture := Renderer.CreateTexture(nil, PATH_NONE, fTexWidth, fTexHeight, VIDEO_TEXTURE_TYP, false);
+  if (fScaledWidth = cardinal(fCodecContext^.width)) and
+     (fScaledHeight = cardinal(fCodecContext^.height)) then
+    fYUVTexture := Renderer.CreateYUVTexture(fTexWidth, fTexHeight);
+  fFrameTex := fRGBTexture;
 
   fAVFrame := av_frame_alloc();
-  if (fAVFrame = nil) then
+  if fHWPixFmt >= 0 then
+    fSoftwareFrame := av_frame_alloc();
+  if (fAVFrame = nil) or ((fHWPixFmt >= 0) and (fSoftwareFrame = nil)) then
   begin
     Log.LogError('Failed to allocate buffers', 'TVideoPlayback_ffmpeg.Open');
     Close();
@@ -609,27 +667,17 @@ begin
     Exit;
   end;
 
-  // if available get a SWScale-context -> faster than the deprecated img_convert().
-  // SWScale has accelerated support for PIX_FMT_RGB32/PIX_FMT_BGR24/PIX_FMT_BGR565/PIX_FMT_BGR555.
-  // Note: PIX_FMT_RGB32 is a BGR- and not an RGB-format (maybe a bug)!!!
-  // The BGR565-formats (GL_UNSIGNED_SHORT_5_6_5) is way too slow because of its
-  // bad OpenGL support. The BGR formats have MMX(2) implementations but no speed-up
-  // could be observed in comparison to the RGB versions.
-  fSwScaleContext := sws_getContext(
-      fCodecContext^.width, fCodecContext^.height,
-      fCodecContext^.pix_fmt,
-      fScaledWidth, fScaledHeight,
-      PIXEL_FMT_FFMPEG,
-      SWS_FAST_BILINEAR, nil, nil, nil);
-  if (fSwScaleContext = nil) then
+  // The actual frame format is only known after the worker decodes it.
+  // Hardware surfaces are transferred to a software format such as NV12.
+  fSwsSrcFormat := -1;
+  fSwsColorSpace := -1;
+  fSwsColorRange := -1;
+  if (fHWPixFmt < 0) and not SetScaleFormat(fCodecContext^.pix_fmt) then
   begin
     Log.LogError('Failed to get swscale context', 'TVideoPlayback_ffmpeg.Open');
     Close();
     Exit;
   end;
-  // the colorspace details are set from the first decoded frame
-  fSwsColorSpace := -1;
-  fSwsColorRange := -1;
 
   fOpened := true;
   if not StartDecodeThread() then
@@ -640,13 +688,266 @@ begin
   Result := true;
 end;
 
+function TVideo_FFmpeg.OpenCodec(Codec: PAVCodec; UseHardware, RequireHardware: boolean): boolean;
+var
+  ErrorCode: integer;
+begin
+  Result := false;
+  fCodecContext := FFmpegCore.GetCodecContext(fStream, Codec);
+  if fCodecContext = nil then
+    Exit;
+
+  fCodec := Codec;
+  fHWPixFmt := -1;
+  fHWTransferFormat := HW_TRANSFER_UNTESTED;
+  fCodecContext^.opaque := Self;
+  fCodecContext^.get_format := @SelectFormat;
+  if UseHardware then
+    fHWPixFmt := AttachHWDevice(fCodecContext, Codec);
+  if RequireHardware and (fHWPixFmt < 0) then
+  begin
+    CloseCodec();
+    Exit;
+  end;
+
+  fCodecContext^.debug := 0;
+  fCodecContext^.workaround_bugs := FF_BUG_AUTODETECT;
+  fCodecContext^.thread_count := 0;
+  FFmpegCore.LockAVCodec();
+  try
+    ErrorCode := avcodec_open2(fCodecContext, Codec, nil);
+  finally
+    FFmpegCore.UnlockAVCodec();
+  end;
+  if ErrorCode < 0 then
+  begin
+    Log.LogInfo('Video codec open failed: ' + FFmpegCore.GetErrorString(ErrorCode), 'TVideo_FFmpeg.OpenCodec');
+    CloseCodec();
+    Exit;
+  end;
+  Result := true;
+end;
+
+procedure TVideo_FFmpeg.CloseCodec();
+begin
+  if fCodecContext = nil then
+    Exit;
+  FFmpegCore.LockAVCodec();
+  try
+    {$IF LIBAVFORMAT_VERSION < 59000000}
+    avcodec_close(fCodecContext);
+    if fHWPixFmt >= 0 then
+      av_buffer_unref(@fCodecContext^.hw_device_ctx);
+    fCodecContext := nil;
+    {$ELSE}
+    avcodec_free_context(@fCodecContext);
+    {$ENDIF}
+  finally
+    FFmpegCore.UnlockAVCodec();
+  end;
+  fHWPixFmt := -1;
+end;
+
+// Only the worker retries decoding. Keep already queued frames and resume at
+// the failed frame or seek target with the same clock and seek generation.
+function TVideo_FFmpeg.RetrySoftware(): boolean;
+var
+  Codec: PAVCodec;
+  ResumeTime: extended;
+begin
+  Codec := fSoftwareCodec;
+  if Codec = nil then
+    Exit(false);
+  fSoftwareCodec := nil;
+  ResumeTime := Max(fDecSeekTarget, fDecFrameTime);
+  Log.LogInfo('Retrying video with software decoding', 'TVideo_FFmpeg.RetrySoftware');
+  av_frame_unref(fAVFrame);
+  if fSoftwareFrame <> nil then
+    av_frame_unref(fSoftwareFrame);
+  CloseCodec();
+  Result := OpenCodec(Codec, false, false);
+  if Result then
+    Result := DoSeek(ResumeTime);
+  if not Result then
+    fDecodeFailed := true;
+end;
+
+function TVideo_FFmpeg.SetScaleFormat(Format: TAVPixelFormat; OutputYUV: boolean): boolean;
+var
+  OutputFormat: TAVPixelFormat;
+begin
+  if (Ord(Format) <> fSwsSrcFormat) or (OutputYUV <> fSwsYUV) then
+  begin
+    OutputFormat := PIXEL_FMT_FFMPEG;
+    if OutputYUV then
+      OutputFormat := TAVPixelFormat(PIX_FMT_YUV420P);
+    sws_freeContext(fSwScaleContext);
+    fSwScaleContext := sws_getContext(fCodecContext^.width, fCodecContext^.height,
+        Format, fScaledWidth, fScaledHeight, OutputFormat,
+        SWS_FAST_BILINEAR, nil, nil, nil);
+    fSwsSrcFormat := Ord(Format);
+    fSwsYUV := OutputYUV;
+    fSwsColorSpace := -1;
+    fSwsColorRange := -1;
+  end;
+  Result := fSwScaleContext <> nil;
+end;
+
+function TVideo_FFmpeg.ScaleFrame(Slot: integer): integer;
+var
+  Src: PAVFrame;
+  BT709: boolean;
+begin
+  Src := fAVFrame;
+  if (fHWPixFmt >= 0) and (Src^.format = fHWPixFmt) then
+  begin
+    av_frame_unref(fSoftwareFrame);
+    if ShaderColors(Src, BT709) then
+    begin
+      Result := DownloadHWFrame(fSoftwareFrame, Src, fHWTransferFormat);
+      if (Result >= 0) and (fHWTransferFormat = HW_TRANSFER_UNTESTED) then
+      begin
+        // Inspect the device's default download before requesting 8-bit YUV.
+        // Only Main10 4:2:0 should be reduced in precision.
+        fHWTransferFormat := -1;
+        if IsMain10(fSoftwareFrame^.format) then
+          fHWTransferFormat := PIX_FMT_NV12;
+      end;
+    end
+    else
+      Result := av_hwframe_transfer_data(fSoftwareFrame, Src, 0);
+    if Result < 0 then
+    begin
+      Log.LogWarn('Video surface transfer failed: ' + FFmpegCore.GetErrorString(Result), 'TVideo_FFmpeg.ScaleFrame');
+      Exit;
+    end;
+    Src := fSoftwareFrame;
+    if not fHWLogged then
+    begin
+      Log.LogInfo(Format('Hardware video decoding active (transfer format %d)', [Src^.format]),
+                  'TVideo_FFmpeg.ScaleFrame');
+      fHWLogged := true;
+    end;
+  end;
+
+  if QueueYUVFrame(Slot, Src) then
+    Exit(0);
+  av_frame_free(@fSlots[Slot].YUV);
+  fSlots[Slot].YUVConverted := false;
+  if fSlots[Slot].Data[0] = nil then
+  begin
+    Result := AllocRGBSlot(Slot);
+    if Result < 0 then
+      Exit;
+  end;
+
+  if not SetScaleFormat(TAVPixelFormat(Src^.format)) then
+    Exit(-1);
+
+  // Transfer does not copy frame properties. Colours still come from the
+  // decoded frame, while the scaler reads the transferred pixel planes.
+  UpdateColorspace(fAVFrame);
+  Result := sws_scale(fSwScaleContext, @Src^.data, @Src^.linesize,
+      0, fCodecContext^.height, @fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0]);
+end;
+
+// Keep the existing RGB path for scaling, HDR transfer curves and other matrices.
+function TVideo_FFmpeg.ShaderColors(Frame: PAVFrame; out BT709: boolean): boolean;
+begin
+  Result := false;
+  if (fYUVTexture = nil) or (Frame^.width <> integer(fScaledWidth)) or
+     (Frame^.height <> integer(fScaledHeight)) or
+     (fAVFrame^.color_trc in [AVCOL_TRC_SMPTE2084, AVCOL_TRC_ARIB_STD_B67]) then
+    Exit;
+
+  // Hardware transfer omits metadata. Use the original frame's tags.
+  case fAVFrame^.colorspace of
+    AVCOL_SPC_BT709: BT709 := true;
+    AVCOL_SPC_BT470BG, AVCOL_SPC_SMPTE170M: BT709 := false;
+    AVCOL_SPC_UNSPECIFIED: BT709 := (Frame^.width >= 1280) or (Frame^.height > 576);
+    else Exit;
+  end;
+  Result := true;
+end;
+
+function TVideo_FFmpeg.ConvertYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
+var
+  YUV: PAVFrame;
+begin
+  Result := false;
+  if not SetScaleFormat(TAVPixelFormat(Frame^.format), true) or
+     not UpdateColorspace(fAVFrame) then
+    Exit;
+
+  if not fSlots[Slot].YUVConverted then
+  begin
+    av_frame_free(@fSlots[Slot].YUV);
+    YUV := av_frame_alloc();
+    if YUV = nil then
+      Exit;
+    YUV^.format := PIX_FMT_YUV420P;
+    YUV^.width := Frame^.width;
+    YUV^.height := Frame^.height;
+    if av_frame_get_buffer(YUV, BUFFER_ALIGN) < 0 then
+    begin
+      av_frame_free(@YUV);
+      Exit;
+    end;
+    fSlots[Slot].YUV := YUV;
+    fSlots[Slot].YUVConverted := true;
+  end;
+  YUV := fSlots[Slot].YUV;
+  Result := sws_scale(fSwScaleContext, @Frame^.data, @Frame^.linesize,
+      0, Frame^.height, @YUV^.data, @YUV^.linesize) = YUV^.height;
+end;
+
+function TVideo_FFmpeg.QueueYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
+var
+  BT709: boolean;
+begin
+  Result := false;
+  if not ShaderColors(Frame, BT709) then
+    Exit;
+  if Frame^.format in [PIX_FMT_YUV420P, PIX_FMT_YUVJ420P, PIX_FMT_NV12] then
+  begin
+    av_frame_free(@fSlots[Slot].YUV);
+    fSlots[Slot].YUVConverted := false;
+    fSlots[Slot].YUV := av_frame_clone(Frame);
+    if fSlots[Slot].YUV = nil then
+      Exit;
+  end
+  // Reduce SDR Main10 to 8-bit YUV before the shader converts it to RGB.
+  else if not IsMain10(Frame^.format) or not ConvertYUVFrame(Slot, Frame) then
+    Exit;
+
+  av_freep(@fSlots[Slot].Data[0]);
+  fSlots[Slot].BT709 := BT709;
+  fSlots[Slot].FullRange := (fAVFrame^.color_range = AVCOL_RANGE_JPEG) or
+                           (Frame^.format = PIX_FMT_YUVJ420P);
+  if not fYUVLogged then
+  begin
+    Log.LogInfo('GPU video color conversion active', 'TVideo_FFmpeg.QueueYUVFrame');
+    fYUVLogged := true;
+  end;
+  Result := true;
+end;
+
+function TVideo_FFmpeg.AllocRGBSlot(Slot: integer): integer;
+begin
+  Result := av_image_alloc(@fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0],
+                           (fScaledWidth + BUFFER_ALIGN - 1) and -BUFFER_ALIGN,
+                           fScaledHeight, PIXEL_FMT_FFMPEG, BUFFER_ALIGN);
+  if Result < 0 then
+    Log.LogError('av_image_alloc failed: ' + FFmpegCore.GetErrorString(Result), 'TVideo_FFmpeg.AllocRGBSlot');
+end;
+
 {**
  * Allocates the ring buffer of converted frames. The number of slots depends
  * on the frame size (see VIDEO_QUEUE_BYTES).
  *}
 function TVideo_FFmpeg.AllocSlots(): boolean;
 var
-  I, NumSlots, errnum: integer;
+  I, NumSlots: integer;
   FrameBytes: int64;
 begin
   Result := false;
@@ -662,17 +963,10 @@ begin
   for I := 0 to High(fSlots) do
     FillChar(fSlots[I], SizeOf(TVideoFrameSlot), 0);
 
-  for I := 0 to High(fSlots) do
-  begin
-    errnum := av_image_alloc(@fSlots[I].Data[0], @fSlots[I].Linesize[0],
-                             (fScaledWidth + BUFFER_ALIGN - 1) and -BUFFER_ALIGN, fScaledHeight,
-                             PIXEL_FMT_FFMPEG, BUFFER_ALIGN);
-    if (errnum < 0) then
-    begin
-      Log.LogError('av_image_alloc failed: ' + FFmpegCore.GetErrorString(errnum), 'TVideoPlayback_ffmpeg.Open');
-      Exit;
-    end;
-  end;
+  if fYUVTexture = nil then
+    for I := 0 to High(fSlots) do
+      if AllocRGBSlot(I) < 0 then
+        Exit;
 
   fSlotHead := 0;
   fSlotCount := 0;
@@ -685,7 +979,10 @@ var
   I: integer;
 begin
   for I := 0 to High(fSlots) do
+  begin
+    av_frame_free(@fSlots[I].YUV);
     av_freep(@fSlots[I].Data[0]);
+  end;
   SetLength(fSlots, 0);
   fSlotHead := 0;
   fSlotCount := 0;
@@ -802,6 +1099,8 @@ begin
       SDL_UnlockMutex(fLock);
 
       Success := DecodeFrame();
+      if not Success and fDecodeFailed and RetrySoftware() then
+        Success := DecodeFrame();
       FrameTime := fDecFrameTime;
 
       SDL_LockMutex(fLock);
@@ -837,12 +1136,9 @@ begin
       LockHeld := false;
       SDL_UnlockMutex(fLock);
 
-      UpdateColorspace(fAVFrame);
       errnum := -1;
       try
-        errnum := sws_scale(fSwScaleContext, @fAVFrame.data, @fAVFrame.linesize,
-                0, fCodecContext^.Height,
-                @fSlots[Slot].Data[0], @fSlots[Slot].Linesize[0]);
+        errnum := ScaleFrame(Slot);
       except
         ;
       end;
@@ -863,7 +1159,24 @@ begin
       LockHeld := true;
       if (errnum < 0) then
       begin
-        Log.LogError('Image conversion failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
+        if (Gen <> fSeekGen) or fQuit then
+          Continue;
+        if fSoftwareCodec <> nil then
+        begin
+          LockHeld := false;
+          SDL_UnlockMutex(fLock);
+          Success := RetrySoftware();
+          SDL_LockMutex(fLock);
+          LockHeld := true;
+          if not Success and (Gen = fSeekGen) then
+          begin
+            fDecoderFailed := true;
+            fDecoderEOF := true;
+            Log.LogError('Software video retry failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
+          end;
+        end
+        else
+          Log.LogError('Image conversion failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
         Continue;
       end;
       if (Gen = fSeekGen) and not fQuit then
@@ -882,8 +1195,11 @@ end;
  * The stream is set to the first keyframe with timestamp <= Time, frames
  * before Time are then skipped by DecodeLoop().
  *}
-procedure TVideo_FFmpeg.DoSeek(Time: extended);
+function TVideo_FFmpeg.DoSeek(Time: extended): boolean;
 begin
+  Result := false;
+  if fCodecContext = nil then
+    Exit;
   fDecSeekTarget := Time;
   fDecFrameTime := Time;
   fDecNextFrameTime := Time;
@@ -907,6 +1223,7 @@ begin
   end;
 
   avcodec_flush_buffers(fCodecContext);
+  Result := true;
 end;
 
 procedure TVideo_FFmpeg.Reset();
@@ -922,6 +1239,10 @@ begin
   fStreamIndex := -1;
   fFrameTexValid := false;
   fTexHasContent := false;
+  fHWPixFmt := -1;
+  fSoftwareCodec := nil;
+  fHWLogged := false;
+  fYUVLogged := false;
 
   fEOF := false;
   fDecodeFailed := false;
@@ -948,34 +1269,20 @@ begin
 
   FreeSlots();
   av_frame_free(@fAVFrame);
-
-  if (fCodecContext <> nil) then
-  begin
-    // avcodec_close() is not thread-safe
-    FFmpegCore.LockAVCodec();
-    try
-      {$IF LIBAVFORMAT_VERSION < 59000000)}
-      avcodec_close(fCodecContext);
-      {$ELSE}
-      avcodec_free_context(@fCodecContext);
-      {$ENDIF}
-    finally
-      FFmpegCore.UnlockAVCodec();
-    end;
-  end;
+  av_frame_free(@fSoftwareFrame);
+  CloseCodec();
 
   if (fFormatContext <> nil) then
     FFmpegCore.AVFormatCloseInput(@fFormatContext);
 
-  {$IF LIBAVFORMAT_VERSION < 59000000)}
-  fCodecContext  := nil;
-  {$ENDIF}
   fFormatContext := nil;
 
   sws_freeContext(fSwScaleContext);
   fSwScaleContext := nil;
 
-  FreeAndNil(fFrameTex);
+  fFrameTex := nil;
+  FreeAndNil(fRGBTexture);
+  FreeAndNil(fYUVTexture);
   fOpened := False;
 end;
 
@@ -1006,14 +1313,14 @@ end;
  * shifts the colours of BT.709 (HD) and full range videos.
  * swscale is only reconfigured if the frame's tags differ from the last frame.
  *}
-procedure TVideo_FFmpeg.UpdateColorspace(Frame: PAVFrame);
+function TVideo_FFmpeg.UpdateColorspace(Frame: PAVFrame): boolean;
 var
   SwsColorSpace: cint;
-  SrcRange: cint;
+  SrcRange, DstRange, DstColorSpace: cint;
 begin
   if (Frame^.colorspace = fSwsColorSpace) and
      (Frame^.color_range = fSwsColorRange) then
-    Exit;
+    Exit(fSwsColorsValid);
   fSwsColorSpace := Frame^.colorspace;
   fSwsColorRange := Frame^.color_range;
 
@@ -1045,13 +1352,20 @@ begin
   else
     SrcRange := 0;
 
-  // RGB output is full range; brightness, contrast and saturation keep
-  // swscale's defaults (16.16 fixed point). A failure is only logged,
-  // playback continues.
-  if (sws_setColorspaceDetails(fSwScaleContext,
+  // Keep the source range for YUV uploads. RGB output is full range.
+  DstColorSpace := SWS_CS_DEFAULT;
+  DstRange := 1;
+  if fSwsYUV then
+  begin
+    DstColorSpace := SwsColorSpace;
+    DstRange := SrcRange;
+  end;
+  Result := sws_setColorspaceDetails(fSwScaleContext,
         sws_getCoefficients(SwsColorSpace), SrcRange,
-        sws_getCoefficients(SWS_CS_DEFAULT), 1,
-        0, 1 shl 16, 1 shl 16) < 0) then
+        sws_getCoefficients(DstColorSpace), DstRange,
+        0, 1 shl 16, 1 shl 16) >= 0;
+  fSwsColorsValid := Result;
+  if not Result then
     Log.LogError('Failed to set colorspace details', 'TVideoPlayback_ffmpeg.UpdateColorspace')
   else
     Log.LogInfo(Format('Colorspace %d, color range %d: swscale colorspace %d, source range %d',
@@ -1081,7 +1395,7 @@ begin
   FrameFinished := 0;
   AVPacket := nil;
 
-  if fEOF then
+  if fEOF or (fCodecContext = nil) then
     Exit;
 
   // read packets until we have a finished frame (or there are no more packets)
@@ -1149,9 +1463,15 @@ begin
     if (AVPacket^.stream_index = fStreamIndex) then
     begin
 
-      // decode packet
-      avcodec_send_packet(fCodecContext, AVPacket);
-
+      errnum := avcodec_send_packet(fCodecContext, AVPacket);
+      if (errnum < 0) and (errnum <> AVERROR(EAGAIN)) and (fSoftwareCodec <> nil) then
+      begin
+        Log.LogError('Hardware video packet decode failed: ' + FFmpegCore.GetErrorString(errnum),
+                     'TVideoPlayback_FFmpeg.DecodeFrame');
+        fDecodeFailed := true;
+        av_packet_free(@AVPacket);
+        Exit;
+      end;
     end;
 
     // free the packet from av_read_frame
@@ -1183,6 +1503,7 @@ var
   SlotTime: Extended;
   Freed: boolean;
   ReachedEnd, DecodeFailed: boolean;
+  YUV: PAVFrame;
 begin
   if not fOpened then
     Exit;
@@ -1244,8 +1565,20 @@ begin
   begin
     // The decode thread does not touch queued slots, so the upload can be
     // done without holding the lock.
-    fFrameTex.UpdateData(fSlots[Slot].Data[0], fScaledWidth, fScaledHeight,
-                         fSlots[Slot].Linesize[0] div PIXEL_FMT_SIZE, VIDEO_TEXTURE_TYP);
+    YUV := fSlots[Slot].YUV;
+    if YUV <> nil then
+    begin
+      fFrameTex := fYUVTexture;
+      Renderer.UpdateYUVTexture(fFrameTex, [YUV^.data[0], YUV^.data[1], YUV^.data[2]],
+          [YUV^.linesize[0], YUV^.linesize[1], YUV^.linesize[2]],
+          YUV^.format = PIX_FMT_NV12, fSlots[Slot].BT709, fSlots[Slot].FullRange);
+    end
+    else
+    begin
+      fFrameTex := fRGBTexture;
+      fFrameTex.UpdateData(fSlots[Slot].Data[0], fScaledWidth, fScaledHeight,
+                           fSlots[Slot].Linesize[0] div PIXEL_FMT_SIZE, VIDEO_TEXTURE_TYP);
+    end;
     fFrameTime := SlotTime;
     fFrameTexValid := true;
     fTexHasContent := true;
