@@ -61,7 +61,7 @@ type
       function GetLatency(): double; virtual; abstract;
 
       // open sound or music stream (used by Open() and OpenSound())
-      function OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false): TAudioPlaybackStream;
+      function OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false; KeyChange: boolean = false): TAudioPlaybackStream;
       function OpenStreamBuffer(Buffer: TStream; Format: TAudioFormatInfo): TAudioPlaybackStream;
       function OpenDecodeStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): TAudioDecodeStream;
       procedure UpdateStreamVolumes;
@@ -71,7 +71,7 @@ type
       function GetName: string; virtual; abstract;
       function GetFileName: string;
 
-      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
+      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean; // true if succeed
       function TempoPlan: TPartyTempo;
       procedure Close;
 
@@ -205,7 +205,7 @@ begin
     KaraokeMusicStream.Volume := InstrumentalVolume;
 end;
 
-function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean;
+function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean;
 var
   NewStream: TAudioPlaybackStream;
   PreviousTempo: TPartyTempo;
@@ -219,7 +219,7 @@ begin
     CurrentFileName := Filename.ToNative;
   end;
   if AllowTempo then
-    NewStream := OpenStream(Filename, Media, Source, TempoFirst, TempoLast)
+    NewStream := OpenStream(Filename, Media, Source, TempoFirst, TempoLast, false, KeyChange)
   else
     NewStream := OpenStream(Filename, Media, Source);
   if NewStream = nil then
@@ -328,7 +328,7 @@ begin
   SourceStream.Free;
 end;
 
-function TAudioPlaybackBase.OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false): TAudioPlaybackStream;
+function TAudioPlaybackBase.OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false; KeyChange: boolean = false): TAudioPlaybackStream;
 var
   PlaybackStream: TAudioPlaybackStream;
   DecodeStream: TAudioSourceStream;
@@ -356,7 +356,19 @@ begin
     Plan := FTempo;
   end
   else if (TempoLast > 0) and TPartyTempoStream.Supports(DecodeStream.GetAudioFormatInfo) then
-    Plan := PlanPartyTempo(TempoFirst, Min(TempoLast, DecodeStream.Length), Random, Random(2) = 0);
+  begin
+    if KeyChange then
+    begin
+      if (TempoLast > TempoFirst) and (TempoLast <= DecodeStream.Length) then
+      begin
+        Plan.Start := TempoFirst;
+        Plan.Rate := 1;
+        Plan.KeyEnd := TempoLast;
+      end;
+    end
+    else
+      Plan := PlanPartyTempo(TempoFirst, Min(TempoLast, DecodeStream.Length), Random, Random(2) = 0);
+  end;
   if Plan.Active then DecodeStream := TPartyTempoStream.Create(DecodeStream, Plan);
 
   // create a matching playback-stream for the decoder

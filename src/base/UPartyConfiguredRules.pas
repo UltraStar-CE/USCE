@@ -127,6 +127,7 @@ begin
   begin
     Add('speed_changes', 'PARTY_SPEED_CHANGES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
     Add('speed_highscores', 'PARTY_SPEED_HIGHSCORES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+    Add('key_change', 'PARTY_KEY_CHANGE', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
   end;
 end;
 

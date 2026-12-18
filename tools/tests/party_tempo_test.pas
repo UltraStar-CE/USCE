@@ -112,7 +112,7 @@ begin
   Result := Count * FFormat.FrameSize;
 end;
 
-procedure TestRate(Faster: boolean; SampleRate, Channels: integer);
+procedure TestRate(Faster: boolean; SampleRate, Channels: integer; KeyChange: boolean = false);
 var
   Plan: TPartyTempo;
   Stream: TPartyTempoStream;
@@ -123,6 +123,11 @@ var
   PlaybackLength, Before: real;
 begin
   Plan := PlanPartyTempo(0, SourceLength, 0, Faster);
+  if KeyChange then
+  begin
+    Plan.KeyEnd := Plan.Start + 15;
+    Plan.Rate := 1;
+  end;
   Check(Plan.Active and (Plan.Start = 5), 'Playable start');
   Check(Plan.Status(0, Seconds) = 1, 'Warning is already visible');
   Check(Seconds = 5, 'Five real seconds of warning');
@@ -167,7 +172,9 @@ begin
     Check(Stream.EOF, 'Decoder drained');
     PlaybackLength := Position / SampleRate;
     Check(Abs(PlaybackLength - Stream.Length) <= 1 / SampleRate, 'PCM length agrees with clock');
-    Check(Abs(Crossings / 11 - 440) < 3, 'Frequency remains close to 440 Hz');
+    if KeyChange then
+      Check(Abs(Crossings / 11 - 493.88) < 4, 'A4 moves up two semitones')
+    else Check(Abs(Crossings / 11 - 440) < 3, 'Frequency remains close to 440 Hz');
     Stream.Position := Plan.ToPlayback(15);
     Before := Stream.Position;
     Check(Stream.Position = Before, 'No time advance while reads are paused');
@@ -230,6 +237,19 @@ begin
       Player.Close;
       Exit;
     end;
+    Check(Player.Open(Path(ParamStr(1)), nil, nil, nil, true, 6, 10, true), 'key change opens');
+    Plan := Player.TempoPlan;
+    Check(Plan.Active and (Plan.Duration = 4) and (Plan.Rate = 1), 'one phrase at normal speed');
+    Player.Position := 7;
+    Player.Play;
+    WaitForSongTime(7.1);
+    Player.Pause;
+    Before := Player.Position;
+    SDL_Delay(80);
+    Check(Abs(Player.Position - Before) < 0.06, 'pause keeps shifted position');
+    Player.Play;
+    WaitForSongTime(Before + 0.15);
+    Player.Close;
     Check(Player.Open(Path(ParamStr(1)), nil), 'normal PCM opens');
     Plan := Player.TempoPlan;
     Check(not Plan.Active, 'default open has no tempo processing');
@@ -287,6 +307,7 @@ begin
   begin
     Short := PlanPartyTempo(0, 20, 0, true);
     Check(not Short.Active, 'Short songs do not schedule a variation');
+    TestRate(true, 48000, 2, true);
     TestRate(true, 8000, 1);
     TestRate(false, 48000, 2);
     WriteLn('Party tempo pitch, seeks, duration and microphone timeline passed');

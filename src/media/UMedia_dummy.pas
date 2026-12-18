@@ -55,7 +55,7 @@ type
       function Init(): boolean;
       function Finalize(): boolean;
 
-      function Open(const aFileName: IPath; const aFileNameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
+      function Open(const aFileName: IPath; const aFileNameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean; // true if succeed
       function TempoPlan: TPartyTempo;
       procedure Close;
       function  GetFileName: string;
@@ -209,7 +209,7 @@ begin
   Result := Default(TPartyTempo);
 end;
 
-function TAudio_Dummy.Open(const aFileName : IPath; const aFileNameKaraoke : IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0): boolean; // true if succeed
+function TAudio_Dummy.Open(const aFileName : IPath; const aFileNameKaraoke : IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean; // true if succeed
 begin
   Result := false;
 end;
