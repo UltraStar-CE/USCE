@@ -34,6 +34,7 @@ interface
 {$I switches.inc}
 
 uses
+  URemoteGuest,
   UConfig,
   UDisplay,
   UFiles,
@@ -55,15 +56,20 @@ type
       BaseX, BaseAlpha: array of real;
       Alpha: real;
     end;
+    Guest: TRemoteGuest;
+    GuestLabel: integer;
     PreviewTick: cardinal;
     TextSongLoadWarning: integer;
     LastFailedSongCount: integer;
+    procedure DrawGuest;
+    procedure GuestKey(Key: cardinal);
     procedure UpdatePreviews;
   public
     TextDescription:     integer;
     TextDescriptionLong: integer;
 
     constructor Create; override;
+    destructor Destroy; override;
     function ParseInput(PressedKey: Cardinal; CharCode: UCS4Char;
       PressedDown: boolean; Repeated: boolean = false): boolean; override;
     function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
@@ -81,7 +87,7 @@ var
 implementation
 
 uses
-  UGraphic,
+  UCommon, UGraphic,
   Math,
   URemoteBridgeIPC,
   UHelp,
@@ -105,7 +111,18 @@ begin
   if (PressedDown) then
   begin // Key Down
         // check normal keys
+    if Guest <> nil then
+    begin
+      if not Repeated then GuestKey(PressedKey);
+      Exit;
+    end;
     case PressedKey of
+      SDLK_J:
+      begin
+        Guest := TRemoteGuest.Create;
+        SoundLib.PauseBgMusic;
+        Exit;
+      end;
       SDLK_S: begin
         FadeTo(@ScreenName, SoundLib.Start);
         Exit;
@@ -240,6 +257,15 @@ end;
 
 function TScreenMain.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 begin
+  if Guest <> nil then
+  begin
+    if BtnDown and (MouseButton = SDL_BUTTON_RIGHT) then GuestKey(SDLK_ESCAPE);
+    Exit(true);
+  end;
+  if (MouseButton = SDL_BUTTON_LEFT) and BtnDown and
+    (X >= ScreenW div 32) and (X <= ScreenW * 11 div 32) and
+    (Y >= ScreenH div 20) and (Y <= ScreenH div 8) then
+    Exit(ParseInput(SDLK_J, 0, true));
   // default mouse behaviour
   Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
 end;
@@ -257,6 +283,8 @@ begin
  * Then LoadFromTheme
  * after LoadFromTheme the Buttons and Selects
  *}
+  GuestLabel := AddText(0, 0, 0, 0, 16, 1, 1, 1, '');
+  Text[GuestLabel].Visible := false;
   TextDescription     := AddText(Theme.Main.TextDescription);
   TextDescriptionLong := AddText(Theme.Main.TextDescriptionLong);
   TextSongLoadWarning := AddText(Theme.Main.TextSongLoadWarning);
@@ -352,6 +380,118 @@ begin
   end;
 end;
 
+destructor TScreenMain.Destroy;
+begin
+  Guest.Free;
+  inherited;
+end;
+
+procedure TScreenMain.GuestKey(Key: cardinal);
+var C: char;
+begin
+  if Key = SDLK_ESCAPE then
+  begin
+    FreeAndNil(Guest);
+    SoundLib.StartBgMusic;
+    Exit;
+  end;
+  if Guest.Phase = gpJoined then
+  begin
+    case Key of
+      SDLK_UP: Guest.Navigate('up');
+      SDLK_DOWN: Guest.Navigate('down');
+      SDLK_LEFT: Guest.Navigate('left');
+      SDLK_RIGHT: Guest.Navigate('right');
+      SDLK_RETURN: Guest.Navigate('select');
+      SDLK_BACKSPACE: Guest.Navigate('back');
+    end;
+    Exit;
+  end;
+  if Guest.Phase = gpConnecting then Exit;
+  if Key = SDLK_RETURN then
+  begin
+    if Length(Guest.Code) = 4 then Guest.Join(Ini.RemoteBridgeServerUrl, Ini.Name[0]);
+    Exit;
+  end;
+  if Key = SDLK_BACKSPACE then
+  begin
+    Guest.Phase := gpCode;
+    if Guest.Code <> '' then Delete(Guest.Code, Length(Guest.Code), 1);
+  end
+  else if Key < 128 then
+  begin
+    C := UpCase(Chr(Key));
+    if (Length(Guest.Code) < 4) and (Pos(C, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789') > 0) then
+      Guest.Code := Guest.Code + C;
+  end;
+end;
+
+procedure TScreenMain.DrawGuest;
+var WasBlending: boolean; I: integer;
+  procedure Line(Y, Size: integer; const Value: UTF8String);
+  begin
+    if Value = '' then Exit;
+    with Text[GuestLabel] do
+    begin
+      Visible := true;
+      Align := 1;
+      X := RenderW div 2;
+      SingleLineWidth := RenderW * 8 div 10;
+      if Guest = nil then
+      begin
+        X := RenderW * 6 div 32;
+        SingleLineWidth := RenderW * 9 div 32;
+      end;
+    end;
+    Text[GuestLabel].Y := RenderH * Y div 100;
+    Text[GuestLabel].Size := Size;
+    Text[GuestLabel].Text := Value;
+    Text[GuestLabel].Draw;
+    Text[GuestLabel].Visible := false;
+  end;
+begin
+  WasBlending := Renderer.Blend;
+  Renderer.Blend := true;
+  if Guest = nil then
+    Renderer.DrawQuad(RenderW div 32, RenderH div 20, 0, RenderW * 10 div 32,
+      RenderH * 3 div 40, 0, 0, 0, 0.6)
+  else
+    Renderer.DrawQuad(0, 0, 0, RenderW, RenderH, 0, 0, 0, 0.55);
+  Renderer.Blend := WasBlending;
+  if Guest = nil then
+  begin
+    Line(7, 16, '[J]  ' + Language.Translate('REMOTE_JOIN'));
+    Exit;
+  end;
+  Guest.Poll;
+  if Guest.Phase = gpJoined then
+  begin
+    Line(8, 24, Guest.Screen);
+    Line(18, 19, Guest.Roster);
+    Line(30, 30, Guest.Song);
+    if Guest.Count > 0 then
+    begin
+      for I := 0 to Guest.Count - 1 do
+        if I = Guest.Selected then Line(42 + 7 * I, 22, '>  ' + Guest.Titles[I])
+        else Line(42 + 7 * I, 18, Guest.Titles[I]);
+    end
+    else Line(46, 34, Guest.Lyrics);
+    if Guest.Count = 0 then Line(60, 26, Guest.Scores);
+    if Guest.Paused then Line(70, 18, Language.Translate('REMOTE_PAUSED'));
+    if Guest.Controller then Line(81, 16, Language.Translate('REMOTE_KEYS'));
+    Line(89, 15, Language.Translate('REMOTE_LEAVE'));
+  end
+  else
+  begin
+    Line(20, 32, Language.Translate('REMOTE_JOIN'));
+    Line(33, 20, Language.Translate('REMOTE_CODE'));
+    Line(44, 44, Guest.Code + StringOfChar('_', 4 - Length(Guest.Code)));
+    if Guest.Phase = gpFailed then Line(60, 18, Language.Translate('REMOTE_FAILED'));
+    if Guest.Phase = gpConnecting then Line(60, 18, Language.Translate('REMOTE_CONNECTING'));
+    Line(75, 16, Language.Translate('REMOTE_JOIN_KEYS'));
+  end;
+end;
+
 function TScreenMain.Draw: boolean;
 begin
   UpdatePreviews;
@@ -363,7 +503,9 @@ begin
     Text[TextSongLoadWarning].Text := Format(Language.Translate('SONG_LOAD_WARNING'),
       [LastFailedSongCount]);
   end;
-  Result := inherited Draw;
+  if Guest = nil then Result := inherited Draw
+  else Result := DrawBG;
+  DrawGuest;
 
   if not ScreenPopupError.Visible then
   begin

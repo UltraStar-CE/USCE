@@ -1,0 +1,366 @@
+unit URemoteGuest;
+
+{$mode delphi}{$H+}
+
+interface
+
+uses SysUtils, fpjson, URemoteRelaySocket;
+
+type
+  TGuestPhase = (gpCode, gpConnecting, gpJoined, gpFailed);
+  TRemoteGuest = class
+  private
+    Socket: TRemoteRelaySocket;
+    SentJoin: boolean;
+    LastBeat, Started: QWord;
+    PlayerId, PlayerName, LibraryHash: UTF8String;
+    CommandId, SongSeq, PageRequest: int64;
+    CanBrowse, CanSelect: boolean;
+    Offset, Total: integer;
+    SongIds: array[0..4] of integer;
+    procedure RequestPage(Start: integer);
+    procedure ReadPage(M: TJSONObject);
+    procedure SendCommand(const Command: string; Args: TJSONObject);
+    procedure Fail;
+    procedure UpdateGame(M: TJSONObject);
+  public
+    Phase: TGuestPhase;
+    Code, Screen, Song, Lyrics, Scores, Roster: UTF8String;
+    Controller, Paused: boolean;
+    Titles: array[0..4] of UTF8String;
+    Selected, Count: integer;
+    destructor Destroy; override;
+    procedure Join(const HostURL, Name: UTF8String);
+    procedure Poll;
+    procedure Handle(const Packet: UTF8String);
+    procedure Navigate(const Action: UTF8String);
+  end;
+
+function GuestURL(const Host: UTF8String): UTF8String;
+
+implementation
+
+uses jsonparser, StrUtils, URemoteRelaySession;
+
+function GuestURL(const Host: UTF8String): UTF8String;
+var URL: string; I: integer;
+begin
+  Result := '';
+  URL := NormalizeRelayHostUrl(Host);
+  I := Pos('?', URL);
+  if I > 0 then Delete(URL, I, MaxInt);
+  if (StartsStr('wss://', URL) or StartsStr('ws://', URL)) and EndsStr('/ws/host', URL) then
+    Result := Copy(URL, 1, Length(URL) - 4) + 'client';
+end;
+
+destructor TRemoteGuest.Destroy;
+begin
+  if (Phase = gpJoined) and Assigned(Socket) then
+    Socket.Send('{"type":"client.leave","protocol":1}');
+  Socket.Free;
+  inherited;
+end;
+
+procedure TRemoteGuest.Fail;
+begin
+  FreeAndNil(Socket);
+  Count := 0;
+  PageRequest := 0;
+  LibraryHash := '';
+  CanBrowse := false;
+  CanSelect := false;
+  Phase := gpFailed;
+  Controller := false;
+  PlayerId := '';
+  Screen := '';
+  Song := '';
+  Lyrics := '';
+  Scores := '';
+  Roster := '';
+  Paused := false;
+  SongSeq := 0;
+end;
+
+procedure TRemoteGuest.Join(const HostURL, Name: UTF8String);
+var URL: UTF8String;
+begin
+  Fail;
+  URL := GuestURL(HostURL);
+  if (URL = '') or (Length(Code) <> 4) then Exit;
+  Socket := TRemoteRelaySocket.Create;
+  if not Socket.Open(URL, GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
+  begin
+    Fail;
+    Exit;
+  end;
+  PlayerName := Name;
+  SentJoin := false;
+  Started := GetTickCount64;
+  LastBeat := Started;
+  Phase := gpConnecting;
+end;
+
+procedure TRemoteGuest.Poll;
+var
+  Packet: UTF8String;
+  Hello: TJSONObject;
+  I: integer;
+begin
+  if Socket = nil then Exit;
+  if (Phase = gpConnecting) and (GetTickCount64 - Started > 12000) then
+  begin
+    Fail;
+    Exit;
+  end;
+  case Socket.State of
+    0: Exit;
+    1: ;
+    else begin Fail; Exit; end;
+  end;
+  if not SentJoin then
+  begin
+    Hello := TJSONObject.Create(['type','client.join','protocol',1,'displayCode',Code,
+      'companionView','full','followHostView',true,'useDefaultView',true,'name',PlayerName]);
+    try SentJoin := Socket.Send(Hello.AsJSON); finally Hello.Free; end;
+    if not SentJoin then Exit;
+  end;
+  for I := 1 to 32 do
+  begin
+    if not Socket.Receive(Packet) then Break;
+    Handle(Packet);
+    if Socket = nil then Exit;
+  end;
+  if (Phase = gpJoined) and (GetTickCount64 - LastBeat >= 5000) then
+  begin
+    LastBeat := GetTickCount64;
+    if not Socket.Send('{"type":"client.heartbeat","protocol":1,"clientSendUs":' +
+      IntToStr(LastBeat * 1000) + '}') then Fail;
+  end;
+end;
+
+procedure TRemoteGuest.Navigate(const Action: UTF8String);
+begin
+  if (Phase <> gpJoined) or (Socket = nil) then Exit;
+  if (Screen = 'song select') and (Count > 0) then
+  begin
+    if Action = 'up' then
+    begin
+      if Selected > 0 then Dec(Selected)
+      else if Offset >= Length(Titles) then RequestPage(Offset - Length(Titles));
+      Exit;
+    end;
+    if Action = 'down' then
+    begin
+      if Selected < Count - 1 then Inc(Selected)
+      else if Offset + Count < Total then RequestPage(Offset + Count);
+      Exit;
+    end;
+    if (Action = 'select') and CanSelect and Controller and (SongIds[Selected] >= 0) then
+    begin
+      SendCommand('song.select', TJSONObject.Create(['songId', SongIds[Selected]]));
+      Exit;
+    end;
+  end;
+  if Controller then SendCommand('menu.' + Action, TJSONObject.Create);
+end;
+
+procedure TRemoteGuest.RequestPage(Start: integer);
+begin
+  if not CanBrowse or (Socket = nil) or (Screen <> 'song select') then Exit;
+  PageRequest := CommandId + 1;
+  SendCommand('song.list', TJSONObject.Create(['offset', Start, 'limit', Length(Titles)]));
+end;
+
+procedure TRemoteGuest.SendCommand(const Command: string; Args: TJSONObject);
+var Request: TJSONObject;
+begin
+  Inc(CommandId);
+  Request := TJSONObject.Create(['type','control.command','protocol',1,
+    'commandId',CommandId,'command',Command,'args',Args]);
+  try
+    if not Socket.Send(Request.AsJSON) then Fail;
+  finally Request.Free; end;
+end;
+
+function Caption(M: TJSONObject; const Key: string): UTF8String;
+var I: integer;
+begin
+  Result := M.Get(Key, '');
+  if Length(Result) > 512 then Exit('');
+  for I := 1 to Length(Result) do
+    if Result[I] < ' ' then Result[I] := ' ';
+end;
+
+function SongName(M: TJSONObject): UTF8String;
+begin
+  Result := Caption(M, 'title');
+  if (Result <> '') and (Caption(M, 'artist') <> '') then
+    Result := Caption(M, 'artist') + ' - ' + Result;
+end;
+
+procedure TRemoteGuest.ReadPage(M: TJSONObject);
+var Page: TJSONObject; Items: TJSONArray; I: integer;
+begin
+  if (PageRequest = 0) or (M.Get('commandId', int64(-1)) <> PageRequest) then Exit;
+  PageRequest := 0;
+  if not M.Get('accepted', false) or (Screen <> 'song select') then Exit;
+  Page := M.Get('data', TJSONObject(nil));
+  if Page = nil then Exit;
+  Items := Page.Get('songs', TJSONArray(nil));
+  if Items = nil then Exit;
+  Count := 0;
+  Offset := Page.Get('offset', 0);
+  Total := Page.Get('total', 0);
+  if (Offset < 0) or (Offset > MaxInt - Length(Titles)) then Exit;
+  Selected := 0;
+  for I := 0 to Items.Count - 1 do
+  begin
+    if (I >= Length(Titles)) or (Items.Items[I].JSONType <> jtObject) then Break;
+    Titles[I] := SongName(Items.Objects[I]);
+    SongIds[I] := Items.Objects[I].Get('songId', -1);
+    Inc(Count);
+  end;
+end;
+
+function Rows(M: TJSONObject; const Key, Field: string): UTF8String;
+var A: TJSONArray; P: TJSONObject; I: integer; LabelText: UTF8String;
+begin
+  Result := '';
+  A := M.Get(Key, TJSONArray(nil));
+  if A = nil then Exit;
+  for I := 0 to A.Count - 1 do
+  begin
+    if (I >= 24) or (A.Items[I].JSONType <> jtObject) then Break;
+    P := A.Objects[I];
+    LabelText := Caption(P, 'name');
+    if Field <> '' then
+    begin
+      if LabelText = '' then LabelText := 'P' + IntToStr(P.Get('slot', I + 1));
+      LabelText := LabelText + '  ' + IntToStr(P.Get(Field, 0));
+    end;
+    if LabelText = '' then Continue;
+    if Result <> '' then Result := Result + '     ';
+    Result := Result + LabelText;
+  end;
+end;
+
+procedure TRemoteGuest.UpdateGame(M: TJSONObject);
+begin
+  Controller := (PlayerId <> '') and (M.Get('controllerPlayerId', '') = PlayerId);
+  Screen := StringReplace(Caption(M, 'state'), '_', ' ', [rfReplaceAll]);
+  Roster := Rows(M, 'players', '');
+  if Screen <> 'song select' then
+  begin
+    Count := 0;
+    PageRequest := 0;
+  end
+  else if (Count = 0) and (PageRequest = 0) then RequestPage(0);
+  if (M.Get('songSeq', int64(0)) = 0) and (Screen <> 'results') then
+  begin
+    if Screen <> 'song select' then Song := '';
+    Scores := '';
+    Lyrics := '';
+    SongSeq := 0;
+    Paused := false;
+  end;
+end;
+
+procedure TRemoteGuest.Handle(const Packet: UTF8String);
+var
+  Data: TJSONData;
+  M, Nested: TJSONObject;
+  Tracks: TJSONArray;
+  I: integer;
+  Kind: string;
+  Seq: int64;
+begin
+  Data := nil;
+  try
+    try
+      Data := GetJSON(Packet);
+      if (Data = nil) or (Data.JSONType <> jtObject) then Exit;
+      M := TJSONObject(Data);
+      Kind := M.Get('type', '');
+      if (Kind = 'host.disconnected') or (Kind = 'room.closed') or
+        ((Kind = 'error') and (Phase = gpConnecting)) then
+      begin Fail; Exit; end;
+      if (Kind = 'client.joined') and (Phase = gpConnecting) then
+      begin
+        PlayerId := M.Get('playerId', '');
+        if PlayerId = '' then begin Fail; Exit; end;
+        Phase := gpJoined;
+        Nested := M.Get('gameState', TJSONObject(nil));
+        if Nested <> nil then UpdateGame(Nested);
+        Controller := M.Get('controllerPlayerId', '') = PlayerId;
+        Exit;
+      end;
+      if Phase <> gpJoined then Exit;
+      Seq := M.Get('songSeq', int64(0));
+      if Kind = 'ack' then ReadPage(M)
+      else if Kind = 'api.state' then
+      begin
+        Tracks := M.Get('apiCapabilities', TJSONArray(nil));
+        if Tracks = nil then Exit;
+        CanBrowse := false;
+        CanSelect := false;
+        for I := 0 to Tracks.Count - 1 do
+          if Tracks.Items[I].JSONType = jtString then
+          begin
+            if Tracks.Strings[I] = 'song.list' then CanBrowse := true;
+            if Tracks.Strings[I] = 'song.select' then CanSelect := true;
+          end;
+        if not CanBrowse or (LibraryHash <> M.Get('libraryHash', '')) then
+        begin
+          LibraryHash := M.Get('libraryHash', '');
+          PageRequest := 0;
+          Count := 0;
+        end;
+        if (Count = 0) and (PageRequest = 0) then RequestPage(0);
+      end
+      else if Kind = 'game.state' then UpdateGame(M)
+      else if Kind = 'song.select.state' then
+      begin
+        Nested := M.Get('currentSong', TJSONObject(nil));
+        if (Nested <> nil) and (SongSeq = 0) then Song := SongName(Nested);
+      end
+      else if Kind = 'screen.info' then
+      begin
+        Song := SongName(M);
+        Scores := Rows(M, 'entries', 'score');
+        Lyrics := '';
+      end
+      else if Kind = 'song.started' then
+      begin
+        Count := 0;
+        PageRequest := 0;
+        SongSeq := Seq;
+        Song := SongName(M);
+        Scores := '';
+        Lyrics := '';
+        Paused := false;
+      end
+      else if (Seq > 0) and (Seq = SongSeq) then
+      begin
+        if Kind = 'song.lyrics' then
+        begin
+          Lyrics := '';
+          Tracks := M.Get('tracks', TJSONArray(nil));
+          if (Tracks <> nil) and (Tracks.Count > 0) and (Tracks.Items[0].JSONType = jtObject) then
+            Lyrics := Caption(Tracks.Objects[0], 'text');
+        end
+        else if Kind = 'score.snapshot' then Scores := Rows(M, 'players', 'scoreTotal')
+        else if Kind = 'song.paused' then Paused := true
+        else if Kind = 'song.resumed' then Paused := false
+        else if Kind = 'song.ended' then
+        begin Lyrics := ''; Paused := false; SongSeq := 0; end;
+      end;
+    except
+      on E: EJSONParser do Fail;
+      on E: EJSON do Fail;
+      on E: EConvertError do Fail;
+      on E: ERangeError do Fail;
+    end;
+  finally Data.Free; end;
+end;
+
+end.

@@ -152,6 +152,7 @@ uses
   UAudioCalibration in 'base\UAudioCalibration.pas',
   USlotDelayMeasurement in 'base\USlotDelayMeasurement.pas',
   UAudioCalibrationSessions in 'base\UAudioCalibrationSessions.pas',
+  URemoteGuest in 'base\URemoteGuest.pas',
   URemoteRelaySocket in 'base\URemoteRelaySocket.pas',
   URemoteRelaySession in 'base\URemoteRelaySession.pas',
   URemoteRelayProtocol in 'base\URemoteRelayProtocol.pas',
