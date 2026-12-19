@@ -27,7 +27,7 @@ begin
     Guest.Handle('{"type":"song.ended","songSeq":3}');
     Check((Guest.Lyrics = '') and not Guest.Paused);
     Guest.Handle('{"type":"host.disconnected"}');
-    Check((Guest.Phase = gpFailed) and not Guest.Controller and (Guest.Scores = ''));
+    Check((Guest.Phase = gpFailed) and Guest.Disconnected and not Guest.Controller and (Guest.Scores = ''));
   finally Guest.Free; end;
   Writeln('Remote guest state tests passed');
 end.

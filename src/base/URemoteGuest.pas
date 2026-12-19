@@ -26,7 +26,7 @@ type
   public
     Phase: TGuestPhase;
     Code, Screen, Song, Lyrics, Scores, Roster: UTF8String;
-    Controller, Paused: boolean;
+    Controller, Paused, Disconnected: boolean;
     Titles: array[0..4] of UTF8String;
     Selected, Count: integer;
     destructor Destroy; override;
@@ -69,6 +69,7 @@ begin
   LibraryHash := '';
   CanBrowse := false;
   CanSelect := false;
+  Disconnected := Phase = gpJoined;
   Phase := gpFailed;
   Controller := false;
   PlayerId := '';
@@ -85,6 +86,7 @@ procedure TRemoteGuest.Join(const HostURL, Name: UTF8String);
 var URL: UTF8String;
 begin
   Fail;
+  Disconnected := false;
   URL := GuestURL(HostURL);
   if (URL = '') or (Length(Code) <> 4) then Exit;
   Socket := TRemoteRelaySocket.Create;
