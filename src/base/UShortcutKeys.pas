@@ -26,7 +26,7 @@ function IsVisualizationShortcut(Mods: Word): Boolean;
 begin
   {$IFDEF DARWIN}
   // macOS reserves Command+Tab for switching applications.
-  Result := (Mods = KMOD_LSHIFT) or (Mods = KMOD_RSHIFT);
+  Result := (Mods = KMOD_LCTRL) or (Mods = KMOD_RCTRL) or (Mods = KMOD_LSHIFT) or (Mods = KMOD_RSHIFT);
   {$ELSE}
   Result := Mods = KMOD_LCTRL;
   {$ENDIF}
