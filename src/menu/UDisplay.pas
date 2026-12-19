@@ -807,6 +807,14 @@ end;
 function TDisplay.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown : boolean; Repeated : boolean = false): boolean;
 var Song: TSong;
 begin
+  {$IFDEF DARWIN}
+  // Leave native menu, Spotlight and screenshot shortcuts to macOS.
+  if (SDL_GetModState and KMOD_GUI) <> 0 then
+    case PressedKey of
+      SDLK_M, SDLK_W, SDLK_H, SDLK_Q, SDLK_SPACE, SDLK_TAB: Exit(true);
+      SDLK_2..SDLK_6: if (SDL_GetModState and KMOD_SHIFT) <> 0 then Exit(true);
+    end;
+  {$ENDIF}
   if (PressedKey = SDLK_INSERT) and (ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT) = 0) then
   begin
     Song := ProblemSong;
