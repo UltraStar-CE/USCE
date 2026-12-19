@@ -2704,7 +2704,9 @@ begin
         ScreenContinuousPlayback.SongFinished
       else if PlayersPlay = 0 then
         FadeTo(@ScreenSong)
-      else if (ScreenSong.Mode = smNormal) and ScreenContinuousPlayback.BeginNormalResults then
+      // Explicit -showscores takes precedence over a saved Skip policy.
+      else if not Params.Song.IsSet and (ScreenSong.Mode = smNormal) and
+        ScreenContinuousPlayback.BeginNormalResults then
       begin
         // The configured result policy owns the transition.
       end
