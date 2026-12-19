@@ -486,7 +486,11 @@ begin
     Line(20, 32, Language.Translate('REMOTE_JOIN'));
     Line(33, 20, Language.Translate('REMOTE_CODE'));
     Line(44, 44, Guest.Code + StringOfChar('_', 4 - Length(Guest.Code)));
-    if Guest.Phase = gpFailed then Line(60, 18, Language.Translate('REMOTE_FAILED'));
+    if Guest.Phase = gpFailed then
+    begin
+      if Guest.Disconnected then Line(60, 18, Language.Translate('REMOTE_DISCONNECTED'))
+      else Line(60, 18, Language.Translate('REMOTE_FAILED'));
+    end;
     if Guest.Phase = gpConnecting then Line(60, 18, Language.Translate('REMOTE_CONNECTING'));
     Line(75, 16, Language.Translate('REMOTE_JOIN_KEYS'));
   end;
