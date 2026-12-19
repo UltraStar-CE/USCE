@@ -301,6 +301,7 @@ const
 implementation
 
 uses
+  UAccessibility,
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
@@ -357,6 +358,10 @@ begin
 
     SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
+
+    // accessibility keys (F5-F9): time, line announcement, guide tone, repeat line, ratings
+    if AccSingKey(PressedKey) then
+      Exit;
 
     // check normal keys
     case PressedKey of
@@ -2877,6 +2882,7 @@ begin
       CurrentPlayer.SentenceFinalized[Track][SentenceIndex] := true;
 
       // spawn rating pop-up
+      if ShowEffects then AccLineRating(PlayerIndex, Round(EnsureRange(LinePerfection, 0.0, 1.0) * 8));
       if Scores <> nil then
         if ShowEffects then Scores.SpawnPopUp(PlayerIndex, LinePerfection, CurrentPlayer.ScoreTotalInt)
         else Scores.SetScore(PlayerIndex, CurrentPlayer.ScoreTotalInt);

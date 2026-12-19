@@ -195,6 +195,7 @@ uses UDuplicateSongUI, UMenuBackground,
   UTime,
   ULanguage,
   UPathUtils,
+  UAccessibility,
   UScale
   {$IFDEF MSWINDOWS}
   ,Windows
@@ -602,6 +603,37 @@ begin
       Result := false;
     end;
     DrawAuxiliaryViews;
+    if AccessibilityEnabled and Result and not BlackScreen then
+    begin
+      if (ScreenPopupError <> nil) and ScreenPopupError.Visible then
+        AccUpdate(ScreenPopupError)
+      else if (ScreenPopupInfo <> nil) and ScreenPopupInfo.Visible then
+        AccUpdate(ScreenPopupInfo)
+      else if (ScreenPopupCheck <> nil) and ScreenPopupCheck.Visible then
+        AccUpdate(ScreenPopupCheck)
+      else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
+        AccUpdate(ScreenPopupInsertUser)
+      else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
+        AccUpdate(ScreenPopupSendScore)
+      else if (ScreenPopupScoreDownload <> nil) and ScreenPopupScoreDownload.Visible then
+        AccUpdate(ScreenPopupScoreDownload)
+      else if (ScreenPopupHelp <> nil) and ScreenPopupHelp.Visible then
+        AccUpdate(ScreenPopupHelp)
+      // menus drawn on top of the song selection (they get its input)
+      else if (not assigned(NextScreen)) and (ScreenSongMenu <> nil) and ScreenSongMenu.Visible then
+        AccUpdate(ScreenSongMenu)
+      else if (not assigned(NextScreen)) and (ScreenSongJumpto <> nil) and ScreenSongJumpto.Visible then
+        AccUpdate(ScreenSongJumpto)
+      // a screen change requested during this frame (e.g. at the end of a song):
+      // the next screen's OnShow hasn't run yet, so its content is still stale
+      else if assigned(NextScreen) and (ShownScreen <> NextScreen) then
+      begin
+      end
+      else if assigned(NextScreen) then
+        AccUpdate(NextScreen^)
+      else if assigned(CurrentScreen) then
+        AccUpdate(CurrentScreen^);
+    end;
   finally
     if ActivateDisplayView(1) then Renderer.SetViewPort(0, 0, ScreenW, ScreenH);
   end;
