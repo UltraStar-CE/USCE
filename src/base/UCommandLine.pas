@@ -410,6 +410,8 @@ begin
     (PlaybackResults >= 0) or (PlaybackHighScores >= 0) or
     (PlaybackSongDisplay >= 0) or (PlaybackSingingDisplay >= 0) then
     StartupError := 'Playback launch options require -lockdown';
+  if (StartupError = '') and (AskPlayers or ShowScores) and not Song.IsSet then
+    StartupError := '-askplayers and -showscores require -song';
 
 end;
 
