@@ -489,11 +489,18 @@ begin
   ScreenSing := TScreenSingController.Create;
 end;
 
+function FormationOptions: TPartyModeOptions; forward;
+
 function TScreenPartyPlayer.FinishParty(ManualSetup: boolean): boolean;
 var
   I, J: integer;
 begin
-  Result := Party.ModesAvailable;
+  if not ManualSetup and (Party.SessionFormat = pfTicTacToe) then
+  begin
+    Party.FormationDefaults := Ini.LoadPartyRandomOptions(FormationOptions);
+    Result := Party.StartTicTacToe;
+  end
+  else Result := Party.ModesAvailable;
   if not Result then Exit;
   for I := 0 to High(Party.Teams) do
   begin
@@ -526,7 +533,9 @@ begin
   end;
   if ManualSetup then SaveCurrentSetup;
   Ini.SaveNames;
-  FadeTo(@ScreenPartyRounds, SoundLib.Start);
+  if not ManualSetup and (Party.SessionFormat = pfTicTacToe) then
+    FadeTo(@ScreenPartyTicTacToe, SoundLib.Start)
+  else FadeTo(@ScreenPartyRounds, SoundLib.Start);
 end;
 
 function TScreenPartyPlayer.ShouldHandleInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; out SuppressKey: boolean): boolean;
