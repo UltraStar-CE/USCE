@@ -7,6 +7,8 @@ begin
  SetMultiByteConversionCodePage(CP_UTF8);
  if ParamCount>0 then begin
    P:=TCMDParams.Create;
+   if (ParamCount = 1) and (SameText(ParamStr(1), '-askplayers') or SameText(ParamStr(1), '-showscores')) then
+     Check(P.StartupError = '-askplayers and -showscores require -song', 'missing -song');
    Writeln('lock=',Ord(P.Lockdown),' playlist=',P.PlaylistName,' error=',P.StartupError);
    Writeln('settings=',P.PlaybackResults,',',P.PlaybackHighScores,',',P.PlaybackSongDisplay,',',P.PlaybackSingingDisplay);
    if P.LockdownPassword<>'' then Writeln('password-set');
