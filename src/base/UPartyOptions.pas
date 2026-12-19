@@ -163,6 +163,8 @@ begin
     ClearRule('shared_lines');
     ClearRule('choir');
   end;
+  // Scored choir cues are sampled before playback can confirm a pitch shift.
+  if Value('choir') = 2 then ClearRule('key_change');
   if not CanPassMic then
   begin
     ClearRule('pass_mic');

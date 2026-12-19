@@ -1251,11 +1251,10 @@ begin
     begin
       Notes := Copy(FOriginalPhrase.Notes);
       for J := 0 to High(Notes) do
-        if not IsUnpitchedNote(Notes[J].NoteType) then
-        begin
-          Inc(Notes[J].Tone, 2);
-          Inc(Notes[J].DisplayTone, 2);
-        end;
+      begin
+        if not IsUnpitchedNote(Notes[J].NoteType) then Inc(Notes[J].Tone, 2);
+        Inc(Notes[J].DisplayTone, 2);
+      end;
     end;
     FPartySpeedRound := true;
     FPartySpeedHighscores := false;
