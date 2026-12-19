@@ -3908,13 +3908,13 @@ begin
   if Length(SectionList) = 0 then
     Log.LogWarn('Required theme section ' + Name + '(color rectangle) does not exist.', 'TTheme.ThemeStaticColorRectangle');
 
-    ThemeStaticColorRectangle.X := ReadInteger(SectionList, 'X', 0);
-    ThemeStaticColorRectangle.Y := ReadInteger(SectionList, 'Y', 0);
-    ThemeStaticColorRectangle.Z := ReadFloat  (SectionList, 'Z', 0);
-    ThemeStaticColorRectangle.W := ReadInteger(SectionList, 'W', 0);
-    ThemeStaticColorRectangle.H := ReadInteger(SectionList, 'H', 0);
-    ThemeStaticColorRectangle.ScaleMode := ParseScaleMode(ReadString(SectionList, 'ScaleMode', ''), lsUniform);
-    ThemeStaticColorRectangle.Color := ReadString(SectionList, 'Color', '');
+  ThemeStaticColorRectangle.X := ReadInteger(SectionList, 'X', 0);
+  ThemeStaticColorRectangle.Y := ReadInteger(SectionList, 'Y', 0);
+  ThemeStaticColorRectangle.Z := ReadFloat  (SectionList, 'Z', 0);
+  ThemeStaticColorRectangle.W := ReadInteger(SectionList, 'W', 0);
+  ThemeStaticColorRectangle.H := ReadInteger(SectionList, 'H', 0);
+  ThemeStaticColorRectangle.ScaleMode := ParseScaleMode(ReadString(SectionList, 'ScaleMode', ''), lsUniform);
+  ThemeStaticColorRectangle.Color := ReadString(SectionList, 'Color', '');
 
   C := ColorExists(ThemeStaticColorRectangle.Color);
   if C >= 0 then
