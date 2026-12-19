@@ -22233,9 +22233,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "c3a15fc07353ca4cc80e51d76b84e0324fba5658",
+        "assessedAt": "2026-12-19",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/598",
+          "https://github.com/UltraStar-CE/USCE/issues/499"
+        ],
+        "reason": "After subtracting shared USCE history, this sync carries the previously assessed vocal separation series plus RoFormer on CUDA with a Demucs fallback. The inference runtime and model downloads remain outside the scope agreed in #499. USCE supports supplied instrumentals."
       },
       "previousHead": "35e6e2349100f128fc96bafa94476b3965385ad9",
       "previousAssessment": {
@@ -68930,9 +68935,13 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAgainst": "c3a15fc07353ca4cc80e51d76b84e0324fba5658",
+        "assessedAt": "2026-12-19",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/598"
+        ],
+        "reason": "Only the fork workflow for merging USDX releases and republishing a Batocera AppImage changes. USCE builds its own AppImage and reviews source changes separately."
       },
       "previousHead": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
       "previousAssessment": {
