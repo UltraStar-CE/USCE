@@ -20524,119 +20524,1721 @@
     {
       "repository": "Bypus/USVC",
       "branch": "usce/perso",
-      "head": "35e6e2349100f128fc96bafa94476b3965385ad9",
-      "upstreamHead": "71ff858490448c627714bed80c46db962c1df9f2",
-      "comparisonBase": "329c593d42b042008362ab30a2405e6e2c98edfe",
-      "comparisonKind": "outside-usce",
-      "ahead": 6,
-      "behind": 10,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/329c593d42b042008362ab30a2405e6e2c98edfe...35e6e2349100f128fc96bafa94476b3965385ad9",
+      "head": "f4495fe8c3816b162cc103af47a1d026f57d8a54",
+      "upstreamHead": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+      "comparisonBase": "35e6e2349100f128fc96bafa94476b3965385ad9",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 155,
+      "behind": 6,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/35e6e2349100f128fc96bafa94476b3965385ad9...f4495fe8c3816b162cc103af47a1d026f57d8a54",
       "novelCommits": [
         {
-          "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
-          "title": "feat(audio): remove the vocals live for songs without an instrumental track",
-          "author": "Bypus",
-          "authoredAt": "2026-12-05T12:38:47Z"
+          "sha": "899700f734e0f1d2514fc1d426e93f3fbf792339",
+          "title": "Allow rewinding to the start of the singing timeline",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T16:30:42Z"
         },
         {
-          "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
-          "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
-          "author": "Bypus",
-          "authoredAt": "2026-12-05T12:47:06Z"
+          "sha": "e0374cd7deab65215255b8d9c647bf07b67587a2",
+          "title": "Record USDX key repeat fix ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T22:21:53Z"
         },
         {
-          "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
-          "title": "feat(installer): optional AI vocal removal component",
-          "author": "Bypus",
-          "authoredAt": "2026-12-05T12:48:22Z"
+          "sha": "d0fcbf538ab05213f67da8511e55f673430d826f",
+          "title": "Record merged USDX freestyle layout ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T09:42:38Z"
         },
         {
-          "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
-          "title": "Merge branch 'feature/lyric-helper-position' into perso",
-          "author": "Bypus",
-          "authoredAt": "2026-12-06T21:01:38Z"
+          "sha": "7332fd2472b1d0d0915ea34e65ea386da630fe1b",
+          "title": "Keep keycap text clear of frames and reflections (#524)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:00:23Z"
         },
         {
-          "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
-          "title": "Merge branch 'feature/vocal-removal' into perso",
-          "author": "Bypus",
-          "authoredAt": "2026-12-06T21:01:38Z"
-        }
-      ],
-      "ignoredKnownHistoryCommitCount": 1,
-      "ignoredUpstreamCommitCount": 0,
-      "ignoredOldCommitCount": 0,
-      "commits": [
+          "sha": "d30d05a681acc7e5ae0c3c8387e9d2dca59b12ff",
+          "title": "Merge branch 'main' into automation/usdx-ancestry-fb143c2-20261206",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:26:03Z"
+        },
         {
-          "sha": "11c624542a585a6252864272cbb592ed8b3130f2",
-          "title": "fix(sing): place the lyric helper bar from the theme's lyric bar",
+          "sha": "329c593d42b042008362ab30a2405e6e2c98edfe",
+          "title": "Merge pull request #531 from UltraStar-CE/automation/usdx-ancestry-fb143c2-20261206",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:33:07Z"
+        },
+        {
+          "sha": "3f3b4b2a78f7ccc4d3cbafe5c806222abca24c5b",
+          "title": "Record the Dec 7 USDX fork assessment (#534)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-07T21:37:45Z"
+        },
+        {
+          "sha": "ef08ef49182058fcece51f820afb9008474e3bf9",
+          "title": "Include both Flatpak architectures in GitHub releases",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T15:44:38Z"
+        },
+        {
+          "sha": "ec7d3fbb129d97715619e90968e0e583abb9a918",
+          "title": "Check that release drafts wait for the Flatpak builds",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T15:46:15Z"
+        },
+        {
+          "sha": "231baaca4edc12d2bb8ae58bac5dfdd5a53b9e51",
+          "title": "Give released Flatpaks stable download URLs",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T16:06:57Z"
+        },
+        {
+          "sha": "a989a809306625b7dec4ffd6c667f0aaba4db9e5",
+          "title": "Verify website download links after stable publication",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T00:40:41Z"
+        },
+        {
+          "sha": "1df265efabad780228225d76732b8bb1d913cc76",
+          "title": "Check public release downloads with range requests",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T07:32:48Z"
+        },
+        {
+          "sha": "581ca133accb8dfeef67665d897b27b7a9071180",
+          "title": "Assess active USDX fork changes (#550)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-08T21:53:59Z"
+        },
+        {
+          "sha": "fb09d6ce064e1395e97aafa0d14df01d074aa48b",
+          "title": "Keep rewinds local to the replayed part of the song",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T22:16:20Z"
+        },
+        {
+          "sha": "dfa8e64d3a1403b65c0e415739054608b33a6c73",
+          "title": "Exclude retained line bonus from remaining rewind points",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T05:57:04Z"
+        },
+        {
+          "sha": "54c47c6a2324b6c0bdd0a39bdb81daeea448852f",
+          "title": "Record USDX note-glow and rewind ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T15:40:20Z"
+        },
+        {
+          "sha": "b9498e87705bfc963e2510cfb6aae264116efce4",
+          "title": "Merge pull request #552 from UltraStar-CE/upstream/usdx-ancestry-2801f8c",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T15:41:57Z"
+        },
+        {
+          "sha": "8618dc920be01f3953ec6e1d50d42c28036544e7",
+          "title": "Record USDX note rendering ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T17:58:24Z"
+        },
+        {
+          "sha": "4f149f17b66610d6f26ad81aa7ad93d1cf667683",
+          "title": "Merge pull request #553 from UltraStar-CE/upstream/usdx-ancestry-3cde228",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T17:59:20Z"
+        },
+        {
+          "sha": "eb84e42e6fa57ff97d65ac953714cd4c752910cd",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-09T21:24:37Z"
+        },
+        {
+          "sha": "01a17799d0e17a56ed61aff465ff11b9b474b5fc",
+          "title": "Record the iOS fork assessment outcomes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-10T08:08:16Z"
+        },
+        {
+          "sha": "9b42701a15d9048c985d58a78a5f097fdb0fd103",
+          "title": "Install desktop metadata with Linux builds",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-07T00:35:37Z"
+        },
+        {
+          "sha": "c3fbe078dd67205bd91a2b4c4eb19709942766fb",
+          "title": "Describe song locations in Flatpak metadata",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-07T00:43:58Z"
+        },
+        {
+          "sha": "a3cb1922751c4c92759105c07f2deaf04996aff8",
+          "title": "Stage AppImage desktop metadata only once",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:55:23Z"
+        },
+        {
+          "sha": "896a9da72478ecbc074672b25cc23f18093bafd8",
+          "title": "Record the assessed longq fork changes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:18:38Z"
+        },
+        {
+          "sha": "5e69af06dd5d23c60cb1685a6bd01b9305a75bd9",
+          "title": "Record assessed USDX ancestry through b669b13",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:20:42Z"
+        },
+        {
+          "sha": "4ac0107b2e28c16dcc3dd38a7bad8b75b582136f",
+          "title": "Merge pull request #561 from UltraStar-CE/automation/upstream-usdx-b669b138d839",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:21:50Z"
+        },
+        {
+          "sha": "9b0779f31d7f65706f483e8d3dfb260005f4a6b8",
+          "title": "Preserve theme font indices when reloading settings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-10T13:16:19Z"
+        },
+        {
+          "sha": "f84b2976c63eee079618a092e3890ad7209aa191",
+          "title": "Position the lyric helper from the theme lyrics",
           "author": "Bypus",
           "authoredAt": "2026-12-05T15:48:10Z"
         },
         {
-          "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
+          "sha": "7bebb2256db4f24668974f17f4f2172c657ef601",
+          "title": "Assess active USDX fork changes (#566)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-12T02:36:17Z"
+        },
+        {
+          "sha": "db82ea97f29f4ab5e43a443da6c2a107e81e2710",
+          "title": "Preserve the score database after initialization errors",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T02:31:46Z"
+        },
+        {
+          "sha": "f50d3747132f097530f85be118baa0ffb3302721",
+          "title": "Load oversized fork checkpoints by immutable blob ID",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T02:30:55Z"
+        },
+        {
+          "sha": "943199dece4905ccd8c4ceffd5f0ddfabcc81f8f",
+          "title": "Use ALSA and CoreMIDI for editor keyboard input",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T21:09:38Z"
+        },
+        {
+          "sha": "18470e14038e5e35d80cfd89f39a9608d00aca84",
+          "title": "Share native MIDI input dispatch and use WinMM bindings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T07:44:06Z"
+        },
+        {
+          "sha": "4e09c6885844294c95d7d0e6cca1742d35daec49",
+          "title": "Scope Windows MIDI input to the visible editor",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T09:58:53Z"
+        },
+        {
+          "sha": "a2bd0c8a15b7fce51a675a7c5ee1c819001b7518",
+          "title": "Keep CoreMIDI client across editor sessions",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:50:30Z"
+        },
+        {
+          "sha": "1b09a1d29e41d3cef1d5408fb6d5542135312a7c",
+          "title": "Skip all ALSA MIDI Through ports when finding the keyboard",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T16:25:22Z"
+        },
+        {
+          "sha": "672ddd27a211c0c0cf418721267c84f33588c87a",
+          "title": "Unify Party rounds, configurable singing rules and standings (#491)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T19:25:59Z"
+        },
+        {
+          "sha": "2022b1dd9f4df168bb718041dffb1f3bc7adf05d",
+          "title": "Bundle the corrected Modern Party banner colors",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T23:09:41Z"
+        },
+        {
+          "sha": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+          "title": "Run song completion and rewind regressions alongside Party tests in Linux CI",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T20:09:32Z"
+        },
+        {
+          "sha": "8465d377fb542939fdadc568ed3b69ff0fa5933a",
+          "title": "always draw beat delimiters",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-08T15:25:27Z"
+        },
+        {
+          "sha": "59e156c0ee1d080760e31cc94951e87d94ff1779",
+          "title": "remove useless assignment",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-10T15:12:49Z"
+        },
+        {
+          "sha": "45346dde0c00e08ed9468df8694e76be654cb050",
+          "title": "Assess active USDX fork changes (#573)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-13T22:21:49Z"
+        },
+        {
+          "sha": "6baa0a5aa3066bbe7df61f575aa3d8b9b702d4f0",
+          "title": "Record assessed USDX ancestry through ea42126d9dcb",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T22:22:34Z"
+        },
+        {
+          "sha": "26b8bdd28a59ce056a6defd9ac99aa1a84532e5b",
+          "title": "Record USDX ancestry through ea42126d9dcb (#571)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T22:45:06Z"
+        },
+        {
+          "sha": "fa5db97a073c2a806de8fc49ad1f908bc99e4a6a",
+          "title": "Retry unassigned Apple Silicon PR builds on completion before scheduled backoff",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T21:26:41Z"
+        },
+        {
+          "sha": "ccd401e0534d81d48202904dfe2f7dbbdb6032fa",
+          "title": "Windows: Update FPC to 3.2.4",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-14T13:51:50Z"
+        },
+        {
+          "sha": "e0adfb0be3a41dfb19159743685d958dec66de2c",
+          "title": "Build Windows releases with native x86-64 Free Pascal",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T16:47:53Z"
+        },
+        {
+          "sha": "7de69ffbd3f7eee884fada38cd339a4defeb0c0a",
+          "title": "Record USDX ancestry through c79ca8ca4afe (Windows FPC 3.2.4)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T22:37:18Z"
+        },
+        {
+          "sha": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+          "title": "Merge pull request #576 from UltraStar-CE/automation/upstream-usdx-c79ca8ca4afe",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T22:38:36Z"
+        },
+        {
+          "sha": "2dc493bae73ffda1a7f299b365b20dafe272e9a5",
+          "title": "Record fork assessment for Encore, chart tools and translations (#578)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-15T04:38:23Z"
+        },
+        {
+          "sha": "b670c59f14bf3b1b98724d43cbd0bd292627abf8",
+          "title": "Fix typo and Edition specification in German Credits",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-15T15:41:15Z"
+        },
+        {
+          "sha": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+          "title": "Update game/languages/German.ini\r",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-15T15:55:36Z"
+        },
+        {
+          "sha": "43bba9564412fd25284bc9e01934a4a2f15647f0",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-16T02:30:48Z"
+        },
+        {
+          "sha": "09b0b8cd0a48b7cc977b1f2b13e128f253b3e6a9",
+          "title": "Record controller follow-up and dispositions for six fork branches",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T04:52:38Z"
+        },
+        {
+          "sha": "5f5fa861034c8a39fd453bea1b5062976e9f6511",
+          "title": "Build an experimental Linux ARM64 AppImage",
+          "author": "basisbit",
+          "authoredAt": "2026-12-11T20:12:29Z"
+        },
+        {
+          "sha": "4b3456a1613e5f898f36d83ef36ed24d339ca78f",
+          "title": "Use Bookworm Free Pascal for the ARM64 AppImage",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T20:44:19Z"
+        },
+        {
+          "sha": "64d1203bb17fc1bacf4727428b945c873974b7c7",
+          "title": "Keep the ARM64 glibc loader on the host",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T20:57:48Z"
+        },
+        {
+          "sha": "7bf1539c4b099743341c56394a3fb9adaddef256",
+          "title": "Keep the ARM64 AppImage compatible with OpenGL ES",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T21:15:13Z"
+        },
+        {
+          "sha": "7f15bc3ba853f6875b6bc8032d69c7c1a7bbe295",
+          "title": "Provide four Linux release formats for both architectures",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T07:08:49Z"
+        },
+        {
+          "sha": "1b0b3d9a70899032a21e96b8fa5602b519f4989e",
+          "title": "Check the exact architecture-specific AppImage output names",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T07:11:44Z"
+        },
+        {
+          "sha": "4f55bba94487d5ded4ab434224bf21c5e5f129cc",
+          "title": "build: build projectM with GLES on aarch64",
+          "author": "basisbit",
+          "authoredAt": "2026-12-15T13:54:28Z"
+        },
+        {
+          "sha": "4437099d64fd4545174a97e99f681ca4eb075b9d",
+          "title": "Run Linux song and Party tests before packaging reuses the binaries",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:44:53Z"
+        },
+        {
+          "sha": "f623218b32b3c5a4c4ea7a588bd3e248c695cecc",
+          "title": "Record USDX ancestry through e62ba9f02c9c (Linux ARM64)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:08:44Z"
+        },
+        {
+          "sha": "f3edc14b343b2cc3a18d1098bd86119a1f781635",
+          "title": "Merge pull request #583 from UltraStar-CE/automation/upstream-usdx-e62ba9f02c9c",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:09:46Z"
+        },
+        {
+          "sha": "3638576e55a72677d1b6917d4c0a096c7174b0c5",
+          "title": "refactor LoadPlayersColors to have less hardcoding",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-12T14:11:58Z"
+        },
+        {
+          "sha": "e0c6a5e5cf6c9b1621fd741949128546da0c75cd",
+          "title": "Add Italian language file for installer",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-08T08:10:42Z"
+        },
+        {
+          "sha": "f5f2e92957a83e1420ce37395d18017aeeacb046",
+          "title": "Enable Italian in the USCE installer and updater",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T09:43:14Z"
+        },
+        {
+          "sha": "017d32e9a82cb4aa49ae9d6f341f4d974b809208",
+          "title": "Remove trailing space from Italian updater time estimates",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:55:33Z"
+        },
+        {
+          "sha": "cb15d8c5c2917362a1bea16970ac98f3ab8e382c",
+          "title": "Update Italian language strings for settings page",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-13T08:31:46Z"
+        },
+        {
+          "sha": "b4571203e6bd37f6b09e777e02b1fa5e7dbd4cfa",
+          "title": "Use an idiomatic Italian greeting in installer and updater",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:02:15Z"
+        },
+        {
+          "sha": "d7a0696243d196179573f07dd398f1119fbaeda8",
+          "title": "UI/UX 20: stabilize controller ownership and remove mouse repeat worker",
+          "author": "DasDeX",
+          "authoredAt": "2026-12-15T10:43:48Z"
+        },
+        {
+          "sha": "dbeb118ea7092a62797d17d5a5567190d2d246d3",
+          "title": "Measure held-stick motion from the previous emission, once per frame",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:54:26Z"
+        },
+        {
+          "sha": "e8938c59d6b2a8d6eb3031346fcad1b3d30ec37f",
+          "title": "Correct Portuguese About branding and validate translated About strings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T15:58:33Z"
+        },
+        {
+          "sha": "b363599c7c0c09dbc79daa822a2785f2abe85b5f",
+          "title": "Translate the Portuguese About overview and catch missing labels",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:57:49Z"
+        },
+        {
+          "sha": "2ceb05aa56bbb6e7a8776ee98dacd3fcdcb379f2",
+          "title": "Credit USCE maintainers and contributors alongside UltraStar and USDX",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:06:54Z"
+        },
+        {
+          "sha": "a9c0a3980a7805b4de1b80c47c5a7095e4310bc7",
+          "title": "Group credits by project and fit the updated contributor lists to the About panel",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:33:43Z"
+        },
+        {
+          "sha": "4eae2deb4d3ed751b182e7a8d49d056c025facf2",
+          "title": "Combine UltraStar Deluxe and original UltraStar credits under one heading",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:57:41Z"
+        },
+        {
+          "sha": "cd88de6df9ecf7c0cf01d823addd838f4f20b335",
+          "title": "Remove the obsolete Movie Size option",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T14:55:46Z"
+        },
+        {
+          "sha": "c6c9871bd9f109071c3e13818c4b9d7666e0e04f",
+          "title": "Apply Remote Bridge on save and size Internet scrolling to visible controls",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:14:44Z"
+        },
+        {
+          "sha": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+          "title": "Resend unchanged microphone assignments when a bridge session starts",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:59:26Z"
+        },
+        {
+          "sha": "e50aa864533cf83b2cb4a05c81ad45932f5ccea3",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-16T17:27:08Z"
+        },
+        {
+          "sha": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+          "title": "Record Encore chart follow-up and covered startup changes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T18:02:54Z"
+        },
+        {
+          "sha": "181ba02fc05d1b737b909900b82ac10249dc898c",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-17T13:31:21Z"
+        },
+        {
+          "sha": "cda4b699a6d34df4c21ab0f17c45477442c72be6",
+          "title": "Record existing player and launcher ports and Encore UI assessment",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:02:52Z"
+        },
+        {
+          "sha": "33c5c6ee5c54b271d55538071b026bc677269dc6",
+          "title": "Record USDX ancestry through 3e3f4c8eee55 (player colors)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:05:37Z"
+        },
+        {
+          "sha": "733885aca7279df600e4a6eec9d79cbf3b708fef",
+          "title": "Merge pull request #592 from UltraStar-CE/automation/upstream-usdx-3e3f4c8eee55",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:06:53Z"
+        },
+        {
+          "sha": "3126055ddb832c4b8a76ea6483db7b1a740c81eb",
+          "title": "Find the host CA bundle for the AppImage relay on Fedora",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T19:40:37Z"
+        },
+        {
+          "sha": "c3a15fc07353ca4cc80e51d76b84e0324fba5658",
+          "title": "Check common Linux CA bundles and hashed directories and diagnose missing trust stores",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T19:52:21Z"
+        },
+        {
+          "sha": "9f3af7a7881a3d56720d7009b563a530f03f5026",
           "title": "feat(audio): remove the vocals live for songs without an instrumental track",
           "author": "Bypus",
           "authoredAt": "2026-12-05T12:38:47Z"
         },
         {
-          "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
+          "sha": "6b8d5dc436069918078944c7293189ff379695ed",
           "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
           "author": "Bypus",
           "authoredAt": "2026-12-05T12:47:06Z"
         },
         {
-          "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
+          "sha": "cb75c539d10b5eb086eb3b38a872a3b33dd64a33",
           "title": "feat(installer): optional AI vocal removal component",
           "author": "Bypus",
           "authoredAt": "2026-12-05T12:48:22Z"
         },
         {
-          "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
-          "title": "Merge branch 'feature/lyric-helper-position' into perso",
+          "sha": "8586d5cd91e8d9943f4abcd2ea94f3cc55a53637",
+          "title": "feat(audio): Mel-Band RoFormer for the AI vocal removal",
           "author": "Bypus",
-          "authoredAt": "2026-12-06T21:01:38Z"
+          "authoredAt": "2026-12-19T10:34:46Z"
         },
         {
-          "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
+          "sha": "f4495fe8c3816b162cc103af47a1d026f57d8a54",
           "title": "Merge branch 'feature/vocal-removal' into perso",
           "author": "Bypus",
-          "authoredAt": "2026-12-06T21:01:38Z"
+          "authoredAt": "2026-12-19T11:02:15Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 61,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "899700f734e0f1d2514fc1d426e93f3fbf792339",
+          "title": "Allow rewinding to the start of the singing timeline",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T16:30:42Z"
+        },
+        {
+          "sha": "e0374cd7deab65215255b8d9c647bf07b67587a2",
+          "title": "Record USDX key repeat fix ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T22:21:53Z"
+        },
+        {
+          "sha": "d0fcbf538ab05213f67da8511e55f673430d826f",
+          "title": "Record merged USDX freestyle layout ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T09:42:38Z"
+        },
+        {
+          "sha": "7332fd2472b1d0d0915ea34e65ea386da630fe1b",
+          "title": "Keep keycap text clear of frames and reflections (#524)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:00:23Z"
+        },
+        {
+          "sha": "d30d05a681acc7e5ae0c3c8387e9d2dca59b12ff",
+          "title": "Merge branch 'main' into automation/usdx-ancestry-fb143c2-20261206",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:26:03Z"
+        },
+        {
+          "sha": "329c593d42b042008362ab30a2405e6e2c98edfe",
+          "title": "Merge pull request #531 from UltraStar-CE/automation/usdx-ancestry-fb143c2-20261206",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:33:07Z"
+        },
+        {
+          "sha": "3f3b4b2a78f7ccc4d3cbafe5c806222abca24c5b",
+          "title": "Record the Dec 7 USDX fork assessment (#534)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-07T21:37:45Z"
+        },
+        {
+          "sha": "ef08ef49182058fcece51f820afb9008474e3bf9",
+          "title": "Include both Flatpak architectures in GitHub releases",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T15:44:38Z"
+        },
+        {
+          "sha": "ec7d3fbb129d97715619e90968e0e583abb9a918",
+          "title": "Check that release drafts wait for the Flatpak builds",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T15:46:15Z"
+        },
+        {
+          "sha": "231baaca4edc12d2bb8ae58bac5dfdd5a53b9e51",
+          "title": "Give released Flatpaks stable download URLs",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T16:06:57Z"
+        },
+        {
+          "sha": "a989a809306625b7dec4ffd6c667f0aaba4db9e5",
+          "title": "Verify website download links after stable publication",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T00:40:41Z"
+        },
+        {
+          "sha": "1df265efabad780228225d76732b8bb1d913cc76",
+          "title": "Check public release downloads with range requests",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T07:32:48Z"
+        },
+        {
+          "sha": "581ca133accb8dfeef67665d897b27b7a9071180",
+          "title": "Assess active USDX fork changes (#550)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-08T21:53:59Z"
+        },
+        {
+          "sha": "fb09d6ce064e1395e97aafa0d14df01d074aa48b",
+          "title": "Keep rewinds local to the replayed part of the song",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T22:16:20Z"
+        },
+        {
+          "sha": "dfa8e64d3a1403b65c0e415739054608b33a6c73",
+          "title": "Exclude retained line bonus from remaining rewind points",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T05:57:04Z"
+        },
+        {
+          "sha": "54c47c6a2324b6c0bdd0a39bdb81daeea448852f",
+          "title": "Record USDX note-glow and rewind ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T15:40:20Z"
+        },
+        {
+          "sha": "b9498e87705bfc963e2510cfb6aae264116efce4",
+          "title": "Merge pull request #552 from UltraStar-CE/upstream/usdx-ancestry-2801f8c",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T15:41:57Z"
+        },
+        {
+          "sha": "8618dc920be01f3953ec6e1d50d42c28036544e7",
+          "title": "Record USDX note rendering ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T17:58:24Z"
+        },
+        {
+          "sha": "4f149f17b66610d6f26ad81aa7ad93d1cf667683",
+          "title": "Merge pull request #553 from UltraStar-CE/upstream/usdx-ancestry-3cde228",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T17:59:20Z"
+        },
+        {
+          "sha": "eb84e42e6fa57ff97d65ac953714cd4c752910cd",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-09T21:24:37Z"
+        },
+        {
+          "sha": "01a17799d0e17a56ed61aff465ff11b9b474b5fc",
+          "title": "Record the iOS fork assessment outcomes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-10T08:08:16Z"
+        },
+        {
+          "sha": "9b42701a15d9048c985d58a78a5f097fdb0fd103",
+          "title": "Install desktop metadata with Linux builds",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-07T00:35:37Z"
+        },
+        {
+          "sha": "c3fbe078dd67205bd91a2b4c4eb19709942766fb",
+          "title": "Describe song locations in Flatpak metadata",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-07T00:43:58Z"
+        },
+        {
+          "sha": "a3cb1922751c4c92759105c07f2deaf04996aff8",
+          "title": "Stage AppImage desktop metadata only once",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:55:23Z"
+        },
+        {
+          "sha": "896a9da72478ecbc074672b25cc23f18093bafd8",
+          "title": "Record the assessed longq fork changes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:18:38Z"
+        },
+        {
+          "sha": "5e69af06dd5d23c60cb1685a6bd01b9305a75bd9",
+          "title": "Record assessed USDX ancestry through b669b13",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:20:42Z"
+        },
+        {
+          "sha": "4ac0107b2e28c16dcc3dd38a7bad8b75b582136f",
+          "title": "Merge pull request #561 from UltraStar-CE/automation/upstream-usdx-b669b138d839",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:21:50Z"
+        },
+        {
+          "sha": "9b0779f31d7f65706f483e8d3dfb260005f4a6b8",
+          "title": "Preserve theme font indices when reloading settings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-10T13:16:19Z"
+        },
+        {
+          "sha": "f84b2976c63eee079618a092e3890ad7209aa191",
+          "title": "Position the lyric helper from the theme lyrics",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T15:48:10Z"
+        },
+        {
+          "sha": "7bebb2256db4f24668974f17f4f2172c657ef601",
+          "title": "Assess active USDX fork changes (#566)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-12T02:36:17Z"
+        },
+        {
+          "sha": "db82ea97f29f4ab5e43a443da6c2a107e81e2710",
+          "title": "Preserve the score database after initialization errors",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T02:31:46Z"
+        },
+        {
+          "sha": "f50d3747132f097530f85be118baa0ffb3302721",
+          "title": "Load oversized fork checkpoints by immutable blob ID",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T02:30:55Z"
+        },
+        {
+          "sha": "943199dece4905ccd8c4ceffd5f0ddfabcc81f8f",
+          "title": "Use ALSA and CoreMIDI for editor keyboard input",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T21:09:38Z"
+        },
+        {
+          "sha": "18470e14038e5e35d80cfd89f39a9608d00aca84",
+          "title": "Share native MIDI input dispatch and use WinMM bindings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T07:44:06Z"
+        },
+        {
+          "sha": "4e09c6885844294c95d7d0e6cca1742d35daec49",
+          "title": "Scope Windows MIDI input to the visible editor",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T09:58:53Z"
+        },
+        {
+          "sha": "a2bd0c8a15b7fce51a675a7c5ee1c819001b7518",
+          "title": "Keep CoreMIDI client across editor sessions",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:50:30Z"
+        },
+        {
+          "sha": "1b09a1d29e41d3cef1d5408fb6d5542135312a7c",
+          "title": "Skip all ALSA MIDI Through ports when finding the keyboard",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T16:25:22Z"
+        },
+        {
+          "sha": "672ddd27a211c0c0cf418721267c84f33588c87a",
+          "title": "Unify Party rounds, configurable singing rules and standings (#491)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T19:25:59Z"
+        },
+        {
+          "sha": "2022b1dd9f4df168bb718041dffb1f3bc7adf05d",
+          "title": "Bundle the corrected Modern Party banner colors",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T23:09:41Z"
+        },
+        {
+          "sha": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+          "title": "Run song completion and rewind regressions alongside Party tests in Linux CI",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T20:09:32Z"
+        },
+        {
+          "sha": "8465d377fb542939fdadc568ed3b69ff0fa5933a",
+          "title": "always draw beat delimiters",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-08T15:25:27Z"
+        },
+        {
+          "sha": "59e156c0ee1d080760e31cc94951e87d94ff1779",
+          "title": "remove useless assignment",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-10T15:12:49Z"
+        },
+        {
+          "sha": "45346dde0c00e08ed9468df8694e76be654cb050",
+          "title": "Assess active USDX fork changes (#573)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-13T22:21:49Z"
+        },
+        {
+          "sha": "6baa0a5aa3066bbe7df61f575aa3d8b9b702d4f0",
+          "title": "Record assessed USDX ancestry through ea42126d9dcb",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T22:22:34Z"
+        },
+        {
+          "sha": "26b8bdd28a59ce056a6defd9ac99aa1a84532e5b",
+          "title": "Record USDX ancestry through ea42126d9dcb (#571)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T22:45:06Z"
+        },
+        {
+          "sha": "fa5db97a073c2a806de8fc49ad1f908bc99e4a6a",
+          "title": "Retry unassigned Apple Silicon PR builds on completion before scheduled backoff",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T21:26:41Z"
+        },
+        {
+          "sha": "ccd401e0534d81d48202904dfe2f7dbbdb6032fa",
+          "title": "Windows: Update FPC to 3.2.4",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-14T13:51:50Z"
+        },
+        {
+          "sha": "e0adfb0be3a41dfb19159743685d958dec66de2c",
+          "title": "Build Windows releases with native x86-64 Free Pascal",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T16:47:53Z"
+        },
+        {
+          "sha": "7de69ffbd3f7eee884fada38cd339a4defeb0c0a",
+          "title": "Record USDX ancestry through c79ca8ca4afe (Windows FPC 3.2.4)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T22:37:18Z"
+        },
+        {
+          "sha": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+          "title": "Merge pull request #576 from UltraStar-CE/automation/upstream-usdx-c79ca8ca4afe",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T22:38:36Z"
+        },
+        {
+          "sha": "2dc493bae73ffda1a7f299b365b20dafe272e9a5",
+          "title": "Record fork assessment for Encore, chart tools and translations (#578)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-15T04:38:23Z"
+        },
+        {
+          "sha": "b670c59f14bf3b1b98724d43cbd0bd292627abf8",
+          "title": "Fix typo and Edition specification in German Credits",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-15T15:41:15Z"
+        },
+        {
+          "sha": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+          "title": "Update game/languages/German.ini\r",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-15T15:55:36Z"
+        },
+        {
+          "sha": "43bba9564412fd25284bc9e01934a4a2f15647f0",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-16T02:30:48Z"
+        },
+        {
+          "sha": "09b0b8cd0a48b7cc977b1f2b13e128f253b3e6a9",
+          "title": "Record controller follow-up and dispositions for six fork branches",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T04:52:38Z"
+        },
+        {
+          "sha": "5f5fa861034c8a39fd453bea1b5062976e9f6511",
+          "title": "Build an experimental Linux ARM64 AppImage",
+          "author": "basisbit",
+          "authoredAt": "2026-12-11T20:12:29Z"
+        },
+        {
+          "sha": "4b3456a1613e5f898f36d83ef36ed24d339ca78f",
+          "title": "Use Bookworm Free Pascal for the ARM64 AppImage",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T20:44:19Z"
+        },
+        {
+          "sha": "64d1203bb17fc1bacf4727428b945c873974b7c7",
+          "title": "Keep the ARM64 glibc loader on the host",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T20:57:48Z"
+        },
+        {
+          "sha": "7bf1539c4b099743341c56394a3fb9adaddef256",
+          "title": "Keep the ARM64 AppImage compatible with OpenGL ES",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T21:15:13Z"
+        },
+        {
+          "sha": "7f15bc3ba853f6875b6bc8032d69c7c1a7bbe295",
+          "title": "Provide four Linux release formats for both architectures",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T07:08:49Z"
+        },
+        {
+          "sha": "1b0b3d9a70899032a21e96b8fa5602b519f4989e",
+          "title": "Check the exact architecture-specific AppImage output names",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T07:11:44Z"
+        },
+        {
+          "sha": "4f55bba94487d5ded4ab434224bf21c5e5f129cc",
+          "title": "build: build projectM with GLES on aarch64",
+          "author": "basisbit",
+          "authoredAt": "2026-12-15T13:54:28Z"
+        },
+        {
+          "sha": "4437099d64fd4545174a97e99f681ca4eb075b9d",
+          "title": "Run Linux song and Party tests before packaging reuses the binaries",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:44:53Z"
+        },
+        {
+          "sha": "f623218b32b3c5a4c4ea7a588bd3e248c695cecc",
+          "title": "Record USDX ancestry through e62ba9f02c9c (Linux ARM64)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:08:44Z"
+        },
+        {
+          "sha": "f3edc14b343b2cc3a18d1098bd86119a1f781635",
+          "title": "Merge pull request #583 from UltraStar-CE/automation/upstream-usdx-e62ba9f02c9c",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:09:46Z"
+        },
+        {
+          "sha": "3638576e55a72677d1b6917d4c0a096c7174b0c5",
+          "title": "refactor LoadPlayersColors to have less hardcoding",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-12T14:11:58Z"
+        },
+        {
+          "sha": "e0c6a5e5cf6c9b1621fd741949128546da0c75cd",
+          "title": "Add Italian language file for installer",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-08T08:10:42Z"
+        },
+        {
+          "sha": "f5f2e92957a83e1420ce37395d18017aeeacb046",
+          "title": "Enable Italian in the USCE installer and updater",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T09:43:14Z"
+        },
+        {
+          "sha": "017d32e9a82cb4aa49ae9d6f341f4d974b809208",
+          "title": "Remove trailing space from Italian updater time estimates",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:55:33Z"
+        },
+        {
+          "sha": "cb15d8c5c2917362a1bea16970ac98f3ab8e382c",
+          "title": "Update Italian language strings for settings page",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-13T08:31:46Z"
+        },
+        {
+          "sha": "b4571203e6bd37f6b09e777e02b1fa5e7dbd4cfa",
+          "title": "Use an idiomatic Italian greeting in installer and updater",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:02:15Z"
+        },
+        {
+          "sha": "d7a0696243d196179573f07dd398f1119fbaeda8",
+          "title": "UI/UX 20: stabilize controller ownership and remove mouse repeat worker",
+          "author": "DasDeX",
+          "authoredAt": "2026-12-15T10:43:48Z"
+        },
+        {
+          "sha": "dbeb118ea7092a62797d17d5a5567190d2d246d3",
+          "title": "Measure held-stick motion from the previous emission, once per frame",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:54:26Z"
+        },
+        {
+          "sha": "e8938c59d6b2a8d6eb3031346fcad1b3d30ec37f",
+          "title": "Correct Portuguese About branding and validate translated About strings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T15:58:33Z"
+        },
+        {
+          "sha": "b363599c7c0c09dbc79daa822a2785f2abe85b5f",
+          "title": "Translate the Portuguese About overview and catch missing labels",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:57:49Z"
+        },
+        {
+          "sha": "2ceb05aa56bbb6e7a8776ee98dacd3fcdcb379f2",
+          "title": "Credit USCE maintainers and contributors alongside UltraStar and USDX",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:06:54Z"
+        },
+        {
+          "sha": "a9c0a3980a7805b4de1b80c47c5a7095e4310bc7",
+          "title": "Group credits by project and fit the updated contributor lists to the About panel",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:33:43Z"
+        },
+        {
+          "sha": "4eae2deb4d3ed751b182e7a8d49d056c025facf2",
+          "title": "Combine UltraStar Deluxe and original UltraStar credits under one heading",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:57:41Z"
+        },
+        {
+          "sha": "cd88de6df9ecf7c0cf01d823addd838f4f20b335",
+          "title": "Remove the obsolete Movie Size option",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T14:55:46Z"
+        },
+        {
+          "sha": "c6c9871bd9f109071c3e13818c4b9d7666e0e04f",
+          "title": "Apply Remote Bridge on save and size Internet scrolling to visible controls",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:14:44Z"
+        },
+        {
+          "sha": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+          "title": "Resend unchanged microphone assignments when a bridge session starts",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:59:26Z"
+        },
+        {
+          "sha": "e50aa864533cf83b2cb4a05c81ad45932f5ccea3",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-16T17:27:08Z"
+        },
+        {
+          "sha": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+          "title": "Record Encore chart follow-up and covered startup changes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T18:02:54Z"
+        },
+        {
+          "sha": "181ba02fc05d1b737b909900b82ac10249dc898c",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-17T13:31:21Z"
+        },
+        {
+          "sha": "cda4b699a6d34df4c21ab0f17c45477442c72be6",
+          "title": "Record existing player and launcher ports and Encore UI assessment",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:02:52Z"
+        },
+        {
+          "sha": "33c5c6ee5c54b271d55538071b026bc677269dc6",
+          "title": "Record USDX ancestry through 3e3f4c8eee55 (player colors)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:05:37Z"
+        },
+        {
+          "sha": "733885aca7279df600e4a6eec9d79cbf3b708fef",
+          "title": "Merge pull request #592 from UltraStar-CE/automation/upstream-usdx-3e3f4c8eee55",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:06:53Z"
+        },
+        {
+          "sha": "3126055ddb832c4b8a76ea6483db7b1a740c81eb",
+          "title": "Find the host CA bundle for the AppImage relay on Fedora",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T19:40:37Z"
+        },
+        {
+          "sha": "c3a15fc07353ca4cc80e51d76b84e0324fba5658",
+          "title": "Check common Linux CA bundles and hashed directories and diagnose missing trust stores",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T19:52:21Z"
+        },
+        {
+          "sha": "9f3af7a7881a3d56720d7009b563a530f03f5026",
+          "title": "feat(audio): remove the vocals live for songs without an instrumental track",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:38:47Z"
+        },
+        {
+          "sha": "6b8d5dc436069918078944c7293189ff379695ed",
+          "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:47:06Z"
+        },
+        {
+          "sha": "cb75c539d10b5eb086eb3b38a872a3b33dd64a33",
+          "title": "feat(installer): optional AI vocal removal component",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T12:48:22Z"
+        },
+        {
+          "sha": "8586d5cd91e8d9943f4abcd2ea94f3cc55a53637",
+          "title": "feat(audio): Mel-Band RoFormer for the AI vocal removal",
+          "author": "Bypus",
+          "authoredAt": "2026-12-19T10:34:46Z"
+        },
+        {
+          "sha": "f4495fe8c3816b162cc103af47a1d026f57d8a54",
+          "title": "Merge branch 'feature/vocal-removal' into perso",
+          "author": "Bypus",
+          "authoredAt": "2026-12-19T11:02:15Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
+          "sha": "899700f734e0f1d2514fc1d426e93f3fbf792339",
+          "title": "Allow rewinding to the start of the singing timeline",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T16:30:42Z"
+        },
+        {
+          "sha": "e0374cd7deab65215255b8d9c647bf07b67587a2",
+          "title": "Record USDX key repeat fix ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T22:21:53Z"
+        },
+        {
+          "sha": "d0fcbf538ab05213f67da8511e55f673430d826f",
+          "title": "Record merged USDX freestyle layout ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T09:42:38Z"
+        },
+        {
+          "sha": "7332fd2472b1d0d0915ea34e65ea386da630fe1b",
+          "title": "Keep keycap text clear of frames and reflections (#524)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:00:23Z"
+        },
+        {
+          "sha": "d30d05a681acc7e5ae0c3c8387e9d2dca59b12ff",
+          "title": "Merge branch 'main' into automation/usdx-ancestry-fb143c2-20261206",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:26:03Z"
+        },
+        {
+          "sha": "329c593d42b042008362ab30a2405e6e2c98edfe",
+          "title": "Merge pull request #531 from UltraStar-CE/automation/usdx-ancestry-fb143c2-20261206",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T17:33:07Z"
+        },
+        {
+          "sha": "3f3b4b2a78f7ccc4d3cbafe5c806222abca24c5b",
+          "title": "Record the Dec 7 USDX fork assessment (#534)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-07T21:37:45Z"
+        },
+        {
+          "sha": "ef08ef49182058fcece51f820afb9008474e3bf9",
+          "title": "Include both Flatpak architectures in GitHub releases",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T15:44:38Z"
+        },
+        {
+          "sha": "ec7d3fbb129d97715619e90968e0e583abb9a918",
+          "title": "Check that release drafts wait for the Flatpak builds",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T15:46:15Z"
+        },
+        {
+          "sha": "231baaca4edc12d2bb8ae58bac5dfdd5a53b9e51",
+          "title": "Give released Flatpaks stable download URLs",
+          "author": "dgruss",
+          "authoredAt": "2026-12-06T16:06:57Z"
+        },
+        {
+          "sha": "a989a809306625b7dec4ffd6c667f0aaba4db9e5",
+          "title": "Verify website download links after stable publication",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T00:40:41Z"
+        },
+        {
+          "sha": "1df265efabad780228225d76732b8bb1d913cc76",
+          "title": "Check public release downloads with range requests",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T07:32:48Z"
+        },
+        {
+          "sha": "581ca133accb8dfeef67665d897b27b7a9071180",
+          "title": "Assess active USDX fork changes (#550)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-08T21:53:59Z"
+        },
+        {
+          "sha": "fb09d6ce064e1395e97aafa0d14df01d074aa48b",
+          "title": "Keep rewinds local to the replayed part of the song",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T22:16:20Z"
+        },
+        {
+          "sha": "dfa8e64d3a1403b65c0e415739054608b33a6c73",
+          "title": "Exclude retained line bonus from remaining rewind points",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T05:57:04Z"
+        },
+        {
+          "sha": "54c47c6a2324b6c0bdd0a39bdb81daeea448852f",
+          "title": "Record USDX note-glow and rewind ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T15:40:20Z"
+        },
+        {
+          "sha": "b9498e87705bfc963e2510cfb6aae264116efce4",
+          "title": "Merge pull request #552 from UltraStar-CE/upstream/usdx-ancestry-2801f8c",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T15:41:57Z"
+        },
+        {
+          "sha": "8618dc920be01f3953ec6e1d50d42c28036544e7",
+          "title": "Record USDX note rendering ancestry",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T17:58:24Z"
+        },
+        {
+          "sha": "4f149f17b66610d6f26ad81aa7ad93d1cf667683",
+          "title": "Merge pull request #553 from UltraStar-CE/upstream/usdx-ancestry-3cde228",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T17:59:20Z"
+        },
+        {
+          "sha": "eb84e42e6fa57ff97d65ac953714cd4c752910cd",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-09T21:24:37Z"
+        },
+        {
+          "sha": "01a17799d0e17a56ed61aff465ff11b9b474b5fc",
+          "title": "Record the iOS fork assessment outcomes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-10T08:08:16Z"
+        },
+        {
+          "sha": "9b42701a15d9048c985d58a78a5f097fdb0fd103",
+          "title": "Install desktop metadata with Linux builds",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-07T00:35:37Z"
+        },
+        {
+          "sha": "c3fbe078dd67205bd91a2b4c4eb19709942766fb",
+          "title": "Describe song locations in Flatpak metadata",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-07T00:43:58Z"
+        },
+        {
+          "sha": "a3cb1922751c4c92759105c07f2deaf04996aff8",
+          "title": "Stage AppImage desktop metadata only once",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:55:23Z"
+        },
+        {
+          "sha": "896a9da72478ecbc074672b25cc23f18093bafd8",
+          "title": "Record the assessed longq fork changes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:18:38Z"
+        },
+        {
+          "sha": "5e69af06dd5d23c60cb1685a6bd01b9305a75bd9",
+          "title": "Record assessed USDX ancestry through b669b13",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:20:42Z"
+        },
+        {
+          "sha": "4ac0107b2e28c16dcc3dd38a7bad8b75b582136f",
+          "title": "Merge pull request #561 from UltraStar-CE/automation/upstream-usdx-b669b138d839",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T02:21:50Z"
+        },
+        {
+          "sha": "9b0779f31d7f65706f483e8d3dfb260005f4a6b8",
+          "title": "Preserve theme font indices when reloading settings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-10T13:16:19Z"
+        },
+        {
+          "sha": "f84b2976c63eee079618a092e3890ad7209aa191",
+          "title": "Position the lyric helper from the theme lyrics",
+          "author": "Bypus",
+          "authoredAt": "2026-12-05T15:48:10Z"
+        },
+        {
+          "sha": "7bebb2256db4f24668974f17f4f2172c657ef601",
+          "title": "Assess active USDX fork changes (#566)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-12T02:36:17Z"
+        },
+        {
+          "sha": "db82ea97f29f4ab5e43a443da6c2a107e81e2710",
+          "title": "Preserve the score database after initialization errors",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T02:31:46Z"
+        },
+        {
+          "sha": "f50d3747132f097530f85be118baa0ffb3302721",
+          "title": "Load oversized fork checkpoints by immutable blob ID",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T02:30:55Z"
+        },
+        {
+          "sha": "943199dece4905ccd8c4ceffd5f0ddfabcc81f8f",
+          "title": "Use ALSA and CoreMIDI for editor keyboard input",
+          "author": "dgruss",
+          "authoredAt": "2026-12-07T21:09:38Z"
+        },
+        {
+          "sha": "18470e14038e5e35d80cfd89f39a9608d00aca84",
+          "title": "Share native MIDI input dispatch and use WinMM bindings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T07:44:06Z"
+        },
+        {
+          "sha": "4e09c6885844294c95d7d0e6cca1742d35daec49",
+          "title": "Scope Windows MIDI input to the visible editor",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T09:58:53Z"
+        },
+        {
+          "sha": "a2bd0c8a15b7fce51a675a7c5ee1c819001b7518",
+          "title": "Keep CoreMIDI client across editor sessions",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:50:30Z"
+        },
+        {
+          "sha": "1b09a1d29e41d3cef1d5408fb6d5542135312a7c",
+          "title": "Skip all ALSA MIDI Through ports when finding the keyboard",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T16:25:22Z"
+        },
+        {
+          "sha": "672ddd27a211c0c0cf418721267c84f33588c87a",
+          "title": "Unify Party rounds, configurable singing rules and standings (#491)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T19:25:59Z"
+        },
+        {
+          "sha": "2022b1dd9f4df168bb718041dffb1f3bc7adf05d",
+          "title": "Bundle the corrected Modern Party banner colors",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T23:09:41Z"
+        },
+        {
+          "sha": "59e04c010f6965cab3161c18cb4d16901ff4fb3f",
+          "title": "Run song completion and rewind regressions alongside Party tests in Linux CI",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T20:09:32Z"
+        },
+        {
+          "sha": "8465d377fb542939fdadc568ed3b69ff0fa5933a",
+          "title": "always draw beat delimiters",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-08T15:25:27Z"
+        },
+        {
+          "sha": "59e156c0ee1d080760e31cc94951e87d94ff1779",
+          "title": "remove useless assignment",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-10T15:12:49Z"
+        },
+        {
+          "sha": "45346dde0c00e08ed9468df8694e76be654cb050",
+          "title": "Assess active USDX fork changes (#573)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-13T22:21:49Z"
+        },
+        {
+          "sha": "6baa0a5aa3066bbe7df61f575aa3d8b9b702d4f0",
+          "title": "Record assessed USDX ancestry through ea42126d9dcb",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T22:22:34Z"
+        },
+        {
+          "sha": "26b8bdd28a59ce056a6defd9ac99aa1a84532e5b",
+          "title": "Record USDX ancestry through ea42126d9dcb (#571)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-13T22:45:06Z"
+        },
+        {
+          "sha": "fa5db97a073c2a806de8fc49ad1f908bc99e4a6a",
+          "title": "Retry unassigned Apple Silicon PR builds on completion before scheduled backoff",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T21:26:41Z"
+        },
+        {
+          "sha": "ccd401e0534d81d48202904dfe2f7dbbdb6032fa",
+          "title": "Windows: Update FPC to 3.2.4",
+          "author": "complexlogic",
+          "authoredAt": "2026-12-14T13:51:50Z"
+        },
+        {
+          "sha": "e0adfb0be3a41dfb19159743685d958dec66de2c",
+          "title": "Build Windows releases with native x86-64 Free Pascal",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T16:47:53Z"
+        },
+        {
+          "sha": "7de69ffbd3f7eee884fada38cd339a4defeb0c0a",
+          "title": "Record USDX ancestry through c79ca8ca4afe (Windows FPC 3.2.4)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T22:37:18Z"
+        },
+        {
+          "sha": "a77f0dca9d357a002dfa2cf3e1b6d31a43e8b55e",
+          "title": "Merge pull request #576 from UltraStar-CE/automation/upstream-usdx-c79ca8ca4afe",
+          "author": "dgruss",
+          "authoredAt": "2026-12-14T22:38:36Z"
+        },
+        {
+          "sha": "2dc493bae73ffda1a7f299b365b20dafe272e9a5",
+          "title": "Record fork assessment for Encore, chart tools and translations (#578)",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-15T04:38:23Z"
+        },
+        {
+          "sha": "b670c59f14bf3b1b98724d43cbd0bd292627abf8",
+          "title": "Fix typo and Edition specification in German Credits",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-15T15:41:15Z"
+        },
+        {
+          "sha": "6bf2fd5b39718f77f8f2462402a250ae6819edea",
+          "title": "Update game/languages/German.ini\r",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-15T15:55:36Z"
+        },
+        {
+          "sha": "43bba9564412fd25284bc9e01934a4a2f15647f0",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-16T02:30:48Z"
+        },
+        {
+          "sha": "09b0b8cd0a48b7cc977b1f2b13e128f253b3e6a9",
+          "title": "Record controller follow-up and dispositions for six fork branches",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T04:52:38Z"
+        },
+        {
+          "sha": "5f5fa861034c8a39fd453bea1b5062976e9f6511",
+          "title": "Build an experimental Linux ARM64 AppImage",
+          "author": "basisbit",
+          "authoredAt": "2026-12-11T20:12:29Z"
+        },
+        {
+          "sha": "4b3456a1613e5f898f36d83ef36ed24d339ca78f",
+          "title": "Use Bookworm Free Pascal for the ARM64 AppImage",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T20:44:19Z"
+        },
+        {
+          "sha": "64d1203bb17fc1bacf4727428b945c873974b7c7",
+          "title": "Keep the ARM64 glibc loader on the host",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T20:57:48Z"
+        },
+        {
+          "sha": "7bf1539c4b099743341c56394a3fb9adaddef256",
+          "title": "Keep the ARM64 AppImage compatible with OpenGL ES",
+          "author": "dgruss",
+          "authoredAt": "2026-12-11T21:15:13Z"
+        },
+        {
+          "sha": "7f15bc3ba853f6875b6bc8032d69c7c1a7bbe295",
+          "title": "Provide four Linux release formats for both architectures",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T07:08:49Z"
+        },
+        {
+          "sha": "1b0b3d9a70899032a21e96b8fa5602b519f4989e",
+          "title": "Check the exact architecture-specific AppImage output names",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T07:11:44Z"
+        },
+        {
+          "sha": "4f55bba94487d5ded4ab434224bf21c5e5f129cc",
+          "title": "build: build projectM with GLES on aarch64",
+          "author": "basisbit",
+          "authoredAt": "2026-12-15T13:54:28Z"
+        },
+        {
+          "sha": "4437099d64fd4545174a97e99f681ca4eb075b9d",
+          "title": "Run Linux song and Party tests before packaging reuses the binaries",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:44:53Z"
+        },
+        {
+          "sha": "f623218b32b3c5a4c4ea7a588bd3e248c695cecc",
+          "title": "Record USDX ancestry through e62ba9f02c9c (Linux ARM64)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:08:44Z"
+        },
+        {
+          "sha": "f3edc14b343b2cc3a18d1098bd86119a1f781635",
+          "title": "Merge pull request #583 from UltraStar-CE/automation/upstream-usdx-e62ba9f02c9c",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:09:46Z"
+        },
+        {
+          "sha": "3638576e55a72677d1b6917d4c0a096c7174b0c5",
+          "title": "refactor LoadPlayersColors to have less hardcoding",
+          "author": "barbeque-squared",
+          "authoredAt": "2026-12-12T14:11:58Z"
+        },
+        {
+          "sha": "e0c6a5e5cf6c9b1621fd741949128546da0c75cd",
+          "title": "Add Italian language file for installer",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-08T08:10:42Z"
+        },
+        {
+          "sha": "f5f2e92957a83e1420ce37395d18017aeeacb046",
+          "title": "Enable Italian in the USCE installer and updater",
+          "author": "dgruss",
+          "authoredAt": "2026-12-08T09:43:14Z"
+        },
+        {
+          "sha": "017d32e9a82cb4aa49ae9d6f341f4d974b809208",
+          "title": "Remove trailing space from Italian updater time estimates",
+          "author": "dgruss",
+          "authoredAt": "2026-12-09T22:55:33Z"
+        },
+        {
+          "sha": "cb15d8c5c2917362a1bea16970ac98f3ab8e382c",
+          "title": "Update Italian language strings for settings page",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-13T08:31:46Z"
+        },
+        {
+          "sha": "b4571203e6bd37f6b09e777e02b1fa5e7dbd4cfa",
+          "title": "Use an idiomatic Italian greeting in installer and updater",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T07:02:15Z"
+        },
+        {
+          "sha": "d7a0696243d196179573f07dd398f1119fbaeda8",
+          "title": "UI/UX 20: stabilize controller ownership and remove mouse repeat worker",
+          "author": "DasDeX",
+          "authoredAt": "2026-12-15T10:43:48Z"
+        },
+        {
+          "sha": "dbeb118ea7092a62797d17d5a5567190d2d246d3",
+          "title": "Measure held-stick motion from the previous emission, once per frame",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:54:26Z"
+        },
+        {
+          "sha": "e8938c59d6b2a8d6eb3031346fcad1b3d30ec37f",
+          "title": "Correct Portuguese About branding and validate translated About strings",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T15:58:33Z"
+        },
+        {
+          "sha": "b363599c7c0c09dbc79daa822a2785f2abe85b5f",
+          "title": "Translate the Portuguese About overview and catch missing labels",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:57:49Z"
+        },
+        {
+          "sha": "2ceb05aa56bbb6e7a8776ee98dacd3fcdcb379f2",
+          "title": "Credit USCE maintainers and contributors alongside UltraStar and USDX",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:06:54Z"
+        },
+        {
+          "sha": "a9c0a3980a7805b4de1b80c47c5a7095e4310bc7",
+          "title": "Group credits by project and fit the updated contributor lists to the About panel",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:33:43Z"
+        },
+        {
+          "sha": "4eae2deb4d3ed751b182e7a8d49d056c025facf2",
+          "title": "Combine UltraStar Deluxe and original UltraStar credits under one heading",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:57:41Z"
+        },
+        {
+          "sha": "cd88de6df9ecf7c0cf01d823addd838f4f20b335",
+          "title": "Remove the obsolete Movie Size option",
+          "author": "dgruss",
+          "authoredAt": "2026-12-12T14:55:46Z"
+        },
+        {
+          "sha": "c6c9871bd9f109071c3e13818c4b9d7666e0e04f",
+          "title": "Apply Remote Bridge on save and size Internet scrolling to visible controls",
+          "author": "dgruss",
+          "authoredAt": "2026-12-15T16:14:44Z"
+        },
+        {
+          "sha": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
+          "title": "Resend unchanged microphone assignments when a bridge session starts",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T06:59:26Z"
+        },
+        {
+          "sha": "e50aa864533cf83b2cb4a05c81ad45932f5ccea3",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-16T17:27:08Z"
+        },
+        {
+          "sha": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+          "title": "Record Encore chart follow-up and covered startup changes",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T18:02:54Z"
+        },
+        {
+          "sha": "181ba02fc05d1b737b909900b82ac10249dc898c",
+          "title": "Assess active USDX fork changes",
+          "author": "github-actions[bot]",
+          "authoredAt": "2026-12-17T13:31:21Z"
+        },
+        {
+          "sha": "cda4b699a6d34df4c21ab0f17c45477442c72be6",
+          "title": "Record existing player and launcher ports and Encore UI assessment",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:02:52Z"
+        },
+        {
+          "sha": "33c5c6ee5c54b271d55538071b026bc677269dc6",
+          "title": "Record USDX ancestry through 3e3f4c8eee55 (player colors)",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:05:37Z"
+        },
+        {
+          "sha": "733885aca7279df600e4a6eec9d79cbf3b708fef",
+          "title": "Merge pull request #592 from UltraStar-CE/automation/upstream-usdx-3e3f4c8eee55",
+          "author": "dgruss",
+          "authoredAt": "2026-12-17T18:06:53Z"
+        },
+        {
+          "sha": "3126055ddb832c4b8a76ea6483db7b1a740c81eb",
+          "title": "Find the host CA bundle for the AppImage relay on Fedora",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T19:40:37Z"
+        },
+        {
+          "sha": "c3a15fc07353ca4cc80e51d76b84e0324fba5658",
+          "title": "Check common Linux CA bundles and hashed directories and diagnose missing trust stores",
+          "author": "dgruss",
+          "authoredAt": "2026-12-16T19:52:21Z"
+        },
+        {
+          "sha": "9f3af7a7881a3d56720d7009b563a530f03f5026",
           "title": "feat(audio): remove the vocals live for songs without an instrumental track",
           "author": "Bypus",
           "authoredAt": "2026-12-05T12:38:47Z"
         },
         {
-          "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
+          "sha": "6b8d5dc436069918078944c7293189ff379695ed",
           "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
           "author": "Bypus",
           "authoredAt": "2026-12-05T12:47:06Z"
         },
         {
-          "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
+          "sha": "cb75c539d10b5eb086eb3b38a872a3b33dd64a33",
           "title": "feat(installer): optional AI vocal removal component",
           "author": "Bypus",
           "authoredAt": "2026-12-05T12:48:22Z"
         },
         {
-          "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
-          "title": "Merge branch 'feature/lyric-helper-position' into perso",
+          "sha": "8586d5cd91e8d9943f4abcd2ea94f3cc55a53637",
+          "title": "feat(audio): Mel-Band RoFormer for the AI vocal removal",
           "author": "Bypus",
-          "authoredAt": "2026-12-06T21:01:38Z"
+          "authoredAt": "2026-12-19T10:34:46Z"
         },
         {
-          "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
+          "sha": "f4495fe8c3816b162cc103af47a1d026f57d8a54",
           "title": "Merge branch 'feature/vocal-removal' into perso",
           "author": "Bypus",
-          "authoredAt": "2026-12-06T21:01:38Z"
+          "authoredAt": "2026-12-19T11:02:15Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "35e6e2349100f128fc96bafa94476b3965385ad9",
+      "previousAssessment": {
         "decision": "tracked",
         "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
         "assessedAt": "2026-12-07",
@@ -20646,7 +22248,61 @@
         ],
         "reason": "The lyric-helper merge repeats the separate fork branch and is covered by USCE #542. The remaining series adds center-channel cancellation during playback, an optional Demucs cache and a Windows prerequisite installer. USCE already plays supplied instrumental tracks. The separation series adds the feature and external toolchain declined in USCE #499, so it remains out of scope.",
         "reviewedCommitCount": 5
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "35e6e2349100f128fc96bafa94476b3965385ad9",
+          "commits": [
+            {
+              "sha": "11c624542a585a6252864272cbb592ed8b3130f2",
+              "title": "fix(sing): place the lyric helper bar from the theme's lyric bar",
+              "author": "Bypus",
+              "authoredAt": "2026-12-05T15:48:10Z"
+            },
+            {
+              "sha": "a6cc8019ca289cbae3c471f29ae356d74f03e937",
+              "title": "feat(audio): remove the vocals live for songs without an instrumental track",
+              "author": "Bypus",
+              "authoredAt": "2026-12-05T12:38:47Z"
+            },
+            {
+              "sha": "1aab5b43b60b93950ff9b273078fa5aed044dfbf",
+              "title": "feat(audio): optional AI vocal removal (Demucs) made on demand",
+              "author": "Bypus",
+              "authoredAt": "2026-12-05T12:47:06Z"
+            },
+            {
+              "sha": "229165a8b7b7b5827be7fc509faaaf873d62f35a",
+              "title": "feat(installer): optional AI vocal removal component",
+              "author": "Bypus",
+              "authoredAt": "2026-12-05T12:48:22Z"
+            },
+            {
+              "sha": "c44ce98155fbcacfba9f776f697acb5db0cd1b1b",
+              "title": "Merge branch 'feature/lyric-helper-position' into perso",
+              "author": "Bypus",
+              "authoredAt": "2026-12-06T21:01:38Z"
+            },
+            {
+              "sha": "35e6e2349100f128fc96bafa94476b3965385ad9",
+              "title": "Merge branch 'feature/vocal-removal' into perso",
+              "author": "Bypus",
+              "authoredAt": "2026-12-06T21:01:38Z"
+            }
+          ],
+          "assessment": {
+            "decision": "tracked",
+            "assessedAgainst": "329c593d42b042008362ab30a2405e6e2c98edfe",
+            "assessedAt": "2026-12-07",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/542",
+              "https://github.com/UltraStar-CE/USCE/issues/499"
+            ],
+            "reason": "The lyric-helper merge repeats the separate fork branch and is covered by USCE #542. The remaining series adds center-channel cancellation during playback, an optional Demucs cache and a Windows prerequisite installer. USCE already plays supplied instrumental tracks. The separation series adds the feature and external toolchain declined in USCE #499, so it remains out of scope.",
+            "reviewedCommitCount": 5
+          }
+        }
+      ]
     },
     {
       "repository": "janisdd/USDX",
@@ -67239,31 +68895,19 @@
     {
       "repository": "zognic/USDX",
       "branch": "batocera",
-      "head": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
-      "upstreamHead": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
-      "comparisonBase": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
+      "head": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
+      "upstreamHead": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+      "comparisonBase": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
       "comparisonKind": "since-checkpoint",
-      "ahead": 3,
+      "ahead": 1,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b...97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/97366bf99aec1eaec4bbeb3037aca3575ce11edd...72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
       "novelCommits": [
         {
-          "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
-          "title": "Add -askplayers, and pick known player names without a keyboard",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T21:23:30Z"
-        },
-        {
-          "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
-          "title": "CI: give the smoke test its own config and score files",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T21:54:50Z"
-        },
-        {
-          "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
-          "title": "Player screen: when name templates are set, pick among them only",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T22:37:20Z"
+          "sha": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
+          "title": "Batocera build: merge each upstream release and publish the AppImage",
+          "author": "Modhack",
+          "authoredAt": "2026-12-19T11:08:15Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -67271,45 +68915,27 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
-          "title": "Add -askplayers, and pick known player names without a keyboard",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T21:23:30Z"
-        },
-        {
-          "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
-          "title": "CI: give the smoke test its own config and score files",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T21:54:50Z"
-        },
-        {
-          "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
-          "title": "Player screen: when name templates are set, pick among them only",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T22:37:20Z"
+          "sha": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
+          "title": "Batocera build: merge each upstream release and publish the AppImage",
+          "author": "Modhack",
+          "authoredAt": "2026-12-19T11:08:15Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
-          "title": "Add -askplayers, and pick known player names without a keyboard",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T21:23:30Z"
-        },
-        {
-          "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
-          "title": "CI: give the smoke test its own config and score files",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T21:54:50Z"
-        },
-        {
-          "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
-          "title": "Player screen: when name templates are set, pick among them only",
-          "author": "zognic",
-          "authoredAt": "2026-12-16T22:37:20Z"
+          "sha": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
+          "title": "Batocera build: merge each upstream release and publish the AppImage",
+          "author": "Modhack",
+          "authoredAt": "2026-12-19T11:08:15Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+      "previousAssessment": {
         "decision": "tracked",
         "assessedAt": "2026-12-17",
         "assessedAgainst": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
@@ -67320,18 +68946,6 @@
         ],
         "reviewedCommitCount": 3,
         "scope": "Original author dates after 2026-09-17T18:00:03.070Z. Shared and previously assessed history excluded."
-      },
-      "previousHead": "d43b8dbc2d1e0cd73f4ee4b7458df57629195b9b",
-      "previousAssessment": {
-        "decision": "covered",
-        "assessedAt": "2026-12-16",
-        "assessedAgainst": "0a82d1cace56c7104c667eedb2711c01a77fbd04",
-        "reason": "Playlist and Party initialization already precede CheckStartupSongIdentities(@ContinueStartup), which gates StartSingleSong. Same startup ordering patch as song-option.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/blob/0a82d1cace56c7104c667eedb2711c01a77fbd04/src/base/UMain.pas#L401-L430"
-        ],
-        "reviewedCommitCount": 1,
-        "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
       },
       "assessmentHistory": [
         {
@@ -67383,6 +68997,41 @@
             ],
             "reviewedCommitCount": 1,
             "scope": "Original author dates after 2026-09-16T17:53:37.577Z. Shared and previously assessed history excluded."
+          }
+        },
+        {
+          "head": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+          "commits": [
+            {
+              "sha": "5b48d6c9a2df7d83df9daca740d811d5f9d6a6f0",
+              "title": "Add -askplayers, and pick known player names without a keyboard",
+              "author": "zognic",
+              "authoredAt": "2026-12-16T21:23:30Z"
+            },
+            {
+              "sha": "a7acc2eb8c9e840d3099d80bdb2b84c7e26ec492",
+              "title": "CI: give the smoke test its own config and score files",
+              "author": "zognic",
+              "authoredAt": "2026-12-16T21:54:50Z"
+            },
+            {
+              "sha": "97366bf99aec1eaec4bbeb3037aca3575ce11edd",
+              "title": "Player screen: when name templates are set, pick among them only",
+              "author": "zognic",
+              "authoredAt": "2026-12-16T22:37:20Z"
+            }
+          ],
+          "assessment": {
+            "decision": "tracked",
+            "assessedAt": "2026-12-17",
+            "assessedAgainst": "e7c7957d13157baaf8bac14b56c6300e597d1c62",
+            "reason": "The launch options and keyboard-free singer picker are covered by the dedicated source ports. The picker already restricts choices to configured templates when present. The smoke fixture changes target the Batocera workflow.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/589",
+              "https://github.com/UltraStar-CE/USCE/pull/590"
+            ],
+            "reviewedCommitCount": 3,
+            "scope": "Original author dates after 2026-09-17T18:00:03.070Z. Shared and previously assessed history excluded."
           }
         }
       ]
