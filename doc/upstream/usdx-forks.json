@@ -449,9 +449,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/403",
+          "https://github.com/UltraStar-CE/USCE/pull/604",
+          "https://github.com/UltraStar-CE/USCE/pull/286"
+        ],
+        "reason": "The video classifier, chart cleanup, word timing and held-vowel placement belong to the excluded song generator. Golden particles after pauses are already handled by per-frame lane visibility in UGraphicClasses and UDraw (#403); #604 is a different display setting. USCE supports five players and up to 24 separate lanes. Do not replace these with fixed 1/4, 2/5, 3/6 pitch overlays. Spoken-name parsing, guest mic locks, achievements and request history depend on the fork's guest server and profiles. USCE already isolates test databases with -scorefile. Retain deterministic folder entry and explicit shuffle rather than choosing an automatic random preview by default."
       },
       "previousHead": "04ad49f1b153e3320b7d5aafce166fb519312c36",
       "previousAssessment": {
@@ -19341,9 +19347,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/605",
+          "https://github.com/UltraStar-CE/USCE/issues/606",
+          "https://github.com/UltraStar-CE/USCE/pull/80"
+        ],
+        "reason": "Legacy jukebox pause and skip fixes target the removed UScreenJukebox. USCE already batches config writes in TSafeIniFile. #605 takes only loading status throttling. Local font construction took 51-63 ms. Deferring it adds first-use work and the source accessor misses USCE's direct UMenuText font access. #606 tracks the choice of background loudness analysis for untagged audio. No change to ReplayGain or volume defaults. The three merge commits integrate those same changes."
       },
       "previousHead": "4692f9c0e6bf305f4e410e64931734494e7aadce",
       "previousAssessment": {
@@ -20763,9 +20775,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/499",
+          "https://github.com/UltraStar-CE/USCE/pull/598"
+        ],
+        "reason": "The vocal-removal merge has the same tree as the one on usce/main. The only tip difference is the fork's CI trigger."
       },
       "previousHead": "f4495fe8c3816b162cc103af47a1d026f57d8a54",
       "previousAssessment": {
@@ -73026,9 +73043,11 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
         "usceReferences": [],
-        "reason": ""
+        "reason": "Only lyric language inference and word-end alignment remain beyond the master tree. Both require the previously excluded automatic song generator."
       }
     },
     {
@@ -73129,9 +73148,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/499",
+          "https://github.com/UltraStar-CE/USCE/pull/598"
+        ],
+        "reason": "The new progress display depends on the previously declined vocal-separation pipeline. Both merges carry the same work, with no separate applicable change."
       }
     },
     {
@@ -73172,9 +73196,13 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/600"
+        ],
+        "reason": "Exact source of USDX #1538, already tracked by draft #600. No second port."
       }
     },
     {
@@ -73215,9 +73243,13 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "assessedAt": "2026-12-20",
+        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/601"
+        ],
+        "reason": "Exact source of USDX #1539, already tracked by draft #601. No second port."
       }
     }
   ],
