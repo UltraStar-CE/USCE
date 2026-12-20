@@ -305,6 +305,8 @@ begin
     Preview[I].Alpha := Ord(I = Interaction);
   RemoteBridgeIPC.SendGameState('main_menu', 0, 0);
 
+  // A direct return may have skipped the Party standings. Stop even with menu music off.
+  AudioPlayback.Stop;
   SoundLib.StartBgMusic;
 
   if Party.bPartyGame or (ScreenSong.Mode in [smPartyClassic, smPartyTournament, smPartyFree]) then

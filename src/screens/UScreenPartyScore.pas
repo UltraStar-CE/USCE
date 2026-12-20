@@ -382,6 +382,8 @@ begin
     Voting := OpenAudience(Kind, Targets, Performing, 8000);
   end;
   FResumingDesktopRoster := false;
+  // Keep the outro through song scores and highscores, not the Party standings.
+  AudioPlayback.Stop;
   SoundLib.StartBgMusic;
   ShowTeamPage;
 end;

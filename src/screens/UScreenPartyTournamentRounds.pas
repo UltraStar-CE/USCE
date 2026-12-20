@@ -394,6 +394,7 @@ var
   CountPlayer: integer;
 begin
   inherited;
+  AudioPlayback.Stop;
   RemoteBridgeIPC.SendGameState('party_championship_bracket', 0, 0);
 
   if not Help.SetHelpID(ID) then
