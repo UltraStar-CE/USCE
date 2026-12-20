@@ -15,16 +15,18 @@ type
   TSongAudience = record
   private
     FWindowId: UTF8String;
+    FReactionRoomSeq: integer;
+    FNextReactionCheck: QWord;
     FAudienceLine, FAudiencePending: integer;
     FAudienceStart, FAudienceEnd: real;
     FAudienceUsed, FAudienceHide, FReactionCaption: boolean;
     function OpenWindow(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
       DurationMs: integer): boolean;
     procedure CloseWindow;
+    procedure RefreshReactions;
   public
     procedure Start(StartTime: real);
     procedure Reset;
-    procedure ToggleReactions(StartTime: real);
     procedure Seek(Position: real);
     procedure Pause;
     procedure Update(Playing, PlaybackSeeked: boolean);
@@ -46,7 +48,6 @@ function AudienceSummary: UTF8String;
 function ReactionSummary: UTF8String;
 
 var
-  ShowReactionScore: boolean = false;
   RoundCheer: TPartyCheerScore;
 type
   TCheerBurst = record
@@ -356,6 +357,7 @@ begin
   if CurrentKind <> pakReaction then Exit;
   for I := 0 to High(Counts) do
   begin
+    if Counts[I] = 0 then Continue;
     if Result <> '' then Result := Result + '  ';
     Result := Result + Labels[I] + ' ' + IntToStr(Counts[I]);
   end;
@@ -411,7 +413,7 @@ end;
 
 procedure TSongAudience.Start(StartTime: real);
 var
-  Targets, Performing: TAudienceLabels;
+  Targets: TAudienceLabels;
   I: integer;
 begin
   if AudienceRoundKind = pakCheer then
@@ -423,11 +425,21 @@ begin
     Exit;
   end;
   if (AudienceRoundKind = pakChallenge) or (PlayersPlay = 0) then Exit;
-  if Party.bPartyGame then
-  begin
-    if not Party.ReactionsEnabled then Exit;
-  end
-  else if not ShowReactionScore then Exit;
+  if Party.bPartyGame and not Party.ReactionsEnabled then Exit;
+  FReactionCaption := true;
+  RefreshReactions;
+end;
+
+procedure TSongAudience.RefreshReactions;
+var
+  Targets, Performing: TAudienceLabels;
+  I: integer;
+begin
+  FNextReactionCheck := GetTickCount64 + 1000;
+  if (FWindowId <> '') and AudienceOpen and (FReactionRoomSeq = RoomSequence) then Exit;
+  CloseWindow;
+  if not RemoteBridgeIPC.PartyAudienceSupported then Exit;
+  FReactionRoomSeq := RoomSequence;
   SetLength(Targets, PlayersPlay);
   SetLength(Performing, PlayersPlay);
   for I := 0 to High(Targets) do
@@ -435,8 +447,8 @@ begin
     Targets[I] := Player[I].Name;
     Performing[I] := Party.TeamSingerParticipantId(I);
   end;
-  FReactionCaption := OpenWindow(pakReaction, Targets, Performing,
-    EnsureRange(Round(LyricsState.TotalTime * 1000), 1000, 600000));
+  // The relay caps a reaction window at ten minutes. Finish closes it earlier.
+  OpenWindow(pakReaction, Targets, Performing, 600000);
 end;
 
 procedure TSongAudience.Reset;
@@ -463,6 +475,12 @@ var
   Performing, Targets: TAudienceLabels;
   I: integer;
 begin
+  if FReactionCaption then
+  begin
+    // Check once a second for a late bridge connection, expiry or new room.
+    if Playing and (GetTickCount64 >= FNextReactionCheck) then RefreshReactions;
+    Exit;
+  end;
   if AudienceRoundKind = pakCheer then
   begin
     AdvanceCheering(LyricsState.GetCurrentTime, Playing);
@@ -516,15 +534,6 @@ begin
     end;
     Break;
   end;
-end;
-
-procedure TSongAudience.ToggleReactions(StartTime: real);
-begin
-  if AudienceRoundKind in [pakChallenge, pakCheer] then Exit;
-  if Party.bPartyGame then Party.ReactionsEnabled := not Party.ReactionsEnabled
-  else ShowReactionScore := not ShowReactionScore;
-  Reset;
-  Start(StartTime);
 end;
 
 procedure TSongAudience.Seek(Position: real);

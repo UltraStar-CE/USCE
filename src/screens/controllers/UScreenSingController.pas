@@ -687,8 +687,6 @@ begin
         end;
       end;
 
-      SDLK_F10:
-        if not Repeated then Audience.ToggleReactions(fStartTime);
       SDLK_TAB:
       begin
         if IsVisualizationShortcut(SDL_ModState) then // change visualization preset
