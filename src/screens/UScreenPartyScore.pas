@@ -474,8 +474,8 @@ begin
     if Party.SessionFormat = pfTicTacToe then
     begin
       Total := '-';
-      if (RoundResult.Outcome = proCompleted) and (Index < Length(RoundResult.RawScores)) then
-        Total := IntToStr(RoundResult.RawScores[Index]);
+      if (RoundResult.Outcome = proCompleted) and (Index < Length(RoundResult.BoardScores)) then
+        Total := IntToStr(RoundResult.BoardScores[Index]);
     end;
     if (RoundResult.Kind = prkSinging) and (Length(RoundTeams) = 1) and
        (Length(RoundResult.RawScores) = 1) and

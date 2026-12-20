@@ -1402,9 +1402,9 @@ begin
     if Eligible then
     begin
       UpdateConfiguredRound(true);
-      // A single lead skips the multi-voice results screen. Keep the final
-      // published totals, including any frozen survival score.
-      if TeamVoiceCount = 1 then Rows := ScreenSing.Scores.CurrentTeamRows;
+      // Preserve the published totals before clearing the presentation.
+      if (TeamVoiceCount = 1) or (SessionFormat = pfTicTacToe) then
+        Rows := ScreenSing.Scores.CurrentTeamRows;
     end;
     FConfiguredPlayback.ClearEffects;
     FConfiguredPresentation.Clear;
@@ -1443,6 +1443,16 @@ begin
     if Length(Rounds[CurRound].Ranking) > 0 then Outcome := proCompleted;
   end;
   Candidate := MakePartyRoundResult(CurRound, prkSinging, Scores, Rounds[CurRound].Ranking, Outcome);
+  if (SessionFormat = pfTicTacToe) and (Outcome = proCompleted) then
+  begin
+    if Length(Rows) = Length(RoundTeams) then
+    begin
+      SetLength(Candidate.BoardScores, Length(Rows));
+      for Lane := 0 to High(Rows) do Candidate.BoardScores[Lane] := Rows[Lane].Value;
+    end
+    else if Length(Scores) = Length(RoundTeams) then
+      Candidate.BoardScores := Copy(Scores);
+  end;
   if (Outcome = proCompleted) and (Length(Rows) > 0) and
      (Length(Rows) = Length(RoundTeams)) and Rows[0].HasChoirBonus then
   begin
