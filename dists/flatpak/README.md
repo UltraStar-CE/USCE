@@ -36,7 +36,7 @@ flatpak run io.github.ultrastar_ce.USCE -songpath "$(xdg-user-dir MUSIC)/Karaoke
 
 The package uses SDL audio through PulseAudio or PipeWire's PulseAudio service.
 It requests network access for optional phone microphones, companion views and
-online features. projectM visualizations and presets are included.
+online features. Only the x86_64 build includes projectM visualizations and presets.
 
 Select a webcam and enable its preview in USCE to request access through the
 desktop's Camera portal. The desktop may remember your choice. This requires a

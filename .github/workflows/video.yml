@@ -57,6 +57,11 @@ jobs:
           ./configure --enable-debug --without-opencv --${{ matrix.mpv }}-mpv
       - name: Build
         run: make
+      - name: Check song completion, lockdown and Party board rendering
+        if: matrix.mpv == 'without'
+        run: |
+          python3 tools/test_song_completion.py
+          python3 tools/tests/party_board_draw.py
       - name: Test rendering and video playback
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
