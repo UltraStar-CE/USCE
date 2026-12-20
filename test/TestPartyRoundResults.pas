@@ -25,6 +25,9 @@ begin
   // Custom rule gives both teams first place even though the raw takes differ.
   Ranking := RankPartyScores([50, 50], prmDense);
   Candidate := MakePartyRoundResult(0, prkSinging, Raw, Ranking, proCompleted);
+  SetLength(Candidate.BoardScores, 2);
+  Candidate.BoardScores[0] := 803;
+  Candidate.BoardScores[1] := 835;
   Candidate.Points[0] := 1;
   Candidate.Points[1] := 1;
   Check(not TryCommitPartyRound(Stored, 0, prkQuiz, Candidate), 'Reject the wrong mode');
@@ -34,6 +37,9 @@ begin
   Raw[0] := 0;
   Ranking[0].Rank := 2;
   Candidate.RawScores[1] := 0;
+  Candidate.BoardScores[1] := 0;
+  Check((Stored.BoardScores[0] = 803) and (Stored.BoardScores[1] = 835),
+    'Keep both board totals independent of the four singer slots');
   Candidate.Ranking[1].Rank := 2;
   Candidate.Points[0] := 0;
   Check((Stored.RawScores[0] = 777) and (Stored.RawScores[1] = 830) and
