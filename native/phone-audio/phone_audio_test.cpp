@@ -191,6 +191,18 @@ int main() {
   assert(usce_pa_capture_window_owner(boundReceiver, "alice", 1990000, out, 480, nullptr) == 0);
   assert(usce_pa_capture_window_owner(boundReceiver, "alice", 1999500, out, 480, nullptr) == 1);
   assert(usce_pa_poll_owner(boundReceiver, "alice", out, 9600, nullptr, nullptr) == 480);
+  // A full PCM backlog must never hide an ownership change.
+  for (int i = 0; i < 128; ++i)
+    assert(usce_pa_signal(boundReceiver, R"({"type":"audio.pcm","slot":1,"playerId":"alice"})") == 0);
+  assert(usce_pa_signal(boundReceiver, R"({"type":"player.assigned","slot":1,"playerId":"bob"})") == 0);
+  assert(usce_pa_poll_owner(boundReceiver, "alice", out, 9600, nullptr, nullptr) == -1);
+  assert(usce_pa_poll_owner(boundReceiver, "bob", out, 9600, nullptr, nullptr) == 0);
+  char overflowStatus[4096];
+  assert(usce_pa_status(boundReceiver, overflowStatus, sizeof(overflowStatus)) > 0);
+  assert(std::string(overflowStatus).find(R"("droppedEvents":1)") != std::string::npos);
+  for (int i = 0; i < 129; ++i)
+    assert(usce_pa_signal(boundReceiver, R"({"type":"heartbeat"})") == 0);
+  assert(usce_pa_poll_owner(boundReceiver, "bob", out, 9600, nullptr, nullptr) == -1);
   usce_pa_destroy(boundReceiver);
   assert(usce_pa_signal(receiver, unstamped(0).c_str()) == 0);
   assert(usce_pa_poll(receiver, out, 9600) == 480);
