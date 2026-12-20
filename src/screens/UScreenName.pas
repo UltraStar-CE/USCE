@@ -82,6 +82,7 @@ type
       PlayerSelectVoice: cardinal;
       PlayerSelectVoiceIID: integer;
       VoiceIndex: integer;
+      DuetRowOffset: integer;
 
       CountIndex:   integer;
       ConfirmedLocalPlayerCount: integer;
@@ -1513,11 +1514,32 @@ end;
 procedure TScreenName.RefreshVoice;
 var
   Options: array of UTF8String;
-  I: integer;
+  I, Offset: integer;
 begin
   SelectsS[PlayerSelectVoice].Visible := (SelectedPlayerCount > 0) and Goto_SingScreen and
     (CatSongs.Selected >= 0) and (CatSongs.Selected < Length(CatSongs.Song)) and
     CatSongs.Song[CatSongs.Selected].isDuet;
+  // In a vertical stack the voice takes the level's place and the mic
+  // takes the voice's place. Keep the carousel and its hit targets together.
+  Offset := 0;
+  with Theme.Name do
+  begin
+    if AutoPlacePlayerMic and not Cards.Enabled and SelectsS[PlayerMic].Visible and
+       SelectsS[PlayerSelectVoice].Visible and
+       (SelectPlayerVoice.X = SelectPlayerLevel.X) and
+       (SelectPlayerVoice.Y - SelectPlayerLevel.Y = SelectPlayerLevel.Y - SelectPlayerColor.Y) and
+       (SelectPlayerVoice.Y >= SelectPlayerLevel.Y + SelectPlayerLevel.H) then
+      Offset := SelectPlayerVoice.Y - SelectPlayerLevel.Y;
+    if Offset <> DuetRowOffset then
+    begin
+      DuetRowOffset := Offset;
+      Button[Self.PlayerAvatar].Y := PlayerButtonAvatar.Y - Offset;
+      Button[PlayerName].Y := PlayerButtonName.Y - Offset;
+      SelectsS[PlayerColor].SetY(SelectPlayerColor.Y - Offset);
+      SelectsS[PlayerSelectLevel].SetY(SelectPlayerLevel.Y - Offset);
+      SelectsS[PlayerSelectVoice].SetY(SelectPlayerVoice.Y - Offset);
+    end;
+  end;
   if not SelectsS[PlayerSelectVoice].Visible then Exit;
   VoiceAssignments.SelectSong(CatSongs.Song[CatSongs.Selected]);
   SetLength(Options, CatSongs.Song[CatSongs.Selected].VoiceCount);
@@ -2219,7 +2241,8 @@ begin
         X := Sin(Angle*1.3) * 0.9;
 
         Button[B].X := Theme.Name.PlayerAvatar.X + (Theme.Name.PlayerAvatar.W * Factor + DistanceVisibleAvatars) * X - Padding;
-        Button[B].Y := (Theme.Name.PlayerAvatar.Y  + (Theme.Name.PlayerAvatar.H - Abs(Theme.Name.PlayerAvatar.H * cos(Angle))) * 0.5);
+        Button[B].Y := Theme.Name.PlayerAvatar.Y - DuetRowOffset +
+          (Theme.Name.PlayerAvatar.H - Abs(Theme.Name.PlayerAvatar.H * cos(Angle))) * 0.5;
         Button[B].Z := 0.95 - Abs(Pos) * 0.01;
 
         Button[B].Reflection := true;
@@ -2237,7 +2260,7 @@ begin
       else
       begin
         Button[B].X := Theme.Name.PlayerAvatar.X;
-        Button[B].Y := Theme.Name.PlayerAvatar.Y;
+        Button[B].Y := Theme.Name.PlayerAvatar.Y - DuetRowOffset;
         Button[B].W := Theme.Name.PlayerAvatar.W;
         Button[B].H := Theme.Name.PlayerAvatar.H;
 
@@ -2399,7 +2422,7 @@ var Avatar: TMouseOverRect;
 begin
   with Theme.Name.PlayerAvatar do
   begin
-    Avatar.X := X; Avatar.Y := Y; Avatar.W := W; Avatar.H := H;
+    Avatar.X := X; Avatar.Y := Y - DuetRowOffset; Avatar.W := W; Avatar.H := H;
     ResolveLayoutRect(Avatar.X, Avatar.Y, Avatar.W, Avatar.H,
       Button[PlayerAvatarButton[0]].Texture.ScaleMode);
   end;
