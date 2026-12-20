@@ -224,8 +224,7 @@ procedure SingDrawOscilloscopes;
   var
     Layout: TSingLaneLayout;
   begin
-    Layout := GetSingLaneLayout(PlayerCountOnScreen, PlayerIndexOnScreen, Theme.Sing.PlayerLayout,
-      CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(PlayerCountOnScreen, PlayerIndexOnScreen, CurrentSong.isDuet);
     LaneLeft := Layout.ColumnLeft;
     LaneTop := Layout.RowAnchorY;
     LaneWidth := Layout.ColumnWidth;
@@ -254,8 +253,7 @@ procedure SingDrawOscilloscopes;
     end;
 
     BasePosition := GetBaseOscilloscopePosition;
-    Layout := GetSingLaneLayout(LocalPlayerCount, LocalIndex, Theme.Sing.PlayerLayout,
-      CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(LocalPlayerCount, LocalIndex, CurrentSong.isDuet);
     GetLaneLayout(LocalPlayerCount, LocalIndex, LaneLeft, LaneTop, LaneWidth);
     Scale := Layout.WidgetScale;
 
@@ -1077,7 +1075,7 @@ begin
       // Keep the left margin and aim at the theme's lyric center.
       SingDrawLyricHelper(0, 20,
         ScreenSing.Lyrics.UpperLineX + ScreenSing.Lyrics.UpperLineW / 2 - 20,
-        Theme.LyricBar.IndicatorYOffset);
+        SoloLyricBar.IndicatorYOffset);
     end;
   end;
 end;
@@ -1116,8 +1114,7 @@ begin
     if ScreenSing.PerformanceNotesHidden then Continue;
 
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
-    Layout := GetSingLaneLayout(PlayerCountOnScreen, LocalIndex, Theme.Sing.PlayerLayout,
-      CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(PlayerCountOnScreen, LocalIndex, CurrentSong.isDuet);
     if (ScreenSong.Mode = smNormal) or (ScreenSong.Mode = smMedley) then
       Difficulty := Player[PlayerIndex].Level
     else

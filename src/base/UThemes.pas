@@ -1333,6 +1333,9 @@ function GetNamePlayerSelectLayoutBounds(const BaseBounds: TPlayerSlotRect;
 function GetNamePlayerSelectSlotRect(PlayerIndex, PlayerCount: integer;
   const BaseBounds, LayoutBounds: TPlayerSlotRect; const Layout: TThemeNamePlayerSelectLayout): TPlayerSlotRect;
 function GetNamePlayerSelectMaxScale(PlayerCount: integer; const Layout: TThemeNamePlayerSelectLayout): real;
+function SoloLyricsAtTop: boolean;
+function SoloLyricBar: TThemeLyricBar;
+function ThemeSingLaneLayout(Count, Index: integer; Duet: boolean): TSingLaneLayout;
 procedure GetSingHeaderPlacement(PlayerCount, PlayerIndex: integer; const Lane: TSingLaneLayout;
   const Config: TThemeSingPlayerWidgetLayout; out Left, Width, Top: integer; out Scale: real; ReserveTopLyrics: boolean = false);
 function GetSingHeaderTopOffset(const Layout: TThemeSingPlayerWidgetLayout;
@@ -1625,6 +1628,36 @@ begin
   if PlayerCount <= 4 then
     Exit(Layout.MaxScaleMedium);
   Result := Layout.MaxScaleDefault;
+end;
+
+function SoloLyricsAtTop: boolean;
+begin
+  // Older themes may not supply an upper duet bank.
+  Result := (Ini.LyricsPosition = 1) and (Theme.LyricBarDuetP1.UpperH > 0) and
+    (Theme.LyricBarDuetP1.LowerH > 0) and (Theme.LyricBarDuetP1.UpperW > 0) and
+    (Theme.LyricBarDuetP1.LowerW > 0);
+end;
+
+function SoloLyricBar: TThemeLyricBar;
+begin
+  if SoloLyricsAtTop then Result := Theme.LyricBarDuetP1
+  else Result := Theme.LyricBar;
+end;
+
+function ThemeSingLaneLayout(Count, Index: integer; Duet: boolean): TSingLaneLayout;
+var
+  Layout: TSingPlayerLayoutConfig;
+  Reclaim: integer;
+begin
+  Layout := Theme.Sing.PlayerLayout;
+  if not Duet and SoloLyricsAtTop then
+  begin
+    // Keep the theme's gap below the lanes and leave the time bar unobstructed.
+    Reclaim := Max(0, Min(Theme.Sing.StaticLyricsBar.H,
+      Theme.Sing.StaticTimeBar.Y - Theme.Sing.StaticLyricsBar.Y));
+    Inc(Layout.LaneHeightReserved, Reclaim);
+  end;
+  Result := GetSingLaneLayout(Count, Index, Layout, Duet or SoloLyricsAtTop);
 end;
 
 procedure GetSingHeaderPlacement(PlayerCount, PlayerIndex: integer; const Lane: TSingLaneLayout;

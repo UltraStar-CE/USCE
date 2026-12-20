@@ -1107,6 +1107,18 @@ begin
   else
   begin
 
+    with SoloLyricBar do
+    begin
+      Lyrics.UpperLineX := UpperX;
+      Lyrics.UpperLineY := UpperY;
+      Lyrics.UpperLineW := UpperW;
+      Lyrics.UpperLineH := UpperH;
+      Lyrics.LowerLineX := LowerX;
+      Lyrics.LowerLineY := LowerY;
+      Lyrics.LowerLineW := LowerW;
+      Lyrics.LowerLineH := LowerH;
+    end;
+    Lyrics.UpdateLineMetrics;
     Lyrics.FontFamily := Ini.LyricsFont;
     Lyrics.FontStyle := Ini.LyricsStyle;
 
