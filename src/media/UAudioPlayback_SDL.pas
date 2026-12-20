@@ -198,7 +198,7 @@ begin
   Result := true;
 end;
 
-// When SDL loses the output device (unplugged, audio server restarted, or
+// When SDL loses the output device (unplugged or
 // taken exclusively, e.g. by an ASIO driver like ASIO4ALL), it marks it as
 // stopped but keeps calling our callback with the timing of the old device,
 // so songs keep running silently. The game then stays silent until a restart,
