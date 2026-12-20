@@ -4,6 +4,7 @@
 
 ; Remove dirs
 
+ !include "${path_settings}\archive_plugins.nsh"
  RMDir /r "$INSTDIR\themes"
  RMDir /r "$INSTDIR\fonts"
  RMDir /r "$INSTDIR\languages"
@@ -152,23 +153,23 @@
 
  SetShellVarContext current
 
- Delete "$APPDATA\ultrastardx\Error.log"
- Delete "$APPDATA\ultrastardx\Benchmark.log"
- Delete "$APPDATA\ultrastardx\cover.db"
+ Delete "$APPDATA\usce\Error.log"
+ Delete "$APPDATA\usce\Benchmark.log"
+ Delete "$APPDATA\usce\cover.db"
  
- StrCpy $0 "$APPDATA\ultrastardx\covers"
+ StrCpy $0 "$APPDATA\usce\covers"
  Call un.DeleteIfEmpty
 
- StrCpy $0 "$APPDATA\ultrastardx\songs"
+ StrCpy $0 "$APPDATA\usce\songs"
  Call un.DeleteIfEmpty
 
- StrCpy $0 "$APPDATA\ultrastardx\screenshots"
+ StrCpy $0 "$APPDATA\usce\screenshots"
  Call un.DeleteIfEmpty
 
- StrCpy $0 "$APPDATA\ultrastardx\playlists"
+ StrCpy $0 "$APPDATA\usce\playlists"
  Call un.DeleteIfEmpty
 
- StrCpy $0 "$APPDATA\ultrastardx"
+ StrCpy $0 "$APPDATA\usce"
  Call un.DeleteIfEmpty
 
  SetShellVarContext all
