@@ -161,6 +161,7 @@ Delete "$INSTDIR\lua55.dll"
 Delete "$INSTDIR\LuaCommands.odt"
 Delete "$INSTDIR\LICENSE.lua.txt"
 
+!include "${path_settings}\archive_plugins.nsh"
 RMDir /r "$INSTDIR\Themes"
 RMDir /r "$INSTDIR\Skins"
 RMDir /r "$INSTDIR\Languages"
