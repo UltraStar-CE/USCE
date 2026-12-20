@@ -69,9 +69,9 @@ begin
     try Stream.WriteBuffer(Bytes[1], Length(Bytes)); finally Stream.Free; end;
     First := Probe.Sent.Count;
     Start := TJSONObject.Create(['type', 'song.started', 'songId', 7, 'songSeq', 22,
-      'audioSource', 'audio', 'audioPath', MediaPath, 'instrumentalPath', Instrumental]);
+      'audioSource', 'audio', 'vocalsPercent', 100, 'audioPath', MediaPath, 'instrumentalPath', Instrumental]);
     try Assert(Adapter.FromGame(Start)); finally Start.Free; end;
-    Game('{"type":"score.snapshot","songSeq":22,"audioSource":"instrumental","players":[]}');
+    Game('{"type":"score.snapshot","songSeq":22,"audioSource":"instrumental","vocalsPercent":43,"players":[]}');
     Relay('{"type":"song.state.request"}');
     for J := First to Probe.Sent.Count - 1 do
     begin
@@ -89,6 +89,7 @@ begin
         Start := TJSONObject(Probe.Sent.Items[J]);
     Assert(Assigned(Start));
     Assert(Start.Get('audioSource', '') = 'instrumental');
+    Assert(Start.Get('vocalsPercent', -1) = 43);
     Assert(Start.Get('songId', -1) = 7);
     Assert(Start.Get('mediaStartUs', int64(0)) = 7500000);
     Request(22, 7, 'instrumental', 'backing');
