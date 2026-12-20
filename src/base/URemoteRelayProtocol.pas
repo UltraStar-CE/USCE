@@ -211,6 +211,15 @@ begin
   end;
 end;
 
+procedure CopyPlaybackMix(Source, Target: TJSONObject);
+begin
+  Target.Strings['audioSource'] := Source.Get('audioSource', 'audio');
+  if Source.Find('vocalsPercent') <> nil then
+    Target.Integers['vocalsPercent'] := Source.Get('vocalsPercent', 100)
+  else
+    RemoveField(Target, 'vocalsPercent');
+end;
+
 procedure TRemoteRelayProtocol.Replay(Reconnecting: boolean);
 const Order: array[0..13] of string = ('input.state', 'game.state', 'continuous.state', 'continuous.handoff', 'api.state', 'song.results', 'screen.info',
   'playlist.state', 'song.select.state', 'song.clock', 'song.lyrics', 'score.snapshot', 'score.sheet',
@@ -237,7 +246,7 @@ begin
           Started.Integers['songId'] := FPlayingSongId;
           Started.Strings['title'] := FCache.Objects['song.started'].Get('title', '');
           Started.Strings['artist'] := FCache.Objects['song.started'].Get('artist', '');
-          Started.Strings['audioSource'] := FCache.Objects['song.started'].Get('audioSource', 'audio');
+          CopyPlaybackMix(FCache.Objects['song.started'], Started);
           Send(Started);
         finally Started.Free; end;
       end;
@@ -640,10 +649,10 @@ begin
     if (Kind = 'score.snapshot') and (Message.Get('songSeq', -1) = FPlayingSeq) and
        (Message.Find('audioSource') <> nil) and (FCache.Find('song.started') <> nil) then
     begin
-      FCache.Objects['song.started'].Strings['audioSource'] := Message.Get('audioSource', '');
+      CopyPlaybackMix(Message, FCache.Objects['song.started']);
       if (FCache.Find('song.clock') <> nil) and
          (FCache.Objects['song.clock'].Get('type', '') = 'song.started') then
-        FCache.Objects['song.clock'].Strings['audioSource'] := Message.Get('audioSource', '');
+        CopyPlaybackMix(Message, FCache.Objects['song.clock']);
     end;
     if Kind = 'song.select.state' then
     begin

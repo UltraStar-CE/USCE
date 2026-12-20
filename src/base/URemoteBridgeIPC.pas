@@ -1000,6 +1000,8 @@ begin
     Result := ',"audioSource":"instrumental"'
   else
     Result := ',"audioSource":"audio"';
+  if AudioPlayback.HasInstrumentalTrack then
+    Result := Result + ',"vocalsPercent":' + IntToStr(Round(100 * AudioPlayback.GetVocalsBalance));
 end;
 
 procedure TRemoteBridgeIPCThread.SendSongStarted(SongSeq: integer; SongId: integer; MediaStartUs: int64;
