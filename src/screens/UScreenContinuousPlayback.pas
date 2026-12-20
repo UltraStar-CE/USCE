@@ -5,7 +5,7 @@ unit UScreenContinuousPlayback;
 
 interface
 
-uses UCommon, UMenu, UContinuousPlayback, sdl2;
+uses UCommon, UMenu, UContinuousPlayback, UShortcutKeys, sdl2;
 
 type
   TScreenContinuousPlayback = class(TOptionsMenu)
@@ -525,7 +525,7 @@ begin
   if (Key = SDLK_RETURN) and (Display.CurrentScreen = @ScreenScore) and
      (ScreenScore.Interaction <> -1) then Exit(false);
   if ((Key = SDLK_LEFT) or (Key = SDLK_RIGHT)) and
-     ((SDL_GetModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT)) <> 0) then
+     ((ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT)) <> 0) then
     Exit(false);
   if Repeated and ((Key in [SDLK_ESCAPE, SDLK_BACKSPACE, SDLK_SPACE, SDLK_P, SDLK_RETURN]) or
     (Key = SDLK_LEFT) or (Key = SDLK_RIGHT)) then Exit;

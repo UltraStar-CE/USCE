@@ -357,6 +357,10 @@ begin
               InvalidEntry := true;
             end else
             begin
+              {$IFDEF DARWIN}
+              if (SL.Count = 2) and SameText(SL[0], 'CTRL') and SameText(SL[1], 'TAB') then
+                SL[0] := 'SHIFT';
+              {$ENDIF}
               inc(ActKey);
               SetLength(Entry[I-1].Sections[ActSection].Keys, ActKey +1);
               Entry[I-1].Sections[ActSection].Keys[ActKey].Text := S.ValueFromIndex[E];
@@ -390,6 +394,11 @@ function THelp.GetKeyTranslation(const Key: string): string;
 var
   I: Integer;
 begin
+  {$IFDEF DARWIN}
+  if SameText(Key, 'CTRL') then Exit('Command');
+  if SameText(Key, 'ALT') then Exit('Option');
+  if SameText(Key, 'RETURN') then Exit('Return');
+  {$ENDIF}
   // The selected language also labels keys in fallback help topics.
   for I := 0 to High(KeyNames) do
     if SameText(KeyNames[I].Key, Key) and (KeyNames[I].Translation <> '') then

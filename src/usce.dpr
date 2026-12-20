@@ -182,6 +182,7 @@ uses
   ULockdownUI        in 'screens\ULockdownUI.pas',
   UDisplayRoles     in 'base\UDisplayRoles.pas',
   UIni              in 'base\UIni.pas',
+  UShortcutKeys     in 'base\UShortcutKeys.pas',
   URecentNames      in 'base\URecentNames.pas',
   UCompanionViews   in 'base\UCompanionViews.pas',
   UImage            in 'base\UImage.pas',

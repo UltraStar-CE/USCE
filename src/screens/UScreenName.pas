@@ -55,6 +55,7 @@ uses
   USlotDelayMeasurement,
   UThemes,
   SysUtils,
+  UShortcutKeys,
   sdl2,
   md5;
 
@@ -943,12 +944,12 @@ begin
         end;
       Exit;
     end;
-    if (PressedKey = SDLK_M) and ((SDL_GetModState and KMOD_CTRL) <> 0) then
+    if (PressedKey = SDLK_M) and ((ShortcutModState and KMOD_CTRL) <> 0) then
     begin
       if not Repeated then StartDelayMeasurement;
       Exit;
     end;
-    if (PressedKey = SDLK_I) and ((SDL_GetModState and KMOD_CTRL) <> 0) and
+    if (PressedKey = SDLK_I) and ((ShortcutModState and KMOD_CTRL) <> 0) and
         not Party.bPartyGame and (SelectedPlayerCount > 0) then
     begin
       if not Repeated then Interaction := PlayerMicIID;
@@ -960,7 +961,7 @@ begin
       Exit;
     end;
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     if (not Button[PlayerName].Selected) then
