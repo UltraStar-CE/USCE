@@ -1,6 +1,6 @@
 program Launch;
 {$mode Delphi}{$codepage utf8}
-uses Classes,SysUtils,UCommandLine,ULockdownLaunch,ULibraryLockdown,UPlaylist,USong;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UCommandLine,ULockdownLaunch,ULibraryLockdown,UPlaylist,USong;
 var P:TCMDParams;Lists:APlaylist;LibrarySongs:array of TSong;Selected,LibraryList:TList;Error:UTF8String;I,PlaylistIndex:integer;
 procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.Create(Msg);end;
 begin
