@@ -43,6 +43,7 @@ var
   MAX_FPS: Byte; // 0 to 255 is enough
 
 
+function ModalPopupOpen: boolean;
 procedure ApplyRemoteBridgeSettings;
 procedure Main;
 procedure MainLoop;
@@ -485,7 +486,7 @@ begin
   {$ENDIF}
 end;
 
-function RemoteModalOpen: boolean;
+function ModalPopupOpen: boolean;
 begin
   Result := (Assigned(ScreenPopupError) and ScreenPopupError.Visible) or
     (Assigned(ScreenPopupInfo) and ScreenPopupInfo.Visible) or
@@ -550,7 +551,7 @@ var
   end;
 begin
   if Assigned(Display.NextScreen) then Exit(false);
-  if RemoteModalOpen then
+  if ModalPopupOpen then
   begin
     if not IsMenuRemoteControlCommand(Command) then Exit(false);
   end
@@ -984,7 +985,7 @@ begin
     if Kind = 'party.formation.request' then
     begin
       if Assigned(ScreenPartyScore) and (Display.CurrentScreen = @ScreenPartyScore) and
-         not Assigned(Display.NextScreen) and not RemoteModalOpen and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
+         not Assigned(Display.NextScreen) and not ModalPopupOpen and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
       Response := TJSONObject.Create(['type', 'party.formation.request.result',
         'playerId', MessageObject.Get('playerId', ''), 'requestId', MessageObject.Get('requestId', ''),
         'accepted', Reason = '', 'reason', Reason]);
@@ -994,7 +995,7 @@ begin
       if Assigned(ScreenPartyPlayer) and
        ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore) or
         (Display.CurrentScreen = @ScreenPartyNewRound)) and
-         not Assigned(Display.NextScreen) and ((Kind <> 'party.formation.ready') or not RemoteModalOpen) then
+         not Assigned(Display.NextScreen) and ((Kind <> 'party.formation.ready') or not ModalPopupOpen) then
         Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
       if Kind <> 'party.formation.ready' then Exit;
       Response := TJSONObject.Create(['type', 'party.formation.result',
@@ -1414,6 +1415,9 @@ begin
           // translated charcode. Use keysyms instead.
           //if (Event.key.keysym.unicode in [1 .. 26]) then
           //  Event.key.keysym.unicode := Ord('A') + Event.key.keysym.unicode - 1;
+
+          if (Event.type_ = SDL_KEYDOWN) and IsSystemShortcut(Event.key.keysym.sym) then
+            Continue;
 
           // A held confirm/back key must not also act on the next screen or popup.
           if (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat <> 0) and
