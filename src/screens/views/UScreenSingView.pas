@@ -638,7 +638,7 @@ end;
 
 procedure TScreenSingView.DrawCheerBursts;
 const
-  LifetimeMs = 1850;
+  LifetimeMs = 2300;
   // Small silhouettes, in a 20-unit square around the icon origin.
   Heart: array[0..25] of shortint = (-9,-3, -8,-6, -5,-8, -2,-7, 0,-5, 2,-7, 5,-8,
     8,-6, 9,-3, 8,0, 6,3, 0,9, -6,3);
@@ -696,21 +696,29 @@ begin
     Lane := GetSingLaneLayout(Count, Local, Theme.Sing.PlayerLayout, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet);
-    Scale := EnsureRange(Scale * 1.4, 0.75, 1.6);
     Age := (NowTick - Burst.Tick) / LifetimeMs;
-    X := Left + Width * 0.66 - ((I mod 3) * 21 + 4 * Sin(Age * 5 + I)) * Scale;
-    Y := Max(15 * Scale, Top + (38 - 32 * Age) * Scale);
-    Alpha := Min(1.0, (1 - Age) * 2);
+    // Keep each reaction in the player's own header column on dense layouts.
+    Scale := Min(Width / 104, EnsureRange(Scale * 1.9, 0.75, 1.9));
+    X := Left + Width * 0.5 + (((I mod 3) - 1) * 34 + 3 * Sin(Age * 5 + I)) * Scale;
+    Y := Max(15 * Scale, Top + (19 - 26 * Age) * Scale);
+    Alpha := Min(1.0, (1 - Age) * 3);
     if N = 0 then SetLength(Mesh, Length(CheerBursts) * 35);
     Col.R := 0.08; Col.G := 0.08; Col.B := 0.08;
     Shape(Badge, 0, 0, 0, 0);
-    Col.R := 1; Col.G := 1; Col.B := 1;
     case Burst.Kind of
-      0: Shape(Heart, 0, 0, 0, 0);
-      1: begin Shape(Thumb, 1, 2, 0, 0); Shape(Cuff, -7, 3, 0, 0); end;
+      0: begin
+        Col.R := 1; Col.G := 0.27; Col.B := 0.39;
+        Shape(Heart, 0, 0, 0, 0);
+      end;
+      1: begin
+        Col.R := 0.35; Col.G := 0.81; Col.B := 1;
+        Shape(Thumb, 1, 2, 0, 0);
+        Shape(Cuff, -7, 3, 0, 0);
+      end;
       2: begin
+        Col.R := 1; Col.G := 0.83; Col.B := 0.27;
         Shape(Palm, 0, 1, 3, -1);
-        Col.R := 0.72; Col.G := 0.72; Col.B := 0.72;
+        Col.R := 1; Col.G := 0.55; Col.B := 0.16;
         Shape(Palm, 0, 1, -2, 1); Shape(Ray, 1, -1, 6, -8);
       end;
     end;
