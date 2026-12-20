@@ -218,7 +218,7 @@ procedure TScreenLoading.SetStatus(const Value: UTF8String);
 begin
   if (StatusTextIndex >= 0) and (StatusTextIndex < Length(Text)) then
     Text[StatusTextIndex].Text := Value;
-  RefreshProgress(true);
+  RefreshProgress;
 end;
 
 procedure TScreenLoading.RefreshProgress(Force: boolean);
