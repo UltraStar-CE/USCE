@@ -1,36 +1,50 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "e62ba9f02c9cc03883cbc741a1ff4620f4666f31",
-  "sha": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+  "from": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+  "sha": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
   "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/e62ba9f02c9cc03883cbc741a1ff4620f4666f31...3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8...233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
   "commits": [
     {
-      "sha": "79de9e42dc996340e516500c64c76f15e6b02d9a",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/79de9e42dc996340e516500c64c76f15e6b02d9a",
-      "authoredAt": "2026-12-12T14:11:58Z",
-      "subject": "refactor LoadPlayersColors to have less hardcoding"
+      "sha": "58dd51f7f1c8cfff73bbee433917b9351b3b62ea",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/58dd51f7f1c8cfff73bbee433917b9351b3b62ea",
+      "authoredAt": "2026-12-16T15:25:57Z",
+      "subject": "Mac: Use command instead of ctrl for keyboard shortcuts"
     },
     {
-      "sha": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
-      "authoredAt": "2026-12-17T15:44:10Z",
-      "subject": "Merge pull request #1528 from UltraStar-Deluxe/refactor-loadplayerscolors"
+      "sha": "3482db347fbaac51cb4273b2d796892b2e6bc22b",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3482db347fbaac51cb4273b2d796892b2e6bc22b",
+      "authoredAt": "2026-12-19T13:01:01Z",
+      "subject": "release v2026.12.1"
+    },
+    {
+      "sha": "c85fcaf25c45d4c3ca7d602863ebb4f8671ce39a",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c85fcaf25c45d4c3ca7d602863ebb4f8671ce39a",
+      "authoredAt": "2026-12-19T13:04:36Z",
+      "subject": "set dev version again"
+    },
+    {
+      "sha": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
+      "authoredAt": "2026-12-19T13:46:56Z",
+      "subject": "Merge pull request #1536 from UltraStar-Deluxe/ctrl"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-17",
-    "assessedAgainst": "cda4b699a6d34df4c21ab0f17c45477442c72be6",
+    "assessedAt": "2026-12-20",
+    "assessedAgainst": "dacc7392bdcbbc56dd326be86e87a21280afb7f3",
     "outcomes": {
-      "79de9e42dc99": "USCE #569 already adopted the player color loop by barbeque-squared. Both patches have stable patch ID d5e1870cb7a856ad2eb062ef1ff12b6a2262f9e0.",
-      "3e3f4c8eee55": "USDX #1528 merge has the same first-parent diff as the feature patch. No further changes."
+      "58dd51f7f1c8": "USCE #593 adopted the macOS Command shortcuts and kept physical Control for system shortcuts. Verified the merged tree matches the tested head e069a828.",
+      "3482db347fba": "USDX 2026.12.1 release metadata only. USCE maintains separate version numbers and packaging.",
+      "c85fcaf25c45": "USDX development version reset only. USCE generates its own version.",
+      "233fa216bce8": "The first-parent diff matches 58dd51f7 (stable patch ID 3132c33b47530ac0b2a77bb07180392e73d83d97). No additional changes."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1528"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1536"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/569"
+      "https://github.com/UltraStar-CE/USCE/pull/593"
     ]
   }
 }
