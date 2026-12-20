@@ -280,37 +280,18 @@ begin
 
   self.fInTrans := False;
 
-  Msg := nil;
-  try
-    {$IFDEF MSWINDOWS}
-    iResult := SQLite3_Open16(PWideChar(UTF8Decode(UTF8String(FileName))), Fdb);
-    {$ELSE}
-    iResult := SQLite3_Open(PAnsiChar(UTF8String(FileName)), Fdb);
-    {$ENDIF}
-
-    if iResult <> SQLITE_OK then
-      if Assigned(Fdb) then
-      begin
-        Msg := Sqlite3_ErrMsg(Fdb);
-        raise ESqliteException.CreateFmt('Failed to open database "%s" : %s',
-          [FileName, Msg]);
-      end
-      else
-        raise ESqliteException.CreateFmt('Failed to open database "%s" : unknown error',
-          [FileName]);
-
-//set a few configs
-//L.G. Do not call it here. Because busy handler is not setted here,
-// any share violation causing exception!
-
-//    self.ExecSQL('PRAGMA SYNCHRONOUS=NORMAL;');
-//    self.ExecSQL('PRAGMA temp_store = MEMORY;');
-
-  finally
-    if Assigned(Msg) then
-      SQLite3_Free(Msg);
+  {$IFDEF MSWINDOWS}
+  iResult := SQLite3_Open16(PWideChar(UTF8Decode(UTF8String(FileName))), Fdb);
+  {$ELSE}
+  iResult := SQLite3_Open(PAnsiChar(UTF8String(FileName)), Fdb);
+  {$ENDIF}
+  if iResult <> SQLITE_OK then
+  begin
+    // sqlite3_errmsg returns borrowed memory owned by the database handle.
+    if Assigned(Fdb) then Msg := SQLite3_ErrMsg(Fdb)
+    else Msg := 'unknown error';
+    raise ESqliteException.CreateFmt('Failed to open database "%s" : %s', [FileName, Msg]);
   end;
-
 end;
 
 //..............................................................................
