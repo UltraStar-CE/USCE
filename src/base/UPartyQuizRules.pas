@@ -27,6 +27,7 @@ type
   private
     FStarted, FInstrumental: boolean;
     FAnswers: array[TQuizField] of UTF8String;
+    FOriginalTitleKey: UTF8String;
     FHintAnswers: array[TQuizField] of UnicodeString;
     FHintLetters: array[TQuizField] of TQuizHintLetters;
     FHintText: UTF8String;
@@ -223,15 +224,32 @@ begin
   Result := '';
 end;
 
+function QuizTitle(const Title: UTF8String): UTF8String;
+var
+  Opening: integer;
+  Tag, Prefix: UTF8String;
+begin
+  Result := Trim(Title);
+  Opening := LastDelimiter('(', Result);
+  if (Opening <= 1) or (Result[Length(Result)] <> ')') then Exit;
+  Tag := LowerCase(Trim(Copy(Result, Opening + 1, Length(Result) - Opening - 1)));
+  // A chart label is optional. Other parentheses can be part of the song name.
+  if (Tag <> 'duet') and (Tag <> 'duett') then Exit;
+  Prefix := TrimRight(Copy(Result, 1, Opening - 1));
+  if QuizAnswerKey(Prefix) <> '' then Result := Prefix;
+end;
+
 function TPartyQuizRules.Start(const Artist, Title: UTF8String; const Fields: TQuizFields;
   const Participants: TQuizParticipants; Instrumental: boolean): boolean;
 var
   I: integer;
   Participant: TQuizParticipant;
-  Field: UTF8String;
+  Field, DisplayTitle: UTF8String;
 begin
   Result := false;
   FStarted := false;
+  DisplayTitle := QuizTitle(Title);
+  FOriginalTitleKey := QuizAnswerKey(Title);
   FAnswers[qfArtist] := '';
   FAnswers[qfTitle] := '';
   if Length(Fields) = 0 then Exit;
@@ -243,7 +261,7 @@ begin
     end
     else if Field = 'title' then
     begin
-      FAnswers[qfTitle] := QuizAnswerKey(Title);
+      FAnswers[qfTitle] := QuizAnswerKey(DisplayTitle);
       if FAnswers[qfTitle] = '' then Exit;
     end
     else Exit;
@@ -256,7 +274,7 @@ begin
   SetLength(FAwards, I + 1);
   FPointsPerField := QuizMaxPoints div (Ord(FAnswers[qfArtist] <> '') + Ord(FAnswers[qfTitle] <> ''));
   FInstrumental := Instrumental;
-  PrepareHints(Artist, Title);
+  PrepareHints(Artist, DisplayTitle);
   FStarted := true;
   Exit(true);
 end;
@@ -275,9 +293,12 @@ var
   I, Award, Team: integer;
 
   procedure AcceptIfCorrect(Kind: TQuizField; const Guess: UTF8String);
+  var
+    Key: UTF8String;
   begin
-    if (FAnswers[Kind] = '') or (Kind in FLocked[I]) or
-       (QuizAnswerKey(Guess) <> FAnswers[Kind]) then Exit;
+    if (FAnswers[Kind] = '') or (Kind in FLocked[I]) then Exit;
+    Key := QuizAnswerKey(Guess);
+    if (Key <> FAnswers[Kind]) and ((Kind <> qfTitle) or (Key <> FOriginalTitleKey)) then Exit;
     Include(FLocked[I], Kind);
     FAwards[Team][Kind] := Max(FAwards[Team][Kind], Award);
     SetLength(Result, Length(Result) + 1);
