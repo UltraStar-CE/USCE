@@ -107,7 +107,10 @@ def build(version, output, themes, projectm_prefix, opencv_prefix):
         dependencies = result.strip().removeprefix('shlibs:Depends=')
         # These are loaded dynamically and therefore absent from ELF NEEDED.
         linked = {part.strip().split()[0] for part in dependencies.split(',')}
-        dependencies += ''.join(', ' + package for package in ['libgl1', 'libsqlite3-0', 'libportaudio2', 'fonts-dejavu-core'] if package not in linked)
+        dynamic = ['libgl1', 'libsqlite3-0', 'libportaudio2', 'fonts-dejavu-core']
+        if arch == 'arm64':
+            dynamic.extend(['libegl1', 'libgles2'])
+        dependencies += ''.join(', ' + package for package in dynamic if package not in linked)
         control = stage / 'DEBIAN'
         control.mkdir()
         size = sum(p.stat().st_size for p in stage.rglob('*') if p.is_file()) // 1024
