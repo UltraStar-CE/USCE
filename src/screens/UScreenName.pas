@@ -486,7 +486,7 @@ var
   Anchor: TPlayerSlotRect;
   Avatar: TThemeButton;
   I: integer;
-  RightEdge, MicX, MicY, Width, Bottom: single;
+  RightEdge, MicX, MicY, Width, Bottom, RowGap: single;
 begin
   if not Theme.Name.AutoPlacePlayerMic then Exit;
 
@@ -506,6 +506,7 @@ begin
       Anchor.W := Round(W);
       Anchor.H := Round(H);
     end;
+    RowGap := Gap;
     if (Anchor.W < 40) or (Anchor.X >= RenderW) or (Anchor.Y >= RenderH) then
       with Theme.Name.PlayerButtonName do
       begin
@@ -513,7 +514,11 @@ begin
         Anchor.Y := Y;
         Anchor.W := W;
         Anchor.H := H;
-      end;
+      end
+    else if SelectsS[PlayerColor].Visible then
+      with SelectsS[PlayerColor].TextureSBG do
+        if (Round(X) = Anchor.X) and (Round(W) = Anchor.W) and (Y + H < Anchor.Y) then
+          RowGap := Min(Gap, Anchor.Y - (Y + H));
     Bottom := Anchor.Y + Anchor.H;
     if SelectsS[PlayerSelectVoice].Visible then
       with SelectsS[PlayerSelectVoice].TextureSBG do
@@ -521,7 +526,7 @@ begin
 
     Width := EnsureRange(Anchor.W, 170, 260);
     MicX := Anchor.X;
-    MicY := Bottom + Gap;
+    MicY := Bottom + RowGap;
     if MicY + SelectsS[PlayerMic].H > RenderH - FooterSpace then
     begin
       MicX := Anchor.X + Anchor.W + Gap;
