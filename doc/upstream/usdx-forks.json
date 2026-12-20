@@ -19355,7 +19355,7 @@
           "https://github.com/UltraStar-CE/USCE/issues/606",
           "https://github.com/UltraStar-CE/USCE/pull/80"
         ],
-        "reason": "Legacy jukebox pause and skip fixes target the removed UScreenJukebox. USCE already batches config writes in TSafeIniFile. #605 takes only loading status throttling. Local font construction took 51-63 ms. Deferring it adds first-use work and the source accessor misses USCE's direct UMenuText font access. #606 tracks the choice of background loudness analysis for untagged audio. No change to ReplayGain or volume defaults. The three merge commits integrate those same changes."
+        "reason": "Legacy jukebox pause and skip fixes target the removed UScreenJukebox. USCE already batches config writes in TSafeIniFile. Closed #605 without merging. On Windows 11 with 28,872 songs, median warm startup fell from 9.392 s to 9.222 s across three runs per setting. Keep all 18 screen setup redraws instead of one for visible progress. The library scan is unchanged. Local font construction took 51-63 ms. Deferring it adds first-use work and the source accessor misses USCE's direct UMenuText font access. #606 tracks the choice of background loudness analysis for untagged audio. No change to ReplayGain or volume defaults. The three merge commits integrate those same changes."
       },
       "previousHead": "4692f9c0e6bf305f4e410e64931734494e7aadce",
       "previousAssessment": {
