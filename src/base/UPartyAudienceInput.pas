@@ -8,6 +8,11 @@ uses fpjson;
 
 type
   TAudienceCounts = array of integer;
+  TReactionKind = (rkHeart, rkThumb, rkClap);
+  TCheerBursts = array of array[TReactionKind] of QWord;
+
+procedure CaptureCheerBursts(Bursts: TJSONArray; TargetCount: integer; Tick: QWord;
+  var Times: TCheerBursts);
 
 function AudienceNumber(Value: TJSONData; Fallback: integer): integer;
 function ReadAudienceCounts(Message: TJSONObject; Expected: integer;
@@ -45,6 +50,30 @@ begin
     if Counts[I] < 0 then Exit;
   end;
   Result := true;
+end;
+
+procedure CaptureCheerBursts(Bursts: TJSONArray; TargetCount: integer; Tick: QWord;
+  var Times: TCheerBursts);
+var
+  I, Team: integer;
+  Kind: TReactionKind;
+  Burst: TJSONObject;
+  Symbol: string;
+begin
+  for I := 0 to Bursts.Count - 1 do
+  begin
+    if not (Bursts.Items[I] is TJSONObject) then Continue;
+    Burst := Bursts.Objects[I];
+    Team := AudienceNumber(Burst.Find('target'), -1);
+    if (Team < 0) or (Team >= TargetCount) then Continue;
+    Symbol := Burst.Get('reaction', '');
+    if Symbol = 'heart' then Kind := rkHeart else if Symbol = 'thumb' then Kind := rkThumb
+    else if Symbol = 'clap' then Kind := rkClap else Continue;
+    if AudienceNumber(Burst.Find('count'), 0) <= 0 then Continue;
+    // Refresh a single pulse per singer and symbol. Scoring uses Counts separately.
+    if Length(Times) <> TargetCount then SetLength(Times, TargetCount);
+    Times[Team][Kind] := Tick;
+  end;
 end;
 
 end.

@@ -130,7 +130,7 @@ uses
   UInputSource,
   USong,
   UDisplay,
-  UParty, UPartyAudience,
+  UParty, UPartyAudience, UPartyAudienceInput,
   UPathUtils,
   UUnicodeUtils,
   UScreenSingController,
@@ -637,40 +637,41 @@ end;
 
 procedure TScreenSingView.DrawCheerBursts;
 const
-  LifetimeMs = 2300;
-  // Small silhouettes, in a 20-unit square around the icon origin.
-  Heart: array[0..25] of shortint = (-9,-3, -8,-6, -5,-8, -2,-7, 0,-5, 2,-7, 5,-8,
-    8,-6, 9,-3, 8,0, 6,3, 0,9, -6,3);
-  Thumb: array[0..23] of shortint = (-4,-1, -1,-5, 0,-10, 3,-10, 4,-8, 3,-2,
-    8,-2, 9,0, 7,7, 5,9, -2,9, -4,7);
-  Cuff: array[0..7] of shortint = (-9,-1, -5,-1, -5,8, -9,8);
-  Palm: array[0..23] of shortint = (-6,2, -9,-2, -8,-4, -4,-1, -7,-7, -5,-8,
-    0,-2, -2,-8, 0,-9, 5,-3, 7,2, 1,8);
-  Ray: array[0..5] of shortint = (0,0, 2,0, 1,-4);
-  Badge: array[0..15] of shortint = (0,-14, 10,-10, 14,0, 10,10,
-    0,14, -10,10, -14,0, -10,-10);
+  LifetimeMs = 1900;
+  Heart: array[0..39] of shortint = (0,-5, 2,-7, 5,-8, 8,-7, 10,-5, 10,-2,
+    9,1, 7,4, 5,6, 2,8, 0,10, -2,8, -5,6, -7,4, -9,1, -10,-2,
+    -10,-5, -8,-7, -5,-8, -2,-7);
+  Thumb: array[0..31] of shortint = (-4,-1, -1,-5, 0,-9, 1,-10, 3,-10, 4,-8,
+    3,-3, 8,-3, 10,-1, 10,1, 8,7, 6,9, 1,9, -2,8, -4,7, -4,2);
+  Cuff: array[0..15] of shortint = (-10,0, -9,-1, -7,-1, -6,0, -6,8, -7,9, -9,9, -10,8);
+  Palm: array[0..21] of shortint = (-5,1, -4,-1, 2,-5, 4,-4, 7,1,
+    7,5, 4,8, 0,8, -6,6, -9,3, -8,2);
+  Finger: array[0..11] of shortint = (-1,1, -4,-4, -4,-5, -3,-6, -2,-6, 2,0);
+  Ray: array[0..7] of shortint = (0,0, 1,0, 3,-3, 1,-4);
 var
   Mesh: TTriangleList;
-  Burst: TCheerBurst;
-  I, N, Slot, Count, Local, Left, Width, Top: integer;
-  NowTick: QWord;
+  N, Target, Slot, Count, Local, Left, Width, Top, Visible: integer;
+  NowTick, Tick: QWord;
   Lane: TSingLaneLayout;
-  Age, Scale, X, Y, Alpha: real;
+  Kind: TReactionKind;
+  Age, Scale, Step, X, Y, Alpha, Aspect: real;
   Col: TRGB;
 
-  procedure Shape(const Outline: array of shortint; CX, CY, OffsetX, OffsetY: real);
+  procedure Shape(const Outline: array of shortint; CX, CY: real; OffsetX: real = 0; OffsetY: real = 0);
   var J, K: integer;
   begin
+    if N + Length(Outline) div 2 > Length(Mesh) then
+      SetLength(Mesh, 2 * Length(Mesh) + 192);
     for J := 0 to Length(Outline) div 2 - 1 do
     begin
       K := (J + 1) mod (Length(Outline) div 2);
       with Mesh[N] do
       begin
-        X1 := X + (OffsetX + CX) * Scale;
+        X1 := X + (OffsetX + CX) * Scale * Aspect;
         Y1 := Y + (OffsetY + CY) * Scale;
-        X2 := X + (OffsetX + Outline[2*J]) * Scale;
+        X2 := X + (OffsetX + Outline[2*J]) * Scale * Aspect;
         Y2 := Y + (OffsetY + Outline[2*J+1]) * Scale;
-        X3 := X + (OffsetX + Outline[2*K]) * Scale;
+        X3 := X + (OffsetX + Outline[2*K]) * Scale * Aspect;
         Y3 := Y + (OffsetY + Outline[2*K+1]) * Scale;
         Z := 0;
         ColR := Col.R; ColG := Col.G; ColB := Col.B;
@@ -680,56 +681,72 @@ var
     end;
   end;
 
+  procedure DrawBadge;
+  const
+    Disc: array[0..47] of shortint = (0,-16, 4,-15, 8,-14, 11,-11, 14,-8, 15,-4,
+      16,0, 15,4, 14,8, 11,11, 8,14, 4,15, 0,16, -4,15, -8,14, -11,11,
+      -14,8, -15,4, -16,0, -15,-4, -14,-8, -11,-11, -8,-14, -4,-15);
+  begin
+    Col.R := 0.06; Col.G := 0.09; Col.B := 0.15;
+    Shape(Disc, 0, 0);
+    case Kind of
+      rkHeart: begin
+        Col.R := 1; Col.G := 0.3; Col.B := 0.43;
+        Shape(Heart, 0, 0);
+      end;
+      rkThumb: begin
+        Col.R := 0.38; Col.G := 0.83; Col.B := 1;
+        Shape(Thumb, 1, 1);
+        Shape(Cuff, -8, 3);
+      end;
+      rkClap: begin
+        Col.R := 1; Col.G := 0.55; Col.B := 0.14;
+        Shape(Palm, 0, 2, 3, -1);
+        Shape(Finger, -1, -2, 5, -4);
+        Col.R := 1; Col.G := 0.84; Col.B := 0.34;
+        Shape(Palm, 0, 2, -1, 1);
+        Shape(Finger, -1, -2, -5, 1);
+        Shape(Finger, -1, -2, -3, -2);
+        Shape(Finger, -1, -2, 0, -3);
+        Shape(Finger, -1, -2, 2, -2);
+        Shape(Ray, 1, -2, 6, -6);
+      end;
+    end;
+  end;
+
 begin
   N := 0;
   NowTick := GetTickCount64;
   Count := GetScreenPlayerCount(PlayersPlay, Screens, ScreenAct);
-  for I := 0 to High(CheerBursts) do
+  Aspect := (RenderW / RenderH) * (ScreenH / ScreenW);
+  for Target := 0 to High(CheerBursts) do
   begin
-    Burst := CheerBursts[I];
-    if (Burst.Tick = 0) or (NowTick - Burst.Tick >= LifetimeMs) then Continue;
-    Slot := Burst.Team;
+    Slot := Target;
     if AudienceRoundKind = pakCheer then Slot := Slot * Party.TeamVoiceCount;
     if (Slot >= PlayersPlay) or (GetPlayerScreen(Slot, PlayersPlay, Screens) <> ScreenAct) then Continue;
+    Visible := 0;
+    for Kind := Low(Kind) to High(Kind) do
+    begin
+      Tick := CheerBursts[Target][Kind];
+      if (Tick <> 0) and (NowTick - Tick < LifetimeMs) then Inc(Visible);
+    end;
+    if Visible = 0 then Continue;
     Local := GetPlayerIndexOnScreen(Slot, PlayersPlay, Screens);
     Lane := ThemeSingLaneLayout(Count, Local, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
-    Scale := EnsureRange(Scale * 1.4, 0.75, 1.6);
-    Age := (NowTick - Burst.Tick) / LifetimeMs;
-    // Keep each reaction in the player's own header column on dense layouts.
-    if (Width < 320) and (Lane.GridRows <= 2) and (Top >= 38) then
+    Scale := Min(1.2, Min(Scale, Width / (280 * Aspect)));
+    Step := 37 * Scale * Aspect;
+    X := Left + Width * 0.54 - (Visible - 1) * Step / 2;
+    for Kind := Low(Kind) to High(Kind) do
     begin
-      // On narrow columns the name and score already occupy the header.
-      Scale := Min(Width / 180, 1.0);
-      Y := Top - (16 + 7 * Age) * Scale;
-    end
-    else
-    begin
-      Scale := Min(Width / 360, Scale * 1.25);
-      Y := Max(15 * Scale, Top + (19 - 18 * Age) * Scale);
-    end;
-    X := Left + Width * 0.5 + (((I mod 3) - 1) * 34 + 3 * Sin(Age * 5 + I)) * Scale;
-    Alpha := Min(1.0, (1 - Age) * 3);
-    if N = 0 then SetLength(Mesh, Length(CheerBursts) * 35);
-    Col.R := 0.08; Col.G := 0.08; Col.B := 0.08;
-    Shape(Badge, 0, 0, 0, 0);
-    case Burst.Kind of
-      0: begin
-        Col.R := 1; Col.G := 0.27; Col.B := 0.39;
-        Shape(Heart, 0, 0, 0, 0);
-      end;
-      1: begin
-        Col.R := 0.35; Col.G := 0.81; Col.B := 1;
-        Shape(Thumb, 1, 2, 0, 0);
-        Shape(Cuff, -7, 3, 0, 0);
-      end;
-      2: begin
-        Col.R := 1; Col.G := 0.83; Col.B := 0.27;
-        Shape(Palm, 0, 1, 3, -1);
-        Col.R := 1; Col.G := 0.55; Col.B := 0.16;
-        Shape(Palm, 0, 1, -2, 1); Shape(Ray, 1, -1, 6, -8);
-      end;
+      Tick := CheerBursts[Target][Kind];
+      if (Tick = 0) or (NowTick - Tick >= LifetimeMs) then Continue;
+      Age := (NowTick - Tick) / LifetimeMs;
+      Y := Max(16 * Scale, Top + (20 - 10 * Age) * Scale);
+      Alpha := Min(1.0, (1 - Age) * 4);
+      DrawBadge;
+      X := X + Step;
     end;
   end;
   if N > 0 then

@@ -6,7 +6,7 @@ unit UPartyAudience;
 
 interface
 
-uses fpjson, UParty, UPartyCheer;
+uses fpjson, UParty, UPartyCheer, UPartyAudienceInput;
 
 type
   TPartyAudienceKind = (pakNone, pakVote, pakTap, pakReaction, pakChallenge, pakCheer);
@@ -49,20 +49,14 @@ function ReactionSummary: UTF8String;
 
 var
   RoundCheer: TPartyCheerScore;
-type
-  TCheerBurst = record
-    Team, Kind: integer;
-    Tick: QWord;
-  end;
-var
-  CheerBursts: array[0..47] of TCheerBurst;
+  CheerBursts: TCheerBursts;
 function CheerPoints(Team: integer): integer;
 function HasRoundCheers: boolean;
 procedure AdvanceCheering(Position: double; Playing: boolean);
 
 implementation
 
-uses SysUtils, Math, Generics.Collections, ULanguage, UMusic, UNote, USong, URemoteBridgeIPC, UPartyAudienceInput;
+uses SysUtils, Math, Generics.Collections, ULanguage, UMusic, UNote, USong, URemoteBridgeIPC;
 
 procedure RegisterStockAudience(Game: TPartyGame);
 
@@ -99,7 +93,7 @@ var
   VoteRoomSeq: integer;
   BurstText: UTF8String;
   BurstExpiresAt, CheerSnapshotTick: QWord;
-  CheerEligible, NextBurst: integer;
+  CheerEligible: integer;
   RoundReceivedPoints: boolean;
 
 function CheerPoints(Team: integer): integer;
@@ -216,35 +210,8 @@ begin
   Labels := nil;
   Counts := nil;
   BurstText := '';
-  FillChar(CheerBursts, SizeOf(CheerBursts), 0);
+  CheerBursts := nil;
   ExpiresAt := 0;
-end;
-
-procedure CaptureCheerBursts(Bursts: TJSONArray);
-var
-  I, N, Team, Kind, J: integer;
-  Burst: TJSONObject;
-  Symbol: string;
-begin
-  for I := 0 to Bursts.Count - 1 do
-  begin
-    if not (Bursts.Items[I] is TJSONObject) then Continue;
-    Burst := Bursts.Objects[I];
-    Team := AudienceNumber(Burst.Find('target'), -1);
-    if (Team < 0) or (Team >= Length(Counts)) then Continue;
-    Symbol := Burst.Get('reaction', '');
-    if Symbol = 'heart' then Kind := 0 else if Symbol = 'thumb' then Kind := 1
-    else if Symbol = 'clap' then Kind := 2 else Continue;
-    N := AudienceNumber(Burst.Find('count'), 0);
-    if N > 3 then N := 3;
-    for J := 1 to N do
-    begin
-      CheerBursts[NextBurst].Team := Team;
-      CheerBursts[NextBurst].Kind := Kind;
-      CheerBursts[NextBurst].Tick := GetTickCount64;
-      NextBurst := (NextBurst + 1) mod Length(CheerBursts);
-    end;
-  end;
 end;
 
 procedure ReceiveAudience(Message: TJSONObject);
@@ -264,7 +231,7 @@ begin
      (Message.Get('kind', '') <> KindName[CurrentKind]) then Exit;
   if not ReadAudienceCounts(Message, Length(Counts), Values) then Exit;
   if (CurrentKind in [pakReaction, pakCheer]) and (Message.Find('bursts') is TJSONArray) then
-    CaptureCheerBursts(Message.Arrays['bursts']);
+    CaptureCheerBursts(Message.Arrays['bursts'], Length(Counts), GetTickCount64, CheerBursts);
   if CurrentKind = pakCheer then
   begin
     CheerSnapshotTick := GetTickCount64;
@@ -354,7 +321,8 @@ var
   I: integer;
 begin
   Result := '';
-  if CurrentKind <> pakReaction then Exit;
+  // Older relays only send totals. Avoid duplicating the icons over player one.
+  if (CurrentKind <> pakReaction) or (Length(CheerBursts) > 0) then Exit;
   for I := 0 to High(Counts) do
   begin
     if Counts[I] = 0 then Continue;
