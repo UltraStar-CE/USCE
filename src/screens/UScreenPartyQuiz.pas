@@ -645,8 +645,7 @@ begin
     Text[FTeamSingers[Row]].Visible := false;
     Text[FTeamScores[Row]].Visible := false;
   end;
-  Text[FGuessText].Visible := false;
-  Text[FHint].Visible := false;
+  if ScreenAct = 1 then Text[FGuessText].Visible := false;
   if ShowFinish and (ScreenAct = 1) and not (FState in [pqFinished, pqUnavailable]) then
   begin
     if FPhoneQuiz and not CanUseRoom then Unavailable('PARTY_QUIZ_CONNECTION_LOST')
@@ -722,15 +721,18 @@ begin
       Text[FDetails].Text := Text[FDetails].Text + '  ' + Language.Translate('PARTY_QUIZ_MORE_TEAMS');
     VideoElapsed := Elapsed;
   end;
-  if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing then
+  if not TMenuBackground.SuppressDrawing then
   begin
     Renderer.SetClearColor(0, 0, 0, 1);
     Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
   end;
   DrawBG;
-  if (ScreenAct = 1) and not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
+  if not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
   begin
-    FMedia.DrawVideo(FVideoMode, VideoElapsed, FState = pqReveal, RenderW, RenderH);
+    if ScreenAct = 1 then
+      FMedia.DrawVideo(FVideoMode, VideoElapsed, FState = pqReveal, RenderW, RenderH)
+    else
+      FMedia.DrawCurrentVideo;
   end;
   Renderer.DrawQuad(RenderW div 2 - 145, 40, 0, 290, 43, 0, 0, 0, 0.75);
   if Text[FHint].Visible then Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 132, 0, 0, 0, 0.75)
@@ -738,6 +740,15 @@ begin
   if FState in [pqOpen, pqTyping, pqReveal] then DrawTeamScores;
   DrawFG;
   Result := true;
+end;
+
+procedure ConfirmLeaveQuiz(Leave: boolean; Data: Pointer);
+var
+  Quiz: TScreenPartyQuiz;
+begin
+  Quiz := TScreenPartyQuiz(Data);
+  if Leave and (Quiz.FState <> pqFinished) and (Display.NextScreen = nil) then
+    Quiz.FadeTo(@ScreenPartyNewRound, SoundLib.Back);
 end;
 
 procedure ReturnFromUnavailableQuiz(UseDuel: boolean; Data: Pointer);
@@ -795,14 +806,9 @@ begin
       Exit;
     end;
   end;
-  if (PressedKey = SDLK_V) or (CharCode = Ord('v')) or (CharCode = Ord('V')) then
-  begin
-    FMedia.HideVideo;
-    Exit;
-  end;
   case PressedKey of
-    SDLK_ESCAPE, SDLK_BACKSPACE: FadeTo(@ScreenPartyNewRound, SoundLib.Back);
-    SDLK_Q: Result := false;
+    SDLK_ESCAPE, SDLK_BACKSPACE:
+      ScreenPopupCheck.ShowPopup(Language.Translate('PARTY_QUIZ_LEAVE'), ConfirmLeaveQuiz, Self, false);
     SDLK_LEFT:
       if FState in [pqOpen, pqReveal] then FTeamPage := Max(0, FTeamPage - 1);
     SDLK_RIGHT:

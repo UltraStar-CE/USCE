@@ -1196,6 +1196,7 @@ begin
   BlockReason := Party.RoundBlockReason;
   if BlockReason <> '' then
   begin
+    Party.CancelSingStart;
     AudioInput.CaptureStop;
     FadeTo(@ScreenSong);
     ScreenPopupError.ShowPopup(Language.Translate(BlockReason));

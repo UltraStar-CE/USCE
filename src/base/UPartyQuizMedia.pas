@@ -39,6 +39,7 @@ type
     procedure ResumeClue(StartedAt: QWord; ElapsedMs: integer);
     procedure StopAudio;
     procedure HideVideo;
+    procedure DrawCurrentVideo;
     procedure DrawVideo(Mode, ElapsedMs: integer; Revealed: boolean; Width, Height: integer);
     property Song: TSong read FSong;
     property HasInstrumental: boolean read FInstrumental;
@@ -310,7 +311,12 @@ begin
   FVideo.SetFrameRange(Frame);
   Position := Max(0, FSong.VideoGAP + FOrigin + Min(ElapsedMs, QuizSeconds * 1000) / 1000);
   FVideo.GetFrame(Position);
-  FVideo.Draw;
+  DrawCurrentVideo;
+end;
+
+procedure TPartyQuizMedia.DrawCurrentVideo;
+begin
+  if Assigned(FVideo) then FVideo.Draw;
 end;
 
 end.

@@ -342,6 +342,7 @@ begin
   ScreenSong.Mode := smNormal;
   PlaylistMan.Mode := smAll;
   PlaylistMan.CurPlayList := -1;
+  Level := Ini.Difficulty;
   ReactionChoice := Ini.PartyReactions;
   UpdateSelectSlideOptions(SelectReactions,
     [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')], ReactionChoice);
