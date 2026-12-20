@@ -1284,6 +1284,7 @@ begin
   Count := SelectedPlayerCount;
   BaseBounds := GetNamePlayerSelectBaseBounds;
   FittedRect := GetNamePlayerSelectFittedRect(Player, Count);
+  Dec(FittedRect.Y, DuetRowOffset);
 
   Button[PlayerSelect].X := ScaleNameCoord(
     Theme.Name.PlayerSelectTemplateFrame.X + Theme.Name.PlayerSelectCurrent.X,
@@ -1313,6 +1314,7 @@ var
 begin
   BaseBounds := GetNamePlayerSelectBaseBounds;
   FittedRect := GetNamePlayerSelectFittedRect(Player, PlayerCount);
+  Dec(FittedRect.Y, DuetRowOffset);
 
   Statics[PlayerCurrent[Player]].Texture.X := ScaleNameCoord(
     Theme.Name.PlayerSelectTemplateFrame.X, BaseBounds.X, BaseBounds.W, FittedRect.X, FittedRect.W);
@@ -1515,6 +1517,7 @@ procedure TScreenName.RefreshVoice;
 var
   Options: array of UTF8String;
   I, Offset: integer;
+  Scale, ColorY: single;
 begin
   SelectsS[PlayerSelectVoice].Visible := (SelectedPlayerCount > 0) and Goto_SingScreen and
     (CatSongs.Selected >= 0) and (CatSongs.Selected < Length(CatSongs.Song)) and
@@ -1533,9 +1536,21 @@ begin
     if Offset <> DuetRowOffset then
     begin
       DuetRowOffset := Offset;
+      SelectsS[PlayersCount].SetY(SelectPlayersCount.Y - Offset);
+      for I := 0 to SelectedPlayerCount - 1 do
+        ApplyPlayerSelectLayout(I, SelectedPlayerCount);
       Button[Self.PlayerAvatar].Y := PlayerButtonAvatar.Y - Offset;
       Button[PlayerName].Y := PlayerButtonName.Y - Offset;
-      SelectsS[PlayerColor].SetY(SelectPlayerColor.Y - Offset);
+      ColorY := SelectPlayerColor.Y - Offset;
+      if (Offset > 0) and (ScreenH > 0) then
+      begin
+        // Mirror the voice row across difficulty in screen pixels so
+        // fractional scaling does not put an extra pixel above difficulty.
+        Scale := ScreenH / RenderH;
+        ColorY := (2 * Round((SelectPlayerLevel.Y - Offset) * Scale) -
+          Round((SelectPlayerVoice.Y - Offset) * Scale)) / Scale;
+      end;
+      SelectsS[PlayerColor].SetY(ColorY);
       SelectsS[PlayerSelectLevel].SetY(SelectPlayerLevel.Y - Offset);
       SelectsS[PlayerSelectVoice].SetY(SelectPlayerVoice.Y - Offset);
     end;
