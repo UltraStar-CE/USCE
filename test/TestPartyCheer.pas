@@ -11,6 +11,31 @@ begin
   Halt(1);
 end;
 
+procedure CheckReactionBursts;
+var
+  Times: TCheerBursts;
+  Events: TJSONArray;
+begin
+  Times := nil;
+  Events := TJSONArray.Create;
+  try
+    Events.Add(TJSONObject.Create(['target', 2, 'reaction', 'heart', 'count', 1]));
+    Events.Add(TJSONObject.Create(['target', 0, 'reaction', 'thumb', 'count', 0]));
+    CaptureCheerBursts(Events, 2, 100, Times);
+    Check(Length(Times) = 0, 'Invalid events must not hide the text fallback');
+    Events.Add(TJSONObject.Create(['target', 1, 'reaction', 'heart', 'count', 3]));
+    Events.Add(TJSONObject.Create(['target', 1, 'reaction', 'clap', 'count', 1]));
+    CaptureCheerBursts(Events, 2, 200, Times);
+    Events.Clear;
+    Events.Add(TJSONObject.Create(['target', 1, 'reaction', 'heart', 'count', 1]));
+    CaptureCheerBursts(Events, 2, 300, Times);
+    Check((Times[0][rkHeart] = 0) and (Times[1][rkHeart] = 300) and
+      (Times[1][rkClap] = 200), 'Repeated taps refresh only the matching player and symbol');
+  finally
+    Events.Free;
+  end;
+end;
+
 procedure CheckAudienceCounts;
 var
   Packet: TJSONObject;
@@ -53,6 +78,7 @@ var
   Step: Integer;
 begin
   CheckAudienceCounts;
+  CheckReactionBursts;
   // The playable union is [5, 15], [100, 114] and [124, 125].
   Cheer.Start(Notes, 5, 125, 2);
   Cheer.Advance(15, true, [4, 1], 4);
