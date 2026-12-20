@@ -669,6 +669,7 @@ begin
       begin
         AudioPlayback.ToggleKaraoke;
         SendRemoteScoreSnapshot(true);
+        AccKaraokeToggled;
       end;
 
       SDLK_RIGHT:
