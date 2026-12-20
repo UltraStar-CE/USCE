@@ -696,11 +696,21 @@ begin
     Lane := GetSingLaneLayout(Count, Local, Theme.Sing.PlayerLayout, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet);
+    Scale := EnsureRange(Scale * 1.4, 0.75, 1.6);
     Age := (NowTick - Burst.Tick) / LifetimeMs;
     // Keep each reaction in the player's own header column on dense layouts.
-    Scale := Min(Width / 104, EnsureRange(Scale * 1.9, 0.75, 1.9));
+    if (Width < 320) and (Lane.GridRows <= 2) and (Top >= 38) then
+    begin
+      // On narrow columns the name and score already occupy the header.
+      Scale := Min(Width / 180, 1.0);
+      Y := Top - (16 + 7 * Age) * Scale;
+    end
+    else
+    begin
+      Scale := Min(Width / 360, Scale * 1.25);
+      Y := Max(15 * Scale, Top + (19 - 18 * Age) * Scale);
+    end;
     X := Left + Width * 0.5 + (((I mod 3) - 1) * 34 + 3 * Sin(Age * 5 + I)) * Scale;
-    Y := Max(15 * Scale, Top + (19 - 26 * Age) * Scale);
     Alpha := Min(1.0, (1 - Age) * 3);
     if N = 0 then SetLength(Mesh, Length(CheerBursts) * 35);
     Col.R := 0.08; Col.G := 0.08; Col.B := 0.08;
