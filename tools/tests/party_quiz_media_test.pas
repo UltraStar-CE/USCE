@@ -124,6 +124,16 @@ begin
       Participants[1].Id := 'phone2';
       Participants[2].Id := 'local-team-2';
       Participants[2].Team := 1;
+      Check(Rules.Start('Artist', 'Home (Duett)', Fields, Participants, false), 'Tagged duet');
+      Check(Rules.AnswerFor('title') = 'Home', 'Omit chart label in reveal');
+      Check(Rules.HintFor(0) = '______ / ____', 'Omit chart label in hints');
+      CheckGuess('phone1', '', 'Home', 1000, 'title');
+      CheckGuess('local-team-2', '', 'Home (Duett)', 1000, 'title');
+      Check(Rules.Start('Artist', 'Home (Again) (DUET)', Fields, Participants, false), 'Keep subtitle');
+      Check(Rules.AnswerFor('title') = 'Home (Again)', 'Only trim the final chart tag');
+      CheckGuess('phone1', '', 'Home', 1000, '');
+      CheckGuess('phone1', '', 'Home (Again)', 1000, 'title');
+      Check(Rules.Start('Artist', '(Duet)', Fields, Participants, false), 'Never erase entire title');
       Check(Rules.Start('Beyoncé', 'T.N.T.', Fields, Participants, true), 'Open quiz');
       Check(Rules.ClueFor(-1) = '', 'Ignore invalid start time');
       Check(Rules.ClueFor(14999) = 'melody', 'First phase');
