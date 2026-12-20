@@ -1016,7 +1016,6 @@ end;
 procedure TScreenSingController.OnShow;
 var
   BadPlayer, I: integer;
-  Col: TRGB;
 
 begin
   inherited;
@@ -1100,45 +1099,6 @@ begin
         [BadPlayer]));
     // do not show the warning again, unless something sets this to true again
     CheckPlayerConfigOnNextSong := false;
-  end;
-
-  if CurrentSong.isDuet then
-    ConfigureVoiceLyrics
-  else
-  begin
-
-    with SoloLyricBar do
-    begin
-      Lyrics.UpperLineX := UpperX;
-      Lyrics.UpperLineY := UpperY;
-      Lyrics.UpperLineW := UpperW;
-      Lyrics.UpperLineH := UpperH;
-      Lyrics.LowerLineX := LowerX;
-      Lyrics.LowerLineY := LowerY;
-      Lyrics.LowerLineW := LowerW;
-      Lyrics.LowerLineH := LowerH;
-    end;
-    Lyrics.UpdateLineMetrics;
-    Lyrics.FontFamily := Ini.LyricsFont;
-    Lyrics.FontStyle := Ini.LyricsStyle;
-
-    Col := Theme.Sing.LyricActive;
-    Lyrics.LineColor_act.R := Col.R;
-    Lyrics.LineColor_act.G := Col.G;
-    Lyrics.LineColor_act.B := Col.B;
-    Lyrics.LineColor_act.A := 1;
-
-    Col := Theme.Sing.LyricCurrent;
-    Lyrics.LineColor_en.R := Col.R;
-    Lyrics.LineColor_en.G := Col.G;
-    Lyrics.LineColor_en.B := Col.B;
-    Lyrics.LineColor_en.A := 1;
-
-    Col := Theme.Sing.LyricNext;
-    Lyrics.LineColor_dis.R := Col.R;
-    Lyrics.LineColor_dis.G := Col.G;
-    Lyrics.LineColor_dis.B := Col.B;
-    Lyrics.LineColor_dis.A := 1;
   end;
 
   // deactivate pause
@@ -1816,6 +1776,43 @@ procedure TScreenSingController.ConfigureVoiceLyrics;
 var I: integer;
   Col: TRGB;
 begin
+  // Medleys reuse this screen and can switch between duet and solo songs.
+  if not CurrentSong.isDuet then
+  begin
+    with SoloLyricBar do
+    begin
+      Lyrics.UpperLineX := UpperX;
+      Lyrics.UpperLineY := UpperY;
+      Lyrics.UpperLineW := UpperW;
+      Lyrics.UpperLineH := UpperH;
+      Lyrics.LowerLineX := LowerX;
+      Lyrics.LowerLineY := LowerY;
+      Lyrics.LowerLineW := LowerW;
+      Lyrics.LowerLineH := LowerH;
+    end;
+    Lyrics.UpdateLineMetrics;
+    Lyrics.FontFamily := Ini.LyricsFont;
+    Lyrics.FontStyle := Ini.LyricsStyle;
+
+    Col := Theme.Sing.LyricActive;
+    Lyrics.LineColor_act.R := Col.R;
+    Lyrics.LineColor_act.G := Col.G;
+    Lyrics.LineColor_act.B := Col.B;
+    Lyrics.LineColor_act.A := 1;
+
+    Col := Theme.Sing.LyricCurrent;
+    Lyrics.LineColor_en.R := Col.R;
+    Lyrics.LineColor_en.G := Col.G;
+    Lyrics.LineColor_en.B := Col.B;
+    Lyrics.LineColor_en.A := 1;
+
+    Col := Theme.Sing.LyricNext;
+    Lyrics.LineColor_dis.R := Col.R;
+    Lyrics.LineColor_dis.G := Col.G;
+    Lyrics.LineColor_dis.B := Col.B;
+    Lyrics.LineColor_dis.A := 1;
+  end;
+
   ClearVoiceLyrics;
   SetLength(VoiceLyrics, CurrentSong.VoiceCount);
   for I := 0 to High(VoiceLyrics) do
