@@ -555,7 +555,10 @@ begin
   UseHardware := HWDecodingWanted(CodecID);
   NativeCodec := nil;
   if UseHardware then
+  begin
+    Log.LogInfo('Checking FFmpeg hardware decoding', 'TVideo_FFmpeg.Open');
     NativeCodec := FindHWDecoder(CodecID, DefaultCodec);
+  end;
 
   // Try the configured decoder order before the default. Where the default
   // is software-only, try the native decoder immediately before it.
@@ -1382,7 +1385,7 @@ end;
  *}
 function TVideo_FFmpeg.DecodeFrame(): boolean;
 var
-  FrameFinished: Integer;
+  FrameFinished, SendErrors: Integer;
   pbIOCtx: PAVIOContext;
   errnum: integer;
   AVPacket: PAVPacket;
@@ -1393,6 +1396,7 @@ var
 begin
   Result := false;
   FrameFinished := 0;
+  SendErrors := 0;
   AVPacket := nil;
 
   if fEOF or (fCodecContext = nil) then
@@ -1464,7 +1468,13 @@ begin
     begin
 
       errnum := avcodec_send_packet(fCodecContext, AVPacket);
+      // A damaged packet can fail even with a working decoder. Retry in
+      // software only after three consecutive rejected video packets.
       if (errnum < 0) and (errnum <> AVERROR(EAGAIN)) and (fSoftwareCodec <> nil) then
+        Inc(SendErrors)
+      else
+        SendErrors := 0;
+      if SendErrors >= 3 then
       begin
         Log.LogError('Hardware video packet decode failed: ' + FFmpegCore.GetErrorString(errnum),
                      'TVideoPlayback_FFmpeg.DecodeFrame');

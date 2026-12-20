@@ -109,6 +109,7 @@ Each player window needs an available display.
 | `VideoPreview` | `Off`, `On`; `On` | Song video previews in the browser. |
 | `VideoEnabled` | `Off`, `On`; `On` | Video playback during songs. |
 | `Visualization` | `Off`, `WhenNoVideo`, `WhenNoVideoAndImage`, `On`; `Off` | When to use visualizations. Needs projectM support and installed presets. |
+| `VideoHardwareDecoding` | `auto`, `no` (default `auto`) | FFmpeg and MPV can try hardware decoding for supported videos. Use `no` for software decoding. Availability depends on the build and driver. The portable Linux FFmpeg build lacks VAAPI and VDPAU. |
 | `PreferredCodecs` | Decoder names separated by spaces or commas; empty | Video decoder preference. Leave empty for automatic selection. Availability depends on FFmpeg. |
 
 ## Sound and volume
