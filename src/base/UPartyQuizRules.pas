@@ -226,17 +226,33 @@ end;
 
 function QuizTitle(const Title: UTF8String): UTF8String;
 var
-  Opening: integer;
-  Tag, Prefix: UTF8String;
+  Closers: UTF8String;
+  I, Depth, Start: integer;
 begin
-  Result := Trim(Title);
-  Opening := LastDelimiter('(', Result);
-  if (Opening <= 1) or (Result[Length(Result)] <> ')') then Exit;
-  Tag := LowerCase(Trim(Copy(Result, Opening + 1, Length(Result) - Opening - 1)));
-  // A chart label is optional. Other parentheses can be part of the song name.
-  if (Tag <> 'duet') and (Tag <> 'duett') then Exit;
-  Prefix := TrimRight(Copy(Result, 1, Opening - 1));
-  if QuizAnswerKey(Prefix) <> '' then Result := Prefix;
+  // Only discard balanced groups. A broken tag must not eat the rest of a title.
+  Result := '';
+  SetLength(Closers, Length(Title));
+  Depth := 0;
+  Start := 1;
+  for I := 1 to Length(Title) do
+    case Title[I] of
+      '(', '[':
+        begin
+          if Depth = 0 then
+            Result := TrimRight(Result + TrimLeft(Copy(Title, Start, I - Start))) + ' ';
+          Inc(Depth);
+          if Title[I] = '(' then Closers[Depth] := ')' else Closers[Depth] := ']';
+        end;
+      ')', ']':
+        begin
+          if (Depth = 0) or (Closers[Depth] <> Title[I]) then Exit(Trim(Title));
+          Dec(Depth);
+          if Depth = 0 then Start := I + 1;
+        end;
+    end;
+  if Depth <> 0 then Exit(Trim(Title));
+  Result := Trim(Result + TrimLeft(Copy(Title, Start, Length(Title))));
+  if QuizAnswerKey(Result) = '' then Result := Trim(Title);
 end;
 
 function TPartyQuizRules.Start(const Artist, Title: UTF8String; const Fields: TQuizFields;
@@ -298,7 +314,11 @@ var
   begin
     if (FAnswers[Kind] = '') or (Kind in FLocked[I]) then Exit;
     Key := QuizAnswerKey(Guess);
-    if (Key <> FAnswers[Kind]) and ((Kind <> qfTitle) or (Key <> FOriginalTitleKey)) then Exit;
+    if Key <> FAnswers[Kind] then
+    begin
+      if Kind <> qfTitle then Exit;
+      if (Key <> FOriginalTitleKey) and (QuizAnswerKey(QuizTitle(Guess)) <> FAnswers[Kind]) then Exit;
+    end;
     Include(FLocked[I], Kind);
     FAwards[Team][Kind] := Max(FAwards[Team][Kind], Award);
     SetLength(Result, Length(Result) + 1);
