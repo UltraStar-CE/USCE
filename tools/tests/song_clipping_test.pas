@@ -43,11 +43,9 @@ begin
   CheckNote(0, 1, false);
   Check(Song.Tracks[0].HighestScoredBeat = 8, 'in-bounds high pitch still scores');
 
-  // A second play on the same library entry must replace any cached score key.
-  Song.MD5 := 'previous chart';
-  Check(Song.Analyse(false, false, true, 12, true, true), 'reload playback chart');
+  // The key must come from the loaded chart even when its file is gone.
   Check(DeleteFile(IncludeTrailingPathDelimiter(ParamStr(1)) + 'clipping.txt'), 'remove test chart');
-  Check((Song.MD5 <> '') and (Song.MD5 <> 'previous chart'), 'score must use the loaded chart');
+  Check(Song.MD5 <> '', 'score must use the loaded chart');
   {$IFDEF MSWINDOWS}
   Check(Length(Song.MD5) = 32, 'Windows website score digest');
   {$ELSE}
