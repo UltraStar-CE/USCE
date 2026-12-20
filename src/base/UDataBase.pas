@@ -780,6 +780,8 @@ begin
   try
     TableData := ScoreDB.GetUniTable(
       'SELECT [Player] FROM [' + cUS_Scores + '] ' +
+      // A single set bit represents one singer, including a solo part of a duet.
+      'WHERE [TrackMask] > 0 AND ([TrackMask] & ([TrackMask] - 1)) = 0 ' +
       'GROUP BY [Player] ORDER BY COUNT(*) DESC, [Player] LIMIT 256;');
     while not TableData.EOF do
     begin
