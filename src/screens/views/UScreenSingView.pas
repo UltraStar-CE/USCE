@@ -47,7 +47,7 @@ uses
   UMenu,
   UMusic,
   UPlayerLayout,
-  URenderer,
+  URenderer, UPartyAudienceInput,
   USingScores,
   USongs,
   UThemes,
@@ -61,6 +61,7 @@ type
     GapCountdown: TGapCountdown;
     LanePanelTexture: TTexture;
     HeaderTexture: TTexture;
+    ReactionBadges: array[TReactionKind] of TTexture;
     AudienceText, TempoText, TempoBackground: integer;
     DefaultAvatarTexture: TTexture;
     procedure DrawHeaders;
@@ -130,7 +131,7 @@ uses
   UInputSource,
   USong,
   UDisplay,
-  UParty, UPartyAudience, UPartyAudienceInput,
+  UParty, UPartyAudience, UPath,
   UPathUtils,
   UUnicodeUtils,
   UScreenSingController,
@@ -602,7 +603,11 @@ begin
 end;
 
 destructor TScreenSingView.Destroy;
+var
+  Kind: TReactionKind;
 begin
+  for Kind := Low(Kind) to High(Kind) do
+    ReactionBadges[Kind].Free;
   DefaultAvatarTexture.Free;
   HeaderTexture.Free;
   LanePanelTexture.Free;
@@ -635,87 +640,82 @@ begin
   end;
 end;
 
-procedure TScreenSingView.DrawCheerBursts;
+// Original USCE shapes, drawn once at 4x and filtered by the renderer.
+// No system emoji font or external artwork is required.
+function CreateReactionBadge(Kind: TReactionKind): TTexture;
 const
-  LifetimeMs = 1900;
-  Heart: array[0..39] of shortint = (0,-5, 2,-7, 5,-8, 8,-7, 10,-5, 10,-2,
-    9,1, 7,4, 5,6, 2,8, 0,10, -2,8, -5,6, -7,4, -9,1, -10,-2,
-    -10,-5, -8,-7, -5,-8, -2,-7);
-  Thumb: array[0..31] of shortint = (-4,-1, -1,-5, 0,-9, 1,-10, 3,-10, 4,-8,
-    3,-3, 8,-3, 10,-1, 10,1, 8,7, 6,9, 1,9, -2,8, -4,7, -4,2);
-  Cuff: array[0..15] of shortint = (-10,0, -9,-1, -7,-1, -6,0, -6,8, -7,9, -9,9, -10,8);
-  Palm: array[0..21] of shortint = (-5,1, -4,-1, 2,-5, 4,-4, 7,1,
-    7,5, 4,8, 0,8, -6,6, -9,3, -8,2);
-  Finger: array[0..11] of shortint = (-1,1, -4,-4, -4,-5, -3,-6, -2,-6, 2,0);
-  Ray: array[0..7] of shortint = (0,0, 1,0, 3,-3, 1,-4);
+  Size = 128;
+  Gold = $FFDA54;
+  Amber = $FF972E;
 var
-  Mesh: TTriangleList;
-  N, Target, Slot, Count, Local, Left, Width, Top, Visible: integer;
-  NowTick, Tick: QWord;
-  Lane: TSingLaneLayout;
-  Kind: TReactionKind;
-  Age, Scale, Step, X, Y, Alpha, Aspect: real;
-  Col: TRGB;
+  Pixels: array of byte;
+  I, P: integer;
+  X, Y, D: single;
+  Color: cardinal;
 
-  procedure Shape(const Outline: array of shortint; CX, CY: real; OffsetX: real = 0; OffsetY: real = 0);
-  var J, K: integer;
+  // Rounded stroke in a 32-unit design grid.
+  function Stroke(AX, AY, BX, BY, Radius: single): boolean;
+  var
+    DX, DY, T: single;
   begin
-    if N + Length(Outline) div 2 > Length(Mesh) then
-      SetLength(Mesh, 2 * Length(Mesh) + 192);
-    for J := 0 to Length(Outline) div 2 - 1 do
-    begin
-      K := (J + 1) mod (Length(Outline) div 2);
-      with Mesh[N] do
-      begin
-        X1 := X + (OffsetX + CX) * Scale * Aspect;
-        Y1 := Y + (OffsetY + CY) * Scale;
-        X2 := X + (OffsetX + Outline[2*J]) * Scale * Aspect;
-        Y2 := Y + (OffsetY + Outline[2*J+1]) * Scale;
-        X3 := X + (OffsetX + Outline[2*K]) * Scale * Aspect;
-        Y3 := Y + (OffsetY + Outline[2*K+1]) * Scale;
-        Z := 0;
-        ColR := Col.R; ColG := Col.G; ColB := Col.B;
-      end;
-      Mesh[N].Alpha := Alpha;
-      Inc(N);
-    end;
-  end;
-
-  procedure DrawBadge;
-  const
-    Disc: array[0..47] of shortint = (0,-16, 4,-15, 8,-14, 11,-11, 14,-8, 15,-4,
-      16,0, 15,4, 14,8, 11,11, 8,14, 4,15, 0,16, -4,15, -8,14, -11,11,
-      -14,8, -15,4, -16,0, -15,-4, -14,-8, -11,-11, -8,-14, -4,-15);
-  begin
-    Col.R := 0.06; Col.G := 0.09; Col.B := 0.15;
-    Shape(Disc, 0, 0);
-    case Kind of
-      rkHeart: begin
-        Col.R := 1; Col.G := 0.3; Col.B := 0.43;
-        Shape(Heart, 0, 0);
-      end;
-      rkThumb: begin
-        Col.R := 0.38; Col.G := 0.83; Col.B := 1;
-        Shape(Thumb, 1, 1);
-        Shape(Cuff, -8, 3);
-      end;
-      rkClap: begin
-        Col.R := 1; Col.G := 0.55; Col.B := 0.14;
-        Shape(Palm, 0, 2, 3, -1);
-        Shape(Finger, -1, -2, 5, -4);
-        Col.R := 1; Col.G := 0.84; Col.B := 0.34;
-        Shape(Palm, 0, 2, -1, 1);
-        Shape(Finger, -1, -2, -5, 1);
-        Shape(Finger, -1, -2, -3, -2);
-        Shape(Finger, -1, -2, 0, -3);
-        Shape(Finger, -1, -2, 2, -2);
-        Shape(Ray, 1, -2, 6, -6);
-      end;
-    end;
+    DX := BX - AX;
+    DY := BY - AY;
+    T := EnsureRange(((X-AX)*DX + (Y-AY)*DY) / (DX*DX + DY*DY), 0.0, 1.0);
+    Result := Sqr(X-AX-T*DX) + Sqr(Y-AY-T*DY) <= Sqr(Radius);
   end;
 
 begin
-  N := 0;
+  SetLength(Pixels, Size * Size * 4);
+  for I := 0 to Size * Size - 1 do
+  begin
+    X := ((I mod Size) + 0.5) * 32 / Size - 16;
+    Y := ((I div Size) + 0.5) * 32 / Size - 16;
+    D := Sqr(X) + Sqr(Y);
+    if D > Sqr(15.75) then Continue;
+    Color := $101C30;
+    if D > Sqr(14.75) then Color := $526681;
+    case Kind of
+      rkHeart:
+        if (Sqr(Abs(X)-4.5) + Sqr(Y+3) <= Sqr(5.75)) or
+           ((Y >= 1) and (Abs(X) + Y <= 9.65)) then
+          Color := $FF496C;
+      rkThumb:
+        if Stroke(-8, 0, -8, 7, 2) or
+           Stroke(-1.5, 0, 2, -8, 2.4) or
+           Stroke(-1, 0, 7.5, 0, 3) or Stroke(-1, 3, 6.5, 3, 3) or
+           Stroke(-1, 6, 5, 6, 3) then Color := $59D4FF;
+      rkClap:
+        begin
+          // Back hand, front hand and two sound marks.
+          if Stroke(3,-7, 7,1, 2.6) or Stroke(6,-1, 7,3, 4) then Color := Amber;
+          if Stroke(-8,-2, -2,5, 1.25) or Stroke(-6,-6, 0,3, 1.3) or
+             Stroke(-3,-8, 3,2, 1.3) or Stroke(1,-6, 5,1, 1.25) or
+             Stroke(-10,3, -3,7, 1.7) or Stroke(-2,4, 1,3, 5.5) or
+             Stroke(6,-8, 6,-11, 0.85) or Stroke(9,-6, 11,-8, 0.85) then
+            Color := Gold;
+        end;
+    end;
+    P := I * 4;
+    Pixels[P] := Color shr 16;
+    Pixels[P+1] := (Color shr 8) and $FF;
+    Pixels[P+2] := Color and $FF;
+    Pixels[P+3] := 255;
+  end;
+  Result := Renderer.CreateTexture(PChar(@Pixels[0]), PATH_NONE, Size, Size,
+    TEXTURE_TYPE_TRANSPARENT, true);
+end;
+
+procedure TScreenSingView.DrawCheerBursts;
+const
+  LifetimeMs = 1900;
+var
+  Target, Slot, Count, Local, Left, Width, Top, Visible: integer;
+  NowTick, Tick: QWord;
+  Lane: TSingLaneLayout;
+  Kind: TReactionKind;
+  Age, Scale, Step, X, Y, Aspect: real;
+  Badge: TTexture;
+begin
   NowTick := GetTickCount64;
   Count := GetScreenPlayerCount(PlayersPlay, Screens, ScreenAct);
   Aspect := (RenderW / RenderH) * (ScreenH / ScreenW);
@@ -744,15 +744,17 @@ begin
       if (Tick = 0) or (NowTick - Tick >= LifetimeMs) then Continue;
       Age := (NowTick - Tick) / LifetimeMs;
       Y := Max(16 * Scale, Top + (20 - 10 * Age) * Scale);
-      Alpha := Min(1.0, (1 - Age) * 4);
-      DrawBadge;
+      if ReactionBadges[Kind] = nil then
+        ReactionBadges[Kind] := CreateReactionBadge(Kind);
+      Badge := ReactionBadges[Kind];
+      Badge.W := 32 * Scale * Aspect;
+      Badge.H := 32 * Scale;
+      Badge.X := X - Badge.W / 2;
+      Badge.Y := Y - Badge.H / 2;
+      Badge.Alpha := Min(1.0, (1 - Age) * 4);
+      Renderer.DrawTexture(Badge);
       X := X + Step;
     end;
-  end;
-  if N > 0 then
-  begin
-    SetLength(Mesh, N);
-    Renderer.DrawTriangles(Mesh);
   end;
 end;
 
