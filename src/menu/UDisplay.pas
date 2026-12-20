@@ -177,6 +177,8 @@ const
   CURSOR_FADE_OUT_TIME = 150;    // milliseconds the fade out effect lasts
   CURSOR_AUTOHIDE_TIME = 1000;   // milliseconds until auto fade out starts if there is no mouse movement
 
+function IsSystemShortcut(PressedKey: cardinal): boolean;
+
 implementation
 
 uses UDuplicateSongUI, UMenuBackground,
@@ -811,9 +813,9 @@ begin
   Renderer.DrawTexture(SongProblemTexture);
 end;
 
-function TDisplay.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown : boolean; Repeated : boolean = false): boolean;
-var Song: TSong;
+function IsSystemShortcut(PressedKey: cardinal): boolean;
 begin
+  Result := false;
   {$IFDEF DARWIN}
   // Leave native menu, Spotlight and screenshot shortcuts to macOS.
   if (SDL_GetModState and KMOD_GUI) <> 0 then
@@ -822,6 +824,12 @@ begin
       SDLK_2..SDLK_6: if (SDL_GetModState and KMOD_SHIFT) <> 0 then Exit(true);
     end;
   {$ENDIF}
+end;
+
+function TDisplay.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown : boolean; Repeated : boolean = false): boolean;
+var Song: TSong;
+begin
+  if IsSystemShortcut(PressedKey) then Exit(true);
   if (PressedKey = SDLK_INSERT) and (ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT) = 0) then
   begin
     Song := ProblemSong;

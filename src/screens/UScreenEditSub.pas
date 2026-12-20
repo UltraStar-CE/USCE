@@ -3213,6 +3213,7 @@ begin
   if Display.CurrentScreen = nil then Exit;
   if Display.CurrentScreen^ <> Self then Exit;
   if (Display.NextScreen <> nil) or (Display.NextScreenWithCheck <> nil) then Exit;
+  if ModalPopupOpen then Exit;
   ApplyTone(Note - 48);
   // Play current note
 end;

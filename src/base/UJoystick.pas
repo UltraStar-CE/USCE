@@ -415,13 +415,14 @@ end;
 procedure TJoy.EnsureEnabledController;
 var
   I: integer;
-  Candidate, Best: TJoyController;
+  Candidate, Best, Active: TJoyController;
 begin
+  Active := nil;
   Best := nil;
   for I := 0 to Controllers.Count-1 do
   begin
     Candidate := Controllers.Data[I];
-    if Candidate.Enabled then Exit; // never steal the current selection
+    if Candidate.Enabled then Active := Candidate;
     if Best=nil then
       Best := Candidate
     else if (Candidate.ControllerType=ctGameController) and
@@ -433,6 +434,13 @@ begin
   end;
   if Assigned(Best) then
   begin
+    // Prefer a gamepad over a generic joystick, but keep the current pad
+    // when another device of the same class arrives.
+    if Assigned(Active) then
+    begin
+      if (Active.ControllerType = ctGameController) or (Best.ControllerType = ctJoystick) then Exit;
+      Active.Disable;
+    end;
     Best.Enable;
     Log.LogStatus(Format('Enable input for controller %s [InstanceID=%d]',
       [Best.Name, Best.InstanceId]), 'TJoy.EnsureEnabledController');
