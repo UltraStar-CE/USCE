@@ -39,6 +39,68 @@ begin
   try Assert(Adapter.FromGame(TJSONObject(Data))); finally Data.Free; end;
 end;
 
+procedure CheckLiveAudio;
+var
+  Instrumental: string;
+  Start: TJSONObject;
+  Stream: TFileStream;
+  Bytes: RawByteString;
+  First, J: integer;
+
+  procedure Request(Seq, Song: integer; const Source, Expected: string);
+  begin
+    Relay('{"type":"song.preview.request","purpose":"game-audio","requestId":"live","songId":' +
+      IntToStr(Song) + ',"songSeq":' + IntToStr(Seq) + ',"audioSource":"' + Source + '"}');
+    if Expected = '' then
+    begin
+      Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('type', '') = 'song.preview.error');
+      Exit;
+    end;
+    Adapter.TickMedia;
+    Adapter.TickMedia;
+    Assert(DecodeStringBase64(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('data', '')) = Expected);
+    Adapter.TickMedia;
+  end;
+begin
+  Instrumental := GetTempFileName;
+  try
+    Stream := TFileStream.Create(Instrumental, fmCreate);
+    Bytes := 'backing';
+    try Stream.WriteBuffer(Bytes[1], Length(Bytes)); finally Stream.Free; end;
+    First := Probe.Sent.Count;
+    Start := TJSONObject.Create(['type', 'song.started', 'songId', 7, 'songSeq', 22,
+      'audioSource', 'audio', 'audioPath', MediaPath, 'instrumentalPath', Instrumental]);
+    try Assert(Adapter.FromGame(Start)); finally Start.Free; end;
+    Game('{"type":"score.snapshot","songSeq":22,"audioSource":"instrumental","players":[]}');
+    Relay('{"type":"song.state.request"}');
+    for J := First to Probe.Sent.Count - 1 do
+    begin
+      Assert(Probe.Sent.Items[J].FindPath('audioPath') = nil);
+      Assert(Probe.Sent.Items[J].FindPath('instrumentalPath') = nil);
+    end;
+    Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('audioSource', '') = 'instrumental');
+    Game('{"type":"song.position","songSeq":22,"mediaStartUs":7500000}');
+    Relay('{"type":"bridge.disconnected"}');
+    First := Probe.Sent.Count;
+    Relay('{"type":"room.resumed","roomId":"room","displayCode":"TEST","hostToken":"private"}');
+    Start := nil;
+    for J := First to Probe.Sent.Count - 1 do
+      if TJSONObject(Probe.Sent.Items[J]).Get('type', '') = 'song.started' then
+        Start := TJSONObject(Probe.Sent.Items[J]);
+    Assert(Assigned(Start));
+    Assert(Start.Get('audioSource', '') = 'instrumental');
+    Assert(Start.Get('songId', -1) = 7);
+    Assert(Start.Get('mediaStartUs', int64(0)) = 7500000);
+    Request(22, 7, 'instrumental', 'backing');
+    Request(22, 7, 'audio', 'abcdefghij');
+    Request(21, 7, 'instrumental', '');
+    Request(22, 8, 'audio', '');
+    Request(22, 7, 'unknown', '');
+    Game('{"type":"song.ended","songSeq":22}');
+    Request(22, 7, 'audio', '');
+  finally DeleteFile(Instrumental); end;
+end;
+
 procedure CheckLargeRoom;
 var
   Roster: TJSONObject;
@@ -243,6 +305,7 @@ begin
       Snapshot.Add('library', TJSONArray.Create);
       Snapshot.Arrays['library'].Add(TJSONObject.Create(['songId', 7, 'audioPath', MediaPath]));
       try Assert(Adapter.FromGame(Snapshot)); finally Snapshot.Free; end;
+      CheckLiveAudio;
       Relay('{"type":"song.preview.request","requestId":"media","songId":7,"purpose":"song-preview","rangeStart":2,"rangeEnd":5}');
       Adapter.TickMedia;
       Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('statusCode', 0) = 206);

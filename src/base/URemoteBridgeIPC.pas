@@ -130,6 +130,7 @@ function RemoteBridgeIPC(): TRemoteBridgeIPC;
 function RemoteJsonEscape(const Value: UTF8String): string;
 function NativeRelayRequested: boolean;
 function RemoteScoringClockFields: string;
+function RemoteAudioSourceField: string;
 
 implementation
 
@@ -992,11 +993,32 @@ begin
   );
 end;
 
+function RemoteAudioSourceField: string;
+begin
+  // Match the dominant live stream, including fallback after a decoder failure.
+  if AudioPlayback.HasInstrumentalTrack and (AudioPlayback.GetVocalsBalance < 0.5) then
+    Result := ',"audioSource":"instrumental"'
+  else
+    Result := ',"audioSource":"audio"';
+end;
+
 procedure TRemoteBridgeIPCThread.SendSongStarted(SongSeq: integer; SongId: integer; MediaStartUs: int64;
   DurationUs: int64; const Title, Artist: UTF8String);
+var
+  Paths: string;
 begin
+  // Called on the game thread. The native relay strips both private paths
+  // before forwarding or caching the public song clock.
+  Paths := '';
+  if Assigned(CurrentSong) and Assigned(CurrentSong.Audio) then
+  begin
+    Paths := ',"audioPath":"' + JsonEscape(CurrentSong.Path.Append(CurrentSong.Audio).ToUTF8) + '"';
+    if AudioPlayback.HasInstrumentalTrack and Assigned(CurrentSong.Karaoke) then
+      Paths := Paths + ',"instrumentalPath":"' + JsonEscape(CurrentSong.Path.Append(CurrentSong.Karaoke).ToUTF8) + '"';
+  end;
   SendLine(
     '{"type":"song.started","protocol":1' +
+    Paths + RemoteAudioSourceField +
     ',"songSeq":' + IntToStr(SongSeq) +
     ',"songId":' + IntToStr(SongId) +
     ',"mediaStartUs":' + IntToStr(MediaStartUs) +

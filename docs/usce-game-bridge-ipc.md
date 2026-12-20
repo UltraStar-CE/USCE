@@ -37,6 +37,13 @@ resolved `#RRGGBB` values indexed by player slot minus one, including unassigned
 slots. It follows configured and mixed colors and survives catalog refresh.
 Snapshots exclude private song/media paths.
 
+During Sing, `song.started` and `score.snapshot` carry `audioSource` (`audio`
+or `instrumental`). The phone follows the louder stream, with ties going to
+the original. Pressing K sends a fresh snapshot even in lyrics-only mode.
+For `song.preview.request` with purpose `game-audio`, include this source
+and the active `songSeq` and `songId`. The game rejects stale performances
+and unknown sources. Requests without `audioSource` retain catalog behavior.
+
 ## Commands and replies
 
 ```json
