@@ -190,7 +190,7 @@ score and time-bar choices are also saved from their respective screens.
 | --- | --- | --- |
 | `LoadAnimation` | `Off`, `On`; `On` | Loading animation. |
 | `ScreenFade` | `Off`, `On`; `On` | Fades between screens. |
-| `EffectSing` | `Off`, `On`; `On` | Singing effects. |
+| `EffectSing` | `Off`, `On`; `On` | Golden notes sparkle whenever their bars are visible. Perfect-note and perfect-line effects require Full singing display. |
 | `AskbeforeDel` | `Off`, `On`; `On` | Asks for confirmation before quitting, including with Q during singing playback. Despite its name, this setting does not control song deletion. |
 | `OnSongClick` | `Sing`, `Select Players`, `Open Menu`; `Sing` | Action after selecting a song. |
 | `PartyPopup` | `Off`, `On`; `On` | Automatically opens the party menu where applicable. |

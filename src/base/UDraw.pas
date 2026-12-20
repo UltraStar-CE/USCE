@@ -557,7 +557,7 @@ begin
             Renderer.DrawTexture(Texture);
 
             // Golden Star Patch
-            if ((NoteType = ntGolden) or (NoteType = ntRapGolden)) and (Ini.EffectSing=1) and ScreenSing.Settings.FeedbackVisible then
+            if (NoteType in [ntGolden, ntRapGolden]) and (Ini.EffectSing = 1) then
             begin
               GoldenRec.SaveGoldenStarsRec(GoldenStarPos, Rec.Top, Rec.Right, Rec.Bottom);
             end;

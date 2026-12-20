@@ -1075,7 +1075,7 @@ begin
   SingDraw;
 
   // goldennotestarstwinkle
-  if (PlayersPlay > 0) and ScreenSing.Settings.FeedbackVisible and
+  if (PlayersPlay > 0) and (Ini.EffectSing = 1) and
      not ScreenSing.PerformanceNotesHidden then GoldenRec.SpawnRec;
 
   FadeMessage();

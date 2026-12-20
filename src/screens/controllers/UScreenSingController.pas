@@ -192,7 +192,7 @@ type
       OscilloscopeVisible: Boolean; //< shows or hides oscilloscope
       LyricsVisible:       Boolean; //< shows or hides lyrics
       NotesVisible:        array [0..IMaxPlayerCount-1] of Boolean; //< if NotesVisible[playerIndex] is set the notes for the specified player are visible. By default all players notes are visible
-      FeedbackVisible:     Boolean; //< rating popups and singing effects
+      FeedbackVisible:     Boolean; //< rating popups and performance feedback
       ScoresVisible:       Boolean; //< shows or hides scores
       AvatarsVisible:      Boolean; //< shows or hides avatars
       TimeBarVisible:      Boolean; //< shows or hides timebar
@@ -2877,7 +2877,7 @@ begin
           CurrentPlayer.Score + CurrentPlayer.ScoreGolden + CurrentPlayer.ScoreLine);
 
       // PerfectLineTwinkle (effect), part 1
-      if ShowEffects and (Ini.EffectSing = 1) then
+      if ShowEffects and Settings.FeedbackVisible and (Ini.EffectSing = 1) then
         CurrentPlayer.LastSentencePerfect := (LinePerfection >= 1);
 
       // refresh last score
@@ -2886,7 +2886,7 @@ begin
   end;
 
   // PerfectLineTwinkle (effect), part 2
-  if ShowEffects and (Ini.EffectSing = 1) and not FHidePerformanceNotes then
+  if ShowEffects and Settings.FeedbackVisible and (Ini.EffectSing = 1) and not FHidePerformanceNotes then
   begin
     GoldenRec.SpawnPerfectLineTwinkle;
 
