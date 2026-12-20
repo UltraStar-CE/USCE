@@ -233,7 +233,7 @@ var
 implementation
 
 uses
-  DateUtils,
+  DateUtils, SQLite3, UCommon,
   ULanguage,
   UUnicodeUtils,
   StrUtils,
@@ -260,16 +260,15 @@ const
  *)
 procedure TDataBaseSystem.Init(const Filename: IPath);
 var
-  Version:            integer;
-  finalizeConversion: boolean;
-begin
-  if Assigned(ScoreDB) then
-    Exit;
+  Backup: IPath;
+  Suffix, MessageText: UTF8String;
+  Attempt: integer;
 
-  Log.LogStatus('Initializing database: "' + Filename.ToNative + '"', 'TDataBaseSystem.Init');
-
-  try
-
+  procedure OpenScores;
+  var
+    Version: integer;
+    finalizeConversion: boolean;
+  begin
     // open database
     ScoreDB   := TSQLiteDatabase.Create(Filename.ToUTF8);
     fFilename := Filename;
@@ -432,16 +431,55 @@ begin
 
     if (Version < cDBVersion) then
       SetVersion(cDBVersion);
+  end;
 
+begin
+  if Assigned(ScoreDB) then Exit;
+  Backup := nil;
+  Log.LogStatus('Initializing database: "' + Filename.ToNative + '"', 'TDataBaseSystem.Init');
+  try
+    try
+      OpenScores;
+    except
+      on E: ESQLiteException do
+      begin
+        // Never rotate a healthy database because of a lock, permissions or a failed migration.
+        if not Assigned(ScoreDB) or
+           not ((SQLite3_ErrCode(ScoreDB.DB) and $ff) in [SQLITE_CORRUPT, SQLITE_NOTADB]) then
+          raise;
+        FreeAndNil(ScoreDB);
+        if not Filename.IsFile or Path(Filename.ToUTF8 + '-wal').Exists or
+           Path(Filename.ToUTF8 + '-shm').Exists or Path(Filename.ToUTF8 + '-journal').Exists then
+          raise;
+        Attempt := 0;
+        repeat
+          Inc(Attempt);
+          Suffix := '.could-not-load.' + FormatDateTime('yyyy-mm-dd', Date);
+          if Attempt > 1 then Suffix := Suffix + '.' + IntToStr(Attempt);
+          Backup := Filename.SetExtension(Suffix + Filename.GetExtension.ToUTF8);
+        until not Backup.Exists;
+        if not Filename.Rename(Backup) then
+        begin
+          Backup := nil;
+          raise;
+        end;
+        Log.LogWarn(E.Message + ' Backup: ' + Backup.ToNative, 'TDataBaseSystem.Init');
+        OpenScores;
+      end;
+    end;
   except
     on E: Exception do
     begin
-      Log.LogError(E.Message, 'TDataBaseSystem.Init');;
       FreeAndNil(ScoreDB);
-      Log.LogCritical(E.Message, 'TDataBaseSystem.Init');
+      MessageText := Format(Language.Translate('ERROR_SCORE_DB_OPEN'), [Filename.ToUTF8]);
+      if Assigned(Backup) then
+        MessageText := MessageText + LineEnding + Format(Language.Translate('ERROR_SCORE_DB_BACKUP'), [Backup.ToUTF8]);
+      Log.LogCritical(MessageText + LineEnding + E.Message, 'TDataBaseSystem.Init');
     end;
   end;
-
+  if Assigned(Backup) then
+    ShowMessage(Format(Language.Translate('ERROR_SCORE_DB_RECOVERED'), [Filename.ToUTF8]) +
+      LineEnding + Format(Language.Translate('ERROR_SCORE_DB_BACKUP'), [Backup.ToUTF8]), mtInfo);
 end;
 
 procedure TDataBaseSystem.TrimTrailingNullByte(const TableName, ColumnName: string);
