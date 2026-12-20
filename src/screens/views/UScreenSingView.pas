@@ -194,10 +194,9 @@ var
   Layout: TSingLaneLayout;
 begin
   BaseTemplate := Theme.Sing.PlayerTemplate;
-  Layout := GetSingLaneLayout(PlayerCountOnScreen, PlayerIndexOnScreen, Theme.Sing.PlayerLayout,
-    IsCurrentSongDuet);
+  Layout := ThemeSingLaneLayout(PlayerCountOnScreen, PlayerIndexOnScreen, IsCurrentSongDuet);
   GetSingHeaderPlacement(PlayerCountOnScreen, PlayerIndexOnScreen, Layout,
-    Theme.Sing.PlayerWidgetLayout, LaneLeft, LaneWidth, GroupTop, Scale, IsCurrentSongDuet);
+    Theme.Sing.PlayerWidgetLayout, LaneLeft, LaneWidth, GroupTop, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
 
   FrameW := Max(1, Round(BaseTemplate.AvatarFrame.W * Scale));
   FrameH := Max(1, Round(BaseTemplate.AvatarFrame.H * Scale));
@@ -624,9 +623,9 @@ begin
   begin
     if GetPlayerScreen(I, PlayersPlay, Screens) <> ScreenAct then Continue;
     LocalIndex := GetPlayerIndexOnScreen(I, PlayersPlay, Screens);
-    Lane := GetSingLaneLayout(Count, LocalIndex, Theme.Sing.PlayerLayout, IsCurrentSongDuet);
+    Lane := ThemeSingLaneLayout(Count, LocalIndex, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, LocalIndex, Lane, Theme.Sing.PlayerWidgetLayout,
-      Left, Width, Top, Scale, IsCurrentSongDuet);
+      Left, Width, Top, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
     HeaderTexture.X := GetSingPlayerWidgetX(Theme.Sing.Header.X, Theme.Sing.Header.W,
       Round(Theme.Sing.Header.W * Scale), Left, Width, 0, Scale, Theme.Sing.PlayerWidgetLayout);
     HeaderTexture.Y := GetSingPlayerWidgetY(Theme.Sing.Header.Y, Top, Scale, Theme.Sing.PlayerWidgetLayout);
@@ -693,9 +692,9 @@ begin
     if AudienceRoundKind = pakCheer then Slot := Slot * Party.TeamVoiceCount;
     if (Slot >= PlayersPlay) or (GetPlayerScreen(Slot, PlayersPlay, Screens) <> ScreenAct) then Continue;
     Local := GetPlayerIndexOnScreen(Slot, PlayersPlay, Screens);
-    Lane := GetSingLaneLayout(Count, Local, Theme.Sing.PlayerLayout, IsCurrentSongDuet);
+    Lane := ThemeSingLaneLayout(Count, Local, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
-      Left, Width, Top, Scale, IsCurrentSongDuet);
+      Left, Width, Top, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
     Scale := EnsureRange(Scale * 1.4, 0.75, 1.6);
     Age := (NowTick - Burst.Tick) / LifetimeMs;
     // Keep each reaction in the player's own header column on dense layouts.
@@ -754,7 +753,7 @@ begin
     if GetPlayerScreen(PlayerIndex, PlayersPlay, Screens) <> ScreenAct then Continue;
     if not ScreenSing.ShowsNotes(PlayerIndex) then Continue;
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
-    Layout := GetSingLaneLayout(Count, LocalIndex, Theme.Sing.PlayerLayout, CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(Count, LocalIndex, CurrentSong.isDuet);
     Padding := Theme.Sing.LanePanelPadding * Layout.ContentScale;
     LanePanelTexture.X := Layout.GridLeft - Padding;
     LanePanelTexture.Y := Layout.GuideTopY - Padding;
@@ -1021,9 +1020,10 @@ begin
   end
   else
   begin
-    ScreenSing.Statics[StaticLyricsBar].Visible := ScreenSing.ShowsLyrics and
+    ScreenSing.Statics[StaticLyricsBar].Visible := not SoloLyricsAtTop and ScreenSing.ShowsLyrics and
       ScreenSing.Lyrics.HasVisibleText(LyricsState.MidBeat);
-    ScreenSing.Statics[StaticLyricsBarDuet].Visible := false;
+    ScreenSing.Statics[StaticLyricsBarDuet].Visible := SoloLyricsAtTop and ScreenSing.ShowsLyrics and
+      ScreenSing.Lyrics.HasVisibleText(LyricsState.MidBeat);
   end;
   ScreenSing.Statics[StaticTimeBar].Visible := ScreenSing.Settings.TimeBarVisible;
   ScreenSing.Statics[StaticTimeProgress].Visible := ScreenSing.Settings.TimeBarVisible;

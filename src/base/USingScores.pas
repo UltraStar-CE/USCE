@@ -344,15 +344,14 @@ begin
     LocalIndex := PlayerIndex;
   end;
 
-  Layout := GetSingLaneLayout(PlayerCountOnScreen, LocalIndex, Theme.Sing.PlayerLayout,
-    CurrentSong.isDuet);
+  Layout := ThemeSingLaneLayout(PlayerCountOnScreen, LocalIndex, CurrentSong.isDuet);
   LaneLeft := Layout.ColumnLeft;
   LaneWidth := Layout.ColumnWidth;
 
   BaseTemplate := Theme.Sing.PlayerTemplate;
   GetSingHeaderPlacement(PlayerCountOnScreen, LocalIndex, Layout,
     Theme.Sing.PlayerWidgetLayout, LaneLeft, LaneWidth, GroupTop, Scale,
-    CurrentSong.isDuet);
+    CurrentSong.isDuet or SoloLyricsAtTop);
 
   ScoreScale := Min(Scale, (LaneWidth * Theme.Sing.PlayerWidgetLayout.ScoreWidthFraction) /
     Max(1.0, BaseTemplate.ScoreBackground.W * 1.0));
