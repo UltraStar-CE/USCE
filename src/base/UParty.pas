@@ -236,6 +236,7 @@ type
     function RefreshMicHandoff: boolean;
     procedure RefreshRoundRoster;
     procedure LockRoundRoster;
+    procedure CancelSingStart;
     procedure CancelQuizRound(RoundId: integer);
 
     property CurrentRound: Integer read CurRound;
@@ -250,6 +251,7 @@ type
 
     { set the attributes of Info to default values }
     procedure RegisterStockPresets;
+    procedure RefreshChoirOption;
     procedure DrawLegacyRule;
     procedure DefaultModeInfo(var Info: TParty_ModeInfo);
 
@@ -796,6 +798,21 @@ end;
 
 { registers a new mode, returns true on success
   (mode name does not already exist) }
+procedure TPartyGame.RefreshChoirOption;
+var
+  I, J: integer;
+begin
+  // Rebuild only the custom round, preserving the registered activities and their order.
+  for I := 0 to High(Modes) do
+    if Modes[I].ConfiguredKind = cpkRandom then
+    begin
+      Modes[I].Options := ConfiguredPartyOptions(cpkRandom, SupportedSongVoices,
+        PartyScoredChoirSupported, true);
+      for J := 0 to High(Modes) do
+        if Modes[J].SessionOption <> '' then AddActivityOption(Modes[I].Options, Modes[J]);
+    end;
+end;
+
 function TPartyGame.RegisterMode(Info: TParty_ModeInfo): Boolean;
   var
     Len: integer;
@@ -2109,6 +2126,12 @@ end;
 procedure TPartyGame.CancelQuizRound(RoundId: integer);
 begin
   if (RoundId = CurRound) and IsPrivateQuiz and not Rounds[CurRound].AlreadyPlayed then
+    FRoundRosterLocked := false;
+end;
+
+procedure TPartyGame.CancelSingStart;
+begin
+  if (ActiveMode >= 0) and not IsPrivateQuiz and not Rounds[CurRound].AlreadyPlayed then
     FRoundRosterLocked := false;
 end;
 

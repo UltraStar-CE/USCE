@@ -270,6 +270,7 @@ begin
   BridgeInitialized := true;
   BridgeActive := Enabled;
   BridgeUrl := Ini.RemoteBridgeServerUrl;
+  if not Enabled then Party.RefreshChoirOption;
   if Enabled then
     AudioUrl := 'ipc://'
   else if GetEnvironmentVariable('USCE_RAW_AUDIO') = '1' then
@@ -283,6 +284,7 @@ begin
 
   if Enabled then
   begin
+    Party.RefreshChoirOption;
     Log.LogStatus('Remote Bridge IPC', 'Initialization');
     RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
     RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
@@ -644,7 +646,8 @@ begin
       end;
     rccSongSelect:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
+        Result := not Party.bPartyGame and (ScreenSong.Mode = smNormal) and
+          (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
           (ArgsIndex <= High(CatSongs.Song)) and CatSongs.Song[ArgsIndex].Visible;
         if Result then
         begin
