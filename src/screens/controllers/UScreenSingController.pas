@@ -663,6 +663,7 @@ begin
       SDLK_K:
       begin
         AudioPlayback.ToggleKaraoke;
+        SendRemoteScoreSnapshot(true);
       end;
 
       SDLK_RIGHT:
@@ -2274,6 +2275,7 @@ begin
 
   RemoteBridgeIPC.SendJsonMessage(
     '{"type":"score.snapshot","protocol":1' +
+    RemoteAudioSourceField +
     RemoteScoringClockFields +
     ',"songSeq":' + IntToStr(RemoteSongSeq) +
     ',"mediaStartUs":' + IntToStr(RemoteMediaStartUs) +

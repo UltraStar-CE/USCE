@@ -26,6 +26,8 @@ type
     FContinuousSeq: int64;
     FSongs: TRemoteSongSnapshot;
     FMediaSources: TRemoteMediaSources;
+    FPlayingSongId, FPlayingSeq: integer;
+    FPlayingAudio, FPlayingInstrumental: string;
     FTransfers: TStringList;
     FRoomId: string;
     FOnGame: TRelayProtocolEvent;
@@ -38,7 +40,7 @@ type
     function Send(Message: TJSONObject): boolean;
     procedure Deliver(Message: TJSONObject);
     procedure Cache(Message: TJSONObject);
-    procedure Replay;
+    procedure Replay(Reconnecting: boolean = false);
     procedure UpdateResults;
     function AddRoundParticipant(Player: TJSONObject): boolean;
     procedure RecordRound(Message: TJSONObject);
@@ -119,7 +121,7 @@ begin
     for I := Obj.Count - 1 downto 0 do
     begin
       Name := Obj.Names[I];
-      if (Name = 'audioPath') or (Name = 'coverPath') or (Name = 'txtPath') or
+      if (Name = 'audioPath') or (Name = 'instrumentalPath') or (Name = 'coverPath') or (Name = 'txtPath') or
         (Name = 'filePath') or (Name = 'hostToken') then Obj.Delete(I)
       else StripLocalPaths(Obj.Items[I]);
     end;
@@ -209,20 +211,38 @@ begin
   end;
 end;
 
-procedure TRemoteRelayProtocol.Replay;
+procedure TRemoteRelayProtocol.Replay(Reconnecting: boolean);
 const Order: array[0..13] of string = ('input.state', 'game.state', 'continuous.state', 'continuous.handoff', 'api.state', 'song.results', 'screen.info',
   'playlist.state', 'song.select.state', 'song.clock', 'song.lyrics', 'score.snapshot', 'score.sheet',
   'party.formation.availability');
 var I: integer;
     Data: TJSONData;
-    Message: TJSONObject;
+    Message, Started: TJSONObject;
 begin
   for I := Low(Order) to High(Order) do
   begin
     Data := FCache.Find(Order[I]);
     if (Data = nil) or (Data.JSONType <> jtObject) then Continue;
     Message := CopyPublic(TJSONObject(Data));
-    try Send(Message); finally Message.Free; end;
+    try
+      // Re-establish the song identity before replaying a seek or pause
+      // into a fresh room. Use the latest clock, not the pre-seek time.
+      if Reconnecting and (Order[I] = 'song.clock') and
+         (Message.Get('type', '') <> 'song.started') and
+         (Message.Get('songSeq', -1) = FPlayingSeq) and (FCache.Find('song.started') <> nil) then
+      begin
+        Started := CloneObject(Message);
+        try
+          Started.Strings['type'] := 'song.started';
+          Started.Integers['songId'] := FPlayingSongId;
+          Started.Strings['title'] := FCache.Objects['song.started'].Get('title', '');
+          Started.Strings['artist'] := FCache.Objects['song.started'].Get('artist', '');
+          Started.Strings['audioSource'] := FCache.Objects['song.started'].Get('audioSource', 'audio');
+          Send(Started);
+        finally Started.Free; end;
+      end;
+      Send(Message);
+    finally Message.Free; end;
   end;
 end;
 
@@ -351,7 +371,18 @@ begin
  CancelMedia(Id);
  try
   if FTransfers.Count >= 4 then raise Exception.Create('too_many_active_previews');
-  Path := FMediaSources.Resolve(Message.Get('songId', -1), Message.Get('purpose', 'song-preview'));
+  if (Message.Get('purpose', '') = 'game-audio') and (Message.Find('audioSource') <> nil) then
+  begin
+    Path := '';
+    if (FPlayingSeq > 0) and (FPlayingSongId >= 0) and
+       (Message.Get('songSeq', -1) = FPlayingSeq) and (Message.Get('songId', -1) = FPlayingSongId) then
+    begin
+      if Message.Get('audioSource', '') = 'audio' then Path := FPlayingAudio
+      else if Message.Get('audioSource', '') = 'instrumental' then Path := FPlayingInstrumental;
+    end;
+  end
+  else
+    Path := FMediaSources.Resolve(Message.Get('songId', -1), Message.Get('purpose', 'song-preview'));
   if Path = '' then raise Exception.Create('media_unavailable');
   Ext := LowerCase(ExtractFileExt(Path));
   Mime := 'application/octet-stream';
@@ -415,7 +446,7 @@ begin
     end;
     Reply := CopyPublic(Message);
     try Deliver(Reply); finally Reply.Free; end;
-    Replay;
+    Replay(true);
     Exit;
   end;
   if Kind = 'song.preview.request' then begin MediaRequest(Message); Exit; end;
@@ -597,9 +628,22 @@ begin
       RemoveField(FCache, 'continuous.handoff');
     if Kind = 'song.started' then
     begin
+      FPlayingSongId := Message.Get('songId', -1);
+      FPlayingSeq := Message.Get('songSeq', -1);
+      FPlayingAudio := Message.Get('audioPath', '');
+      FPlayingInstrumental := Message.Get('instrumentalPath', '');
+      Cache(PublicMessage);
       RemoveField(FCache, 'song.lyrics');
       RemoveField(FCache, 'score.sheet');
       RemoveField(FCache, 'score.snapshot');
+    end;
+    if (Kind = 'score.snapshot') and (Message.Get('songSeq', -1) = FPlayingSeq) and
+       (Message.Find('audioSource') <> nil) and (FCache.Find('song.started') <> nil) then
+    begin
+      FCache.Objects['song.started'].Strings['audioSource'] := Message.Get('audioSource', '');
+      if (FCache.Find('song.clock') <> nil) and
+         (FCache.Objects['song.clock'].Get('type', '') = 'song.started') then
+        FCache.Objects['song.clock'].Strings['audioSource'] := Message.Get('audioSource', '');
     end;
     if Kind = 'song.select.state' then
     begin
@@ -620,19 +664,18 @@ begin
       Media := PublicMessage.Get('mediaStartUs', int64(0));
       if Media < 0 then Media := 0;
       PublicMessage.Int64s['hostSongStartUs'] := PublicMessage.Int64s['hostStateUs'] - Media;
-      if Kind = 'song.ended' then
-      begin
-        RemoveField(FCache, 'song.clock');
-        RemoveField(FCache, 'song.lyrics');
-      end
-      else
+      if Kind <> 'song.ended' then
       begin
         RemoveField(FCache, 'song.clock');
         FCache.Add('song.clock', PublicMessage.Clone);
       end;
     end;
-    if (Kind = 'audio.stop') then
+    if (Kind = 'audio.stop') or (Kind = 'song.ended') then
     begin
+      FPlayingSeq := 0;
+      FPlayingAudio := '';
+      FPlayingInstrumental := '';
+      RemoveField(FCache, 'song.started');
       RemoveField(FCache, 'song.clock');
       RemoveField(FCache, 'song.lyrics');
     end;
