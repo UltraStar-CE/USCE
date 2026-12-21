@@ -66,9 +66,24 @@ function ConfiguredHoldThreshold(Beat, FirstBeat, LastBeat: integer): double;
 function ConfiguredPastHalfway(PhraseEnd, First, Last: double): boolean;
 function ConfiguredPartyBlockReason(const Plan: TConfiguredPartyPlan): UTF8String;
 
+function RandomPartySchema(const Options: TPartyModeOptions): TPartyModeOptions;
+
 implementation
 
 uses Math, SysUtils, UPartyRace;
+
+function RandomPartySchema(const Options: TPartyModeOptions): TPartyModeOptions;
+var I: integer;
+begin
+  // Random allows these challenges in the pool. Manual rounds keep neutral defaults.
+  Result := Copy(Options);
+  for I := 0 to High(Result) do
+    with Result[I] do
+    begin
+      if RandomValue <> 0 then DefaultValue := RandomValue
+      else if Key = 'personal_performance' then DefaultValue := 1;
+    end;
+end;
 
 function TConfiguredPartyPlan.CanShareLines: boolean;
 begin
@@ -78,7 +93,7 @@ end;
 function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
   ScoredChoir, Speed: boolean): TPartyModeOptions;
   procedure Add(const Key, LabelText: UTF8String; const Values: TPartyOptionValues;
-    DefaultValue: integer; const Labels: TPartyOptionLabels = nil; const Maximum: UTF8String = '');
+    DefaultValue: integer; const Labels: TPartyOptionLabels = nil; const Maximum: UTF8String = ''; RandomValue: integer = 0);
   var I: integer;
   begin
     I := Length(Result);
@@ -89,10 +104,11 @@ function ConfiguredPartyOptions(Kind: TConfiguredPartyKind; MaxVoices: integer;
     Result[I].DefaultValue := DefaultValue;
     Result[I].ValueLabels := Labels;
     Result[I].MaximumKey := Maximum;
+    Result[I].RandomValue := RandomValue;
   end;
   procedure Toggle(const Key, LabelText: UTF8String);
   begin
-    Add(Key, LabelText, [0, 1], 0, ['OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE']);
+    Add(Key, LabelText, [0, 1], 0, ['OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE'], '', 1);
   end;
   function Numeric(First, Last, Step: integer): TPartyOptionValues;
   var I: integer;
@@ -116,30 +132,30 @@ begin
   for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
     if Effect = ceMuteMusic then
       Add('mute_music', 'PARTY_OPTION_MUTE_MUSIC', [0, PartyMuteIntervals, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
-        0, ['OPTION_VALUE_OFF', 'MODE_DEAF_NAME'])
+        0, ['OPTION_VALUE_OFF', 'MODE_DEAF_NAME'], '', 100)
     else
-      Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0);
+      Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0, nil, '', 100);
   Toggle('hold_the_line', 'MODE_HOLDTHELINE_NAME');
   Toggle('perfect_lines', 'PARTY_PERFECT_LINES_NAME');
-  Add('team_voices', 'PARTY_OPTION_TEAM_VOICES', Numeric(1, MaxVoices, 1), 1);
+  Add('team_voices', 'PARTY_OPTION_TEAM_VOICES', Numeric(1, MaxVoices, 1), 1, nil, '', Min(2, MaxVoices));
   Toggle('handicap', 'MODE_TEAMHANDICAP_NAME');
   Add('cues', 'PARTY_OPTION_CUES', [0, 1, 2, 3], 0,
-    ['PARTY_CUES_ALL', 'PARTY_CUES_NO_LYRICS', 'PARTY_CUES_NO_NOTES', 'PARTY_CUES_NONE']);
-  Add('blind_lead', 'PARTY_OPTION_BLIND_LEAD', [0, 250, 500, 750, 1000], 0, ['OPTION_VALUE_OFF']);
+    ['PARTY_CUES_ALL', 'PARTY_CUES_NO_LYRICS', 'PARTY_CUES_NO_NOTES', 'PARTY_CUES_NONE'], '', 3);
+  Add('blind_lead', 'PARTY_OPTION_BLIND_LEAD', [0, 250, 500, 750, 1000], 0, ['OPTION_VALUE_OFF'], '', 500);
   Toggle('shared_lines', 'PARTY_OPTION_SHARED_LINES');
   if ScoredChoir then
-    Add('choir', 'PARTY_OPTION_CHOIR', [0, 2], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+    Add('choir', 'PARTY_OPTION_CHOIR', [0, 2], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON'], '', 2);
   Toggle('short_song', 'MODE_SHORTSONG_NAME');
   Toggle('pass_mic', 'PARTY_PASS_MIC');
   Add('pass_medley', 'PARTY_OPTION_MEDLEY', [0, 1, 2, 3], 0,
-    ['OPTION_VALUE_OFF', 'PARTY_PASS_MEDLEY', 'PARTY_PASS_MICRO_MEDLEY', 'PARTY_MEDLEY_EITHER']);
+    ['OPTION_VALUE_OFF', 'PARTY_PASS_MEDLEY', 'PARTY_PASS_MICRO_MEDLEY', 'PARTY_MEDLEY_EITHER'], '', 3);
   Add('medley_songs', 'PARTY_MEDLEY_CLIPS', Numeric(2, 99, 1), 3);
   Add('micro_seconds', 'PARTY_MEDLEY_CLIP_SECONDS', [8, 12, 16], 12);
   if Speed then
   begin
-    Add('speed_changes', 'PARTY_SPEED_CHANGES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+    Add('speed_changes', 'PARTY_SPEED_CHANGES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON'], '', 1);
     Add('speed_highscores', 'PARTY_SPEED_HIGHSCORES', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
-    Add('key_change', 'PARTY_KEY_CHANGE', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
+    Add('key_change', 'PARTY_KEY_CHANGE', [0, 1], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON'], '', 1);
   end;
 end;
 

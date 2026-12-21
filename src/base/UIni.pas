@@ -286,7 +286,7 @@ type
       procedure Save();
       procedure SaveRecordingAssignments;
       procedure SaveNames;
-      function LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+      function LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean = false): TPartyOptionValues;
       procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
       procedure RememberUsedNames(const Values: array of UTF8String);
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
@@ -2415,20 +2415,24 @@ begin
 end;
 
 const
-  PartyRandomOptionsSection = 'PartyRandomOptions';
+  PartyRandomOptionsSection = 'PartyRandomOptions'; // legacy settings used by board tiles
+  PartyRandomPoolSection = 'PartyRandomPool';
 
-function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean): TPartyOptionValues;
 var
   IniFile: TMemIniFile;
   I: integer;
+  Section: string;
 begin
   Result := nil;
   if Length(Options) = 0 then Exit;
   IniFile := TMemIniFile.Create(FileName.ToNative);
   try
+    Section := PartyRandomOptionsSection;
+    if not Board and IniFile.SectionExists(PartyRandomPoolSection) then Section := PartyRandomPoolSection;
     SetLength(Result, Length(Options));
     for I := 0 to High(Options) do
-      Result[I] := IniFile.ReadInteger(PartyRandomOptionsSection, Options[I].Key, Options[I].DefaultValue);
+      Result[I] := IniFile.ReadInteger(Section, Options[I].Key, Options[I].DefaultValue);
   finally
     IniFile.Free;
   end;
@@ -2448,7 +2452,7 @@ begin
   IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SavePartyRandomOptions');
   try
     for I := 0 to High(Options) do
-      IniFile.WriteInteger(PartyRandomOptionsSection, Options[I].Key, Resolved[I]);
+      IniFile.WriteInteger(PartyRandomPoolSection, Options[I].Key, Resolved[I]);
   finally
     IniFile.Free;
   end;

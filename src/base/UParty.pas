@@ -170,8 +170,8 @@ type
     function PointsForRank(Rank: integer): integer;
     function RoundWinnerString(const Ranking: AParty_TeamRanking;
       const Standings: TPartyTeams): UTF8String;
-    function DrawSessionMode(Custom: integer; const Settings: TPartyOptionValues): integer;
-    function GetRandomPlayer(Team: integer): integer;
+    function DrawSessionMode(Custom: integer; var Settings: TPartyOptionValues): integer;
+    function GetRandomPlayer(Team: integer; LocalOnly: boolean): integer;
 
     { returns true if a mode is playable with current playerconfig }
     function ModePlayable(I: integer): boolean;
@@ -180,6 +180,7 @@ type
 
     function ActiveMode: integer;
     function GetRoundTeams: TPartyTeams;
+    procedure PlanSingingRound(Index: integer; const Roster: TPartyTeams);
     procedure PrepareCurrentRound;
     function ConfiguredScores(CheckTarget: boolean): TPartyRaceScores;
     procedure UpdateConfiguredRound(Finishing: boolean);
@@ -546,47 +547,23 @@ end;
 
 { private: GetRandomPlayer - returns a random player
                              that does not play to often ;) }
-function TPartyGame.GetRandomPlayer(Team: integer): integer;
+function TPartyGame.GetRandomPlayer(Team: integer; LocalOnly: boolean): integer;
 var
-  I, R: integer;
-  lowestTP: Integer;
-  NumPwithLTP: Integer;
+  I, Fewest, Count: integer;
 begin
-  LowestTP := high(Integer);
-  NumPwithLTP := 0;
   Result := 0;
-
-  // search for players that have less played yet
+  Fewest := High(integer);
+  Count := 0;
   for I := 0 to High(Teams[Team].Players) do
-  begin
-    if (Teams[Team].Players[I].TimesPlayed < lowestTP) then
+    with Teams[Team].Players[I] do
     begin
-      lowestTP := Teams[Team].Players[I].TimesPlayed;
-      NumPwithLTP := 1;
-    end
-    else if (Teams[Team].Players[I].TimesPlayed = lowestTP) then
-    begin
-      Inc(NumPwithLTP);
+      if LocalOnly and (PhoneMic or (Name = '')) then Continue;
+      if TimesPlayed > Fewest then Continue;
+      if TimesPlayed < Fewest then Count := 0;
+      Fewest := TimesPlayed;
+      Inc(Count);
+      if Random(Count) = 0 then Result := I;
     end;
-  end;
-
-  // create random number
-  R := Random(NumPwithLTP);
-
-  // search for selected random player
-  for I := 0 to High(Teams[Team].Players) do
-  begin
-    if Teams[Team].Players[I].TimesPlayed = lowestTP then
-    begin
-      if (R = 0) then
-      begin // found selected player
-        Result := I;
-        Break;
-      end;
-
-      Dec(R);
-    end;
-  end;
 end;
 
 function TPartyGame.PointsForRank(Rank: integer): integer;
@@ -757,13 +734,49 @@ begin
       end;
 end;
 
-function TPartyGame.DrawSessionMode(Custom: integer; const Settings: TPartyOptionValues): integer;
+function CanHandOff(const Team: TParty_TeamInfo): boolean;
+var Member, LocalCount: integer;
+begin
+  LocalCount := 0;
+  for Member := 0 to High(Team.Players) do
+    if not Team.Players[Member].PhoneMic and (Team.Players[Member].Name <> '') then Inc(LocalCount);
+  Result := LocalCount >= 2;
+end;
+
+procedure SingingCapacity(const Roster: TPartyTeams; out MaxVoices: integer; out CanPass: boolean);
+var Team: integer;
+begin
+  MaxVoices := UIni.IMaxPlayerCount div Max(1, Length(Roster));
+  CanPass := false;
+  for Team := 0 to High(Roster) do
+  begin
+    MaxVoices := Min(MaxVoices, Length(Roster[Team].Players));
+    CanPass := CanPass or CanHandOff(Roster[Team]);
+  end;
+end;
+
+function TPartyGame.DrawSessionMode(Custom: integer; var Settings: TPartyOptionValues): integer;
 var
   Candidates: ARounds;
-  I, J, Count, Fewest: integer;
-  Enabled: boolean;
+  I, J, Count, Fewest, Chosen, RuleCount, MaxVoices, MinIndex, MaxIndex: integer;
+  Enabled, CanPass: boolean;
+  Key: UTF8String;
+  procedure Consider(Index: integer);
+  begin
+    if TimesPlayed[Index] > Fewest then Exit;
+    if TimesPlayed[Index] < Fewest then Count := 0;
+    Fewest := TimesPlayed[Index];
+    Candidates[Count] := Index;
+    Inc(Count);
+  end;
 begin
-  SetLength(Candidates, Length(Modes));
+  // Count each singing challenge alongside the optional activities. The custom
+  // mode itself is the plain score race. Board tiles retain their own draw.
+  RuleCount := 0;
+  if (Custom >= 0) and (SessionFormat = pfRegular) then
+    RuleCount := Modes[Custom].SingingOptionCount;
+  SetLength(Candidates, Length(Modes) + RuleCount);
+  SetLength(TimesPlayed, Length(Candidates));
   Count := 0;
   Fewest := High(integer);
   for I := 0 to High(Modes) do
@@ -779,19 +792,49 @@ begin
           Enabled := Settings[J] = 1;
           Break;
         end;
-    if not Enabled or not ModePlayable(I) or (TimesPlayed[I] > Fewest) then Continue;
-    if TimesPlayed[I] < Fewest then Count := 0;
-    Fewest := TimesPlayed[I];
-    Candidates[Count] := I;
-    Inc(Count);
+    if Enabled and ModePlayable(I) then Consider(I);
+  end;
+  if RuleCount > 0 then
+  begin
+    SingingCapacity(Teams, MaxVoices, CanPass);
+    for J := 0 to RuleCount - 1 do
+    begin
+      Key := Modes[Custom].Options[J].Key;
+      if Settings[J] = Modes[Custom].Options[J].DefaultValue then Continue;
+      if Modes[Custom].Options[J].RandomValue = 0 then Continue;
+      if ((Key = 'pass_mic') or (Key = 'pass_medley')) and not CanPass then Continue;
+      if (Key = 'team_voices') and (Settings[J] > MaxVoices) then Continue;
+      if ((Key = 'shared_lines') or (Key = 'choir')) and (MaxVoices < 2) then Continue;
+      if ((Key = 'handicap') or (Key = 'blind_lead')) and (Length(Teams) < 2) then Continue;
+      Consider(Length(Modes) + J);
+    end;
   end;
   if Count = 0 then Exit(-1);
-  Result := Candidates[Random(Count)];
-  Inc(TimesPlayed[Result]);
+  Chosen := Candidates[Random(Count)];
+  Inc(TimesPlayed[Chosen]);
+  Result := Chosen;
+  if Chosen >= Length(Modes) then Result := Custom;
+  if (RuleCount = 0) or (Result <> Custom) then Exit;
+
+  // Keep the host's limits and parameters, but only apply the selected rule.
+  MinIndex := -1;
+  MaxIndex := -1;
+  for J := 0 to RuleCount - 1 do
+    with Modes[Custom].Options[J] do
+    begin
+      if Key = 'min_target' then MinIndex := J;
+      if Key = 'max_target' then MaxIndex := J;
+      if (RandomValue <> 0) and (J <> Chosen - Length(Modes)) then
+        Settings[J] := DefaultValue;
+    end;
+  // A low target can end the song before the scheduled tempo or key change.
+  if (Chosen >= Length(Modes)) and (MinIndex >= 0) and (MaxIndex >= 0) then
+  begin
+    Key := Modes[Custom].Options[Chosen - Length(Modes)].Key;
+    if (Key = 'speed_changes') or (Key = 'key_change') then Settings[MinIndex] := Settings[MaxIndex];
+  end;
 end;
 
-{ registers a new mode, returns true on success
-  (mode name does not already exist) }
 procedure TPartyGame.RefreshChoirOption;
 var
   I, J: integer;
@@ -802,6 +845,7 @@ begin
     begin
       Modes[I].Options := ConfiguredPartyOptions(cpkRandom, SupportedSongVoices,
         PartyScoredChoirSupported, true);
+      Modes[I].SingingOptionCount := Length(Modes[I].Options);
       for J := 0 to High(Modes) do
         if Modes[J].SessionOption <> '' then AddActivityOption(Modes[I].Options, Modes[J]);
     end;
@@ -998,13 +1042,13 @@ begin
       if (Mode = Party_Round_Random) and (Custom >= 0) then
       begin
         // Only Random may replace the selected singing rules with a quiz or audience activity.
-        Settings := ResolvePartyOptions(Modes[Custom].Options, FormationDefaults);
+        Settings := ResolvePartyOptions(RandomPartySchema(Modes[Custom].Options), FormationDefaults);
         Mode := DrawSessionMode(Custom, Settings);
         if (Mode >= 0) and (Mode <> Custom) then
           Settings := ActivitySettings(Modes[Mode], Modes[Custom], Settings);
       end
       else if (Mode < 0) or (Mode > High(Modes)) then
-        Mode := DrawSessionMode(-1, nil);
+        Mode := DrawSessionMode(-1, Settings);
       if (Mode < 0) or not RosterFitsMode(Modes[Mode]) then
       begin
         Self.Rounds := nil;
@@ -1014,6 +1058,7 @@ begin
       UsesPerformance := UsesPerformance or Modes[Mode].PersonalPerformance;
       Self.Rounds[I].Options := ResolvePartyOptions(Modes[Mode].Options, Settings);
 
+      PlanSingingRound(I, Teams);
       Self.Rounds[I].Instruction := '';
       Self.Rounds[I].AlreadyPlayed := false;
       Self.Rounds[I].VoiceCount := 1;
@@ -1250,7 +1295,8 @@ begin
   begin
     // select player
     for I := 0 to High(Teams) do
-      Teams[I].NextPlayer := GetRandomPlayer(I);
+      Teams[I].NextPlayer := GetRandomPlayer(I,
+        Rounds[CurRound].ConfiguredPlan.PassMic and CanHandOff(Teams[I]));
     FRoundRosterLocked := false;
     RefreshRoundRoster;
     PrepareCurrentRound;
@@ -1258,16 +1304,32 @@ begin
   end;
 end;
 
+procedure TPartyGame.PlanSingingRound(Index: integer; const Roster: TPartyTeams);
+var
+  MaxVoices: integer;
+  CanPassMic: boolean;
+begin
+  with Rounds[Index] do
+  begin
+    if Modes[Mode].ConfiguredKind = cpkRandom then
+    begin
+      SingingCapacity(Roster, MaxVoices, CanPassMic);
+      DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic,
+        Length(Roster), (Length(Roster) = 1) and (Length(Roster[0].Players) = 1));
+    end;
+    ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
+  end;
+end;
+
 procedure TPartyGame.PrepareCurrentRound;
 var
-  Mode, Team, MaxVoices: integer;
-  SharedFallback, CanPassMic: boolean;
+  Mode: integer;
+  SharedFallback: boolean;
 begin
   with Rounds[CurRound] do
   begin
     Instruction := '';
     UnavailableReason := '';
-    ConfiguredPlan := Default(TConfiguredPartyPlan);
   end;
   Mode := ActiveMode;
   if Mode < 0 then Exit;
@@ -1277,29 +1339,19 @@ begin
     Cues := Modes[Mode].DefaultCues;
     LegacyRanking := Modes[Mode].ThresholdRanking;
   end;
-  if Modes[Mode].ConfiguredKind = cpkNone then Exit;
+  if Modes[Mode].ConfiguredKind = cpkNone then
+  begin
+    Rounds[CurRound].ConfiguredPlan := Default(TConfiguredPartyPlan);
+    Exit;
+  end;
   with Rounds[CurRound] do
   begin
     // A tied or interrupted square keeps its first draw, including effects.
     if Assigned(FTicTacToe) and (FTicTacToe.PendingTile >= 0) and
        (FTilePlans[FTicTacToe.PendingTile].Voices > 0) then
       ConfiguredPlan := FTilePlans[FTicTacToe.PendingTile]
-    else
-    begin
-      if Modes[Mode].ConfiguredKind = cpkRandom then
-      begin
-        MaxVoices := UIni.IMaxPlayerCount div Length(RoundTeams);
-        CanPassMic := false;
-        for Team := 0 to High(RoundTeams) do
-        begin
-          MaxVoices := Min(MaxVoices, Length(RoundTeams[Team].Players));
-          if not CanPassMic then CanPassMic := Length(PassMicRoster(Team)) > 1;
-        end;
-        DrawCompatibleSingingOptions(Modes[Mode].Options, Options, MaxVoices, CanPassMic,
-          Length(RoundTeams), (Length(RoundTeams) = 1) and (Length(RoundTeams[0].Players) = 1));
-      end;
-      ConfiguredPlan := DrawConfiguredPartyPlan(Modes[Mode].ConfiguredKind, Modes[Mode].Options, Options);
-    end;
+    else if ConfiguredPlan.Voices = 0 then
+      PlanSingingRound(CurRound, RoundTeams);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
     if UnavailableReason <> '' then Exit;
     FPreparingRound := true;
@@ -1483,11 +1535,18 @@ end;
 
 function TPartyGame.RemainingRoundsAllow(Candidate: TPartyGame): boolean;
 var
-  RoundIndex: integer;
+  RoundIndex, MaxVoices: integer;
+  CanPass: boolean;
 begin
   if not CanEditRoster or (Length(Candidate.Teams) < Party_Teams_Min) then Exit(false);
+  SingingCapacity(Candidate.Teams, MaxVoices, CanPass);
   for RoundIndex := CurRound + 1 to High(Rounds) do
-    if not Candidate.RosterFitsMode(Modes[Rounds[RoundIndex].Mode]) then Exit(false);
+    with Rounds[RoundIndex] do
+    begin
+      if not Candidate.RosterFitsMode(Modes[Mode]) then Exit(false);
+      if ConfiguredPlan.PassMic and not CanPass then Exit(false);
+      if ConfiguredPlan.Voices > MaxVoices then Exit(false);
+    end;
   Result := true;
 end;
 

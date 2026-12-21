@@ -2,11 +2,94 @@ program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, UIni, UPartyOptions, UParty, URemoteMicSlots;
+  SysUtils, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
   if not Value then raise Exception.Create(Message_);
+end;
+
+procedure CheckRandomSchedule;
+var
+  Game: TPartyGame;
+  Schedule: ARounds;
+  I, J, Custom, Challenge, SavedTarget, Trial: integer;
+  Used: set of byte;
+  Limits: TPartyOptionValues;
+begin
+  Game := TPartyGame.Create;
+  try
+    Game.RegisterStockPresets;
+    Custom := -1;
+    for I := 0 to High(Game.Modes) do
+      if Game.Modes[I].Name = Party_Formation_Mode then Custom := I;
+    Check(Custom >= 0, 'Missing custom mode');
+    SetLength(Schedule, 7);
+    for I := 0 to High(Schedule) do Schedule[I] := Party_Round_Random;
+    for Trial := 1 to 64 do
+    begin
+      for I := 0 to 1 do Game.AddPlayer(Game.AddTeam(IntToStr(I)), 'Singer');
+      Check(Game.StartGame(Schedule), 'Start seven random rounds');
+      Used := [];
+      for I := 0 to High(Schedule) do
+      begin
+        Challenge := Game.Rounds[I].Mode;
+        if Challenge = Custom then
+        begin
+          Check(Game.Rounds[I].ConfiguredPlan.Voices = 1, 'Future round must already be planned');
+          Check(not Game.Rounds[I].ConfiguredPlan.PassMic, 'Cannot pass with one singer per team');
+          for J := 0 to Game.Modes[Custom].SingingOptionCount - 1 do
+            with Game.Modes[Custom].Options[J] do
+              if (RandomValue <> 0) and (Game.Rounds[I].Options[J] <> DefaultValue) then
+              begin
+                Challenge := Length(Game.Modes) + J;
+                if (Key = 'key_change') or (Key = 'speed_changes') then
+                  Check(Game.Rounds[I].ConfiguredPlan.Target = 10000, 'Timed challenges use the longest allowed target');
+              end;
+        end;
+        Check(not (Challenge in Used), 'Repeated challenge before exhausting the pool');
+        Include(Used, Challenge);
+      end;
+      SavedTarget := Game.Rounds[1].ConfiguredPlan.Target;
+      Game.Rounds[0].AlreadyPlayed := true;
+      Check((Game.NextRound = 1) and (Game.Rounds[1].ConfiguredPlan.Target = SavedTarget),
+        'Keep the announced target when advancing');
+      Game.Clear;
+    end;
+    for I := 0 to 1 do Game.AddPlayer(Game.AddTeam(IntToStr(I)), 'Singer');
+    Limits := ResolvePartyOptions(Game.Modes[Custom].Options, nil);
+    for I := 0 to High(Limits) do
+      with Game.Modes[Custom].Options[I] do
+        if (Key = 'min_target') or (Key = 'max_target') then Limits[I] := 6000
+        else if Key = 'guess_song' then Limits[I] := 0;
+    Game.FormationDefaults := Limits;
+    Schedule[High(Schedule)] := Custom;
+    Check(Game.StartGame(Schedule), 'Start limited random rounds');
+    for I := 0 to High(Schedule) - 1 do
+      Check((Game.Rounds[I].Mode = Custom) and (Game.Rounds[I].ConfiguredPlan.Target = 6000),
+        'Apply shared limits to every random row');
+    Check(Game.Rounds[High(Schedule)].Options[0] = 1000, 'Manual rounds remain independent');
+    Game.Clear;
+    Game.AddTeam('Mixed');
+    Game.AddPlayer(0, 'Phone', 'mobile', true);
+    Game.AddPlayer(0, 'Cable A');
+    Game.AddPlayer(0, 'Cable B');
+    Game.AddPlayer(Game.AddTeam('Solo'), 'Cable C');
+    for I := 0 to High(Limits) do
+      if Game.Modes[Custom].Options[I].Key = 'pass_mic' then Limits[I] := 1;
+    Game.FormationDefaults := Limits;
+    SetLength(Schedule, 2);
+    Check(Game.StartGame(Schedule), 'Start mixed roster with a handoff and a race');
+    for I := 0 to 1 do
+    begin
+      if Game.IsPassMicRound then
+        Check(Length(Game.PassMicRoster(0)) = 2, 'Start handoff with a physical microphone');
+      Game.Rounds[I].AlreadyPlayed := true;
+      Game.NextRound;
+    end;
+  finally
+    Game.Free;
+  end;
 end;
 
 procedure CheckStockPresets;
@@ -376,6 +459,12 @@ end;
 begin
   Ini := TIni.Create;
   CheckStockPresets;
+  Language := TLanguage(TLanguage.NewInstance);
+  try
+    CheckRandomSchedule;
+  finally
+    FreeAndNil(Language);
+  end;
   Party := TPartyGame.Create;
   try
     Party.DefaultModeInfo(Info);
