@@ -136,7 +136,6 @@ type
           IniSection: string; IniProperty: string; Default: integer; DefaultValue: UTF8String; CaseInsensitive: boolean = false): integer; overload;
       function InitializePianoKeyArray(const Values: array of Cardinal): TPianoKeyArray;
 
-      procedure LoadInputDeviceCfg(IniFile: TMemIniFile);
       procedure SaveInputDeviceCfg(IniFile: TIniFile);
       procedure LoadInputDeviceList(IniFile: TCustomIniFile; const Section: string; out Devices: TInputDeviceConfigArray);
       procedure SaveInputDeviceList(IniFile: TCustomIniFile; const Section: string; const Devices: TInputDeviceConfigArray);
@@ -151,6 +150,9 @@ type
       procedure WriteDisplayAssignments(IniFile: TCustomIniFile);
       procedure LoadSlotDelays(IniFile: TMemIniFile);
       procedure LoadWebcamSettings(IniFile: TCustomIniFile);
+
+    protected
+      procedure LoadInputDeviceCfg(IniFile: TMemIniFile);
 
     public
       // Players or Teams colors
@@ -1369,7 +1371,10 @@ const
 // Backend that wrote the old (version 1) [Record] device list.
 function LegacyAudioInputBackend(): UTF8String;
 begin
-{$IF Defined(UsePortaudioInput) and Defined(DARWIN)}
+{$IF Defined(USCE_APPIMAGE)}
+  // Both Linux AppImages shipped SDL-only before the driver selector.
+  Result := AUDIO_INPUT_SDL;
+{$ELSEIF Defined(UsePortaudioInput) and Defined(DARWIN)}
   Result := AUDIO_INPUT_PORTAUDIO_COREAUDIO;
 {$ELSEIF Defined(UsePortaudioInput) and Defined(UNIX)}
   Result := AUDIO_INPUT_PORTAUDIO_ALSA;
@@ -1560,6 +1565,12 @@ begin
   end;
 end;
 
+function CanWriteInputConfig(IniFile: TCustomIniFile): boolean;
+begin
+  // Check the file being written, including saves made before audio startup.
+  Result := IniFile.ReadInteger('Record', 'ConfigVersion', 1) <= INPUT_CONFIG_VERSION;
+end;
+
 procedure TIni.SetPendingAudioInput(const Id: UTF8String);
 var
   IniFile: TIniFile;
@@ -1567,6 +1578,7 @@ begin
   // written to disk at once: it must survive a crash inside the audio driver
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SetPendingAudioInput');
   try
+    if not CanWriteInputConfig(IniFile) then Exit;
     if (Id = '') then
       IniFile.DeleteKey('Record', 'PendingAudioInput')
     else
@@ -1616,7 +1628,7 @@ begin
   else
   begin
     if (Version > INPUT_CONFIG_VERSION) then
-      Log.LogWarn(Format('[Record] ConfigVersion=%d is newer than this USCE supports (%d), reading what is known',
+      Log.LogWarn(Format('[Record] ConfigVersion=%d is newer than this USCE supports (%d), recording settings are read-only',
           [Version, INPUT_CONFIG_VERSION]), 'TIni.LoadInputDeviceCfg');
 
     Sections := TStringList.Create();
@@ -1655,6 +1667,7 @@ var
   i:       integer;
   Section: string;
 begin
+  if not CanWriteInputConfig(IniFile) then Exit;
   StoreActiveInputBackendConfig;
 
   IniFile.WriteInteger('Record', 'ConfigVersion', INPUT_CONFIG_VERSION);
