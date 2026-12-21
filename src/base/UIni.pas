@@ -2432,7 +2432,12 @@ begin
     if not Board and IniFile.SectionExists(PartyRandomPoolSection) then Section := PartyRandomPoolSection;
     SetLength(Result, Length(Options));
     for I := 0 to High(Options) do
+    begin
       Result[I] := IniFile.ReadInteger(Section, Options[I].Key, Options[I].DefaultValue);
+      if (Options[I].CoverageFor <> '') and not IniFile.ValueExists(Section, Options[I].Key) and
+         (IniFile.ReadInteger(Section, Options[I].CoverageFor, 0) > 0) then
+        Result[I] := IniFile.ReadInteger(Section, Options[I].CoverageFor, 0) div 10;
+    end;
   finally
     IniFile.Free;
   end;

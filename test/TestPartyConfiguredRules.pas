@@ -64,8 +64,12 @@ begin
   Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
   Check((Plan.Survival <> csNone) and Plan.Handicap and Plan.ShortSong and
     (Plan.Voices = 1) and (Plan.Target = PartyRaceFull) and
-    (Plan.Effects[ceHideLyrics] = 100) and (Plan.Effects[ceMuteMusic] = 0),
+    (Plan.Effects[ceHideLyrics] = 10) and (Plan.Effects[ceMuteMusic] = 0),
     'Native independent options and survival-forced full target');
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'hide_lyrics_coverage' then Settings[I] := 35;
+  Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
+  Check(Plan.Effects[ceHideLyrics] = 35, 'Always selected, independently configured coverage');
   Check(ConfiguredPartyBlockReason(Plan) = '', 'Single-voice survival can combine with Handicap and Short Song');
   Plan.Handicap := false;
   Check(not Plan.CanShareLines, 'Survival keeps one scoring lane per team');
@@ -111,7 +115,10 @@ begin
   Timeline.Select(ceMuteMusic, 50, Phrases);
   Timeline.Select(ceHideNotes, 0, Phrases);
   Hidden := Timeline.HiddenLyrics;
-  Check(Length(Hidden) = 10, '100% slider affects 10% of phrases');
+  Check(Length(Hidden) = 100, '100% coverage affects every phrase');
+  Timeline.Select(ceHideLyrics, 50, Phrases);
+  Hidden := Timeline.HiddenLyrics;
+  Check(Length(Hidden) = 50, '50% coverage affects half the phrases');
   Selected := [];
   for I := 0 to High(Hidden) do
   begin

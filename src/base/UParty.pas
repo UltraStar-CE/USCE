@@ -801,6 +801,8 @@ begin
     begin
       Key := Modes[Custom].Options[J].Key;
       if Settings[J] = Modes[Custom].Options[J].DefaultValue then Continue;
+      if (J < High(Settings)) and (Modes[Custom].Options[J+1].CoverageFor = Key) and
+         (Settings[J] > 0) and (Settings[J+1] = 0) then Continue;
       if Modes[Custom].Options[J].RandomValue = 0 then Continue;
       if ((Key = 'pass_mic') or (Key = 'pass_medley')) and not CanPass then Continue;
       if (Key = 'team_voices') and (Settings[J] > MaxVoices) then Continue;
