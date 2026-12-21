@@ -31,10 +31,10 @@ type
  end;
  TLog = class
  public
-   ErrorLogFile, SongLogFile, BenchmarkFile: TextFile;
-   ErrorLogFileOpened, SongLogFileOpened, BenchmarkFileOpened: boolean;
-   ErrorLogBuffer, SongLogBuffer: array[0..65535] of byte;
-   ErrorLogPending, SongLogPending, FileWriteFailed: boolean;
+   SessionLogFile, SongLogFile, BenchmarkFile: TextFile;
+   SessionLogFileOpened, SongLogFileOpened, BenchmarkFileOpened: boolean;
+   SessionLogBuffer, SongLogBuffer: array[0..65535] of byte;
+   SessionLogPending, SongLogPending, FileWriteFailed: boolean;
    LastFlushTime: QWord;
    Lock: TRTLCriticalSection;
    LogLevel, LogFileLevel, Errors: integer;
@@ -89,21 +89,38 @@ begin
  C.Free; Check(Writes=1,'unchanged settings must not rewrite');
  C:=TCountIni.Create('settings.ini/child.ini','test'); C.WriteString('S','K','V'); C.Free;
  Check(Log.Errors=1,'failed save must report once without raising');
- Log.LogToFile('first','Error.log',Log.ErrorLogFileOpened,Log.ErrorLogFile);
- BeforeText:=Contents('Error.log');
- for I:=1 to 100 do Log.LogToFile('buffered '+IntToStr(I),'Error.log',Log.ErrorLogFileOpened,Log.ErrorLogFile);
- Check(Contents('Error.log')=BeforeText,'routine lines flushed individually');
+ Log.LogToFile('first','Session.log',Log.SessionLogFileOpened,Log.SessionLogFile);
+ BeforeText:=Contents('Session.log');
+ for I:=1 to 100 do Log.LogToFile('buffered '+IntToStr(I),'Session.log',Log.SessionLogFileOpened,Log.SessionLogFile);
+ Check(Contents('Session.log')=BeforeText,'routine lines flushed individually');
  Log.LastFlushTime:=GetTickCount64; Log.FlushPending;
- Check(Contents('Error.log')=BeforeText,'flush interval ignored');
+ Check(Contents('Session.log')=BeforeText,'flush interval ignored');
  Log.LastFlushTime:=GetTickCount64-1001; Log.FlushPending;
- Check(Pos('buffered 100',Contents('Error.log'))>0,'periodic flush lost data');
- Log.LogToFile('pending before exception','Error.log',Log.ErrorLogFileOpened,Log.ErrorLogFile);
- Log.LogExceptionReport('test crash');
- Check(Pos('EXCEPTION: test crash',Contents('Error.log'))>0,'exception not immediately flushed');
- Check(Pos('pending before exception',Contents('Error.log'))>0,'exception flush lost preceding context');
- Log.LogToFile('close must drain','Error.log',Log.ErrorLogFileOpened,Log.ErrorLogFile);
+ Check(Pos('buffered 100',Contents('Session.log'))>0,'periodic flush lost data');
+ Log.LogToFile('pending before exception','Session.log',Log.SessionLogFileOpened,Log.SessionLogFile);
+ Check(not FileExists('Error.log'),'routine logging created a crash report');
+ Log.Title:='USCE test build';
+ Log.LogExceptionReport('test crash'+LineEnding+'PARSEMOUSE');
+ Check(Pos('test crash',Contents('Error.log'))=1,'report must start with the failure');
+ Check(Pos('PARSEMOUSE',Contents('Error.log'))>0,'missing stack');
+ Check(Pos('buffered',Contents('Error.log'))=0,'startup noise in report');
+ Check(Pos('USCE test build',Contents('Error.log'))>0,'missing version');
+ Check(Pos('EXCEPTION: test crash',Contents('Session.log'))>0,'exception not immediately flushed');
+ Check(Pos('pending before exception',Contents('Session.log'))>0,'exception flush lost preceding context');
+ Log.LogToFile('close must drain','Session.log',Log.SessionLogFileOpened,Log.SessionLogFile);
  Log.Free;
- Check(Pos('close must drain',Contents('Error.log'))>0,'close lost buffered line');
+ Check(Pos('close must drain',Contents('Session.log'))>0,'close lost buffered line');
+ BeforeText:=Contents('Error.log');
+ Log:=TLog.Create; Log.FileOutputEnabled:=true;
+ Log.LogToFile('restart','Session.log',Log.SessionLogFileOpened,Log.SessionLogFile,true);
+ Check(Contents('Error.log')=BeforeText,'restart erased crash report');
+ Log.FileWriteFailed:=true;
+ Log.LogExceptionReport('next failure');
+ Check(Pos('next failure',Contents('Error.log'))=1,'session failure prevented crash report');
+ Check(Pos('test crash',Contents('Error.log'))=0,'previous failure still present');
+ LogPath.Value:=P;
+ Log.LogExceptionReport('unwritable');
+ Log.Free;
  WriteLn('PASS: one settings write, no-op saves, save failure, buffered burst, timer, exception and close');
 end.
 '''

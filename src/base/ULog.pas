@@ -69,17 +69,17 @@ const
 type
   TLog = class
   private
-    ErrorLogFile:        TextFile;
-    ErrorLogFileOpened:  boolean;
+    SessionLogFile:        TextFile;
+    SessionLogFileOpened:  boolean;
     SongLogFile:         TextFile;
     SongLogFileOpened:   boolean;
     BenchmarkFile:       TextFile;
     BenchmarkFileOpened: boolean;
     Lock:                TRTLCriticalSection;
-    ErrorLogBuffer: array[0..65535] of byte;
+    SessionLogBuffer: array[0..65535] of byte;
     SongLogBuffer: array[0..65535] of byte;
     LastFlushTime: QWord;
-    ErrorLogPending: boolean;
+    SessionLogPending: boolean;
     SongLogPending: boolean;
     FileWriteFailed: boolean;
 
@@ -204,11 +204,11 @@ begin
   LogLevel := LOG_LEVEL_DEFAULT;
   LogFileLevel := LOG_FILE_LEVEL_DEFAULT;
   FileOutputEnabled := false;
-  ErrorLogFileOpened := false;
+  SessionLogFileOpened := false;
   SongLogFileOpened := false;
   BenchmarkFileOpened := false;
   LastFlushTime := GetTickCount64;
-  ErrorLogPending := false;
+  SessionLogPending := false;
   SongLogPending := false;
   FileWriteFailed := false;
   InitCriticalSection(Lock);
@@ -220,8 +220,8 @@ begin
     try CloseFile(BenchmarkFile); except end;
   //if AnalyzeFileOpened then
   //  CloseFile(AnalyzeFile);
-  if ErrorLogFileOpened then
-    try CloseFile(ErrorLogFile); except end;
+  if SessionLogFileOpened then
+    try CloseFile(SessionLogFile); except end;
   if SongLogFileOpened then
     try CloseFile(SongLogFile); except end;
   DoneCriticalSection(Lock);
@@ -348,14 +348,14 @@ begin
     if IOResult = 0 then
     begin
       LogFileOpened := true;
-      if LogName = 'Error.log' then
-        SetTextBuf(LogFile, ErrorLogBuffer)
+      if LogName = 'Session.log' then
+        SetTextBuf(LogFile, SessionLogBuffer)
       else
         SetTextBuf(LogFile, SongLogBuffer);
     end;
     {$I+}
 
-    //If File is opened write Date to Error File
+    // Write the session header once.
     if (LogFileOpened) then
     begin
       WriteLogLine(Title + ' ' + ChangeFileExt(LogName, '') + ' Log');
@@ -370,15 +370,15 @@ begin
   begin
     try
       WriteLogLine(Text);
-      if LogName = 'Error.log' then
-        ErrorLogPending := true
+      if LogName = 'Session.log' then
+        SessionLogPending := true
       else
         SongLogPending := true;
       if Immediate then
       begin
         Flush(LogFile);
-        if LogName = 'Error.log' then
-          ErrorLogPending := false
+        if LogName = 'Session.log' then
+          SessionLogPending := false
         else
           SongLogPending := false;
       end;
@@ -403,10 +403,10 @@ begin
     if FileWriteFailed then
       Exit;
     try
-      if ErrorLogFileOpened and ErrorLogPending then
+      if SessionLogFileOpened and SessionLogPending then
       begin
-        Flush(ErrorLogFile);
-        ErrorLogPending := false;
+        Flush(SessionLogFile);
+        SessionLogPending := false;
       end;
       if SongLogFileOpened and SongLogPending then
       begin
@@ -423,11 +423,33 @@ begin
 end;
 
 procedure TLog.LogExceptionReport(const Report: string);
+var
+  Details: string;
+  Stream: TFileStream;
 begin
-  // Persist the complete report before showing a modal error dialog. Bypass
-  // verbosity filters and console output, which may already be shutting down.
+  // Only a new failure replaces Error.log. Keep it available across restarts,
+  // even when writing the buffered session log has already failed.
+  if not FileOutputEnabled then Exit;
+  EnterCriticalSection(Lock);
   try
-    LogToFile('EXCEPTION: ' + Report, 'Error.log', ErrorLogFileOpened, ErrorLogFile, true);
+    try
+      Details := Report + LineEnding + LineEnding + Title + LineEnding +
+        FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + LineEnding;
+      Stream := TFileStream.Create(LogPath.Append('Error.log').ToNative, fmCreate);
+      try
+        Stream.WriteBuffer(Details[1], Length(Details) * SizeOf(Char));
+      finally
+        Stream.Free;
+      end;
+    except
+      // Never replace the original exception with an I/O failure.
+    end;
+  finally
+    LeaveCriticalSection(Lock);
+  end;
+
+  try
+    LogToFile('EXCEPTION: ' + Report, 'Session.log', SessionLogFileOpened, SessionLogFile, true);
   except
     // A logging failure must not replace the original exception dialog.
   end;
@@ -476,7 +498,7 @@ begin
     // write message to log-file
     if (Level <= LogFileLevel) then
     begin
-      LogToFile(LogMsg, 'Error.log', ErrorLogFileOpened, ErrorLogFile,
+      LogToFile(LogMsg, 'Session.log', SessionLogFileOpened, SessionLogFile,
         Level <= LOG_LEVEL_ERROR_MAX);
     end;
   end;
@@ -484,7 +506,7 @@ begin
   // exit application on criticial errors (cannot be turned off)
   if (Level <= LOG_LEVEL_CRITICAL_MAX) then
   begin
-    // Show information (window)
+    LogExceptionReport('Critical error: ' + Text);
     ShowMessage(Text, mtError);
     Halt;
   end;

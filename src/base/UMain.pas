@@ -1189,19 +1189,18 @@ begin
         J := J+1;
         if J > 1 then
         begin
-          Report := 'Sorry, an error ocurred! Please report this error to the game-developers. Also check the Error.log file in the game folder.' + LineEnding +
-            'Stacktrace:' + LineEnding;
+          Report := '';
           if E <> nil then begin
             Report := Report + 'Exception class: ' + E.ClassName + LineEnding +
             'Message: ' + E.Message + LineEnding;
           end;
           BackTraceFunction := Platform.GetBackTraceFunction();
-          Report := Report + BackTraceFunction(ExceptAddr);
+          Report := Report + 'Stack trace:' + LineEnding + BackTraceFunction(ExceptAddr);
           for I := 0 to ExceptFrameCount - 1 do
             Report := Report + LineEnding + BackTraceFunction(ExceptFrames[I]);
           if Assigned(Log) then
             Log.LogExceptionReport(Report);
-          ShowMessage(Report);
+          ShowMessage('Sorry, an error ocurred! Please report this error to the game-developers. Also check the Error.log file in the game folder.' + LineEnding + Report);
           done := true;
         end
         else
