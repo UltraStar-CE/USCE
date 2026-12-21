@@ -224,7 +224,7 @@ type
     FadeTexPos: integer;
 
     Alpha: real;
-    FocusWidth, FocusInset, FocusRadius: real;
+    FocusWidth, FocusInset, FocusRadius, CornerRadius: real;
     FocusColR, FocusColG, FocusColB, FocusAlpha: real;
     FocusDuration: integer;
 
@@ -4020,6 +4020,7 @@ var
   SectionList: TThemeSectionList;
 begin
   ThemeButton.FocusWidth := 0;
+  ThemeButton.CornerRadius := 0;
   if SectionExists(Name, Enabled) and (not Enabled) then
   begin
     SetLength(ThemeButton.Text, 0);
@@ -4100,7 +4101,9 @@ begin
 
   ThemeButton.FocusWidth := Max(0, ReadFloat(SectionList, 'FocusWidth', 0));
   ThemeButton.FocusInset := ReadFloat(SectionList, 'FocusInset', 0);
-  ThemeButton.FocusRadius := Max(0, ReadFloat(SectionList, 'FocusRadius', 0));
+  ThemeButton.CornerRadius := EnsureRange(ReadFloat(SectionList, 'CornerRadius', 0), 0.0, 0.5);
+  // A missing outline radius follows the fill. Explicit zero keeps square corners.
+  ThemeButton.FocusRadius := ReadFloat(SectionList, 'FocusRadius', -1);
   ThemeButton.FocusDuration := EnsureRange(ReadInteger(SectionList, 'FocusDuration', 0), 0, 2000);
   ThemeButton.FocusAlpha := EnsureRange(ReadFloat(SectionList, 'FocusAlpha', 1), 0.0, 1.0);
   ThemeButton.FocusColR := ThemeButton.ColR;

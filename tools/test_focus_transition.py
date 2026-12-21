@@ -74,6 +74,7 @@ type TTexture = class
 end;
 var FocusTexture, Texture: TTexture;
     ShortSide, PixelScale, UnitW, UnitH, FocusRadius, FocusWidth, SX, SY: single;
+    FillRadius, FocusInset: single;
 function GetLayoutScaleX: single; begin Result := SX; end;
 function GetLayoutScaleY: single; begin Result := SY; end;
 procedure Calculate;
@@ -102,6 +103,14 @@ begin
   Check(100, 50, 2, 2, 1, 1);
   Check(50, 100, 2, 2, 1, 1);
   Check(100, 50, 2.4, 1.8, 1, 1);
+  FocusRadius := -1; FillRadius := 20; FocusInset := -3;
+  Calculate;
+  if Abs(FocusTexture.CornerRadius * ShortSide - (20 + 3 * 1.8)) > 0.001 then
+    raise Exception.Create('Outside outline does not follow rounded fill');
+  FocusRadius := 0; Calculate;
+  if FocusTexture.CornerRadius <> 0 then raise Exception.Create('Explicit square outline lost');
+  FocusRadius := -1; FillRadius := 0; Calculate;
+  if FocusTexture.CornerRadius <> 0 then raise Exception.Create('Square fill acquired rounded outline');
   FocusTexture.W := -1; FocusTexture.H := 10;
   FocusTexture.OutlineWidth := 0; Calculate;
   if FocusTexture.OutlineWidth <> 0 then

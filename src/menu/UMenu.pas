@@ -641,6 +641,8 @@ begin
   ButtonCollection[Num].DeSelectTexture.Alpha := ThemeCollection.Style.Alpha;
   ButtonCollection[Num].Texture.ScaleMode := ThemeCollection.Style.ScaleMode;
   ButtonCollection[Num].DeSelectTexture.ScaleMode := ThemeCollection.Style.ScaleMode;
+  ButtonCollection[Num].Texture.CornerRadius := ThemeCollection.Style.CornerRadius;
+  ButtonCollection[Num].DeSelectTexture.CornerRadius := ThemeCollection.Style.CornerRadius;
   ButtonCollection[Num].SetSelect(false);
 
   ButtonCollection[Num].Reflection := ThemeCollection.Style.Reflection;
@@ -1073,6 +1075,8 @@ begin
   Button[Result].DeSelectTexture.Alpha := ThemeButton.Alpha;
   Button[Result].Texture.ScaleMode := ThemeButton.ScaleMode;
   Button[Result].DeSelectTexture.ScaleMode := ThemeButton.ScaleMode;
+  Button[Result].Texture.CornerRadius := ThemeButton.CornerRadius;
+  Button[Result].DeSelectTexture.CornerRadius := ThemeButton.CornerRadius;
 
   Button[Result].Z := ThemeButton.Z;
   Button[Result].ConfigureFocus(ThemeButton.FocusWidth, ThemeButton.FocusInset,
