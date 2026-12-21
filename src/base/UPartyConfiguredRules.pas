@@ -11,14 +11,14 @@ type
   TConfiguredSurvival = (csNone, csHold, csPerfect);
   TConfiguredEffect = (ceHideLyrics, ceHideNotes, ceMuteMusic, ceMuteVocals);
   TConfiguredEffects = set of TConfiguredEffect;
-  TConfiguredChances = array[TConfiguredEffect] of integer;
+  TConfiguredCoverage = array[TConfiguredEffect] of integer;
 
   TConfiguredPartyPlan = record
     Choir, TimedMute: boolean;
     Target, Voices, Cues, BlindLead, Medley, MedleySongs, MicroSeconds: integer;
     Handicap, ShortSong, Shared, PassMic: boolean;
     Survival: TConfiguredSurvival;
-    Effects: TConfiguredChances;
+    Effects: TConfiguredCoverage;
     function CanShareLines: boolean;
   end;
 
@@ -45,7 +45,7 @@ type
   private
     FSpans: array[TConfiguredEffect] of TConfiguredPhrases;
   public
-    procedure Select(Kind: TConfiguredEffect; Chance: integer; const Phrases: TConfiguredPhrases);
+    procedure Select(Kind: TConfiguredEffect; Coverage: integer; const Phrases: TConfiguredPhrases);
     function AtBeat(Beat: double): TConfiguredEffects;
     function HiddenLyrics: TConfiguredPhrases;
   end;
@@ -130,11 +130,17 @@ begin
   Add('min_target', 'PARTY_OPTION_MIN_TARGET_SCORE', Numeric(1000, 10000, 1000), 1000, FullLabels(10), 'max_target');
   Add('max_target', 'PARTY_OPTION_MAX_TARGET_SCORE', Numeric(1000, 10000, 1000), 10000, FullLabels(10));
   for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
+  begin
     if Effect = ceMuteMusic then
       Add('mute_music', 'PARTY_OPTION_MUTE_MUSIC', [0, PartyMuteIntervals, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
         0, ['OPTION_VALUE_OFF', 'MODE_DEAF_NAME'], '', 100)
     else
       Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0, nil, '', 100);
+    // Keep 1..10 representable for configurations saved before coverage was independent.
+    Add(ConfiguredEffectKeys[Effect] + '_coverage', 'PARTY_LINE_COVERAGE',
+      [0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100], 10);
+    Result[High(Result)].CoverageFor := ConfiguredEffectKeys[Effect];
+  end;
   Toggle('hold_the_line', 'MODE_HOLDTHELINE_NAME');
   Toggle('perfect_lines', 'PARTY_PERFECT_LINES_NAME');
   Add('team_voices', 'PARTY_OPTION_TEAM_VOICES', Numeric(1, MaxVoices, 1), 1, nil, '', Min(2, MaxVoices));
@@ -221,7 +227,8 @@ begin
   for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
   begin
     Chance := Option(ConfiguredEffectKeys[Effect]);
-    if (Chance = 100) or ((Chance > 0) and (Random(100) < Chance)) then Result.Effects[Effect] := Chance;
+    if (Chance = 100) or ((Chance > 0) and (Random(100) < Chance)) then
+      Result.Effects[Effect] := Option(ConfiguredEffectKeys[Effect] + '_coverage', Chance div 10);
   end;
 end;
 
@@ -296,12 +303,12 @@ begin
   Result := true;
 end;
 
-procedure TConfiguredEffectTimeline.Select(Kind: TConfiguredEffect; Chance: integer; const Phrases: TConfiguredPhrases);
+procedure TConfiguredEffectTimeline.Select(Kind: TConfiguredEffect; Coverage: integer; const Phrases: TConfiguredPhrases);
 var Exact: double; Count, I, J: integer; Pool: TConfiguredPhrases;
 begin
   FSpans[Kind] := nil;
-  if (Chance <= 0) or (Length(Phrases) = 0) then Exit;
-  Exact := Length(Phrases) * Chance / 1000;
+  if (Coverage <= 0) or (Length(Phrases) = 0) then Exit;
+  Exact := Length(Phrases) * Min(Coverage, 100) / 100;
   Count := Floor(Exact);
   if (Exact > Count) and (Random < Exact - Count) then Inc(Count);
   if Count = 0 then Exit;

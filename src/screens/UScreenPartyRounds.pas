@@ -53,7 +53,7 @@ type
 
       FBoardPage: integer;
       FBoardKeys: array of integer;
-      FBoardChoice: array[0..6] of integer;
+      OptionChoice: array[0..6] of integer;
       FCountCaption: UTF8String;
       SelectRoundCount: cardinal;
       SelectRound: array [0..6] of cardinal;
@@ -68,8 +68,9 @@ type
       RoundSettingsMode: array of integer;
       FRandomSettings: TPartyOptionValues;
       EditingSettings, EditingValues: TPartyOptionValues;
-      EditingRow, EditingOption, LastOption, OptionIndex, ContinueLegend: integer;
+      EditingRow, EditingOption, LastOption, ContinueLegend: integer;
 
+      EditSlot, HintCap, HintLabel: integer;
       procedure ShowTileOptions;
       procedure UpdateInterface;
       procedure UpdateRoundSlide(Row: integer);
@@ -83,6 +84,7 @@ type
       procedure OnShow; override;
       procedure InteractNext; override;
       procedure InteractPrev; override;
+      function Draw: boolean; override;
       function SelectedPartyModeId: integer;
       function EditingOptions: boolean;
   end;
@@ -199,6 +201,30 @@ begin
     Result := IntToStr(Value);
 end;
 
+function EffectCaption(const Options: TPartyModeOptions; const Settings: TPartyOptionValues;
+  Key, Value: integer): UTF8String;
+begin
+  if (Key < High(Options)) and (Options[Key + 1].CoverageFor <> '') then
+  begin
+    if Value = 0 then Exit(Language.Translate('OPTION_VALUE_OFF'));
+    if Value > 0 then Exit(Format(Language.Translate('PARTY_EFFECT_VALUES'), [Value, Settings[Key + 1]]));
+  end;
+  Result := PartyOptionCaption(Options[Key], Value);
+end;
+
+function ChangeCoverage(const Options: TPartyModeOptions; var Settings: TPartyOptionValues;
+  Key: integer; Increase: boolean): boolean;
+var
+  Coverage: integer;
+begin
+  if (Key >= High(Options)) or (Options[Key + 1].CoverageFor = '') or
+     (Settings[Key] <= 0) then Exit(false);
+  Coverage := Settings[Key + 1];
+  if Increase then Coverage := Min(100, (Coverage div 5 + 1) * 5)
+  else Coverage := Max(0, ((Coverage - 1) div 5) * 5);
+  Result := SetPartyOptionValue(Options, Settings, Key + 1, Coverage);
+end;
+
 function RoundOptionsMode(Mode: integer): integer;
 var
   I: integer;
@@ -229,7 +255,7 @@ begin
     begin
       if RoundSettingsMode[RoundIndex] = Mode then Settings := RoundSettings[RoundIndex]
       else Settings := DefaultSettings(Mode);
-      Captions[Entry] := '[Tab] ' + ConfiguredPartyCaption(Party.Modes[Mode].Options, Settings,
+      Captions[Entry] := ConfiguredPartyCaption(Party.Modes[Mode].Options, Settings,
         Default(TConfiguredPartyPlan));
       Continue;
     end
@@ -241,54 +267,137 @@ begin
       Captions[Entry] := Captions[Entry] + ' - ' +
         PartyOptionCaption(Party.Modes[Mode].Options[0], Value);
     end;
-    if IModeIDs[Entry] = Party_Round_Random then
-      Captions[Entry] := Format(Language.Translate('PARTY_RANDOM_OPTIONS_HINT'), [Captions[Entry]])
-    else
-      Captions[Entry] := Format(Language.Translate('PARTY_MODE_OPTIONS_HINT'), [Captions[Entry]]);
   end;
   UpdateSelectSlideOptions(SelectRound[Row], Captions, Round[Row]);
   SelectsS[SelectRound[Row]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [RoundIndex + 1]);
 end;
 
+function TScreenPartyRounds.Draw: boolean;
+var
+  Mode: integer;
+  Hint: UTF8String;
+begin
+  if HintCap >= 0 then
+  begin
+    Hint := '';
+    if EditingOptions then
+    begin
+      Mode := RoundOptionsMode(RoundMode[Actual + EditingRow]);
+      if (EditingOption < LastOption) and
+         (Party.Modes[Mode].Options[EditingOption + 1].CoverageFor <> '') and
+         (EditingSettings[EditingOption] > 0) then
+      begin
+        Statics[HintCap].KeyCap := '+/-';
+        Hint := Language.Translate('PARTY_LINE_COVERAGE');
+      end
+      else
+      begin
+        Statics[HintCap].KeyCap := 'Esc';
+        Hint := Language.Translate('PARTY_CANCEL_EDIT');
+      end;
+    end
+    else if (Interaction > 0) and (Party.SessionFormat = pfTicTacToe) then
+    begin
+      Mode := FBoardPage * Length(SelectRound) + Interaction - 1;
+      if (Mode < Length(FBoardKeys)) and (FRandomSettings[FBoardKeys[Mode]] > 0) and
+         (FBoardKeys[Mode] < High(FRandomSettings)) and
+         (Party.Modes[RoundOptionsMode(Party_Round_Random)].Options[FBoardKeys[Mode] + 1].CoverageFor <> '') then
+      begin
+        Statics[HintCap].KeyCap := '+/-';
+        Hint := Language.Translate('PARTY_LINE_COVERAGE');
+      end;
+    end
+    else if Interaction > 0 then
+    begin
+      Mode := RoundOptionsMode(SelectedPartyModeId);
+      if (Mode >= 0) and (Length(Party.Modes[Mode].Options) > 0) then
+      begin
+        Statics[HintCap].KeyCap := 'Tab';
+        if SelectedPartyModeId = Party_Round_Random then
+          Hint := Language.Translate('PARTY_ALL_RANDOM')
+        else
+          Hint := Language.Translate('PARTY_EDIT_OPTIONS');
+      end;
+    end;
+    Statics[HintCap].Visible := Hint <> '';
+    Text[HintLabel].Visible := Hint <> '';
+    if Text[HintLabel].Text <> Hint then Text[HintLabel].Text := Hint;
+  end;
+  Result := inherited Draw;
+end;
+
 procedure TScreenPartyRounds.ShowRoundOption;
 var
-  RoundIndex, Mode, Value, Count: integer;
+  RoundIndex, Mode, Value, Count, I, Row, Page, Key: integer;
   Captions: array of UTF8String;
-  Candidate: TPartyOptionValues;
+  Candidate, Keys: TPartyOptionValues;
+  Options: TPartyModeOptions;
+  Heading: UTF8String;
 begin
   RoundIndex := Actual + EditingRow;
   Mode := RoundOptionsMode(RoundMode[RoundIndex]);
+  Options := Party.Modes[Mode].Options;
   if ContinueLegend >= 0 then
-    if EditingOption < LastOption then
-      Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_NEXT')
-    else
-      Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_APPLY');
-  with Party.Modes[Mode].Options[EditingOption] do
-  begin
-    SetLength(Captions, Length(Values));
-    SetLength(EditingValues, Length(Values));
-    OptionIndex := 0;
-    Count := 0;
-    for Value in Values do
+    Text[ContinueLegend].Text := Language.Translate('PARTY_APPLY_EDIT');
+  // Keep the originating round separate from the cursor in the settings list.
+  SetLength(Keys, LastOption + 1);
+  Count := 0;
+  for I := 0 to LastOption do
+    if Options[I].CoverageFor = '' then
     begin
-      Candidate := Copy(EditingSettings);
-      if not SetPartyOptionValue(Party.Modes[Mode].Options, Candidate, EditingOption, Value) then
-        Continue;
-      Captions[Count] := PartyOptionCaption(Party.Modes[Mode].Options[EditingOption], Value);
-      EditingValues[Count] := Value;
-      if Value = EditingSettings[EditingOption] then OptionIndex := Count;
+      if I = EditingOption then EditSlot := Count;
+      Keys[Count] := I;
       Inc(Count);
     end;
-    SetLength(Captions, Count);
-    SetLength(EditingValues, Count);
-    UpdateSelectSlideOptions(SelectRound[EditingRow], Captions, OptionIndex);
-    SelectsS[SelectRound[EditingRow]].Text.Text := Language.Translate(LabelText);
+  Page := EditSlot div Length(SelectRound);
+  EditSlot := EditSlot mod Length(SelectRound);
+  if RoundMode[RoundIndex] = Party_Round_Random then
+    Heading := Language.Translate('PARTY_ALL_RANDOM')
+  else
+    Heading := Format(Language.Translate('PARTY_SELECTMODE'), [RoundIndex + 1]);
+  SelectsS[SelectRoundCount].Text.Text := Heading;
+  RoundCountChoice := 0;
+  UpdateSelectSlideOptions(SelectRoundCount, [Format('%d / %d',
+    [Page + 1, (Count + High(SelectRound)) div Length(SelectRound)])], RoundCountChoice);
+  for Row := 0 to High(SelectRound) do
+  begin
+    I := Page * Length(SelectRound) + Row;
+    SelectsS[SelectRound[Row]].Visible := I < Count;
+    if I >= Count then Continue;
+    Key := Keys[I];
+    with SelectsS[SelectRound[Row]] do
+    begin
+      Text.SingleLineWidth := Max(1, GetX + GetW - GetSBGW - Text.X - 8);
+      Text.Text := StringReplace(Language.Translate(Options[Key].LabelText), ' (%)', '', []);
+    end;
+    SetLength(Captions, 0);
+    OptionChoice[Row] := 0;
+    for Value in Options[Key].Values do
+    begin
+      if Key = EditingOption then
+      begin
+        Candidate := Copy(EditingSettings);
+        if not SetPartyOptionValue(Options, Candidate, Key, Value) then Continue;
+      end
+      else if Value <> EditingSettings[Key] then Continue;
+      I := Length(Captions);
+      SetLength(Captions, I + 1);
+      Captions[I] := EffectCaption(Options, EditingSettings, Key, Value);
+      if Key = EditingOption then
+      begin
+        SetLength(EditingValues, I + 1);
+        EditingValues[I] := Value;
+      end;
+      if Value = EditingSettings[Key] then OptionChoice[Row] := I;
+    end;
+    UpdateSelectSlideOptions(SelectRound[Row], Captions, OptionChoice[Row]);
   end;
+  SetInteraction(EditSlot + 1);
 end;
 
 procedure TScreenPartyRounds.FinishRoundOptions(Accept: boolean);
 var
-  RoundIndex, Mode: integer;
+  RoundIndex, Mode, Row: integer;
 begin
   if Accept then
   begin
@@ -308,7 +417,13 @@ begin
   end;
   EditingSettings := nil;
   EditingValues := nil;
-  UpdateRoundSlide(EditingRow);
+  SelectsS[SelectRoundCount].Text.Text := FCountCaption;
+  UpdateInterface;
+  for Row := 0 to High(SelectRound) do
+  begin
+    SelectsS[SelectRound[Row]].Text.SingleLineWidth := 0;
+    if Actual + Row < RoundCount then UpdateRoundSlide(Row);
+  end;
   if ContinueLegend >= 0 then
     Text[ContinueLegend].Text := Language.Translate('PARTY_ROUNDS_LEGEND_CONTINUE');
   SetInteraction(EditingRow + 1);
@@ -395,7 +510,7 @@ end;
 
 function TScreenPartyRounds.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 var
-  Mode, RoundIndex: integer;
+  Mode, RoundIndex, Next: integer;
 begin
   Result := true;
   if EditingRow >= 0 then
@@ -406,22 +521,33 @@ begin
     case PressedKey of
       SDLK_LEFT, SDLK_RIGHT:
         begin
-          SetInteraction(EditingRow + 1);
+          SetInteraction(EditSlot + 1);
           AudioPlayback.PlaySound(SoundLib.Option);
           if PressedKey = SDLK_LEFT then InteractDec else InteractInc;
-          if not SetPartyOptionValue(Party.Modes[Mode].Options, EditingSettings, EditingOption,
-            EditingValues[OptionIndex]) then
+          SetPartyOptionValue(Party.Modes[Mode].Options, EditingSettings, EditingOption,
+            EditingValues[OptionChoice[EditSlot]]);
+          ShowRoundOption;
+        end;
+      SDLK_PLUS, SDLK_EQUALS, SDLK_KP_PLUS, SDLK_MINUS, SDLK_KP_MINUS:
+        begin
+          if ChangeCoverage(Party.Modes[Mode].Options, EditingSettings, EditingOption,
+            (PressedKey <> SDLK_MINUS) and (PressedKey <> SDLK_KP_MINUS)) then
             ShowRoundOption;
         end;
-      SDLK_TAB:
+      SDLK_UP, SDLK_DOWN, SDLK_TAB:
         if not Repeated then
-          if EditingOption < LastOption then
+        begin
+          Next := EditingOption;
+          repeat
+            if PressedKey = SDLK_UP then Dec(Next) else Inc(Next);
+          until (Next < 0) or (Next > LastOption) or (Party.Modes[Mode].Options[Next].CoverageFor = '');
+          if (Next >= 0) and (Next <= LastOption) then
           begin
-            Inc(EditingOption);
+            EditingOption := Next;
             ShowRoundOption;
           end
-          else
-            FinishRoundOptions(true);
+          else if PressedKey = SDLK_TAB then FinishRoundOptions(true);
+        end;
       SDLK_RETURN:
         if not Repeated then FinishRoundOptions(true);
       SDLK_ESCAPE, SDLK_BACKSPACE: FinishRoundOptions(false);
@@ -481,6 +607,15 @@ begin
       // Up and Down could be done at the same time,
       // but I don't want to declare variables inside
       // functions like this one, called so many times
+      SDLK_PLUS, SDLK_EQUALS, SDLK_KP_PLUS, SDLK_MINUS, SDLK_KP_MINUS:
+        if (Party.SessionFormat = pfTicTacToe) and (Interaction > 0) then
+        begin
+          Mode := RoundOptionsMode(Party_Round_Random);
+          RoundIndex := FBoardPage * Length(SelectRound) + Interaction - 1;
+          if (RoundIndex < Length(FBoardKeys)) and
+             ChangeCoverage(Party.Modes[Mode].Options, FRandomSettings, FBoardKeys[RoundIndex],
+               (PressedKey <> SDLK_MINUS) and (PressedKey <> SDLK_KP_MINUS)) then ShowTileOptions;
+        end;
       SDLK_DOWN:    InteractNext;
       SDLK_UP:      InteractPrev;
       SDLK_RIGHT, SDLK_LEFT:
@@ -494,7 +629,7 @@ begin
               Mode := RoundOptionsMode(Party_Round_Random);
               RoundIndex := FBoardKeys[FBoardPage * Length(SelectRound) + Interaction - 1];
               SetPartyOptionValue(Party.Modes[Mode].Options, FRandomSettings, RoundIndex,
-                Party.Modes[Mode].Options[RoundIndex].Values[FBoardChoice[Interaction - 1]]);
+                Party.Modes[Mode].Options[RoundIndex].Values[OptionChoice[Interaction - 1]]);
             end;
             ShowTileOptions;
             Exit;
@@ -537,18 +672,20 @@ begin
     with SelectsS[SelectRound[Row]] do
     begin
       Text.SingleLineWidth := Max(1, GetX + GetW - GetSBGW - Text.X - 8);
-      Text.Text := Language.Translate(Options[Key].LabelText);
+      Text.Text := StringReplace(Language.Translate(Options[Key].LabelText), ' (%)', '', []);
     end;
     SetLength(Captions, Length(Options[Key].Values));
     for I := 0 to High(Captions) do
-      Captions[I] := PartyOptionCaption(Options[Key], Options[Key].Values[I]);
-    FBoardChoice[Row] := PartyOptionIndex(Options[Key], FRandomSettings[Key]);
-    UpdateSelectSlideOptions(SelectRound[Row], Captions, FBoardChoice[Row]);
+      Captions[I] := EffectCaption(Options, FRandomSettings, Key, Options[Key].Values[I]);
+    OptionChoice[Row] := PartyOptionIndex(Options[Key], FRandomSettings[Key]);
+    UpdateSelectSlideOptions(SelectRound[Row], Captions, OptionChoice[Row]);
   end;
 end;
 
 constructor TScreenPartyRounds.Create;
 var
+  Cap: TThemeStatic;
+  Caption: TThemeText;
   I: integer;
 
 begin
@@ -566,6 +703,22 @@ begin
       ContinueLegend := I;
       Break;
     end;
+
+  HintCap := -1;
+  if ContinueLegend >= 0 then
+    for I := 0 to High(Theme.PartyRounds.Statics) do
+      if SameText(Theme.PartyRounds.Statics[I].Tex, 'ButtonEnter') then
+      begin
+        Cap := Theme.PartyRounds.Statics[I];
+        Caption := Theme.PartyRounds.Text[ContinueLegend];
+        Cap.X := Caption.X + 136;
+        Cap.KeyCap := 'Tab';
+        Caption.X := Cap.X + Cap.W + 8;
+        HintCap := AddStatic(Cap);
+        HintLabel := AddText(Caption);
+        Text[HintLabel].SingleLineWidth := Max(1, 796 - Caption.X);
+        Break;
+      end;
 
   Theme.PartyRounds.SelectRoundCount.oneItemOnly := true;
   Theme.PartyRounds.SelectRoundCount.showArrows := true;
@@ -627,7 +780,7 @@ begin
       // Keep the scoring choice visible alongside the target range.
       for J := 0 to 1 do
         for I := 0 to High(Options) do
-          if ((Options[I].Key = 'personal_performance') = (J = 0)) and Party.BoardOption(Options[I].Key) then
+          if (Options[I].CoverageFor = '') and ((Options[I].Key = 'personal_performance') = (J = 0)) and Party.BoardOption(Options[I].Key) then
           begin
             SetLength(FBoardKeys, Length(FBoardKeys) + 1);
             FBoardKeys[High(FBoardKeys)] := I;

@@ -15,6 +15,7 @@ type
     Values: TPartyOptionValues;
     ValueLabels: TPartyOptionLabels;
     DefaultValue: integer;
+    CoverageFor: UTF8String; // paired with the preceding probability in the editor
     RandomValue: integer; // nonzero for individual challenges in the Random pool
   end;
   TPartyModeOptions = array of TPartyModeOption;
