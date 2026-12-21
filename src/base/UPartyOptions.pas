@@ -157,7 +157,11 @@ var
   Handoff, Multipart, Survival, SharedLines: boolean;
 begin
   if Value('team_voices') > MaxVoices then ClearRule('team_voices', 1);
-  if TeamCount = 1 then ClearRule('handicap');
+  if TeamCount = 1 then
+  begin
+    ClearRule('handicap');
+    ClearRule('blind_lead');
+  end;
   if SoloSinger then
   begin
     ClearRule('shared_lines');

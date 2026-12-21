@@ -38,6 +38,25 @@ begin
       Check((Length(Schema[I].Values) = 2) and (PartyOptionIndex(Schema[I], 2) >= 0),
         'Choir exposes only Off and the existing scored value');
   Settings := ResolvePartyOptions(Schema, nil);
+  Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
+  Check(not Plan.TimedMute and (Plan.BlindLead = 0), 'New modifiers default to off');
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'blind_lead' then Settings[I] := 500
+    else if Schema[I].Key = 'mute_music' then Settings[I] := PartyMuteIntervals
+    else if Schema[I].Key = 'cues' then Settings[I] := 1
+    else if (Schema[I].Key = 'min_target') or (Schema[I].Key = 'max_target') then Settings[I] := 5000;
+  Settings := ResolvePartyOptions(Schema, Settings);
+  Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
+  Check(Plan.TimedMute and (Plan.Effects[ceMuteMusic] = 0) and (Plan.BlindLead = 500) and
+    (Plan.Cues = 1) and (Plan.Target = 5000) and not Plan.ShortSong, 'Race with lead, hidden lyrics and timed mutes');
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'cues' then Settings[I] := 2;
+  Plan := DrawConfiguredPartyPlan(cpkRandom, Schema, Settings);
+  Check(Plan.BlindLead = 0, 'A falling lead cannot reveal permanently hidden notes');
+  DrawCompatibleSingingOptions(Schema, Settings, 1, false, 1, true);
+  for I := 0 to High(Schema) do
+    if Schema[I].Key = 'blind_lead' then Check(Settings[I] = 0, 'No lead in a solo round');
+  Settings := ResolvePartyOptions(Schema, nil);
   for I := 0 to High(Schema) do
     if (Schema[I].Key = 'hold_the_line') or (Schema[I].Key = 'perfect_lines') or
        (Schema[I].Key = 'handicap') or (Schema[I].Key = 'short_song') then Settings[I] := 1
