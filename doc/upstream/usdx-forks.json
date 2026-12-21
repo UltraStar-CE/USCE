@@ -19275,9 +19275,27 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Jukebox seeking",
+            "decision": "not-applicable",
+            "reason": "Both fixes and their merge target the removed Jukebox time bar. USCE singing synchronizes video position in the sing controller and has its own seek handling.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/551",
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/controllers/UScreenSingController.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/551",
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/controllers/UScreenSingController.pas"
+        ],
+        "reason": "Both fixes and their merge target the removed Jukebox time bar. USCE singing synchronizes video position in the sing controller and has its own seek handling.",
+        "reviewedCommitCount": 3
       },
       "previousHead": "5ae61b6dc7440ef534bc12ee77eb95e4a48ee6e0",
       "previousAssessment": {
@@ -68059,9 +68077,29 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Batocera release",
+            "decision": "already-covered",
+            "reason": "The new ARM64 job publishes Batocera images. The merge imports USCE v2026.12.1 (3482db34), already an ancestor, and reconciles the existing -askplayers path with StartSingleSong. USCE already supports -song, -askplayers and -showscores and builds ARM64 packages independently.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/598",
+              "https://github.com/UltraStar-CE/USCE/pull/564",
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/base/UCommandLine.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/598",
+          "https://github.com/UltraStar-CE/USCE/pull/564",
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/base/UCommandLine.pas"
+        ],
+        "reason": "The new ARM64 job publishes Batocera images. The merge imports USCE v2026.12.1 (3482db34), already an ancestor, and reconciles the existing -askplayers path with StartSingleSong. USCE already supports -song, -askplayers and -showscores and builds ARM64 packages independently.",
+        "reviewedCommitCount": 2
       },
       "previousHead": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
       "previousAssessment": {
@@ -72304,9 +72342,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Chart generation",
+            "decision": "not-applicable",
+            "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/603"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/603"
+        ],
+        "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
+        "reviewedCommitCount": 6
       },
       "previousHead": "fa19830a0548cd1fc5d8dd21d3bb05989602e6a5",
       "previousAssessment": {
@@ -73364,9 +73418,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "NVDA review fixes",
+            "decision": "tracked",
+            "reason": "The exact 37e8031 revision of UltraStar-Deluxe/USDX#1539 is tracked by the existing accessibility port. Keep that port in draft pending upstream merge.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/601"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/601"
+        ],
+        "reason": "The exact 37e8031 revision of UltraStar-Deluxe/USDX#1539 is tracked by the existing accessibility port. Keep that port in draft pending upstream merge.",
+        "reviewedCommitCount": 1
       },
       "previousHead": "beee42a7f1bbe88f98c6a7835d457b0077673317",
       "previousAssessment": {
@@ -73511,9 +73581,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Sunshine deployment",
+            "decision": "not-applicable",
+            "reason": "The Docker image, Xvfb permissions, Sunshine installation, VAAPI and microphone bridge serve a NAS to Apple TV streaming setup. USCE has its own phone input and does not ship that streaming stack.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/546"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/546"
+        ],
+        "reason": "The Docker image, Xvfb permissions, Sunshine installation, VAAPI and microphone bridge serve a NAS to Apple TV streaming setup. USCE has its own phone input and does not ship that streaming stack.",
+        "reviewedCommitCount": 5
       }
     },
     {
@@ -73632,9 +73718,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Now playing export",
+            "decision": "not-applicable",
+            "reason": "en-cours.json is a file contract with the fork event site. USCE communicates session state through its existing companion connection.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/616"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/616"
+        ],
+        "reason": "en-cours.json is a file contract with the fork event site. USCE communicates session state through its existing companion connection.",
+        "reviewedCommitCount": 1
       }
     },
     {
@@ -73795,9 +73897,27 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Event site and wheel",
+            "decision": "not-applicable",
+            "reason": "The requests and reactions use the fork event site file bridge. USCE already has companion reactions. The vocal wheel change and its merge target the removed Jukebox screen.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/611",
+              "https://github.com/UltraStar-CE/USCE/pull/615"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/611",
+          "https://github.com/UltraStar-CE/USCE/pull/615"
+        ],
+        "reason": "The requests and reactions use the fork event site file bridge. USCE already has companion reactions. The vocal wheel change and its merge target the removed Jukebox screen.",
+        "reviewedCommitCount": 3
       }
     },
     {
@@ -73970,9 +74090,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Event branch merges",
+            "decision": "already-covered",
+            "reason": "Both merges join the event bridge and Jukebox histories accounted for on the sibling branches. No independent USCE fix.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/615"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/615"
+        ],
+        "reason": "Both merges join the event bridge and Jukebox histories accounted for on the sibling branches. No independent USCE fix.",
+        "reviewedCommitCount": 2
       }
     },
     {
@@ -74067,9 +74203,29 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Pause menu, path entry and CI",
+            "decision": "not-applicable",
+            "reason": "USCE already supports pause and restart. The folder command opens a text field in ScreenOpen, removed in 677ee6e8. Restoring that editor for typed path entry adds no directory browser. USCE supports multiple SongDir entries and -songpath. Windows-only CI would drop supported builds.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/base/UPathUtils.pas",
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/controllers/UScreenSingController.pas",
+              "https://github.com/UltraStar-CE/USCE/commit/677ee6e8"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/base/UPathUtils.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/controllers/UScreenSingController.pas",
+          "https://github.com/UltraStar-CE/USCE/commit/677ee6e8"
+        ],
+        "reason": "USCE already supports pause and restart. The folder command opens a text field in ScreenOpen, removed in 677ee6e8. Restoring that editor for typed path entry adds no directory browser. USCE supports multiple SongDir entries and -songpath. Windows-only CI would drop supported builds.",
+        "reviewedCommitCount": 4
       }
     },
     {
@@ -74308,9 +74464,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "ModernUI renderer",
+            "decision": "not-applicable",
+            "reason": "Roulette, Inter font, icon scaling, 4K and settings changes depend on the fork ModernUI layout and custom widget rendering. They do not address a defect in the shipped Modern theme.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/menu/UMenu.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/menu/UMenu.pas"
+        ],
+        "reason": "Roulette, Inter font, icon scaling, 4K and settings changes depend on the fork ModernUI layout and custom widget rendering. They do not address a defect in the shipped Modern theme.",
+        "reviewedCommitCount": 11
       }
     },
     {
@@ -74453,9 +74625,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Settings and launcher",
+            "decision": "not-applicable",
+            "reason": "The settings screens continue the fork layout. The Python web launcher is a separate process for configuring and starting the game, outside the in-game companion interface.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/UScreenOptions.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/UScreenOptions.pas"
+        ],
+        "reason": "The settings screens continue the fork layout. The Python web launcher is a separate process for configuring and starting the game, outside the in-game companion interface.",
+        "reviewedCommitCount": 2
       }
     },
     {
@@ -74496,9 +74684,25 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+        "assessedAt": "2026-12-21",
+        "scope": "Source comparison of new commits only. No runtime adoption.",
+        "items": [
+          {
+            "area": "Jukebox sorting",
+            "decision": "not-applicable",
+            "reason": "The Ctrl+S action belongs to UScreenJukebox, absent from USCE. There is no matching Jukebox input path to patch.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/UScreenSong.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/screens/UScreenSong.pas"
+        ],
+        "reason": "The Ctrl+S action belongs to UScreenJukebox, absent from USCE. There is no matching Jukebox input path to patch.",
+        "reviewedCommitCount": 1
       }
     }
   ],
