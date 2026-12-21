@@ -47,7 +47,7 @@ type
   TScreenOptionsThemes = class(TOptionsMenu)
     private
       procedure ReloadTheme;
-      procedure ReloadScreens;
+      procedure Leave;
 
     protected
       procedure LoadWidgets; override;
@@ -110,38 +110,14 @@ begin
     case PressedKey of
       SDLK_ESCAPE,
       SDLK_BACKSPACE :
-        begin
-          Ini.Save;
-
-          ReloadScreens;
-
-          AudioPlayback.PlaySound(SoundLib.Back);
-
-          // select theme button in new created options screen
-          ScreenOptions.Interaction := 5;
-
-          FadeTo(@ScreenOptions);
-        end;
+        Leave;
       SDLK_TAB:
         begin
           ScreenPopupHelp.ShowPopup();
         end;
       SDLK_RETURN:
-        begin
-          if SelInteraction = ord(iBackButton) then
-          begin
-            Ini.Save;
-
-            ReloadScreens;
-
-            AudioPlayback.PlaySound(SoundLib.Back);
-
-            // select theme button in new created options screen
-            ScreenOptions.Interaction := 5;
-
-            FadeTo(@ScreenOptions);
-          end;
-        end;
+        if SelInteraction = ord(iBackButton) then
+          Leave;
       SDLK_DOWN:
         InteractNext;
       SDLK_UP :
@@ -257,8 +233,9 @@ begin
   Self.Destroy;
 end;
 
-procedure TScreenOptionsThemes.ReloadScreens;
+procedure TScreenOptionsThemes.Leave;
 begin
+  Ini.Save;
   // Reload all screens, after Theme changed
   if(ActualTheme <> Ini.Theme) or
     (ActualSkin <> Ini.SkinNo) or
@@ -269,6 +246,10 @@ begin
     Ini.Load;
     AudioInputProcessor.UpdateInputDeviceConfig();
   end;
+
+  // UnloadScreens may have freed Self. Use the live menu for navigation.
+  ScreenOptions.Interaction := 5;
+  ScreenOptionsThemes.FadeTo(@ScreenOptions, SoundLib.Back);
 end;
 
 procedure TScreenOptionsThemes.LoadWidgets;

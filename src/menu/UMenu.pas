@@ -1911,18 +1911,19 @@ begin
   if RightMbESC and (MouseButton = SDL_BUTTON_RIGHT) and BtnDown then
   begin
     //if RightMbESC is set, send ESC keypress
-    Result:=ParseInput(SDLK_ESCAPE, 0, true);
+    Exit(ParseInput(SDLK_ESCAPE, 0, true));
   end;
 
   // transfer mousecords to the 800x600 raster we use to draw
   X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
 
+  Action := maNone;
   // allways go to next screen if we don't have any interactions
   if Length(Interactions) = 0 then
   begin
     if (BtnDown) and (MouseButton = SDL_BUTTON_LEFT) then
-      Result := ParseInput(SDLK_RETURN, 0, true);
+      Action := maReturn;
   end
   else
   begin
@@ -1932,8 +1933,6 @@ begin
       //select on mouse-over
       if (nBut <> Interaction) and ((not Scrollable) or ((mX <> X) or (mY <> Y))) then
         SetInteraction(nBut);
-
-      Action := maNone;
 
       if (BtnDown) then
       begin
@@ -1945,13 +1944,6 @@ begin
           else
             Action := maReturn;
         end;
-      end;
-
-        // do the action we have to do ;)
-      case Action of
-        maReturn: Result := ParseInput(SDLK_RETURN, 0, true);
-        maLeft:   Result := ParseInput(SDLK_LEFT, 0, true);
-        maRight:  Result := ParseInput(SDLK_RIGHT, 0, true);
       end;
     end
     else
@@ -2017,6 +2009,13 @@ begin
   end;
   mX := X;
   mY := Y;
+
+  // Input can rebuild all screens and free Self. Dispatch last.
+  case Action of
+    maReturn: Result := ParseInput(SDLK_RETURN, 0, true);
+    maLeft:   Result := ParseInput(SDLK_LEFT, 0, true);
+    maRight:  Result := ParseInput(SDLK_RIGHT, 0, true);
+  end;
 end;
 
 function TMenu.InRegion(X, Y: real; A: TMouseOverRect): boolean;
