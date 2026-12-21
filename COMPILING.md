@@ -84,10 +84,11 @@ check that `make -C dists/windows install` completed successfully, then rerun
 
 #### configure flags
 * `--enable-debug`: Also prints warnings and errors to the console.
-  `Error.log` contains only the latest crash or worker exception, with the
-  message, available stack trace, build and time. A normal restart leaves it
-  intact. For startup details, warnings and other diagnostics, use
-  `Session.log`. Song import problems remain in `SongError.log`.
+  `Error.log` lists errors and exceptions in order, with a number and time
+  for each. The first error of a new run starts a fresh list. A clean run
+  leaves the previous list intact. `Session.log` contains startup details,
+  warnings and full stack traces from the current run. Song import errors
+  stay in `SongError.log`.
 * `--with-portaudio`: This is the default on Linux and macOS. Windows uses SDL for playback and microphone input.
 * `--without-portaudio`: Use SDL audio input instead.
   This should support newer platforms like PulseAudio and PipeWire.

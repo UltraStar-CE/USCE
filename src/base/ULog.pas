@@ -69,6 +69,7 @@ const
 type
   TLog = class
   private
+    ErrorCount: integer;
     SessionLogFile:        TextFile;
     SessionLogFileOpened:  boolean;
     SongLogFile:         TextFile;
@@ -87,6 +88,7 @@ type
     // level of messages written to the log-file
     LogFileLevel: integer;
 
+    procedure WriteErrorEntry(const Text: string);
     procedure LogToFile(const Text: string; const LogName: string;
             var LogFileOpened: boolean; var LogFile: TextFile;
             Immediate: boolean = false);
@@ -189,7 +191,7 @@ begin
         Report := Report + 'Message: ' + Exception(ExceptObject).Message + LineEnding;
     end;
     Trace := Platform.GetBacktraceFunction();
-    Report := Report + Trace(ExceptAddr);
+    Report := Report + 'Stack trace:' + LineEnding + Trace(ExceptAddr);
     for I := 0 to ExceptFrameCount - 1 do
       Report := Report + LineEnding + Trace(ExceptFrames[I]);
     Log.LogExceptionReport(Report);
@@ -422,32 +424,50 @@ begin
   end;
 end;
 
-procedure TLog.LogExceptionReport(const Report: string);
+procedure TLog.WriteErrorEntry(const Text: string);
 var
-  Details: string;
+  Details, Path: string;
   Stream: TFileStream;
 begin
-  // Only a new failure replaces Error.log. Keep it available across restarts,
-  // even when writing the buffered session log has already failed.
   if not FileOutputEnabled then Exit;
   EnterCriticalSection(Lock);
   try
     try
-      Details := Report + LineEnding + LineEnding + Title + LineEnding +
-        FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + LineEnding;
-      Stream := TFileStream.Create(LogPath.Append('Error.log').ToNative, fmCreate);
+      // Only the first error of a new session starts a new list. A clean
+      // restart leaves the previous report intact, even if Session.log fails.
+      Path := LogPath.Append('Error.log').ToNative;
+      Details := IntToStr(ErrorCount + 1) + ') ' + FormatDateTime('hh:nn:ss', Now) +
+        '  ' + Text + LineEnding;
+      if (ErrorCount = 0) or not FileExists(Path) then
+      begin
+        Details := Title + ' - ' + FormatDateTime('yyyy-mm-dd', Now) + LineEnding + Details;
+        Stream := TFileStream.Create(Path, fmCreate);
+      end
+      else
+        Stream := TFileStream.Create(Path, fmOpenWrite or fmShareDenyWrite);
       try
+        Stream.Seek(0, soEnd);
         Stream.WriteBuffer(Details[1], Length(Details) * SizeOf(Char));
+        Inc(ErrorCount);
       finally
         Stream.Free;
       end;
     except
-      // Never replace the original exception with an I/O failure.
+      // Report writing must never replace the original error.
     end;
   finally
     LeaveCriticalSection(Lock);
   end;
+end;
 
+procedure TLog.LogExceptionReport(const Report: string);
+var
+  Stack: integer;
+begin
+  if not FileOutputEnabled then Exit;
+  Stack := Pos(LineEnding + 'Stack trace:', Report);
+  if Stack > 0 then WriteErrorEntry(Copy(Report, 1, Stack - 1))
+  else WriteErrorEntry(Report);
   try
     LogToFile('EXCEPTION: ' + Report, 'Session.log', SessionLogFileOpened, SessionLogFile, true);
   except
@@ -498,6 +518,7 @@ begin
     // write message to log-file
     if (Level <= LogFileLevel) then
     begin
+      if Level <= LOG_LEVEL_ERROR_MAX then WriteErrorEntry(LogMsg);
       LogToFile(LogMsg, 'Session.log', SessionLogFileOpened, SessionLogFile,
         Level <= LOG_LEVEL_ERROR_MAX);
     end;
@@ -506,7 +527,6 @@ begin
   // exit application on criticial errors (cannot be turned off)
   if (Level <= LOG_LEVEL_CRITICAL_MAX) then
   begin
-    LogExceptionReport('Critical error: ' + Text);
     ShowMessage(Text, mtError);
     Halt;
   end;

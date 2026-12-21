@@ -49,7 +49,7 @@ body:
     id: evidence
     attributes:
       label: Additional information
-      description: For a crash, attach Error.log. For startup or device problems, include Session.log if available. Include hardware or settings only where relevant. Remove private information from attachments.
+      description: Attach Error.log. For crashes, startup or device problems, also attach Session.log before restarting the game. Include hardware or settings only where relevant. Remove private information from attachments.
   - type: textarea
     id: testing
     attributes:
