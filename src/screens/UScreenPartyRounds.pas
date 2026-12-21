@@ -241,7 +241,10 @@ begin
       Captions[Entry] := Captions[Entry] + ' - ' +
         PartyOptionCaption(Party.Modes[Mode].Options[0], Value);
     end;
-    Captions[Entry] := Format(Language.Translate('PARTY_MODE_OPTIONS_HINT'), [Captions[Entry]]);
+    if IModeIDs[Entry] = Party_Round_Random then
+      Captions[Entry] := Format(Language.Translate('PARTY_RANDOM_OPTIONS_HINT'), [Captions[Entry]])
+    else
+      Captions[Entry] := Format(Language.Translate('PARTY_MODE_OPTIONS_HINT'), [Captions[Entry]]);
   end;
   UpdateSelectSlideOptions(SelectRound[Row], Captions, Round[Row]);
   SelectsS[SelectRound[Row]].Text.Text := Format(Language.Translate('PARTY_SELECTMODE'), [RoundIndex + 1]);
@@ -314,9 +317,7 @@ end;
 
 function TScreenPartyRounds.DefaultSettings(Mode: integer): TPartyOptionValues;
 begin
-  if (Mode >= 0) and (Party.Modes[Mode].Name = Party_Formation_Mode) then
-    Result := ResolvePartyOptions(Party.Modes[Mode].Options, FRandomSettings)
-  else if Mode >= 0 then
+  if Mode >= 0 then
     Result := ResolvePartyOptions(Party.Modes[Mode].Options, nil)
   else
     Result := nil;
@@ -462,7 +463,9 @@ begin
           if (SelectedPartyModeId <> Party_Round_Random) and (Party.Modes[Mode].SingingOptionCount > 0) then
             LastOption := Party.Modes[Mode].SingingOptionCount - 1;
           RoundIndex := Actual + EditingRow;
-          if (RoundMode[RoundIndex] <> Party_Round_Random) and (RoundSettingsMode[RoundIndex] = Mode) then
+          if RoundMode[RoundIndex] = Party_Round_Random then
+            EditingSettings := Copy(FRandomSettings)
+          else if RoundSettingsMode[RoundIndex] = Mode then
             EditingSettings := Copy(RoundSettings[RoundIndex])
           else
             EditingSettings := DefaultSettings(Mode);
@@ -601,7 +604,11 @@ begin
   else
   begin
     RandomMode := RoundOptionsMode(Party_Round_Random);
-    if RandomMode >= 0 then FRandomSettings := Ini.LoadPartyRandomOptions(Party.Modes[RandomMode].Options);
+    if RandomMode >= 0 then
+      if Party.SessionFormat = pfRegular then
+        FRandomSettings := Ini.LoadPartyRandomOptions(RandomPartySchema(Party.Modes[RandomMode].Options))
+      else
+        FRandomSettings := Ini.LoadPartyRandomOptions(Party.Modes[RandomMode].Options, true);
   end;
 
   if Party.SessionFormat = pfTicTacToe then

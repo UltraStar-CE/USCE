@@ -108,10 +108,21 @@ begin
   begin
     Count := Value(ConfiguredEffectKeys[Effect], Plan.Effects[Effect]);
     if Count > 0 then
-      Detail(StringReplace(Language.Translate('PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect])),
-        '%', IntToStr(Count) + '%', []));
+    begin
+      if Pending then
+        Detail(StringReplace(Language.Translate('PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect])),
+          '%', IntToStr(Count) + '%', []))
+      else
+        Detail(Language.Translate('PARTY_DROP_' + UpperCase(ConfiguredEffectKeys[Effect])));
+    end;
   end;
   if Plan.TimedMute or (Pending and (Value('mute_music', 0) = PartyMuteIntervals)) then Detail(Language.Translate('MODE_DEAF_NAME'));
+  for Count := 0 to Min(High(Schema), High(Values)) do
+    if Values[Count] = 1 then
+    begin
+      if Schema[Count].Key = 'key_change' then Detail(Language.Translate('PARTY_RANDOM_KEY'));
+      if Schema[Count].Key = 'speed_changes' then Detail(Language.Translate('PARTY_RANDOM_SPEED'));
+    end;
   if Extra > 1 then Result := Result + ' (+' + IntToStr(Extra - 1) + ')';
 end;
 
