@@ -39,11 +39,35 @@ begin
   ExpectCount(2); // A transport loss cannot erase singers or live scores.
   if RemoteInputProcessor.AssignedPlayerId(1) <> 'one' then
     raise Exception.Create('Temporary transport loss changed the singer identity');
+  Ini.SelectInputBackendConfig('SDL');
   SetLength(Ini.InputDeviceConfig, 1);
   SetLength(Ini.InputDeviceConfig[0].ChannelToPlayerMap, 1);
   Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 7;
   Device := TTestDevice.Create;
   Device.CfgIndex := 0;
+  SetLength(Device.CaptureChannel, 2);
+  SetLength(Device.ChannelName, 2);
+  Device.ChannelName[1] := 'Mic B';
+  if (Device.ChannelLabel(0) <> '1') or (Device.ChannelLabel(1) <> '2: Mic B') or
+     (Device.ChannelLabel(2) <> '3') then
+    raise Exception.Create('Driver names must preserve the one-based channel number');
+  Ini.InputDeviceConfig[0].Name := 'USB mic';
+  Ini.MicDelay := 120;
+  Ini.SelectInputBackendConfig('PortAudio.ALSA');
+  if Length(Ini.InputDeviceConfig) <> 0 then raise Exception.Create('New backend has stale devices');
+  SetLength(Ini.InputDeviceConfig, 1);
+  if not Ini.FindInputDeviceConfigInOtherBackends('USB mic', Ini.InputDeviceConfig[0]) then
+    raise Exception.Create('Missing seed for the same microphone');
+  Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 3;
+  Ini.MicDelay := 90;
+  Ini.SelectInputBackendConfig('SDL');
+  if (Ini.MicDelay <> 120) or (Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] <> 7) then
+    raise Exception.Create('Switching overwrote the original backend');
+  Ini.SelectInputBackendConfig('PortAudio.ALSA');
+  if (Ini.MicDelay <> 90) or (Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] <> 3) or
+     (Ini.SlotDelay[0] <> 24) or (RemoteInputProcessor.AssignedPlayerId(1) <> 'one') then
+    raise Exception.Create('Switching lost backend settings, slot timing or a phone');
+  Ini.SelectInputBackendConfig('SDL');
   SetLength(AudioInputProcessor.DeviceList, 1);
   AudioInputProcessor.DeviceList[0] := Device;
   ExpectCount(7);

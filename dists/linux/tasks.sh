@@ -507,7 +507,7 @@ task_usce() {
 	python3 tools/test_native_relay.py
 	python3 tools/stage-phone-audio.py --platform linux --openssl-license /usr/share/doc/libssl-dev/copyright --openssl-license /usr/share/common-licenses/Apache-2.0
 	bash ./autogen.sh
-	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio --with-libprojectM
+	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --with-portaudio --with-libprojectM
 	sleep 1
 	# The game and regression builds both pass these flags directly to ld.
 	local -x LDFLAGS="-O2 --sort-common --as-needed -z relro"
@@ -600,6 +600,8 @@ if [ "$1" == "all_deps" ]; then
 	echo
 
 	task_sqlite
+	echo
+	task_portaudio
 	echo
 	echo
 
