@@ -310,6 +310,7 @@ implementation
 
 uses
   UJoystick,
+  UAccessibility,
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
@@ -390,6 +391,9 @@ begin
 
     // Controller X uses a non-printing key. A keyboard refresh must not reset scores.
     if ControllerKeyInput and (PressedKey = SDLK_AC_REFRESH) then PressedKey := SDLK_R;
+    // accessibility keys (F5-F9): time, line announcement, guide tone, repeat line, ratings
+    if AccSingKey(PressedKey) then
+      Exit;
 
     // check normal keys
     case PressedKey of
@@ -3031,6 +3035,7 @@ begin
       CurrentPlayer.SentenceFinalized[Track][SentenceIndex] := true;
 
       // spawn rating pop-up
+      if ShowEffects then AccLineRating(PlayerIndex, Round(EnsureRange(LinePerfection, 0.0, 1.0) * 8));
       if Scores <> nil then
         if ShowEffects then Scores.SpawnPopUp(PlayerIndex, LinePerfection, CurrentPlayer.ScoreTotalInt)
         else Scores.SetScore(PlayerIndex, CurrentPlayer.ScoreTotalInt);
