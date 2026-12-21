@@ -1,6 +1,6 @@
 program input_roster_test;
 {$mode Delphi}{$H+}
-uses {$IFDEF UNIX}cthreads,{$ENDIF}SysUtils, UIni, URecord, URemoteInput, UPhoneAudio;
+uses {$IFDEF UNIX}cthreads,{$ENDIF}SysUtils, UIni, ULog, UMusic, URecord, URemoteInput, UPhoneAudio;
 type TTestDevice = class(TAudioInputDevice)
   function Stop: boolean; override;
 end;
@@ -95,6 +95,22 @@ begin
     ExpectCount(0); // Enabling the receiver must never invent a local microphone.
     PhoneAudio.Stop;
   end;
+  // The missing SDL mic still owns slot 3. Seed only the free slot from ALSA.
+  Ini.InputDeviceConfig[0].Name := 'Disconnected mic';
+  Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 3;
+  Ini.SelectInputBackendConfig('PortAudio.ALSA');
+  SetLength(Ini.InputDeviceConfig[0].ChannelToPlayerMap, 2);
+  Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] := 4;
+  Ini.SelectInputBackendConfig('SDL');
+  Device.Name := 'USB mic';
+  Device.AudioFormat := TAudioFormatInfo.Create(2, 48000, asfS16);
+  Log := TLog.Create;
+  AudioInputProcessor.UpdateInputDeviceConfig;
+  FreeAndNil(Log);
+  if (Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] <> 3) or
+     (Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[0] <> CHANNEL_OFF) or
+     (Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[1] <> 4) then
+    raise Exception.Create('Seeding must reserve offline slots and still copy free slots');
   SetLength(AudioInputProcessor.DeviceList, 0);
   Device.Free;
   Ini.Free;

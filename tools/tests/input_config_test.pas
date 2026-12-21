@@ -1,0 +1,88 @@
+program input_config_test;
+{$mode Delphi}{$H+}
+{$I switches.inc}
+uses
+  {$IFDEF UNIX}cthreads,{$ENDIF}
+  SysUtils, IniFiles, UIni, ULog, UMusic, UPath;
+
+type
+  TTestIni = class(TIni);
+
+procedure Check(OK: boolean; const MessageText: string);
+begin
+  if not OK then raise Exception.Create(MessageText);
+end;
+
+procedure TestRecordingConfig(const FileName: string);
+var
+  Config: TMemIniFile;
+  Expected: UTF8String;
+begin
+  Ini.FileName := Path(UTF8String(FileName));
+  Config := TMemIniFile.Create(FileName);
+  try
+    TTestIni(Ini).LoadInputDeviceCfg(Config);
+    Check(Ini.AudioInput = AUDIO_INPUT_SDL, 'Fresh installs must use SDL');
+    Config.WriteString('Record', 'DeviceName[1]', 'USB mic');
+    Config.WriteInteger('Record', 'Channel2[1]', 3);
+    Config.UpdateFile;
+    TTestIni(Ini).LoadInputDeviceCfg(Config);
+  finally
+    Config.Free;
+  end;
+{$IF Defined(USCE_APPIMAGE) or not Defined(UsePortaudioInput) or Defined(MSWINDOWS)}
+  Expected := AUDIO_INPUT_SDL;
+{$ELSEIF Defined(DARWIN)}
+  Expected := AUDIO_INPUT_PORTAUDIO_COREAUDIO;
+{$ELSE}
+  Expected := AUDIO_INPUT_PORTAUDIO_ALSA;
+{$IFEND}
+  Check(Ini.AudioInput = Expected, 'Wrong legacy input driver: ' + Ini.AudioInput);
+  Ini.SaveRecordingAssignments; // Startup saves before the first device scan.
+  Config := TMemIniFile.Create(FileName);
+  try
+    Check(Config.ReadInteger('Record', 'ConfigVersion', 0) = 2, 'Migration was not saved');
+    Check(Config.ReadInteger('Record', 'Channel2[1]', 0) = 3, 'Legacy assignment lost');
+    TTestIni(Ini).LoadInputDeviceCfg(Config);
+    Ini.SelectInputBackendConfig(Ini.AudioInput);
+    Check((Ini.AudioInput = Expected) and (Length(Ini.InputDeviceConfig) = 1) and
+      (Ini.InputDeviceConfig[0].Name = 'USB mic') and
+      (Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] = 3), 'Migrated assignment lost');
+
+    Config.WriteInteger('Record', 'ConfigVersion', 3);
+    Config.WriteString('Record', 'PendingAudioInput', 'Other');
+    Config.WriteString('Record.Other', 'CustomSetting', 'keep');
+    Config.WriteString('Record.' + Expected, 'CustomSetting', 'keep');
+    Config.UpdateFile;
+    TTestIni(Ini).LoadInputDeviceCfg(Config);
+  finally
+    Config.Free;
+  end;
+  Ini.SaveRecordingAssignments;
+  Ini.SetPendingAudioInput('');
+  Config := TMemIniFile.Create(FileName);
+  try
+    Check((Config.ReadInteger('Record', 'ConfigVersion', 0) = 3) and
+      (Config.ReadString('Record', 'PendingAudioInput', '') = 'Other') and
+      (Config.ReadString('Record.Other', 'CustomSetting', '') = 'keep') and
+      (Config.ReadString('Record.' + Expected, 'CustomSetting', '') = 'keep'),
+      'Overwrote newer recording settings');
+  finally
+    Config.Free;
+  end;
+end;
+
+var FileName: string;
+begin
+  Log := TLog.Create;
+  Ini := TTestIni.Create;
+  FileName := GetTempFileName(GetCurrentDir, 'mic');
+  try
+    TestRecordingConfig(FileName);
+  finally
+    DeleteFile(FileName);
+    FreeAndNil(Ini);
+    FreeAndNil(Log);
+  end;
+  WriteLn('PASS: recording config migration and newer settings preservation');
+end.
