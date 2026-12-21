@@ -1345,10 +1345,10 @@ begin
   if (Length(newDevices) = 0) then
     Exit;
 
-  // players already on a present device of this backend
-  for deviceIndex := 0 to High(DeviceList) do
+  // Offline devices still own their saved slots when they reconnect.
+  for deviceIniIndex := 0 to High(Ini.InputDeviceConfig) do
   begin
-    deviceCfg := @Ini.InputDeviceConfig[DeviceList[deviceIndex].CfgIndex];
+    deviceCfg := @Ini.InputDeviceConfig[deviceIniIndex];
     for channelIndex := 0 to High(deviceCfg.ChannelToPlayerMap) do
     begin
       if (deviceCfg.ChannelToPlayerMap[channelIndex] <> CHANNEL_OFF) then
