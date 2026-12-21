@@ -49,7 +49,8 @@ uses
 type
   TScreenOptionsLyrics = class(TOptionsMenu)
     private
-      LyricEngine:   array [0..1] of TLyricEngine;
+      LyricEngine:   TLyricEngine;
+      SecondSample:  boolean;
       GermanLine:     TLine;
       FrenchLine:     TLine;
       SpanishLine:    TLine;
@@ -180,12 +181,13 @@ begin
   // Back is outside the scrollable widget area.
   if Length(Button) > 0 then
     PreviewY := Max(PreviewY, Ceil(Button[High(Button)].Y + Button[High(Button)].H + 15));
-  PreviewHeight := Max(1, Min(40, (530 - PreviewY - 20) div 4));
+  // Leave the footer clear. Alternate the two sample pairs instead of
+  // squeezing four lines and a gap below the Back button.
+  PreviewHeight := Max(1, Min(40, (550 - PreviewY) div 2));
 
-  // lyric sample engine 1
-  LyricEngine[0] := TLyricEngine.Create(
-      80, PreviewY, 640, PreviewHeight,
-      80, PreviewY + PreviewHeight, 640, PreviewHeight);
+  LyricEngine := TLyricEngine.Create(
+      80, PreviewY, RenderW - 160, PreviewHeight,
+      80, PreviewY + PreviewHeight, RenderW - 160, PreviewHeight);
 
   // build German line data
   SetLength(GermanLine.Notes, Length(LyricsGerman));
@@ -209,11 +211,6 @@ begin
     FrenchLine.Notes[i].Duration  := Trunc(PREVIEW_LOOP_BEATS/Length(LyricsFrench));
     FrenchLine.Notes[i].Text      := LyricsFrench[i];
   end;
-
-  // lyric sample engine 2
-  LyricEngine[1] := TLyricEngine.Create(
-      80, PreviewY + 2 * PreviewHeight + 20, 640, PreviewHeight,
-      80, PreviewY + 3 * PreviewHeight + 20, 640, PreviewHeight);
 
   // build Spanish line data
   SetLength(SpanishLine.Notes, Length(LyricsSpanish));
@@ -242,47 +239,38 @@ begin
 end;
 
 destructor TScreenOptionsLyrics.Destroy;
-var
-  i: Integer;
 begin
-  for i := Low(LyricEngine) to High(LyricEngine) do
-    LyricEngine[i].Free;
+  LyricEngine.Free;
   inherited Destroy;
 end;
 
 procedure TScreenOptionsLyrics.RebuildLines;
-var
-  i: Integer;
 begin
-  for i := Low(LyricEngine) to High(LyricEngine) do
+  LyricEngine.Clear;
+  if SecondSample then
   begin
-    LyricEngine[i].Clear;
+    LyricEngine.AddLine(@SpanishLine);
+    LyricEngine.AddLine(@PolishLine);
+  end
+  else
+  begin
+    LyricEngine.AddLine(@GermanLine);
+    LyricEngine.AddLine(@FrenchLine);
   end;
-  LyricEngine[0].AddLine(@GermanLine);
-  LyricEngine[0].AddLine(@FrenchLine);
-  LyricEngine[1].AddLine(@SpanishLine);
-  LyricEngine[1].AddLine(@PolishLine);
 end;
 
 procedure TScreenOptionsLyrics.LyricSample;
 var
-  i:        Integer;
   AnimBeat: real;
 begin
   if (Ini.LyricsFont <> LastFontFamily) or (Ini.LyricsStyle <> LastFontStyle) then
   begin
-    for i := Low(LyricEngine) to High(LyricEngine) do
-    begin
-      LyricEngine[i].FontFamily := Ini.LyricsFont;
-      LyricEngine[i].FontStyle  := Ini.LyricsStyle;
-    end;
-    if ((LastFontFamily = -1) or (LastFontStyle = -1)) then
+    LyricEngine.FontFamily := Ini.LyricsFont;
+    LyricEngine.FontStyle := Ini.LyricsStyle;
+    if (LastFontFamily = -1) or (LastFontStyle = -1) then
       RebuildLines
     else
-    begin
-      for i := Low(LyricEngine) to High(LyricEngine) do
-        LyricEngine[i].UpdateLineMetrics;
-    end;
+      LyricEngine.UpdateLineMetrics;
     LastFontFamily           := Ini.LyricsFont;
     LastFontStyle            := Ini.LyricsStyle;
   end;
@@ -291,28 +279,28 @@ begin
 
   // when the beat wraps back to the start, rebuild lines to reset engine state
   if AnimBeat < LastAnimBeat then
+  begin
+    SecondSample := not SecondSample;
     RebuildLines;
+  end;
   LastAnimBeat := AnimBeat;
 
-  for i := Low(LyricEngine) to High(LyricEngine) do
-  begin
-    // current lyrics
-    LyricEngine[i].LineColor_act.R := 0;
-    LyricEngine[i].LineColor_act.G := 0.6;
-    LyricEngine[i].LineColor_act.B := 1;
+  // current lyrics
+  LyricEngine.LineColor_act.R := 0;
+  LyricEngine.LineColor_act.G := 0.6;
+  LyricEngine.LineColor_act.B := 1;
 
-    // current line
-    LyricEngine[i].LineColor_en.R := 1;
-    LyricEngine[i].LineColor_en.G := 1;
-    LyricEngine[i].LineColor_en.B := 1;
+  // current line
+  LyricEngine.LineColor_en.R := 1;
+  LyricEngine.LineColor_en.G := 1;
+  LyricEngine.LineColor_en.B := 1;
 
-    // next line
-    LyricEngine[i].LineColor_dis.R := 1;
-    LyricEngine[i].LineColor_dis.G := 1;
-    LyricEngine[i].LineColor_dis.B := 1;
+  // next line
+  LyricEngine.LineColor_dis.R := 1;
+  LyricEngine.LineColor_dis.G := 1;
+  LyricEngine.LineColor_dis.B := 1;
 
-    LyricEngine[i].Draw(AnimBeat);
-  end;
+  LyricEngine.Draw(AnimBeat);
 end;
 
 procedure TScreenOptionsLyrics.OnShow;
