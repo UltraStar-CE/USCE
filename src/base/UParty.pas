@@ -69,7 +69,7 @@ type
   TParty_ModeInfo = record
     Name: String; // name of this mode
     Options: TPartyModeOptions;
-    DefaultTarget, DefaultCues: integer;
+    DefaultTarget, DefaultCues, SingingOptionCount: integer;
     ThresholdRanking: boolean;
     RawHighscores: boolean;
     LegacyRule: TPartyLegacyRule;
@@ -615,6 +615,7 @@ procedure TPartyGame.DefaultModeInfo(var Info: TParty_ModeInfo);
 begin
   Info.DefaultTarget := 0;
   Info.DefaultCues := 0;
+  Info.SingingOptionCount := 0;
   Info.ThresholdRanking := false;
   Info.Name := 'undefined';
   Info.Options := nil;
@@ -659,7 +660,7 @@ procedure TPartyGame.RegisterStockPresets;
     Mode.LegacyRule := Rule;
     Mode.DefaultCues := Cues;
     if Rule = plrMissedLines then Mode.TeamCount := 1 shl (2 - 1);
-    if Rule in [plrBlindLead, plrHoldRating] then Mode.TeamCount := Mode.TeamCount and not 1;
+    if Rule = plrHoldRating then Mode.TeamCount := Mode.TeamCount and not 1;
     SetLength(Mode.Options, 1);
     Mode.Options[0].Key := Key;
     Mode.Options[0].LabelText := LabelText;
@@ -678,10 +679,10 @@ procedure TPartyGame.RegisterStockPresets;
     Mode.RawHighscores := true;
     if Kind = cpkHandicap then Mode.TeamCount := 1 shl (2 - 1);
     Mode.Options := ConfiguredPartyOptions(Kind, SupportedSongVoices, PartyScoredChoirSupported, true);
+    Mode.SingingOptionCount := Length(Mode.Options);
     RegisterMode(Mode);
   end;
 const
-  HideLyrics = 1;
   HideNotes = 2;
 var
   TeamDuel, Performance: TParty_ModeInfo;
@@ -701,13 +702,6 @@ begin
   TeamDuel.CanParty := true;
   TeamDuel.PlayerCount := High(Integer) and not 1; // At least two members on every team.
   RegisterMode(TeamDuel);
-  Add('Blind', 0, HideNotes);
-  Add('BlindLyrics', 0, HideLyrics);
-  Add('BlindTotal', 0, HideLyrics or HideNotes);
-  Add('deaf', 0, 0, plrDeaf);
-  Add('shortsong', 0, 0, plrShortSong);
-  AddLegacy('500blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 500);
-  AddLegacy('1000blind', plrBlindLead, 0, 'lead', 'PARTY_OPTION_BLIND_LEAD', [250, 500, 750, 1000], 1000);
   AddLegacy('holdtheline', plrHoldRating, 0, 'full_rating_percent',
     'PARTY_OPTION_FULL_RATING_PERCENT', [50, 60, 75, 90, 100], 75);
   AddLegacy('holdthelineblind', plrHoldRating, HideNotes, 'full_rating_percent',
@@ -1003,12 +997,8 @@ begin
       if I < Length(Options) then Settings := Options[I];
       if (Mode = Party_Round_Random) and (Custom >= 0) then
       begin
-        Mode := Custom;
-        Settings := FormationDefaults;
-      end;
-      if (Mode >= 0) and (Mode = Custom) then
-      begin
-        Settings := ResolvePartyOptions(Modes[Custom].Options, Settings);
+        // Only Random may replace the selected singing rules with a quiz or audience activity.
+        Settings := ResolvePartyOptions(Modes[Custom].Options, FormationDefaults);
         Mode := DrawSessionMode(Custom, Settings);
         if (Mode >= 0) and (Mode <> Custom) then
           Settings := ActivitySettings(Modes[Mode], Modes[Custom], Settings);
@@ -1774,17 +1764,17 @@ begin
   if Length(Modes[Mode].Options) > 0 then Threshold := Modes[Mode].Options[0].DefaultValue;
   if Length(Rounds[CurRound].Options) > 0 then Threshold := Rounds[CurRound].Options[0];
   ChartEndBeat := 0;
-  if (Rule in [plrHoldRating, plrMissedLines, plrShortSong]) and Assigned(CurrentSong) and
+  if Assigned(CurrentSong) and
      (Length(CurrentSong.Tracks) > 0) then
   begin
     Count := 0;
-    if Rule in [plrMissedLines, plrShortSong] then SetLength(LineEnds, Length(CurrentSong.Tracks[0].Lines));
+    if Rule = plrMissedLines then SetLength(LineEnds, Length(CurrentSong.Tracks[0].Lines));
     for Index := 0 to High(CurrentSong.Tracks[0].Lines) do
       with CurrentSong.Tracks[0].Lines[Index] do
       begin
         if Length(Notes) = 0 then Continue;
         ChartEndBeat := Notes[High(Notes)].StartBeat + Notes[High(Notes)].Duration;
-        if (Rule = plrShortSong) or ((Rule = plrMissedLines) and (ScoreValue > 0)) then
+        if (Rule = plrMissedLines) and (ScoreValue > 0) then
         begin
           LineEnds[Count] := ChartEndBeat;
           Inc(Count);
@@ -1800,39 +1790,17 @@ var
   Scores: TPartyRoundScores;
   Ratings: array of double;
   Lane: integer;
-  Hidden: cardinal;
-  Visible, Changed: boolean;
 begin
   if FLegacyRule.Rule = plrNone then Exit;
-  if FLegacyRule.Rule = plrDeaf then
-  begin
-    if FLegacyRule.AdvanceMute(GetTickCount64) and Assigned(AudioPlayback) then
-      AudioPlayback.SetPerformanceMute(FLegacyRule.Muted, FLegacyRule.Muted);
-    Exit;
-  end;
   if FLegacyRule.Rule = plrHoldRating then
   begin
     SetLength(Ratings, Length(Player));
     for Lane := 0 to High(Player) do Ratings[Lane] := ScreenSing.Scores.Players[Lane].RBPos;
   end
-  else if FLegacyRule.Rule in [plrBlindLead, plrMissedLines] then
+  else if FLegacyRule.Rule = plrMissedLines then
   begin
     SetLength(Scores, Length(Player));
     for Lane := 0 to High(Player) do Scores[Lane] := Player[Lane].ScoreTotalInt;
-  end;
-  if FLegacyRule.Rule = plrBlindLead then
-  begin
-    Hidden := BlindLeadHiddenMask(Scores, FLegacyRule.Threshold);
-    Changed := false;
-    for Lane := 0 to High(Scores) do
-    begin
-      Visible := Hidden and (cardinal(1) shl Lane) = 0;
-      if ScreenSing.Settings.NotesVisible[Lane] = Visible then Continue;
-      ScreenSing.Settings.NotesVisible[Lane] := Visible;
-      Changed := true;
-    end;
-    if Changed then ScreenSing.ApplySettings;
-    Exit;
   end;
   FLegacyRule.Advance(LyricsState.MidBeat, Scores, Ratings);
   if FLegacyRule.Reached then ScreenSing.EndSong;
@@ -2016,6 +1984,9 @@ var
   Scores, Presented: TPartyRaceScores;
   Team: integer;
   ShouldRank: boolean;
+  Lane: integer;
+  Hidden: cardinal;
+  Visible, Changed: boolean;
 begin
   if Rounds[CurRound].RankingSet then Exit;
   if not Finishing then
@@ -2032,6 +2003,19 @@ begin
     if Survival <> csNone then
       for Team := 0 to High(Presented) do
         if FConfiguredSurvival.Eliminated[Team] > 0 then Presented[Team] := FConfiguredSurvival.Frozen[Team];
+    if not Finishing and (BlindLead > 0) then
+    begin
+      Hidden := BlindLeadHiddenMask(Presented, BlindLead);
+      Changed := false;
+      for Lane := 0 to High(Player) do
+      begin
+        Visible := Hidden and (cardinal(1) shl (Lane div Voices)) = 0;
+        if ScreenSing.Settings.NotesVisible[Lane] = Visible then Continue;
+        ScreenSing.Settings.NotesVisible[Lane] := Visible;
+        Changed := true;
+      end;
+      if Changed then ScreenSing.ApplySettings;
+    end;
     FConfiguredPresentation.Publish(Presented, FConfiguredSurvival.Eliminated);
     if Survival = csNone then
       ShouldRank := Finishing or FConfiguredHalfReached or PartyRaceTargetReached(Scores, Target)

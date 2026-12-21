@@ -68,7 +68,7 @@ type
       RoundSettingsMode: array of integer;
       FRandomSettings: TPartyOptionValues;
       EditingSettings, EditingValues: TPartyOptionValues;
-      EditingRow, EditingOption, OptionIndex, ContinueLegend: integer;
+      EditingRow, EditingOption, LastOption, OptionIndex, ContinueLegend: integer;
 
       procedure ShowTileOptions;
       procedure UpdateInterface;
@@ -93,7 +93,7 @@ const
 implementation
 
 uses
-  Math, URecentNames,
+  Math, URecentNames, UPartyConfiguredPlayback, UPartyConfiguredRules,
   UGraphic,
   UHelp,
   UIni,
@@ -212,6 +212,7 @@ end;
 procedure TScreenPartyRounds.UpdateRoundSlide(Row: integer);
 var
   RoundIndex, Entry, Mode, Value: integer;
+  Settings: TPartyOptionValues;
   Captions: array of UTF8String;
 begin
   RoundIndex := Actual + Row;
@@ -224,7 +225,15 @@ begin
     if Mode = RoundMode[RoundIndex] then Round[Row] := Entry;
     Mode := RoundOptionsMode(Mode);
     if (Mode < 0) or (Length(Party.Modes[Mode].Options) = 0) then Continue;
-    if Length(Party.Modes[Mode].Options) = 1 then
+    if (IModeIDs[Entry] = Mode) and (Party.Modes[Mode].ConfiguredKind = cpkRandom) then
+    begin
+      if RoundSettingsMode[RoundIndex] = Mode then Settings := RoundSettings[RoundIndex]
+      else Settings := DefaultSettings(Mode);
+      Captions[Entry] := '[Tab] ' + ConfiguredPartyCaption(Party.Modes[Mode].Options, Settings,
+        Default(TConfiguredPartyPlan));
+      Continue;
+    end
+    else if Length(Party.Modes[Mode].Options) = 1 then
     begin
       Value := Party.Modes[Mode].Options[0].DefaultValue;
       if (RoundSettingsMode[RoundIndex] = Mode) and (Length(RoundSettings[RoundIndex]) > 0) then
@@ -247,7 +256,7 @@ begin
   RoundIndex := Actual + EditingRow;
   Mode := RoundOptionsMode(RoundMode[RoundIndex]);
   if ContinueLegend >= 0 then
-    if EditingOption < High(Party.Modes[Mode].Options) then
+    if EditingOption < LastOption then
       Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_NEXT')
     else
       Text[ContinueLegend].Text := Language.Translate('PARTY_MODE_OPTION_APPLY');
@@ -405,7 +414,7 @@ begin
         end;
       SDLK_TAB:
         if not Repeated then
-          if EditingOption < High(Party.Modes[Mode].Options) then
+          if EditingOption < LastOption then
           begin
             Inc(EditingOption);
             ShowRoundOption;
@@ -449,6 +458,9 @@ begin
         begin
           EditingRow := Interaction - 1;
           EditingOption := 0;
+          LastOption := High(Party.Modes[Mode].Options);
+          if (SelectedPartyModeId <> Party_Round_Random) and (Party.Modes[Mode].SingingOptionCount > 0) then
+            LastOption := Party.Modes[Mode].SingingOptionCount - 1;
           RoundIndex := Actual + EditingRow;
           if (RoundMode[RoundIndex] <> Party_Round_Random) and (RoundSettingsMode[RoundIndex] = Mode) then
             EditingSettings := Copy(RoundSettings[RoundIndex])

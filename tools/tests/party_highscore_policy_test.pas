@@ -12,6 +12,7 @@ end;
 procedure CheckStockPresets;
 var
   Game: TPartyGame;
+  Preset: TParty_ModeInfo;
   procedure Expect(const Name: string; Target, Cues: integer; TeamDuel: boolean = false);
   var
     Mode: TParty_ModeInfo;
@@ -36,9 +37,11 @@ begin
     Game.RegisterStockPresets;
     Expect('Duel', 0, 0);
     Expect('teamduel', 0, 0, true);
-    Expect('BlindLyrics', 0, 1);
-    Expect('Blind', 0, 2);
-    Expect('BlindTotal', 0, 3);
+    for Preset in Game.Modes do
+      Check((Preset.Name <> 'BlindLyrics') and (Preset.Name <> 'Blind') and
+        (Preset.Name <> 'BlindTotal') and (Preset.Name <> '500blind') and
+        (Preset.Name <> '1000blind') and (Preset.Name <> 'shortsong') and
+        (Preset.Name <> 'deaf'), 'Custom rule duplicated as ' + Preset.Name);
   finally
     Game.Free;
   end;

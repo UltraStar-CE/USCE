@@ -14,8 +14,8 @@ type
   TConfiguredChances = array[TConfiguredEffect] of integer;
 
   TConfiguredPartyPlan = record
-    Choir: boolean;
-    Target, Voices, Cues, Medley, MedleySongs, MicroSeconds: integer;
+    Choir, TimedMute: boolean;
+    Target, Voices, Cues, BlindLead, Medley, MedleySongs, MicroSeconds: integer;
     Handicap, ShortSong, Shared, PassMic: boolean;
     Survival: TConfiguredSurvival;
     Effects: TConfiguredChances;
@@ -29,6 +29,12 @@ type
     procedure Start(Teams: integer);
     procedure Eliminate(const Failed: array of boolean; const Scores: TPartyRoundScores);
     function Ranking(const Scores: TPartyRoundScores): AParty_TeamRanking;
+  end;
+
+  TPartyTimedMute = record
+    Muted: boolean;
+    MuteDeadline: QWord;
+    function AdvanceMute(NowMs: QWord): boolean;
   end;
 
   TConfiguredPhrase = record
@@ -45,6 +51,7 @@ type
   end;
 
 const
+  PartyMuteIntervals = -1;
   ConfiguredEffectKeys: array[TConfiguredEffect] of UTF8String =
     ('hide_lyrics', 'hide_notes', 'mute_music', 'mute_vocals');
   ConfiguredEffectIntro: array[TConfiguredEffect] of UTF8String =
@@ -107,13 +114,18 @@ begin
   Add('min_target', 'PARTY_OPTION_MIN_TARGET_SCORE', Numeric(1000, 10000, 1000), 1000, FullLabels(10), 'max_target');
   Add('max_target', 'PARTY_OPTION_MAX_TARGET_SCORE', Numeric(1000, 10000, 1000), 10000, FullLabels(10));
   for Effect := Low(TConfiguredEffect) to High(TConfiguredEffect) do
-    Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0);
+    if Effect = ceMuteMusic then
+      Add('mute_music', 'PARTY_OPTION_MUTE_MUSIC', [0, PartyMuteIntervals, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+        0, ['OPTION_VALUE_OFF', 'MODE_DEAF_NAME'])
+    else
+      Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0);
   Toggle('hold_the_line', 'MODE_HOLDTHELINE_NAME');
   Toggle('perfect_lines', 'PARTY_PERFECT_LINES_NAME');
   Add('team_voices', 'PARTY_OPTION_TEAM_VOICES', Numeric(1, MaxVoices, 1), 1);
   Toggle('handicap', 'MODE_TEAMHANDICAP_NAME');
   Add('cues', 'PARTY_OPTION_CUES', [0, 1, 2, 3], 0,
     ['PARTY_CUES_ALL', 'PARTY_CUES_NO_LYRICS', 'PARTY_CUES_NO_NOTES', 'PARTY_CUES_NONE']);
+  Add('blind_lead', 'PARTY_OPTION_BLIND_LEAD', [0, 250, 500, 750, 1000], 0, ['OPTION_VALUE_OFF']);
   Toggle('shared_lines', 'PARTY_OPTION_SHARED_LINES');
   if ScoredChoir then
     Add('choir', 'PARTY_OPTION_CHOIR', [0, 2], 0, ['OPTION_VALUE_OFF', 'OPTION_VALUE_ON']);
@@ -173,7 +185,9 @@ begin
   Result.Handicap := Option('handicap') <> 0;
   Result.ShortSong := Option('short_song') <> 0;
   Result.Voices := Option('team_voices', 1);
+  Result.TimedMute := Option('mute_music') = PartyMuteIntervals;
   Result.Cues := Option('cues');
+  if Result.Cues and 2 = 0 then Result.BlindLead := Option('blind_lead');
   Result.Shared := Option('shared_lines') <> 0;
   Result.Choir := Option('choir') = 2;
   Result.Medley := Option('pass_medley');
@@ -248,6 +262,22 @@ end;
 function ConfiguredPastHalfway(PhraseEnd, First, Last: double): boolean;
 begin
   Result := (Last > First) and (PhraseEnd >= (First + Last) / 2);
+end;
+
+function TPartyTimedMute.AdvanceMute(NowMs: QWord): boolean;
+begin
+  Result := false;
+  if MuteDeadline = 0 then
+  begin
+    // The original starts with one audible interval before it can mute.
+    MuteDeadline := NowMs + (10 + Random(3) + Random(3)) * 1000;
+    Exit;
+  end;
+  if NowMs < MuteDeadline then Exit;
+  Muted := not Muted;
+  if Muted then MuteDeadline := NowMs + (4 + Random(3)) * 1000
+  else MuteDeadline := NowMs + (6 + Random(3)) * 1000;
+  Result := true;
 end;
 
 procedure TConfiguredEffectTimeline.Select(Kind: TConfiguredEffect; Chance: integer; const Phrases: TConfiguredPhrases);
