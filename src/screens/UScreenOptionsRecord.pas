@@ -507,6 +507,18 @@ begin
         end;
     end;
 
+    // Mouse arrows also pass through here. Switching saves the outgoing map,
+    // and the device slides still point into that map until the switch runs.
+    if (PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) then
+    begin
+      if SelInteraction = Ord(iAudioInputSlide) then
+      begin
+        if not ValidateSettings then Exit;
+      end
+      else if (SwitchDueTime <> 0) or SwitchNextFrame then
+        Exit;
+    end;
+
     // check special keys
     case PressedKey of
       SDLK_ESCAPE,
