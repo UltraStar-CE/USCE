@@ -38,7 +38,6 @@ uses
 
 type
   TScreenMode = (scmDefault, scmFullscreen, scmWindowed);
-  TSplitMode = (spmDefault, spmNoSplit, spmSplit);
 
   {**
    * Reads infos from ParamStr and set some easy interface variables
@@ -63,18 +62,18 @@ type
       CheckSongs: boolean;
       IgnoreDuplicateSongs: boolean;
       ScreenMode: TScreenMode;
+      LegacyScreens: integer;
       Joypad:     boolean;
-      Split:      TSplitMode;
 
       // some value variables set when reading infos {-1: Not Set, others: Value}
-      Depth:      integer;
-      Screens:    integer;
 
       // some strings set when reading infos {Length=0: Not Set}
       SongPath:   IPath;
       ConfigFile: IPath;
       ScoreFile:  IPath;
       Song:       IPath;
+      AskPlayers: boolean;
+      ShowScores: boolean;
 
       Renderer: string;
       Lockdown: boolean;
@@ -102,6 +101,8 @@ const
   cIgnoreDuplicateSongs = 'ignore-duplicate-song-warnings';
   cMediaInterfaces = 'showinterfaces';
   cSong            = 'song';
+  cAskPlayers      = 'askplayers';
+  cShowScores      = 'showscores';
 
 
 implementation
@@ -143,11 +144,14 @@ begin
   writeln('  '+ Fmt(cCheckSongs) +' : Fully validate song files during startup');
   writeln('  --'+ cIgnoreDuplicateSongs +' : Skip the duplicate-song dialog without changing song files');
   writeln('  '+ Fmt(cSong + ' <file>') +' : Sing only the given song file, then exit');
+  writeln('  -screens <1|2> : Override the saved player displays for this run');
   writeln('  -lockdown -playlist <name> -password <password> (always repeats)');
   writeln('  -results / -highscores <manual|skip|5|10|20|30|40|50|60>');
   writeln('  -song-display <lyrics-progress|lyrics|progress|none>');
   writeln('  -singing-display <full|notes-info|notes|info|none>');
   writeln('    Start locked playback with one playlist.');
+  writeln('  '+ Fmt(cAskPlayers) +' : With -song, show the player screen before singing');
+  writeln('  '+ Fmt(cShowScores) +' : With -song, show the score and highscore screens before exiting');
   writeln;
 
   platform.halt;
@@ -172,20 +176,20 @@ begin
   CheckSongs  := false;
   IgnoreDuplicateSongs := false;
   ScreenMode  := scmDefault;
+  LegacyScreens := 0;
   Joypad      := False;
-  Split       := spmDefault;
 
   // some value variables set when reading infos {-1: Not Set, others: Value}
   fResolution := '';
   fLanguage   := '';
-  Depth       := -1;
-  Screens     := -1;
 
   // some strings set when reading infos {Length=0 Not Set}
   SongPath    := PATH_NONE;
   ConfigFile  := PATH_NONE;
   ScoreFile   := PATH_NONE;
   Song        := PATH_NONE;
+  AskPlayers  := False;
+  ShowScores  := False;
 end;
 
 {**
@@ -282,6 +286,10 @@ begin
       else if (Command = cIgnoreDuplicateSongs) or (Command = '-' + cIgnoreDuplicateSongs) or
         (Command = 'ignore-duplicate-songs') or (Command = '-ignore-duplicate-songs') then
         IgnoreDuplicateSongs := True
+      else if (Command = cAskPlayers) then
+        AskPlayers  := True
+      else if (Command = cShowScores) then
+        ShowScores  := True
       else if (Command = 'benchmark') then
         Benchmark   := True
       else if (Command = 'nolog') then
@@ -290,45 +298,15 @@ begin
         ScreenMode  := scmFullscreen
       else if (Command = 'window') then
         ScreenMode  := scmWindowed
+      else if Command = 'screens' then
+      begin
+        if (I < PCount) and (ParamStr(I + 1) = '1') then LegacyScreens := 1
+        else if (I < PCount) and (ParamStr(I + 1) = '2') then LegacyScreens := 2
+        else Continue;
+        SkipThrough := I + 1;
+      end
       else if (Command = 'joypad') then
         Joypad    := True
-      else if (Command = 'split') then
-        Split     := spmSplit
-      else if (Command = 'nosplit') then
-        Split     := spmNoSplit
-
-      // integer variables
-      else if (Command = 'depth') then
-      begin
-        // check if there is another Parameter to get the Value from
-        if (PCount > I) then
-        begin
-          Command := ParamStr(I + 1);
-
-          // check for valid value
-          // FIXME: guessing an array-index of depth is very error prone.
-          If (Command = '16') then
-            Depth := 0
-          Else If (Command = '32') then
-            Depth := 1;
-        end;
-      end
-
-      else if (Command = 'screens') then
-      begin
-        // check if there is another parameter to get the value from
-        if (PCount > I) then
-        begin
-          Command := ParamStr(I + 1);
-
-          // check for valid value
-          If (Command = '1') then
-            Screens := 0
-          Else If (Command = '2') then
-            Screens := 1;
-        end;
-      end
-
       // pseudo integer values
       else if (Command = 'language') then
       begin
@@ -410,8 +388,6 @@ begin
   end;
 
 {
-  Log.LogInfo('Screens: ' + Inttostr(Screens));
-  Log.LogInfo('Depth: ' + Inttostr(Depth));
 
   Log.LogInfo('Resolution: ' + Inttostr(Resolution));
   Log.LogInfo('Language: ' + Inttostr(Language));
@@ -434,6 +410,8 @@ begin
     (PlaybackResults >= 0) or (PlaybackHighScores >= 0) or
     (PlaybackSongDisplay >= 0) or (PlaybackSingingDisplay >= 0) then
     StartupError := 'Playback launch options require -lockdown';
+  if (StartupError = '') and (AskPlayers or ShowScores) and not Song.IsSet then
+    StartupError := '-askplayers and -showscores require -song';
 
 end;
 
