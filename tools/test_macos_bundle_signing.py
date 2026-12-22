@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Verify nested signing order without requiring macOS codesign."""
+"""Test macOS release staging and signing without requiring codesign."""
 from pathlib import Path
 import plistlib
 import runpy
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -37,6 +39,52 @@ class BundleSigningTest(unittest.TestCase):
                 ['codesign', '--force', '--sign', '-', str(bundle)],
                 ['codesign', '--verify', '--deep', '--strict', '--verbose=4', str(bundle)],
             ])
+
+    def test_retired_lua_files_are_removed_only_from_the_staged_copy(self):
+        retired = [
+            'Resources/plugins/2000points.usdx', 'Resources/plugins/party-choir.lua',
+            'MacOS/liblua.dylib', 'MacOS/liblua.5.4.dylib', 'MacOS/liblua5.5.dylib',
+        ]
+        kept = [
+            'Resources/plugins/my-party.usdx', 'Resources/plugins/custom.lua',
+            'Resources/songs/party-choir.lua', 'MacOS/liblua-custom.dylib', 'MacOS/usce',
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'USCE.app'
+            staged = root / 'volume' / 'USCE.app'
+            for name in retired + kept:
+                path = source / 'Contents' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(name.encode())
+            shutil.copytree(source, staged)
+
+            subprocess.run([sys.executable, Path(__file__).with_name('clean-macos-dmg.py'),
+                            staged], check=True)
+            for name in retired:
+                self.assertFalse((staged / 'Contents' / name).exists(), name)
+            for name in kept:
+                self.assertEqual((staged / 'Contents' / name).read_bytes(), name.encode())
+            for name in retired + kept:
+                self.assertEqual((source / 'Contents' / name).read_bytes(), name.encode())
+
+    def test_cleanup_leaves_linked_plugin_directories_alone(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            resources = root / 'USCE.app/Contents/Resources'
+            resources.mkdir(parents=True)
+            user_plugins = root / 'user-plugins'
+            user_plugins.mkdir()
+            song_mode = user_plugins / '2000points.usdx'
+            song_mode.write_bytes(b'local edits')
+            try:
+                (resources / 'plugins').symlink_to(user_plugins, target_is_directory=True)
+            except (OSError, NotImplementedError) as error:
+                self.skipTest(f'Cannot create directory symlink: {error}')
+
+            subprocess.run([sys.executable, Path(__file__).with_name('clean-macos-dmg.py'),
+                            root / 'USCE.app'], check=True)
+            self.assertEqual(song_mode.read_bytes(), b'local edits')
 
 
 if __name__ == '__main__':

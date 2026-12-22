@@ -54,6 +54,7 @@ uses
   Math,
   MidiOut,
   UMidiInput,
+  UShortcutKeys,
   sdl2,
   strutils,
   SysUtils;
@@ -514,11 +515,6 @@ const
   NOT_SET = '-';
   NotesSkipX:  Integer = 20;
   LineSpacing: Integer = 15;
-  EditorMidiToneOffset = 60;
-  EditorMidiMinPitch = 0;
-  EditorMidiMaxPitch = 127;
-  EditorMidiVocalLow = 36;
-  EditorMidiVocalHigh = 96;
 
 procedure OnSaveEncodingError(Value: boolean; Data: Pointer);
 var
@@ -582,7 +578,7 @@ begin
   else
     Inc(RepeatCounter);
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT + KMOD_RALT {+ KMOD_CAPS});
 
   // Alt+Tab belongs to the system task switch, not the editor help popup.
@@ -1190,9 +1186,7 @@ var
   NoteIndex: Integer;
   MinTone: Integer;
   MaxTone: Integer;
-  FoundTone: Boolean;
 begin
-  FoundTone := false;
   MinTone := High(Integer);
   MaxTone := Low(Integer);
 
@@ -1201,32 +1195,18 @@ begin
       for NoteIndex := 0 to CurrentSong.Tracks[TrackIndex].Lines[LineIndex].HighNote do
         with CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Notes[NoteIndex] do
         begin
-          FoundTone := true;
           if Tone < MinTone then
             MinTone := Tone;
           if Tone > MaxTone then
             MaxTone := Tone;
         end;
 
-  EditorMidiPitchOffset := EditorMidiToneOffset;
-  if FoundTone and (MinTone >= EditorMidiMinPitch) and (MaxTone <= EditorMidiMaxPitch) and
-     ((MaxTone + EditorMidiToneOffset > EditorMidiMaxPitch) or
-      ((MinTone >= EditorMidiVocalLow) and (MaxTone <= EditorMidiVocalHigh) and
-       (MaxTone + EditorMidiToneOffset > EditorMidiVocalHigh))) then
-    EditorMidiPitchOffset := 0;
+  EditorMidiPitchOffset := ChartMidiPitchOffset(MinTone, MaxTone);
 end;
 
 function TScreenEditSub.GetMidiPitch(NoteTone: Integer): Byte;
-var
-  Pitch: Integer;
 begin
-  Pitch := NoteTone + EditorMidiPitchOffset;
-  if Pitch < EditorMidiMinPitch then
-    Pitch := EditorMidiMinPitch
-  else if Pitch > EditorMidiMaxPitch then
-    Pitch := EditorMidiMaxPitch;
-
-  Result := Pitch;
+  Result := ChartMidiPitch(NoteTone, EditorMidiPitchOffset);
 end;
 
 procedure TScreenEditSub.StopMidiPlayback;
@@ -1585,6 +1565,8 @@ begin
       Notes[CurrentNote[CurrentTrack]].NoteType := NoteType;
       Text[TextInfo].Text := Language.Translate('EDIT_INFO_NOTE_SET_TO_' + Names[NoteType]);
     end;
+  UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+  ShowInteractiveBackground;
   GoldenRec.KillAll;
 
   // update lyrics
@@ -2235,6 +2217,8 @@ begin
       begin
         CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].NoteType := ntFreestyle;
       end;
+      UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+      ShowInteractiveBackground;
       GoldenRec.KillAll;
 
       // update lyrics
@@ -2258,6 +2242,8 @@ begin
       begin
         CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].NoteType := ntGolden;
       end;
+      UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+      ShowInteractiveBackground;
       GoldenRec.KillAll;
       Exit;
     end;
@@ -2673,7 +2659,7 @@ begin
   // used when in Text Edit Mode
   Result := true;
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   if (PressedDown) then
@@ -2998,7 +2984,7 @@ begin
   // used when in Text Edit Mode
   Result := true;
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   if (PressedDown) then
@@ -3227,6 +3213,7 @@ begin
   if Display.CurrentScreen = nil then Exit;
   if Display.CurrentScreen^ <> Self then Exit;
   if (Display.NextScreen <> nil) or (Display.NextScreenWithCheck <> nil) then Exit;
+  if ModalPopupOpen then Exit;
   ApplyTone(Note - 48);
   // Play current note
 end;
@@ -3241,7 +3228,7 @@ begin
   // used when in Piano Edit Mode
   Result := true;
   NewNote := -1000;
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   Shift := 0;
@@ -3308,9 +3295,7 @@ var
   SDL_ModState: word;
 begin
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
+  X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
 
   CurrentX := X;
@@ -3453,7 +3438,7 @@ begin
       LastY := CurrentY;
       MouseDownX := CurrentX;
       MouseDownY := CurrentY;
-      MouseDownModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+      MouseDownModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
       PressedNoteId := NoteIndex;
       DragStartTone := CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Tone;
@@ -3480,7 +3465,7 @@ begin
 
       SelectNote(NoteIndex);
 
-      SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+      SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
       if (MouseButton = SDL_BUTTON_LEFT) and PendingNoteClick and
          (PendingNoteClickTrack = CurrentTrack) and
@@ -4541,35 +4526,43 @@ end;
 
 procedure TScreenEditSub.UpdateLineBaseNote(const TrackIndex, LineIndex: Integer);
 var
-  NoteIndex: Integer;
+  Line: PLine;
   MinTone: Integer;
   MaxTone: Integer;
+
+  function ReadPitchBounds(IncludeUnpitched: boolean): boolean;
+  var
+    NoteIndex: Integer;
+  begin
+    Result := false;
+    MinTone := High(Integer);
+    MaxTone := Low(Integer);
+    for NoteIndex := 0 to Line.HighNote do
+      with Line.Notes[NoteIndex] do
+        if IncludeUnpitched or not IsUnpitchedNote(NoteType) then
+        begin
+          MinTone := Min(MinTone, Tone);
+          MaxTone := Max(MaxTone, Tone);
+          Result := true;
+        end;
+  end;
+
 begin
   if (TrackIndex < 0) or (TrackIndex > High(CurrentSong.Tracks)) then
     Exit;
   if (LineIndex < 0) or (LineIndex > High(CurrentSong.Tracks[TrackIndex].Lines)) then
     Exit;
 
-  with CurrentSong.Tracks[TrackIndex].Lines[LineIndex] do
+  Line := @CurrentSong.Tracks[TrackIndex].Lines[LineIndex];
+  if Line.HighNote < 0 then
   begin
-    if HighNote < 0 then
-    begin
-      BaseNote := 0;
-      Exit;
-    end;
-
-    MinTone := Notes[0].Tone;
-    MaxTone := Notes[0].Tone;
-    for NoteIndex := 1 to HighNote do
-    begin
-      if Notes[NoteIndex].Tone < MinTone then
-        MinTone := Notes[NoteIndex].Tone;
-      if Notes[NoteIndex].Tone > MaxTone then
-        MaxTone := Notes[NoteIndex].Tone;
-    end;
-
-    BaseNote := Round((MinTone + MaxTone) / 2) - 5;
+    Line.BaseNote := 0;
+    Exit;
   end;
+  if not ReadPitchBounds(false) then
+    ReadPitchBounds(true);
+  Line.BaseNote := EnsureRange(Round((Int64(MinTone) + MaxTone) / 2) - 5,
+    Low(Integer), High(Integer));
 end;
 
 procedure TScreenEditSub.ChangeWholeTone(Tone: Integer);
@@ -5532,8 +5525,7 @@ begin
           // left part
           Rec.Left  := 0;
           Rec.Right := 0;
-          BaseNote := CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].BaseNote;
-          Rec.Top := Y - (Tone-BaseNote)*Space/2 - NotesH[0];
+          Rec.Top := Y - EditNotePitchOffset(Notes[Count], BaseNote) * Space / 2 - NotesH[0];
           Rec.Bottom := Rec.Top + 2 * NotesH[0];
           // middle part
           Rec.Left := (StartBeat - CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat) * TempR + X + 0.5 + NotesW[0];
@@ -5585,6 +5577,7 @@ procedure TScreenEditSub.ShowInteractiveBackground;
 var
   TempR:     real;
   NoteIndex: Integer;
+  Line: PLine;
 begin
 
   for NoteIndex := 0 to High(TransparentNoteButtonId) do
@@ -5605,12 +5598,14 @@ begin
     //TransparentNoteButtonId[Length(TransparentNoteButtonId)-1] := AddButton(0, 0, 0, 0, Skin.GetTextureFileName(Theme.Main.Buttonsolo.Tex));
     InteractiveNoteId[Length(InteractiveNoteId) - 1] := Length(Interactions) - 1;
   end;
-  TempR := 720 / (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].EndBeat - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[0].StartBeat);
-  for NoteIndex := 0 to CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].HighNote do
+  Line := @CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine];
+  TempR := 720 / (Line.EndBeat - Line.Notes[0].StartBeat);
+  for NoteIndex := 0 to Line.HighNote do
   begin
-    Button[TransparentNoteButtonId[NoteIndex]].SetX(Theme.EditSub.NotesBackground.X + NotesSkipX + (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].StartBeat - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[0].StartBeat) * TempR + 0.5);
-    Button[TransparentNoteButtonId[NoteIndex]].SetY(Theme.EditSub.NotesBackground.Y + 7 * LineSpacing - (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Tone - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].BaseNote) * LineSpacing / 2 - NotesH[0]);
-    Button[TransparentNoteButtonId[NoteIndex]].SetW((CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Duration) * TempR - 0.5);
+    Button[TransparentNoteButtonId[NoteIndex]].SetX(Theme.EditSub.NotesBackground.X + NotesSkipX + (Line.Notes[NoteIndex].StartBeat - Line.Notes[0].StartBeat) * TempR + 0.5);
+    Button[TransparentNoteButtonId[NoteIndex]].SetY(Theme.EditSub.NotesBackground.Y + 7 * LineSpacing -
+      EditNotePitchOffset(Line.Notes[NoteIndex], Line.BaseNote) * LineSpacing / 2 - NotesH[0]);
+    Button[TransparentNoteButtonId[NoteIndex]].SetW(Line.Notes[NoteIndex].Duration * TempR - 0.5);
     Button[TransparentNoteButtonId[NoteIndex]].SetH(2 * NotesH[0]);
   end;
 end;
@@ -5909,7 +5904,7 @@ begin
   //video
   fCurrentVideo := nil;
 
-  EditorMidiPitchOffset := EditorMidiToneOffset;
+  EditorMidiPitchOffset := RelativeMidiPitchOffset;
   PendingSaveRelative := false;
   TimingErrorValid := false;
 
@@ -6126,10 +6121,6 @@ begin
   // Initialize Piano Keys to default values
   PianoKeysLow := Ini.PianoKeysLow;
   PianoKeysHigh := Ini.PianoKeysHigh;
-
-  {$IFDEF MSWINDOWS}
-  OpenMidiIn(OnMidiNote);
-  {$ENDIF}
 end;
 
 destructor TScreenEditSub.Destroy;
@@ -6519,6 +6510,7 @@ begin
       CurrentSong.Tracks[TrackIndex].CurrentLine := 0;
       CurrentNote[TrackIndex] := 0;
       CurrentSong.Tracks[TrackIndex].Lines[0].Notes[0].Color := P1_INVERTED;
+      UpdateLineBaseNote(TrackIndex, 0);
     end;
 
     AudioPlayBack.Open(CurrentSong.Path.Append(CurrentSong.Audio),nil);
@@ -6616,9 +6608,7 @@ end;
 procedure TScreenEditSub.OnShowFinish;
 begin
   inherited;
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   OpenMidiIn(OnMidiNote);
-  {$ENDIF}
   // The outgoing song screen resets the shared playback volume in OnHide,
   // after this editor's OnShow opened its audio. Reapply the editor's setting.
   AudioPlayback.SetVolume(EnsureRange(Ini.AudioVolume, 0, 100) / 100);
@@ -6653,9 +6643,7 @@ var
   NoteIndex: Integer;
   Count:     Integer;
 begin
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   PollMidiIn;
-  {$ENDIF}
   SyncVolumeSlidersFromIni;
   PlayPendingNoteClick;
 
@@ -6971,9 +6959,7 @@ end;
 procedure TScreenEditSub.OnHide;
 begin
   inherited;
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   CloseMidiIn;
-  {$ENDIF}
   CancelPendingNoteClick;
   PressedNoteId := -1;
   StopMidiPlayback;

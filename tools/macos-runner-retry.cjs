@@ -99,12 +99,18 @@ async function latestBuild({github, repo}, pr) {
   }
 }
 
-function dueAt(run, now) {
+function dueAt(run, now, completed) {
   if (run?.status !== 'completed' || !['failure', 'cancelled'].includes(run.conclusion) || !Number.isInteger(run.run_attempt) ||
       run.run_attempt < 1 || run.run_attempt > 50) return;
   const [created, started, updated] = [run.created_at, run.run_started_at, run.updated_at]
     .map(value => typeof value === 'string' ? Date.parse(value) : NaN);
   if (!(created <= started && started <= updated && updated <= now && now < created + 30 * day)) return;
+  // Try each remaining Mac label once before falling back to scheduled backoff.
+  if (completed) {
+    if (run.id === completed.id && run.run_attempt === completed.run_attempt && run.run_attempt <= 2 &&
+        run.event === 'pull_request' && run.conclusion === 'failure') return updated;
+    return;
+  }
   const delay = Math.min(30 * minute * 2 ** (run.run_attempt - 1), day);
   const due = Math.max(started + 50 * minute, updated + delay);
   if (due <= now) return due;
@@ -113,17 +119,24 @@ function dueAt(run, now) {
 async function recoverMacCapacity({github, context, core, now = Date.now}) {
   const repo = context.repo;
   const api = {github, repo, core};
+  const completed = context.eventName === 'workflow_run' ? context.payload.workflow_run : null;
+  if (context.eventName === 'workflow_run' && (!completed || completed.path !== '.github/workflows/main.yml' ||
+      completed.event !== 'pull_request' || !Number.isSafeInteger(completed.id))) return;
   const pulls = await github.paginate(github.rest.pulls.list, {...repo, state: 'open', per_page: 100});
   const due = [];
   for (const pr of pulls) {
+    if (completed && pr.head?.sha !== completed.head_sha) continue;
     const run = await latestBuild(api, pr);
-    const time = dueAt(run, now());
+    const time = dueAt(run, now(), completed);
     if (time !== undefined) due.push({pr, run, time});
   }
-  const {data: repository} = await github.rest.repos.get(repo);
-  const main = await latestMainPush(api, repository, now());
-  const mainTime = dueAt(main, now());
-  if (mainTime !== undefined) due.push({run: main, time: mainTime});
+  let repository;
+  if (!completed) {
+    repository = (await github.rest.repos.get(repo)).data;
+    const main = await latestMainPush(api, repository, now());
+    const mainTime = dueAt(main, now());
+    if (mainTime !== undefined) due.push({run: main, time: mainTime});
+  }
   due.sort((a, b) => a.time - b.time || a.run.id - b.run.id);
 
   let retries = 0;
@@ -136,7 +149,7 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
       if (!await retryableRun({...api, jobs, event: run.event})) continue;
       const latest = pr ? await latestBuild(api, (await github.rest.pulls.get({...repo, pull_number: pr.number})).data)
         : await latestMainPush(api, repository, now());
-      if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now()) === undefined) continue;
+      if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now(), completed) === undefined) continue;
       await github.rest.actions.reRunWorkflowFailedJobs({...repo, run_id: run.id});
     } catch (error) {
       // The PR/run may disappear, or someone may rerun it first.

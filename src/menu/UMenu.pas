@@ -98,7 +98,7 @@ type
       ScrollYPrev: real; // Y coordinate of the mouse on the last call to ParseInput
       ScrollMouseYMax, ScrollMouseYMin: real; // Y coordinates of the mouse between which the menu should scroll
 
-      procedure InitScrollBar;
+      procedure InitScrollBar(MaxY2: real = 0);
       procedure ResetScroll();
 
     public
@@ -131,6 +131,7 @@ type
 
       // background
       procedure AddBackground(ThemedSettings: TThemeBackground);
+      procedure TakeBackgroundFrom(Previous: TMenu);
 
       // static
       function AddStatic(ThemeStatic: TThemeStatic): integer; overload;
@@ -701,6 +702,7 @@ begin
   if Result >= 0 then
   begin
     Statics[Result].KeyCap := ThemeStatic.KeyCap;
+    Statics[Result].ThemeColor := ThemeStatic.Color;
     Statics[Result].Texture.ScaleMode := ThemeStatic.ScaleMode;
     Statics[Result].Texture.CornerRadius := ThemeStatic.CornerRadius;
   end;
@@ -1260,14 +1262,14 @@ begin
   Result := true;
 end;
 
-procedure TMenu.InitScrollBar;
+procedure TMenu.InitScrollBar(MaxY2: real);
 var
-  MaxY2, ScrollBarH: real;
+  ScrollBarH: real;
   J: integer;
 begin
-  MaxY2 := 0.0;
-  for J := Low(Widgets) to High(Widgets) do
-    MaxY2 := Max(MaxY2, Widgets[J].Y + Widgets[J].H);
+  if MaxY2 = 0 then
+    for J := Low(Widgets) to High(Widgets) do
+      MaxY2 := Max(MaxY2, Widgets[J].Y + Widgets[J].H);
   ScrollRatio := (MaxY2 - ScrollArea.Y) / ScrollArea.H;
   ScrollBarH := ScrollArea.H / ScrollRatio;
   if (ScrollBarH > ScrollArea.H) then
@@ -1859,6 +1861,14 @@ begin
   Background.OnShow;
 end;
 
+procedure TMenu.TakeBackgroundFrom(Previous: TMenu);
+begin
+  if Previous.Background = nil then Exit;
+  FreeAndNil(Background);
+  Background := Previous.Background;
+  Previous.Background := nil;
+end;
+
 procedure TMenu.OnShowFinish;
 begin
   // nothing
@@ -1905,9 +1915,7 @@ begin
   end;
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
+  X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
 
   // allways go to next screen if we don't have any interactions
@@ -2034,7 +2042,8 @@ begin
         Button[Interactions[Index].Num].Selectable and
         ((not Button[Interactions[Index].Num].Scrollable) or InRegion(X, Y, ScrollArea));
     iSelectS:
-      Result := InRegion(X, Y, SelectSs[Interactions[Index].Num].GetMouseOverArea) and
+      Result := SelectSs[Interactions[Index].Num].Visible and
+        InRegion(X, Y, SelectSs[Interactions[Index].Num].GetMouseOverArea) and
         ((not SelectSs[Interactions[Index].Num].Scrollable) or InRegion(X, Y, ScrollArea));
   end;
 end;
@@ -2308,7 +2317,7 @@ begin
   end;
 
   Renderer.SetScissorRect(
-    Round(ScrollArea.X * ((ScreenW/RenderW) / Screens) + Renderer.ViewportX),
+    Round(ScrollArea.X * (ScreenW/RenderW) + Renderer.ViewportX),
     Round((RenderH - (ScrollArea.Y + ScrollArea.H))*(ScreenH/RenderH)),
     Round(ScrollArea.W*ScreenW/RenderW),
     Round(ScrollArea.H*ScreenH/RenderH)

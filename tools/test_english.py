@@ -10,7 +10,7 @@ class EnglishCoverageTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for folder in ('src/base', 'game/languages', 'game/plugins', 'game/themes'):
+        for folder in ('src/base', 'game/languages', 'game/themes'):
             (self.root / folder).mkdir(parents=True)
         self.write('game/languages/English.ini', '[Text]\nSING_PRESENT = Present\n')
 
@@ -75,7 +75,7 @@ Label := Language.Translate('SING_PRESENT');
         self.assertTrue(errors[0].startswith('PARTY_SELECTMODE2:'))
 
     def test_bundled_party_mode_requires_name_and_description(self):
-        self.write('game/plugins/test.usdx', "-- Mode.Name = 'ignored'\nMode.Name = 'Duel'\n")
+        self.write('src/base/UParty.pas', "// Add('ignored', 0, 0);\nAdd('Duel', 0, 0);\n")
         errors = self.errors()
         self.assertEqual(len(errors), 2)
         self.assertIn('MODE_DUEL_NAME:', '\n'.join(errors))

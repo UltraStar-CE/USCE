@@ -2,11 +2,16 @@
 unit URemoteMediaSources;
 {$mode Delphi}{$H+}
 interface
-uses SysUtils, fpjson;
+uses Generics.Collections, fpjson;
 type
  TRemoteMediaSources = class
  private
-  FEntries: TJSONObject;
+  type
+   TMediaPaths = record
+    Audio, Cover: string;
+   end;
+  var
+   FEntries: TDictionary<integer, TMediaPaths>;
  public
   constructor Create;
   destructor Destroy; override;
@@ -15,13 +20,14 @@ type
  end;
 implementation
 constructor TRemoteMediaSources.Create;
-begin inherited; FEntries := TJSONObject.Create; end;
+begin inherited; FEntries := TDictionary<integer, TMediaPaths>.Create; end;
 destructor TRemoteMediaSources.Destroy;
 begin FEntries.Free; inherited; end;
 procedure TRemoteMediaSources.Replace(Songs: TJSONArray);
-var Next: TJSONObject; Song, Entry: TJSONObject; I, Id, Existing: integer;
+var Next: TDictionary<integer, TMediaPaths>;
+    Song: TJSONObject; Entry: TMediaPaths; I, Id: integer;
 begin
- Next := TJSONObject.Create;
+ Next := TDictionary<integer, TMediaPaths>.Create;
  try
   for I := 0 to Songs.Count - 1 do
   begin
@@ -29,26 +35,20 @@ begin
    Song := TJSONObject(Songs.Items[I]);
    Id := Song.Get('songId', -1);
    if Id < 0 then Continue;
-   Entry := TJSONObject.Create(['audio', Song.Get('audioPath', ''),
-     'cover', Song.Get('coverPath', '')]);
-   Existing := Next.IndexOfName(IntToStr(Id));
-   if Existing >= 0 then Next.Delete(Existing);
-   Next.Add(IntToStr(Id), Entry);
+   Entry.Audio := Song.Get('audioPath', '');
+   Entry.Cover := Song.Get('coverPath', '');
+   Next.AddOrSetValue(Id, Entry);
   end;
  except Next.Free; raise; end;
  FEntries.Free; FEntries := Next;
 end;
 function TRemoteMediaSources.Resolve(SongId: integer; const Purpose: string): string;
-var Value: TJSONData; Key: string;
+var Entry: TMediaPaths;
 begin
  Result := '';
- if SongId < 0 then Exit;
- if (Purpose = 'cover') or (Purpose = 'song-cover') then Key := 'cover'
+ if (SongId < 0) or not FEntries.TryGetValue(SongId, Entry) then Exit;
+ if (Purpose = 'cover') or (Purpose = 'song-cover') then Result := Entry.Cover
  else if (Purpose = 'preview') or (Purpose = 'device-music') or
-   (Purpose = 'song-preview') or (Purpose = 'game-audio') then Key := 'audio'
- else Exit;
- Value := FEntries.Find(IntToStr(SongId));
- if (Value <> nil) and (Value.JSONType = jtObject) then
-  Result := TJSONObject(Value).Get(Key, '');
+   (Purpose = 'song-preview') or (Purpose = 'game-audio') then Result := Entry.Audio;
 end;
 end.

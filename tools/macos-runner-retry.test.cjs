@@ -84,8 +84,8 @@ function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs
     assert.equal(method, checks.listAnnotations);
     return annotations;
   }};
-  return {github, repo, jobs, retried, async recover() {
-    await recoverMacCapacity({github, context: {repo}, core: {info() {}, warning() {}}, now: () => now});
+  return {github, repo, jobs, retried, async recover(event = {}) {
+    await recoverMacCapacity({github, context: {repo, ...event}, core: {info() {}, warning() {}}, now: () => now});
   }};
 }
 
@@ -264,4 +264,25 @@ test('GitHub merge refs distinguish two PRs sharing a head even with empty PR li
   const f = fixture({runs: [ours, other]});
   await f.recover();
   assert.deepEqual(f.retried, [{...repo, run_id: ours.id}]);
+});
+
+test('Build completion retries the current unassigned PR job before the next schedule', async () => {
+  for (const attempt of [1, 2, 3]) {
+    const fresh = {...run, run_attempt: attempt, run_started_at: ago(16), updated_at: ago(0)};
+    const f = fixture({runs: [fresh], jobs: [{...arm, run_attempt: attempt}, ...platforms, whitespace, classifier, waiting]});
+    await f.recover({eventName: 'workflow_run', payload: {workflow_run: fresh}});
+    assert.deepEqual(f.retried, attempt <= 2 ? [{...repo, run_id: fresh.id}] : []);
+  }
+});
+
+test('completion cannot retry another run, a stale attempt, a real failure or main', async () => {
+  const event = {eventName: 'workflow_run', payload: {workflow_run: run}};
+  for (const change of [{runs: [{...run, id: run.id + 1}]}, {runs: [{...run, run_attempt: 3}]},
+    {newest: [{...run, run_attempt: 3}]}, {newest: [{...run, status: 'queued'}]},
+    {jobs: [{...arm, conclusion: 'failure'}, ...others]}, {annotations: []},
+    {jobs: [{...arm, runner_id: 123}, ...others]}, {pulls: [], mainPush: push}]) {
+    const f = fixture(change);
+    await f.recover(event);
+    assert.deepEqual(f.retried, []);
+  }
 });

@@ -59,6 +59,12 @@ type
   );
   TStatFilters = set of TStatFilter;
 
+  TIndividualScoreBaseline = record
+    Singer: UTF8String;
+    Total, Count: int64;
+  end;
+  TIndividualScoreBaselines = array of TIndividualScoreBaseline;
+
   TScoreStatMetric = (
     ssmAverageScore,
     ssmScoreCount,
@@ -148,6 +154,8 @@ type
     UserList: array of TUserInfo;
   end;
 
+  TPlayerNameList = array of UTF8String;
+
   TDataBaseSystem = class
     private
       ScoreDB:      TSQLiteDatabase;
@@ -175,6 +183,7 @@ type
       procedure ReadScore(Song: TSong; Count: integer = 5);
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
+      function GetPlayerNames: TPlayerNameList;
 
       procedure ReadUsers;
       procedure UpdateUsers;
@@ -204,6 +213,7 @@ type
       procedure FreeStats(StatList: TList);
       function GetTotalEntrys(Typ: TStatType; Filters: TStatFilters = []; SinceDate: TDateTime = 0): cardinal;
       function GetAverageScore(SinceDate: TDateTime = 0): integer;
+      function GetIndividualScoreBaselines(out LibraryAverage: double): TIndividualScoreBaselines;
       function GetScoreCount(SinceDate: TDateTime = 0): cardinal;
       function GetScoredSongCount(SinceDate: TDateTime = 0): cardinal;
       function GetLibraryScoredSongCount(SinceDate: TDateTime = 0): cardinal;
@@ -223,7 +233,7 @@ var
 implementation
 
 uses
-  DateUtils,
+  DateUtils, SQLite3, UCommon,
   ULanguage,
   UUnicodeUtils,
   StrUtils,
@@ -250,16 +260,15 @@ const
  *)
 procedure TDataBaseSystem.Init(const Filename: IPath);
 var
-  Version:            integer;
-  finalizeConversion: boolean;
-begin
-  if Assigned(ScoreDB) then
-    Exit;
+  Backup: IPath;
+  Suffix, MessageText: UTF8String;
+  Attempt: integer;
 
-  Log.LogStatus('Initializing database: "' + Filename.ToNative + '"', 'TDataBaseSystem.Init');
-
-  try
-
+  procedure OpenScores;
+  var
+    Version: integer;
+    finalizeConversion: boolean;
+  begin
     // open database
     ScoreDB   := TSQLiteDatabase.Create(Filename.ToUTF8);
     fFilename := Filename;
@@ -422,17 +431,55 @@ begin
 
     if (Version < cDBVersion) then
       SetVersion(cDBVersion);
+  end;
 
+begin
+  if Assigned(ScoreDB) then Exit;
+  Backup := nil;
+  Log.LogStatus('Initializing database: "' + Filename.ToNative + '"', 'TDataBaseSystem.Init');
+  try
+    try
+      OpenScores;
+    except
+      on E: ESQLiteException do
+      begin
+        // Never rotate a healthy database because of a lock, permissions or a failed migration.
+        if not Assigned(ScoreDB) or
+           not ((SQLite3_ErrCode(ScoreDB.DB) and $ff) in [SQLITE_CORRUPT, SQLITE_NOTADB]) then
+          raise;
+        FreeAndNil(ScoreDB);
+        if not Filename.IsFile or Path(Filename.ToUTF8 + '-wal').Exists or
+           Path(Filename.ToUTF8 + '-shm').Exists or Path(Filename.ToUTF8 + '-journal').Exists then
+          raise;
+        Attempt := 0;
+        repeat
+          Inc(Attempt);
+          Suffix := '.could-not-load.' + FormatDateTime('yyyy-mm-dd', Date);
+          if Attempt > 1 then Suffix := Suffix + '.' + IntToStr(Attempt);
+          Backup := Filename.SetExtension(Suffix + Filename.GetExtension.ToUTF8);
+        until not Backup.Exists;
+        if not Filename.Rename(Backup) then
+        begin
+          Backup := nil;
+          raise;
+        end;
+        Log.LogWarn(E.Message + ' Backup: ' + Backup.ToNative, 'TDataBaseSystem.Init');
+        OpenScores;
+      end;
+    end;
   except
     on E: Exception do
     begin
-      Log.LogError(E.Message, 'TDataBaseSystem.Init');;
       FreeAndNil(ScoreDB);
-      DeleteFile(Filename.ToNative());
-      Log.LogCritical(E.Message, 'TDataBaseSystem.Init');
+      MessageText := Format(Language.Translate('ERROR_SCORE_DB_OPEN'), [Filename.ToUTF8]);
+      if Assigned(Backup) then
+        MessageText := MessageText + LineEnding + Format(Language.Translate('ERROR_SCORE_DB_BACKUP'), [Backup.ToUTF8]);
+      Log.LogCritical(MessageText + LineEnding + E.Message, 'TDataBaseSystem.Init');
     end;
   end;
-
+  if Assigned(Backup) then
+    ShowMessage(Format(Language.Translate('ERROR_SCORE_DB_RECOVERED'), [Filename.ToUTF8]) +
+      LineEnding + Format(Language.Translate('ERROR_SCORE_DB_BACKUP'), [Backup.ToUTF8]), mtInfo);
 end;
 
 procedure TDataBaseSystem.TrimTrailingNullByte(const TableName, ColumnName: string);
@@ -718,6 +765,36 @@ end;
 (**
  * Adds one new score to DB
  *)
+(**
+ * Names that have scores, the most frequent singers first.
+ *)
+function TDataBaseSystem.GetPlayerNames: TPlayerNameList;
+var
+  TableData: TSQLiteUniTable;
+begin
+  SetLength(Result, 0);
+  if not Assigned(ScoreDB) then
+    Exit;
+
+  TableData := nil;
+  try
+    TableData := ScoreDB.GetUniTable(
+      'SELECT [Player] FROM [' + cUS_Scores + '] ' +
+      // A single set bit represents one singer, including a solo part of a duet.
+      'WHERE [TrackMask] > 0 AND ([TrackMask] & ([TrackMask] - 1)) = 0 ' +
+      'GROUP BY [Player] ORDER BY COUNT(*) DESC, [Player] LIMIT 256;');
+    while not TableData.EOF do
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := TableData.FieldByName['Player'];
+      TableData.Next;
+    end;
+  except on E: Exception do
+    Log.LogError(E.Message, 'TDataBaseSystem.GetPlayerNames');
+  end;
+  TableData.Free;
+end;
+
 procedure TDataBaseSystem.AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
 var
   ID:        integer;
@@ -763,10 +840,7 @@ begin
   TableData.Free;
 end;
 
-(**
- * Not needed with new system.
- * Used to increment played count
- *)
+(** Increments the played count for an existing song. *)
 procedure TDataBaseSystem.WriteScore(Song: TSong);
 begin
   if not Assigned(ScoreDB) then
@@ -1694,6 +1768,49 @@ end;
 function TDataBaseSystem.GetAverageScore(SinceDate: TDateTime): integer;
 begin
   Result := GetScoreStatValue(ssmAverageScore, SinceDate);
+end;
+
+function TDataBaseSystem.GetIndividualScoreBaselines(out LibraryAverage: double): TIndividualScoreBaselines;
+var
+  Scores: TSQLiteTable;
+  Index: integer;
+  SingerTotal, LibraryTotal, ScoreCount: int64;
+begin
+  Result := nil;
+  LibraryAverage := 5000;
+  if not Assigned(ScoreDB) then Exit;
+
+  try
+    // Joint duet scores set more than one voice bit. Older individual scores use mask 1.
+    Scores := ScoreDB.GetTable('SELECT [Player], CAST(SUM([Score]) AS INTEGER), COUNT(*) FROM [' + cUS_Scores + '] ' +
+      'WHERE TRIM([Player]) <> '''' AND [Score] BETWEEN 1 AND 10000 AND [TrackMask] > 0 ' +
+      'AND ([TrackMask] & ([TrackMask] - 1)) = 0 GROUP BY [Player];');
+    try
+      SetLength(Result, Scores.RowCount);
+      Index := 0;
+      LibraryTotal := 0;
+      ScoreCount := 0;
+      while not Scores.EOF do
+      begin
+        SingerTotal := Scores.FieldAsInteger(1);
+        Result[Index].Singer := Scores.Fields[0];
+        Result[Index].Total := SingerTotal;
+        Result[Index].Count := Scores.FieldAsInteger(2);
+        Inc(LibraryTotal, SingerTotal);
+        Inc(ScoreCount, Result[Index].Count);
+        Inc(Index);
+        Scores.Next;
+      end;
+      if ScoreCount > 0 then LibraryAverage := LibraryTotal / ScoreCount;
+    finally
+      Scores.Free;
+    end;
+  except on E: Exception do
+    begin
+      Result := nil;
+      Log.LogError(E.Message, 'TDataBaseSystem.GetIndividualScoreBaselines');
+    end;
+  end;
 end;
 
 function TDataBaseSystem.GetScoreCount(SinceDate: TDateTime): cardinal;

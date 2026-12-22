@@ -1,7 +1,7 @@
 unit UDuplicateSongUI;
 {$mode delphi}{$codepage utf8}
 interface
-uses UMenu, USong, sdl2;
+uses UMenu, USong, UShortcutKeys, sdl2;
 type
   TStartupContinuation = procedure;
   TDuplicateSongPopup = class(TMenu)
@@ -121,13 +121,13 @@ function TDuplicateSongPopup.ParseInput(Key: cardinal; Ch: UCS4Char; Down: boole
 begin
   Result := true;
   if not Down then Exit;
-  if (Interaction < 4) and (Key = SDLK_a) and (SDL_GetModState and KMOD_CTRL <> 0) then
+  if (Interaction < 4) and (Key = SDLK_a) and (ShortcutModState and KMOD_CTRL <> 0) then
   begin Button[Interaction].Text[0].Text := ''; Exit; end;
-  if (Interaction < 4) and IsPrintableChar(Ch) and (SDL_GetModState and (KMOD_CTRL or KMOD_ALT) = 0) then
+  if (Interaction < 4) and IsPrintableChar(Ch) and (ShortcutModState and (KMOD_CTRL or KMOD_ALT) = 0) then
   begin Button[Interaction].Text[0].Text := Button[Interaction].Text[0].Text + UCS4ToUTF8String(Ch); Exit; end;
   case Key of
     SDLK_BACKSPACE: if Interaction < 4 then Button[Interaction].Text[0].DeleteLastLetter;
-    SDLK_TAB: if SDL_GetModState and KMOD_SHIFT <> 0 then InteractPrev else InteractNext;
+    SDLK_TAB: if ShortcutModState and KMOD_SHIFT <> 0 then InteractPrev else InteractNext;
     SDLK_UP: if Interaction in [2,3] then Interaction := Interaction - 2 else InteractPrev;
     SDLK_DOWN: if Interaction in [0,1] then Interaction := Interaction + 2 else InteractNext;
     SDLK_LEFT: InteractPrev;

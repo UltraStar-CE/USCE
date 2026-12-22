@@ -97,23 +97,19 @@ positions, frame limits and codec preferences are advanced file settings.
 | `Resolution` | `WIDTHxHEIGHT`; detected desktop size | Window/rendering resolution, for example `1280x720`. Falls back if unusable. |
 | `ResolutionFullscreen` | Supported display mode; detected desktop size | Resolution for exclusive fullscreen. |
 | `MaxFramerate` | `10`, `20`, `30`, `40`, `50`, `60`, `70`, `80`, `90`, `100`, `150`, `200`; `60` | Frame-rate limit. Higher values require more rendering work. |
-| `Screens` | `1`, `2`; `1` | Number of game screens. Two screens need suitable desktop and resolution settings. |
-| `Split` | `Off`, `On`; `Off` | Splits the game display rather than extending it across screens. |
-| `PositionX`, `PositionY` | Integer pixels; `0` each | Window position, useful for placing a borderless window on another monitor. |
-| `Depth` | `16 bit`, `32 bit`; `32 bit` | Display color depth. Keep the default unless troubleshooting. |
+| `DisplayRoles` | One digit per display; `1` | Assignments from Settings → Graphics. Use `0` for unused, `1`–`4` for player screens, `5` for lyrics, and `6` for video. Repeat a role to mirror it. |
+| `DisplayRoleNames` | Automatically recorded | Associates the saved roles with unique display names. If names are unavailable or identical, the display index is used. |
+
+Configurations from 2026.11 migrate the old `Screens` value and the monitor
+containing `PositionX`/`PositionY` once. The legacy `-screens 1` and
+`-screens 2` arguments override the saved assignments for the current launch.
+Each player window needs an available display.
 | `TextureSize` | `64`, `128`, `256`, `512`; `256` | Cached cover texture size. Larger covers use more memory. |
 | `Oscilloscope` | `Off`, `On`; `On` | Shows the microphone waveform during singing. |
-| `MovieSize` | `Half`, `Full [Vid]`, `Full [BG+Vid]`; `Full [BG+Vid]` | Background/video size during singing. |
 | `VideoPreview` | `Off`, `On`; `On` | Song video previews in the browser. |
 | `VideoEnabled` | `Off`, `On`; `On` | Video playback during songs. |
 | `Visualization` | `Off`, `WhenNoVideo`, `WhenNoVideoAndImage`, `On`; `Off` | When to use visualizations. Needs projectM support and installed presets. |
 | `PreferredCodecs` | Decoder names separated by spaces or commas; empty | Video decoder preference. Leave empty for automatic selection. Availability depends on FFmpeg. |
-
-For two monitors, first use the operating system's extended desktop. A windowed
-two-screen setup can use `Screens=2`, `FullScreen=Off` and a resolution for one
-screen; the game can expand its window across both. Monitor sizes and placement
-must suit that arrangement. To place one borderless window on a second monitor,
-use its desktop pixel offset in `PositionX` and `PositionY` instead.
 
 ## Sound and volume
 
@@ -194,7 +190,7 @@ score and time-bar choices are also saved from their respective screens.
 | --- | --- | --- |
 | `LoadAnimation` | `Off`, `On`; `On` | Loading animation. |
 | `ScreenFade` | `Off`, `On`; `On` | Fades between screens. |
-| `EffectSing` | `Off`, `On`; `On` | Singing effects. |
+| `EffectSing` | `Off`, `On`; `On` | Golden notes sparkle whenever their bars are visible. Perfect-note and perfect-line effects require Full singing display. |
 | `AskbeforeDel` | `Off`, `On`; `On` | Asks for confirmation before quitting, including with Q during singing playback. Despite its name, this setting does not control song deletion. |
 | `OnSongClick` | `Sing`, `Select Players`, `Open Menu`; `Sing` | Action after selecting a song. |
 | `PartyPopup` | `Off`, `On`; `On` | Automatically opens the party menu where applicable. |
@@ -232,7 +228,7 @@ slots run from `P1` to `P12`; the normal game menu selects up to six singers.
 | `[PlayerColor]` | `P1`–`P12`; `1,4,3,2,5,6,7,8,9,10,11,12` for successive slots | Color IDs `1`–`16`; prefer the player screen. |
 | `[PlayerAvatar]` | `P1`–`P12`; empty | Avatar selections. |
 | `[PlayerLevel]` | `P1`–`P12`; `1` | Difficulty: `0` Easy, `1` Medium, `2` Hard. |
-| `[TeamColor]` | `T1`–`T3`; `1`, `2`, `3` | Team color IDs; prefer the party screen. |
+| `[TeamColor]` | `T1`–`T24`; player palette defaults | Team color IDs; prefer the party screen. |
 | `[NameTeam]` | `T1`–`T3`; `Team1`–`Team3` | Party team names. |
 | `[NameTemplate]` | `Name1`–`Name12`; `Template1`–`Template12` | Reusable name templates. |
 
@@ -293,8 +289,19 @@ Older builds can have different settings and defaults. `Spectrum` and
 `Spectrograph` are no longer read here. `AudioInputBufferSize` is not a current
 INI key. Adding these keys does not enable those features.
 
-Theme definitions, song TXT files, plugin settings and projectM's own
-configuration are separate files. Do not paste their sections into `config.ini`.
+Theme definitions, song TXT files and projectM's own configuration are separate
+files. Do not paste their sections into `config.ini`.
+
+Party uses native modes. The game ignores legacy `.usdx` files and the
+`plugins` folder. Existing plugin files stay on disk during upgrades and
+uninstall.
+
+`[Party] Reactions` enables phone reactions during singing (off by default).
+`[PartyRandomOptions]` stores the accepted random round settings by option key.
+
+`[Party] Highscores` controls individual scores. `Nothing` disables saving,
+`Duels` saves regular rounds, and `FullSongs` saves eligible full-length rounds.
+`Ask` is the default and prompts before continuing from the results of an eligible full-length round.
 
 ### Age rating country
 
@@ -335,8 +342,11 @@ relay. No local adapter, Node runtime or HTTP server is needed.
 | --- | --- | --- |
 | `Enabled` | `Off`, `On`; `Off` | Enables the native relay and room code. |
 | `ServerUrl` | `wss://usdx.at/ws/host` | Hosted relay endpoint. An empty value restores this default. |
-| `View_full`, `View_catalog`, `View_radio` | On | Companion views enabled for the room. At least one view is required. |
-| `DefaultView` | `full` | Enabled view opened by the room link. Existing `WebApp=catalog` settings initialize this to `catalog`. |
+| `DefaultView` | `full`, `catalog`, `radio`; `full` | The game's **Phone view** setting chooses what the room link opens for everyone. Existing `WebApp=catalog` settings initialize this to `catalog`. |
+
+The legacy `View_full`, `View_catalog`, and `View_radio` flags help load existing
+settings when `DefaultView` is missing. Saving updates `DefaultView` and leaves
+the legacy flags intact for older releases.
 
 Enable the connection in Network settings, then enter the displayed room code
 at https://usdx.at/. Downloaded builds already include the native library and

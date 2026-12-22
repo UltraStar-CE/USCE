@@ -40,8 +40,21 @@ for (const file of ['src/base/UParty.pas', 'game/languages/English.ini', 'README
   assert(!selected(file, videoPaths), `Video validation must skip unrelated changes to ${file}`);
 }
 assert.match(workflow('release-candidate.yml'), /  video:\n    needs: plan\n    if: needs\.plan\.outputs\.version != ''\n    uses: \.\/\.github\/workflows\/video\.yml/, 'Release candidates must validate both video backends');
-assert.match(workflow('release-candidate.yml'), /  draft:\n    needs: \[plan, build, video\]/, 'A release draft must wait for video validation');
+assert.match(workflow('release-candidate.yml'), /  flatpak:\n    needs: plan\n    if: needs\.plan\.outputs\.version != ''\n    uses: \.\/\.github\/workflows\/flatpak\.yml/, 'Release candidates must build Flatpaks');
+assert.match(workflow('release-candidate.yml'), /  draft:\n    needs: \[plan, build, video, flatpak\]/, 'A release draft must wait for the platform, video and Flatpak results');
+const releaseDownloads = workflow('release-downloads.yml');
+assert.match(releaseDownloads, /^on:\n  release:\n    types: \[published\]\npermissions:\n  contents: read\njobs:/m,
+  'Website download verification must run after publication with read-only permissions');
+assert.match(releaseDownloads, /ref: refs\/heads\/main\n +persist-credentials: false/,
+  'Website download verification must use the trusted main checkout');
 assert.match(workflow('platform-builds.yml'), /  build_deb:\n    needs: resolve\n    if: inputs\.release-version != ''/, 'Ubuntu packages must build for releases only');
+const linux = workflow('platform-builds.yml').split('  build_linux:\n')[1].split('  build_deb:\n')[0];
+assert.match(linux, /name: Build for Linux \(ARM64\)/, 'ARM64 binaries must build in platform CI');
+assert.match(linux, /env USCE_RUN_SONG_TESTS=1 USCE_RUN_PARTY_TESTS=1 [^\n]*make build\n/,
+  'Run song and Party tests when compiling Linux binaries, before release packaging');
+assert.match(linux, /name: Build and verify release AppImage\n        if: inputs\.release-version != ''/, 'AppImages must build for releases only in platform CI');
+assert(!workflow('flatpak.yml').includes('pull_request:'), 'Flatpak packaging is release or manual only');
+assert(!workflow('linux-arm.yml').includes('pull_request:'), 'The experimental ARM packaging workflow is manual only');
 for (const [file, job] of [['upstream-tracking.yml', 'track'], ['usce-agents.yml', 'publish']]) {
   assert(workflow(file).includes('  ' + job + ':\n    concurrency:\n      group: usce-pr-publication\n      cancel-in-progress: false\n      queue: max'), `${file}: bot publishers must share the publication lock`);
 }

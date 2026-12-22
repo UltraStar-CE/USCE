@@ -5,7 +5,7 @@ unit UScreenContinuousPlayback;
 
 interface
 
-uses UCommon, UMenu, UContinuousPlayback, USyncerWeb, sdl2;
+uses UCommon, UMenu, UContinuousPlayback, USyncerWeb, UShortcutKeys, sdl2;
 
 type
   TScreenContinuousPlayback = class(TOptionsMenu)
@@ -63,7 +63,7 @@ type
 implementation
 
 uses SysUtils, Classes, fpjson, jsonparser, Math, UNote, UGraphic, UInputSource, ULanguage, UHelp, ULog, UMusic, UPlaylist,
-  USongs, USong, UIni, UThemes, ULyrics, UDisplay, URemoteBridgeIPC,
+    USongs, USong, UIni, UThemes, ULyrics, UDisplay, URemoteBridgeIPC, UParty,
   UScreenScore, UScreenSingController, UCommandLine, ULibraryLockdown;
 
 
@@ -301,7 +301,8 @@ var Selection: TPlaybackSongs; Options: TJSONData; Obj: TJSONObject;
   Ids: TJSONArray; I: integer; IdText: UTF8String;
 begin
   Result := false;
-  if Session.Active or ((Display.CurrentScreen <> @ScreenSong) and
+  if Session.Active or Party.bPartyGame or (ScreenSong.Mode <> smNormal) or
+    (Display.NextScreen <> nil) or ((Display.CurrentScreen <> @ScreenSong) and
     (Display.CurrentScreen <> @ScreenMain)) then Exit;
   // Keep the legacy comma list for local callers; IPC sends the complete options.
   Obj := nil; Options := nil; IdText := SongIds;
@@ -492,12 +493,12 @@ begin
   RestartSing := Display.CurrentScreen = @ScreenSing;
   if RestartSing then
   begin
-    // Restart through the existing lifecycle only after both viewports finish
-    // drawing, so no frame retains references to the previous song's lyrics.
+    // Restart only after both viewports finish drawing, so no frame retains
+    // references to the previous song's lyrics.
     AudioPlayback.Stop;
     ScreenSing.OnHide;
     ScreenSing.OnShow;
-    ScreenSing.OnShowFinish;
+    ScreenSing.StartLoadedSong;
   end
   else FadeTo(@ScreenSing);
 end;
@@ -578,7 +579,7 @@ begin
   if (Key = SDLK_RETURN) and (Display.CurrentScreen = @ScreenScore) and
      (ScreenScore.Interaction <> -1) then Exit(false);
   if ((Key = SDLK_LEFT) or (Key = SDLK_RIGHT)) and
-     ((SDL_GetModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT)) <> 0) then
+     ((ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT)) <> 0) then
     Exit(false);
   if Repeated and ((Key in [SDLK_ESCAPE, SDLK_BACKSPACE, SDLK_SPACE, SDLK_P, SDLK_RETURN]) or
     (Key = SDLK_LEFT) or (Key = SDLK_RIGHT)) then Exit;

@@ -102,10 +102,17 @@ task_cmake() {
 task_projectm() {
 	start_build projectm projectm || return 0
 
-	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF
+	# USCE defaults to the GLES renderer on ARM, and projectM 4.0 can only be built for either GL or GLES
+	local gles=OFF
+	[ "$ARCH" != "aarch64" ] || gles=ON
+
+	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF -DENABLE_GLES=$gles
 	make $makearg
 	make install
-	ln -s /usr/lib/x86_64-linux-gnu/pkgconfig/gl.pc $PREFIX/lib/pkgconfig/opengl.pc
+	local gl_pkgconfig
+	gl_pkgconfig=$(pkg-config --variable=pcfiledir gl)
+	test -f "$gl_pkgconfig/gl.pc"
+	ln -s "$gl_pkgconfig/gl.pc" "$PREFIX/lib/pkgconfig/opengl.pc"
 }
 
 task_desktop_file_utils() {
@@ -435,27 +442,6 @@ task_patchelf() {
 	hide make distclean
 }
 
-task_lua() {
-	start_build lua Lua || return 0
-	eval `make pc | grep ^version=`
-	patch -p1 < $root/lua-relocatable.patch
-	make INSTALL_TOP="$PREFIX" MYCFLAGS="-DLUA_COMPAT_5_3 -DLUA_COMPAT_5_2 -DLUA_COMPAT_5_1 $CFLAGS -fPIC" LUA_A="liblua.so.$version" AR="\$(CC) -shared -ldl -lm -Wl,-soname,liblua.so.${version%.*} -o" RANLIB=true ALL='$(LUA_A)' linux $makearg
-	make INSTALL_TOP="$PREFIX" TO_LIB="liblua.so.$version" INSTALL_EXEC=true INSTALL_BIN= install
-	ln -s liblua.so.$version "$PREFIX/lib/liblua.so.${version%.*}"
-	ln -s liblua.so.$version "$PREFIX/lib/liblua.so"
-	mkdir -p $PREFIX/lib/pkgconfig
-	make -s INSTALL_TOP="$PREFIX" pc > "$PREFIX/lib/pkgconfig/lua.pc"
-	cat >> "$PREFIX/lib/pkgconfig/lua.pc" <<"EOF"
-Name: Lua
-Description: An Extensible Language
-Version: ${version}
-Requires:
-Libs: -L${libdir} -llua
-Cflags: -I${includedir}
-EOF
-	make clean
-}
-
 task_opencv() {
 	start_build opencv OpenCV || return 0
 	rm -rf build
@@ -523,9 +509,18 @@ task_usce() {
 	bash ./autogen.sh
 	./configure --prefix=/usr PKG_CONFIG_PATH="$PKG_CONFIG_PATH" CMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" CC="$CC" CXX="$CXX" --enable-debug --without-portaudio --with-libprojectM
 	sleep 1
-	make LDFLAGS="-O2 --sort-common --as-needed -z relro" INSTALL_DATADIR="../share/usce"
+	# The game and regression builds both pass these flags directly to ld.
+	local -x LDFLAGS="-O2 --sort-common --as-needed -z relro"
+	make LDFLAGS="$LDFLAGS" INSTALL_DATADIR="../share/usce"
+	if [ "${USCE_RUN_SONG_TESTS:-0}" = 1 ]; then
+		SDL_AUDIODRIVER=dummy python3 tools/test_song_completion.py --library-dir "$PREFIX/lib"
+	fi
+	if [ "${USCE_RUN_PARTY_TESTS:-0}" = 1 ]; then
+		SDL_AUDIODRIVER=dummy xvfb-run -a python3 tools/run_party_regressions.py --library-dir "$PREFIX/lib" --phone-library build/phone-audio/libusce-phone-audio.so
+	fi
 	rm -rf "$OUTPUT"
-	make DESTDIR="$OUTPUT/" install
+	# AppImage stages its own desktop entry, icons and versioned AppStream metadata.
+	make DESTDIR="$OUTPUT/" install USCE_INSTALL_DESKTOP_METADATA=no
 	for i in 32 256 512 ; do
 		mkdir -p "$OUTPUT/usr/share/icons/hicolor/${i}x${i}/apps"
 		cp "$root/../../icons/usce-icon_${i}.png" "$OUTPUT/usr/share/icons/hicolor/${i}x${i}/apps/usce.png"
@@ -551,7 +546,7 @@ task_usce() {
 			fi
 		fi
 	fi
-	ln -s usr/bin/usce "$OUTPUT/AppRun"
+	install -m 755 "$root/AppRun.sh" "$OUTPUT/AppRun"
 	make clean
 }
 
@@ -606,7 +601,6 @@ if [ "$1" == "all_deps" ]; then
 
 	task_sqlite
 	echo
-	task_lua
 	echo
 
 	task_dav1d
