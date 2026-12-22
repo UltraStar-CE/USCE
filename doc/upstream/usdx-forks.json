@@ -68024,59 +68024,47 @@
     {
       "repository": "zognic/USDX",
       "branch": "batocera",
-      "head": "6b9e8a585376bdefe5b077724d66bc54034737ec",
-      "upstreamHead": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
-      "comparisonBase": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
+      "head": "1797cc5b98db3c68bdc970d7e72e11250f3bfd8d",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "6b9e8a585376bdefe5b077724d66bc54034737ec",
       "comparisonKind": "since-checkpoint",
-      "ahead": 79,
+      "ahead": 1,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/72a67ad89a02fc9ed7464bf56c2a9c217e408c76...6b9e8a585376bdefe5b077724d66bc54034737ec",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/6b9e8a585376bdefe5b077724d66bc54034737ec...1797cc5b98db3c68bdc970d7e72e11250f3bfd8d",
       "novelCommits": [
         {
-          "sha": "5ba15944108df425eab48e527c6aaac0c15e2360",
-          "title": "Batocera build: also build and publish the aarch64 (ARM) AppImage",
+          "sha": "1797cc5b98db3c68bdc970d7e72e11250f3bfd8d",
+          "title": "Smoke test: install libgles2 (the aarch64 AppImage uses the system libGLESv2)",
           "author": "Modhack",
-          "authoredAt": "2026-12-21T09:13:02Z"
-        },
-        {
-          "sha": "6b9e8a585376bdefe5b077724d66bc54034737ec",
-          "title": "Merge upstream v2026.12.1",
-          "author": "Modhack",
-          "authoredAt": "2026-12-21T09:30:14Z"
+          "authoredAt": "2026-12-21T09:57:27Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
-      "ignoredUpstreamCommitCount": 77,
+      "ignoredUpstreamCommitCount": 0,
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "5ba15944108df425eab48e527c6aaac0c15e2360",
-          "title": "Batocera build: also build and publish the aarch64 (ARM) AppImage",
+          "sha": "1797cc5b98db3c68bdc970d7e72e11250f3bfd8d",
+          "title": "Smoke test: install libgles2 (the aarch64 AppImage uses the system libGLESv2)",
           "author": "Modhack",
-          "authoredAt": "2026-12-21T09:13:02Z"
-        },
-        {
-          "sha": "6b9e8a585376bdefe5b077724d66bc54034737ec",
-          "title": "Merge upstream v2026.12.1",
-          "author": "Modhack",
-          "authoredAt": "2026-12-21T09:30:14Z"
+          "authoredAt": "2026-12-21T09:57:27Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "5ba15944108df425eab48e527c6aaac0c15e2360",
-          "title": "Batocera build: also build and publish the aarch64 (ARM) AppImage",
+          "sha": "1797cc5b98db3c68bdc970d7e72e11250f3bfd8d",
+          "title": "Smoke test: install libgles2 (the aarch64 AppImage uses the system libGLESv2)",
           "author": "Modhack",
-          "authoredAt": "2026-12-21T09:13:02Z"
-        },
-        {
-          "sha": "6b9e8a585376bdefe5b077724d66bc54034737ec",
-          "title": "Merge upstream v2026.12.1",
-          "author": "Modhack",
-          "authoredAt": "2026-12-21T09:30:14Z"
+          "authoredAt": "2026-12-21T09:57:27Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "6b9e8a585376bdefe5b077724d66bc54034737ec",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
         "assessedAt": "2026-12-21",
@@ -68100,16 +68088,6 @@
         ],
         "reason": "The new ARM64 job publishes Batocera images. The merge imports USCE v2026.12.1 (3482db34), already an ancestor, and reconciles the existing -askplayers path with StartSingleSong. USCE already supports -song, -askplayers and -showscores and builds ARM64 packages independently.",
         "reviewedCommitCount": 2
-      },
-      "previousHead": "72a67ad89a02fc9ed7464bf56c2a9c217e408c76",
-      "previousAssessment": {
-        "decision": "tracked",
-        "assessedAgainst": "c3a15fc07353ca4cc80e51d76b84e0324fba5658",
-        "assessedAt": "2026-12-19",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/pull/598"
-        ],
-        "reason": "Only the fork workflow for merging USDX releases and republishing a Batocera AppImage changes. USCE builds its own AppImage and reviews source changes separately."
       },
       "assessmentHistory": [
         {
@@ -68216,6 +68194,48 @@
               "https://github.com/UltraStar-CE/USCE/pull/598"
             ],
             "reason": "Only the fork workflow for merging USDX releases and republishing a Batocera AppImage changes. USCE builds its own AppImage and reviews source changes separately."
+          }
+        },
+        {
+          "head": "6b9e8a585376bdefe5b077724d66bc54034737ec",
+          "commits": [
+            {
+              "sha": "5ba15944108df425eab48e527c6aaac0c15e2360",
+              "title": "Batocera build: also build and publish the aarch64 (ARM) AppImage",
+              "author": "Modhack",
+              "authoredAt": "2026-12-21T09:13:02Z"
+            },
+            {
+              "sha": "6b9e8a585376bdefe5b077724d66bc54034737ec",
+              "title": "Merge upstream v2026.12.1",
+              "author": "Modhack",
+              "authoredAt": "2026-12-21T09:30:14Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+            "assessedAt": "2026-12-21",
+            "scope": "Source comparison of new commits only. No runtime adoption.",
+            "items": [
+              {
+                "area": "Batocera release",
+                "decision": "already-covered",
+                "reason": "The new ARM64 job publishes Batocera images. The merge imports USCE v2026.12.1 (3482db34), already an ancestor, and reconciles the existing -askplayers path with StartSingleSong. USCE already supports -song, -askplayers and -showscores and builds ARM64 packages independently.",
+                "usceReferences": [
+                  "https://github.com/UltraStar-CE/USCE/pull/598",
+                  "https://github.com/UltraStar-CE/USCE/pull/564",
+                  "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/base/UCommandLine.pas"
+                ]
+              }
+            ],
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/598",
+              "https://github.com/UltraStar-CE/USCE/pull/564",
+              "https://github.com/UltraStar-CE/USCE/blob/9a53de7b17477ed9d5f6714ff84077bb165eecc0/src/base/UCommandLine.pas"
+            ],
+            "reason": "The new ARM64 job publishes Batocera images. The merge imports USCE v2026.12.1 (3482db34), already an ancestor, and reconciles the existing -askplayers path with StartSingleSong. USCE already supports -song, -askplayers and -showscores and builds ARM64 packages independently.",
+            "reviewedCommitCount": 2
           }
         }
       ]
@@ -72217,49 +72237,25 @@
     {
       "repository": "shininchi/USDX",
       "branch": "feature/song-generator",
-      "head": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
-      "upstreamHead": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
-      "comparisonBase": "fa19830a0548cd1fc5d8dd21d3bb05989602e6a5",
+      "head": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
       "comparisonKind": "since-checkpoint",
-      "ahead": 6,
+      "ahead": 2,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/fa19830a0548cd1fc5d8dd21d3bb05989602e6a5...ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/ee19bf81b4cb18c6bd0b4f5747801aba34b11770...8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
       "novelCommits": [
         {
-          "sha": "cc166600f66b27ff8ea906d60e182745f28662ec",
-          "title": "Keep choirs behind the singer out of generated songs",
+          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
+          "title": "Fit the editor's pitch line to the notes stretch by stretch",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T18:14:53Z"
+          "authoredAt": "2026-12-21T20:44:59Z"
         },
         {
-          "sha": "d74118aaefd032205b8ee6410432f2f56a3ed04b",
-          "title": "Cut off the parts of an added video the song does not play in",
+          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+          "title": "Hear the pitch of rough voices and mark what may be wrong",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T19:18:51Z"
-        },
-        {
-          "sha": "c1229726c711a01d971aa16c7aa96b0b5350709d",
-          "title": "Keep the second hearing of a line out of the pause after it",
-          "author": "shininchi",
-          "authoredAt": "2026-12-20T22:39:03Z"
-        },
-        {
-          "sha": "88f3742a19594d27e59324c8f649fcbc3ab8eac9",
-          "title": "Put generated syllables where the voice sings them",
-          "author": "shininchi",
-          "authoredAt": "2026-12-20T23:56:19Z"
-        },
-        {
-          "sha": "48f540d8644a2c82ebd7a7058cea5e55e2564e41",
-          "title": "Join words that the clean-up split against the lyrics",
-          "author": "shininchi",
-          "authoredAt": "2026-12-21T10:34:05Z"
-        },
-        {
-          "sha": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
-          "title": "Pull notes far from their line to its octave",
-          "author": "shininchi",
-          "authoredAt": "2026-12-21T13:22:38Z"
+          "authoredAt": "2026-12-21T21:49:57Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -72267,81 +72263,39 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "cc166600f66b27ff8ea906d60e182745f28662ec",
-          "title": "Keep choirs behind the singer out of generated songs",
+          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
+          "title": "Fit the editor's pitch line to the notes stretch by stretch",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T18:14:53Z"
+          "authoredAt": "2026-12-21T20:44:59Z"
         },
         {
-          "sha": "d74118aaefd032205b8ee6410432f2f56a3ed04b",
-          "title": "Cut off the parts of an added video the song does not play in",
+          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+          "title": "Hear the pitch of rough voices and mark what may be wrong",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T19:18:51Z"
-        },
-        {
-          "sha": "c1229726c711a01d971aa16c7aa96b0b5350709d",
-          "title": "Keep the second hearing of a line out of the pause after it",
-          "author": "shininchi",
-          "authoredAt": "2026-12-20T22:39:03Z"
-        },
-        {
-          "sha": "88f3742a19594d27e59324c8f649fcbc3ab8eac9",
-          "title": "Put generated syllables where the voice sings them",
-          "author": "shininchi",
-          "authoredAt": "2026-12-20T23:56:19Z"
-        },
-        {
-          "sha": "48f540d8644a2c82ebd7a7058cea5e55e2564e41",
-          "title": "Join words that the clean-up split against the lyrics",
-          "author": "shininchi",
-          "authoredAt": "2026-12-21T10:34:05Z"
-        },
-        {
-          "sha": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
-          "title": "Pull notes far from their line to its octave",
-          "author": "shininchi",
-          "authoredAt": "2026-12-21T13:22:38Z"
+          "authoredAt": "2026-12-21T21:49:57Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "cc166600f66b27ff8ea906d60e182745f28662ec",
-          "title": "Keep choirs behind the singer out of generated songs",
+          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
+          "title": "Fit the editor's pitch line to the notes stretch by stretch",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T18:14:53Z"
+          "authoredAt": "2026-12-21T20:44:59Z"
         },
         {
-          "sha": "d74118aaefd032205b8ee6410432f2f56a3ed04b",
-          "title": "Cut off the parts of an added video the song does not play in",
+          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+          "title": "Hear the pitch of rough voices and mark what may be wrong",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T19:18:51Z"
-        },
-        {
-          "sha": "c1229726c711a01d971aa16c7aa96b0b5350709d",
-          "title": "Keep the second hearing of a line out of the pause after it",
-          "author": "shininchi",
-          "authoredAt": "2026-12-20T22:39:03Z"
-        },
-        {
-          "sha": "88f3742a19594d27e59324c8f649fcbc3ab8eac9",
-          "title": "Put generated syllables where the voice sings them",
-          "author": "shininchi",
-          "authoredAt": "2026-12-20T23:56:19Z"
-        },
-        {
-          "sha": "48f540d8644a2c82ebd7a7058cea5e55e2564e41",
-          "title": "Join words that the clean-up split against the lyrics",
-          "author": "shininchi",
-          "authoredAt": "2026-12-21T10:34:05Z"
-        },
-        {
-          "sha": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
-          "title": "Pull notes far from their line to its octave",
-          "author": "shininchi",
-          "authoredAt": "2026-12-21T13:22:38Z"
+          "authoredAt": "2026-12-21T21:49:57Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
         "assessedAt": "2026-12-21",
@@ -72361,14 +72315,6 @@
         ],
         "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
         "reviewedCommitCount": 6
-      },
-      "previousHead": "fa19830a0548cd1fc5d8dd21d3bb05989602e6a5",
-      "previousAssessment": {
-        "decision": "not-adopted",
-        "assessedAt": "2026-12-20",
-        "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
-        "usceReferences": [],
-        "reason": "Only lyric language inference and word-end alignment remain beyond the master tree. Both require the previously excluded automatic song generator."
       },
       "assessmentHistory": [
         {
@@ -73222,6 +73168,68 @@
             "usceReferences": [],
             "reason": "Only lyric language inference and word-end alignment remain beyond the master tree. Both require the previously excluded automatic song generator."
           }
+        },
+        {
+          "head": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
+          "commits": [
+            {
+              "sha": "cc166600f66b27ff8ea906d60e182745f28662ec",
+              "title": "Keep choirs behind the singer out of generated songs",
+              "author": "shininchi",
+              "authoredAt": "2026-12-20T18:14:53Z"
+            },
+            {
+              "sha": "d74118aaefd032205b8ee6410432f2f56a3ed04b",
+              "title": "Cut off the parts of an added video the song does not play in",
+              "author": "shininchi",
+              "authoredAt": "2026-12-20T19:18:51Z"
+            },
+            {
+              "sha": "c1229726c711a01d971aa16c7aa96b0b5350709d",
+              "title": "Keep the second hearing of a line out of the pause after it",
+              "author": "shininchi",
+              "authoredAt": "2026-12-20T22:39:03Z"
+            },
+            {
+              "sha": "88f3742a19594d27e59324c8f649fcbc3ab8eac9",
+              "title": "Put generated syllables where the voice sings them",
+              "author": "shininchi",
+              "authoredAt": "2026-12-20T23:56:19Z"
+            },
+            {
+              "sha": "48f540d8644a2c82ebd7a7058cea5e55e2564e41",
+              "title": "Join words that the clean-up split against the lyrics",
+              "author": "shininchi",
+              "authoredAt": "2026-12-21T10:34:05Z"
+            },
+            {
+              "sha": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
+              "title": "Pull notes far from their line to its octave",
+              "author": "shininchi",
+              "authoredAt": "2026-12-21T13:22:38Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+            "assessedAt": "2026-12-21",
+            "scope": "Source comparison of new commits only. No runtime adoption.",
+            "items": [
+              {
+                "area": "Chart generation",
+                "decision": "not-applicable",
+                "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
+                "usceReferences": [
+                  "https://github.com/UltraStar-CE/USCE/pull/603"
+                ]
+              }
+            ],
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/603"
+            ],
+            "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
+            "reviewedCommitCount": 6
+          }
         }
       ]
     },
@@ -73474,113 +73482,527 @@
     {
       "repository": "aveiver/USDX",
       "branch": "claude/hopeful-tesla-8ws3l3",
-      "head": "d0f3de8b2d8e503c89306058617d033f5109122b",
-      "upstreamHead": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
-      "comparisonBase": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
-      "comparisonKind": "outside-usce",
-      "ahead": 52,
-      "behind": 1364,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/9a53de7b17477ed9d5f6714ff84077bb165eecc0...d0f3de8b2d8e503c89306058617d033f5109122b",
+      "head": "e5942763ac127475f2678835bbd608a90d4e0b33",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "d0f3de8b2d8e503c89306058617d033f5109122b",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 63,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/d0f3de8b2d8e503c89306058617d033f5109122b...e5942763ac127475f2678835bbd608a90d4e0b33",
       "novelCommits": [
         {
-          "sha": "d6ccb185bb49ffa6bc0b6ba9cbe5e5b3bb49465c",
-          "title": "Add Docker setup streaming USDX to Apple TV via Sunshine/Moonlight",
+          "sha": "61502adfbe18a10a6039877901e15be257cf46ad",
+          "title": "Disable Sunshine system tray (Qt xcb plugin missing crashes it in the container)",
           "author": "claude",
-          "authoredAt": "2026-12-21T11:54:16Z"
+          "authoredAt": "2026-12-21T16:04:40Z"
         },
         {
-          "sha": "8a289bc1e3ed4dfa27d5ce894593bf88364dcefc",
-          "title": "Add phone-as-microphone bridge and Intel VAAPI encoding for NAS",
+          "sha": "aefd232034fb4a65fb924f1728b7519835648522",
+          "title": "Let Sunshine web UI be reached from the container's LAN address (csrf_allowed_origins)",
           "author": "claude",
-          "authoredAt": "2026-12-21T11:59:39Z"
+          "authoredAt": "2026-12-21T16:38:38Z"
         },
         {
-          "sha": "3b711518ad755dfaa1ec98522dbf0ab94285a021",
-          "title": "Install Sunshine from its apt repo (release asset URL 404ed)",
+          "sha": "b672fb5494edd31cbd483b8bce91724d02b5329f",
+          "title": "Clear stale X/pulse state on container restart",
           "author": "claude",
-          "authoredAt": "2026-12-21T14:37:22Z"
+          "authoredAt": "2026-12-21T16:55:47Z"
         },
         {
-          "sha": "3d0baad6efcd75929832eedc5a7c9679e8c24a0a",
-          "title": "Set explicit permissions on entrypoint and mic bridge files",
+          "sha": "2d14e1c6984685d2f55e742cb54aa1036b924f9f",
+          "title": "Merge remote-tracking branch 'origin/ui-v2' into claude/hopeful-tesla-8ws3l3",
           "author": "claude",
-          "authoredAt": "2026-12-21T15:00:16Z"
+          "authoredAt": "2026-12-21T17:05:03Z"
         },
         {
-          "sha": "d0f3de8b2d8e503c89306058617d033f5109122b",
-          "title": "Create /tmp/.X11-unix for non-root Xvfb",
+          "sha": "730e479dbe90ddd817078ad9cba37202bd1142e5",
+          "title": "Docker: build ui-v2 (merged), run the phone queue server, keep game data on volumes",
           "author": "claude",
-          "authoredAt": "2026-12-21T15:24:53Z"
+          "authoredAt": "2026-12-21T17:05:19Z"
+        },
+        {
+          "sha": "b90006c9bb0e5d46215d8aaf5b903ccc4a2139a9",
+          "title": "Docker: enable joypad input (mount /dev/input, SDL without udev, Joypad=On)",
+          "author": "claude",
+          "authoredAt": "2026-12-21T17:26:31Z"
+        },
+        {
+          "sha": "332b2501f0fb1cf85b41f8ce6f01318d8f3ed698",
+          "title": "Docker: bridge Sunshine's virtual keyboard/mouse into Xvfb via XTest",
+          "author": "claude",
+          "authoredAt": "2026-12-22T09:21:20Z"
+        },
+        {
+          "sha": "6b5f80127221f0cf6160c50a87bec2b72c9d7c18",
+          "title": "Docker: lighter defaults (720p, 30fps cap, 2 GL threads) to cut software-rendering CPU load",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:04:02Z"
+        },
+        {
+          "sha": "11ce2716859510c813d32f39bf9b294b0957dbfd",
+          "title": "Karaoke server for the tvOS app: library scanner, media with Range, claim/nowplaying, phone pitch relay + page; MODE=server",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:25:12Z"
+        },
+        {
+          "sha": "e5942763ac127475f2678835bbd608a90d4e0b33",
+          "title": "tvOS app: native Apple TV karaoke (song library from NAS, lyrics, phone-mic scoring)",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:30:36Z"
         }
       ],
-      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredKnownHistoryCommitCount": 53,
       "ignoredUpstreamCommitCount": 0,
-      "ignoredOldCommitCount": 47,
+      "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "d6ccb185bb49ffa6bc0b6ba9cbe5e5b3bb49465c",
-          "title": "Add Docker setup streaming USDX to Apple TV via Sunshine/Moonlight",
-          "author": "claude",
-          "authoredAt": "2026-12-21T11:54:16Z"
+          "sha": "281ff5cd6bf7cccf189ef11051e3428ce680a84f",
+          "title": "ui-v2: Midnight main menu and song browser",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T14:39:31Z"
         },
         {
-          "sha": "8a289bc1e3ed4dfa27d5ce894593bf88364dcefc",
-          "title": "Add phone-as-microphone bridge and Intel VAAPI encoding for NAS",
-          "author": "claude",
-          "authoredAt": "2026-12-21T11:59:39Z"
+          "sha": "7eb142d01b7ddaf8481cc7046776fe96e8fa8de6",
+          "title": "ui-v2: fix large-glyph font crash, Midnight loading screen",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T15:25:32Z"
         },
         {
-          "sha": "3b711518ad755dfaa1ec98522dbf0ab94285a021",
-          "title": "Install Sunshine from its apt repo (release asset URL 404ed)",
-          "author": "claude",
-          "authoredAt": "2026-12-21T14:37:22Z"
+          "sha": "2ea8b615cf9d67585a0d305c8bd90447bd9dc48d",
+          "title": "ui-v2: Midnight popups for messages and yes/no questions",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T15:29:25Z"
         },
         {
-          "sha": "3d0baad6efcd75929832eedc5a7c9679e8c24a0a",
-          "title": "Set explicit permissions on entrypoint and mic bridge files",
-          "author": "claude",
-          "authoredAt": "2026-12-21T15:00:16Z"
+          "sha": "9cf3bf10d19efe970b06b3b43165256feff4a72e",
+          "title": "ui-v2: fix missing/garbled shapes, Midnight player setup",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T15:37:23Z"
         },
         {
-          "sha": "d0f3de8b2d8e503c89306058617d033f5109122b",
-          "title": "Create /tmp/.X11-unix for non-root Xvfb",
+          "sha": "ffe72b28db7b8c73754745ad375a2a0d51fcdaf7",
+          "title": "ui-v2: Midnight options, results and high scores; song browser fixes",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T15:57:49Z"
+        },
+        {
+          "sha": "d772ab85dba3fa19e7e6ebc00eb3a27b0f3bf250",
+          "title": "ui-v2 phase 2: Midnight singing screen",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T16:15:48Z"
+        },
+        {
+          "sha": "3fe0d6ed1edfafa485df7728546fdf9079081176",
+          "title": "ui-v2: Midnight lyrics, get-ready bar and lyric timeline",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T16:24:50Z"
+        },
+        {
+          "sha": "11287467e4740a583f8ab575474bd0aa5207bdab",
+          "title": "ui-v2: singing screen polish",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T16:34:50Z"
+        },
+        {
+          "sha": "1731746dd7ed734d1fd718ae6e65f33fa1d0b952",
+          "title": "ui-v2: restore PopupText helper removed by the timeline rewrite",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T16:39:12Z"
+        },
+        {
+          "sha": "a3d5bada2b5f0da92f9af57095c9b4b182934e63",
+          "title": "ui-v2: keep singer avatar inside its chip; hide ~ hold markers in lyrics",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T16:46:44Z"
+        },
+        {
+          "sha": "175cb9e9b71b08411eb2edee7ef118fe66fd382a",
+          "title": "ui-v2: player colour swatches, avatar arrows on the card, video fills screen",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T16:53:57Z"
+        },
+        {
+          "sha": "cf6897fcd098ebb0d2fa7f924865dea9b157296c",
+          "title": "ui-v2: silence menu navigation sounds",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T17:31:38Z"
+        },
+        {
+          "sha": "f05a0641fb4430c373318bc0862802e80b8cf6cb",
+          "title": "ui-v2: Midnight jukebox",
+          "author": "aveiver",
+          "authoredAt": "2026-10-09T19:23:14Z"
+        },
+        {
+          "sha": "643d2169d37fe6a7370a5a80d7e4b428774417c8",
+          "title": "ui-v2: jukebox start screen needs UCommon for the mouse wheel constants",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T08:55:41Z"
+        },
+        {
+          "sha": "7e877e032d43ddf88b20ce71f9fd5a586f1b5b3c",
+          "title": "deploy: shortcut and login autostart for the ui-v2 build",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T10:54:27Z"
+        },
+        {
+          "sha": "6beadc663e418f52e57642dd9d742f6235e6e5bd",
+          "title": "ui-v2: song browser - E no longer opens the editor; A-Z artist rail",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T10:58:17Z"
+        },
+        {
+          "sha": "8dfb764ad23248581b981c72d228130aee44f50a",
+          "title": "ui-v2: accent colour fuchsia pink instead of lime",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T11:03:11Z"
+        },
+        {
+          "sha": "b88e1eaf472161758f2909350cc0d0ad1bbf31be",
+          "title": "ui-v2: song browser - drop the M, J and K shortcut keys",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T11:14:42Z"
+        },
+        {
+          "sha": "47ea421e9953553878c9ea379477057c5799e983",
+          "title": "ui-v2: phone song queue",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T11:42:29Z"
+        },
+        {
+          "sha": "4485409bebd9ee46ffcaba5d237d169df9953b98",
+          "title": "queue: optional DNS name for the TV/QR, port 80 when allowed",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T11:48:59Z"
+        },
+        {
+          "sha": "ad1cd77357da7da43e03e6486c866e2ec75cee0c",
+          "title": "ui-v2: new logo - pink capsule mic on a dark tile",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T12:16:11Z"
+        },
+        {
+          "sha": "54b314d3e1bfa487fe03522ac3eccce442b65f6a",
+          "title": "queue: launcher restarts the queue server so updates and public-url.txt apply",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T17:16:29Z"
+        },
+        {
+          "sha": "d87b4da2485f2971a465239c6881e5616593e967",
+          "title": "queue: pick the home-network IP, not a VPN's; answer HEAD requests",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T17:24:32Z"
+        },
+        {
+          "sha": "23f5d2e3e6a531725ef387ab1a6e3cab63e7e5ad",
+          "title": "ui-v2: smoother edges, queue skip fix, Up next screen with scoring off",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T20:49:06Z"
+        },
+        {
+          "sha": "b128c8f5ea48f53983bf480d63ddb48e8e40714d",
+          "title": "ui-v2: Up next screen loads the real cover; singing HUD shows only Up next (right); phone 'YOUR PICK'",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T21:06:14Z"
+        },
+        {
+          "sha": "d3aed90eefacef9bde678c6e91f0d2829cca0bcb",
+          "title": "ui-v2: fix build - Up next cover falls back to the song's cached cover",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T21:07:47Z"
+        },
+        {
+          "sha": "599cf442e61d9450ce7b4ec0b7d983495506e54c",
+          "title": "queue: never show the song being sung as Up next",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T21:11:50Z"
+        },
+        {
+          "sha": "69694a842fd38e702f7e73e0891b79bdf6cb5fe5",
+          "title": "deploy: Midnight karaoke wallpaper (4K) and set-wallpaper.sh",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T22:10:11Z"
+        },
+        {
+          "sha": "4475dc1dd5f03a2f48e79e65aaa7f63572f00976",
+          "title": "ui-v2: call it Karaoke - main menu, loading screen, wallpaper, shortcut name",
+          "author": "aveiver",
+          "authoredAt": "2026-10-10T22:12:08Z"
+        },
+        {
+          "sha": "6327e76ccabc012530e94c86d5a7d1a6e7581821",
+          "title": "Options clean-up: drop unused pages, Midnight microphone screen",
+          "author": "aveiver",
+          "authoredAt": "2026-10-15T18:30:09Z"
+        },
+        {
+          "sha": "c575c19e7ba7f12fe971d7ef6075781dcfea3dac",
+          "title": "Harden the queue hand-off from the score screen to the next song",
+          "author": "aveiver",
+          "authoredAt": "2026-10-15T18:37:47Z"
+        },
+        {
+          "sha": "e9c1b05d8b5e160bd1030d52bc4bc02174c337e3",
+          "title": "Add tools to make vocals-free backing tracks for the song library",
+          "author": "aveiver",
+          "authoredAt": "2026-10-18T15:09:08Z"
+        },
+        {
+          "sha": "6b12bd5088ad64596a1b68e99200867d23fdea41",
+          "title": "Song list: small QR code for the phone queue instead of the address",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T15:04:06Z"
+        },
+        {
+          "sha": "95d91290ab8d27260ae6ff82b3e4d6820c78fb0a",
+          "title": "setup-vocal-remover: only use sudo when packages are missing",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T15:08:54Z"
+        },
+        {
+          "sha": "cab2a67b5688e4f8b1a1d71327be5c9c3ecbead6",
+          "title": "Song list: Vocals on/off switch next to Scoring, drop the K hotkey",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T15:56:44Z"
+        },
+        {
+          "sha": "eb9b0a8df41b97ab38252a51f8ab52201572feef",
+          "title": "make-instrumentals: reuse a backing track shared by several .txt files",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T16:07:19Z"
+        },
+        {
+          "sha": "e1253c1c5276d81b6d5ad4d21b9c38ce0885e468",
+          "title": "make-instrumentals: --keep-backing mode (lead vocal only, 3-model karaoke ensemble)",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T16:27:31Z"
+        },
+        {
+          "sha": "00b87831b2d2621536a669a29e8f6d0578e0cc98",
+          "title": "setup-karaoke-remover: install audioread (missing dependency of audio-separator)",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T16:34:55Z"
+        },
+        {
+          "sha": "5707e276b92cc9556b4f17d906405de70f33ccca",
+          "title": "make-instrumentals: stop after 3 failures in a row",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T17:43:11Z"
+        },
+        {
+          "sha": "642b6d97c5a9ee1adbc3f847f2b3cbbacb7a2f84",
+          "title": "make-instrumentals: delete half-downloaded models so they download again",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T17:45:15Z"
+        },
+        {
+          "sha": "8b8de6951a88c4f8570072a4d4ed7d2fd9864f54",
+          "title": "make-instrumentals: show audio-separator progress live; note the light CPU karaoke model",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T19:31:13Z"
+        },
+        {
+          "sha": "6d980cc588d8b13a4d287ae89d50a9c6c3c68d2a",
+          "title": "setup-karaoke-remover: install a matching CPU torchvision",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T19:34:54Z"
+        },
+        {
+          "sha": "4f84f2996b6e96f521178f7e8794a429f7ed3554",
+          "title": "ui-v2: consistent capitalisation of key hints and labels",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T19:46:41Z"
+        },
+        {
+          "sha": "f96aa0f512c2166919d870631b437d9753dff9a7",
+          "title": "Singing screen: small QR code next to the Up Next pill",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T19:53:34Z"
+        },
+        {
+          "sha": "baa842395dfe0bcc242bfcb052c5e309bbdb43ae",
+          "title": "Up next screen: Queue Songs QR code in the bottom right, as on the song list",
+          "author": "aveiver",
+          "authoredAt": "2026-10-26T19:54:05Z"
+        },
+        {
+          "sha": "384205f0294d3b0074217e8c654d87754ccbbed7",
+          "title": "tools: make-song.py builds an UltraStar song from your own audio/video",
+          "author": "aveiver",
+          "authoredAt": "2026-10-27T09:22:44Z"
+        },
+        {
+          "sha": "33f571b46f8b1e73af7b4aa30c0da5b0f0095e06",
+          "title": "make-song: also make the karaoke backing track (backing vocals kept) when installed",
+          "author": "aveiver",
+          "authoredAt": "2026-10-27T09:48:11Z"
+        },
+        {
+          "sha": "d5287e38fb918956b2706b84fb0de046952b2b8e",
+          "title": "make-song: give Whisper the decoded audio (avoids a PyAV version clash)",
+          "author": "aveiver",
+          "authoredAt": "2026-10-27T10:33:17Z"
+        },
+        {
+          "sha": "455c517920c0caccc4e9942f01b586f29ca4e09b",
+          "title": "make-song: lines that fit the screen, word starts snapped to the sung onset, --force",
+          "author": "aveiver",
+          "authoredAt": "2026-10-27T11:58:25Z"
+        },
+        {
+          "sha": "6f756edb2d91aaa552c46516c22300d6116fc2eb",
+          "title": "make-song: safer onset snapping, --no-snap / --offset, editable words.txt",
+          "author": "aveiver",
+          "authoredAt": "2026-10-27T12:11:51Z"
+        },
+        {
+          "sha": "182051dab850c3249fa58a90d71f39780f8e0c94",
+          "title": "Render at the real drawable size every frame (fixes quarter-screen on a 4K TV)",
+          "author": "aveiver",
+          "authoredAt": "2026-10-30T16:27:04Z"
+        },
+        {
+          "sha": "e59ac01ab048c81992af5d3d648a73350ed19703",
+          "title": "Phone queue: ask for a name; TV shows who requested the next song",
+          "author": "aveiver",
+          "authoredAt": "2026-10-30T16:41:36Z"
+        },
+        {
+          "sha": "cb244bd85f526987bcfc6169bebf2888507416f1",
+          "title": "Queue server: survive long parties",
+          "author": "aveiver",
+          "authoredAt": "2026-11-01T20:30:50Z"
+        },
+        {
+          "sha": "61502adfbe18a10a6039877901e15be257cf46ad",
+          "title": "Disable Sunshine system tray (Qt xcb plugin missing crashes it in the container)",
           "author": "claude",
-          "authoredAt": "2026-12-21T15:24:53Z"
+          "authoredAt": "2026-12-21T16:04:40Z"
+        },
+        {
+          "sha": "aefd232034fb4a65fb924f1728b7519835648522",
+          "title": "Let Sunshine web UI be reached from the container's LAN address (csrf_allowed_origins)",
+          "author": "claude",
+          "authoredAt": "2026-12-21T16:38:38Z"
+        },
+        {
+          "sha": "b672fb5494edd31cbd483b8bce91724d02b5329f",
+          "title": "Clear stale X/pulse state on container restart",
+          "author": "claude",
+          "authoredAt": "2026-12-21T16:55:47Z"
+        },
+        {
+          "sha": "2d14e1c6984685d2f55e742cb54aa1036b924f9f",
+          "title": "Merge remote-tracking branch 'origin/ui-v2' into claude/hopeful-tesla-8ws3l3",
+          "author": "claude",
+          "authoredAt": "2026-12-21T17:05:03Z"
+        },
+        {
+          "sha": "730e479dbe90ddd817078ad9cba37202bd1142e5",
+          "title": "Docker: build ui-v2 (merged), run the phone queue server, keep game data on volumes",
+          "author": "claude",
+          "authoredAt": "2026-12-21T17:05:19Z"
+        },
+        {
+          "sha": "b90006c9bb0e5d46215d8aaf5b903ccc4a2139a9",
+          "title": "Docker: enable joypad input (mount /dev/input, SDL without udev, Joypad=On)",
+          "author": "claude",
+          "authoredAt": "2026-12-21T17:26:31Z"
+        },
+        {
+          "sha": "332b2501f0fb1cf85b41f8ce6f01318d8f3ed698",
+          "title": "Docker: bridge Sunshine's virtual keyboard/mouse into Xvfb via XTest",
+          "author": "claude",
+          "authoredAt": "2026-12-22T09:21:20Z"
+        },
+        {
+          "sha": "6b5f80127221f0cf6160c50a87bec2b72c9d7c18",
+          "title": "Docker: lighter defaults (720p, 30fps cap, 2 GL threads) to cut software-rendering CPU load",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:04:02Z"
+        },
+        {
+          "sha": "11ce2716859510c813d32f39bf9b294b0957dbfd",
+          "title": "Karaoke server for the tvOS app: library scanner, media with Range, claim/nowplaying, phone pitch relay + page; MODE=server",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:25:12Z"
+        },
+        {
+          "sha": "e5942763ac127475f2678835bbd608a90d4e0b33",
+          "title": "tvOS app: native Apple TV karaoke (song library from NAS, lyrics, phone-mic scoring)",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:30:36Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "d6ccb185bb49ffa6bc0b6ba9cbe5e5b3bb49465c",
-          "title": "Add Docker setup streaming USDX to Apple TV via Sunshine/Moonlight",
+          "sha": "61502adfbe18a10a6039877901e15be257cf46ad",
+          "title": "Disable Sunshine system tray (Qt xcb plugin missing crashes it in the container)",
           "author": "claude",
-          "authoredAt": "2026-12-21T11:54:16Z"
+          "authoredAt": "2026-12-21T16:04:40Z"
         },
         {
-          "sha": "8a289bc1e3ed4dfa27d5ce894593bf88364dcefc",
-          "title": "Add phone-as-microphone bridge and Intel VAAPI encoding for NAS",
+          "sha": "aefd232034fb4a65fb924f1728b7519835648522",
+          "title": "Let Sunshine web UI be reached from the container's LAN address (csrf_allowed_origins)",
           "author": "claude",
-          "authoredAt": "2026-12-21T11:59:39Z"
+          "authoredAt": "2026-12-21T16:38:38Z"
         },
         {
-          "sha": "3b711518ad755dfaa1ec98522dbf0ab94285a021",
-          "title": "Install Sunshine from its apt repo (release asset URL 404ed)",
+          "sha": "b672fb5494edd31cbd483b8bce91724d02b5329f",
+          "title": "Clear stale X/pulse state on container restart",
           "author": "claude",
-          "authoredAt": "2026-12-21T14:37:22Z"
+          "authoredAt": "2026-12-21T16:55:47Z"
         },
         {
-          "sha": "3d0baad6efcd75929832eedc5a7c9679e8c24a0a",
-          "title": "Set explicit permissions on entrypoint and mic bridge files",
+          "sha": "2d14e1c6984685d2f55e742cb54aa1036b924f9f",
+          "title": "Merge remote-tracking branch 'origin/ui-v2' into claude/hopeful-tesla-8ws3l3",
           "author": "claude",
-          "authoredAt": "2026-12-21T15:00:16Z"
+          "authoredAt": "2026-12-21T17:05:03Z"
         },
         {
-          "sha": "d0f3de8b2d8e503c89306058617d033f5109122b",
-          "title": "Create /tmp/.X11-unix for non-root Xvfb",
+          "sha": "730e479dbe90ddd817078ad9cba37202bd1142e5",
+          "title": "Docker: build ui-v2 (merged), run the phone queue server, keep game data on volumes",
           "author": "claude",
-          "authoredAt": "2026-12-21T15:24:53Z"
+          "authoredAt": "2026-12-21T17:05:19Z"
+        },
+        {
+          "sha": "b90006c9bb0e5d46215d8aaf5b903ccc4a2139a9",
+          "title": "Docker: enable joypad input (mount /dev/input, SDL without udev, Joypad=On)",
+          "author": "claude",
+          "authoredAt": "2026-12-21T17:26:31Z"
+        },
+        {
+          "sha": "332b2501f0fb1cf85b41f8ce6f01318d8f3ed698",
+          "title": "Docker: bridge Sunshine's virtual keyboard/mouse into Xvfb via XTest",
+          "author": "claude",
+          "authoredAt": "2026-12-22T09:21:20Z"
+        },
+        {
+          "sha": "6b5f80127221f0cf6160c50a87bec2b72c9d7c18",
+          "title": "Docker: lighter defaults (720p, 30fps cap, 2 GL threads) to cut software-rendering CPU load",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:04:02Z"
+        },
+        {
+          "sha": "11ce2716859510c813d32f39bf9b294b0957dbfd",
+          "title": "Karaoke server for the tvOS app: library scanner, media with Range, claim/nowplaying, phone pitch relay + page; MODE=server",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:25:12Z"
+        },
+        {
+          "sha": "e5942763ac127475f2678835bbd608a90d4e0b33",
+          "title": "tvOS app: native Apple TV karaoke (song library from NAS, lyrics, phone-mic scoring)",
+          "author": "claude",
+          "authoredAt": "2026-12-22T11:30:36Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "d0f3de8b2d8e503c89306058617d033f5109122b",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
         "assessedAt": "2026-12-21",
@@ -73600,7 +74022,65 @@
         ],
         "reason": "The Docker image, Xvfb permissions, Sunshine installation, VAAPI and microphone bridge serve a NAS to Apple TV streaming setup. USCE has its own phone input and does not ship that streaming stack.",
         "reviewedCommitCount": 5
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "d0f3de8b2d8e503c89306058617d033f5109122b",
+          "commits": [
+            {
+              "sha": "d6ccb185bb49ffa6bc0b6ba9cbe5e5b3bb49465c",
+              "title": "Add Docker setup streaming USDX to Apple TV via Sunshine/Moonlight",
+              "author": "claude",
+              "authoredAt": "2026-12-21T11:54:16Z"
+            },
+            {
+              "sha": "8a289bc1e3ed4dfa27d5ce894593bf88364dcefc",
+              "title": "Add phone-as-microphone bridge and Intel VAAPI encoding for NAS",
+              "author": "claude",
+              "authoredAt": "2026-12-21T11:59:39Z"
+            },
+            {
+              "sha": "3b711518ad755dfaa1ec98522dbf0ab94285a021",
+              "title": "Install Sunshine from its apt repo (release asset URL 404ed)",
+              "author": "claude",
+              "authoredAt": "2026-12-21T14:37:22Z"
+            },
+            {
+              "sha": "3d0baad6efcd75929832eedc5a7c9679e8c24a0a",
+              "title": "Set explicit permissions on entrypoint and mic bridge files",
+              "author": "claude",
+              "authoredAt": "2026-12-21T15:00:16Z"
+            },
+            {
+              "sha": "d0f3de8b2d8e503c89306058617d033f5109122b",
+              "title": "Create /tmp/.X11-unix for non-root Xvfb",
+              "author": "claude",
+              "authoredAt": "2026-12-21T15:24:53Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
+            "assessedAt": "2026-12-21",
+            "scope": "Source comparison of new commits only. No runtime adoption.",
+            "items": [
+              {
+                "area": "Sunshine deployment",
+                "decision": "not-applicable",
+                "reason": "The Docker image, Xvfb permissions, Sunshine installation, VAAPI and microphone bridge serve a NAS to Apple TV streaming setup. USCE has its own phone input and does not ship that streaming stack.",
+                "usceReferences": [
+                  "https://github.com/UltraStar-CE/USCE/pull/546"
+                ]
+              }
+            ],
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/546"
+            ],
+            "reason": "The Docker image, Xvfb permissions, Sunshine installation, VAAPI and microphone bridge serve a NAS to Apple TV streaming setup. USCE has its own phone input and does not ship that streaming stack.",
+            "reviewedCommitCount": 5
+          }
+        }
+      ]
     },
     {
       "repository": "jolan451-cloud/USDX",
@@ -74703,6 +75183,688 @@
         ],
         "reason": "The Ctrl+S action belongs to UScreenJukebox, absent from USCE. There is no matching Jukebox input path to patch.",
         "reviewedCommitCount": 1
+      }
+    },
+    {
+      "repository": "MarlonAdam0707/USDX_modern",
+      "branch": "feat/mvp-audio-sync",
+      "head": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+      "comparisonKind": "outside-usce",
+      "ahead": 29,
+      "behind": 1154,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5...f7d118f4c6eac5f7feaae68601f83bde584948b7",
+      "novelCommits": [
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "8c3dc4fd00889f33591a2311a5015919345ff73b",
+          "title": "Clean up",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:28:26Z"
+        },
+        {
+          "sha": "47a54736bc031a31c159947769cb6791776943e1",
+          "title": "feat(setup): record MVP baseline and project structure",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:35:38Z"
+        },
+        {
+          "sha": "27c957f5268300f4c4a04ddb9da1db665fc8009d",
+          "title": "feat(parser): add UltraStar text song parser",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:39:26Z"
+        },
+        {
+          "sha": "9a9bfb6669669d018b8ad7376ec1d4d04d26fa8e",
+          "title": "feat(audio): add pitch detection and note scoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:07:15Z"
+        },
+        {
+          "sha": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+          "title": "feat(audio): connect CPAL pitch events and song clock",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:31:29Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 16,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "c7407139563dc08fab0a98507b704b17f74482c0",
+          "title": "Pause Menu hinzugefügt – mit Option fortsetzen udn von vorn",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T18:10:00Z"
+        },
+        {
+          "sha": "567ea7eb8214806b373cb5c722f5b4e921523962",
+          "title": "Add workflow_dispatch trigger to main.yml",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-20T18:24:46Z"
+        },
+        {
+          "sha": "a34056931ad839e2b54947a2cfe882690d13bfe6",
+          "title": "Interaktive Ordner-Auswahl",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:25:25Z"
+        },
+        {
+          "sha": "8386e13912347d950e92f61bdf3cf478022217b7",
+          "title": "Ui Update 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:46:58Z"
+        },
+        {
+          "sha": "f13520e157507cfa9ed9c66a30b14a7176220624",
+          "title": "Modern UI Theme ver 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:11:36Z"
+        },
+        {
+          "sha": "3376c1d1ecda222294a213502739624a9b9d2146",
+          "title": "Ui Update 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:42:31Z"
+        },
+        {
+          "sha": "c3a513d49cd452f53c8f18a0e8d1c525f0f24247",
+          "title": "Apple Ui Step 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:08:32Z"
+        },
+        {
+          "sha": "e267fa52e2fcaa73753d799f0d5a5f469fb8dda6",
+          "title": "Aple Ui Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:16:27Z"
+        },
+        {
+          "sha": "965d4be169cafa068a0ce0709e54ae7af608728f",
+          "title": "Apple Ui 2.0 Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:39:59Z"
+        },
+        {
+          "sha": "e1c21f428073889da3b07d9ec25abf6731220dfa",
+          "title": "Apple Ui ver 3",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:55:53Z"
+        },
+        {
+          "sha": "18bc368c055200bc7f449ddcc6d8ab5d409bf9c8",
+          "title": "Apple Ui ver 3.0 Font Update to Inter",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:14:10Z"
+        },
+        {
+          "sha": "44140c0f533146c2455e107429d5675bbfe825f2",
+          "title": "Apple UI ver 3.0 Roulette update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:30:50Z"
+        },
+        {
+          "sha": "7f3e52d444d7e2282df05e579c2ddb2e86218480",
+          "title": "Apple Ui ver 3 Icons and 4k Scaling fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:10:51Z"
+        },
+        {
+          "sha": "1c9cc27ff9df65428a8a829149c7803616b3e22d",
+          "title": "Settings update and fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:35:51Z"
+        },
+        {
+          "sha": "78387a8341003978c68f4f981878cf23483c6978",
+          "title": "ettings update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T00:03:45Z"
+        },
+        {
+          "sha": "b445367a80d0efd591dfbfc1fe05701a1a2ced5b",
+          "title": "Ultastar Web Launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T02:19:37Z"
+        },
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "8c3dc4fd00889f33591a2311a5015919345ff73b",
+          "title": "Clean up",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:28:26Z"
+        },
+        {
+          "sha": "47a54736bc031a31c159947769cb6791776943e1",
+          "title": "feat(setup): record MVP baseline and project structure",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:35:38Z"
+        },
+        {
+          "sha": "27c957f5268300f4c4a04ddb9da1db665fc8009d",
+          "title": "feat(parser): add UltraStar text song parser",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:39:26Z"
+        },
+        {
+          "sha": "9a9bfb6669669d018b8ad7376ec1d4d04d26fa8e",
+          "title": "feat(audio): add pitch detection and note scoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:07:15Z"
+        },
+        {
+          "sha": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+          "title": "feat(audio): connect CPAL pitch events and song clock",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:31:29Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "8c3dc4fd00889f33591a2311a5015919345ff73b",
+          "title": "Clean up",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:28:26Z"
+        },
+        {
+          "sha": "47a54736bc031a31c159947769cb6791776943e1",
+          "title": "feat(setup): record MVP baseline and project structure",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:35:38Z"
+        },
+        {
+          "sha": "27c957f5268300f4c4a04ddb9da1db665fc8009d",
+          "title": "feat(parser): add UltraStar text song parser",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:39:26Z"
+        },
+        {
+          "sha": "9a9bfb6669669d018b8ad7376ec1d4d04d26fa8e",
+          "title": "feat(audio): add pitch detection and note scoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:07:15Z"
+        },
+        {
+          "sha": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+          "title": "feat(audio): connect CPAL pitch events and song clock",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:31:29Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "MarlonAdam0707/USDX_modern",
+      "branch": "feat/usdx-hide-lyrics-overlay",
+      "head": "70c9d102052820dfe161d96336b88ccf818370d1",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+      "comparisonKind": "outside-usce",
+      "ahead": 26,
+      "behind": 1154,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5...70c9d102052820dfe161d96336b88ccf818370d1",
+      "novelCommits": [
+        {
+          "sha": "1691a8f9e20c15e68c4725d44df5d3c14fb50055",
+          "title": "Hide original lyrics and note lines via environment toggle",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:38:09Z"
+        },
+        {
+          "sha": "70c9d102052820dfe161d96336b88ccf818370d1",
+          "title": "Disable MacOS and Linux build steps in workflow",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-22T09:41:40Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 24,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "c7407139563dc08fab0a98507b704b17f74482c0",
+          "title": "Pause Menu hinzugefügt – mit Option fortsetzen udn von vorn",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T18:10:00Z"
+        },
+        {
+          "sha": "567ea7eb8214806b373cb5c722f5b4e921523962",
+          "title": "Add workflow_dispatch trigger to main.yml",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-20T18:24:46Z"
+        },
+        {
+          "sha": "a34056931ad839e2b54947a2cfe882690d13bfe6",
+          "title": "Interaktive Ordner-Auswahl",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:25:25Z"
+        },
+        {
+          "sha": "8386e13912347d950e92f61bdf3cf478022217b7",
+          "title": "Ui Update 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:46:58Z"
+        },
+        {
+          "sha": "f13520e157507cfa9ed9c66a30b14a7176220624",
+          "title": "Modern UI Theme ver 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:11:36Z"
+        },
+        {
+          "sha": "3376c1d1ecda222294a213502739624a9b9d2146",
+          "title": "Ui Update 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:42:31Z"
+        },
+        {
+          "sha": "c3a513d49cd452f53c8f18a0e8d1c525f0f24247",
+          "title": "Apple Ui Step 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:08:32Z"
+        },
+        {
+          "sha": "e267fa52e2fcaa73753d799f0d5a5f469fb8dda6",
+          "title": "Aple Ui Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:16:27Z"
+        },
+        {
+          "sha": "965d4be169cafa068a0ce0709e54ae7af608728f",
+          "title": "Apple Ui 2.0 Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:39:59Z"
+        },
+        {
+          "sha": "e1c21f428073889da3b07d9ec25abf6731220dfa",
+          "title": "Apple Ui ver 3",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:55:53Z"
+        },
+        {
+          "sha": "18bc368c055200bc7f449ddcc6d8ab5d409bf9c8",
+          "title": "Apple Ui ver 3.0 Font Update to Inter",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:14:10Z"
+        },
+        {
+          "sha": "44140c0f533146c2455e107429d5675bbfe825f2",
+          "title": "Apple UI ver 3.0 Roulette update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:30:50Z"
+        },
+        {
+          "sha": "7f3e52d444d7e2282df05e579c2ddb2e86218480",
+          "title": "Apple Ui ver 3 Icons and 4k Scaling fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:10:51Z"
+        },
+        {
+          "sha": "1c9cc27ff9df65428a8a829149c7803616b3e22d",
+          "title": "Settings update and fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:35:51Z"
+        },
+        {
+          "sha": "78387a8341003978c68f4f981878cf23483c6978",
+          "title": "ettings update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T00:03:45Z"
+        },
+        {
+          "sha": "b445367a80d0efd591dfbfc1fe05701a1a2ced5b",
+          "title": "Ultastar Web Launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T02:19:37Z"
+        },
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "1691a8f9e20c15e68c4725d44df5d3c14fb50055",
+          "title": "Hide original lyrics and note lines via environment toggle",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:38:09Z"
+        },
+        {
+          "sha": "70c9d102052820dfe161d96336b88ccf818370d1",
+          "title": "Disable MacOS and Linux build steps in workflow",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-22T09:41:40Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "1691a8f9e20c15e68c4725d44df5d3c14fb50055",
+          "title": "Hide original lyrics and note lines via environment toggle",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:38:09Z"
+        },
+        {
+          "sha": "70c9d102052820dfe161d96336b88ccf818370d1",
+          "title": "Disable MacOS and Linux build steps in workflow",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-22T09:41:40Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "ddbrown30/USDX",
+      "branch": "controller-bridge",
+      "head": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+      "comparisonKind": "outside-usce",
+      "ahead": 24,
+      "behind": 1154,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5...b8779211a155cd059ad55daae51a71d8c43fd2c3",
+      "novelCommits": [
+        {
+          "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
+          "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T00:03:13Z"
+        },
+        {
+          "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
+          "title": "Build",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T05:46:15Z"
+        },
+        {
+          "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+          "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T05:47:21Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 13,
+      "ignoredOldCommitCount": 8,
+      "commits": [
+        {
+          "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
+          "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T00:03:13Z"
+        },
+        {
+          "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
+          "title": "Build",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T05:46:15Z"
+        },
+        {
+          "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+          "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T05:47:21Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
+          "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T00:03:13Z"
+        },
+        {
+          "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
+          "title": "Build",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T05:46:15Z"
+        },
+        {
+          "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+          "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
+          "author": "ddbrown30",
+          "authoredAt": "2026-12-22T05:47:21Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "michel-sakr/USDX",
+      "branch": "editor_start_end_editable",
+      "head": "c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
+      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
+      "comparisonBase": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+      "comparisonKind": "outside-usce",
+      "ahead": 14,
+      "behind": 1154,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5...c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
+      "novelCommits": [
+        {
+          "sha": "c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
+          "title": "Editor: Make START and END editable",
+          "author": "bohning",
+          "authoredAt": "2026-12-21T20:58:21Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 13,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
+          "title": "Editor: Make START and END editable",
+          "author": "bohning",
+          "authoredAt": "2026-12-21T20:58:21Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
+          "title": "Editor: Make START and END editable",
+          "author": "bohning",
+          "authoredAt": "2026-12-21T20:58:21Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
       }
     }
   ],
