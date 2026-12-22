@@ -88,8 +88,14 @@ def syllable_peaks(samples, rate):
         if peaks and (time - peaks[-1][0] < 0.065 or valley > 0.74 * min(level, peaks[-1][1])):
             if level <= peaks[-1][1]:
                 continue
-            peaks[-1] = time, level
+            peaks[-1] = peaks[-1][0], level
         else:
+            # Anchor broad vowels to the leading edge of their peak so a
+            # small gain drift cannot move the timestamp across the hold.
+            start = (plateau_start + i) // 2
+            while start and smooth[start - 1] >= 0.95 * level:
+                start -= 1
+            time = start * hop / rate
             peaks.append((time, level))
         valley = level
     return [time for time, _ in peaks]
