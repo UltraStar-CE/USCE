@@ -425,21 +425,45 @@ begin
      (GetTickCount64 >= fSyncerLibraryDeadline) then
   begin
     fSyncerLibraryDeadline := 0;
+    fSyncerDownloadID := 0;
     fSyncerMessage := Language.Translate('SYNCER_CHECK_FOLDER');
   end;
 end;
 
 function TScreenSongJumpto.SyncerQuery: UTF8String;
-var Row: integer; Query: UTF8String;
+var
+  Row: integer;
+  Query, Key, Search: UTF8String;
 begin
   Result := '';
+  Search := '';
   for Row := 0 to High(fRows) do
   begin
     Query := Trim(fRows[Row].Query);
     if Query = '' then Continue;
-    if Result <> '' then Result := Result + ' ';
-    Result := Result + Query;
+    case fRows[Row].Kind of
+      fltAll:
+        begin
+          if Search <> '' then Search := Search + ' ';
+          Search := Search + Query;
+          Continue;
+        end;
+      fltTitle: Key := 'title';
+      fltArtist: Key := 'artist';
+      fltLanguage: Key := 'language';
+      fltEdition: Key := 'edition';
+      fltGenre: Key := 'genre';
+      fltCreator: Key := 'creator';
+      fltYear:
+        begin
+          if StrToIntDef(Query, 0) <= 0 then Continue;
+          Key := 'year';
+        end;
+      else Continue;
+    end;
+    Result := Result + '&' + Key + '=' + EncodeQuery(Query);
   end;
+  if Search <> '' then Result := Result + '&search=' + EncodeQuery(Search);
 end;
 
 function TScreenSongJumpto.FilterSummary: UTF8String;
