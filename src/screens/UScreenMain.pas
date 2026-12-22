@@ -112,7 +112,7 @@ begin
     end;
     if Action = uiGameParty then
     begin
-      if (Ini.Players < 1) or not Party.ModesAvailable then Exit;
+      if not Party.ModesAvailable then Exit;
       Party.bPartyGame := true;
       FadeTo(@ScreenPartyOptions, SoundLib.Start);
     end

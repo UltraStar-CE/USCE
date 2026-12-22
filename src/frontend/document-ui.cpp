@@ -104,6 +104,7 @@ struct DocumentState {
     Rml::ElementDocument* document = nullptr;
     std::unordered_map<std::string, std::vector<Binding>> bindings;
     std::vector<Rml::Element*> controls;
+    std::unordered_map<std::string, std::string> covers;
     std::unordered_map<Rml::Element*, FittedText> fitted_text;
     std::string pending_action, pending_target, focused_target;
     bool text_fit_dirty = true, table_layout_dirty = true, layout_dirty = true;
@@ -118,7 +119,7 @@ static bool pointer_known = false;
 static int pointer_x = 0, pointer_y = 0;
 static bool initialized;
 static void update_document_layout(bool force = false);
-static std::vector<Rml::byte> font_data, bold_font_data;
+static std::vector<Rml::byte> font_data, bold_font_data, fallback_data, bold_fallback_data;
 void Actions::ProcessEvent(Rml::Event& event) {
         // Queue actions. Never destroy a document while RmlUi is dispatching an event.
         auto* element = event.GetTargetElement();
@@ -157,7 +158,12 @@ static void bind_tree(Rml::Element* element) {
 }
 
 UI_EXPORT const char* ui_error() { return last_error.c_str(); }
+static void release_cover(const std::string& path) {
+    if (!path.empty()) Rml::ReleaseTexture(std::filesystem::u8path(path).generic_u8string(), renderer.get());
+}
 UI_EXPORT void ui_close_document() {
+    for (const auto& cover : active->covers) release_cover(cover.second);
+    active->covers.clear();
     DocumentTables::ClearCache(); active->fitted_text.clear(); active->table_layout_dirty = true;
     active->bindings.clear(); active->controls.clear(); active->pending_action.clear(); active->pending_target.clear();
     if (active->document) { active->document->Close(); active->document = nullptr; active->context->Update(); }
@@ -207,7 +213,7 @@ UI_EXPORT void ui_shutdown() {
     }
     documents.clear(); active = &fallback;
     Rml::Shutdown(); DocumentModel::Reset();
-    renderer.reset(); font_data.clear(); bold_font_data.clear(); RmlGL3::Shutdown(); initialized = false;
+    renderer.reset(); font_data.clear(); bold_font_data.clear(); fallback_data.clear(); bold_fallback_data.clear(); RmlGL3::Shutdown(); initialized = false;
 }
 UI_EXPORT int ui_initialize(Translate translator, Log logger, const char* font, const char* bold_font) {
     if (initialized) return 1;
@@ -231,6 +237,14 @@ UI_EXPORT int ui_initialize(Translate translator, Log logger, const char* font, 
         bold_font_data.assign(std::istreambuf_iterator<char>(bold_file), {});
         if (!bold_font_data.empty()) Rml::LoadFontFace(bold_font_data, "ui", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Bold);
     }
+    const auto directory = std::filesystem::u8path(font).parent_path();
+    const auto fallback = [&](const char* name, auto& data, Rml::Style::FontWeight weight) {
+        std::ifstream input(directory / name, std::ios::binary);
+        data.assign(std::istreambuf_iterator<char>(input), {});
+        if (!data.empty()) Rml::LoadFontFace(data, "ui-fallback", Rml::Style::FontStyle::Normal, weight, true);
+    };
+    fallback("GoNotoCurrent-Regular.ttf", fallback_data, Rml::Style::FontWeight::Normal);
+    fallback("GoNotoCurrent-Bold.ttf", bold_fallback_data, Rml::Style::FontWeight::Bold);
     return 1;
 }
 UI_EXPORT int ui_open(const char* filename) {
@@ -404,7 +418,21 @@ UI_EXPORT const char* ui_focused_target() {
     return active->focused_target.c_str();
 }
 UI_EXPORT void ui_clear_action() { active->pending_action.clear(); active->pending_target.clear(); }
-UI_EXPORT void ui_model_set(const char* name, const char* value, int type) { if (DocumentModel::Set(name, value, type)) { active->table_layout_dirty = true; active->text_fit_dirty = true; } }
+UI_EXPORT void ui_model_set(const char* name, const char* value, int type) {
+    if (!DocumentModel::Set(name, value, type)) return;
+    active->table_layout_dirty = true;
+    active->text_fit_dirty = true;
+    // RmlUi caches file textures even after a virtualized slot changes song.
+    const std::string key(name);
+    if (key == "library.cover" ||
+        (key.rfind("library.songs[", 0) == 0 && key.compare(key.size() - 6, 6, ".cover") == 0)) {
+        auto& previous = active->covers[key];
+        if (previous != value) {
+            release_cover(previous);
+            previous = value;
+        }
+    }
+}
 UI_EXPORT void ui_model_array(const char* name, int count) { if (DocumentModel::Array(name, count)) { active->table_layout_dirty = true; active->text_fit_dirty = true; } }
 UI_EXPORT void ui_focus(const char* id) {
     if (!active->document) return;
@@ -534,7 +562,7 @@ UI_EXPORT void ui_key(int key) {
             if (score < best) { best = score; next = candidate; }
         }
         if (next) next->Focus();
-    } else if (key == 0) {
+    } else if (key == 0 && it != active->controls.end() && !(*it)->HasAttribute("disabled")) {
         active->pending_action = active->controls[index]->GetAttribute<Rml::String>("action", "");
         active->pending_target = active->controls[index]->GetAttribute<Rml::String>("target", "");
     }

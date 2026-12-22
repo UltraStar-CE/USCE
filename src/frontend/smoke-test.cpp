@@ -133,6 +133,10 @@ int main(int argc, char** argv) {
             require(std::string(ui_action()) == "settings.themes.open", "Spatial right navigation");
             ui_mouse(1040, 612, 0, 1); ui_mouse(1040, 612, 0, 0);
             require(std::string(ui_action()) == "navigation.back", "Settings back action");
+            ui_clear_action();
+            ui_mouse(1, 1, 0, 1); ui_mouse(1, 1, 0, 0);
+            ui_key(0);
+            require(std::string(ui_action()).empty(), "Empty focus activated a settings entry");
             require(ui_open(loading_document.c_str()) != 0, "Loading document");
             ui_set("loading.status", "<plain text> & progress");
             ui_set("loading.progress", "0.5");
