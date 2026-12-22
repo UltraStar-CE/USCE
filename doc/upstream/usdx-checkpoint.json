@@ -84,5 +84,34 @@
       "authoredAt": "2026-12-21T19:04:59Z",
       "subject": "Merge pull request #1540 from UltraStar-Deluxe/fix/979-skip-asio4all"
     }
-  ]
+  ],
+  "assessment": {
+    "assessedAt": "2026-12-22",
+    "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+    "outcomes": {
+      "8bbbe46d219c": "USCE #624 tracks SDL and PortAudio driver selection.",
+      "c6c012ab9b96": "USCE #624 tracks driver translations.",
+      "ab5b401811cc": "USCE #624 tracks backend fallback and assignments.",
+      "6823805f33e6": "USCE #624 tracks busy-device retry and unavailable drivers.",
+      "a72969ac7294": "USCE #624 tracks CMake 4 PortAudio policy.",
+      "d587aea3858a": "USCE #624 tracks Windows libportaudio.dll uninstall.",
+      "e8858122bdbd": "USCE #624 tracks ASIO channel labels.",
+      "c3a953b8643a": "USCE #577 tracks SDL playback device removal recovery.",
+      "e2a13a5e8d3c": "USCE #624 tracks ASIO4ALL exclusion.",
+      "62346abc332a": "USDX #1512 first-parent patch matches its branch delta (9b77d49d). No additional merge change.",
+      "f3e756d5d690": "USDX #1531 first-parent patch matches its branch delta (43b05f8f). No additional merge change.",
+      "759c724f7ab6": "USDX #1533 first-parent patch matches its branch delta (a46d323b). No additional merge change.",
+      "705fa0ba5d4b": "USDX #1540 first-parent patch matches its branch delta (33d15d0e). No additional merge change."
+    },
+    "sources": [
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1512",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1531",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1533",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1540"
+    ],
+    "evidence": [
+      "https://github.com/UltraStar-CE/USCE/pull/624",
+      "https://github.com/UltraStar-CE/USCE/pull/577"
+    ]
+  }
 }
