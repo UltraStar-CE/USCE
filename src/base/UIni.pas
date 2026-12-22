@@ -250,6 +250,7 @@ type
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
+      ShowRapScore:   integer;
       StatDetailCount:       integer;
       StatPeriod:            integer;
       SingTimebarMode:       integer;
@@ -2053,6 +2054,8 @@ begin
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
 
+  ShowRapScore := ReadArrayIndex(ITabs, IniFile, 'Advanced', 'ShowRapScore', IGNORE_INDEX, 'Off');
+
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
   PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Ask');
@@ -2311,6 +2314,7 @@ begin
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
 
     //Party Popup
+    IniFile.WriteString('Advanced', 'ShowRapScore', ITabs[ShowRapScore]);
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);
     IniFile.WriteBool('Party', 'Reactions', PartyReactions = 1);
