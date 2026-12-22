@@ -66,6 +66,18 @@ class RapSyllableTimingTests(unittest.TestCase):
                 self.assertEqual(len(peaks), 1)
                 self.assertTrue(0.20 < peaks[0] < 0.24 + duration)
 
+    def test_hold_time_survives_small_gain_drift(self):
+        for end in (0.50, 0.80):
+            samples = voiced_holds([(0.20, end)])
+            times = []
+            for drift in (-0.05, 0, 0.05):
+                take = [round(x * (1 + drift * (i / RATE - 0.20) / (end - 0.20)))
+                        for i, x in enumerate(samples)]
+                peaks = syllable_peaks(take, RATE)
+                self.assertEqual(len(peaks), 1)
+                times.extend(peaks)
+            self.assertLessEqual(max(times) - min(times), 0.065)
+
     def test_separate_held_and_short_peaks_across_a_dip(self):
         peaks = syllable_peaks(voiced_holds([(0.16, 0.40), (0.48, 0.57)]), RATE)
         self.assertEqual(len(peaks), 2)
