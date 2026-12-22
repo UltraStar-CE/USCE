@@ -43,6 +43,7 @@ uses
   UPlayerLayout;
 
 procedure SingDraw;
+procedure SingDrawLyrics(AllVoices: boolean = false);
 procedure SingDrawBackground;
 procedure SingDrawOscilloscopes;
 procedure SingDrawOscilloscope(Position: TThemePosition; NrSound: integer);
@@ -54,6 +55,7 @@ function GetVisibleNoteLine(const Track: TLines; Beat, BPM: real; ShowFreestyle:
 
 //Draw Editor NoteLines
 procedure EditDrawBackgroundVoices(X, YBaseNote, W, H: real; SelectedTrack, VoiceCount: integer);
+function EditNotePitchOffset(const Note: TLineFragment; BaseNote: integer): Int64;
 procedure EditDrawLine(X, YBaseNote, W, H: real; Track: integer; NumLines: integer = 10);
 procedure EditDrawBorderedBox(X, Y, W, H: integer; FillR: real = 0.9; FillG: real = 0.9; FillB: real = 0.9; FillAlpha: real = 0.5);
 procedure EditDrawBeatDelimiters(X, Y, W, H: real; Track: integer);
@@ -150,140 +152,65 @@ end;
 procedure SingDrawBackground;
 var
   Rec:    TRecR;
-  TexRec: TRecR;
   // TODO: these (especially the aspects) should just be precomputed
   ScreenAspect: double;  // aspect of screen resolution and image
   ScaledTexWidth, ScaledTexHeight: double;
 begin
-  if TMenuBackground.SuppressDrawing then Exit;
-  // TODO: this is also called if a video is playing
-  if (ScreenSing.Tex_Background <> nil) then
-  begin
-    if (Ini.MovieSize <= 1) then  //HalfSize BG
-    begin
-      (* half screen + gradient *)
-      Rec.Top := 110; // 80
-      Rec.Bottom := Rec.Top + 20;
-      Rec.Left  := 0;
-      Rec.Right := RenderW;
+  if TMenuBackground.SuppressDrawing or (ScreenSing.Tex_Background = nil) then Exit;
 
-      TexRec.Top := (Rec.Top / RenderH);
-      TexRec.Bottom := (Rec.Bottom / RenderH);
-      TexRec.Left := 0;
-      TexRec.Right := 1;
+  ScreenAspect := ScreenW / ScreenH;
 
-      (* gradient draw *)
-      (* top *)
-      with ScreenSing.Tex_Background do
+  case ScreenSing.PictureAspectCorrection of
+    acoCrop: begin
+      if (ScreenAspect >= ScreenSing.Tex_BackgroundAspectRatio) then
       begin
-        X := Rec.Left;
-        Y := Rec.Top;
-        W := Rec.Right - Rec.Left;
-        H := Rec.Bottom - Rec.Top;
-        TexX1 := TexRec.Left;
-        TexX2 := TexRec.Right;
-        TexY1 := TexRec.Top;
-        TexY2 := TexRec.Bottom;
-        AlphaGradient := gdVertical;
-        Alpha := 0; // Top alpha
-        Alpha2 := 1; // Bottom alpha
-      end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
-
-      (* mid *)
-      Rec.Top := Rec.Bottom;
-      Rec.Bottom := 490 - 20; // 490 - 20
-      TexRec.Top := TexRec.Bottom;
-      TexRec.Bottom := (Rec.Bottom / RenderH);
-      with ScreenSing.Tex_Background do
+        ScaledTexWidth  := RenderW;
+        ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
+      end else
       begin
-        Y := Rec.Top;
-        H := Rec.Bottom - Rec.Top;
-        TexY1 := TexRec.Top;
-        TexY2 := TexRec.Bottom;
-        AlphaGradient := gdNone;
-        Alpha := 1;
+        ScaledTexHeight := RenderH;
+        ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
       end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
-
-      (* bottom *)
-      Rec.Top := Rec.Bottom;
-      Rec.Bottom := 490; // 490
-      TexRec.Top := TexRec.Bottom;
-      TexRec.Bottom := (Rec.Bottom / RenderH);
-      with ScreenSing.Tex_Background do
-      begin
-        Y := Rec.Top;
-        H := Rec.Bottom - Rec.Top;
-        TexY1 := TexRec.Top;
-        TexY2 := TexRec.Bottom;
-        AlphaGradient := gdVertical;
-        Alpha := 1; // Top alpha
-        Alpha2 := 0; // Bottom alpha
-      end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
-    end
-    else //Full Size BG
-    begin
-      // Three aspects to take into account:
-      //  1. Screen/display resolution (e.g. 1920x1080 -> 16:9)
-      //  2. Render aspect (fWidth x fHeight -> variable)
-      //  3. Movie aspect (video frame aspect stored in fAspect)
-      ScreenAspect := ScreenWPerScreen / ScreenH;
-
-      case ScreenSing.PictureAspectCorrection of
-        acoCrop: begin
-          if (ScreenAspect >= ScreenSing.Tex_BackgroundAspectRatio) then
-          begin
-            ScaledTexWidth  := RenderW;
-            ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
-          end else
-          begin
-            ScaledTexHeight := RenderH;
-            ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
-          end;
-        end;
-
-        acoHalfway: begin
-          ScaledTexWidth  := (RenderW + RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect)/2;
-          ScaledTexHeight := (RenderH + RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio)/2;
-        end;
-
-        acoLetterBox: begin
-          if (ScreenAspect <= ScreenSing.Tex_BackgroundAspectRatio) then
-          begin
-            ScaledTexWidth  := RenderW;
-            ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
-          end else
-          begin
-            ScaledTexHeight := RenderH;
-            ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
-          end;
-        end else
-          raise Exception.Create('Unhandled aspect correction!');
-      end;
-
-      //center video
-      Rec.Left  := (RenderW - ScaledTexWidth) / 2;
-      Rec.Right := Rec.Left + ScaledTexWidth;
-      Rec.Top := (RenderH - ScaledTexHeight) / 2;
-      Rec.Bottom := Rec.Top + ScaledTexHeight;
-      with ScreenSing.Tex_Background do
-      begin
-        X := Rec.Left;
-        Y := Rec.Top;
-        W := Rec.Right - Rec.Left;
-        H := Rec.Bottom - Rec.Top;
-        TexX1 := 0;
-        TexX2 := 1;
-        TexY1 := 0;
-        TexY2 := 1;
-        AlphaGradient := gdNone;
-        Alpha := 1;
-      end;
-      Renderer.DrawTexture(ScreenSing.Tex_Background);
     end;
+
+    acoHalfway: begin
+      ScaledTexWidth  := (RenderW + RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect)/2;
+      ScaledTexHeight := (RenderH + RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio)/2;
+    end;
+
+    acoLetterBox: begin
+      if (ScreenAspect <= ScreenSing.Tex_BackgroundAspectRatio) then
+      begin
+        ScaledTexWidth  := RenderW;
+        ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
+      end else
+      begin
+        ScaledTexHeight := RenderH;
+        ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
+      end;
+    end else
+      raise Exception.Create('Unhandled aspect correction!');
   end;
+
+  // Center the picture.
+  Rec.Left  := (RenderW - ScaledTexWidth) / 2;
+  Rec.Right := Rec.Left + ScaledTexWidth;
+  Rec.Top := (RenderH - ScaledTexHeight) / 2;
+  Rec.Bottom := Rec.Top + ScaledTexHeight;
+  with ScreenSing.Tex_Background do
+  begin
+    X := Rec.Left;
+    Y := Rec.Top;
+    W := Rec.Right - Rec.Left;
+    H := Rec.Bottom - Rec.Top;
+    TexX1 := 0;
+    TexX2 := 1;
+    TexY1 := 0;
+    TexY2 := 1;
+    AlphaGradient := gdNone;
+    Alpha := 1;
+  end;
+  Renderer.DrawTexture(ScreenSing.Tex_Background);
 end;
 
 
@@ -297,8 +224,7 @@ procedure SingDrawOscilloscopes;
   var
     Layout: TSingLaneLayout;
   begin
-    Layout := GetSingLaneLayout(PlayerCountOnScreen, PlayerIndexOnScreen, Theme.Sing.PlayerLayout,
-      CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(PlayerCountOnScreen, PlayerIndexOnScreen, CurrentSong.isDuet);
     LaneLeft := Layout.ColumnLeft;
     LaneTop := Layout.RowAnchorY;
     LaneWidth := Layout.ColumnWidth;
@@ -327,8 +253,7 @@ procedure SingDrawOscilloscopes;
     end;
 
     BasePosition := GetBaseOscilloscopePosition;
-    Layout := GetSingLaneLayout(LocalPlayerCount, LocalIndex, Theme.Sing.PlayerLayout,
-      CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(LocalPlayerCount, LocalIndex, CurrentSong.isDuet);
     GetLaneLayout(LocalPlayerCount, LocalIndex, LaneLeft, LaneTop, LaneWidth);
     Scale := Layout.WidgetScale;
 
@@ -493,7 +418,7 @@ var
   ColorR, ColorG, ColorB, A: single;
   GoldenStarPos: real;
 begin
-  if ScreenSing.Settings.NotesVisible[PlayerIndex] then
+  if ScreenSing.ShowsNotes(PlayerIndex) then
   begin
     // the textures start counting at 1, but everything else just starts at 0
     PlayerNumber := PlayerIndex + 1;
@@ -630,7 +555,7 @@ begin
             Renderer.DrawTexture(Texture);
 
             // Golden Star Patch
-            if ((NoteType = ntGolden) or (NoteType = ntRapGolden)) and (Ini.EffectSing=1) and ScreenSing.Settings.FeedbackVisible then
+            if (NoteType in [ntGolden, ntRapGolden]) and (Ini.EffectSing = 1) then
             begin
               GoldenRec.SaveGoldenStarsRec(GoldenStarPos, Rec.Top, Rec.Right, Rec.Bottom);
             end;
@@ -824,7 +749,7 @@ var
   GlowExtraW:     real;
   GlowExtraH:     real;
 begin
-  if (ScreenSing.settings.NotesVisible[PlayerIndex]) then
+  if ScreenSing.ShowsNotes(PlayerIndex) then
   begin
     A := sqrt((1 + sin(AudioPlayback.Position * 3)))/2 + 0.05;
 
@@ -1108,35 +1033,16 @@ begin
     Exit(NextLine);
 end;
 
-procedure SingDraw;
+procedure SingDrawLyrics(AllVoices: boolean);
 var
-  NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
   LyricEngine: TLyricEngine;
-  I: integer;
-  Difficulty: integer;
-  PlayerCountOnScreen: integer;
-  PlayerIndex: integer;
-  LocalIndex: integer;
-  GuideTop, PitchAnchor, PitchStep: real;
-  TrackIndex: integer;
-  TargetLine: integer;
-  OnlyGapTrace: boolean;
-  Layout: TSingLaneLayout;
-  ContentScale: real;
-  BaseNoteH: real;
-  BaseNoteW: real;
+  I, TrackIndex: integer;
 begin
-  // positions
-  NR.Left := 20;
-  NR.Right := 780;
-  NR.Width := 760; //NR.Right - NR.Left;
-  NR.WMid  := 380; //NR.Width / 2;
-  NR.Mid   := 400; //NR.Left + NR.WMid;
-  if ScreenSing.Settings.LyricsVisible then
+  if ScreenSing.ShowsLyrics then
   begin
     if CurrentSong.isDuet then
     begin
-      ScreenSing.LayoutVoiceLyrics;
+      ScreenSing.LayoutVoiceLyrics(AllVoices);
       for I := 0 to High(ScreenSing.DisplayedVoices) do
       begin
         ScreenSing.PositionVoiceLyrics(I);
@@ -1166,9 +1072,30 @@ begin
     else
     begin
       ScreenSing.Lyrics.Draw(LyricsState.MidBeat);
-      SingDrawLyricHelper(0, NR.Left, NR.WMid, Theme.LyricBar.IndicatorYOffset);
+      // Keep the left margin and aim at the theme's lyric center.
+      SingDrawLyricHelper(0, 20,
+        ScreenSing.Lyrics.UpperLineX + ScreenSing.Lyrics.UpperLineW / 2 - 20,
+        SoloLyricBar.IndicatorYOffset);
     end;
   end;
+end;
+
+procedure SingDraw;
+var
+  Difficulty: integer;
+  PlayerCountOnScreen: integer;
+  PlayerIndex: integer;
+  LocalIndex: integer;
+  GuideTop, PitchAnchor, PitchStep: real;
+  TrackIndex: integer;
+  TargetLine: integer;
+  OnlyGapTrace: boolean;
+  Layout: TSingLaneLayout;
+  ContentScale: real;
+  BaseNoteH: real;
+  BaseNoteW: real;
+begin
+  SingDrawLyrics;
 
   // oscilloscope
   if (ScreenSing.Settings.OscilloscopeVisible) then
@@ -1182,9 +1109,12 @@ begin
     if (Screens > 1) and (GetPlayerScreen(PlayerIndex, PlayersPlay, Screens) <> ScreenAct) then
       Continue;
 
+    // Even captured note bars snap successful pitches to the chart. During
+    // this effect, keep the independent microphone oscilloscope above only.
+    if ScreenSing.PerformanceNotesHidden then Continue;
+
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
-    Layout := GetSingLaneLayout(PlayerCountOnScreen, LocalIndex, Theme.Sing.PlayerLayout,
-      CurrentSong.isDuet);
+    Layout := ThemeSingLaneLayout(PlayerCountOnScreen, LocalIndex, CurrentSong.isDuet);
     if (ScreenSong.Mode = smNormal) or (ScreenSong.Mode = smMedley) then
       Difficulty := Player[PlayerIndex].Level
     else
@@ -1235,7 +1165,7 @@ begin
         GetSingPitchGeometry(Lines[TargetLine], Layout, GuideTop, NotesH[PlayerIndex],
           PitchAnchor, PitchStep);
         if (Ini.NoteLines = 1) and ScreenSing.Settings.InputVisible and
-           ScreenSing.Settings.NotesVisible[PlayerIndex] then
+           ScreenSing.ShowsNotes(PlayerIndex) then
           DrawSingPitchGuides(Layout, GuideTop, PitchAnchor, PitchStep, Lines[TargetLine].BaseNote);
         SingDrawPlayerBGLine(Layout.GridLeft, PitchAnchor, Layout.GridRight,
           Lines[TargetLine], PlayerIndex, PitchStep);
@@ -1287,6 +1217,15 @@ begin
                     Theme.EditSub.InactiveVoiceColor.G, Theme.EditSub.InactiveVoiceColor.B,
                     Theme.EditSub.InactiveVoiceAlpha);
               end;
+end;
+
+function EditNotePitchOffset(const Note: TLineFragment; BaseNote: integer): Int64;
+begin
+  Result := Int64(Note.Tone) - BaseNote;
+  // Keep unpitched notes inside the editor's ten-line grid without changing their saved tones.
+  // BaseNote is on the eighth line, with two semitones per line.
+  if IsUnpitchedNote(Note.NoteType) then
+    Result := EnsureRange(Result, -3, 13);
 end;
 
 procedure EditDrawLine(X, YBaseNote, W, H: real; Track: integer; NumLines: integer);
@@ -1376,7 +1315,7 @@ begin
         // left part
         Rec.Left  := (StartBeat - CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat) * TempR + X + 0.5;
         Rec.Right := Rec.Left + NotesW[0];
-        Rec.Top := YBaseNote - (Tone-BaseNote)*Space/2 - NotesH[0];
+        Rec.Top := YBaseNote - EditNotePitchOffset(Notes[Count], BaseNote) * Space / 2 - NotesH[0];
         Rec.Bottom := Rec.Top + 2 * NotesH[0];
         if NoteType in [ntRap, ntRapGolden] then
         begin
@@ -1507,10 +1446,7 @@ begin
   if ((CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].EndBeat < CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat)) then
     Exit;
 
-  if not CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].HasLength(TempR) then TempR := 0
-  else TempR := W / TempR;
-
-  if (CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].ScoreValue > 0) and ( W > 0 ) and ((CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].EndBeat > CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat)) then
+  if ( W > 0 ) and ((CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].EndBeat > CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat)) then
       TempR := W / (CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].EndBeat - CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat)
     else
       TempR := 0;

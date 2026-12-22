@@ -55,6 +55,7 @@ uses
   USlotDelayMeasurement,
   UThemes,
   SysUtils,
+  UShortcutKeys,
   sdl2,
   md5;
 
@@ -70,6 +71,7 @@ type
       PlayersCountIID: integer;
       PlayerAvatar:  cardinal;
       PlayerName:    cardinal;
+      KnownNames: array of UTF8String;
       PlayerNameIID: integer;
       PlayerColor:   cardinal;
       PlayerColorIID: integer;
@@ -80,6 +82,7 @@ type
       PlayerSelectVoice: cardinal;
       PlayerSelectVoiceIID: integer;
       VoiceIndex: integer;
+      DuetRowOffset: integer;
 
       CountIndex:   integer;
       ConfirmedLocalPlayerCount: integer;
@@ -107,6 +110,7 @@ type
       PlayerCurrentText:   array [0..UIni.IMaxPlayerCount-1] of integer;
       PlayerCurrentAvatar: array [0..UIni.IMaxPlayerCount-1] of integer;
 
+      FDuplicatePromptName: UTF8String;
       PlayerNames:   array [0..UIni.IMaxPlayerCount-1] of UTF8String;
       PlayerAvatars: array [0..UIni.IMaxPlayerCount-1] of integer;
       PlayerLevel:   array [0..UIni.IMaxPlayerCount-1] of integer;
@@ -129,6 +133,9 @@ type
       procedure DrawDelayButton(Index: integer);
       function DelaySlots: cardinal;
       procedure StartDelayMeasurement;
+      procedure ContinueSetup(const AcceptedDuplicate: UTF8String);
+      function DuplicatePlayerName: UTF8String;
+
       procedure CloseDelayMeasurement;
       procedure DrawDelayMeasurement;
       procedure ApplyDelayMeasurement;
@@ -161,6 +168,8 @@ type
       function DifficultySegmentRect(PlayerID, Segment: integer): TMouseOverRect;
       procedure DrawCards;
       procedure RefreshVoice;
+      procedure LoadKnownNames;
+      procedure CycleName(Step: integer);
     public
       Goto_SingScreen: boolean; //If true then next Screen in SingScreen
 
@@ -206,6 +215,9 @@ implementation
 
 uses
 
+  UCommandLine,
+  UDataBase,
+  URecentNames,
   UAudioCalibration,
   UText,
   UParty,
@@ -475,7 +487,7 @@ var
   Anchor: TPlayerSlotRect;
   Avatar: TThemeButton;
   I: integer;
-  RightEdge, MicX, MicY, Width, Bottom: single;
+  RightEdge, MicX, MicY, Width, Bottom, RowGap: single;
 begin
   if not Theme.Name.AutoPlacePlayerMic then Exit;
 
@@ -495,6 +507,7 @@ begin
       Anchor.W := Round(W);
       Anchor.H := Round(H);
     end;
+    RowGap := Gap;
     if (Anchor.W < 40) or (Anchor.X >= RenderW) or (Anchor.Y >= RenderH) then
       with Theme.Name.PlayerButtonName do
       begin
@@ -502,7 +515,11 @@ begin
         Anchor.Y := Y;
         Anchor.W := W;
         Anchor.H := H;
-      end;
+      end
+    else if SelectsS[PlayerColor].Visible then
+      with SelectsS[PlayerColor].TextureSBG do
+        if (Round(X) = Anchor.X) and (Round(W) = Anchor.W) and (Y + H < Anchor.Y) then
+          RowGap := Min(Gap, Anchor.Y - (Y + H));
     Bottom := Anchor.Y + Anchor.H;
     if SelectsS[PlayerSelectVoice].Visible then
       with SelectsS[PlayerSelectVoice].TextureSBG do
@@ -510,7 +527,7 @@ begin
 
     Width := EnsureRange(Anchor.W, 170, 260);
     MicX := Anchor.X;
-    MicY := Bottom + Gap;
+    MicY := Bottom + RowGap;
     if MicY + SelectsS[PlayerMic].H > RenderH - FooterSpace then
     begin
       MicX := Anchor.X + Anchor.W + Gap;
@@ -581,9 +598,7 @@ begin
   MouseX := X;
   MouseY := Y;
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
+  X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
   if Assigned(DelayMeasurement) then
   begin
@@ -772,6 +787,191 @@ begin
       Result := false;
 end;
 
+function TScreenName.DuplicatePlayerName: UTF8String;
+var
+  Names: TRecentNames;
+  I: integer;
+begin
+  SetLength(Names, SelectedPlayerCount);
+  for I := 0 to High(Names) do
+    if not IsRosterGap(I) then Names[I] := PlayerNames[I];
+  Result := FirstDuplicatePlayerName(Names);
+end;
+
+procedure OnDuplicateSetupName(Proceed: boolean; Data: Pointer);
+var
+  Setup: TScreenName;
+begin
+  Setup := TScreenName(Data);
+  if Proceed then Setup.ContinueSetup(Setup.FDuplicatePromptName)
+  else SetTextInput(Setup.Button[Setup.PlayerName].Selected);
+end;
+
+procedure TScreenName.ContinueSetup(const AcceptedDuplicate: UTF8String);
+var
+  I: integer;
+  Duplicate: UTF8String;
+begin
+  StopTextInput;
+  UpdateAssignedPlayers;
+  if not Party.bPartyGame then
+  begin
+    if (CountIndex = PhonesOnlyIndex) and (HighestRemoteSlot = 0) then
+    begin
+      Interaction := PlayersCountIID;
+      ScreenPopupError.ShowPopup(Language.Translate('SING_SETUP_NO_PHONE_MIC'));
+      Exit;
+    end;
+    if ConflictingMicOwner >= 0 then
+    begin
+      PlayerIndex := MicPickerPlayer;
+      RefreshProfile;
+      Interaction := PlayerMicIID;
+      Exit;
+    end;
+    for I := 0 to SelectedLocalPlayerCount - 1 do
+      if PlayerInputSource(I, SelectedLocalPlayerCount) = pisNone then
+      begin
+        PlayerIndex := I;
+        RefreshProfile;
+        Interaction := PlayerMicIID;
+        ScreenPopupError.ShowPopup(Format(
+          Language.Translate('ERROR_PLAYER_NO_DEVICE_ASSIGNMENT'), [I + 1]));
+        Exit;
+      end;
+  end;
+  Duplicate := DuplicatePlayerName;
+  if (Duplicate <> '') and (Duplicate <> AcceptedDuplicate) then
+  begin
+    FDuplicatePromptName := Duplicate;
+    ScreenPopupCheck.ShowPopup(Format(Language.Translate('DUPLICATE_PLAYER_NAME_WARNING'),
+      [Duplicate]), OnDuplicateSetupName, Self, false);
+    Exit;
+  end;
+  if not Party.bPartyGame then
+  begin
+    ConfirmedLocalPlayerCount := SelectedLocalPlayerCount;
+    LyricsOnly := CountIndex = LyricsOnlyIndex;
+    if not LyricsOnly then Ini.SetupLocalPlayers := ConfirmedLocalPlayerCount;
+  end;
+  if SelectedPlayerCount > 0 then Ini.Players := SelectedPlayerCount - 1;
+
+  for I := 1 to SelectedPlayerCount do
+  begin
+    // TODO: is it really necessary for this screen to duplicate all these Ini. arrays?
+    Ini.Name[I-1] := PlayerNames[I-1];
+    Ini.PlayerColor[I-1] := Num[I-1];
+    Ini.SingColor[I-1] := Num[I-1];
+    Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
+
+    Ini.PlayerAvatar[I-1] := AvatarsMD5[PlayerAvatars[I-1]];
+  end;
+
+  LoadPlayersFromIni;
+
+  for I := SelectedPlayerCount - 1 downto 0 do
+    Ini.RememberUsedNames([PlayerNames[I]]);
+  Ini.SaveNumberOfPlayers;
+  Ini.SaveNames;
+  Ini.SavePlayerColors;
+  Ini.SavePlayerAvatars;
+  Ini.SavePlayerLevels;
+
+  LoadPlayersColors;
+  Theme.ThemeScoreLoad;
+
+  // Reload ScreenSing and ScreenScore because of player colors
+  // TODO: do this better  REALLY NECESSARY?
+  ScreenScore.Free;
+  ScreenSing.Free;
+
+  ScreenScore := TScreenScore.Create;
+  ScreenSing  := TScreenSingController.Create;
+  //
+
+  AudioPlayback.PlaySound(SoundLib.Start);
+
+  if GoTo_SingScreen then
+  begin
+    // if we've been in the player screen, we need to show the warning again
+    ScreenSing.CheckPlayerConfigOnNextSong := true;
+    AudioPlayback.SetVolume(1.0);
+    ScreenSong.StopMusicPreview();
+    ScreenSong.StopVideoPreview();
+    if Params.Song.IsSet then
+      FadeTo(@ScreenSing)
+    else if ScreenContinuousPlayback.WaitingForPlayers then
+      ScreenContinuousPlayback.PlayersReady
+    else ScreenSong.StartSong;
+    GoTo_SingScreen := false;
+  end
+  else
+  begin
+    FadeTo(@ScreenSong);
+    GoTo_SingScreen := false;
+  end;
+end;
+
+// names that can be picked without a keyboard
+procedure TScreenName.LoadKnownNames;
+
+  procedure Add(const Name: UTF8String);
+  var
+    J: integer;
+  begin
+    if Trim(Name) = '' then
+      Exit;
+    for J := 0 to High(KnownNames) do
+      if UTF8CompareText(KnownNames[J], Name) = 0 then
+        Exit;
+    SetLength(KnownNames, Length(KnownNames) + 1);
+    KnownNames[High(KnownNames)] := Name;
+  end;
+
+var
+  I: integer;
+  Scored: TPlayerNameList;
+begin
+  SetLength(KnownNames, 0);
+  for I := 0 to High(Ini.NameTemplate) do
+    if Ini.NameTemplate[I] <> 'Template' + IntToStr(I+1) then
+      Add(Ini.NameTemplate[I]);
+  // a list of name templates is the list to pick from; without one, offer the names already in use
+  if Length(KnownNames) > 0 then
+    Exit;
+  for I := 0 to High(Ini.RecentNames) do
+    Add(Ini.RecentNames[I]);
+  Scored := DataBase.GetPlayerNames;
+  for I := 0 to High(Scored) do
+    Add(Scored[I]);
+  for I := 0 to UIni.IMaxPlayerCount-1 do
+    if Ini.Name[I] <> 'Player' + IntToStr(I+1) then
+      Add(Ini.Name[I]);
+end;
+
+procedure TScreenName.CycleName(Step: integer);
+var
+  I, Index: integer;
+begin
+  if Length(KnownNames) = 0 then LoadKnownNames;
+  if Length(KnownNames) = 0 then Exit;
+
+  Index := -1;
+  for I := 0 to High(KnownNames) do
+    if UTF8CompareText(KnownNames[I], PlayerNames[PlayerIndex]) = 0 then
+    begin
+      Index := I;
+      Break;
+    end;
+
+  if (Index < 0) and (Step < 0) then
+    Index := 0;
+  Index := (Index + Step + Length(KnownNames)) mod Length(KnownNames);
+
+  PlayerNames[PlayerIndex] := KnownNames[Index];
+  Button[PlayerName].Text[0].Text := KnownNames[Index];
+end;
+
 function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
   var
     I: integer;
@@ -787,6 +987,7 @@ function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
     if isAlternate then
     begin
       Ini.NameTemplate[index] := Button[PlayerName].Text[0].Text;
+      SetLength(KnownNames, 0);
     end
     else
     begin
@@ -817,12 +1018,12 @@ begin
         end;
       Exit;
     end;
-    if (PressedKey = SDLK_M) and ((SDL_GetModState and KMOD_CTRL) <> 0) then
+    if (PressedKey = SDLK_M) and ((ShortcutModState and KMOD_CTRL) <> 0) then
     begin
       if not Repeated then StartDelayMeasurement;
       Exit;
     end;
-    if (PressedKey = SDLK_I) and ((SDL_GetModState and KMOD_CTRL) <> 0) and
+    if (PressedKey = SDLK_I) and ((ShortcutModState and KMOD_CTRL) <> 0) and
         not Party.bPartyGame and (SelectedPlayerCount > 0) then
     begin
       if not Repeated then Interaction := PlayerMicIID;
@@ -834,7 +1035,7 @@ begin
       Exit;
     end;
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     if (not Button[PlayerName].Selected) then
@@ -899,91 +1100,7 @@ begin
 
       SDLK_RETURN:
         begin
-          StopTextInput;
-          UpdateAssignedPlayers;
-          if not Party.bPartyGame then
-          begin
-            if (CountIndex = PhonesOnlyIndex) and (HighestRemoteSlot = 0) then
-            begin
-              Interaction := PlayersCountIID;
-              ScreenPopupError.ShowPopup(Language.Translate('SING_SETUP_NO_PHONE_MIC'));
-              Exit;
-            end;
-            if ConflictingMicOwner >= 0 then
-            begin
-              PlayerIndex := MicPickerPlayer;
-              RefreshProfile;
-              Interaction := PlayerMicIID;
-              Exit;
-            end;
-            for I := 0 to SelectedLocalPlayerCount - 1 do
-              if PlayerInputSource(I, SelectedLocalPlayerCount) = pisNone then
-              begin
-                PlayerIndex := I;
-                RefreshProfile;
-                Interaction := PlayerMicIID;
-                ScreenPopupError.ShowPopup(Format(
-                  Language.Translate('ERROR_PLAYER_NO_DEVICE_ASSIGNMENT'), [I + 1]));
-                Exit;
-              end;
-            ConfirmedLocalPlayerCount := SelectedLocalPlayerCount;
-            LyricsOnly := CountIndex = LyricsOnlyIndex;
-            if not LyricsOnly then Ini.SetupLocalPlayers := ConfirmedLocalPlayerCount;
-          end;
-          if SelectedPlayerCount > 0 then Ini.Players := SelectedPlayerCount - 1;
-
-          for I := 1 to SelectedPlayerCount do
-          begin
-            // TODO: is it really necessary for this screen to duplicate all these Ini. arrays?
-            Ini.Name[I-1] := PlayerNames[I-1];
-            Ini.PlayerColor[I-1] := Num[I-1];
-            Ini.SingColor[I-1] := Num[I-1];
-            Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
-
-            Ini.PlayerAvatar[I-1] := AvatarsMD5[PlayerAvatars[I-1]];
-          end;
-
-          LoadPlayersFromIni;
-
-          for I := SelectedPlayerCount - 1 downto 0 do
-            Ini.RememberUsedNames([PlayerNames[I]]);
-          Ini.SaveNumberOfPlayers;
-          Ini.SaveNames;
-          Ini.SavePlayerColors;
-          Ini.SavePlayerAvatars;
-          Ini.SavePlayerLevels;
-
-          LoadPlayersColors;
-          Theme.ThemeScoreLoad;
-
-          // Reload ScreenSing and ScreenScore because of player colors
-          // TODO: do this better  REALLY NECESSARY?
-          ScreenScore.Free;
-          ScreenSing.Free;
-
-          ScreenScore := TScreenScore.Create;
-          ScreenSing  := TScreenSingController.Create;
-          //
-
-          AudioPlayback.PlaySound(SoundLib.Start);
-
-          if GoTo_SingScreen then
-          begin
-            // if we've been in the player screen, we need to show the warning again
-            ScreenSing.CheckPlayerConfigOnNextSong := true;
-            AudioPlayback.SetVolume(1.0);
-            ScreenSong.StopMusicPreview();
-            ScreenSong.StopVideoPreview();
-            if ScreenContinuousPlayback.WaitingForPlayers then
-              ScreenContinuousPlayback.PlayersReady
-            else ScreenSong.StartSong;
-            GoTo_SingScreen := false;
-          end
-          else
-          begin
-            FadeTo(@ScreenSong);
-            GoTo_SingScreen := false;
-          end;
+          ContinueSetup('');
         end;
 
       // Up and Down could be done at the same time,
@@ -1005,6 +1122,7 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Change);
           if Interaction = PlayerMicIID then ChangeMic(1);
+          if Interaction = PlayerNameIID then CycleName(1);
 
           if (Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID]) then
             InteractInc;
@@ -1052,6 +1170,7 @@ begin
         begin
           AudioPlayback.PlaySound(SoundLib.Change);
           if Interaction = PlayerMicIID then ChangeMic(-1);
+          if Interaction = PlayerNameIID then CycleName(-1);
 
           if (Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID]) then
             InteractDec;
@@ -1165,6 +1284,7 @@ begin
   Count := SelectedPlayerCount;
   BaseBounds := GetNamePlayerSelectBaseBounds;
   FittedRect := GetNamePlayerSelectFittedRect(Player, Count);
+  Dec(FittedRect.Y, DuetRowOffset);
 
   Button[PlayerSelect].X := ScaleNameCoord(
     Theme.Name.PlayerSelectTemplateFrame.X + Theme.Name.PlayerSelectCurrent.X,
@@ -1194,6 +1314,7 @@ var
 begin
   BaseBounds := GetNamePlayerSelectBaseBounds;
   FittedRect := GetNamePlayerSelectFittedRect(Player, PlayerCount);
+  Dec(FittedRect.Y, DuetRowOffset);
 
   Statics[PlayerCurrent[Player]].Texture.X := ScaleNameCoord(
     Theme.Name.PlayerSelectTemplateFrame.X, BaseBounds.X, BaseBounds.W, FittedRect.X, FittedRect.W);
@@ -1395,11 +1516,45 @@ end;
 procedure TScreenName.RefreshVoice;
 var
   Options: array of UTF8String;
-  I: integer;
+  I, Offset: integer;
+  Scale, ColorY: single;
 begin
   SelectsS[PlayerSelectVoice].Visible := (SelectedPlayerCount > 0) and Goto_SingScreen and
     (CatSongs.Selected >= 0) and (CatSongs.Selected < Length(CatSongs.Song)) and
     CatSongs.Song[CatSongs.Selected].isDuet;
+  // In a vertical stack the voice takes the level's place and the mic
+  // takes the voice's place. Keep the carousel and its hit targets together.
+  Offset := 0;
+  with Theme.Name do
+  begin
+    if AutoPlacePlayerMic and not Cards.Enabled and SelectsS[PlayerMic].Visible and
+       SelectsS[PlayerSelectVoice].Visible and
+       (SelectPlayerVoice.X = SelectPlayerLevel.X) and
+       (SelectPlayerVoice.Y - SelectPlayerLevel.Y = SelectPlayerLevel.Y - SelectPlayerColor.Y) and
+       (SelectPlayerVoice.Y >= SelectPlayerLevel.Y + SelectPlayerLevel.H) then
+      Offset := SelectPlayerVoice.Y - SelectPlayerLevel.Y;
+    if Offset <> DuetRowOffset then
+    begin
+      DuetRowOffset := Offset;
+      SelectsS[PlayersCount].SetY(SelectPlayersCount.Y - Offset);
+      for I := 0 to SelectedPlayerCount - 1 do
+        ApplyPlayerSelectLayout(I, SelectedPlayerCount);
+      Button[Self.PlayerAvatar].Y := PlayerButtonAvatar.Y - Offset;
+      Button[PlayerName].Y := PlayerButtonName.Y - Offset;
+      ColorY := SelectPlayerColor.Y - Offset;
+      if (Offset > 0) and (ScreenH > 0) then
+      begin
+        // Mirror the voice row across difficulty in screen pixels so
+        // fractional scaling does not put an extra pixel above difficulty.
+        Scale := ScreenH / RenderH;
+        ColorY := (2 * Round((SelectPlayerLevel.Y - Offset) * Scale) -
+          Round((SelectPlayerVoice.Y - Offset) * Scale)) / Scale;
+      end;
+      SelectsS[PlayerColor].SetY(ColorY);
+      SelectsS[PlayerSelectLevel].SetY(SelectPlayerLevel.Y - Offset);
+      SelectsS[PlayerSelectVoice].SetY(SelectPlayerVoice.Y - Offset);
+    end;
+  end;
   if not SelectsS[PlayerSelectVoice].Visible then Exit;
   VoiceAssignments.SelectSong(CatSongs.Song[CatSongs.Selected]);
   SetLength(Options, CatSongs.Song[CatSongs.Selected].VoiceCount);
@@ -1985,6 +2140,7 @@ begin
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 
   Ini.ReloadNames;
+  SetLength(KnownNames, 0);
   RemoteBridgeIPC.RefreshRemoteInputs(true);
   if Party.bPartyGame then
   begin
@@ -2100,7 +2256,8 @@ begin
         X := Sin(Angle*1.3) * 0.9;
 
         Button[B].X := Theme.Name.PlayerAvatar.X + (Theme.Name.PlayerAvatar.W * Factor + DistanceVisibleAvatars) * X - Padding;
-        Button[B].Y := (Theme.Name.PlayerAvatar.Y  + (Theme.Name.PlayerAvatar.H - Abs(Theme.Name.PlayerAvatar.H * cos(Angle))) * 0.5);
+        Button[B].Y := Theme.Name.PlayerAvatar.Y - DuetRowOffset +
+          (Theme.Name.PlayerAvatar.H - Abs(Theme.Name.PlayerAvatar.H * cos(Angle))) * 0.5;
         Button[B].Z := 0.95 - Abs(Pos) * 0.01;
 
         Button[B].Reflection := true;
@@ -2118,7 +2275,7 @@ begin
       else
       begin
         Button[B].X := Theme.Name.PlayerAvatar.X;
-        Button[B].Y := Theme.Name.PlayerAvatar.Y;
+        Button[B].Y := Theme.Name.PlayerAvatar.Y - DuetRowOffset;
         Button[B].W := Theme.Name.PlayerAvatar.W;
         Button[B].H := Theme.Name.PlayerAvatar.H;
 
@@ -2280,7 +2437,7 @@ var Avatar: TMouseOverRect;
 begin
   with Theme.Name.PlayerAvatar do
   begin
-    Avatar.X := X; Avatar.Y := Y; Avatar.W := W; Avatar.H := H;
+    Avatar.X := X; Avatar.Y := Y - DuetRowOffset; Avatar.W := W; Avatar.H := H;
     ResolveLayoutRect(Avatar.X, Avatar.Y, Avatar.W, Avatar.H,
       Button[PlayerAvatarButton[0]].Texture.ScaleMode);
   end;

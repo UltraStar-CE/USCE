@@ -611,9 +611,12 @@ type
 
     TextArtistTitle:  TThemeText;
     PlayerLayoutArea: TPlayerSlotRect;
+    SlotBounds: array[1..UIni.IMaxPlayerCount] of TPlayerSlotRect;
+    HasTeamTitle: boolean;
+    TeamTitle: array[1..UIni.IMaxPlayerCount] of TThemeText;
     PlayerLayoutExtraColsBias: integer;
     HorizontalBars: boolean;
-    LayoutPlayers: integer;
+    LayoutPlayers, LayoutScreens: integer;
 
     PlayerStatic:     array[1..UIni.IMaxPlayerCount] of AThemeStatic;
     PlayerTexts:      array[1..UIni.IMaxPlayerCount] of AThemeText;
@@ -1175,6 +1178,7 @@ type
     ThemeIni:         TMemIniFile;
     BaseThemeInis:    array of TMemIniFile;
     KeycapSections:   TThemeSectionList;
+    KeycapFooterTop, KeycapFooterBottom, KeycapFooterGap: real;
 
     LastThemeBasic:   TThemeBasic;
     DefaultButtonAlpha: real;
@@ -1195,6 +1199,7 @@ type
     procedure LoadSongFilterLayout;
     procedure LoadInputSourceBadges;
     procedure LoadDuplicateSongLayout;
+    procedure LoadKeycapFooter;
 
     procedure LoadStatDetailColumn(var Column: TThemeStatDetailColumn; const SectionName: string);
     procedure LoadStatDetailTable(var Table: TThemeStatDetailTable; const SectionName: string);
@@ -1259,7 +1264,6 @@ type
     Playlist:         TThemePlaylist;
 
     ILevel: array[0..2] of UTF8String;
-    IMode:  array[0..2] of UTF8String;
     OptionsNetworkLegendStatic: array of TThemeStatic;
     OptionsNetworkLegendText: array of TThemeText;
     LayoutScreenW: integer;
@@ -1269,6 +1273,7 @@ type
 
     procedure LoadList;
     function ThemeExists(Name: string): boolean;
+    function KeycapFooterMirrorY(Y, H: real): real;
 
     function LoadTheme(ThemeNum: integer; sColor: integer): boolean; // Load some theme settings from file
 
@@ -1332,6 +1337,9 @@ function GetNamePlayerSelectLayoutBounds(const BaseBounds: TPlayerSlotRect;
 function GetNamePlayerSelectSlotRect(PlayerIndex, PlayerCount: integer;
   const BaseBounds, LayoutBounds: TPlayerSlotRect; const Layout: TThemeNamePlayerSelectLayout): TPlayerSlotRect;
 function GetNamePlayerSelectMaxScale(PlayerCount: integer; const Layout: TThemeNamePlayerSelectLayout): real;
+function SoloLyricsAtTop: boolean;
+function SoloLyricBar: TThemeLyricBar;
+function ThemeSingLaneLayout(Count, Index: integer; Duet: boolean): TSingLaneLayout;
 procedure GetSingHeaderPlacement(PlayerCount, PlayerIndex: integer; const Lane: TSingLaneLayout;
   const Config: TThemeSingPlayerWidgetLayout; out Left, Width, Top: integer; out Scale: real; ReserveTopLyrics: boolean = false);
 function GetSingHeaderTopOffset(const Layout: TThemeSingPlayerWidgetLayout;
@@ -1626,6 +1634,36 @@ begin
   Result := Layout.MaxScaleDefault;
 end;
 
+function SoloLyricsAtTop: boolean;
+begin
+  // Older themes may not supply an upper duet bank.
+  Result := (Ini.LyricsPosition = 1) and (Theme.LyricBarDuetP1.UpperH > 0) and
+    (Theme.LyricBarDuetP1.LowerH > 0) and (Theme.LyricBarDuetP1.UpperW > 0) and
+    (Theme.LyricBarDuetP1.LowerW > 0);
+end;
+
+function SoloLyricBar: TThemeLyricBar;
+begin
+  if SoloLyricsAtTop then Result := Theme.LyricBarDuetP1
+  else Result := Theme.LyricBar;
+end;
+
+function ThemeSingLaneLayout(Count, Index: integer; Duet: boolean): TSingLaneLayout;
+var
+  Layout: TSingPlayerLayoutConfig;
+  Reclaim: integer;
+begin
+  Layout := Theme.Sing.PlayerLayout;
+  if not Duet and SoloLyricsAtTop then
+  begin
+    // Keep the theme's gap below the lanes and leave the time bar unobstructed.
+    Reclaim := Max(0, Min(Theme.Sing.StaticLyricsBar.H,
+      Theme.Sing.StaticTimeBar.Y - Theme.Sing.StaticLyricsBar.Y));
+    Inc(Layout.LaneHeightReserved, Reclaim);
+  end;
+  Result := GetSingLaneLayout(Count, Index, Layout, Duet or SoloLyricsAtTop);
+end;
+
 procedure GetSingHeaderPlacement(PlayerCount, PlayerIndex: integer; const Lane: TSingLaneLayout;
   const Config: TThemeSingPlayerWidgetLayout; out Left, Width, Top: integer; out Scale: real; ReserveTopLyrics: boolean);
 var CellWidth: real;
@@ -1795,6 +1833,7 @@ begin
     ScoreTheme.PlayerLayoutExtraColsBias);
   SlotRect := GetPlayerSlotRect(LayoutPlayerIndex, Grid, LayoutBounds.X, LayoutBounds.Y, LayoutBounds.W, LayoutBounds.H);
 
+  ScoreTheme.SlotBounds[TargetSlotIndex] := SlotRect;
   ScoreTheme.PlayerStatic[TargetSlotIndex] := TransformScoreStatics(Template.PlayerStatic, SourceBounds, SlotRect);
   ScoreTheme.PlayerTexts[TargetSlotIndex] := TransformScoreTexts(Template.PlayerTexts, SourceBounds, SlotRect);
   ScoreTheme.TextName[TargetSlotIndex] := TransformScoreText(Template.TextName, SourceBounds, SlotRect);
@@ -1896,6 +1935,49 @@ begin
   for I := Low(BaseThemeInis) to High(BaseThemeInis) do
     FreeAndNil(BaseThemeInis[I]);
   SetLength(BaseThemeInis, 0);
+end;
+
+procedure TTheme.LoadKeycapFooter;
+var
+  Bar: integer;
+  Sections: TThemeSectionList;
+  BarTop, BarHeight, BarBottom, BarGap: real;
+begin
+  KeycapFooterTop := -1;
+  KeycapFooterBottom := -1;
+  KeycapFooterGap := 0;
+  for Bar := 1 to 2 do
+  begin
+    Sections := GetSectionList('DefaultBar' + IntToStr(Bar));
+    if not ReadBool(Sections, 'Enabled', true) then Continue;
+    BarHeight := ReadFloat(Sections, 'H', 0);
+    if BarHeight <= 0 then Continue;
+    BarTop := ReadFloat(Sections, 'Y', 0);
+    BarBottom := BarTop + BarHeight;
+    BarGap := 0;
+    if ReadBool(Sections, 'Reflection', false) then
+      BarGap := ReadFloat(Sections, 'ReflectionSpacing', 15);
+    if (KeycapFooterTop < 0) or (BarTop < KeycapFooterTop) then
+      KeycapFooterTop := BarTop;
+    if BarBottom > KeycapFooterBottom then
+    begin
+      KeycapFooterBottom := BarBottom;
+      KeycapFooterGap := BarGap;
+    end
+    else if BarBottom = KeycapFooterBottom then
+      KeycapFooterGap := Max(KeycapFooterGap, BarGap);
+  end;
+  KeycapFooterTop := ReadFloat(KeycapSections, 'FooterTop', KeycapFooterTop);
+  KeycapFooterBottom := ReadFloat(KeycapSections, 'FooterBottom', KeycapFooterBottom);
+  KeycapFooterGap := Max(0, ReadFloat(KeycapSections, 'FooterReflectionGap', KeycapFooterGap));
+end;
+
+function TTheme.KeycapFooterMirrorY(Y, H: real): real;
+begin
+  Result := -1;
+  if (KeycapFooterTop >= 0) and (KeycapFooterBottom > KeycapFooterTop) and (H > 0) and
+     (Y < KeycapFooterBottom) and (Y + H > KeycapFooterTop) then
+    Result := KeycapFooterBottom + KeycapFooterGap / 2;
 end;
 
 function TTheme.FindThemeIndex(const ThemeName: string): integer;
@@ -2074,6 +2156,7 @@ begin
   begin
     Result := true;
     OpenFile(ThemeNum);
+    LoadKeycapFooter;
     BoldSelection := ReadBool(GetSectionList('Selection'), 'Bold', false);
     DefaultButtonAlpha := 0.9;
     for I := High(BaseThemeInis) downto Low(BaseThemeInis) do
@@ -2891,6 +2974,8 @@ begin
       ThemeLoadButton(AboutMain.ButtonCredits, 'AboutMainButtonCredits');
       ThemeLoadButton(AboutMain.ButtonExit, 'AboutMainButtonExit');
       ThemeLoadText (AboutMain.TextOverview, 'AboutMainTextOverview');
+      if (AboutMain.TextOverview.H <= 0) and (AboutMain.TextOverview.Y < 485) then
+        AboutMain.TextOverview.H := 485 - AboutMain.TextOverview.Y;
 
       // Stats
       ThemeLoadBasic(StatMain, 'StatMain');
@@ -3081,10 +3166,6 @@ begin
       ILevel[2] := Language.Translate('SING_HARD');
 
       //Mode Translations
-      //Fill IMode
-      IMode[0] := Language.Translate('PARTY_MODE_CLASSIC');
-      IMode[1] := Language.Translate('PARTY_MODE_CLASSIC_FREE');
-      IMode[2] := Language.Translate('PARTY_MODE_TOURNAMENT');
     end;
 
   CloseFile;
@@ -3899,13 +3980,13 @@ begin
   if Length(SectionList) = 0 then
     Log.LogWarn('Required theme section ' + Name + '(color rectangle) does not exist.', 'TTheme.ThemeStaticColorRectangle');
 
-    ThemeStaticColorRectangle.X := ReadInteger(SectionList, 'X', 0);
-    ThemeStaticColorRectangle.Y := ReadInteger(SectionList, 'Y', 0);
-    ThemeStaticColorRectangle.Z := ReadFloat  (SectionList, 'Z', 0);
-    ThemeStaticColorRectangle.W := ReadInteger(SectionList, 'W', 0);
-    ThemeStaticColorRectangle.H := ReadInteger(SectionList, 'H', 0);
-    ThemeStaticColorRectangle.ScaleMode := ParseScaleMode(ReadString(SectionList, 'ScaleMode', ''), lsUniform);
-    ThemeStaticColorRectangle.Color := ReadString(SectionList, 'Color', '');
+  ThemeStaticColorRectangle.X := ReadInteger(SectionList, 'X', 0);
+  ThemeStaticColorRectangle.Y := ReadInteger(SectionList, 'Y', 0);
+  ThemeStaticColorRectangle.Z := ReadFloat  (SectionList, 'Z', 0);
+  ThemeStaticColorRectangle.W := ReadInteger(SectionList, 'W', 0);
+  ThemeStaticColorRectangle.H := ReadInteger(SectionList, 'H', 0);
+  ThemeStaticColorRectangle.ScaleMode := ParseScaleMode(ReadString(SectionList, 'ScaleMode', ''), lsUniform);
+  ThemeStaticColorRectangle.Color := ReadString(SectionList, 'Color', '');
 
   C := ColorExists(ThemeStaticColorRectangle.Color);
   if C >= 0 then
@@ -4300,7 +4381,7 @@ begin
   LastC := C;
 
   // players colors
-  SetLength(Color, Length(Color)+18);
+  SetLength(Color, Length(Color) + IMaxPlayerCount*3);
 
   LoadPlayersColors;
 
@@ -4310,89 +4391,24 @@ end;
 
 procedure LoadPlayersColors;
 var
-  C:      integer;
+  C, I:      integer;
 begin
 
   C := LastC;
 
-  // P1
-  C := C+1;
-  Color[C].Name := 'P1Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[0]);
+  for I := 0 to UIni.IMaxPlayerCount-1 do begin
+    C := C+1;
+    Color[C].Name := 'P'+IntToStr(I + 1)+'Dark';
+    Color[C].RGB := GetPlayerColor(Ini.PlayerColor[I]);
 
-  C := C+1;
-  Color[C].Name := 'P1Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[0]);
+    C := C+1;
+    Color[C].Name := 'P'+IntToStr(I + 1)+'Light';
+    Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[I]);
 
-  C := C+1;
-  Color[C].Name := 'P1Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P2
-  C := C+1;
-  Color[C].Name := 'P2Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[1]);
-
-  C := C+1;
-  Color[C].Name := 'P2Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P3
-  C := C+1;
-  Color[C].Name := 'P3Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[2]);
-
-  C := C+1;
-  Color[C].Name := 'P3Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P4
-  C := C+1;
-  Color[C].Name := 'P4Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[3]);
-
-  C := C+1;
-  Color[C].Name := 'P4Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[3]);
-
-  C := C+1;
-  Color[C].Name := 'P4Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P5
-  C := C+1;
-  Color[C].Name := 'P5Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[4]);
-
-  C := C+1;
-  Color[C].Name := 'P5Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[4]);
-
-  C := C+1;
-  Color[C].Name := 'P5Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
-  // P6
-  C := C+1;
-  Color[C].Name := 'P6Dark';
-  Color[C].RGB := GetPlayerColor(Ini.PlayerColor[5]);
-
-  C := C+1;
-  Color[C].Name := 'P6Light';
-  Color[C].RGB := GetPlayerLightColor(Ini.PlayerColor[5]);
-
-  C := C+1;
-  Color[C].Name := 'P6Lightest';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
-
+    C := C+1;
+    Color[C].Name := 'P'+IntToStr(I + 1)+'Lightest';
+    Color[C].RGB := ColorSqrt(Color[C-1].RGB);
+  end;
 end;
 
 procedure LoadTeamsColors;
@@ -5247,11 +5263,20 @@ begin
   if PlayerCount < 0 then
     PlayerCount := UIni.IPlayersVals[Ini.Players];
   Score.LayoutPlayers := PlayerCount;
-  ScreenCount := Ini.Screens + 1;
+  ScreenCount := Max(1, Screens);
+  Score.LayoutScreens := ScreenCount;
   LayoutPlayerCount := GetScreenPlayerCount(PlayerCount, ScreenCount, 1);
   LayoutBounds := GetThemePlayerScoreLayoutBounds(BaseBounds, Score.PlayerLayoutArea, LayoutPlayerCount);
   for LayoutPlayerIndex := 0 to LayoutPlayerCount - 1 do
     AssignScoreThemeSlot(Score, BaseTemplate, BaseBounds, LayoutBounds, LayoutPlayerCount, LayoutPlayerIndex, LayoutPlayerIndex + 1);
+  Score.HasTeamTitle := Length(GetSectionList('ScoreTeamTemplateTextName')) > 0;
+  if Score.HasTeamTitle then
+  begin
+    ThemeLoadText(BaseTemplate.TextName, 'ScoreTeamTemplateTextName');
+    for LayoutPlayerIndex := 1 to LayoutPlayerCount do
+      Score.TeamTitle[LayoutPlayerIndex] := TransformScoreText(BaseTemplate.TextName, BaseBounds,
+        Score.SlotBounds[LayoutPlayerIndex]);
+  end;
 end;
 
 procedure TTheme.ThemeScoreLoad(PlayerCount: integer);

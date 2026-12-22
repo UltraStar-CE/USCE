@@ -58,6 +58,7 @@ USCE_TARNAME := @PACKAGE_TARNAME@
 USCE_SRC_DIR   := $(top_srcdir)/src
 USCE_GAME_DIR  := $(top_srcdir)/game
 USCE_THEMES_DIR ?= $(USCE_GAME_DIR)/themes
+USCE_INSTALL_DESKTOP_METADATA ?= yes
 USCE_TOOLS_DIR := $(top_srcdir)/tools
 USCE_BUILD_DIR := $(top_srcdir)/build
 USCE_LIB_DIR   := $(USCE_SRC_DIR)/lib
@@ -238,7 +239,7 @@ install-strip:
                 install
 
 .PHONY: install-all
-install-all: install-exec install-plugins install-data
+install-all: install-exec install-data
 
 .PHONY: install-exec
 install-exec:
@@ -257,14 +258,18 @@ install-exec:
 # FPC target platform and processor
 PPLATFORM  := @FPC_PLATFORM@
 PPROCESSOR := @FPC_PROCESSOR@
-
-.PHONY: install-plugins
-install-plugins:
-	$(MKDIR) "$(DESTDIR)$(INSTALL_DATADIR)/plugins"
-	$(INSTALL) "$(USCE_GAME_DIR)/plugins"/* "$(DESTDIR)$(INSTALL_DATADIR)/plugins"
+LINUX_ICON_SIZES := 32 256 512
 
 .PHONY: install-data
 install-data:
+ifeq ($(PPLATFORM):$(USCE_INSTALL_DESKTOP_METADATA),linux:yes)
+	$(INSTALL_DATA) -D "$(top_srcdir)/dists/usce.desktop" "$(DESTDIR)$(datarootdir)/applications/usce.desktop"
+	$(INSTALL_DATA) -D "$(top_srcdir)/dists/usce.appdata.xml" "$(DESTDIR)$(datarootdir)/metainfo/org.ultrastarce.usce.metainfo.xml"
+	@set -e; for size in $(LINUX_ICON_SIZES); do \
+	  $(INSTALL_DATA) -D "$(top_srcdir)/icons/usce-icon_$$size.png" \
+	    "$(DESTDIR)$(datarootdir)/icons/hicolor/$${size}x$${size}/apps/usce.png"; \
+	done
+endif
 	$(MAKE) RECURSIVE_SRC_DIR="$(USCE_GAME_DIR)/avatars" \
             RECURSIVE_DST_DIR="$(DESTDIR)$(INSTALL_DATADIR)/avatars" \
             install-data-recursive
@@ -316,10 +321,17 @@ install-data-recursive:
 uninstall: uninstall-all
 
 .PHONY: uninstall-all
-uninstall-all: uninstall-data uninstall-exec uninstall-plugins
+uninstall-all: uninstall-data uninstall-exec
 
 .PHONY: uninstall-data
 uninstall-data:
+ifeq ($(PPLATFORM):$(USCE_INSTALL_DESKTOP_METADATA),linux:yes)
+	$(RM) "$(DESTDIR)$(datarootdir)/applications/usce.desktop"
+	$(RM) "$(DESTDIR)$(datarootdir)/metainfo/org.ultrastarce.usce.metainfo.xml"
+	@set -e; for size in $(LINUX_ICON_SIZES); do \
+	  $(RM) "$(DESTDIR)$(datarootdir)/icons/hicolor/$${size}x$${size}/apps/usce.png"; \
+	done
+endif
 	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/avatars"
 	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/covers"
 	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/fonts"
@@ -336,10 +348,6 @@ uninstall-data:
 .PHONY: uninstall-exec
 uninstall-exec:
 	$(RM) "$(DESTDIR)$(bindir)/$(USCE_BIN_NAME)"
-
-.PHONY: uninstall-plugins
-uninstall-plugins:
-	$(RM_REC) "$(DESTDIR)$(INSTALL_DATADIR)/plugins"
 
 #################################################
 # Debian package
@@ -400,9 +408,6 @@ macos-app: all
 # Copy the resources. 
 	$(MAKE) install-all INSTALL_DATADIR=$(macos_bundle_path)/Resources bindir=$(macos_bundle_path)/MacOS
 
-# Copy the lua plugins. 
-	$(MAKE) install-plugins INSTALL_DATADIR=$(macos_bundle_path)/Resources bindir=$(macos_bundle_path)/MacOS
-
 # Create the song directory. 
 	$(MKDIR) $(macos_bundle_path)/Resources/songs
 
@@ -453,6 +458,7 @@ macos-dmg: macos-standalone-app
 	$(HDIUTIL) attach "UltraStar Community Edition.sparseimage"
 	/bin/ln -s /Applications "/Volumes/UltraStar Community Edition/Applications"
 	/usr/bin/ditto --rsrc --extattr "UltraStar Community Edition.app" "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app"
+	python3 tools/clean-macos-dmg.py "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app"
 	$(MKDIR) "/Volumes/UltraStar Community Edition/Licenses"
 	$(INSTALL_DATA) "ASSETS.md" "/Volumes/UltraStar Community Edition/Licenses/ASSETS.md"
 	find $(USCE_GAME_DIR) -name 'LICENSE.*' -maxdepth 1 -exec cp {} "/Volumes/UltraStar Community Edition/Licenses" \;

@@ -5,7 +5,7 @@ unit UPhoneAudio;
 
 interface
 
-uses SysUtils, Dynlibs, UAudioCalibrationSessions;
+uses SysUtils, Dynlibs, UAudioCalibrationSessions, URemoteMicSlots;
 
 const
   PhoneGateUnknown = 0;
@@ -25,6 +25,10 @@ type
     Samples: pointer; Count: LongWord): longint; cdecl;
   TPaCaptureWindowGate = function(Context: pointer; EndHostUs: Int64;
     Samples: pointer; Count: LongWord; Gate: PLongInt): longint; cdecl;
+  TPaPollOwner = function(Context: pointer; ExpectedId: PAnsiChar; Samples: pointer;
+    Capacity: longint; Generation: PLongWord; Gates: PByte): longint; cdecl;
+  TPaCaptureWindowOwner = function(Context: pointer; ExpectedId: PAnsiChar; EndHostUs: Int64;
+    Samples: pointer; Count: LongWord; Gate: PLongInt): longint; cdecl;
   TPaStatus = function(Context: pointer; Buffer: PAnsiChar; Capacity: longint): longint; cdecl;
   TPaSetClock = procedure(Context: pointer; HostTimeUs: int64); cdecl;
   TPaVersion = function: longint; cdecl;
@@ -32,7 +36,7 @@ type
   TPhoneAudio = class
   private
     FLibrary: TLibHandle;
-    FContexts: array[0..11] of pointer;
+    FContexts: array[0..MaxPhoneMicSlots-1] of pointer;
     FSignalLock: TRTLCriticalSection;
     FError: string;
     FCalibration: TAudioCalibrationSessions;
@@ -43,6 +47,8 @@ type
     FPollGates: TPaPollGates;
     FCaptureWindow: TPaCaptureWindow;
     FCaptureWindowGate: TPaCaptureWindowGate;
+    FPollOwner: TPaPollOwner;
+    FCaptureWindowOwner: TPaCaptureWindowOwner;
     FPollCalibration: TPaPoll;
     FSetClock: TPaSetClock;
     FStatus: TPaStatus;
@@ -57,9 +63,10 @@ type
     procedure Stop;
     function Poll(Samples: pointer; Capacity: integer; PlayerIndex: integer = 0): integer; overload;
     function Poll(Samples: pointer; Capacity, PlayerIndex: integer;
-      out Generation: LongWord; Gates: PByte = nil): integer; overload;
+      out Generation: LongWord; Gates: PByte = nil; const ExpectedId: UTF8String = ''): integer; overload;
     function ReadCaptureWindow(PlayerIndex: integer; EndHostUs: Int64;
-      Samples: pointer; Count: LongWord; out Gate: LongInt): boolean;
+      Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String = ''): boolean;
+    function SupportsOwnerChecks: boolean;
     function SupportsCaptureTimestamps: boolean;
     function SupportsPhoneThreshold: boolean;
     function PollCalibration(Samples: pointer; Capacity: integer; PlayerIndex: integer): integer;
@@ -74,7 +81,7 @@ function PhoneAudio: TPhoneAudio;
 
 implementation
 
-uses URemoteBridgeIPC, fpjson, jsonparser;
+uses URemoteBridgeIPC, fpjson, jsonparser, UPhoneAudioSnapshot;
 
 var Instance: TPhoneAudio;
 
@@ -125,6 +132,8 @@ begin
     FPollGates := TPaPollGates(GetProcedureAddress(FLibrary, 'usce_pa_poll_gates'));
     FCaptureWindow := TPaCaptureWindow(GetProcedureAddress(FLibrary, 'usce_pa_capture_window'));
     FCaptureWindowGate := TPaCaptureWindowGate(GetProcedureAddress(FLibrary, 'usce_pa_capture_window_gate'));
+    FPollOwner := TPaPollOwner(GetProcedureAddress(FLibrary, 'usce_pa_poll_owner'));
+    FCaptureWindowOwner := TPaCaptureWindowOwner(GetProcedureAddress(FLibrary, 'usce_pa_capture_window_owner'));
     FPollCalibration := TPaPoll(GetProcedureAddress(FLibrary, 'usce_pa_poll_calibration'));
     FStatus := TPaStatus(GetProcedureAddress(FLibrary, 'usce_pa_status'));
     FSignal := TPaSignal(GetProcedureAddress(FLibrary, 'usce_pa_signal'));
@@ -188,17 +197,22 @@ begin
 end;
 
 function TPhoneAudio.Poll(Samples: pointer; Capacity, PlayerIndex: integer;
-  out Generation: LongWord; Gates: PByte): integer;
+  out Generation: LongWord; Gates: PByte; const ExpectedId: UTF8String): integer;
 var Buffer: array[0..131071] of AnsiChar;
     I, Count: integer;
 begin
-  Result := 0;
+  if ExpectedId = '' then Result := 0 else Result := -1;
   Generation := 0;
   if Enabled and (PlayerIndex >= 0) and (PlayerIndex <= High(FContexts)) and
     (FContexts[PlayerIndex] <> nil) then
   begin
     FSetClock(FContexts[PlayerIndex], int64(GetTickCount64) * 1000);
-    if (Gates <> nil) and Assigned(FPollGates) then
+    if ExpectedId <> '' then
+    begin
+      if not SupportsOwnerChecks then Exit;
+      Result := FPollOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId), Samples, Capacity, @Generation, Gates);
+    end
+    else if (Gates <> nil) and Assigned(FPollGates) then
       Result := FPollGates(FContexts[PlayerIndex], Samples, Capacity, @Generation, Gates)
     else if Assigned(FPollGeneration) then
       Result := FPollGeneration(FContexts[PlayerIndex], Samples, Capacity, @Generation)
@@ -224,13 +238,24 @@ begin
   Result := SupportsCaptureTimestamps and Assigned(FCaptureWindowGate) and Assigned(FPollGates);
 end;
 
+function TPhoneAudio.SupportsOwnerChecks: boolean;
+begin
+  Result := Enabled and Assigned(FPollOwner) and Assigned(FCaptureWindowOwner);
+end;
+
 function TPhoneAudio.ReadCaptureWindow(PlayerIndex: integer; EndHostUs: Int64;
-  Samples: pointer; Count: LongWord; out Gate: LongInt): boolean;
+  Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String): boolean;
 begin
   Gate := PhoneGateUnknown;
   if not SupportsCaptureTimestamps or (PlayerIndex < 0) or
     (PlayerIndex > High(FContexts)) or (FContexts[PlayerIndex] = nil) then Exit(false);
-  if Assigned(FCaptureWindowGate) then
+  if ExpectedId <> '' then
+  begin
+    if not SupportsOwnerChecks then Exit(false);
+    Result := FCaptureWindowOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId),
+      EndHostUs, Samples, Count, @Gate) = 1;
+  end
+  else if Assigned(FCaptureWindowGate) then
     Result := FCaptureWindowGate(FContexts[PlayerIndex], EndHostUs, Samples, Count, @Gate) = 1
   else
     Result := FCaptureWindow(FContexts[PlayerIndex], EndHostUs, Samples, Count) = 1;
@@ -245,8 +270,8 @@ begin
 end;
 
 procedure TPhoneAudio.Signal(const Json: UTF8String);
-var Data: TJSONData; Obj: TJSONObject; Entries: TJSONArray;
-    I, J, Slot, OriginalSlot: integer; Kind, Text: UTF8String;
+var Data: TJSONData; Obj: TJSONObject; Owners: TPhoneSnapshotOwners;
+    I, Slot, OriginalSlot: integer; Kind, Text: UTF8String;
 begin
   EnterCriticalSection(FSignalLock);
   try
@@ -258,6 +283,17 @@ begin
       if Data.JSONType <> jtObject then Exit;
       Obj := TJSONObject(Data);
       Kind := UTF8String(Obj.Get('type', ''));
+      if Kind = 'remote.players.snapshot' then
+      begin
+        if not ReadPhoneSnapshot(Obj, Owners) then Exit;
+        for I := Low(FContexts) to High(FContexts) do
+          if FContexts[I] <> nil then
+          begin
+            Text := PhoneLaneSnapshot(Owners[I]);
+            FSignal(FContexts[I], PAnsiChar(Text));
+          end;
+        Exit;
+      end;
       OriginalSlot := Obj.Get('slot', 0);
       for I := Low(FContexts) to High(FContexts) do
       begin
@@ -270,22 +306,6 @@ begin
           Slot := 0;
           if OriginalSlot = I + 1 then Slot := 1;
           Obj.Integers['slot'] := Slot;
-        end;
-        if Kind = 'remote.players.snapshot' then
-        begin
-          // Reparse per lane so each snapshot preserves its original slot numbers.
-          Data.Free;
-          Data := nil;
-          Data := GetJSON(string(Json));
-          Obj := TJSONObject(Data);
-          Entries := Obj.Arrays['players'];
-          for J := 0 to Entries.Count - 1 do
-            if Entries.Items[J].JSONType = jtObject then
-            begin
-              Slot := TJSONObject(Entries.Items[J]).Get('slot', 0);
-              if Slot = I + 1 then Slot := 1 else Slot := 0;
-              TJSONObject(Entries.Items[J]).Integers['slot'] := Slot;
-            end;
         end;
         Text := UTF8String(Obj.AsJSON);
         FSignal(FContexts[I], PAnsiChar(Text));

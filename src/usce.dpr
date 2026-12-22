@@ -88,6 +88,14 @@ uses
   projectM      in 'lib\projectM\projectM.pas',
   {$ENDIF}
 
+  {$IF DEFINED(MSWINDOWS) OR DEFINED(DARWIN)}
+    UMidiInputQueue     in 'media\UMidiInputQueue.pas',
+  {$ENDIF}
+  {$IF DEFINED(LINUX)}
+    UMidiInputALSA      in 'media\UMidiInputALSA.pas',
+  {$ELSEIF DEFINED(DARWIN)}
+    UMidiInputCoreMIDI  in 'media\UMidiInputCoreMIDI.pas',
+  {$ENDIF}
   UMidiInput            in 'media\UMidiInput.pas',
   MidiOut               in 'lib\midiemu\MidiOut.pas',
   MidiAudioSourceStream in 'lib\midiemu\MidiAudioSourceStream.pas',
@@ -101,20 +109,6 @@ uses
   {$IFDEF DARWIN}
   PseudoThread  in 'macos\PseudoThread.pas',
   {$ENDIF}
-
-  //------------------------------
-  //Includes - Lua Support
-  //------------------------------
-  ULua           in 'lib\Lua\ULua.pas',
-  ULuaUtils      in 'lua\ULuaUtils.pas',
-  ULuaRenderer   in 'lua\ULuaRenderer.pas',
-  ULuaLog        in 'lua\ULuaLog.pas',
-  ULuaText       in 'lua\ULuaText.pas',
-  UHookableEvent in 'lua\UHookableEvent.pas',
-  ULuaCore       in 'lua\ULuaCore.pas',
-  ULuaUsdx       in 'lua\ULuaUsdx.pas',
-  ULuaParty      in 'lua\ULuaParty.pas',
-  ULuaScreenSing in 'lua\ULuaScreenSing.pas',
 
   //------------------------------
   //Includes - Menu System
@@ -153,6 +147,7 @@ uses
   UDraw             in 'base\UDraw.pas',
   URecord           in 'base\URecord.pas',
   UInputSource      in 'base\UInputSource.pas',
+  UPhoneAudioSnapshot in 'base\UPhoneAudioSnapshot.pas',
   UPhoneAudio       in 'base\UPhoneAudio.pas',
   UAudioCalibration in 'base\UAudioCalibration.pas',
   USlotDelayMeasurement in 'base\USlotDelayMeasurement.pas',
@@ -168,6 +163,7 @@ uses
   URemoteBridgeIPC  in 'base\URemoteBridgeIPC.pas',
   URemoteControl    in 'base\URemoteControl.pas',
   URemoteInput      in 'base\URemoteInput.pas',
+  URemoteMicSlots   in 'base\URemoteMicSlots.pas',
   URemoteOverlay    in 'base\URemoteOverlay.pas',
   UTime             in 'base\UTime.pas',
   UFramePacer       in 'base\UFramePacer.pas',
@@ -184,7 +180,9 @@ uses
   ULockdownLaunch    in 'base\ULockdownLaunch.pas',
   ULibraryLockdown   in 'base\ULibraryLockdown.pas',
   ULockdownUI        in 'screens\ULockdownUI.pas',
+  UDisplayRoles     in 'base\UDisplayRoles.pas',
   UIni              in 'base\UIni.pas',
+  UShortcutKeys     in 'base\UShortcutKeys.pas',
   URecentNames      in 'base\URecentNames.pas',
   UCompanionViews   in 'base\UCompanionViews.pas',
   UImage            in 'base\UImage.pas',
@@ -200,6 +198,7 @@ uses
   UFiles            in 'base\UFiles.pas',
   UGraphicClasses   in 'base\UGraphicClasses.pas',
   UPlaylist         in 'base\UPlaylist.pas',
+  UMedleySelection  in 'base\UMedleySelection.pas',
   UCommandLine      in 'base\UCommandLine.pas',
   URingBuffer       in 'base\URingBuffer.pas',
   USingScores       in 'base\USingScores.pas',
@@ -208,6 +207,7 @@ uses
   UVoiceAssignments in 'base\UVoiceAssignments.pas',
   UNote             in 'base\UNote.pas',
   UBeatTimer        in 'base\UBeatTimer.pas',
+  UPartyTempo       in 'base\UPartyTempo.pas',
   UPlayerLayout     in 'base\UPlayerLayout.pas',
 
   UText             in 'base\UText.pas',
@@ -222,9 +222,21 @@ uses
   UHelp             in 'base\UHelp.pas',
 
   //------------------------------
-  //Includes - Plugin Support
+  //Includes - Party Rules
   //------------------------------
-  UParty            in 'base\UParty.pas',            // TODO: rewrite Party Manager as Module, reomplent ability to offer party Mody by Plugin
+  UPartyTeamOutcome in 'base\UPartyTeamOutcome.pas',
+  UPartySongPool      in 'base\UPartySongPool.pas',
+  UPartyMicHandoff   in 'base\UPartyMicHandoff.pas',
+  UPartyQuizMedia   in 'base\UPartyQuizMedia.pas',
+  UPartyQuizRules   in 'base\UPartyQuizRules.pas',
+  UPartyLegacyRules in 'base\UPartyLegacyRules.pas',
+  UPartyConfiguredRules in 'base\UPartyConfiguredRules.pas',
+  UPartyChoirRules  in 'base\UPartyChoirRules.pas',
+  UPartyConfiguredPresentation in 'base\UPartyConfiguredPresentation.pas',
+  UParty            in 'base\UParty.pas',
+  UPartyOptions     in 'base\UPartyOptions.pas',
+  UPartyLobby       in 'base\UPartyLobby.pas',
+  UPartyPhoneIdentity in 'base\UPartyPhoneIdentity.pas',
 
   //------------------------------
   //Includes - Platform
@@ -247,6 +259,7 @@ uses
   UMusic                    in 'base\UMusic.pas',
   UVideoPresenter           in 'media\UVideoPresenter.pas',
   UAudioPlaybackBase        in 'media\UAudioPlaybackBase.pas',
+  UPartyTempoStream         in 'media\UPartyTempoStream.pas',
 {$IF Defined(UsePortaudioPlayback) or Defined(UseSDLPlayback)}
   UFFT                      in 'lib\fft\UFFT.pas',
   UAudioPlayback_SoftMixer  in 'media\UAudioPlayback_SoftMixer.pas',
@@ -306,6 +319,9 @@ uses
   UScreenSong             in 'screens\UScreenSong.pas',
   UScreenSingController   in 'screens\controllers\UScreenSingController.pas',
   UScreenSingView         in 'screens\views\UScreenSingView.pas',
+  UPartyResultPresenter in 'screens\UPartyResultPresenter.pas',
+  UPartyHandoffPresenter in 'screens\UPartyHandoffPresenter.pas',
+  UPartyConfiguredPlayback in 'screens\UPartyConfiguredPlayback.pas',
   UScreenScore            in 'screens\UScreenScore.pas',
   UScreenOptions          in 'screens\UScreenOptions.pas',
   UScreenOptionsGame      in 'screens\UScreenOptionsGame.pas',
@@ -329,6 +345,7 @@ uses
 
   //Includes - Screens PartyMode
   UScreenPartyNewRound    in 'screens\UScreenPartyNewRound.pas',
+  UScreenPartyQuiz        in 'screens\UScreenPartyQuiz.pas',
   UScreenPartyScore       in 'screens\UScreenPartyScore.pas',
   UScreenPartyPlayer      in 'screens\UScreenPartyPlayer.pas',
   UScreenPartyOptions     in 'screens\UScreenPartyOptions.pas',
@@ -349,7 +366,15 @@ uses
 
   UDLLManager             in 'base\udllmanager.pas',
 
+  UPartyRoundResults            in 'base\UPartyRoundResults.pas',
+  UPartyCheer                   in 'base\UPartyCheer.pas',
+  UPartyAudienceInput           in 'base\UPartyAudienceInput.pas',
+  UPartyAudience                in 'base\UPartyAudience.pas',
+  UPartyLineCheckpoints         in 'base\UPartyLineCheckpoints.pas',
+  UPartyRace                    in 'base\UPartyRace.pas',
   UPartyTournament              in 'base\UPartyTournament.pas',
+  UPartyTicTacToe                in 'base\UPartyTicTacToe.pas',
+  UScreenPartyTicTacToe          in 'screens\UScreenPartyTicTacToe.pas',
   UScreenPartyTournamentRounds  in 'screens\UScreenPartyTournamentRounds.pas',
   UScreenPartyTournamentPlayer  in 'screens\UScreenPartyTournamentPlayer.pas',
   UScreenPartyTournamentOptions in 'screens\UScreenPartyTournamentOptions.pas',
