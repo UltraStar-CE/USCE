@@ -370,15 +370,10 @@ type
       FVocalsPitchContour:     array of Single;
       FVocalsPitchStepSec:     Single;
       FVocalsPitchStartSec:    Single;
-      FPreviewScoreTrack:      Integer;
       FPreviewLineNormalScoreByTrack: array[0..SupportedSongVoices - 1] of array of Double;
       FPreviewLineGoldenScoreByTrack: array[0..SupportedSongVoices - 1] of array of Double;
       FPreviewLineBonusScoreByTrack:  array[0..SupportedSongVoices - 1] of array of Double;
       FPreviewLineScoreReadyByTrack:  array[0..SupportedSongVoices - 1] of array of Boolean;
-      FPreviewLineNormalScore: array of Double;
-      FPreviewLineGoldenScore: array of Double;
-      FPreviewLineBonusScore:  array of Double;
-      FPreviewLineScoreReady:  array of Boolean;
       FVocalsPreviewSamples:   array of SmallInt;
       FVocalsPreviewReadySamples: Int64;
       FVocalsPreviewSourceStream: TAudioSourceStream;
@@ -407,7 +402,7 @@ type
       function  OpenDecodeStream(const Filename: IPath): TAudioDecodeStream;
       procedure RunIncrementalVocalsAnalysis(const BuildPreview: Boolean; const Track: Integer);
       procedure EnsureCurrentLineWaveformCache;
-      procedure EnsurePreviewScoreCache(const Track: Integer);
+      procedure EnsurePreviewScoreCache(const Track, LineCount: Integer);
       procedure RefreshPreviewScoreMetadata(const Track: Integer);
       procedure RecomputeAllPreviewScores;
       procedure TriggerGlobalPreviewRescore;
@@ -5542,7 +5537,6 @@ begin
   FVocalsPreviewReadySamples := 0;
   if ClearPreview then
   begin
-    FPreviewScoreTrack := -1;
     for TrackIndex := 0 to High(FPreviewLineScoreReadyByTrack) do
     begin
       SetLength(FPreviewLineNormalScoreByTrack[TrackIndex], 0);
@@ -5550,10 +5544,6 @@ begin
       SetLength(FPreviewLineBonusScoreByTrack[TrackIndex], 0);
       SetLength(FPreviewLineScoreReadyByTrack[TrackIndex], 0);
     end;
-    SetLength(FPreviewLineNormalScore, 0);
-    SetLength(FPreviewLineGoldenScore, 0);
-    SetLength(FPreviewLineBonusScore, 0);
-    SetLength(FPreviewLineScoreReady, 0);
     FPreviewBuildComplete := false;
     FPreviewBuildStarted := false;
     FUsingVocalsPreviewPlayback := false;
@@ -5586,10 +5576,11 @@ begin
     RestartPreviewBuild := FAnalysisThreadRunning and FAnalysisThreadBuildPreview;
     if FAnalysisThreadRunning then
       StopAnalysisThread;
+    if RestartPreviewBuild then RestoreStandardPlayback(false);
     RefreshPreviewScoreMetadata(CurrentTrack);
     EnterCriticalSection(FAnalysisDataLock);
     try
-      EnsurePreviewScoreCache(CurrentTrack);
+      EnsurePreviewScoreCache(CurrentTrack, Length(CurrentSong.Tracks[CurrentTrack].Lines));
       if (CurrentTrack >= 0) and (CurrentTrack <= High(FPreviewLineScoreReadyByTrack)) then
       begin
         for LineIndex := 0 to High(FPreviewLineScoreReadyByTrack[CurrentTrack]) do
@@ -5601,16 +5592,6 @@ begin
         end;
       end;
 
-      if FPreviewScoreTrack = CurrentTrack then
-      begin
-        for LineIndex := 0 to High(FPreviewLineScoreReady) do
-        begin
-          FPreviewLineNormalScore[LineIndex] := 0;
-          FPreviewLineGoldenScore[LineIndex] := 0;
-          FPreviewLineBonusScore[LineIndex] := 0;
-          FPreviewLineScoreReady[LineIndex] := false;
-        end;
-      end;
     finally
       LeaveCriticalSection(FAnalysisDataLock);
     end;
@@ -5618,60 +5599,20 @@ begin
   end;
 end;
 
-procedure TScreenEditSub.EnsurePreviewScoreCache(const Track: Integer);
-var
-  LineCount: Integer;
+// Call while holding FAnalysisDataLock. Workers use the captured line count.
+procedure TScreenEditSub.EnsurePreviewScoreCache(const Track, LineCount: Integer);
 begin
-  if (Track < 0) or (Track > High(CurrentSong.Tracks)) then
-    Exit;
-
-  if (FPreviewScoreTrack >= 0) and (FPreviewScoreTrack <= High(FPreviewLineNormalScoreByTrack)) and
-     (FPreviewScoreTrack <> Track) then
-  begin
-    FPreviewLineNormalScoreByTrack[FPreviewScoreTrack] := FPreviewLineNormalScore;
-    FPreviewLineGoldenScoreByTrack[FPreviewScoreTrack] := FPreviewLineGoldenScore;
-    FPreviewLineBonusScoreByTrack[FPreviewScoreTrack] := FPreviewLineBonusScore;
-    FPreviewLineScoreReadyByTrack[FPreviewScoreTrack] := FPreviewLineScoreReady;
-  end;
-
-  if Track <= High(FPreviewLineNormalScoreByTrack) then
-  begin
-    FPreviewLineNormalScore := FPreviewLineNormalScoreByTrack[Track];
-    FPreviewLineGoldenScore := FPreviewLineGoldenScoreByTrack[Track];
-    FPreviewLineBonusScore := FPreviewLineBonusScoreByTrack[Track];
-    FPreviewLineScoreReady := FPreviewLineScoreReadyByTrack[Track];
-  end;
-
-  LineCount := Length(CurrentSong.Tracks[Track].Lines);
-  if (Length(FPreviewLineNormalScore) = LineCount) and
-     (Length(FPreviewLineGoldenScore) = LineCount) and
-     (Length(FPreviewLineBonusScore) = LineCount) and
-     (Length(FPreviewLineScoreReady) = LineCount) then
-  begin
-    FPreviewScoreTrack := Track;
-    Exit;
-  end;
-
-  FPreviewScoreTrack := Track;
-  SetLength(FPreviewLineNormalScore, LineCount);
-  SetLength(FPreviewLineGoldenScore, LineCount);
-  SetLength(FPreviewLineBonusScore, LineCount);
-  SetLength(FPreviewLineScoreReady, LineCount);
-  if LineCount > 0 then
-  begin
-    FillChar(FPreviewLineNormalScore[0], LineCount * SizeOf(FPreviewLineNormalScore[0]), 0);
-    FillChar(FPreviewLineGoldenScore[0], LineCount * SizeOf(FPreviewLineGoldenScore[0]), 0);
-    FillChar(FPreviewLineBonusScore[0], LineCount * SizeOf(FPreviewLineBonusScore[0]), 0);
-    FillChar(FPreviewLineScoreReady[0], LineCount * SizeOf(FPreviewLineScoreReady[0]), 0);
-  end;
-
-  if Track <= High(FPreviewLineNormalScoreByTrack) then
-  begin
-    FPreviewLineNormalScoreByTrack[Track] := FPreviewLineNormalScore;
-    FPreviewLineGoldenScoreByTrack[Track] := FPreviewLineGoldenScore;
-    FPreviewLineBonusScoreByTrack[Track] := FPreviewLineBonusScore;
-    FPreviewLineScoreReadyByTrack[Track] := FPreviewLineScoreReady;
-  end;
+  if (Track < 0) or (Track > High(FPreviewLineNormalScoreByTrack)) then Exit;
+  if Length(FPreviewLineNormalScoreByTrack[Track]) = LineCount then Exit;
+  SetLength(FPreviewLineNormalScoreByTrack[Track], LineCount);
+  SetLength(FPreviewLineGoldenScoreByTrack[Track], LineCount);
+  SetLength(FPreviewLineBonusScoreByTrack[Track], LineCount);
+  SetLength(FPreviewLineScoreReadyByTrack[Track], LineCount);
+  if LineCount = 0 then Exit;
+  FillChar(FPreviewLineNormalScoreByTrack[Track][0], LineCount * SizeOf(Double), 0);
+  FillChar(FPreviewLineGoldenScoreByTrack[Track][0], LineCount * SizeOf(Double), 0);
+  FillChar(FPreviewLineBonusScoreByTrack[Track][0], LineCount * SizeOf(Double), 0);
+  FillChar(FPreviewLineScoreReadyByTrack[Track][0], LineCount * SizeOf(Boolean), 0);
 end;
 
 procedure TScreenEditSub.RefreshPreviewScoreMetadata(const Track: Integer);
@@ -6326,7 +6267,7 @@ var
 
     EnterCriticalSection(FAnalysisDataLock);
     try
-      EnsurePreviewScoreCache(Track);
+      EnsurePreviewScoreCache(Track, Length(LineSnapshots));
       for ScoreLineIndex := 0 to High(LineSnapshots) do
       begin
         if AnalysisCancelled then
@@ -6338,8 +6279,6 @@ var
         begin
           if Track <= High(FPreviewLineScoreReadyByTrack) then
             FPreviewLineScoreReadyByTrack[Track][ScoreLineIndex] := true;
-          if FPreviewScoreTrack = Track then
-            FPreviewLineScoreReady[ScoreLineIndex] := true;
           Continue;
         end;
 
@@ -6350,8 +6289,6 @@ var
         begin
           if Track <= High(FPreviewLineScoreReadyByTrack) then
             FPreviewLineScoreReadyByTrack[Track][ScoreLineIndex] := false;
-          if FPreviewScoreTrack = Track then
-            FPreviewLineScoreReady[ScoreLineIndex] := false;
           Continue;
         end;
 
@@ -6360,12 +6297,6 @@ var
           FPreviewLineNormalScoreByTrack[Track][ScoreLineIndex] := 0;
           FPreviewLineGoldenScoreByTrack[Track][ScoreLineIndex] := 0;
           FPreviewLineBonusScoreByTrack[Track][ScoreLineIndex] := 0;
-        end;
-        if FPreviewScoreTrack = Track then
-        begin
-          FPreviewLineNormalScore[ScoreLineIndex] := 0;
-          FPreviewLineGoldenScore[ScoreLineIndex] := 0;
-          FPreviewLineBonusScore[ScoreLineIndex] := 0;
         end;
 
         DetectedNormal := 0;
@@ -6428,13 +6359,6 @@ var
           FPreviewLineGoldenScoreByTrack[Track][ScoreLineIndex] := DetectedGolden;
           FPreviewLineBonusScoreByTrack[Track][ScoreLineIndex] := DetectedLineBonus;
           FPreviewLineScoreReadyByTrack[Track][ScoreLineIndex] := true;
-        end;
-        if FPreviewScoreTrack = Track then
-        begin
-          FPreviewLineNormalScore[ScoreLineIndex] := DetectedNormal;
-          FPreviewLineGoldenScore[ScoreLineIndex] := DetectedGolden;
-          FPreviewLineBonusScore[ScoreLineIndex] := DetectedLineBonus;
-          FPreviewLineScoreReady[ScoreLineIndex] := true;
         end;
       end;
     finally
@@ -6544,7 +6468,7 @@ begin
     end;
     EnterCriticalSection(FAnalysisDataLock);
     try
-      EnsurePreviewScoreCache(Track);
+      EnsurePreviewScoreCache(Track, Length(LineSnapshots));
       for SnapshotLineIndex := 0 to High(LineSnapshots) do
       begin
         if Track <= High(FPreviewLineNormalScoreByTrack) then
@@ -6555,13 +6479,6 @@ begin
           FPreviewLineScoreReadyByTrack[Track][SnapshotLineIndex] := false;
         end;
 
-        if FPreviewScoreTrack = Track then
-        begin
-          FPreviewLineNormalScore[SnapshotLineIndex] := 0;
-          FPreviewLineGoldenScore[SnapshotLineIndex] := 0;
-          FPreviewLineBonusScore[SnapshotLineIndex] := 0;
-          FPreviewLineScoreReady[SnapshotLineIndex] := false;
-        end;
       end;
     finally
       LeaveCriticalSection(FAnalysisDataLock);
@@ -7241,7 +7158,7 @@ begin
     HasReadyPreviewLine := false;
     EnterCriticalSection(FAnalysisDataLock);
     try
-      EnsurePreviewScoreCache(Track);
+      EnsurePreviewScoreCache(Track, Length(CurrentSong.Tracks[Track].Lines));
       if Track <= High(FPreviewLineScoreReadyByTrack) then
         for LineIndex := 0 to High(FPreviewLineScoreReadyByTrack[Track]) do
           if FPreviewLineScoreReadyByTrack[Track][LineIndex] then
@@ -7264,7 +7181,7 @@ begin
     PreviewLineBonusScore := 0;
     EnterCriticalSection(FAnalysisDataLock);
     try
-      EnsurePreviewScoreCache(Track);
+      EnsurePreviewScoreCache(Track, Length(CurrentSong.Tracks[Track].Lines));
       for LineIndex := 0 to High(CurrentSong.Tracks[Track].Lines) do
       begin
         if Track <= High(FPreviewLineNormalScoreByTrack) then
@@ -7272,12 +7189,6 @@ begin
           PreviewNormalScore := PreviewNormalScore + FPreviewLineNormalScoreByTrack[Track][LineIndex];
           PreviewGoldenScore := PreviewGoldenScore + FPreviewLineGoldenScoreByTrack[Track][LineIndex];
           PreviewLineBonusScore := PreviewLineBonusScore + FPreviewLineBonusScoreByTrack[Track][LineIndex];
-        end
-        else
-        begin
-          PreviewNormalScore := PreviewNormalScore + FPreviewLineNormalScore[LineIndex];
-          PreviewGoldenScore := PreviewGoldenScore + FPreviewLineGoldenScore[LineIndex];
-          PreviewLineBonusScore := PreviewLineBonusScore + FPreviewLineBonusScore[LineIndex];
         end;
       end;
     finally
