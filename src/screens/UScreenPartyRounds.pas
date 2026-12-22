@@ -70,6 +70,7 @@ type
       EditingSettings, EditingValues: TPartyOptionValues;
       EditingInteraction, EditingMode, EditingOption, LastOption, ContinueLegend: integer;
 
+      EditKeys: array[0..6] of integer;
       EditSlot, HintCap, HintLabel: integer;
       procedure ShowTileOptions;
       procedure UpdateInterface;
@@ -82,6 +83,7 @@ type
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
+      procedure SetInteraction(Num: integer); override;
       procedure InteractNext; override;
       procedure InteractPrev; override;
       function Draw: boolean; override;
@@ -365,6 +367,7 @@ begin
     SelectsS[SelectRound[Row]].Visible := I < Count;
     if I >= Count then Continue;
     Key := Keys[I];
+    EditKeys[Row] := Key;
     with SelectsS[SelectRound[Row]] do
     begin
       Text.SingleLineWidth := Max(1, GetX + GetW - GetSBGW - Text.X - 8);
@@ -392,7 +395,24 @@ begin
     end;
     UpdateSelectSlideOptions(SelectRound[Row], Captions, OptionChoice[Row]);
   end;
-  SetInteraction(EditSlot + 1);
+  inherited SetInteraction(EditSlot + 1);
+end;
+
+procedure TScreenPartyRounds.SetInteraction(Num: integer);
+begin
+  if EditingOptions and (Length(EditingSettings) > 0) then
+  begin
+    // Mouse hover selects a slide before OnClick dispatches Left or Right.
+    if (Num < 1) or (Num > Length(SelectRound)) or
+       not SelectsS[SelectRound[Num - 1]].Visible then Exit;
+    if Num <> EditSlot + 1 then
+    begin
+      EditingOption := EditKeys[Num - 1];
+      ShowRoundOption;
+      Exit;
+    end;
+  end;
+  inherited SetInteraction(Num);
 end;
 
 procedure TScreenPartyRounds.FinishRoundOptions(Accept: boolean);
