@@ -6080,6 +6080,21 @@ begin
 end;
 
 constructor TScreenEditSub.Create;
+
+  function AddToolButton(Spec: TThemeButton): integer;
+  var
+    Width: integer;
+  begin
+    // Keep square icons round when the menu canvas stretches to widescreen.
+    if (Spec.W = Spec.H) and (Spec.W > 0) and (ScreenW > 0) and (ScreenH > 0) then
+    begin
+      Width := Max(1, Round(Spec.H * ScreenH * RenderW / (RenderH * ScreenW)));
+      Inc(Spec.X, (Spec.W - Width) div 2);
+      Spec.W := Width;
+    end;
+    Result := AddButton(Spec);
+  end;
+
 begin
   inherited Create;
   LoadFromTheme(Theme.EditSub);
@@ -6258,14 +6273,14 @@ begin
   SelectsS[LyricSlideId].Text.X := SelectsS[LyricSlideId].Texture.X + 3;
 
   // control buttons
-  UndoButtonId         := AddButton(Theme.EditSub.undo);
-  PreviousSeqButtonID  := AddButton(Theme.EditSub.previousseq);
-  NextSeqButtonID      := AddButton(Theme.EditSub.nextseq);
-  FreestyleButtonID    := AddButton(Theme.EditSub.freestyle);
-  GoldButtonID         := AddButton(Theme.EditSub.gold);
-  PlayOnlyButtonID     := AddButton(Theme.EditSub.PlayOnly);
-  PlayWithNoteButtonID := AddButton(Theme.EditSub.PlayWithNote);
-  PlayNoteButtonID     := AddButton(Theme.EditSub.PlayNote);
+  UndoButtonId         := AddToolButton(Theme.EditSub.undo);
+  PreviousSeqButtonID  := AddToolButton(Theme.EditSub.previousseq);
+  NextSeqButtonID      := AddToolButton(Theme.EditSub.nextseq);
+  FreestyleButtonID    := AddToolButton(Theme.EditSub.freestyle);
+  GoldButtonID         := AddToolButton(Theme.EditSub.gold);
+  PlayOnlyButtonID     := AddToolButton(Theme.EditSub.PlayOnly);
+  PlayWithNoteButtonID := AddToolButton(Theme.EditSub.PlayWithNote);
+  PlayNoteButtonID     := AddToolButton(Theme.EditSub.PlayNote);
   MicrophoneButtonId := AddButton(Theme.EditSub.Microphone);
   if Length(Button[MicrophoneButtonId].Text) = 0 then
     AddButtonText(4, 0, Theme.EditSub.TextInfo.ColR, Theme.EditSub.TextInfo.ColG,
