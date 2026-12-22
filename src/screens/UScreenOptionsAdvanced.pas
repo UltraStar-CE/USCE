@@ -102,7 +102,7 @@ var
 begin
   FillChar(Dialog, SizeOf(Dialog), 0);
   FillChar(Filename, SizeOf(Filename), 0);
-  CurrentPath := Copy(UTF8Decode(Ini.ExternalSongEditorPath), 1, High(Filename));
+  CurrentPath := Copy(UTF8Decode(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor]), 1, High(Filename));
   if CurrentPath <> '' then
     Move(CurrentPath[1], Filename[0], Length(CurrentPath) * SizeOf(WideChar));
   Dialog.lStructSize := SizeOf(Dialog);
@@ -130,16 +130,16 @@ begin
   Panel.setCanChooseDirectories(false);
   Panel.setTreatsFilePackagesAsDirectories(false);
   Panel.setAllowsMultipleSelection(false);
-  if Ini.ExternalSongEditorPath <> '' then
+  if Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] <> '' then
   begin
-    Folder := Path(Ini.ExternalSongEditorPath).GetParent.ToUTF8;
+    Folder := Path(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor]).GetParent.ToUTF8;
     if SameText(ExtractFileName(ExcludeTrailingPathDelimiter(Folder)), 'MacOS') then
     begin
       Folder := Path(Folder).GetParent.GetParent.ToUTF8;
       if SameText(ExtractFileExt(ExcludeTrailingPathDelimiter(Folder)), '.app') then
         Folder := Path(Folder).GetParent.ToUTF8
       else
-        Folder := Path(Ini.ExternalSongEditorPath).GetParent.ToUTF8;
+        Folder := Path(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor]).GetParent.ToUTF8;
     end;
     Panel.setDirectoryURL(NSURL.fileURLWithPath_isDirectory(NSString.stringWithUTF8String(PChar(Folder)), true));
   end;
@@ -174,7 +174,7 @@ var
   Title, StartPath, Output: string;
 begin
   Title := Language.Translate('EXTERNAL_SONG_EDITOR_PATH');
-  StartPath := Ini.ExternalSongEditorPath;
+  StartPath := Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor];
   if StartPath = '' then StartPath := IncludeTrailingPathDelimiter(GetUserDir);
   if KDE then
     Result := RunCommand(Picker, ['--title', Title, '--getopenfilename', StartPath], Output, [poRunIdle])
@@ -194,7 +194,7 @@ end;
 procedure ExternalToolPathEntered(Value: boolean; Data: Pointer);
 begin
   if not Value then Exit;
-  Ini.ExternalSongEditorPath := Trim(ScreenPopupInsertUser.Username);
+  Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] := Trim(ScreenPopupInsertUser.Username);
   Ini.Save;
 end;
 
@@ -222,7 +222,7 @@ begin
   begin
     ScreenPopupInsertUser.ShowTextPrompt(Language.Translate('EXTERNAL_SONG_EDITOR_PATH'),
       'EXTERNAL_SONG_PATH_HINT', Language.Translate('FILTER_PRESET_SAVE'),
-      @ExternalToolPathEntered, nil, Ini.ExternalSongEditorPath, 'EXTERNAL_SONG_PATH');
+      @ExternalToolPathEntered, nil, Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], 'EXTERNAL_SONG_PATH');
     Exit;
   end;
   try
@@ -237,7 +237,7 @@ begin
   {$ELSE}
   Exit;
   {$ENDIF}
-  Ini.ExternalSongEditorPath := Selected;
+  Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] := Selected;
   Ini.Save;
 end;
 
@@ -274,7 +274,8 @@ begin
           begin
             if Interactions[SelInteraction].Num = EditorPathButton then
             begin
-              BrowseSongEditor;
+              if Ini.ExternalSongEditor <> 0 then
+                BrowseSongEditor;
               Exit;
             end;
             Ini.Save;

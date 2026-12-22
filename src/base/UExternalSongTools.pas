@@ -66,10 +66,10 @@ begin
         // A trailing backslash can escape the closing quote on Windows.
         if Folder.RemovePathDelim.IsAbsolute then
           Folder := Folder.RemovePathDelim;
-        Launch(Ini.ExternalSongEditorPath, [Folder.ToUTF8]);
+        Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], [Folder.ToUTF8]);
       end;
-    2: Launch(Ini.ExternalSongEditorPath, ['preview', SongFile.ToUTF8]);
-    3: Launch(Ini.ExternalSongEditorPath, [SongFile.ToUTF8]);
+    2: Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], ['preview', SongFile.ToUTF8]);
+    3: Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], [SongFile.ToUTF8]);
   end;
 end;
 

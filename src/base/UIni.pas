@@ -244,7 +244,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       ExternalSongEditor: integer;
-      ExternalSongEditorPath: UTF8String;
+      ExternalSongEditorPaths: array[0..3] of UTF8String;
       PartyPopup:     integer;
       PartyHighscores: integer;
       SingScores:     integer;
@@ -2014,7 +2014,10 @@ begin
   AskBeforeDel := ReadArrayIndex(IAskbeforeDel, IniFile, 'Advanced', 'AskbeforeDel', IGNORE_INDEX, 'On');
 
   ExternalSongEditor := ReadArrayIndex(IExternalSongEditor, IniFile, 'ExternalSongTools', 'Editor', IGNORE_INDEX, 'Off');
-  ExternalSongEditorPath := IniFile.ReadString('ExternalSongTools', 'EditorPath', '');
+  for I := Low(ExternalSongEditorPaths) to High(ExternalSongEditorPaths) do
+    ExternalSongEditorPaths[I] := IniFile.ReadString('ExternalSongTools', 'EditorPath' + IntToStr(I), '');
+  if not IniFile.ValueExists('ExternalSongTools', 'EditorPath' + IntToStr(ExternalSongEditor)) then
+    ExternalSongEditorPaths[ExternalSongEditor] := IniFile.ReadString('ExternalSongTools', 'EditorPath', '');
 
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
@@ -2288,7 +2291,9 @@ begin
     IniFile.WriteString('Advanced', 'AskbeforeDel', IAskbeforeDel[AskBeforeDel]);
 
     IniFile.WriteString('ExternalSongTools', 'Editor', IExternalSongEditor[ExternalSongEditor]);
-    IniFile.WriteString('ExternalSongTools', 'EditorPath', ExternalSongEditorPath);
+    for I := Low(ExternalSongEditorPaths) to High(ExternalSongEditorPaths) do
+      IniFile.WriteString('ExternalSongTools', 'EditorPath' + IntToStr(I), ExternalSongEditorPaths[I]);
+    IniFile.WriteString('ExternalSongTools', 'EditorPath', ExternalSongEditorPaths[ExternalSongEditor]);
 
     //OnSongClick
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
