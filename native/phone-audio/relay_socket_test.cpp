@@ -15,6 +15,63 @@ template <typename Check> static void waitFor(Check check) {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
 }
+// A real second WebRTC connection. Only SDP and ICE may cross the echo socket.
+static void testMedia(void *relay) {
+  using Json = nlohmann::json;
+  auto pc = std::make_shared<rtc::PeerConnection>();
+  auto dc = pc->createDataChannel("usce-media-v1");
+  auto done = std::make_shared<std::atomic<bool>>(false);
+  pc->onGatheringStateChange([done](rtc::PeerConnection::GatheringState s) {
+    if (s == rtc::PeerConnection::GatheringState::Complete) *done = true;
+  });
+  waitFor([&] { return *done || pc->gatheringState() == rtc::PeerConnection::GatheringState::Complete; });
+  auto offer = Json({{"type","p2p.offer"},{"attempt",1},{"playerId","test"},
+                     {"description", {{"sdp", std::string(*pc->localDescription())}}}}).dump();
+  assert(usce_media_signal(relay, R"({"type":"media.sealed","sealed":false})") == 1);
+  assert(usce_media_signal(relay, offer.c_str()) == 1);
+  char buffer[65536];
+  waitFor([&] {
+    while (usce_relay_receive(relay, buffer, sizeof(buffer)) > 0) {
+      auto message = Json::parse(buffer);
+      assert(message["purpose"] == "media" && message["playerId"] == "test");
+      if (message["type"] == "p2p.answer") {
+        pc->setRemoteDescription(rtc::Description(message["description"]["sdp"].get<std::string>(), "answer"));
+      } else {
+        assert(message["type"] == "p2p.ice");
+        auto &c = message["candidate"];
+        pc->addRemoteCandidate(rtc::Candidate(c["candidate"].get<std::string>(),c["sdpMid"].get<std::string>()));
+      }
+    }
+    return dc->isOpen();
+  });
+  auto received = std::make_shared<std::atomic<bool>>(false);
+  dc->onMessage([received](rtc::message_variant message) {
+    auto packet = Json::parse(std::get<std::string>(message));
+    assert(packet["requestId"] == "web1" && packet["data"].get<std::string>().size() == 43692);
+    *received = true;
+  });
+  dc->send(std::string(R"({"type":"control.command","requestId":"web1"})"));
+  dc->send(std::string(R"({"type":"song.preview.request","purpose":"song-cover","requestId":"web1","songId":5,"audioPath":"/private"})"));
+  dc->send(std::string(R"({"type":"song.preview.credit","requestId":"web1","bytes":131072})"));
+  auto poll = [&] {
+    waitFor([&] { return usce_media_poll(relay,buffer,sizeof(buffer)) > 0; });
+    return Json::parse(buffer);
+  };
+  auto request = poll();
+  assert(request["type"] == "song.preview.request" && !request.contains("audioPath") && request["creditEnabled"] == true);
+  assert(request["requestId"] != "web1");
+  auto credit = poll();
+  assert(credit["requestId"] == request["requestId"] && credit["bytes"] == 131072);
+  auto chunk = Json({{"type","song.preview.chunk"},{"requestId",request["requestId"]},{"data",std::string(43692,'A')}}).dump();
+  assert(usce_media_send(relay, chunk.c_str()) == 1);
+  waitFor([&] { return received->load(); });
+  assert(usce_media_signal(relay, R"({"type":"media.sealed","sealed":true})") == 1);
+  auto cancel = poll();
+  assert(cancel["requestId"] == request["requestId"] && cancel["type"] == "song.preview.cancel");
+  dc->close();
+  pc->close();
+}
+
 int main(int argc, char **argv) {
   assert(!usce_relay_create(nullptr));
   assert(!usce_relay_create("https://example.invalid/"));
@@ -81,7 +138,7 @@ int main(int argc, char **argv) {
   auto audio = usce_pa_create("ipc://", "");
   assert(audio);
   assert(usce_relay_send(relay, "") == -1);
-  const std::string text = "{\"type\":\"control.command\",\"text\":\"Grüße 🎤\"}";
+  const std::string text = "{\"type\":\"control.command\",\"text\":\"GrÃ¼ÃŸe ðŸŽ¤\"}";
   assert(usce_relay_send(relay, text.c_str()) == 1);
   char small[2], buffer[4096];
   waitFor([&] { return usce_relay_receive(relay, small, sizeof(small)) == -2; });
@@ -95,6 +152,7 @@ int main(int argc, char **argv) {
     sender = peer;
     return sender && sender->isOpen();
   });
+  testMedia(relay);
   // No silent loss when a stopped Pascal consumer fills its receive queue.
   for (int i = 0; i < 129; ++i) sender->send(std::string("{}"));
   waitFor([&] { return usce_relay_state(relay) == 3; });

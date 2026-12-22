@@ -127,6 +127,9 @@ end;
 function TRemoteRelaySession.Send(Message: TJSONObject): boolean;
 begin
   Message.Integers['protocol'] := 1;
+  if (Copy(Message.Get('type', ''), 1, 13) = 'song.preview.') and
+     (Copy(Message.Get('requestId', ''), 1, 5) = 'peer:') then
+    Exit(FRunning and FSocket.MediaSend(UTF8String(Message.AsJSON)));
   Result := FRunning and FSocket.Send(UTF8String(Message.AsJSON));
 end;
 
@@ -160,6 +163,8 @@ begin
     Capabilities := TJSONArray.Create(['remoteControl', 'clockSync',
       'p2pDataChannel', 'rawPcmV1', 'audioCalibrationV1', 'managedCompanionRolesV1', 'wideMicSlotsV1']);
     Message.Add('capabilities', Capabilities);
+    Capabilities.Add('mediaCreditV1');
+    if FSocket.MediaEnabled then Capabilities.Add('peerMediaV1');
     if FCaptureTimestamps then Capabilities.Add('captureTimestampsV1');
     if FPhoneThreshold then Capabilities.Add('phoneThresholdV1');
     Message.Add('companionViews', CompanionViewsJson(FViewsPolicy));
@@ -179,6 +184,14 @@ var Kind: string;
 begin
   if Message.Get('protocol', 0) <> 1 then Exit;
   Kind := Message.Get('type', '');
+  if (Kind = 'media.sealed') or
+     ((Copy(Kind, 1, 4) = 'p2p.') and (Message.Get('purpose', '') = 'media')) then
+  begin
+    if FRegistered then FSocket.MediaSignal(UTF8String(Message.AsJSON));
+    Exit;
+  end;
+  if (Kind = 'player.left') or (Kind = 'player.disconnected') then
+    FSocket.MediaSignal(UTF8String(Message.AsJSON));
   if (Kind = 'room.created') or (Kind = 'room.resumed') then
   begin
     FRoomId := UTF8String(Message.Get('roomId', ''));
