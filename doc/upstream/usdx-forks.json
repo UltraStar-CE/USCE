@@ -68059,9 +68059,24 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "Batocera packaging",
+            "decision": "not-applicable",
+            "reason": "The libgles2 install is confined to the Batocera ARM64 image smoke test. USCE has no such job. Its own video test already installs libgles2.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/.github/workflows/video.yml"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/.github/workflows/video.yml"
+        ],
+        "reason": "The libgles2 install is confined to the Batocera ARM64 image smoke test. USCE has no such job. Its own video test already installs libgles2."
       },
       "previousHead": "6b9e8a585376bdefe5b077724d66bc54034737ec",
       "previousAssessment": {
@@ -72290,9 +72305,24 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "Generated pitch sidecar",
+            "decision": "not-applicable",
+            "reason": "The per-stretch octave shift and negative low-confidence pitch samples require the fork generator and its pyin sidecar. USCE edits chart notes and monitors live input without this file format.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/UScreenEditSub.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/UScreenEditSub.pas"
+        ],
+        "reason": "The per-stretch octave shift and negative low-confidence pitch samples require the fork generator and its pyin sidecar. USCE edits chart notes and monitors live input without this file format."
       },
       "previousHead": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
       "previousAssessment": {
@@ -73997,9 +74027,24 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "Sunshine and tvOS",
+            "decision": "not-applicable",
+            "reason": "The Docker tray, LAN, Pulse, joypad, keyboard and streaming changes require Sunshine. The ui-v2 merge imports the already assessed cb244bd85f branch. The Swift client and companion server are a separate Apple TV product.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/base/URemoteBridgeIPC.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/base/URemoteBridgeIPC.pas"
+        ],
+        "reason": "The Docker tray, LAN, Pulse, joypad, keyboard and streaming changes require Sunshine. The ui-v2 merge imports the already assessed cb244bd85f branch. The Swift client and companion server are a separate Apple TV product."
       },
       "previousHead": "d0f3de8b2d8e503c89306058617d033f5109122b",
       "previousAssessment": {
@@ -75535,9 +75580,26 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "Tauri launcher",
+            "decision": "not-applicable",
+            "reason": "The first nine commits also appear in closed USDX #1545. The remaining setup, text parser, CPAL detection and events connect the Rust launcher to its own overlay. USCE uses native chart handling and scoring.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/base/USong.pas",
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/base/UNote.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/base/USong.pas",
+          "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/base/UNote.pas"
+        ],
+        "reason": "The first nine commits also appear in closed USDX #1545. The remaining setup, text parser, CPAL detection and events connect the Rust launcher to its own overlay. USCE uses native chart handling and scoring."
       }
     },
     {
@@ -75740,9 +75802,24 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "External overlay",
+            "decision": "not-applicable",
+            "reason": "The environment switch hides native note lanes and lyrics for the fork overlay. USCE has its own singing display settings and no matching web overlay consumer. Keep Linux and macOS builds.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/views/UScreenSingView.pas"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/views/UScreenSingView.pas"
+        ],
+        "reason": "The environment switch hides native note lanes and lyrics for the fork overlay. USCE has its own singing display settings and no matching web overlay consumer. Keep Linux and macOS builds."
       }
     },
     {
@@ -75819,9 +75896,26 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "Controller bridge build",
+            "decision": "already-covered",
+            "reason": "Both sync merges bring in upstream history tracked by USCE #629. The batch files target the fork portable layout. The extra ASIOSDK/host/pc/* pattern is already covered by recursive host/* extraction in #624.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/629",
+              "https://github.com/UltraStar-CE/USCE/pull/624"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/629",
+          "https://github.com/UltraStar-CE/USCE/pull/624"
+        ],
+        "reason": "Both sync merges bring in upstream history tracked by USCE #629. The batch files target the fork portable layout. The extra ASIOSDK/host/pc/* pattern is already covered by recursive host/* extraction in #624."
       }
     },
     {
@@ -75862,9 +75956,26 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+        "assessedAt": "2026-12-22",
+        "scope": "New commits only, checked against existing ports and prior branch heads.",
+        "items": [
+          {
+            "area": "Editor boundaries",
+            "decision": "already-covered",
+            "reason": "Same c8b523bd source as USDX #1543 by bohning. Game and theme changes are tracked separately and remain drafts while upstream is open.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/626",
+              "https://github.com/UltraStar-CE/Themes/pull/59"
+            ]
+          }
+        ],
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/626",
+          "https://github.com/UltraStar-CE/Themes/pull/59"
+        ],
+        "reason": "Same c8b523bd source as USDX #1543 by bohning. Game and theme changes are tracked separately and remain drafts while upstream is open."
       }
     }
   ],
