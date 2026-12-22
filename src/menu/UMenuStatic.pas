@@ -44,6 +44,7 @@ type
       Texture:           TTexture; // Button Screen position and size
       Visible:           boolean;
       KeyCap:            UTF8String;
+      ThemeColor:        string;
 
       // for list item
       TextureSelect:     TTexture;
@@ -54,6 +55,7 @@ type
       Reflectionspacing: single;
 
       procedure Draw;
+      procedure ApplyTeamColor(Row, ColorIndex: integer);
       constructor Create(Textura: TTexture); overload;
       destructor Destroy; override;
       function GetMouseOverArea: TMouseOverRect;
@@ -61,7 +63,27 @@ type
 
 implementation
 uses
-  Math, UDisplay, UFont, UMenuText, UScale, UText;
+  Math, SysUtils, UCommon, UDisplay, UFont, UMenuText, UScale, UText, UThemes;
+
+procedure TStatic.ApplyTeamColor(Row, ColorIndex: integer);
+var
+  Prefix: string;
+  Tint: TRGB;
+begin
+  Prefix := 'P' + IntToStr(Row + 1);
+  if SameText(ThemeColor, 'TeamColor') or SameText(ThemeColor, 'P1Dark') or
+     SameText(ThemeColor, Prefix + 'Dark') then
+    Tint := GetPlayerColor(ColorIndex)
+  else if SameText(ThemeColor, Prefix + 'Light') then
+    Tint := GetPlayerLightColor(ColorIndex)
+  else if SameText(ThemeColor, Prefix + 'Lightest') then
+    Tint := ColorSqrt(GetPlayerLightColor(ColorIndex))
+  else
+    Exit;
+  Texture.ColR := Tint.R;
+  Texture.ColG := Tint.G;
+  Texture.ColB := Tint.B;
+end;
 
 procedure DrawNavigationArrows(X, Y, Z, W, H, R, G, B, Alpha: real;
   Reflection: boolean; ReflectionSpacing: real);
@@ -98,8 +120,7 @@ end;
 
 procedure TStatic.Draw;
 var
-  X, Y, W, H, Size, LabelX, LabelY, Ascender, CapReflectionSpacing: real;
-  Bounds: TBoundsDbl;
+  X, Y, W, H, CapReflectionSpacing: real;
 begin
   if not Visible then Exit;
   if KeyCap <> '' then
@@ -110,7 +131,7 @@ begin
     X := X + 2; Y := Y + 4; W := W - 4; H := H - 8;
     if (W <= 0) or (H <= 0) then Exit;
     // Mirror the inset keycap at the original icon's reflection line.
-    CapReflectionSpacing := ReflectionSpacing + 8;
+    CapReflectionSpacing := KeycapReflectionSpacing(Y, H, ReflectionSpacing + 8);
     DrawKeyFrame(X, Y, Texture.Z, W, H, Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha,
       Reflection, CapReflectionSpacing);
     if KeyCap = '←↑↓→' then
@@ -121,22 +142,8 @@ begin
     end;
     SetFont(0, ftBold);
     SetFontItalic(false);
-    Size := H * 0.67;
-    SetFontSize(Size);
-    while (Size > 1) and (TextWidth(KeyCap) > W - 4) do
-    begin
-      Size := Size - 1;
-      SetFontSize(Size);
-    end;
-    Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(KeyCap, false);
-    Ascender := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.Ascender;
-    LabelX := X + (W - TextWidth(KeyCap)) / 2;
-    LabelY := Y + H / 2 - Ascender + (Bounds.Top + Bounds.Bottom) / 2;
-    SetFontReflection(Reflection, CapReflectionSpacing + 2 * (Y + H - LabelY - Ascender));
     SetFontColor(Texture.ColR, Texture.ColG, Texture.ColB, Texture.Alpha);
-    SetFontZ(Texture.Z);
-    SetFontPos(LabelX, LabelY);
-    PrintText(KeyCap);
+    DrawKeyLabel(KeyCap, X, Y, Texture.Z, W, H, H * 0.67, Reflection, CapReflectionSpacing);
     ResetFont;
   end
   else

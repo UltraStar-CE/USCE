@@ -33,12 +33,14 @@ interface
 
 uses
   UCommon,
+  UCommandLine,
   UDataBase,
   UDisplay,
   UDLLManager,
   UIni,
   UMenu,
   UMusic,
+  UPartyResultPresenter,
   URenderer,
   USongs,
   UThemes,
@@ -115,6 +117,9 @@ type
       TextArtist:             integer;
       TextTitle:              integer;
 
+      TeamResults:            boolean;
+      TeamMemberPage:         integer;
+      TeamLayout:             TPartyResultLayout;
       TextArtistTitle:        integer;
       ResultSongTitle:        UTF8String;
 
@@ -171,6 +176,7 @@ type
       procedure StartVoice;
 
       procedure MapPlayersToPosition;
+      procedure ApplyPlayerLayout;
 
       procedure FillPlayerItems(PlayerNumber: integer);
 
@@ -183,7 +189,15 @@ type
 
       procedure DrawPlayerBars;
 
-      procedure DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single; NewHeight: real);
+      procedure DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single;
+        NewHeight: real; TeamFraction: real = -1);
+      procedure Initialize;
+      procedure PrepareTeamResults;
+      procedure DrawTeamResults;
+      procedure DrawTeamMembers(Team, Slot: integer);
+      procedure ShowFullTeamNames;
+      procedure ResetTeamMemberPages;
+      procedure SetTeamMemberPage(Page: integer);
 
       {****
        * helpers for rating picture
@@ -197,6 +211,7 @@ type
       procedure SwapToScreen(Screen: integer);
     public
       constructor Create; override;
+      constructor CreateForTeamResults;
       destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       function ParseMouse(MouseButton: Integer; BtnDown: Boolean; X, Y: integer): boolean; override;
@@ -211,6 +226,7 @@ const
   ID='ID_023';   //for help system
 
 procedure PrepareScoreScreen;
+procedure RefreshActiveScoreLayout;
 
 implementation
 
@@ -221,10 +237,11 @@ uses
   ULanguage,
   ULog,
   UMenuList,
-  UMenuStatic,
   UMenuText,
   UNote,
+  UParty,
   UPlayerLayout,
+  UPath,
   UPathUtils,
   URemoteBridgeIPC,
   UInputSource,
@@ -273,16 +290,35 @@ begin
   Result := true;
 end;
 
-function ResolvePlayerThemeColor(const ThemeColor: string; TargetPlayer: integer; out Col: TRGB): boolean;
+function ResolvePlayerThemeColor(const ScreenScore: TScreenScore; const ThemeColor: string;
+  TargetPlayer: integer; out Col: TRGB): boolean;
 var
   ResolvedColor: string;
-  R: real;
-  G: real;
-  B: real;
+  R, G, B: real;
 begin
   Result := false;
   if ThemeColor = '' then
     Exit;
+
+  if ScreenScore.TeamResults and (Pos('P1', ThemeColor) = 1) then
+  begin
+    with ScreenSing.TeamOutcome.Rows[TargetPlayer - 1] do
+    begin
+      if HasColor then
+      begin
+        Col.R := ((Color shr 16) and $FF) / 255;
+        Col.G := ((Color shr 8) and $FF) / 255;
+        Col.B := (Color and $FF) / 255;
+      end
+      else
+        Col := GetPlayerColor(Ini.TeamColor[TargetPlayer - 1]);
+    end;
+    if Pos('Light', ThemeColor) = 3 then
+      Col := ColorSqrt(Col);
+    if Pos('Lightest', ThemeColor) = 3 then
+      Col := ColorSqrt(Col);
+    Exit(true);
+  end;
 
   if GetScorePlayerThemeColor(TargetPlayer, ThemeColor, Col) then
     Exit(true);
@@ -305,7 +341,7 @@ var
   CurrentTexture: TTexture;
 begin
   CurrentTexture := ScreenScore.Statics[StaticIndex].Texture;
-  if ResolvePlayerThemeColor(ThemeStatic.Color, TargetPlayer, Col) then
+  if ResolvePlayerThemeColor(ScreenScore, ThemeStatic.Color, TargetPlayer, Col) then
   begin
     if ThemeStatic.Typ = Texture_Type_Colorized then
     begin
@@ -333,7 +369,7 @@ end;
 
 function GetScoreButtonLayout(PlayerCount, ScreenCount: integer): integer;
 begin
-  Result := EnsureRange(GetScorePlayerGrid(PlayerCount,
+  Result := EnsureRange(GetScorePlayerGrid(GetScreenPlayerCount(PlayerCount, ScreenCount, 1),
     Theme.Score.PlayerLayoutArea.W, Theme.Score.PlayerLayoutArea.H,
     Theme.Score.PlayerLayoutExtraColsBias).Cols, 1, 3);
 end;
@@ -370,10 +406,15 @@ begin
   ScreenScore.Text[ScreenScore.TextTotalScore[SlotIndex]].Visible := Visible;
 
   for I := 0 to High(ScreenScore.PlayerStatic[SlotIndex]) do
-    ScreenScore.Statics[ScreenScore.PlayerStatic[SlotIndex, I]].Visible := Visible;
+    with Theme.Score.PlayerStatic[SlotIndex, I] do
+      ScreenScore.Statics[ScreenScore.PlayerStatic[SlotIndex, I]].Visible := Visible and
+        (not ScreenScore.TeamResults or ((W > 0) and (H > 0) and (Alpha > 0) and
+          (Tex <> 'P')));
 
   for I := 0 to High(ScreenScore.PlayerTexts[SlotIndex]) do
-    ScreenScore.Text[ScreenScore.PlayerTexts[SlotIndex, I]].Visible := Visible;
+    with Theme.Score.PlayerTexts[SlotIndex, I] do
+      ScreenScore.Text[ScreenScore.PlayerTexts[SlotIndex, I]].Visible := Visible and
+        (not ScreenScore.TeamResults or ((Size > 0) and (Text <> 'P1')));
 
   ScreenScore.Statics[ScreenScore.StaticBoxLightest[SlotIndex]].Visible := Visible;
   ScreenScore.Statics[ScreenScore.StaticBoxLight[SlotIndex]].Visible := Visible;
@@ -390,7 +431,7 @@ var
   var
     Col: TRGB;
   begin
-    if ResolvePlayerThemeColor(ThemeColor, TargetPlayer, Col) then
+    if ResolvePlayerThemeColor(ScreenScore, ThemeColor, TargetPlayer, Col) then
     begin
       ScreenScore.Text[TextIndex].ColR := Col.R;
       ScreenScore.Text[TextIndex].ColG := Col.G;
@@ -427,6 +468,9 @@ begin
     end;
   end;
 
+  if ScreenScore.TeamResults then
+    ApplyTextColor(ScreenScore.TextName[SlotIndex], PartyResultTitleTheme(SlotIndex).Color)
+  else
   ApplyTextColor(ScreenScore.TextName[SlotIndex], Theme.Score.TextName[SlotIndex].Color);
   ApplyTextColor(ScreenScore.TextScore[SlotIndex], Theme.Score.TextScore[SlotIndex].Color);
   ApplyTextColor(ScreenScore.TextNotes[SlotIndex], Theme.Score.TextNotes[SlotIndex].Color);
@@ -463,6 +507,7 @@ begin
     Theme.Score.StaticLevel[SlotIndex], TargetPlayer);
   ApplyThemeStaticForPlayer(ScreenScore, ScreenScore.StaticLevelRound[SlotIndex],
     Theme.Score.StaticLevelRound[SlotIndex], TargetPlayer);
+  if not ScreenScore.TeamResults then
   ApplyThemeStaticForPlayer(ScreenScore, ScreenScore.AvatarStaticRef[TargetPlayer],
     Theme.Score.AvatarStatic[SlotIndex], TargetPlayer);
 end;
@@ -599,9 +644,70 @@ begin
   end;
 end;
 
+procedure TScreenScore.ResetTeamMemberPages;
+var
+  Team: integer;
+  Slots: array of TPartyResultSlot;
+begin
+  SetLength(Slots, Length(ScreenSing.TeamOutcome.Rows));
+  for Team := 0 to High(Slots) do
+  begin
+    Slots[Team].ThemeSlot := PlayerPositionMap[Team].Position;
+    Slots[Team].TitleText := Text[TextName[Slots[Team].ThemeSlot]];
+  end;
+  TeamLayout := BuildPartyResultLayout(ScreenSing.TeamOutcome.Rows, Slots);
+  Statics[StaticNavigate].Visible := TeamLayout.PageCount > 1;
+  Text[TextNavigate].Visible := (TeamLayout.PageCount > 1) or TeamLayout.TitleTruncated;
+  SetTeamMemberPage(0);
+end;
+
+procedure TScreenScore.SetTeamMemberPage(Page: integer);
+var
+  Hint: UTF8String;
+begin
+  TeamMemberPage := EnsureRange(Page, 0, TeamLayout.PageCount - 1);
+  Hint := '';
+  if TeamLayout.PageCount > 1 then
+    Hint := Format('%s %d/%d', [
+      Language.Translate('SING_LEGEND_NAVIGATE'), TeamMemberPage + 1, TeamLayout.PageCount]);
+  if TeamLayout.TitleTruncated then
+  begin
+    if Hint <> '' then Hint := Hint + '   ';
+    Hint := Hint + 'Tab ' + Language.Translate('PARTY_TEAM_NAMES');
+  end;
+  Text[TextNavigate].Text := Hint;
+end;
+
+procedure TScreenScore.ShowFullTeamNames;
+var
+  Team: integer;
+  Names: UTF8String;
+begin
+  Names := '';
+  for Team := 0 to High(ScreenSing.TeamOutcome.Rows) do
+  begin
+    if Team > 0 then Names := Names + '\n';
+    Names := Names + ScreenSing.TeamOutcome.Rows[Team].Caption;
+  end;
+  ScreenPopupInfo.ShowPopup(Names);
+end;
+
 function TScreenScore.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 begin
   Result := true;
+  if TeamResults then
+  begin
+    if PressedDown and not Repeated and not ScreenPopupCheck.Visible then
+      case PressedKey of
+        SDLK_LEFT: SetTeamMemberPage(TeamMemberPage - 1);
+        SDLK_RIGHT: SetTeamMemberPage(TeamMemberPage + 1);
+        SDLK_TAB:
+          if TeamLayout.TitleTruncated then ShowFullTeamNames;
+        SDLK_RETURN, SDLK_ESCAPE, SDLK_BACKSPACE:
+          Party.CallAfterSing(true);
+      end;
+    Exit;
+  end;
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit;
   if (PressedDown) then
   begin
@@ -729,12 +835,10 @@ var
 begin
   Result := True;
 
-  button_s := ButtonSend[GetScoreButtonLayout(PlayersPlay, Screens)];
+  button_s := ButtonSend[GetScoreButtonLayout(PlayersPlay, Theme.Score.LayoutScreens)];
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
+  X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
 
   if (Button[button_s].Visible) and (InRegion(X, Y, Button[button_s].GetMouseOverArea)) then
@@ -798,7 +902,7 @@ var
   StaticNum: integer;
   ThemeStatic: TThemeStatic;
 begin
-  if Screens = 2 then
+  if Theme.Score.LayoutScreens > 1 then
   begin
     for P := low(PlayerStatic) to High(PlayerStatic) do
     begin
@@ -806,12 +910,12 @@ begin
 
       for I := 0 to High(PlayerStatic[P]) do
       begin
-        for TargetPlayer := 1 to PlayersPlay do
+        for TargetPlayer := 1 to Length(PlayerPositionMap) do
         begin
           PlayerStaticTextures[P, I, TargetPlayer].Tex := Statics[PlayerStatic[P, I]].Texture.Clone;
 
           if (Theme.Score.PlayerStatic[P, I].Typ = Texture_Type_Colorized) and
-             ResolvePlayerThemeColor(Theme.Score.PlayerStatic[P, I].Color, TargetPlayer, Col) then
+             ResolvePlayerThemeColor(Self, Theme.Score.PlayerStatic[P, I].Color, TargetPlayer, Col) then
           begin
             PlayerStaticTextures[P, I, TargetPlayer].Tex.Free;
             with Theme.Score.PlayerStatic[P, I] do
@@ -844,12 +948,12 @@ begin
             ThemeStatic := Theme.Score.StaticBoxDark[P];
           end;
         end;
-        for TargetPlayer := 1 to PlayersPlay do
+        for TargetPlayer := 1 to Length(PlayerPositionMap) do
         begin
           PlayerBoxTextures[P, I, TargetPlayer].Tex := Statics[StaticNum].Texture.Clone;
 
           if (ThemeStatic.Typ = Texture_Type_Colorized) and
-             ResolvePlayerThemeColor(ThemeStatic.Color, TargetPlayer, Col) then
+             ResolvePlayerThemeColor(Self, ThemeStatic.Color, TargetPlayer, Col) then
           begin
             PlayerBoxTextures[P, I, TargetPlayer].Tex.Free;
             with ThemeStatic do
@@ -891,7 +995,7 @@ var
   end;
 
 begin
-  if (Screens = 2) then
+  if Theme.Score.LayoutScreens > 1 then
   begin
     for P := 1 to UIni.IMaxPlayerCount do
     begin
@@ -916,6 +1020,8 @@ begin
       ApplyScoreSlotPlayerVisuals(Self, P, J + 1);
     end;
 
+    if TeamResults then Exit;
+
     for P := 1 to PlayersPlay do
     begin
       Statics[AvatarStaticRef[P]].Visible :=
@@ -926,15 +1032,89 @@ begin
 end;
 
 procedure PrepareScoreScreen;
+var
+  TeamCount, LayoutCount: integer;
 begin
   // Phone assignments can increase PlayersPlay after the setup screen was built.
-  if Assigned(ScreenScore) and (Theme.Score.LayoutPlayers = PlayersPlay) then Exit;
+  TeamCount := 0;
+  if Assigned(ScreenSing) then
+    TeamCount := Length(ScreenSing.TeamOutcome.Rows);
+  LayoutCount := PlayersPlay;
+  if TeamCount > 0 then
+    LayoutCount := TeamCount;
+
+  if (TeamCount = 0) and Assigned(ScreenScore) and (Theme.Score.LayoutPlayers = LayoutCount) and
+     (Theme.Score.LayoutScreens = Screens) and not ScreenScore.TeamResults then Exit;
   FreeAndNil(ScreenScore);
-  Theme.ThemeScoreLoad(PlayersPlay);
-  ScreenScore := TScreenScore.Create;
+  Theme.ThemeScoreLoad(LayoutCount);
+  if TeamCount > 0 then
+    ScreenScore := TScreenScore.CreateForTeamResults
+  else
+    ScreenScore := TScreenScore.Create;
+end;
+
+procedure RefreshActiveScoreLayout;
+var
+  Previous: TScreenScore;
+begin
+  if not Assigned(ScreenScore) or (Theme.Score.LayoutScreens = Screens) then Exit;
+  if (Display.CurrentScreen <> @ScreenScore) and (Display.NextScreen <> @ScreenScore) then Exit;
+
+  // Display transitions keep a pointer to the ScreenScore variable. Replace its
+  // view while keeping the selected round and the current audio playback.
+  Previous := ScreenScore;
+  if Previous.TeamResults then
+  begin
+    Theme.ThemeScoreLoad(Length(ScreenSing.TeamOutcome.Rows));
+    ScreenScore := TScreenScore.CreateForTeamResults;
+  end
+  else
+  begin
+    Theme.ThemeScoreLoad(PlayersPlay);
+    ScreenScore := TScreenScore.Create;
+  end;
+  try
+    ScreenScore.TakeBackgroundFrom(Previous);
+    if Previous.TeamResults then
+    begin
+      ScreenScore.ShowFinish := Previous.ShowFinish;
+      ScreenScore.PrepareTeamResults;
+      ScreenScore.SetTeamMemberPage(Previous.TeamMemberPage);
+      Exit;
+    end;
+    if Length(Previous.PlayerPositionMap) > 0 then
+    begin
+      ScreenScore.CurrentRound := Previous.CurrentRound;
+      ScreenScore.PreviewEnd := Previous.PreviewEnd;
+      ScreenScore.Voice := Previous.Voice;
+      ScreenScore.FinishScreenDraw := Previous.FinishScreenDraw;
+      ScreenScore.ShowFinish := Previous.ShowFinish;
+      ScreenScore.Statics[ScreenScore.StaticNavigate].Visible :=
+        Previous.Statics[Previous.StaticNavigate].Visible;
+      ScreenScore.Text[ScreenScore.TextNavigate].Visible :=
+        Previous.Text[Previous.TextNavigate].Visible;
+      ScreenScore.ApplyPlayerLayout;
+      ScreenScore.RefreshTexts;
+    end;
+  finally
+    Previous.Free;
+  end;
 end;
 
 constructor TScreenScore.Create;
+begin
+  inherited Create;
+  Initialize;
+end;
+
+constructor TScreenScore.CreateForTeamResults;
+begin
+  inherited Create;
+  TeamResults := true;
+  Initialize;
+end;
+
+procedure TScreenScore.Initialize;
 var
   Player:  integer;
   Counter: integer;
@@ -943,9 +1123,8 @@ var
   ColLight: TRGB;
   ColLightest: TRGB;
   SlotIndex: integer;
+  TeamAvatar: IPath;
 begin
-  inherited Create;
-
   LoadFromTheme(Theme.Score);
 
   // These two texts arn't used in the deluxe skin
@@ -965,6 +1144,9 @@ begin
     for Counter := 0 to High(Theme.Score.PlayerTexts[Player]) do
       PlayerTexts[Player, Counter]       := AddText(Theme.Score.PlayerTexts[Player, Counter]);
 
+    if TeamResults then
+      TextName[Player]           := AddText(PartyResultTitleTheme(Player))
+    else
     TextName[Player]             := AddText(Theme.Score.TextName[Player]);
     TextScore[Player]            := AddText(Theme.Score.TextScore[Player]);
 
@@ -994,38 +1176,52 @@ begin
 
     //NoteBar ScoreBar
     ColDark := GetPlayerColor(Ini.PlayerColor[Player - 1]);
-    Tex_Score_NoteBarLevel_Dark[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
-    Tex_Score_NoteBarRound_Dark[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
+    if TeamResults and (Player <= Length(ScreenSing.TeamOutcome.Rows)) then
+      ResolvePlayerThemeColor(Self, 'P1Dark', Player, ColDark);
+    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Dark := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Dark := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Dark_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColDark.R, ColDark.G, ColDark.B));
 
     //LineBonus ScoreBar
     ColLight := GetPlayerLightColor(Ini.PlayerColor[Player - 1]);
-    Tex_Score_NoteBarLevel_Light[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
-    Tex_Score_NoteBarRound_Light[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Light := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Light := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Light_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLight.R, ColLight.G, ColLight.B));
 
     //GoldenNotes ScoreBar
     ColLightest := ColorSqrt(ColLight);
-    Tex_Score_NoteBarLevel_Lightest[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
-    Tex_Score_NoteBarRound_Lightest[Player] := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Lightest := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
+    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Lightest := Renderer.GetTexture(Skin.GetTextureFileName('ScoreLevel_Lightest_Round'), TEXTURE_TYPE_COLORIZED, RGBFloatToInt(ColLightest.R, ColLightest.G, ColLightest.B));
 
     //textures
-    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Dark     := Tex_Score_NoteBarLevel_Dark[Player];
-    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Dark     := Tex_Score_NoteBarRound_Dark[Player];
 
-    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Light    := Tex_Score_NoteBarLevel_Light[Player];
-    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Light    := Tex_Score_NoteBarRound_Light[Player];
 
-    aPlayerScoreScreenTextures[Player].Score_NoteBarLevel_Lightest := Tex_Score_NoteBarLevel_Lightest[Player];
-    aPlayerScoreScreenTextures[Player].Score_NoteBarRound_Lightest := Tex_Score_NoteBarRound_Lightest[Player];
   end;
 
   MapPlayersToPosition;
+  if TeamResults then
+  begin
+    TeamAvatar := Skin.GetSkinFile(Path(RawByteString('[name]teamavatar.png')));
+    if TeamAvatar.IsUnset then
+      TeamAvatar := Skin.GetSkinFile(Path(RawByteString('[name]noavatar.png')));
+  end;
 
-  for I := 1 to PlayersPlay do
+  for I := 1 to Length(PlayerPositionMap) do
   begin
     SlotIndex := PlayerPositionMap[I - 1].Position;
     AvatarStaticRef[I] := AddStatic(Theme.Score.AvatarStatic[SlotIndex]);
+    if TeamResults and TeamAvatar.IsFile then
+    begin
+      Statics[AvatarStaticRef[I]].Texture.Free;
+      Statics[AvatarStaticRef[I]].Texture := Renderer.GetTexture(TeamAvatar, TEXTURE_TYPE_TRANSPARENT);
+      ResolvePlayerThemeColor(Self, 'P1Dark', I, ColDark);
+      Statics[AvatarStaticRef[I]].Texture.ColR := ColDark.R;
+      Statics[AvatarStaticRef[I]].Texture.ColG := ColDark.G;
+      Statics[AvatarStaticRef[I]].Texture.ColB := ColDark.B;
+    end
+    else if not TeamResults then
+    begin
     Statics[AvatarStaticRef[I]].Texture.Free;
     Statics[AvatarStaticRef[I]].Texture := AvatarPlayerTextures[I].Clone;
+    end;
     Statics[AvatarStaticRef[I]].Texture.X := Theme.Score.AvatarStatic[SlotIndex].X;
     Statics[AvatarStaticRef[I]].Texture.Y := Theme.Score.AvatarStatic[SlotIndex].Y;
     Statics[AvatarStaticRef[I]].Texture.H := Theme.Score.AvatarStatic[SlotIndex].H;
@@ -1034,14 +1230,14 @@ begin
     Statics[AvatarStaticRef[I]].Texture.Alpha := Theme.Score.AvatarStatic[SlotIndex].Alpha;
     Statics[AvatarStaticRef[I]].Texture.CornerRadius := Theme.Score.AvatarStatic[SlotIndex].CornerRadius;
     Statics[AvatarStaticRef[I]].Texture.ScaleMode := Theme.Score.AvatarStatic[SlotIndex].ScaleMode;
-    Statics[AvatarStaticRef[I]].Visible := true;
+    Statics[AvatarStaticRef[I]].Visible := not TeamResults;
     ApplyScoreSlotPlayerVisuals(Self, SlotIndex, I);
   end;
 
   StaticNavigate := AddStatic(Theme.Score.StaticNavigate);
   TextNavigate := AddText(Theme.Score.TextNavigate);
 
-  if Screens = 2 then
+  if Theme.Score.LayoutScreens > 1 then
     LoadSwapTextures;
 
   // Send buttons are chosen from the current column layout at runtime.
@@ -1056,12 +1252,12 @@ var
 begin
   for I := 1 to UIni.IMaxPlayerCount do
   begin
-    Tex_Score_NoteBarLevel_Dark[I].Free;
-    Tex_Score_NoteBarRound_Dark[I].Free;
-    Tex_Score_NoteBarLevel_Light[I].Free;
-    Tex_Score_NoteBarRound_Light[I].Free;
-    Tex_Score_NoteBarLevel_Lightest[I].Free;
-    Tex_Score_NoteBarRound_Lightest[I].Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarLevel_Dark.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarRound_Dark.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarLevel_Light.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarRound_Light.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarLevel_Lightest.Free;
+    aPlayerScoreScreenTextures[I].Score_NoteBarRound_Lightest.Free;
   end;
 
   // Cached variants own their textures; screen statics hold separate clones.
@@ -1086,16 +1282,17 @@ end;
 
 procedure TScreenScore.MapPlayersToPosition;
 var
-  I: integer;
-  ScreenIndex: integer;
+  I, LayoutCount: integer;
 begin
-  SetLength(PlayerPositionMap, PlayersPlay);
+  LayoutCount := PlayersPlay;
+  if TeamResults then
+    LayoutCount := Theme.Score.LayoutPlayers;
+  SetLength(PlayerPositionMap, LayoutCount);
 
-  for I := 0 to PlayersPlay - 1 do
+  for I := 0 to LayoutCount - 1 do
   begin
-    ScreenIndex := GetPlayerScreen(I, PlayersPlay, Screens);
-    PlayerPositionMap[I].Screen := ScreenIndex;
-    PlayerPositionMap[I].Position := GetScoreSlotIndex(I, PlayersPlay, Screens);
+    PlayerPositionMap[I].Screen := GetPlayerScreen(I, LayoutCount, Theme.Score.LayoutScreens);
+    PlayerPositionMap[I].Position := GetScoreSlotIndex(I, LayoutCount, Theme.Score.LayoutScreens);
   end;
 end;
 
@@ -1159,43 +1356,11 @@ begin
   end;
 end;
 
-procedure TScreenScore.OnShow;
+procedure TScreenScore.ApplyPlayerLayout;
 var
-  P: integer;  // player
-  I: integer;
-  V: array[1..UIni.IMaxPlayerCount] of boolean; // visibility array
-  EntriesJson: string;
+  P, I: integer;
+  V: array[1..UIni.IMaxPlayerCount] of boolean;
 begin
-  AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
-  if not Help.SetHelpID(ID) then
-    Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenScore');
-
-  FinishScreenDraw := false;
-  PreviewEnd := 0;
-
-  {**
-   * Turn backgroundmusic on
-   *}
-  //SoundLib.StartBgMusic; -- now play current song
-
-  inherited;
-
-  // intially show total score
-  CurrentRound := Length(PlaylistMedley.Stats)-1;
-  if (ScreenSong.Mode = smMedley) then
-  begin
-    StartPreview;
-    for P := 0 to PlayersPlay - 1 do
-      Player[P] := PlaylistMedley.Stats[CurrentRound].Player[P];
-
-    Statics[StaticNavigate].Visible := true;
-    Text[TextNavigate].Visible := true;
-  end else
-  begin
-    Statics[StaticNavigate].Visible := false;
-    Text[TextNavigate].Visible := false;
-  end;
-
   MapPlayersToPosition;
 
   FillChar(V, SizeOf(V), 0);
@@ -1226,13 +1391,80 @@ begin
   // Show Send Score Buttons
   if ScreenSing.LocalHighscoresAllowed and not CurrentSong.isDuet and (Length(DllMan.Websites) > 0) then
   begin
-    I := GetScoreButtonLayout(PlayersPlay, Screens) - 1;
+    I := GetScoreButtonLayout(PlayersPlay, Theme.Score.LayoutScreens) - 1;
     Button[I].Visible := true;
     Button[I].Selectable := true;
   end;
 
   Interaction := -1;
+end;
 
+procedure TScreenScore.PrepareTeamResults;
+var
+  P: integer;
+begin
+  for P := 1 to UIni.IMaxPlayerCount do
+  begin
+    SetScoreSlotVisible(Self, P, false);
+    Statics[StaticBackLevel[P]].Visible := false;
+    Statics[StaticBackLevelRound[P]].Visible := false;
+    Statics[StaticLevel[P]].Visible := false;
+    Statics[StaticLevelRound[P]].Visible := false;
+  end;
+  ResetTeamMemberPages;
+  for P := 0 to 2 do
+  begin
+    Button[P].Visible := false;
+    Button[P].Selectable := false;
+  end;
+  Interaction := -1;
+  FinishScreenDraw := true;
+  ResultSongTitle := CurrentSong.Artist + ' - ' + CurrentSong.Title;
+  SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
+end;
+
+procedure TScreenScore.OnShow;
+var
+  P: integer;  // player
+  EntriesJson: string;
+begin
+  AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
+  if not Help.SetHelpID(ID) then
+    Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenScore');
+
+  FinishScreenDraw := false;
+  PreviewEnd := 0;
+
+  {**
+   * Turn backgroundmusic on
+   *}
+  //SoundLib.StartBgMusic; -- now play current song
+
+  inherited;
+
+  if TeamResults then
+  begin
+    PrepareTeamResults;
+    RemoteBridgeIPC.SendGameState('results', 0, 0);
+    Exit;
+  end;
+  // intially show total score
+  CurrentRound := Length(PlaylistMedley.Stats)-1;
+  if (ScreenSong.Mode = smMedley) then
+  begin
+    StartPreview;
+    for P := 0 to PlayersPlay - 1 do
+      Player[P] := PlaylistMedley.Stats[CurrentRound].Player[P];
+
+    Statics[StaticNavigate].Visible := true;
+    Text[TextNavigate].Visible := true;
+  end else
+  begin
+    Statics[StaticNavigate].Visible := false;
+    Text[TextNavigate].Visible := false;
+  end;
+
+  ApplyPlayerLayout;
   RefreshTexts;
 
   if not (Ini.SavePlayback = 1) then
@@ -1300,12 +1532,21 @@ begin
   end;
 
   BarTime := SDL_GetTicks();
+
 end;
 
 procedure TScreenScore.OnWindowResized;
+var
+  Page: integer;
 begin
   inherited;
   SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
+  if TeamResults and (Length(TeamLayout.Cards) > 0) then
+  begin
+    Page := TeamMemberPage;
+    ResetTeamMemberPages;
+    SetTeamMemberPage(Page);
+  end;
 end;
 
 procedure TScreenScore.OnHide;
@@ -1316,10 +1557,81 @@ begin
   inherited;
 end;
 
+procedure TScreenScore.DrawTeamMembers(Team, Slot: integer);
+var
+  Rows: TPartyResultMemberRows;
+begin
+  Rows[0].NameText := Text[TextNotes[Slot]];
+  Rows[0].ScoreText := Text[TextNotesScore[Slot]];
+  Rows[0].Background := Statics[StaticBoxDark[Slot]];
+  Rows[1].NameText := Text[TextLineBonus[Slot]];
+  Rows[1].ScoreText := Text[TextLineBonusScore[Slot]];
+  Rows[1].Background := Statics[StaticBoxLight[Slot]];
+  Rows[2].NameText := Text[TextGoldenNotes[Slot]];
+  Rows[2].ScoreText := Text[TextGoldenNotesScore[Slot]];
+  Rows[2].Background := Statics[StaticBoxLightest[Slot]];
+  DrawPartyResultMembers(TeamLayout.Cards[Team], TeamMemberPage,
+    ScreenSing.TeamOutcome.Rows[Team].Contributions, Rows);
+end;
+
+procedure TScreenScore.DrawTeamResults;
+var
+  Team, Slot, I: integer;
+  Fraction: real;
+begin
+  SwapToScreen(ScreenAct);
+  DrawBG;
+  for Team := 0 to High(PlayerPositionMap) do
+  begin
+    Statics[AvatarStaticRef[Team + 1]].Visible :=
+      (PlayerPositionMap[Team].Screen = ScreenAct) and
+      (Statics[AvatarStaticRef[Team + 1]].Texture.W > 0) and
+      (Statics[AvatarStaticRef[Team + 1]].Texture.H > 0) and
+      (Statics[AvatarStaticRef[Team + 1]].Texture.Alpha > 0);
+    if PlayerPositionMap[Team].Screen <> ScreenAct then Continue;
+    Slot := PlayerPositionMap[Team].Position;
+    SetScoreSlotVisible(Self, Slot, true);
+    Statics[AvatarStaticRef[Team + 1]].Texture.Y := Theme.Score.AvatarStatic[Slot].Y + TeamLayout.Cards[Team].AvatarShift;
+    for I := 0 to High(PlayerStatic[Slot]) do
+      with Theme.Score.PlayerStatic[Slot, I] do
+        if Tex = 'ScoreLine' then
+          Statics[PlayerStatic[Slot, I]].Visible := false
+        else if Tex = 'AvatarFrame2' then
+          Statics[PlayerStatic[Slot, I]].Texture.Y := Y + TeamLayout.Cards[Team].AvatarShift;
+    Text[TextScore[Slot]].Visible := false;
+    ApplyPartyResultHeading(TeamLayout.Cards[Team], Slot, ScreenSing.TeamOutcome.Rows[Team].Value,
+      Text[TextName[Slot]], Text[TextTotalScore[Slot]]);
+    Text[TextNotes[Slot]].Visible := false;
+    Text[TextNotesScore[Slot]].Visible := false;
+    Text[TextLineBonus[Slot]].Visible := false;
+    Text[TextLineBonusScore[Slot]].Visible := false;
+    Text[TextGoldenNotes[Slot]].Visible := false;
+    Text[TextGoldenNotesScore[Slot]].Visible := false;
+    Statics[StaticBoxDark[Slot]].Visible := false;
+    Statics[StaticBoxLight[Slot]].Visible := false;
+    Statics[StaticBoxLightest[Slot]].Visible := false;
+
+    with ScreenSing.TeamOutcome.Rows[Team] do
+      Fraction := EnsureRange(Value / Max(1, Maximum), 0.0, 1.0);
+    if Fraction > 0 then
+      with Theme.Score.StaticBackLevel[Slot] do
+        DrawBar(sbtScore, Team + 1, Y + H, Fraction * H, Fraction);
+  end;
+  DrawFG;
+  for Team := 0 to High(PlayerPositionMap) do
+    if PlayerPositionMap[Team].Screen = ScreenAct then
+      DrawTeamMembers(Team, PlayerPositionMap[Team].Position);
+end;
+
 function TScreenScore.Draw: boolean;
 var
   PlayerCounter: integer;
 begin
+  if TeamResults then
+  begin
+    DrawTeamResults;
+    Exit(true);
+  end;
   if (PreviewEnd > 0) and (AudioPlayback.Position >= PreviewEnd) then
   begin
     AudioPlayback.Stop;
@@ -1385,7 +1697,7 @@ begin
 *)
 
   // we have to swap the themeobjects values on every draw
-  // to support dual screen
+  // Find the score slot on this player display.
   for PlayerCounter := 1 to PlayersPlay do
   begin
     FillPlayerItems(PlayerCounter);
@@ -1641,7 +1953,8 @@ begin
     aPlayerScoreScreenDatas[PlayerNumber].BarGolden_ActualHeight := NewHeight;
 end;
 
-procedure TscreenScore.DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single; NewHeight: real);
+procedure TScreenScore.DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single;
+  NewHeight: real; TeamFraction: real);
 var
   Width:        real;
   BarStartPosX: real;
@@ -1655,8 +1968,16 @@ begin
   if Theme.Score.HorizontalBars then
   begin
     SegmentStart := 0;
+    if TeamFraction >= 0 then
+    begin
+      SegmentFraction := TeamFraction;
+      ResolvePlayerThemeColor(Self, 'P1Dark', PlayerNumber, SegmentColor);
+    end
+    else
+    begin
     SegmentFraction := Player[PlayerNumber - 1].ScoreInt / MAX_SONG_SCORE;
     SegmentColor := GetPlayerColor(Ini.PlayerColor[PlayerNumber - 1]);
+    end;
     if BarType <> sbtScore then
     begin
       SegmentStart := SegmentFraction;
@@ -1702,6 +2023,11 @@ begin
     Z := ZBars;
     W := Width;
     H := NewHeight;
+    if TeamFraction >= 0 then
+      if TeamFraction >= 1 then
+        CornerRadius := Theme.Score.StaticBackLevel[SlotIndex].CornerRadius
+      else
+        CornerRadius := 0;
   end;
   Renderer.DrawTexture(Texture);
 
@@ -1814,7 +2140,8 @@ begin
       end
     end else
     begin
-      select := ScreenSong.Interaction;
+      if Params.Song.IsSet then select := CatSongs.Selected
+      else select := ScreenSong.Interaction;
       ScreenSong.SongIndex := select;
       changed := true;
     end;

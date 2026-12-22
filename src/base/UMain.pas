@@ -34,14 +34,17 @@ interface
 {$I switches.inc}
 
 uses
+  UDisplayRoles,
   SysUtils,
-  SDL2;
+  UShortcutKeys, SDL2;
 
 var
   CheckMouseButton: boolean; // for checking mouse motion
   MAX_FPS: Byte; // 0 to 255 is enough
 
 
+function ModalPopupOpen: boolean;
+procedure ApplyRemoteBridgeSettings;
 procedure Main;
 procedure MainLoop;
 procedure CheckEvents;
@@ -96,9 +99,10 @@ uses
   UAudioInput_SDL,
 {$ENDIF}
   UPhoneAudio,
-  URemoteBridgeIPC,
+  fpjson,
+  URemoteBridgeIPC, URemoteInput, UPartyAudience,
   URemoteSongLibrary,
-  URemoteControl,
+  URemoteControl, UScreenPartyQuiz,
   UBeatTimer,
   UPlatform,
   URenderer,
@@ -108,13 +112,6 @@ uses
   USongs,
   UThemes,
   UParty,
-  UPartyTournament,
-  ULuaCore,
-  ULuaRenderer,
-  ULuaLog,
-  ULuaText,
-  ULuaParty,
-  ULuaScreenSing,
   UTime,
   UFramePacer,
   UWebcam,
@@ -133,12 +130,17 @@ type
     ArgsIndex: integer;
     ArgsItemIndex: integer;
     EnqueuedTick: cardinal;
+    BridgeSession: cardinal;
   end;
 
 procedure EnqueueRemoteCommand(Data: Pointer); forward;
 procedure RemoteBridgeCommandReceived(PlayerIndex: integer; const PlayerId: UTF8String;
   Command: TRemoteControlCommand; CommandId: integer; const ArgsText: UTF8String;
   ArgsIndex: integer; ArgsItemIndex: integer); forward;
+procedure RemoteSeatClaimReceived(Claim: TJSONObject); forward;
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject); forward;
+procedure RemotePartyAudienceReceived(MessageObject: TJSONObject); forward;
+procedure RemotePartyFormationReceived(MessageObject: TJSONObject); forward;
 procedure DoQuit; forward;
 
 const
@@ -149,6 +151,10 @@ const
 var
   RemoteCommandQueue: array of PRemoteCommandData;
   LastRemoteCommandTick: cardinal = 0;
+  BridgeSession: cardinal = 0;
+  BridgeActive: boolean = false;
+  BridgeInitialized: boolean = false;
+  BridgeUrl: string;
 // starts singing the song given with the -song parameter
 procedure StartSingleSong;
 var
@@ -174,7 +180,16 @@ begin
     end;
   end;
 
+  if Params.AskPlayers then
+  begin
+    // the player screen sets up the players and the sing and score screens
+    ScreenName.Goto_SingScreen := true;
+    Display.CurrentScreen^.FadeTo(@ScreenName);
+    Exit;
+  end;
+
   ScreenName.LoadPlayersFromIni;
+  if Params.ShowScores then LoadPlayersColors;
   ScreenSing := TScreenSingController.Create;
   Display.CurrentScreen^.FadeTo(@ScreenSing);
 end;
@@ -236,6 +251,59 @@ begin
   else SoundLib.StartBgMusic;
 end;
 
+procedure ApplyRemoteBridgeSettings;
+var
+  Enabled: boolean;
+  AudioUrl: UTF8String;
+begin
+  Enabled := Ini.RemoteBridgeEnabled = 1;
+  if BridgeInitialized and (BridgeActive = Enabled) and
+     (not Enabled or (BridgeUrl = Ini.RemoteBridgeServerUrl)) then
+    Exit;
+  if BridgeActive then
+  begin
+    RemoteBridgeIPC.Stop;
+    // Commands already in SDL or the input queue belong to the previous room.
+    Inc(BridgeSession);
+    RemoteInputProcessor.Clear;
+    PhoneAudio.Stop;
+  end;
+  BridgeInitialized := true;
+  BridgeActive := Enabled;
+  BridgeUrl := Ini.RemoteBridgeServerUrl;
+  if not Enabled then Party.RefreshChoirOption;
+  if Enabled then
+    AudioUrl := 'ipc://'
+  else if GetEnvironmentVariable('USCE_RAW_AUDIO') = '1' then
+    AudioUrl := UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_RELAY'))
+  else
+    Exit;
+  if not PhoneAudio.Start(AudioUrl,
+    UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_ICE')),
+    GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
+    Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
+
+  if Enabled then
+  begin
+    Party.RefreshChoirOption;
+    Log.LogStatus('Remote Bridge IPC', 'Initialization');
+    RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
+    RemoteBridgeIPC.OnPartySeat := RemoteSeatClaimReceived;
+    RemoteBridgeIPC.OnPartyQuiz := RemotePartyQuizReceived;
+    RemoteBridgeIPC.OnPartyAudience := RemotePartyAudienceReceived;
+    RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
+    RemoteBridgeIPC.Start;
+    // A replacement session needs its own library snapshot.
+    RemoteBridgeIPC.SendJsonMessage(
+      '{"type":"song.library","library":' + RemoteSongLibraryJson +
+      RemotePlaylistFieldsJson + '}');
+    if (Display.CurrentScreen = @ScreenMain) or (Display.CurrentScreen = @ScreenOptionsNetwork) then
+      RemoteBridgeIPC.SendGameState('main_menu', 0, 0)
+    else
+      RemoteBridgeIPC.SendGameState('boot', 0, 0);
+  end;
+end;
+
 procedure Main;
 var
   WindowTitle: string;
@@ -283,8 +351,6 @@ begin
     SDL_Init(SDL_INIT_VIDEO or SDL_INIT_TIMER);
     //SDL_EnableUnicode(1);  //not necessary in SDL2 any more
 
-    // create luacore first so other classes can register their events
-    LuaCore := TLuaCore.Create;
 
 
     USTime := TTime.Create;
@@ -360,53 +426,15 @@ begin
     //Log.LogStatus('WebCam', 'Initialization');
     Webcam := TWebcam.Create;
 
-    // Lua
     Party := TPartyGame.Create;
-    PartyTournament := TPartyTournament.Create;
 
-    LuaCore.RegisterModule('Log', ULuaLog_Lib_f);
-    LuaCore.RegisterModule('Renderer', ULuaRenderer_Lib_f);
-    LuaCore.RegisterModule('Text', ULuaText_Lib_f);
-    LuaCore.RegisterModule('Party', ULuaParty_Lib_f);
-    LuaCore.RegisterModule('ScreenSing', ULuaScreenSing_Lib_f);
 
-    LuaCore.LoadPlugins;
-
-    LuaCore.DumpPlugins;
+    Party.RegisterStockPresets;
 
     { prepare software cursor }
     Display.SetCursor;
 
-    if (GetEnvironmentVariable('USCE_RAW_AUDIO') = '1') or (Ini.RemoteBridgeEnabled = 1) then
-    begin
-      if Ini.RemoteBridgeEnabled = 1 then
-      begin
-        if not PhoneAudio.Start('ipc://',
-          UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_ICE')),
-          GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
-          Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
-      end
-      else if not PhoneAudio.Start(
-        UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_RELAY')),
-        UTF8String(GetEnvironmentVariable('USCE_RAW_AUDIO_ICE')),
-        GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY')) then
-        Log.LogWarn(PhoneAudio.LastError, 'Native phone audio');
-    end;
-
-    if (Ini.RemoteBridgeEnabled = 1) then
-    begin
-      Log.LogStatus('Remote Bridge IPC', 'Initialization');
-      RemoteBridgeIPC.OnCommand := RemoteBridgeCommandReceived;
-      RemoteBridgeIPC.Start;
-      // Seed generic song/media queries before any screen is opened.
-      RemoteBridgeIPC.SendJsonMessage(
-        '{"type":"song.library","library":' + RemoteSongLibraryJson +
-        RemotePlaylistFieldsJson + '}');
-      if Display.CurrentScreen = @ScreenMain then
-        RemoteBridgeIPC.SendGameState('main_menu', 0, 0)
-      else
-        RemoteBridgeIPC.SendGameState('boot', 0, 0);
-    end;
+    ApplyRemoteBridgeSettings;
 
     {**
       * Start background music
@@ -430,11 +458,7 @@ begin
     // call an uninitialize routine for every initialize step
     // or at least use the corresponding Free methods
 
-    if (Ini.RemoteBridgeEnabled = 1) then
-    begin
-      Log.LogStatus('Remote Bridge IPC', 'Finalization');
-      RemoteBridgeIPC.Stop;
-    end;
+    RemoteBridgeIPC.Stop;
     if Assigned(Songs) then Songs.StopRefresh;
 
     Log.LogStatus('Closing DB file', 'Finalization');
@@ -460,6 +484,18 @@ begin
   {$IFNDEF Debug}
   end;
   {$ENDIF}
+end;
+
+function ModalPopupOpen: boolean;
+begin
+  Result := (Assigned(ScreenPopupError) and ScreenPopupError.Visible) or
+    (Assigned(ScreenPopupInfo) and ScreenPopupInfo.Visible) or
+    (Assigned(ScreenPopupCheck) and ScreenPopupCheck.Visible) or
+    (Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible) or
+    (Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible) or
+    (Assigned(ScreenPopupSendScore) and ScreenPopupSendScore.Visible) or
+    (Assigned(ScreenPopupScoreDownload) and ScreenPopupScoreDownload.Visible) or
+    (Assigned(ScreenPopupHelp) and ScreenPopupHelp.Visible);
 end;
 
 function DispatchRemoteCommand(Command: TRemoteControlCommand; const ArgsText: UTF8String;
@@ -514,6 +550,14 @@ var
     end;
   end;
 begin
+  if Assigned(Display.NextScreen) then Exit(false);
+  if ModalPopupOpen then
+  begin
+    if not IsMenuRemoteControlCommand(Command) then Exit(false);
+  end
+  else if ((Display.CurrentScreen = @ScreenPartyRounds) and ScreenPartyRounds.EditingOptions) or
+          ((Display.CurrentScreen = @ScreenPartyQuiz) and (ScreenPartyQuiz.QuizState = pqTyping)) then
+    Exit(false);
   Result := true;
   Key := 0;
 
@@ -603,7 +647,8 @@ begin
       end;
     rccSongSelect:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
+        Result := not Party.bPartyGame and (ScreenSong.Mode = smNormal) and
+          (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
           (ArgsIndex <= High(CatSongs.Song)) and CatSongs.Song[ArgsIndex].Visible;
         if Result then
         begin
@@ -614,7 +659,8 @@ begin
       end;
     rccSongStart:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ScreenSong.Interaction >= 0) and
+        Result := (Display.CurrentScreen = @ScreenSong) and
+          (ScreenSong.Interaction >= 0) and
           (ScreenSong.Interaction <= High(CatSongs.Song)) and (not CatSongs.Song[ScreenSong.Interaction].Main);
         if Result then
           ScreenSong.StartSong;
@@ -643,7 +689,8 @@ begin
       end;
     rccPlaylistLoad:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
+        Result := not Party.bPartyGame and (ScreenSong.Mode = smNormal) and
+          (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
           (ArgsIndex <= High(PlaylistMan.Playlists));
         if Result then
         begin
@@ -794,6 +841,8 @@ begin
       begin ScreenPopupInfo.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupCheck <> nil) and ScreenPopupCheck.Visible then
       begin ScreenPopupCheck.ParseInput(Key, 0, true); Exit(true); end
+    else if Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible then
+      begin DuplicateSongPopup.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
       begin ScreenPopupInsertUser.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
@@ -817,7 +866,7 @@ end;
 
 procedure AckRemoteCommand(CommandData: PRemoteCommandData; Accepted: boolean; const Reason: UTF8String);
 begin
-  if (CommandData = nil) then
+  if (CommandData = nil) or (CommandData^.BridgeSession <> BridgeSession) then
     Exit;
 
   Log.LogStatus(
@@ -889,13 +938,137 @@ begin
   while (Length(RemoteCommandQueue) > 0) do
   begin
     CommandData := RemoteCommandQueue[0];
-    if (CommandData <> nil) and (Tick - CommandData^.EnqueuedTick <= REMOTE_COMMAND_MAX_AGE_MS) then
+    if (CommandData <> nil) and (CommandData^.BridgeSession = BridgeSession) and
+       (Tick - CommandData^.EnqueuedTick <= REMOTE_COMMAND_MAX_AGE_MS) then
       Exit;
 
     DropRemoteCommandQueueHead;
     AckRemoteCommand(CommandData, false, 'remote_command_stale');
     FreeRemoteCommandData(CommandData);
   end;
+end;
+
+procedure ProcessPartySeatClaim(Data: Pointer);
+var
+  Claim, Ack: TJSONObject;
+  Reason: string;
+begin
+  Claim := TJSONObject(Data);
+  try
+    Reason := 'lobby_closed';
+    if Assigned(ScreenPartyPlayer) and (Display.CurrentScreen = @ScreenPartyPlayer) and
+       not Assigned(Display.NextScreen) then
+      Reason := ScreenPartyPlayer.ClaimSeat(Claim);
+    Ack := TJSONObject.Create(['type', 'party.seat.ack',
+      'targetPlayerId', Claim.Get('playerId', ''), 'requestId', Claim.Get('requestId', ''),
+      'seatId', Claim.Get('seatId', ''), 'accepted', Reason = '', 'reason', Reason]);
+    try RemoteBridgeIPC.SendJsonMessage(Ack.AsJSON); finally Ack.Free; end;
+  finally
+    Claim.Free;
+  end;
+end;
+
+procedure RemoteSeatClaimReceived(Claim: TJSONObject);
+begin
+  MainThreadExec(ProcessPartySeatClaim, Claim.Clone);
+end;
+
+procedure ProcessPartyFormation(Data: Pointer);
+var
+  MessageObject, Response: TJSONObject;
+  Kind, Reason: string;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    Kind := MessageObject.Get('type', '');
+    Reason := 'lobby_closed';
+    if Kind = 'party.formation.request' then
+    begin
+      if Assigned(ScreenPartyScore) and (Display.CurrentScreen = @ScreenPartyScore) and
+         not Assigned(Display.NextScreen) and not ModalPopupOpen and ScreenPartyScore.OpenRosterForLateJoin then Reason := '';
+      Response := TJSONObject.Create(['type', 'party.formation.request.result',
+        'playerId', MessageObject.Get('playerId', ''), 'requestId', MessageObject.Get('requestId', ''),
+        'accepted', Reason = '', 'reason', Reason]);
+    end
+    else
+    begin
+      if Assigned(ScreenPartyPlayer) and
+       ((Display.CurrentScreen = @ScreenPartyPlayer) or (Display.CurrentScreen = @ScreenPartyScore) or
+        (Display.CurrentScreen = @ScreenPartyNewRound)) and
+         not Assigned(Display.NextScreen) and ((Kind <> 'party.formation.ready') or not ModalPopupOpen) then
+        Reason := ScreenPartyPlayer.ReceiveFormation(MessageObject);
+      if Kind <> 'party.formation.ready' then Exit;
+      Response := TJSONObject.Create(['type', 'party.formation.result',
+        'lobbyId', MessageObject.Get('lobbyId', ''), 'requestId', MessageObject.Get('requestId', ''),
+        'accepted', Reason = '', 'reason', Reason]);
+    end;
+    try
+      RemoteBridgeIPC.SendJsonMessage(Response.AsJSON);
+    finally
+      Response.Free;
+    end;
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyFormationReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyFormation, MessageObject.Clone);
+end;
+
+procedure ProcessPartyAudienceMessage(Data: Pointer);
+var
+  Message: TJSONObject;
+begin
+  Message := TJSONObject(Data);
+  try
+    if Assigned(ScreenSing) and Assigned(Display) and (Display.CurrentScreen = @ScreenSing) and
+       Assigned(LyricsState) then
+      AdvanceCheering(LyricsState.GetCurrentTime, not (ScreenSing.Paused or ScreenSing.FadeOut));
+    ReceiveAudience(Message);
+  finally
+    Message.Free;
+  end;
+end;
+
+procedure RemotePartyAudienceReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyAudienceMessage, MessageObject.Clone);
+end;
+
+procedure ProcessPartyQuizMessage(Data: Pointer);
+var
+  MessageObject, Reply: TJSONObject;
+  QuizId, Code: UTF8String;
+  Connected: boolean;
+  Sequence, Players: integer;
+begin
+  MessageObject := TJSONObject(Data);
+  try
+    if MessageObject.Get('type', '') = 'room.resumed' then
+    begin
+      if not Assigned(RemoteBridgeIPC) then Exit;
+      QuizId := MessageObject.Get('interruptedQuizId', '');
+      RemoteBridgeIPC.GetRoomStatus(Connected, Code, Sequence, Players);
+      if not Connected or (QuizId = '') or (Code <> MessageObject.Get('displayCode', '')) then Exit;
+      if Assigned(ScreenPartyQuiz) and ScreenPartyQuiz.CancelInterrupted(QuizId) then Exit;
+      // The quiz screen may already have closed while the game was offline.
+      Reply := TJSONObject.Create(['type', 'party.quiz.state', 'quizId', QuizId, 'phase', 'clear']);
+      try RemoteBridgeIPC.SendJsonMessage(Reply.AsJSON); finally Reply.Free; end;
+      Exit;
+    end;
+    if Assigned(ScreenPartyQuiz) and (Display.CurrentScreen = @ScreenPartyQuiz) and
+       not Assigned(Display.NextScreen) then
+      ScreenPartyQuiz.Receive(MessageObject);
+  finally
+    MessageObject.Free;
+  end;
+end;
+
+procedure RemotePartyQuizReceived(MessageObject: TJSONObject);
+begin
+  MainThreadExec(ProcessPartyQuizMessage, MessageObject.Clone);
 end;
 
 procedure ProcessRemoteCommandQueue;
@@ -935,6 +1108,7 @@ var
   Data: PRemoteCommandData;
 begin
   New(Data);
+  Data^.BridgeSession := BridgeSession;
   Data^.PlayerIndex := PlayerIndex;
   Data^.PlayerId := PlayerId;
   Data^.Command := Command;
@@ -992,7 +1166,9 @@ begin
       Log.FlushPending;
 
       // keyboard/mouse/joystick events
+      CheckDisplayWindows;
       CheckEvents;
+      RefreshActiveScoreLayout;
       CheckLocalCaptureDevices;
       UpdatePhoneAudio((Display.CurrentScreen <> @ScreenSing) and
         (Display.NextScreen <> @ScreenSing));
@@ -1002,7 +1178,7 @@ begin
       // display
       Done := not Display.Draw;
       LogAudioInputDiagnostics;
-      Renderer.SwapBuffers;
+
 
       CountSkipTime;
       J:=1;
@@ -1064,11 +1240,12 @@ var
   KeyCharUnicode: UCS4Char;
   KeyTextUnicode: UCS4String;
   KeyTextIndex: integer;
-  ContinueSearchText: boolean;
+  ContinueTextInput: boolean;
   SimKey: LongWord;
   mouseDown: boolean;
   mouseBtn:  integer;
-  mouseX, mouseY: PInt;
+  mouseX, mouseY, LogicalX, LogicalY, WindowW, WindowH, View: integer;
+  MouseWindow: UInt32;
   KeepGoing: boolean;
   SuppressKey: boolean;
   UpdateMouse: boolean;
@@ -1099,17 +1276,11 @@ begin
             begin
               mouseDown := true;
               mouseBtn  := Event.button.button;
-              CheckMouseButton := true;
-              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
-                Display.OnMouseButton(true);
             end;
             SDL_MOUSEBUTTONUP:
             begin
               mouseDown := false;
               mouseBtn  := Event.button.button;
-              CheckMouseButton := false;
-              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
-                Display.OnMouseButton(false);
             end;
             SDL_MOUSEMOTION:
             begin
@@ -1129,59 +1300,112 @@ begin
               // some menu buttons require proper mouse location for trying to
               // react to mouse wheel navigation simulation (see UMenu.ParseMouse)
               SDL_GetMouseState(@mouseX, @mouseY);
-              Event.button.x := longint(mouseX);
-              Event.button.y := longint(mouseY);
             end;
           end;
 
-          if UpdateMouse then
-          begin
-            // used to update mouse coords and allow the relative mouse emulated by joystick axis motion
-            if assigned(Joy) then Joy.OnMouseMove(EnsureRange(Event.button.X, 0, 799),
-                                                  EnsureRange(Event.button.Y, 0,599));
-
-            Display.MoveCursor(Event.button.X * RenderW * Screens / ScreenW,
-                               Event.button.Y * RenderH / ScreenH);
-          end;
-
-          if not Assigned(Display.NextScreen) then
-          begin //drop input when changing screens
-            if (ScreenPopupError <> nil) and (ScreenPopupError.Visible) then
-              KeepGoing := ScreenPopupError.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupInfo <> nil) and (ScreenPopupInfo.Visible) then
-              KeepGoing := ScreenPopupInfo.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupCheck <> nil) and (ScreenPopupCheck.Visible) then
-              KeepGoing := ScreenPopupCheck.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (DuplicateSongPopup <> nil) and DuplicateSongPopup.Visible then
-              KeepGoing := DuplicateSongPopup.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupInsertUser <> nil) and (ScreenPopupInsertUser.Visible) then
-              KeepGoing := ScreenPopupInsertUser.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupSendScore <> nil) and (ScreenPopupSendScore.Visible) then
-              KeepGoing := ScreenPopupSendScore.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
-              KeepGoing := ScreenPopupScoreDownload.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
-            else if (ScreenPopupHelp <> nil) and (ScreenPopupHelp.Visible) then
-              KeepGoing := ScreenPopupHelp.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y)
+          case Event.type_ of
+            SDL_MOUSEMOTION:
+              begin
+                MouseWindow := Event.motion.windowID;
+                mouseX := Event.motion.x;
+                mouseY := Event.motion.y;
+              end;
+            SDL_MOUSEWHEEL: MouseWindow := Event.wheel.windowID;
             else
+              begin
+                MouseWindow := Event.button.windowID;
+                mouseX := Event.button.x;
+                mouseY := Event.button.y;
+              end;
+          end;
+          LogicalX := mouseX;
+          LogicalY := mouseY;
+          if not MapMouseToDisplay(MouseWindow, mouseX, mouseY) then
+          begin
+            // Lyrics and video windows show no controls. A release must still
+            // clear a press that began in a player window.
+            if (Event.type_ = SDL_MOUSEBUTTONUP) and CheckMouseButton then
             begin
-              KeepGoing := Display.ParseMouse(mouseBtn, mouseDown, Event.button.x, Event.button.y);
-
-              // if screen wants to exit
-              if not KeepGoing then
-                DoQuit;
+              CheckMouseButton := false;
+              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
+                Display.OnMouseButton(false);
             end;
+            Continue;
+          end;
+          try
+            if (Event.type_ = SDL_MOUSEBUTTONDOWN) or (Event.type_ = SDL_MOUSEBUTTONUP) then
+            begin
+              CheckMouseButton := mouseDown;
+              if (mouseBtn = SDL_BUTTON_LEFT) or (mouseBtn = SDL_BUTTON_RIGHT) then
+                Display.OnMouseButton(mouseDown);
+            end;
+            if UpdateMouse then
+            begin
+              // Joystick mouse events use the primary window's logical SDL coordinates.
+              if Assigned(Joy) and (InputScreen = 1) then
+              begin
+                SDL_GetWindowSize(Screen, @WindowW, @WindowH);
+                Joy.OnMouseMove(EnsureRange(LogicalX, 0, Max(0, WindowW - 1)),
+                                EnsureRange(LogicalY, 0, Max(0, WindowH - 1)));
+              end;
+
+              Display.MoveCursor(InputScreen, mouseX * RenderW / ScreenW,
+                                 mouseY * RenderH / ScreenH);
+            end;
+
+            if not Assigned(Display.NextScreen) then
+            begin //drop input when changing screens
+              if (ScreenPopupError <> nil) and (ScreenPopupError.Visible) then
+                KeepGoing := ScreenPopupError.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupInfo <> nil) and (ScreenPopupInfo.Visible) then
+                KeepGoing := ScreenPopupInfo.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupCheck <> nil) and (ScreenPopupCheck.Visible) then
+                KeepGoing := ScreenPopupCheck.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (DuplicateSongPopup <> nil) and DuplicateSongPopup.Visible then
+                KeepGoing := DuplicateSongPopup.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupInsertUser <> nil) and (ScreenPopupInsertUser.Visible) then
+                KeepGoing := ScreenPopupInsertUser.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupSendScore <> nil) and (ScreenPopupSendScore.Visible) then
+                KeepGoing := ScreenPopupSendScore.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
+                KeepGoing := ScreenPopupScoreDownload.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else if (ScreenPopupHelp <> nil) and (ScreenPopupHelp.Visible) then
+                KeepGoing := ScreenPopupHelp.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
+              else
+              begin
+                KeepGoing := Display.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY);
+
+                // if screen wants to exit
+                if not KeepGoing then
+                  DoQuit;
+              end;
+            end;
+          finally
+            RestorePrimaryDisplayMetrics;
           end;
         end;
       end;
-      SDL_WINDOWEVENT://SDL_WINDOWEVENT_RESIZED:
+      SDL_WINDOWEVENT:
       begin
+        View := DisplayViewForWindow(Event.window.windowID);
+        if View = 0 then Continue;
         case Event.window.event of
-          SDL_WINDOWEVENT_MOVED: OnWindowMoved(Event.window.data1, Event.window.data2);
-          SDL_WINDOWEVENT_RESIZED: OnWindowResized(Event.window.data1, Event.window.data2);
-        end
+          SDL_WINDOWEVENT_SIZE_CHANGED:
+            if Event.window.windowID = SDL_GetWindowID(Screen) then OnWindowResized;
+          SDL_WINDOWEVENT_LEAVE:
+            Display.MouseLeftWindow(View);
+          SDL_WINDOWEVENT_CLOSE:
+            if Event.window.windowID = SDL_GetWindowID(Screen) then DoQuit
+            else CloseDisplayWindow(Event.window.windowID);
+        end;
       end;
       SDL_KEYDOWN, SDL_TEXTINPUT:
         begin
+          if Event.type_ = SDL_TEXTINPUT then
+            View := DisplayViewForWindow(Event.text.windowID)
+          else
+            View := DisplayViewForWindow(Event.key.windowID);
+          if View = 0 then Continue;
           // translate CTRL-A (ASCII 1) - CTRL-Z (ASCII 26) to correct charcodes.
           // keysyms (SDLK_A, ...) could be used instead but they ignore the
           // current key mapping (if 'a' is pressed on a French keyboard the
@@ -1192,9 +1416,18 @@ begin
           //if (Event.key.keysym.unicode in [1 .. 26]) then
           //  Event.key.keysym.unicode := Ord('A') + Event.key.keysym.unicode - 1;
 
-          if Event.key.keysym.sym = SDLK_RETURN then
+          if (Event.type_ = SDL_KEYDOWN) and IsSystemShortcut(Event.key.keysym.sym) then
+            Continue;
+
+          // A held confirm/back key must not also act on the next screen or popup.
+          if (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat <> 0) and
+             ((Event.key.keysym.sym = SDLK_RETURN) or (Event.key.keysym.sym = SDLK_KP_ENTER) or
+              (Event.key.keysym.sym = SDLK_ESCAPE)) then
+            Continue;
+
+          if (Event.type_ = SDL_KEYDOWN) and (Event.key.keysym.sym = SDLK_RETURN) then
           begin
-            if (SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT) = KMOD_LALT) then
+            if (ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT) = KMOD_LALT) then
             begin
               if SwitchVideoMode(Mode_Fullscreen) = Mode_Fullscreen then Ini.FullScreen := 1
               else Ini.FullScreen := 0;
@@ -1266,17 +1499,19 @@ begin
             else if (Display.ShouldHandleInput(LongWord(SimKey), KeyCharUnicode, true, SuppressKey)) then
             begin
               // check if screen wants to exit
-              ContinueSearchText := (Event.type_ = SDL_TEXTINPUT) and
-                (Display.CurrentScreen = @ScreenSong) and (Ini.SongKeyboard = 0) and
-                not ScreenSongMenu.Visible and not ScreenSongJumpto.Visible;
+              ContinueTextInput := (Event.type_ = SDL_TEXTINPUT) and
+                ((Display.CurrentScreen = @ScreenPartyQuiz) or
+                ((Display.CurrentScreen = @ScreenSong) and (Ini.SongKeyboard = 0) and
+                not ScreenSongMenu.Visible and not ScreenSongJumpto.Visible));
               ControllerKeyInput := ShouldSimulateJoystickKeyInput(Event);
               try
-                KeepGoing := Display.ParseInput(SimKey, KeyCharUnicode, true, Event.key._repeat > 0);
+                KeepGoing := Display.ParseInput(SimKey, KeyCharUnicode, true,
+                  (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat > 0));
               finally
                 ControllerKeyInput := false;
               end;
               // SDL can deliver several composed Unicode characters in one event.
-              if ContinueSearchText and KeepGoing then
+              if ContinueTextInput and KeepGoing then
                 for KeyTextIndex := 1 to High(KeyTextUnicode)-1 do
                   if Display.ShouldHandleInput(0, KeyTextUnicode[KeyTextIndex], true, SuppressKey) then
                   begin
@@ -1337,6 +1572,10 @@ begin
     end; // case
   end; // while
 
+  // Process hotplug events before repeating motion for live controllers.
+  if HasJoyStick then
+    Joy.PumpMouseRepeat;
+
   if Display.NeedsCursorUpdate() then
   begin
 
@@ -1344,9 +1583,12 @@ begin
     // push a generated event onto the queue in order to simulate a mouse movement
     // the next tick will poll the motion event and handle it just like a real input
     SDL_GetMouseState(@mouseX, @mouseY);
-    SimEvent.user.type_ := SDL_MOUSEMOTION;
-    SimEvent.button.x := longint(mouseX);
-    SimEvent.button.y := longint(mouseY);
+    SimEvent := Default(TSDL_Event);
+    SimEvent.type_ := SDL_MOUSEMOTION;
+    if SDL_GetMouseFocus <> nil then
+      SimEvent.motion.windowID := SDL_GetWindowID(SDL_GetMouseFocus);
+    SimEvent.motion.x := mouseX;
+    SimEvent.motion.y := mouseY;
     SDL_PushEvent(@SimEvent);
   end;
 end;

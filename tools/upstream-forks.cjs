@@ -116,11 +116,19 @@ async function trackForks({github, context, core, now = new Date(), ancestry = c
   const branch = context.payload.repository.default_branch;
   const sha = (await github.rest.git.getRef({...context.repo, ref: 'heads/' + branch})).data.object.sha;
   const commit = (await github.rest.git.getCommit({...context.repo, commit_sha: sha})).data;
-  let previous = null;
+  let file;
   try {
-    const file = (await github.rest.repos.getContent({...context.repo, path, ref: sha})).data;
-    previous = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+    file = (await github.rest.repos.getContent({...context.repo, path, ref: sha})).data;
   } catch (error) { if (error.status !== 404) throw error; }
+  // Contents omits inline data above 1 MiB. A missing blob must not reset assessment history.
+  if (file?.encoding === 'none') {
+    if (!shaPattern.test(file.sha)) throw Error('Missing fork checkpoint SHA');
+    const {data} = await github.rest.git.getBlob({...context.repo, file_sha: file.sha});
+    if (data.sha !== file.sha || data.encoding !== 'base64' ||
+        Buffer.from(data.content, 'base64').length !== file.size) throw Error('Incomplete fork checkpoint blob');
+    file = data;
+  }
+  const previous = file ? JSON.parse(Buffer.from(file.content, 'base64').toString('utf8')) : null;
   forkChanges(previous, []);
   const upstream = (await github.rest.repos.get(source)).data;
   const upstreamHead = (await github.rest.repos.getBranch({...source, branch: upstream.default_branch})).data.commit.sha;

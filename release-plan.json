@@ -1,20 +1,20 @@
 {
-  "version": "2026.11.0",
+  "version": "2026.12.1",
   "ready": true,
-  "trigger": "upstream-release",
-  "date": "2026-11-07",
+  "trigger": "upstream-bugfix",
+  "date": "2026-12-19",
   "upstream": {
-    "tag": "v2026.11.0",
-    "sha": "6e15a472d2a6b1192044b9757d11b6d3933deb6e"
+    "tag": "v2026.12.1",
+    "sha": "3482db347fbaac51cb4273b2d796892b2e6bc22b"
   },
   "comparisons": {
     "upstream": {
-      "tag": "v2026.11.0",
-      "sha": "6e15a472d2a6b1192044b9757d11b6d3933deb6e"
+      "tag": "v2026.12.1",
+      "sha": "3482db347fbaac51cb4273b2d796892b2e6bc22b"
     }
   },
   "themes": {
     "repository": "UltraStar-CE/Themes",
-    "sha": "d892d99465480a08f395d5e7b932f18f8f3ee68d"
+    "sha": "796cb2aed57354b1731fae3004ac9b7546af0760"
   }
 }

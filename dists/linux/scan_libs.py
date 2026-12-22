@@ -10,6 +10,7 @@ import shutil
 
 system_libs = [
     'ld-linux.so.2',
+    'ld-linux-aarch64.so.1',
     'ld-linux-x86-64.so.2',
     'libanl.so.1',
     'libc.so.6',
@@ -32,6 +33,7 @@ system_libs = [
 
 skip_libs = [
     'libGL.so.1',
+    'libGLESv2.so.2',
     'libX11.so.6',
     'libasound.so.2',
     'libstdc++.so.6',

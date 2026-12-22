@@ -6,7 +6,6 @@ For linking and running the game, the following libraries are also required:
 - SQLite 3
 - some fonts like DejaVu
 - PortAudio (not on Windows, where SDL is used for audio input)
-- Lua 5.1, 5.2, 5.3, 5.4, or 5.5
 - OpenCV if you want webcam support
 - projectM 4,x if you want audio visualisation support
 
@@ -14,8 +13,8 @@ For linking and running the game, the following libraries are also required:
 ### Install prequisites
 #### Linux/BSD
 Required libraries:
-- Debian/Ubuntu: `git automake make gcc fpc libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev liblua5.3-dev libopencv-videoio-dev fonts-dejavu`
-- Fedora: `git automake make gcc fpc SDL2_image-devel ffmpeg-devel sqlite-devel freetype-devel portaudio-devel lua-devel opencv-devel`
+- Debian/Ubuntu: `git automake make gcc fpc libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev libopencv-videoio-dev fonts-dejavu`
+- Fedora: `git automake make gcc fpc SDL2_image-devel ffmpeg-devel sqlite-devel freetype-devel portaudio-devel opencv-devel`
 - Archlinux: see the dependencies in the [ultrastardx-git](https://aur.archlinux.org/packages/ultrastardx-git) AUR package
 
 Optional libraries:
@@ -26,15 +25,22 @@ Optional libraries:
 - Install Homebrew. Follow instructions from [brew.sh](http://brew.sh)
 - `brew install fpc` or get it from [freepascal.org](http://www.freepascal.org/down/i386/macosx.var)
 - `xcode-select --install`
-- `brew install sdl2 sdl2_image automake portaudio binutils sqlite freetype lua libtiff pkg-config ffmpeg opencv`
+- `brew install sdl2 sdl2_image automake portaudio binutils sqlite freetype libtiff pkg-config ffmpeg opencv`
 
 #### Windows using MSYS2
 - Install [MSYS2](https://www.msys2.org). Use the UCRT64 environment
-- Install [FPC](https://www.freepascal.org). Use the Win32 cross-to-Win64 installer so you get the Win64 RTL units.
+- Download the [native Win64 FPC 3.2.4 archive](https://downloads.freepascal.org/fpc/dist/3.2.4/x86_64-win64/fpc-3.2.4.x86_64-win64.tar).
+  From the repository root in PowerShell, use Python 3.12+ to verify and unpack it:
+  `python tools/install-windows-fpc.py PATH_TO_ARCHIVE C:/FPC/3.2.4`
 - `pacman -S base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-autotools mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-git mingw-w64-ucrt-x86_64-ntldd mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-python patch unzip`
-- Add some information to `.bash_profile`:
-  * Path to the cross compiler: `PATH="${PATH}:/c/FPC/3.2.2/bin/i386-win32"`
-  * FPC config and base: `FPCCFG="/c/FPC/3.2.2/bin/i386-win32/fpc.cfg"` and `FPCDIR="/c/FPC/3.2.2"`
+- Add these exports to your MSYS2 `.bash_profile`:
+
+  ```bash
+  export FPCDIR=/c/FPC/3.2.4
+  export PATH="$PATH:$FPCDIR/bin/x86_64-win64:$FPCDIR/bin"
+  export FPCCFG="$FPCDIR/bin/x86_64-win64/fpc.cfg"
+  export FPCMAKE="$FPCDIR/bin/fpcmake.exe"
+  ```
 
 Keep MSYS2's `/ucrt64/bin` and `/usr/bin` ahead of the FPC directory in `PATH`.
 In particular, `command -v patch` should select `/usr/bin/patch`, not FPC's old
@@ -104,10 +110,9 @@ identity alone does not guarantee that macOS will retain microphone permission.
 ## Experimental Linux ARM64 builds
 
 The experimental Linux ARM workflow builds on a native Ubuntu 24.04 ARM64
-runner. Run it manually to get an installation tree for that distribution.
-Pull requests that change the ARM workflow also validate it on that runner.
-The archive is available with the workflow run while ARM packaging is being
-validated for releases. It includes all themes from the reviewed
+runner. Run it manually to try the installation tree or AppImage on that
+distribution. Ordinary platform CI compiles the ARM64 binaries, and the release
+workflow builds the installable downloads. The experimental archive includes all themes from the reviewed
 `themes.json` revision.
 
 On Ubuntu 24.04 ARM64, download and unzip the `USCE-linux-arm64` workflow
@@ -117,13 +122,19 @@ commands:
 ```sh
 sudo apt install libsqlite3-0 libsdl2-2.0-0 libsdl2-image-2.0-0 libfreetype6 \
   libportaudio2 libavcodec60 libavformat60 libavutil58 libswresample4 libswscale7 \
-  liblua5.4-0 libx11-6
+  libx11-6
 sudo tar --no-overwrite-dir -xzf USCE-linux-arm64.tar.gz -C /
 usce
 ```
 
 The archive installs the game at `/usr/bin/usce` and its data at
 `/usr/share/usce`.
+
+Select **Build the experimental AppImage** instead to try a portable ARM64
+build on Debian 12 or a newer compatible Linux distribution. The AppImage
+uses SDL microphone capture and the default OpenGL ES renderer. ProjectM
+is built with GLES on ARM64 and desktop OpenGL on x86-64. The Ubuntu
+installation tree uses PortAudio, so it also covers that capture backend on ARM64.
 
 ## Flatpak packaging
 
@@ -160,12 +171,13 @@ Omitted options use the saved continuous-playback profile.
 
 ## Ubuntu package
 
-The native Ubuntu 22.04 amd64 CI build also produces a `.deb` with the reviewed
-Themes bundle. Download it from the build artifacts or release and install with
-`sudo apt install ./USCE-linux-deb-VERSION.deb`. APT resolves the system runtime
-dependencies. The package bundles private OpenCV libraries for webcam support
-and projectM 4 for visualizations. Songs, configuration and scores remain in
-your user directory after uninstalling the package.
+Releases include native DEBs for Ubuntu 22.04 amd64 and Ubuntu 24.04 arm64 with
+the reviewed Themes bundle. Install the matching download with `sudo apt install
+./FILE.deb`. APT resolves the system runtime dependencies. The DEBs include
+private OpenCV libraries for webcam support. The amd64 package also includes
+projectM 4 for visualizations. Songs, configuration and scores remain in your
+user directory after uninstalling the package. The matching binary archive
+contains the same `/usr` tree and uses the same system dependencies.
 
 For a local package, install the native build dependencies including `patchelf`.
 Follow the **Build projectM 4** and **Build minimal OpenCV for the DEB** steps in
@@ -179,6 +191,7 @@ the native phone receiver, then run:
 python3 tools/build-deb.py --version VERSION --output deb-output --themes PATH --projectm-prefix PROJECTM_PREFIX --opencv-prefix OPENCV_PREFIX
 ```
 The equivalent make target accepts `make deb USCE_PROJECTM_PREFIX=PROJECTM_PREFIX USCE_OPENCV_PREFIX=OPENCV_PREFIX USCE_THEMES_DIR=PATH`.
+On ARM64, configure with `--without-libprojectM` and omit `--projectm-prefix`.
 The package builder derives linked dependencies from the native executable and
 adds the dynamically loaded runtime libraries.
 
@@ -202,7 +215,7 @@ or `libmpv.so.1` on Linux, `libmpv-2.dll` or `mpv-2.dll` with its dependencies
 beside the executable on Windows, `libmpv.2.dylib` or `libmpv.1.dylib` on macOS.
 Without it the game uses FFmpeg.
 
-To use it, choose MPV under Video playback in Tools » Options » Graphics.
+To use it, choose MPV under Video playback in Tools > Options > Graphics.
 Newly opened videos use the selected backend. Restart to also apply the choice
 to cached menu video backgrounds. Hardware video decoding `Auto` tries the
 available decoders; `Off` decodes in software.

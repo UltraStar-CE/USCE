@@ -25,11 +25,13 @@ begin
     if Samples[0]<>4000 then raise Exception.Create('Mic 1 mixed with another lane');
     if PhoneAudio.Poll(@Samples[0],Length(Samples),1)<>480 then raise Exception.Create('Mic 2 missing');
     if Samples[0]<>8000 then raise Exception.Create('Mic 2 mixed with another lane');
-    PhoneAudio.Signal('{"type":"remote.players.snapshot","players":[{"playerId":"two","slot":1}]}');
-    SendPcm(2,'two',12000); SendPcm(1,'two',16000);
+    PhoneAudio.Signal('{"type":"remote.players.snapshot","players":[{"playerId":"two","slot":24},{"playerId":"three","slot":13}]}');
+    SendPcm(2,'two',12000); SendPcm(24,'two',16000); SendPcm(13,'three',14000);
     if PhoneAudio.Poll(@Samples[0],Length(Samples),1)<>0 then raise Exception.Create('Old Mic 2 retained moved audio');
-    if PhoneAudio.Poll(@Samples[0],Length(Samples),0)<>480 then raise Exception.Create('Moved phone lost fresh sequence');
+    if PhoneAudio.Poll(@Samples[0],Length(Samples),23)<>480 then raise Exception.Create('Moved phone lost fresh sequence');
     if Samples[0]<>16000 then raise Exception.Create('Moved phone has stale audio');
-    WriteLn('PASS: Pascal routing isolates Mic 1/Mic 2 and resets audio on slot changes');
+    if PhoneAudio.Poll(@Samples[0],Length(Samples),12)<>480 then raise Exception.Create('Mic 13 missing');
+    if Samples[0]<>14000 then raise Exception.Create('Mic 13 mixed with another lane');
+    WriteLn('PASS: Pascal routing isolates Mic 1/2/13/24 and resets audio on slot changes');
   finally PhoneAudio.Stop; end;
 end.

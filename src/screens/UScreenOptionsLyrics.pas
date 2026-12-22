@@ -97,6 +97,7 @@ type
     iEffectSlide,
     iNoteLinesSlide,
     iGapCountdownSlide,
+    iPositionSlide,
     iBackButton
   );
 
@@ -347,6 +348,7 @@ begin
   AddSelectSlide('SING_OPTIONS_LYRICS_EFFECT', Ini.LyricsEffect, ILyricsEffectTranslated);
   AddSelectSlide('SING_OPTIONS_LYRICS_NOTELINES', Ini.NoteLines, INoteLinesTranslated);
   AddSelectSlide('SING_OPTIONS_LYRICS_GAP_COUNTDOWN', Ini.GapCountdown, IGapCountdownTranslated);
+  AddSelectSlide('SING_OPTIONS_LYRICS_POSITION', Ini.LyricsPosition, ILyricsPositionTranslated);
 end;
 
 end.
