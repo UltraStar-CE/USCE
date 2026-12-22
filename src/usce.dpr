@@ -156,6 +156,7 @@ uses
   URemoteRelaySession in 'base\URemoteRelaySession.pas',
   URemoteRelayProtocol in 'base\URemoteRelayProtocol.pas',
   URemoteSongLibrary in 'base\URemoteSongLibrary.pas',
+  URemoteCover in 'base\URemoteCover.pas',
   URemoteSongSnapshot in 'base\URemoteSongSnapshot.pas',
   URemoteMediaSources in 'base\URemoteMediaSources.pas',
   URemoteMediaStream in 'base\URemoteMediaStream.pas',

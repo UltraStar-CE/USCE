@@ -12,6 +12,7 @@
 
 using Json = nlohmann::json;
 using Clock = PcmQueue::Clock;
+#include "media_peers.h"
 using CaptureUpdate = CaptureHistory::Update;
 namespace {
 std::vector<uint8_t> decodePcm(const std::string &text) {
@@ -335,6 +336,7 @@ size_t contextCount = 0;
 // state. Keep callbacks bounded, and fail the connection rather than silently
 // losing roster or control messages if the consumer stops keeping up.
 struct RelaySocket : std::enable_shared_from_this<RelaySocket> {
+  MediaPeers media;
   static constexpr size_t maxMessage = 1024 * 1024;
   static constexpr size_t maxQueued = 32 * 1024 * 1024;
   std::mutex mutex;
@@ -604,4 +606,27 @@ int32_t usce_pa_status(void *p, char *buffer, int32_t capacity) {
     std::memcpy(buffer, text.c_str(), text.size() + 1);
     return int32_t(text.size());
   } catch (...) { return -1; }
+}
+
+int32_t usce_media_signal(void *context, const char *text) {
+  if (!context || !text) return -1;
+  try {
+    auto &relay = *static_cast<RelayHandle *>(context);
+    relay->media.signal(Json::parse(text), relay->socket);
+    return 1;
+  } catch (...) { return -1; }
+}
+int32_t usce_media_send(void *context, const char *text) {
+  if (!context || !text) return -1;
+  try { return (*static_cast<RelayHandle *>(context))->media.send(Json::parse(text)) ? 1 : 0; }
+  catch (...) { return -1; }
+}
+int32_t usce_media_poll(void *context, char *text, int32_t capacity) {
+  if (!context || !text || capacity < 2048) return -1;
+  try {
+    auto msg = (*static_cast<RelayHandle *>(context))->media.poll();
+    if (msg.size() >= size_t(capacity)) return -1;
+    std::memcpy(text, msg.c_str(), msg.size() + 1);
+    return int32_t(msg.size());
+  } catch (...) { return 0; }
 }

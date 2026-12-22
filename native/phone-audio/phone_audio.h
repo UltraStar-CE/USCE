@@ -44,6 +44,9 @@ USCE_PA int32_t usce_pa_signal(void *context, const char *json);
 USCE_PA int32_t usce_pa_event(void *context, char *json, int32_t capacity);
 // Independent text WebSocket for the Pascal relay client. TLS verification is
 // enabled by libdatachannel. No room/game logic runs in native callbacks.
+USCE_PA int32_t usce_media_signal(void *context, const char *text);
+USCE_PA int32_t usce_media_send(void *context, const char *text);
+USCE_PA int32_t usce_media_poll(void *context, char *text, int32_t capacity);
 USCE_PA void *usce_relay_create(const char *url);
 USCE_PA void usce_relay_destroy(void *context);
 // 0 connecting, 1 open, 2 closed, 3 failed (including receive overflow).

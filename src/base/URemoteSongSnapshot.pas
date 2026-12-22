@@ -20,6 +20,7 @@ type
     property Id: string read FId;
   end;
 implementation
+uses URemoteCover;
 function TRemoteSongSnapshot.IdentityForSong(SongId: integer): string;
 var I: integer;
 begin
@@ -74,6 +75,10 @@ var
 begin
   Next := TJSONArray(Songs.Clone);
   try
+    for I := 0 to Next.Count - 1 do
+      if (Next.Items[I].JSONType = jtObject) and
+         CoverSupported(Next.Objects[I].Get('coverPath', '')) then
+        Next.Objects[I].Booleans['coverAvailable'] := true;
     Sanitize(Next);
     // Hash the same JSON a row at a time. Building AsJSON for the whole
     // library repeatedly grows one large string on the relay's I/O thread.

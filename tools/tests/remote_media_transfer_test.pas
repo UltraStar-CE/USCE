@@ -1,9 +1,88 @@
 program remote_media_transfer_test;
 {$mode Delphi}{$H+}{$ASSERTIONS ON}
-uses Classes, SysUtils, fpjson, base64, URemoteMediaTransfer;
+uses {$IFDEF UNIX}cthreads,{$ENDIF} Classes, SysUtils, fpjson, base64, FPImage,
+ FPWritePNG, FPWriteJPEG, FPReadJPEG, URemoteCover, URemoteMediaTransfer;
+
+procedure CheckCover(const Ext: string);
+var
+ Path: string;
+ Original, Decoded: TFPMemoryImage;
+ Writer: TFPCustomImageWriter;
+ Reader: TFPReaderJPEG;
+ Transfer: TRemoteMediaTransfer;
+ Message: TJSONObject;
+ Bytes: RawByteString;
+ Buf: TMemoryStream;
+ Deadline: QWord;
+ Failed: boolean;
+
+ function AwaitMeta: TJSONObject;
+ begin
+  Deadline := GetTickCount64 + 3000;
+  repeat
+   Result := Transfer.Peek;
+   if Assigned(Result) then Exit;
+   Sleep(1);
+  until GetTickCount64 > Deadline;
+  raise Exception.Create('cover timed out');
+ end;
+begin
+ Path := GetTempFileName;
+ DeleteFile(Path);
+ Path := Path + Ext;
+ Original := TFPMemoryImage.Create(512, 256);
+ Decoded := TFPMemoryImage.Create(0, 0);
+ if Ext = '.png' then Writer := TFPWriterPNG.Create else Writer := TFPWriterJPEG.Create;
+ Reader := TFPReaderJPEG.Create;
+ Buf := TMemoryStream.Create;
+ try
+  Original.SaveToFile(Path, Writer);
+  Transfer := TRemoteMediaTransfer.Create('cover', Path, 'image/png', 0, -1, true);
+  try
+   Message := AwaitMeta;
+   Assert(Message.Get('contentType', '') = 'image/jpeg');
+   Assert(Message.Get('contentLength', 0) <= RemoteCoverBytes);
+   Transfer.Accepted;
+   Bytes := DecodeStringBase64(Transfer.Peek.Get('data', ''));
+   Buf.WriteBuffer(Bytes[1], Length(Bytes));
+   Buf.Position := 0;
+   Decoded.LoadFromStream(Buf, Reader);
+   Assert((Decoded.Width = 192) and (Decoded.Height = 96));
+   Transfer.Accepted;
+   Assert(Transfer.Peek.Get('type', '') = 'song.preview.end');
+  finally Transfer.Free; end;
+  Transfer := TRemoteMediaTransfer.Create('range', Path, 'image/png', 1, 3, true);
+  try
+   Message := AwaitMeta;
+   Assert(Message.Get('statusCode', 0) = 206);
+   Assert(Message.Get('contentLength', 0) = 3);
+   Transfer.Accepted;
+   Assert(DecodeStringBase64(Transfer.Peek.Get('data', '')) = Copy(Bytes, 2, 3));
+  finally Transfer.Free; end;
+  // Cancel before any metadata has been sent.
+  TRemoteMediaTransfer.Create('cancel', Path, 'image/png', 0, -1, true).Free;
+  TFileStream.Create(Path, fmCreate).Free;
+  Transfer := TRemoteMediaTransfer.Create('bad', Path, 'image/png', 0, -1, true);
+  try
+   Failed := false;
+   try AwaitMeta; except on EReadError do Failed := true; end;
+   Assert(Failed);
+  finally Transfer.Free; end;
+ finally
+  DeleteFile(Path);
+  Buf.Free;
+  Reader.Free;
+  Writer.Free;
+  Decoded.Free;
+  Original.Free;
+ end;
+end;
+
 var Path: string; Stream: TFileStream; Transfer: TRemoteMediaTransfer;
  Data, Received: RawByteString; Message: TJSONObject;
 begin
+ CheckCover('.jpg');
+ CheckCover('.png');
  Path := GetTempFileName;
  try
   Data := StringOfChar('x', 70000);
