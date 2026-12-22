@@ -825,6 +825,7 @@ begin
       NumWidgets := Length(Widgets);
       SetLength(Widgets, NumWidgets + 1);
       Widgets[NumWidgets] := VUMeter;
+      YNextWidget := Round(VUMeter.Y + VUMeter.H + BarLowerSpacing);
     end;
 
     SelectThresholdID := AddSelectSlide('SING_OPTIONS_SOUND_THRESHOLD', Ini.ThresholdIndex, IThreshold);

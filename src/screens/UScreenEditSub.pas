@@ -3814,7 +3814,7 @@ begin
   if nBut >= 0 then
   begin
     //select on mouse-over
-    if BtnDown and (MouseButton <> 0) and (nBut <> Interaction) then
+    if (nBut <> Interaction) and ((DocumentUI = nil) or (BtnDown and (MouseButton <> 0))) then
       SetInteraction(nBut);
   end;
 

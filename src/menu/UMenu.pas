@@ -2590,7 +2590,7 @@ begin
     Separator := Pos(':', Payload);
     if (Separator > 0) and TryStrToInt(Copy(Payload, 1, Separator - 1), Target) and
       TryStrToInt(Copy(Payload, Separator + 1, MaxInt), Selected) and
-      (Target >= 0) and (Target < Length(Fields)) and (Fields[Target].Kind = okSelect) and
+      (Target >= 0) and (Target < Length(Fields)) and Fields[Target].Visible and (Fields[Target].Kind = okSelect) and
       (Selected >= 0) and (Selected < OptionCount(Target)) then
     begin
       Interaction := Target;
@@ -2601,7 +2601,9 @@ begin
     Exit;
   end;
   if not TryStrToInt(DocumentUI.ActionTarget, Target) or (Target < 0) or (Target >= Length(Fields)) then Exit;
+  if not Fields[Target].Visible or (Fields[Target].Kind = okSection) then Exit;
   Interaction := Target;
+  if Interaction <> Target then Exit;
   if Action = uiFormIncrement then Result := ParseInput(SDLK_RIGHT, 0, true)
   else if Action = uiFormDecrement then Result := ParseInput(SDLK_LEFT, 0, true)
   else if Action = uiFormActivate then Result := ParseInput(SDLK_RETURN, 0, true);

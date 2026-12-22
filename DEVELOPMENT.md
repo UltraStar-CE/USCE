@@ -6,9 +6,9 @@ This guide introduces the inherited USDX codebase. For the USCE contribution and
 
 ## Document frontend experiment
 
-The optional RmlUi frontend covers Modern's loading screen, main menu, settings
-menu and settings forms, plus About and credits. Other screens retain their
-existing implementation. Build with
+The optional RmlUi frontend maps Modern screens to documents in
+[frontend.ini](game/frontends/modern/frontend.ini). These include the library,
+singing, editor, Party, scores, settings and popups. Build with
 `python3 tools/build-document-ui.py` in a CMake/C++ build environment with
 FreeType, SDL2 and SDL2_image. This downloads pinned RmlUi and LunaSVG sources;
 extra CMake options can follow `--`. The shared library and its runtime

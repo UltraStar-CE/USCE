@@ -1,0 +1,23 @@
+name: Document frontend
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/document-ui.yml'
+      - 'src/frontend/**'
+      - 'src/base/UDocumentUI.pas'
+      - 'game/frontends/**'
+      - 'tools/build-document-ui.py'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-image-dev libfreetype6-dev libgl-dev xvfb xauth
+      - run: python3 tools/build-document-ui.py -- -DUSCE_FRONTEND_TESTS=ON
+      - run: xvfb-run -a ctest --test-dir build/document-frontend --output-on-failure
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
