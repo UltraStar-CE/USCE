@@ -2653,8 +2653,9 @@ begin
     end;
   end;
 
-  for I := 0 to PlayersPlay - 1 do
-    Player[I].CollectUnpitchedScore(ScreenSong.Mode = smMedley);
+  if Ini.ShowRapScore = 1 then
+    for I := 0 to PlayersPlay - 1 do
+      Player[I].CollectUnpitchedScore(ScreenSong.Mode = smMedley);
 
   // Keep the chart and medley boundaries available after stopping the lyric clock.
   FPartyReachedChartEnd := (Party.bPartyGame or (ScreenSong.Mode = smPartyTournament)) and
