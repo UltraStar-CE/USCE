@@ -274,6 +274,8 @@ type
       ExternalSongSearch: integer;
       SyncerPort: integer;
       PartyEditable: string;
+      ExternalSongEditor: integer;
+      ExternalSongEditorPaths: array[0..3] of UTF8String;
       PartyPopup:     integer;
       PartyJokers, PartyJokerCost, PartyJokerChoice: integer;
       PartyHighscores, PartyReactions: integer;
@@ -503,6 +505,7 @@ const
   IDuetScores:    array[0..3] of UTF8String = ('Off', 'Separate', 'Combined', 'Both');
   ITopScores:     array[0..1] of UTF8String = ('All', 'Player');
   IExternalSongSearch: array[0..1] of UTF8String = ('Off', 'On');
+  IExternalSongEditor: array[0..3] of UTF8String = ('Off', 'UltraStar Manager', 'USDB Syncer Preview', 'Custom');
   IOnSongClick:   array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   sStartSing = 0;
   sSelectPlayer = 1;
@@ -2342,6 +2345,9 @@ begin
   SyncerPort := StrToIntDef(Copy(LegacySyncerAddress, LastDelimiter(':', LegacySyncerAddress) + 1, MaxInt), 0);
   SyncerPort := IniFile.ReadInteger('ExternalSongTools', 'SyncerPort', SyncerPort);
   if (SyncerPort < 0) or (SyncerPort > 65535) then SyncerPort := 0;
+  ExternalSongEditor := ReadArrayIndex(IExternalSongEditor, IniFile, 'ExternalSongTools', 'Editor', IGNORE_INDEX, 'Off');
+  for I := Low(ExternalSongEditorPaths) to High(ExternalSongEditorPaths) do
+    ExternalSongEditorPaths[I] := IniFile.ReadString('ExternalSongTools', 'EditorPath' + IntToStr(I), '');
 
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
@@ -2613,6 +2619,9 @@ begin
     IniFile.WriteString('ExternalSongTools', 'Search', IExternalSongSearch[ExternalSongSearch]);
     IniFile.WriteInteger('ExternalSongTools', 'SyncerPort', SyncerPort);
     IniFile.DeleteKey('ExternalSongTools', 'SyncerAddress');
+    IniFile.WriteString('ExternalSongTools', 'Editor', IExternalSongEditor[ExternalSongEditor]);
+    for I := Low(ExternalSongEditorPaths) to High(ExternalSongEditorPaths) do
+      IniFile.WriteString('ExternalSongTools', 'EditorPath' + IntToStr(I), ExternalSongEditorPaths[I]);
 
     //OnSongClick
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
