@@ -30,7 +30,7 @@ unit UScreenSongJumpto;
 
 interface
 
-uses UFilterPresets, UMenu, USongs, USong, UThemes, sdl2, SysUtils, Classes, UMenuButton;
+uses UFilterPresets, UMenu, USongs, USong, UThemes, UShortcutKeys, sdl2, SysUtils, Classes, UMenuButton;
 
 const
   FILTER_SLOTS = 3;
@@ -477,7 +477,7 @@ var S: integer;
 begin
   Result := true;
   if not PressedDown then Exit;
-  if (PressedKey = SDLK_SPACE) and (SDL_GetModState and KMOD_CTRL <> 0) then
+  if (PressedKey = SDLK_SPACE) and (ShortcutModState and KMOD_CTRL <> 0) then
   begin
     FlushChanges;
     UpdateSuggestions;
@@ -496,7 +496,7 @@ begin
     Exit;
   end;
     end;
-  if SDL_GetModState and KMOD_ALT <> 0 then
+  if ShortcutModState and KMOD_ALT <> 0 then
   begin
     case PressedKey of
       SDLK_c: begin ActivateAction(1); Exit; end;
@@ -514,7 +514,7 @@ begin
   case PressedKey of
     SDLK_F1: ScreenPopupHelp.ShowPopup;
     SDLK_TAB:
-      if SDL_GetModState and KMOD_SHIFT <> 0 then MoveFocus(-1) else MoveFocus(1);
+      if ShortcutModState and KMOD_SHIFT <> 0 then MoveFocus(-1) else MoveFocus(1);
     SDLK_ESCAPE: begin Visible := false; AudioPlayback.PlaySound(SoundLib.Back); end;
     SDLK_RETURN: if fFocus < Length(fRows) then Visible := false
                  else ActivateAction(fFocus - Length(fRows));
@@ -785,7 +785,7 @@ var I: integer; X, Y, W, H, Z: real;
 begin
   UpdateFilter;
   UpdateSuggestions;
-  if fLockShortcutPending and (SDL_GetModState and KMOD_ALT = 0) then
+  if fLockShortcutPending and (ShortcutModState and KMOD_ALT = 0) then
   begin
     fLockShortcutPending := false;
     FlushChanges;

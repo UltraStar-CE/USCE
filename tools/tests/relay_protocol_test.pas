@@ -1,6 +1,6 @@
 program relay_protocol_test;
 {$MODE Delphi}{$H+}{$ASSERTIONS ON}
-uses Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol;
+uses Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol, UPhoneAudioSnapshot;
 type
   TProbe = class
     Sent, Received: TJSONArray;
@@ -37,6 +37,158 @@ procedure Game(const Text: string);
 begin
   Data := GetJSON(Text);
   try Assert(Adapter.FromGame(TJSONObject(Data))); finally Data.Free; end;
+end;
+
+procedure CheckLiveAudio;
+var
+  Instrumental: string;
+  Start: TJSONObject;
+  Stream: TFileStream;
+  Bytes: RawByteString;
+  First, J: integer;
+
+  procedure Request(Seq, Song: integer; const Source, Expected: string);
+  begin
+    Relay('{"type":"song.preview.request","purpose":"game-audio","requestId":"live","songId":' +
+      IntToStr(Song) + ',"songSeq":' + IntToStr(Seq) + ',"audioSource":"' + Source + '"}');
+    if Expected = '' then
+    begin
+      Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('type', '') = 'song.preview.error');
+      Exit;
+    end;
+    Adapter.TickMedia;
+    Adapter.TickMedia;
+    Assert(DecodeStringBase64(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('data', '')) = Expected);
+    Adapter.TickMedia;
+  end;
+begin
+  Instrumental := GetTempFileName;
+  try
+    Stream := TFileStream.Create(Instrumental, fmCreate);
+    Bytes := 'backing';
+    try Stream.WriteBuffer(Bytes[1], Length(Bytes)); finally Stream.Free; end;
+    First := Probe.Sent.Count;
+    Start := TJSONObject.Create(['type', 'song.started', 'songId', 7, 'songSeq', 22,
+      'audioSource', 'audio', 'vocalsPercent', 100, 'audioPath', MediaPath, 'instrumentalPath', Instrumental]);
+    try Assert(Adapter.FromGame(Start)); finally Start.Free; end;
+    Game('{"type":"score.snapshot","songSeq":22,"audioSource":"instrumental","vocalsPercent":43,"players":[]}');
+    Relay('{"type":"song.state.request"}');
+    for J := First to Probe.Sent.Count - 1 do
+    begin
+      Assert(Probe.Sent.Items[J].FindPath('audioPath') = nil);
+      Assert(Probe.Sent.Items[J].FindPath('instrumentalPath') = nil);
+    end;
+    Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('audioSource', '') = 'instrumental');
+    Game('{"type":"song.position","songSeq":22,"mediaStartUs":7500000}');
+    Relay('{"type":"bridge.disconnected"}');
+    First := Probe.Sent.Count;
+    Relay('{"type":"room.resumed","roomId":"room","displayCode":"TEST","hostToken":"private"}');
+    Start := nil;
+    for J := First to Probe.Sent.Count - 1 do
+      if TJSONObject(Probe.Sent.Items[J]).Get('type', '') = 'song.started' then
+        Start := TJSONObject(Probe.Sent.Items[J]);
+    Assert(Assigned(Start));
+    Assert(Start.Get('audioSource', '') = 'instrumental');
+    Assert(Start.Get('vocalsPercent', -1) = 43);
+    Assert(Start.Get('songId', -1) = 7);
+    Assert(Start.Get('mediaStartUs', int64(0)) = 7500000);
+    Request(22, 7, 'instrumental', 'backing');
+    Request(22, 7, 'audio', 'abcdefghij');
+    Request(21, 7, 'instrumental', '');
+    Request(22, 8, 'audio', '');
+    Request(22, 7, 'unknown', '');
+    Game('{"type":"song.ended","songSeq":22}');
+    Request(22, 7, 'audio', '');
+  finally DeleteFile(Instrumental); end;
+end;
+
+procedure CheckLargeRoom;
+var
+  Roster: TJSONObject;
+  Players: TJSONArray;
+  Owners: TPhoneSnapshotOwners;
+  I: integer;
+  Lane: TJSONData;
+begin
+  Roster := TJSONObject.Create(['type', 'remote.players.snapshot']);
+  try
+    Players := TJSONArray.Create;
+    Roster.Add('players', Players);
+    for I := 1 to 574 do
+      Players.Add(TJSONObject.Create(['playerId', IntToStr(I), 'slot', 0,
+        'name', StringOfChar('x', 240)]));
+    Players.Add(TJSONObject.Create(['playerId', 'old', 'slot', 1, 'connected', false]));
+    Players.Add(TJSONObject.Create(['playerId', 'last', 'slot', 24, 'role', 'singer']));
+    Assert(Length(Roster.AsJSON) > 128 * 1024);
+    Adapter.FromRelay(Roster);
+    Relay('{"type":"settings.update","playerId":"last"}');
+    Assert(Probe.Last.Get('slot', 0) = 24, 'Last participant keeps its mic');
+    Assert(ReadPhoneSnapshot(Roster, Owners));
+    Assert((Owners[0] = '') and (Owners[23] = 'last'));
+    Lane := GetJSON(PhoneLaneSnapshot(Owners[23]));
+    try
+      Assert(Length(Lane.AsJSON) < 256);
+      Assert(TJSONObject(Lane).Arrays['players'].Objects[0].Get('slot', 0) = 1);
+      Assert(TJSONObject(Lane).Arrays['players'].Objects[0].Get('playerId', '') = 'last');
+    finally Lane.Free; end;
+    Players.Clear;
+    Assert(ReadPhoneSnapshot(Roster, Owners));
+    Lane := GetJSON(PhoneLaneSnapshot(Owners[23]));
+    try Assert(TJSONObject(Lane).Arrays['players'].Count = 0);
+    finally Lane.Free; end;
+  finally Roster.Free; end;
+end;
+
+procedure VerifyLyricLine(LineIndex: integer; const Text: UTF8String; Concealed: boolean);
+var
+  Notes: TRemoteLyricNotes;
+  Event, Outgoing, Track: TJSONObject;
+  Tracks: TJSONArray;
+  I: integer;
+begin
+  SetLength(Notes, 2);
+  Notes[0].Text := 'first "part"';
+  Notes[0].StartUs := 1100000;
+  Notes[0].EndUs := 1300000;
+  Notes[0].Pitched := true;
+  Notes[1].Text := 'second part';
+  Notes[1].StartUs := 1300000;
+  Notes[1].EndUs := 1400000;
+  Notes[1].Pitched := false;
+  Event := TJSONObject.Create(['type', 'song.lyrics', 'songSeq', 1, 'mediaStartUs', 2000000]);
+  try
+    Tracks := TJSONArray.Create;
+    Event.Add('tracks', Tracks);
+    Tracks.Add(RemoteLyricTrack(0, LineIndex, 2100000, Text, Notes, Concealed));
+    Game(Event.AsJSON);
+  finally
+    Event.Free;
+  end;
+  Outgoing := TJSONObject(Probe.Sent.Items[Probe.Sent.Count - 1]);
+  Assert(Outgoing.Get('type', '') = 'song.lyrics');
+  Assert(Outgoing.Get('songSeq', 0) = 1);
+  Assert(Outgoing.Get('mediaStartUs', int64(0)) = 2000000);
+  Track := Outgoing.Arrays['tracks'].Objects[0];
+  Assert(Track.Get('track', -1) = 0);
+  Assert(Track.Get('line', -1) = LineIndex);
+  Assert(Track.Get('restUntilUs', int64(0)) = 2100000);
+  Assert(Track.Arrays['notes'].Count = Length(Notes));
+  if Concealed then
+    Assert(Track.Get('text', 'missing') = '', 'Hidden current line must carry no lyric text')
+  else
+    Assert(Track.Get('text', 'missing') = Text, 'Ordinary lyrics must remain visible');
+  for I := 0 to High(Notes) do
+    with Track.Arrays['notes'].Objects[I] do
+    begin
+      if Concealed then
+        Assert(Get('text', 'missing') = '', 'Hidden note must carry no syllable text')
+      else
+        Assert(Get('text', 'missing') = Notes[I].Text);
+      Assert(Get('startUs', int64(0)) = Notes[I].StartUs);
+      Assert(Get('endUs', int64(0)) = Notes[I].EndUs);
+      Assert(Find('pitched') <> nil);
+      Assert(Get('pitched', not Notes[I].Pitched) = Notes[I].Pitched);
+    end;
 end;
 
 begin
@@ -123,7 +275,9 @@ begin
 
     Game('{"type":"song.started","songSeq":1,"mediaStartUs":2000000}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('hostSongStartUs', int64(0)) = TestClock - 2000000);
-    Game('{"type":"song.lyrics","songSeq":1,"lines":[]}');
+    VerifyLyricLine(0, 'Ordinary first lyric', false);
+    VerifyLyricLine(1, 'Selected concealed lyric', true);
+    VerifyLyricLine(2, 'Ordinary lyric returns', false);
     Game('{"type":"song.position","songSeq":1,"mediaStartUs":3000000,"hostStateUs":120000000,"scoringSongTimeUs":2980000}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('hostStateUs', int64(0)) = 120000000,
       'I/O processing must preserve the game-thread clock capture');
@@ -152,6 +306,7 @@ begin
       Snapshot.Add('library', TJSONArray.Create);
       Snapshot.Arrays['library'].Add(TJSONObject.Create(['songId', 7, 'audioPath', MediaPath]));
       try Assert(Adapter.FromGame(Snapshot)); finally Snapshot.Free; end;
+      CheckLiveAudio;
       Relay('{"type":"song.preview.request","requestId":"media","songId":7,"purpose":"song-preview","rangeStart":2,"rangeEnd":5}');
       Adapter.TickMedia;
       Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('statusCode', 0) = 206);
@@ -241,6 +396,7 @@ begin
     for I := Before to Probe.Sent.Count - 1 do
       Assert(TJSONObject(Probe.Sent.Items[I]).Get('type', '') <> 'continuous.handoff',
         'Started songs must not replay an obsolete confirmation request');
+    CheckLargeRoom;
   finally Adapter.Free; Probe.Free; end;
   WriteLn('Native relay protocol: profile/slot merge, controls, clocks, state authority, privacy and ended-song replay passed');
 end.

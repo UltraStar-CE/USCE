@@ -16,7 +16,7 @@ uses
   UPathUtils,
   UFilesystem,
   IniFiles,
-  SysUtils;
+  StrUtils, SysUtils;
 
 type
   TKeymap = record
@@ -357,6 +357,15 @@ begin
               InvalidEntry := true;
             end else
             begin
+              {$IFDEF DARWIN}
+              if (SL.Count = 2) and SameText(SL[0], 'CTRL') and SameText(SL[1], 'TAB') then
+                SL[0] := 'SHIFT'
+              else if (SL.Count >= 2) and SameText(SL[0], 'CTRL') and
+                (IndexText(SL[SL.Count - 1], ['M','W','H','Q','SPACE']) < 0) and
+                not ((SL.Count >= 3) and SameText(SL[1], 'SHIFT') and
+                  (IndexText(SL[SL.Count - 1], ['2','3','4','5','6']) >= 0)) then
+                SL[0] := 'COMMAND';
+              {$ENDIF}
               inc(ActKey);
               SetLength(Entry[I-1].Sections[ActSection].Keys, ActKey +1);
               Entry[I-1].Sections[ActSection].Keys[ActKey].Text := S.ValueFromIndex[E];
@@ -390,6 +399,11 @@ function THelp.GetKeyTranslation(const Key: string): string;
 var
   I: Integer;
 begin
+  {$IFDEF DARWIN}
+  if SameText(Key, 'COMMAND') then Exit('Command');
+  if SameText(Key, 'ALT') then Exit('Option');
+  if SameText(Key, 'RETURN') then Exit('Return');
+  {$ENDIF}
   // The selected language also labels keys in fallback help topics.
   for I := 0 to High(KeyNames) do
     if SameText(KeyNames[I].Key, Key) and (KeyNames[I].Translation <> '') then

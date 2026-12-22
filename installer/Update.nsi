@@ -195,6 +195,8 @@ Function pageVersionCheck
 		Push "$3"
 			Call ReadFileLine
 		Pop $1
+		${StrRep} $1 $1 "$\r" ""
+		${StrRep} $1 $1 "$\n" ""
 		StrCpy $online_version $1 ; store for late use
 		Delete "$3"
 		
@@ -204,6 +206,10 @@ Function pageVersionCheck
 			Goto Failed
 		
 		${VersionCompare} "$installed_version" "$online_version" $R1
+		; A stable release supersedes the same numbered development build.
+		${If} $installed_version == "$online_version Dev"
+			StrCpy $R1 "2"
+		${EndIf}
 		${If} $R1 == "0"
 			StrCpy $finish_message "$(update_check_equal)"
 			StrCpy $skipdownload "1"

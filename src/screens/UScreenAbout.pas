@@ -190,7 +190,21 @@ var
   S: UTF8String;
 begin
   ShowCreditsRequested := true;
-  S := 'Thank you to everyone who contributed to UltraStar Deluxe, including pre-Github contributors: alexanders, blindy, brunzel, canni, hennymcc, jaybinks, krueger, mezzox, mischi, mog, and whiteshark                                                                   Thanks to all our more recent contributors: s09bQ5, basisbit, barbeque-squared, RattleSN4K3, dgruss, AlexanderS, DeinAlptraum, daniel-j, complexlogic, bohning, HermannDppes, TheNailDev, ePirat, brianch, memcopy, kamischi, rhaamo, TheNotary, GaryCXJk, shazzzzam, jose1711, mrtnmtth, sleumas2000, tobijdc, pkerling, mkinoo, ricardosdl, jmfergeau, PonPonTheDreambunny, sarrchri, j-lag, hoehermann, finn-wa, Goostav5, letscodehu, raulmt, luto, douardda, marcszy91, seigneurfuo, DoubleDee73, mobacon, Bronkoknorb, Travisrowe, qamil95, gitter-badger, taligentx, samcarton, and everyone who helped with reporting bugs, testing, translating, creating themes or in any other way!';
+  S := 'UltraStar Community Edition:\n' +
+    'Daniel Gruss, Tycho Schottdorf, Wiccio, Supergecki, Thallion\n\n' +
+    'UltraStar Deluxe & UltraStar:\n' +
+    'corvus5, Karl-Michael Schindler, Tobias Gunkel, s09bQ5, basisbit, Philipp Steinhardt, ' +
+    'barbeque-squared, Jay Binks, Daniel Gruss, bohning, mog, complexlogic, RattleSN4K3, ' +
+    'blindy, canni, brianch, eddie-0815, Alexander S., mota, AlexanderS, DeinAlptraum, ' +
+    'daniel-j, Alexander Eckart, f1fth_freed0m, HermannDppes, TheNailDev, ePirat, memcopy, ' +
+    'rhaamo, mezzox, Wiccio, Yannis4444, Benedikt Krueger, crazy_joker, davidus01, Jesper ' +
+    'Almstrom, lotanrm, GaryCXJk, McLP, TheNotary, jose1711, nexus89, shazzzzam, tomkenner, ' +
+    'mrtnmtth, sleumas2000, finn-wa, GogolNr1, Goostav5, gunchleoc, hoehermann, j-lag, jekatt, ' +
+    'jmfergeau, mkinoo, pkerling, PonPonTheDreambunny, ricardosdl, sarrchri, tobijdc, andy5995, ' +
+    'Bronkoknorb, Christoph, diogotcorreia, douardda, DoubleDee73, Kapouy, letscodehu, luto, ' +
+    'Marcus Haehnel, mawiak, mobacon, philocalyst, qamil95, raulmt, samcarton, seigneurfuo, ' +
+    'skerit, sresjure, taligentx, Travisrowe, Tycho Schottdorf, profoX, d0ccrazy, ' +
+    'elBandito07, flokuep, hawkear,\nUltraStar Deluxe World Party MOD team';
 
   // Assign text to the about text control. Some code paths set Text[0],
   // some store the index in TextOverview — update both to be safe.

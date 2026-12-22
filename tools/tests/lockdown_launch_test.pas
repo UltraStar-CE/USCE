@@ -1,12 +1,14 @@
 program Launch;
 {$mode Delphi}{$codepage utf8}
-uses Classes,SysUtils,UCommandLine,ULockdownLaunch,ULibraryLockdown,UPlaylist,USong;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UCommandLine,ULockdownLaunch,ULibraryLockdown,UPlaylist,USong;
 var P:TCMDParams;Lists:APlaylist;LibrarySongs:array of TSong;Selected,LibraryList:TList;Error:UTF8String;I,PlaylistIndex:integer;
 procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.Create(Msg);end;
 begin
  SetMultiByteConversionCodePage(CP_UTF8);
  if ParamCount>0 then begin
    P:=TCMDParams.Create;
+   if (ParamCount = 1) and (SameText(ParamStr(1), '-askplayers') or SameText(ParamStr(1), '-showscores')) then
+     Check(P.StartupError = '-askplayers and -showscores require -song', 'missing -song');
    Writeln('lock=',Ord(P.Lockdown),' playlist=',P.PlaylistName,' error=',P.StartupError);
    Writeln('settings=',P.PlaybackResults,',',P.PlaybackHighScores,',',P.PlaybackSongDisplay,',',P.PlaybackSingingDisplay);
    if P.LockdownPassword<>'' then Writeln('password-set');

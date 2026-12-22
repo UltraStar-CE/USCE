@@ -23,17 +23,19 @@ targetarch="${ARCH-$(uname -m)}"
 if [ "$targetarch" == "x86_64" ]; then
 	imagename="usce/buildenv:bookworm"
 	from="debian:bookworm"
-	fpcpackage="https://sourceforge.net/projects/freepascal/files/Linux/3.2.2/fpc-3.2.2.x86_64-linux.tar"
 	prefixcmd="linux64"
+	platform="linux/amd64"
+elif [ "$targetarch" == "aarch64" ]; then
+	imagename="usce/buildenv:bookworm-aarch64"
+	from="debian:bookworm"
+	prefixcmd="linux64"
+	platform="linux/arm64"
 else
 	echo "Unsupported architecture: $targetarch"
 	exit 1
 fi
 
-replacements="
-	s!%%from%%!$from!g;
-	s!%%fpcpackage%%!$fpcpackage!g;
-"
+replacements="s!%%from%%!$from!g"
 
 if [ "$only_dockerfile" = 1 ] ; then
 	sed -r "$replacements" Dockerfile.in
@@ -47,12 +49,12 @@ if docker -v > /dev/null && ! docker version >/dev/null 2>&1 ; then
 fi
 
 if [ -z "$use_existing" ] ; then
-	sed -r "$replacements" Dockerfile.in | $SUDO docker build --force-rm=true --rm -t "$imagename" -
+	sed -r "$replacements" Dockerfile.in | $SUDO docker build --platform "$platform" --force-rm=true --rm -t "$imagename" -
 else
 	imagename="$use_existing"
 fi
 
-$SUDO docker run --rm ${USCE_DOCKER_TTY--it} \
+$SUDO docker run --rm --platform "$platform" ${USCE_DOCKER_TTY--it} \
 	-v "$(realpath ../..):/src" \
 	-v "/etc/passwd:/etc/passwd:ro" \
 	-v "/etc/group:/etc/group:ro" \

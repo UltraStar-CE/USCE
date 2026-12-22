@@ -1,4 +1,22 @@
-# USCE Flatpak test bundles
+# USCE Flatpak bundles
+
+Starting with USCE 2026.12.1, these links follow the latest stable GitHub release.
+
+- [Flatpak for x86-64](https://github.com/UltraStar-CE/USCE/releases/latest/download/USCE-linux-flatpak-x86_64.flatpak)
+- [Flatpak for ARM64](https://github.com/UltraStar-CE/USCE/releases/latest/download/USCE-linux-flatpak-aarch64.flatpak)
+- [SHA256SUMS](https://github.com/UltraStar-CE/USCE/releases/latest/download/SHA256SUMS)
+
+Verify the download and install it. For example, on x86-64:
+
+```sh
+sha256sum --ignore-missing -c SHA256SUMS
+flatpak install --user ./USCE-linux-flatpak-x86_64.flatpak
+flatpak run io.github.ultrastar_ce.USCE
+```
+
+Add the Flathub runtime remote if `org.freedesktop.Platform` is missing.
+
+## Test bundles
 
 The [Flatpak bundle workflow](https://github.com/UltraStar-CE/USCE/actions/workflows/flatpak.yml) builds the checked-out USCE commit for x86-64 and ARM64. Download the artifact for your architecture and extract it.
 
@@ -18,7 +36,7 @@ flatpak run io.github.ultrastar_ce.USCE -songpath "$(xdg-user-dir MUSIC)/Karaoke
 
 The package uses SDL audio through PulseAudio or PipeWire's PulseAudio service.
 It requests network access for optional phone microphones, companion views and
-online features. projectM visualizations and presets are included.
+online features. Only the x86_64 build includes projectM visualizations and presets.
 
 Select a webcam and enable its preview in USCE to request access through the
 desktop's Camera portal. The desktop may remember your choice. This requires a

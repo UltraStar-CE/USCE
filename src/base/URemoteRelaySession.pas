@@ -46,7 +46,7 @@ function NormalizeRelayHostUrl(const Url: string): string;
 
 implementation
 
-uses jsonparser, UCompanionViews;
+uses jsonparser, UCompanionViews, URemoteMicSlots;
 
 function NormalizeRelayHostUrl(const Url: string): string;
 var Address, Scheme, Query: string;
@@ -155,10 +155,10 @@ begin
   // Advertise only implemented capabilities. Catalog/Party will be added as
   // their handlers move into the game; this session alone is not feature parity.
   Message := TJSONObject.Create(['type', 'host.hello', 'gameVersion', FGameVersion,
-    'bridgeVersion', 'usce-native', 'maxPlayers', 12]);
+    'bridgeVersion', 'usce-native', 'maxPlayers', MaxPhoneMicSlots]);
   try
     Capabilities := TJSONArray.Create(['remoteControl', 'clockSync',
-      'p2pDataChannel', 'rawPcmV1', 'audioCalibrationV1']);
+      'p2pDataChannel', 'rawPcmV1', 'audioCalibrationV1', 'managedCompanionRolesV1', 'wideMicSlotsV1']);
     Message.Add('capabilities', Capabilities);
     if FCaptureTimestamps then Capabilities.Add('captureTimestampsV1');
     if FPhoneThreshold then Capabilities.Add('phoneThresholdV1');

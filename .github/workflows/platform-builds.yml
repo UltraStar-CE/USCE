@@ -52,8 +52,7 @@ jobs:
     env:
       USCE_RELEASE_VERSION: ${{ inputs.release-version }}
       USCE_BUILD_CHANNEL: development
-      FPC_VERSION: 3.2.2
-      FPC_SHA256: 8C255390544B051388B577EB61C6191A04883264AFE0E3369B3600A56DAF7BDE
+      FPC_VERSION: 3.2.4
       NSIS_VERSION: 3.05
       NSIS_SHA256: 1A3CC9401667547B9B9327A177B13485F7C59C2303D4B6183E7BC9E6C8D6BFDB
     steps:
@@ -99,23 +98,19 @@ jobs:
           path: |
             C:\FPC\${{ env.FPC_VERSION }}
             C:\Program Files (x86)\NSIS
-          key: windows-fpc-nsis-v1-${{ runner.arch }}-fpc-${{ env.FPC_VERSION }}-nsis-${{ env.NSIS_VERSION }}
+          key: windows-native-fpc-nsis-${{ hashFiles('tools/install-windows-fpc.py') }}-${{ runner.arch }}-fpc-${{ env.FPC_VERSION }}-nsis-${{ env.NSIS_VERSION }}
       - name: Install Dependencies
         if: steps.cache-fpc-nsis.outputs.cache-hit != 'true'
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
-          curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 --output fpc-installer.exe "https://downloads.freepascal.org/fpc/dist/$($env:FPC_VERSION)/i386-win32/fpc-$($env:FPC_VERSION).win32.and.win64.exe"
-          if ($LASTEXITCODE -ne 0) { throw 'Compiler download failed; refusing to execute a partial installer' }
+          $archive = "fpc-$($env:FPC_VERSION).x86_64-win64.tar"
+          curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 300 --output $archive "https://downloads.freepascal.org/fpc/dist/$($env:FPC_VERSION)/x86_64-win64/$archive"
+          if ($LASTEXITCODE -ne 0) { throw 'Win64 compiler download failed' }
+          python tools/install-windows-fpc.py $archive "C:/FPC/$env:FPC_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'Win64 compiler setup failed' }
           curl.exe --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 120 --output nsis-installer.exe "https://downloads.sourceforge.net/project/nsis/NSIS%203/$($env:NSIS_VERSION)/nsis-$($env:NSIS_VERSION)-setup.exe"
           if ($LASTEXITCODE -ne 0) { throw 'NSIS download failed; refusing to execute a partial installer' }
-          if ((Get-FileHash -Algorithm SHA256 fpc-installer.exe).Hash -ne $env:FPC_SHA256) { throw 'Unexpected FPC installer SHA256' }
           if ((Get-FileHash -Algorithm SHA256 nsis-installer.exe).Hash -ne $env:NSIS_SHA256) { throw 'Unexpected NSIS installer SHA256' }
-          $compilerInstaller = Start-Process -FilePath ".\\fpc-installer.exe" -WindowStyle Hidden -ArgumentList "/TYPE=full /VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /LOG=fpc-install.log" -PassThru
-          if (-not $compilerInstaller.WaitForExit(600000)) {
-            Stop-Process -Id $compilerInstaller.Id -Force
-            throw 'Compiler installation exceeded ten minutes'
-          }
-          if ($compilerInstaller.ExitCode -ne 0) { throw "Compiler installation failed: $($compilerInstaller.ExitCode)" }
           $nsisInstaller = Start-Process -FilePath ".\\nsis-installer.exe" -WindowStyle Hidden -ArgumentList "/S" -PassThru
           if (-not $nsisInstaller.WaitForExit(300000)) {
             Stop-Process -Id $nsisInstaller.Id -Force
@@ -158,10 +153,14 @@ jobs:
       - name: Build
         shell: msys2 {0}
         run: |
-          export PATH="$PATH:/c/FPC/3.2.2/bin/i386-win32"
-          export FPCCFG="/c/FPC/3.2.2/bin/i386-win32/fpc.cfg"
-          export FPCDIR="/c/FPC/3.2.2"
-          export FPCMAKE="/c/FPC/3.2.2/bin/i386-win32/fpcmake"
+          set -e
+          export FPCDIR="/c/FPC/$FPC_VERSION"
+          export PATH="$PATH:$FPCDIR/bin/x86_64-win64:$FPCDIR/bin"
+          export FPCCFG="$FPCDIR/bin/x86_64-win64/fpc.cfg"
+          export FPCMAKE="$FPCDIR/bin/fpcmake.exe"
+          test "$(fpc -iV)" = "$FPC_VERSION"
+          test "$(fpc -iSP)" = x86_64
+          test "$(fpc -iTO)" = win64
           ./autogen.sh
           ./configure --with-opencv --with-libprojectM
           make
@@ -174,7 +173,7 @@ jobs:
           python tools/stage-phone-audio.py --platform windows --openssl-license /ucrt64/share/licenses/openssl/LICENSE
       - name: Test native library notifications
         env:
-          USCE_FPC: C:/FPC/3.2.2/bin/i386-win32/fpc.exe
+          USCE_FPC: C:/FPC/${{ env.FPC_VERSION }}/bin/x86_64-win64/fpc.exe
         run: python -m unittest discover -s tools -p "test_library*.py" -v
       - name: Verify packaged Windows DLL loading without development paths
         run: python tools/check_windows_runtime.py game
@@ -326,8 +325,22 @@ jobs:
       USCE_BUILD_CHANNEL: development
       USCE_DOCKER_TTY: ''
     needs: resolve
-    name: Build for Linux
-    runs-on: ubuntu-22.04
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            name: Build for Linux
+            runner: ubuntu-22.04
+            machine: 'Advanced Micro Devices X86-64'
+            suffix: ''
+          - arch: aarch64
+            name: Build for Linux (ARM64)
+            runner: ubuntu-24.04-arm
+            machine: AArch64
+            suffix: '-aarch64'
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -345,13 +358,13 @@ jobs:
         if: inputs.use-caches
         uses: actions/cache@v5
         with:
-          key: linux-docker-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
+          key: linux-docker-${{ matrix.arch }}-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
           path: |
             dists/linux/prefix
       - name: Install native test compiler
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fp-compiler
+          sudo apt-get install --no-install-recommends -y fp-compiler fp-units-fcl
       - name: Test video clock synchronization
         run: |
           mkdir -p build/video-tests
@@ -361,6 +374,16 @@ jobs:
         run: python3 -m unittest discover -s tools -p "test_library*.py" -v
       - name: Test SDL USB capture reacquisition
         run: python3 tools/test_sdl_capture_reconnect.py
+      - name: Test Party rules, results and Challenge standings
+        run: |
+          out=$(mktemp -d)
+          trap 'rm -rf "$out"' EXIT
+          for test in TestPartyLobby TestPartyOptions TestPartyRoundResults TestPartyRace \
+              TestTournamentBracket TestMedleySelection TestPartyMicHandoff \
+              TestPartyConfiguredRules TestPartyCheer TestPartyTicTacToe; do
+            fpc -Cr -Co -Fisrc -Fusrc/base -FU"$out" -FE"$out" "test/$test.pas"
+            "$out/$test"
+          done
       - name: Start container builder
         uses: docker/setup-buildx-action@v4
       - name: Generate Dockerfile
@@ -371,28 +394,72 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: dists/linux
-          cache-from: ${{ inputs.use-caches && 'type=gha' || '' }}
-          cache-to: ${{ inputs.use-caches && 'type=gha,mode=max,ignore-error=true' || '' }}
+          cache-from: ${{ inputs.use-caches && format('type=gha,scope=linux-{0}', matrix.arch) || '' }}
+          cache-to: ${{ inputs.use-caches && format('type=gha,scope=linux-{0},mode=max,ignore-error=true', matrix.arch) || '' }}
           load: true
           tags: usce/buildenv:latest
-      - name: Build
+      - name: Build Linux binaries
+        env:
+          ARCH: ${{ matrix.arch }}
+          ELF_MACHINE: ${{ matrix.machine }}
+        run: |
+          cd dists/linux
+          ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_RUN_SONG_TESTS=1 USCE_RUN_PARTY_TESTS=1 USCE_THEMES_DIR=/src/.release-themes/bundle make build
+          for binary in build/"$ARCH"/usr/bin/{usce,libusce-phone-audio.so}; do
+            LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
+          done
+      - name: Upload compiled binaries
+        if: inputs.release-version == ''
+        uses: actions/upload-artifact@v6
+        with:
+          name: USCE-linux-ci-${{ matrix.arch }}-${{ env.versionName }}
+          path: |
+            dists/linux/build/${{ matrix.arch }}/usr/bin/usce
+            dists/linux/build/${{ matrix.arch }}/usr/bin/libusce-phone-audio.so
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build and verify release AppImage
+        if: inputs.release-version != ''
+        env:
+          ARCH: ${{ matrix.arch }}
+          ELF_MACHINE: ${{ matrix.machine }}
+          IMAGE_NAME: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}.AppImage
         run: |
           cd dists/linux
           ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_THEMES_DIR=/src/.release-themes/bundle make compress
-          mv USCE*.AppImage ../../USCE-linux-${{ env.versionName }}.AppImage
+          image="USCE-$ARCH.AppImage"
+          LC_ALL=C readelf -h "$image" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
+          "./$image" --appimage-extract >/dev/null
+          for binary in squashfs-root/usr/bin/{usce,libusce-phone-audio.so}; do
+            LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
+          done
+          test -f squashfs-root/usr/share/usce/runtime/native-licenses.txt
+          test -f squashfs-root/usr/share/usce/themes/BUNDLE-SOURCE.json
+          mv "$image" "../../$IMAGE_NAME"
       - name: Upload Image Artifact
+        if: inputs.release-version != ''
         uses: actions/upload-artifact@v6
         with:
-          name: USCE-linux-${{ env.versionName }}
-          path: USCE-linux-${{ env.versionName }}.AppImage
+          name: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}
+          path: USCE-linux${{ matrix.suffix }}-${{ env.versionName }}.AppImage
           if-no-files-found: error
           retention-days: 7
 
   build_deb:
     needs: resolve
     if: inputs.release-version != ''
-    name: Build Ubuntu 22.04 package (amd64)
-    runs-on: ubuntu-22.04
+    name: Build native Linux downloads (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+            suffix: ''
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            suffix: '-arm64'
+    runs-on: ${{ matrix.runner }}
     env:
       USCE_RELEASE_VERSION: ${{ inputs.release-version }}
       USCE_BUILD_CHANNEL: development
@@ -407,8 +474,9 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fpc automake build-essential cmake ninja-build libssl-dev pkg-config libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev liblua5.3-dev fonts-dejavu-core dpkg-dev desktop-file-utils libjpeg-dev libgl-dev patchelf
+          sudo apt-get install -y fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia automake build-essential cmake ninja-build libssl-dev pkg-config libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev fonts-dejavu-core dpkg-dev desktop-file-utils libjpeg-dev libgl-dev patchelf
       - name: Build projectM 4
+        if: matrix.arch == 'amd64'
         env:
           PROJECTM_VERSION: 4.1.7
           PROJECTM_SHA: 16e4610b4d58981f7a2351faa58d507d3f40163a7b26ba81e19aec928c66641f
@@ -463,27 +531,53 @@ jobs:
       - name: Build native game
         run: |
           ./autogen.sh
-          PKG_CONFIG_PATH="$USCE_PROJECTM_PREFIX/lib/pkgconfig:$USCE_OPENCV_PREFIX/lib/pkgconfig" \
-            ./configure --prefix=/usr --with-opencv --with-libprojectM
+          export PKG_CONFIG_PATH="$USCE_OPENCV_PREFIX/lib/pkgconfig"
+          projectm=--without-libprojectM
+          if [[ -n "$USCE_PROJECTM_PREFIX" ]]; then
+            export PKG_CONFIG_PATH="$USCE_PROJECTM_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
+            projectm=--with-libprojectM
+          fi
+          ./configure --prefix=/usr --with-opencv "$projectm"
           make -j2
           v=$(python3 tools/generate-version.py)
           echo "versionName=${v/-dev./~dev.}" >> "$GITHUB_ENV"
       - name: Build and inspect Debian package
+        env:
+          DEB_ARCH: ${{ matrix.arch }}
         run: |
           python3 tools/build-deb.py --version "$versionName" --output deb-output --themes .release-themes/bundle --projectm-prefix "$USCE_PROJECTM_PREFIX" --opencv-prefix "$USCE_OPENCV_PREFIX"
+          test "$(dpkg-deb --field deb-output/*.deb Architecture)" = "$DEB_ARCH"
           python3 tools/check_deb_install.py deb-output/*.deb
           sudo apt-get install -y ./deb-output/*.deb
           ldd -r /usr/bin/usce | tee deb-linkage.txt
           if grep -E "not found|undefined symbol" deb-linkage.txt; then
             exit 1
           fi
-          grep -E "libprojectM-4.* => /usr/(bin/\.\./)?lib/usce/" deb-linkage.txt
+          if [[ "$DEB_ARCH" == amd64 ]]; then
+            grep -E "libprojectM-4.* => /usr/(bin/\.\./)?lib/usce/" deb-linkage.txt
+          fi
           grep -E "libopencv_videoio.* => /usr/(bin/\.\./)?lib/usce/" deb-linkage.txt
           usce -help
+      - name: Archive the native installation tree
+        env:
+          DEB_ARCH: ${{ matrix.arch }}
+        run: |
+          set -o pipefail
+          mkdir binary-output
+          dpkg-deb --extract deb-output/*.deb binary-output
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" \
+            -C binary-output -cf - usr | gzip -n > "USCE-linux-binary-$DEB_ARCH-$versionName.tar.gz"
+      - name: Upload native binary archive
+        uses: actions/upload-artifact@v6
+        with:
+          name: USCE-linux-binary-${{ matrix.arch }}-${{ env.versionName }}
+          path: USCE-linux-binary-${{ matrix.arch }}-${{ env.versionName }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload Debian package
         uses: actions/upload-artifact@v6
         with:
-          name: USCE-linux-deb-${{ env.versionName }}
+          name: USCE-linux-deb${{ matrix.suffix }}-${{ env.versionName }}
           path: deb-output/*.deb
           if-no-files-found: error
           retention-days: 7

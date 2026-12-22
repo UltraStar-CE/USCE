@@ -27,27 +27,6 @@ build-options:
   cflags: -gdwarf-3
   cxxflags: -gdwarf-3
 modules:
-  - name: lua
-    buildsystem: simple
-    build-commands:
-      - |
-        cd src
-        for source in *.c; do
-          case "$source" in lua.c|luac.c|onelua.c) continue ;; esac
-          cc $CPPFLAGS $CFLAGS -DLUA_USE_LINUX -fPIC -c "$source"
-        done
-        cc $LDFLAGS -shared -Wl,-soname,liblua5.4.so.0 -o liblua5.4.so.0 *.o -lm -ldl
-        install -Dm755 liblua5.4.so.0 /app/lib/liblua5.4.so.0
-        ln -s liblua5.4.so.0 /app/lib/liblua5.4.so
-        install -Dm644 lua.h luaconf.h lualib.h lauxlib.h -t /app/include/lua5.4
-        install -d /app/lib/pkgconfig
-        printf '%s\n' 'Name: Lua' 'Description: Lua programming language' 'Version: 5.4.9' 'Libs: -L/app/lib -llua5.4' 'Cflags: -I/app/include/lua5.4' > /app/lib/pkgconfig/lua5.4.pc
-        install -Dm644 ../doc/readme.html /app/share/licenses/io.github.ultrastar_ce.USCE/lua/readme.html
-    sources:
-      - type: archive
-        url: https://www.lua.org/ftp/lua-5.4.9.tar.gz
-        sha256: 2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6
-
   - name: SDL2_image
     buildsystem: cmake-ninja
     builddir: true
@@ -64,6 +43,7 @@ modules:
         sha256: 393f5efb50536ec13ca4f4affb69cc9966d3c3f969e6c5e701faddf9f9785381
 
   - name: projectM
+    only-arches: [x86_64]
     buildsystem: cmake-ninja
     builddir: true
     config-opts:
@@ -121,7 +101,11 @@ modules:
       - printf '%s\n' "-Fl$(dirname "$(gcc -print-file-name=crtbegin.o)")" >> fpc.cfg
       - ln -s ../fpc.cfg src/fpc.cfg
       - ./autogen.sh
-      - ./configure --prefix=/app --without-portaudio --with-opencv --with-libprojectM --enable-camera-portal
+      - |
+        # ARM64 uses the OpenGL ES renderer by default.
+        projectm=--without-libprojectM
+        if [ "$(uname -m)" = x86_64 ]; then projectm=--with-libprojectM; fi
+        ./configure --prefix=/app --without-portaudio --with-opencv "$projectm" --enable-camera-portal
       - python3 tools/bundle-themes.py bundle --source flatpak-sources/themes --destination flatpak-themes
       - |
         cmake -S native/phone-audio -B phone-flatpak -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
@@ -138,18 +122,20 @@ modules:
         install -Dm644 flatpak-sources/json/LICENSE.MIT /app/share/licenses/io.github.ultrastar_ce.USCE/nlohmann-json/LICENSE.MIT
       # FPC passes these flags to ld directly rather than through gcc.
       - make -j"$FLATPAK_BUILDER_N_JOBS" LDFLAGS='-z relro -z now --as-needed'
-      - make install USCE_THEMES_DIR="$PWD/flatpak-themes"
+      - make install USCE_THEMES_DIR="$PWD/flatpak-themes" USCE_INSTALL_DESKTOP_METADATA=no
       - |
         set -eu
         libraries=$(ldd /app/bin/usce)
         if printf '%s\n' "$libraries" | grep -F 'not found'; then
           exit 1
         fi
-        printf '%s\n' "$libraries" | grep -F 'libprojectM-4.so'
+        if [ "$(uname -m)" = x86_64 ]; then
+          printf '%s\n' "$libraries" | grep -F 'libprojectM-4.so'
+          test -d /app/share/usce/visuals/projectM/presets
+        fi
         printf '%s\n' "$libraries" | grep -F 'libopencv_imgproc.so'
         printf '%s\n' "$libraries" | grep -F 'libgstapp-1.0.so'
         gst-inspect-1.0 pipewire | grep -F pipewiredeviceprovider
-        test -d /app/share/usce/visuals/projectM/presets
       - install -Dm644 LICENSE /app/share/licenses/io.github.ultrastar_ce.USCE/usce/LICENSE
       - install -Dm644 icons/usce-icon_256.png /app/share/icons/hicolor/256x256/apps/io.github.ultrastar_ce.USCE.png
       - install -d /app/share/applications /app/share/metainfo
@@ -158,6 +144,7 @@ modules:
         sed -e 's|<id>org.ultrastarce.usce</id>|<id>io.github.ultrastar_ce.USCE</id>|' \
             -e 's|>usce.desktop<|>io.github.ultrastar_ce.USCE.desktop<|' \
             -e 's|<project_license>GPL-2.0</project_license>|<project_license>GPL-2.0-only</project_license>|' \
+            -e '/^[[:space:]]*<\/description>$/i\    <p>To add songs, copy them into ~/.var/app/io.github.ultrastar_ce.USCE/.usce/songs/. You can also use a song folder in your Music directory with the -songpath launch option.</p>' \
             dists/usce.appdata.xml > /app/share/metainfo/io.github.ultrastar_ce.USCE.metainfo.xml
     sources:
       - type: git

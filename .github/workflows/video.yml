@@ -45,7 +45,7 @@ jobs:
             fp-compiler fp-units-fcl fp-units-gfx fp-units-misc fp-units-multimedia \
             libsdl2-dev libsdl2-image-dev libfreetype6-dev libsqlite3-dev \
             libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev \
-            portaudio19-dev libportmidi-dev liblua5.3-dev \
+            portaudio19-dev \
             python3 ffmpeg xvfb xauth libgl1 libegl1 libgles2 \
             libgl1-mesa-dri libglx-mesa0 libegl-mesa0
       - name: Install libmpv
@@ -57,6 +57,11 @@ jobs:
           ./configure --enable-debug --without-opencv --${{ matrix.mpv }}-mpv
       - name: Build
         run: make
+      - name: Check song completion, lockdown and Party board rendering
+        if: matrix.mpv == 'without'
+        run: |
+          python3 tools/test_song_completion.py
+          python3 tools/tests/party_board_draw.py
       - name: Test rendering and video playback
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'

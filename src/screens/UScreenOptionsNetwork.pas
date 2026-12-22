@@ -44,20 +44,18 @@ uses
   UMusic,
   UThemes,
   UWebSDK,
-  sdl2;
+  UShortcutKeys, sdl2;
 
 type
   TScreenOptionsNetwork = class(TOptionsMenu)
   private
     RemoteDefaultViewIndex: integer;
-    RemoteDefaultViews: array of TCompanionView;
     RemoteBridgeServerUrlIndex: integer;
     RemoteEditingSlide: integer;
     RemoteEditingOriginal: UTF8String;
     RemoteEditingText: UTF8String;
 
-    procedure RefreshCompanionViews;
-    procedure SelectCompanionView(Slide: integer; ForwardDirection: boolean);
+    procedure SelectCompanionView(ForwardDirection: boolean);
     function HasWebsiteConfig: boolean;
     function HasCurrentUser: boolean;
     function IsRemoteTextSlide(Slide: integer): boolean;
@@ -70,6 +68,7 @@ type
     procedure RefreshRemoteSlides;
     procedure StartRemoteTextEdit(Slide: integer);
     procedure StopRemoteTextEdit(Save: boolean);
+    procedure RefreshScrollRange;
     procedure SetWebsiteControlsVisible(WebsiteVisible, UserVisible: boolean);
 
   public
@@ -123,9 +122,6 @@ uses
 type
   InteractionID = (
     iRemoteEnabledSlide,
-    iRemoteFullSlide,
-    iRemoteCatalogSlide,
-    iRemoteRadioSlide,
     iRemoteDefaultViewSlide,
     iRemoteServerUrlSlide,
     iWebsiteSlide,
@@ -367,7 +363,7 @@ end;
 procedure TScreenOptionsNetwork.RefreshRemoteSlides;
 begin
   SelectsS[Ord(iRemoteEnabledSlide)].SetSelectOpt(Ini.RemoteBridgeEnabled);
-  RefreshCompanionViews;
+  SelectsS[Ord(iRemoteDefaultViewSlide)].SetSelectOpt(Ord(Ini.RemoteBridgeDefaultView));
   RefreshRemoteSlide(Ord(iRemoteServerUrlSlide), GetRemoteDisplayText(Ord(iRemoteServerUrlSlide)));
 end;
 
@@ -375,40 +371,11 @@ const
   CompanionViewLabels: array[TCompanionView] of string = (
     'SING_OPTIONS_NETWORK_REMOTE_FULL', 'SING_OPTIONS_NETWORK_REMOTE_CATALOG', 'SING_OPTIONS_NETWORK_REMOTE_RADIO');
 
-procedure TScreenOptionsNetwork.RefreshCompanionViews;
-var View: TCompanionView;
-    Labels: TUTF8StringArray;
-begin
-  Labels := nil;
-  SetLength(RemoteDefaultViews, 0);
-  for View := Low(TCompanionView) to High(TCompanionView) do
-  begin
-    SelectsS[Ord(iRemoteFullSlide) + Ord(View)].SetSelectOpt(Ini.RemoteBridgeViews[View]);
-    if Ini.RemoteBridgeViews[View] = 0 then Continue;
-    if View = Ini.RemoteBridgeDefaultView then RemoteDefaultViewIndex := Length(Labels);
-    SetLength(Labels, Length(Labels) + 1);
-    SetLength(RemoteDefaultViews, Length(Labels));
-    Labels[High(Labels)] := Language.Translate(CompanionViewLabels[View]);
-    RemoteDefaultViews[High(Labels)] := View;
-  end;
-  UpdateSelectSlideOptions(Ord(iRemoteDefaultViewSlide), Labels, RemoteDefaultViewIndex);
-  SelectsS[Ord(iRemoteDefaultViewSlide)].ShowArrows := Length(Labels) > 1;
-end;
-
-procedure TScreenOptionsNetwork.SelectCompanionView(Slide: integer; ForwardDirection: boolean);
-var View: TCompanionView;
+procedure TScreenOptionsNetwork.SelectCompanionView(ForwardDirection: boolean);
 begin
   AudioPlayback.PlaySound(SoundLib.Option);
   if ForwardDirection then InteractInc else InteractDec;
-  if Slide = Ord(iRemoteDefaultViewSlide) then
-    Ini.RemoteBridgeDefaultView := RemoteDefaultViews[RemoteDefaultViewIndex]
-  else
-  begin
-    View := TCompanionView(Slide - Ord(iRemoteFullSlide));
-    if (Ini.RemoteBridgeViewPolicy and AllCompanionViews) = 0 then Ini.RemoteBridgeViews[View] := 1;
-    Ini.NormalizeRemoteBridgeViews;
-    RefreshCompanionViews;
-  end;
+  Ini.RemoteBridgeDefaultView := TCompanionView(RemoteDefaultViewIndex);
   RemoteBridgeIPC.UpdateCompanionViews;
 end;
 
@@ -434,6 +401,7 @@ begin
   begin
     SetRemoteText(RemoteEditingSlide, RemoteEditingText);
     Ini.Save;
+    ApplyRemoteBridgeSettings;
   end
   else
     RefreshRemoteSlide(RemoteEditingSlide, GetRemoteDisplayText(RemoteEditingSlide));
@@ -443,6 +411,31 @@ begin
   RemoteEditingText := '';
 end;
 
+procedure TScreenOptionsNetwork.RefreshScrollRange;
+var
+  I: integer;
+  Bottom: real;
+begin
+  // LoadWidgets also runs before the scroll area has been sized.
+  if ScrollArea.H <= 0 then Exit;
+  for I := High(SelectsS) downto 0 do
+    if SelectsS[I].Visible then
+    begin
+      Bottom := SelectsS[I].YInit + SelectsS[I].H;
+      if Scrollable and (Abs(ScrollRatio * ScrollArea.H + ScrollArea.Y - Bottom) < 0.01) then Exit;
+      if Scrollable then ResetScroll;
+      Scrolling := false;
+      FreeAndNil(ScrollBar);
+      Scrollable := Bottom > ScrollArea.Y + ScrollArea.H;
+      if Scrollable then
+      begin
+        InitScrollBar(Bottom);
+        if InteractionIsScrollable then UpdateScrollPosition;
+      end;
+      Exit;
+    end;
+end;
+
 procedure TScreenOptionsNetwork.SetWebsiteControlsVisible(WebsiteVisible, UserVisible: boolean);
 var
   I: integer;
@@ -450,6 +443,7 @@ begin
   SelectsS[Ord(iWebsiteSlide)].Visible := WebsiteVisible;
   for I := Ord(iUsernameSlide) to Ord(iAutoScoreHardSlide) do
     SelectsS[I].Visible := UserVisible;
+  if not UserVisible then RefreshScrollRange;
 end;
 
 function TScreenOptionsNetwork.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -487,7 +481,7 @@ begin
       Exit;
     end;
 
-    SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+    SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
     // check special keys
@@ -498,6 +492,7 @@ begin
           if HasWebsiteConfig then
             DataBase.UpdateUsers;
           Ini.Save;
+          ApplyRemoteBridgeSettings;
           AudioPlayback.PlaySound(SoundLib.Back);
           FadeTo(@ScreenOptions);
         end;
@@ -528,6 +523,7 @@ begin
             if HasWebsiteConfig then
               DataBase.UpdateUsers;
             Ini.Save;
+            ApplyRemoteBridgeSettings;
             AudioPlayback.PlaySound(SoundLib.Back);
             FadeTo(@ScreenOptions);
           end;
@@ -551,9 +547,9 @@ begin
         end;
       SDLK_RIGHT:
         begin
-          if InteractionID(SelInteraction) in [iRemoteFullSlide..iRemoteDefaultViewSlide] then
+          if SelInteraction = Ord(iRemoteDefaultViewSlide) then
           begin
-            SelectCompanionView(SelInteraction, true);
+            SelectCompanionView(true);
             Exit;
           end;
           if (SelInteraction = ord(iBackButton)) and HasWebsiteConfig then
@@ -617,9 +613,9 @@ begin
         end;
       SDLK_LEFT:
         begin
-          if InteractionID(SelInteraction) in [iRemoteFullSlide..iRemoteDefaultViewSlide] then
+          if SelInteraction = Ord(iRemoteDefaultViewSlide) then
           begin
-            SelectCompanionView(SelInteraction, false);
+            SelectCompanionView(false);
             Exit;
           end;
           if (SelInteraction = ord(iInsertUserButton)) then
@@ -854,7 +850,8 @@ begin
     SelectsS[Ord(iAutoScoreEasySlide)].Visible := true;
     SelectsS[Ord(iAutoScoreMediumSlide)].Visible := true;
     SelectsS[Ord(iAutoScoreHardSlide)].Visible := true;
-  end
+  end;
+  RefreshScrollRange;
 end;
 
 procedure TScreenOptionsNetwork.DeleteUser;
@@ -913,13 +910,15 @@ procedure TScreenOptionsNetwork.LoadWidgets;
 var
   I:  integer;
   View: TCompanionView;
+  ViewLabels: TUTF8StringArray;
 begin
   AddSelectSlide('SING_OPTIONS_NETWORK_REMOTE_ENABLED', Ini.RemoteBridgeEnabled, ITabsTranslated);
+  SetLength(ViewLabels, Ord(High(TCompanionView)) + 1);
   for View := Low(TCompanionView) to High(TCompanionView) do
-    AddSelectSlide(CompanionViewLabels[View], Ini.RemoteBridgeViews[View], ITabsTranslated);
-  AddSelectSlide('SING_OPTIONS_NETWORK_REMOTE_DEFAULT_VIEW', RemoteDefaultViewIndex,
-    SingleOption(Language.Translate(CompanionViewLabels[Ini.RemoteBridgeDefaultView])));
-  RefreshCompanionViews;
+    ViewLabels[Ord(View)] := Language.Translate(CompanionViewLabels[View]);
+  RemoteDefaultViewIndex := Ord(Ini.RemoteBridgeDefaultView);
+  AddSelectSlide('SING_OPTIONS_NETWORK_REMOTE_DEFAULT_VIEW', RemoteDefaultViewIndex, ViewLabels);
+  SelectsS[Ord(iRemoteDefaultViewSlide)].ShowArrows := true;
   AddRemoteTextSlide('SING_OPTIONS_NETWORK_REMOTE_SERVER_URL', GetRemoteDisplayText(Ord(iRemoteServerUrlSlide)), RemoteBridgeServerUrlIndex);
 
   if (High(DataBase.NetworkUser) = -1) then

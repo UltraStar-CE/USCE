@@ -77,7 +77,7 @@ type
   // TScorePlayer - record containing information about a players score
   //-----------
   TScorePlayer = record
-    Position:       byte;     // index of the position where the player should be drawn
+    HasPosition:    boolean;  // the player has been initialized for drawing
     Enabled:        boolean;  // is the score display enabled
     Visible:        boolean;  // is the score display visible
     Score:          word;     // current score of the player (displayed / rounded)
@@ -155,11 +155,32 @@ type
     Next:       PScorePopUp; // next item in list
   end;
 
+  TPartyScoreMembers = set of 0..MaxPlayers - 1;
+  TPartyScoreContribution = record
+    LabelText: UTF8String;
+    Points, Raw: integer;
+    HasRaw: boolean;
+  end;
+  TPartyScoreContributions = array of TPartyScoreContribution;
+  TPartyScoreRow = record
+    Members: TPartyScoreMembers;
+    Caption: UTF8String;
+    Value, Maximum: integer;
+    Color: cardinal;
+    HasColor: boolean;
+    Contributions: TPartyScoreContributions;
+    HasChoirBonus: boolean;
+    ChoirBonus: integer;
+  end;
+  TPartyScoreRows = array of TPartyScoreRow;
+
   //-----------
   // TSingScores - class containing scores positions and drawing scores, rating bar + popups
   //-----------
   TSingScores = class
     private
+      PartyRows: TPartyScoreRows;
+      PartyBackgrounds: array of TTexture;
       aPositions: aScorePosition;
       aPlayers:  aScorePlayer;
       oPositionCount: byte;
@@ -181,11 +202,14 @@ type
       procedure DoRaiseScore(const Index: integer);
 
       // draws a score by playerindex
-      procedure DrawScore(const Index: integer);
+      procedure DrawScore(const Index: integer; PartyRow: integer = -1);
+      procedure DrawPartyRows;
 
       // draws rating/remaining bars by player index
       procedure DrawInfoBars(const Index: integer);
       procedure DrawBarSegment(const Index: integer; const Rect: TBarRect; const Segment: TSingBarSegment);
+      procedure DrawBarTextures(const Rect: TBarRect; const R, G, B, FillWidth,
+        BackgroundWidth: real; ShowPotential: boolean);
       function TryGetBarRect(const Index: integer; out Rect: TBarRect): boolean;
       procedure UpdateBarProgress(var CurrentPos: real; const TargetPos: real);
       procedure EnsureHighscoreStats(const Index: integer);
@@ -224,6 +248,9 @@ type
 
       // constructor just sets some standard settings
       constructor Create;
+      destructor Destroy; override;
+      procedure SetPartyRows(const Rows: TPartyScoreRows);
+      property CurrentTeamRows: TPartyScoreRows read PartyRows;
 
       // adds a position to array and increases position count
       procedure AddPosition(const pPosition: PScorePosition);
@@ -243,6 +270,8 @@ type
       // has to be called after positions and players have been added, before first call of draw
       // it gives every player a score position
       procedure Init;
+      function PlayerIsOnCurrentScreen(const Index: integer): boolean;
+      function TryGetPlayerPosition(const Index: integer; out Position: TScorePosition): boolean;
 
       // sets the score of a specified player to the specified score
       procedure SetScore(Player: byte; Score: integer);
@@ -261,6 +290,8 @@ type
       procedure Draw(RenderScores: boolean = true; RenderFeedback: boolean = true);
   end;
 
+function GetScorePositionForPlayer(const PlayerIndex: integer): TScorePosition;
+
 implementation
 
 uses
@@ -271,18 +302,16 @@ uses
   ULog,
   UNote,
   UGraphic,
+  UParty,
+  UPartyAudience,
+  USkins,
   UScale,
   UDataBase;
 
-function IsPlayerVisibleOnScreen(const EncodedPosition: byte; const Screen: integer): boolean;
+function TSingScores.PlayerIsOnCurrentScreen(const Index: integer): boolean;
 begin
-  if EncodedPosition = High(byte) then
-    Exit(false);
-
-  if Screens <= 1 then
-    Exit(true);
-
-  Result := (((EncodedPosition and 128) = 0) = (Screen = 1));
+  Result := (Index >= 0) and (Index < PlayerCount) and Players[Index].HasPosition and
+    (GetPlayerScreen(Index, PlayerCount, Screens) = ScreenAct);
 end;
 
 function GetScorePositionForPlayer(const PlayerIndex: integer): TScorePosition;
@@ -305,7 +334,8 @@ var
 begin
   if Screens > 1 then
   begin
-    PlayerCountOnScreen := GetScreenPlayerCount(PlayersPlay, Screens, ScreenAct);
+    PlayerCountOnScreen := GetScreenPlayerCount(PlayersPlay, Screens,
+      GetPlayerScreen(PlayerIndex, PlayersPlay, Screens));
     LocalIndex := GetPlayerIndexOnScreen(PlayerIndex, PlayersPlay, Screens);
   end
   else
@@ -314,15 +344,14 @@ begin
     LocalIndex := PlayerIndex;
   end;
 
-  Layout := GetSingLaneLayout(PlayerCountOnScreen, LocalIndex, Theme.Sing.PlayerLayout,
-    CurrentSong.isDuet);
+  Layout := ThemeSingLaneLayout(PlayerCountOnScreen, LocalIndex, CurrentSong.isDuet);
   LaneLeft := Layout.ColumnLeft;
   LaneWidth := Layout.ColumnWidth;
 
   BaseTemplate := Theme.Sing.PlayerTemplate;
   GetSingHeaderPlacement(PlayerCountOnScreen, LocalIndex, Layout,
     Theme.Sing.PlayerWidgetLayout, LaneLeft, LaneWidth, GroupTop, Scale,
-    CurrentSong.isDuet);
+    CurrentSong.isDuet or SoloLyricsAtTop);
 
   ScoreScale := Min(Scale, (LaneWidth * Theme.Sing.PlayerWidgetLayout.ScoreWidthFraction) /
     Max(1.0, BaseTemplate.ScoreBackground.W * 1.0));
@@ -374,6 +403,12 @@ begin
   Result.PUStartY := Result.TextY + Round(PopupYOffset * Scale);
   Result.PUTargetX := Result.BGX;
   Result.PUTargetY := Result.TextY;
+end;
+
+function TSingScores.TryGetPlayerPosition(const Index: integer; out Position: TScorePosition): boolean;
+begin
+  Result := (Index >= 0) and (Index < PlayerCount) and Players[Index].HasPosition;
+  if Result then Position := GetScorePositionForPlayer(Index);
 end;
 
 {**
@@ -434,7 +469,7 @@ procedure TSingScores.AddPlayer(const ScoreBG: TTexture; const Color: TRGB; cons
 begin
   if (PlayerCount < MaxPlayers) then
   begin
-    aPlayers[PlayerCount].Position  := High(byte);
+    aPlayers[PlayerCount].HasPosition := false;
     aPlayers[PlayerCount].Enabled   := Enabled;
     aPlayers[PlayerCount].Visible   := Visible;
     aPlayers[PlayerCount].Score     := Score;
@@ -461,6 +496,7 @@ end;
  *}
 procedure TSingScores.ClearPlayers;
 begin
+  SetPartyRows(nil);
   KillAllPopUps;
   oPlayerCount := 0;
   TimePassed := 0;
@@ -471,10 +507,14 @@ end;
  *}
 procedure TSingScores.Clear;
 begin
-  KillAllPopUps;
-  oPlayerCount    := 0;
-  oPositionCount  := 0;
-  TimePassed := 0;
+  ClearPlayers;
+  oPositionCount := 0;
+end;
+
+destructor TSingScores.Destroy;
+begin
+  Clear;
+  inherited;
 end;
 
 {**
@@ -662,12 +702,7 @@ var
   I: integer;
 begin
   for I := 0 to PlayerCount - 1 do
-  begin
-    if Screens > 1 then
-      aPlayers[I].Position := GetPlayerIndexOnScreen(I, PlayerCount, Screens) or ((GetPlayerScreen(I, PlayerCount, Screens) - 1) shl 7)
-    else
-      aPlayers[I].Position := I;
-  end;
+    aPlayers[I].HasPosition := true;
 end;
 
 {**
@@ -708,7 +743,12 @@ begin
     end;
 
 
-    if (RBVisible) then
+    if Length(PartyRows) > 0 then
+    begin
+      for I := 0 to PlayerCount - 1 do DoRaiseScore(I);
+      if RenderScores then DrawPartyRows;
+    end
+    else if (RBVisible) then
       // draw players w/ rating bar
       for I := 0 to PlayerCount-1 do
       begin
@@ -770,7 +810,6 @@ var
   FontSize:          integer;
   FontOffset:        real;
   TimeDiff:          cardinal;
-  PIndex:            byte;
   TextLen:           real;
   ScoretoAdd:        word;
   PosDiff:           real;
@@ -778,189 +817,232 @@ var
 begin
   if (PopUp <> nil) then
   begin
-    // only draw if player has a position
-    PIndex := Players[PopUp.Player].Position;
-    if PIndex <> High(byte) then
+    if PlayerIsOnCurrentScreen(PopUp.Player) then
     begin
-      // only draw if player is on cur screen
-      if IsPlayerVisibleOnScreen(Players[PopUp.Player].Position, ScreenAct) then
+      CurTime := SDL_GetTicks;
+      if not (Enabled and Players[PopUp.Player].Enabled) then
+      // increase timestamp with tiem where there is no movement ...
       begin
-        CurTime := SDL_GetTicks;
-        if not (Enabled and Players[PopUp.Player].Enabled) then
-        // increase timestamp with tiem where there is no movement ...
+        // Inc(PopUp.TimeStamp, LastRender);
+      end;
+      TimeDiff := CurTime - PopUp.TimeStamp;
+
+      Position := GetScorePositionForPlayer(PopUp.Player);
+
+      // check for phase ...
+      if (TimeDiff <= Settings.Phase1Time) then
+      begin
+        // phase 1 - the ploping up
+        Progress := TimeDiff / Settings.Phase1Time;
+
+
+        W := Position.PUW * Sin(Progress/2*Pi);
+        H := Position.PUH * Sin(Progress/2*Pi);
+
+        X := Position.PUStartX + (Position.PUW - W)/2;
+        Y := Position.PUStartY + (Position.PUH - H)/2;
+
+        FontSize   := Round(Progress * Position.PUSize);
+        FontOffset := (H - FontSize) / 2;
+        Alpha := 1;
+      end
+
+      else if (TimeDiff <= Settings.Phase2Time + Settings.Phase1Time) then
+      begin
+        // phase 2 - the moving
+        Progress := (TimeDiff - Settings.Phase1Time) / Settings.Phase2Time;
+
+        W := Position.PUW;
+        H := Position.PUH;
+
+        PosDiff := Position.PUTargetX - Position.PUStartX;
+        if PosDiff > 0 then
+          PosDiff := PosDiff + W;
+        X := Position.PUStartX + PosDiff * sqr(Progress);
+
+        PosDiff := Position.PUTargetY - Position.PUStartY;
+        if PosDiff < 0 then
+          PosDiff := PosDiff + Position.BGH;
+        Y := Position.PUStartY + PosDiff * sqr(Progress);
+
+        FontSize   := Position.PUSize;
+        FontOffset := (H - FontSize) / 2;
+        Alpha := 1 - 0.3 * Progress;
+      end
+
+      else
+      begin
+        // phase 3 - the fading out + score adding
+        Progress := (TimeDiff - Settings.Phase1Time - Settings.Phase2Time) / Settings.Phase3Time;
+
+        if (PopUp.Rating > 0) then
         begin
-          // Inc(PopUp.TimeStamp, LastRender);
-        end;
-        TimeDiff := CurTime - PopUp.TimeStamp;
+          // add scores if player enabled
+          if (Enabled and Players[PopUp.Player].Enabled) then
+          begin
+            ScoreToAdd := Round(PopUp.ScoreDiff * Progress) - PopUp.ScoreGiven;
+            Inc(PopUp.ScoreGiven, ScoreToAdd);
+            aPlayers[PopUp.Player].ScoreDisplayed := Players[PopUp.Player].ScoreDisplayed + ScoreToAdd;
 
-        // get position of popup
-        PIndex := PIndex and 127;
-        Position := GetScorePositionForPlayer(PopUp.Player);
+            // change bar positions
+            // Zero-point popups apply their rating when removed.
+            if PopUp.ScoreDiff > 0 then
+              aPlayers[PopUp.Player].RBTarget := aPlayers[PopUp.Player].RBTarget + ScoreToAdd/PopUp.ScoreDiff * PopUp.RatingDelta;
+            if (aPlayers[PopUp.Player].RBTarget > 1) then
+              aPlayers[PopUp.Player].RBTarget := 1
+            else if (aPlayers[PopUp.Player].RBTarget < 0) then
+              aPlayers[PopUp.Player].RBTarget := 0;
+          end;
 
-        // check for phase ...
-        if (TimeDiff <= Settings.Phase1Time) then
-        begin
-          // phase 1 - the ploping up
-          Progress := TimeDiff / Settings.Phase1Time;
-
-
-          W := Position.PUW * Sin(Progress/2*Pi);
-          H := Position.PUH * Sin(Progress/2*Pi);
-
-          X := Position.PUStartX + (Position.PUW - W)/2;
-          Y := Position.PUStartY + (Position.PUH - H)/2;
-
-          FontSize   := Round(Progress * Position.PUSize);
-          FontOffset := (H - FontSize) / 2;
-          Alpha := 1;
-        end
-
-        else if (TimeDiff <= Settings.Phase2Time + Settings.Phase1Time) then
-        begin
-          // phase 2 - the moving
-          Progress := (TimeDiff - Settings.Phase1Time) / Settings.Phase2Time;
+          // set positions etc.
+          Alpha := 0.7 - 0.7 * Progress;
 
           W := Position.PUW;
           H := Position.PUH;
 
           PosDiff := Position.PUTargetX - Position.PUStartX;
-          if PosDiff > 0 then
-            PosDiff := PosDiff + W;
-          X := Position.PUStartX + PosDiff * sqr(Progress);
+          if (PosDiff > 0) then
+            PosDiff := W
+          else
+            PosDiff := 0;
+          X := Position.PUTargetX + PosDiff * Progress;
 
           PosDiff := Position.PUTargetY - Position.PUStartY;
-          if PosDiff < 0 then
-            PosDiff := PosDiff + Position.BGH;
-          Y := Position.PUStartY + PosDiff * sqr(Progress);
+          if (PosDiff < 0) then
+            PosDiff := -Position.BGH
+          else
+            PosDiff := 0;
+          Y := Position.PUTargetY - PosDiff * (1 - Progress);
 
           FontSize   := Position.PUSize;
           FontOffset := (H - FontSize) / 2;
-          Alpha := 1 - 0.3 * Progress;
         end
-
         else
         begin
-          // phase 3 - the fading out + score adding
-          Progress := (TimeDiff - Settings.Phase1Time - Settings.Phase2Time) / Settings.Phase3Time;
+          // here the effect that should be shown if a popup without score is drawn
+          // and or spawn with the graphicobjects etc.
+          // some work for blindy to do :p
 
-          if (PopUp.Rating > 0) then
-          begin
-            // add scores if player enabled
-            if (Enabled and Players[PopUp.Player].Enabled) then
-            begin
-              ScoreToAdd := Round(PopUp.ScoreDiff * Progress) - PopUp.ScoreGiven;
-              Inc(PopUp.ScoreGiven, ScoreToAdd);
-              aPlayers[PopUp.Player].ScoreDisplayed := Players[PopUp.Player].ScoreDisplayed + ScoreToAdd;
-
-              // change bar positions
-              // Zero-point popups apply their rating when removed.
-              if PopUp.ScoreDiff > 0 then
-                aPlayers[PopUp.Player].RBTarget := aPlayers[PopUp.Player].RBTarget + ScoreToAdd/PopUp.ScoreDiff * PopUp.RatingDelta;
-              if (aPlayers[PopUp.Player].RBTarget > 1) then
-                aPlayers[PopUp.Player].RBTarget := 1
-              else if (aPlayers[PopUp.Player].RBTarget < 0) then
-                aPlayers[PopUp.Player].RBTarget := 0;
-            end;
-
-            // set positions etc.
-            Alpha := 0.7 - 0.7 * Progress;
-
-            W := Position.PUW;
-            H := Position.PUH;
-
-            PosDiff := Position.PUTargetX - Position.PUStartX;
-            if (PosDiff > 0) then
-              PosDiff := W
-            else
-              PosDiff := 0;
-            X := Position.PUTargetX + PosDiff * Progress;
-
-            PosDiff := Position.PUTargetY - Position.PUStartY;
-            if (PosDiff < 0) then
-              PosDiff := -Position.BGH
-            else
-              PosDiff := 0;
-            Y := Position.PUTargetY - PosDiff * (1 - Progress);
-
-            FontSize   := Position.PUSize;
-            FontOffset := (H - FontSize) / 2;
-          end
-          else
-          begin
-            // here the effect that should be shown if a popup without score is drawn
-            // and or spawn with the graphicobjects etc.
-            // some work for blindy to do :p
-
-            // atm: just let it slide in the scores just like the normal popup
-            Alpha := 0;
-          end;
+          // atm: just let it slide in the scores just like the normal popup
+          Alpha := 0;
         end;
+      end;
 
-        // draw popup
+      // draw popup
 
-        if RenderPopup and (Alpha > 0) and (Players[PopUp.Player].Visible) then
-        begin
-          // draw bg:
-          Settings.PopUpTex[PopUp.Rating].X := X;
-          Settings.PopUpTex[PopUp.Rating].Y := Y;
-          Settings.PopUpTex[PopUp.Rating].W := W;
-          Settings.PopUpTex[PopUp.Rating].H := H;
-          Settings.PopUpTex[PopUp.Rating].Alpha := Alpha;
-          Renderer.DrawTexture(Settings.PopUpTex[PopUp.Rating]);
+      if RenderPopup and (Alpha > 0) and (Players[PopUp.Player].Visible) then
+      begin
+        // draw bg:
+        Settings.PopUpTex[PopUp.Rating].X := X;
+        Settings.PopUpTex[PopUp.Rating].Y := Y;
+        Settings.PopUpTex[PopUp.Rating].W := W;
+        Settings.PopUpTex[PopUp.Rating].H := H;
+        Settings.PopUpTex[PopUp.Rating].Alpha := Alpha;
+        Renderer.DrawTexture(Settings.PopUpTex[PopUp.Rating]);
 
-          // set font style and size
-          SetFontFamily(Position.PUFont);
-          SetFontStyle(Position.PUStyle);
-          SetFontItalic(false);
-          SetFontSize(FontSize);
-          SetFontReflection(false, 0);
+        // set font style and size
+        SetFontFamily(Position.PUFont);
+        SetFontStyle(Position.PUStyle);
+        SetFontItalic(false);
+        SetFontSize(FontSize);
+        SetFontReflection(false, 0);
 
-          // draw text
-          TextLen := TextWidth(Theme.Sing.LineBonusText[PopUp.Rating]);
+        // draw text
+        TextLen := TextWidth(Theme.Sing.LineBonusText[PopUp.Rating]);
 
-          // color and pos
-          SetFontPos (X + (W - TextLen) / 2, Y + FontOffset);
-          SetFontColor(1, 1, 1, Alpha);
+        // color and pos
+        SetFontPos (X + (W - TextLen) / 2, Y + FontOffset);
+        SetFontColor(1, 1, 1, Alpha);
 
-          // draw
-          PrintText(Theme.Sing.LineBonusText[PopUp.Rating]);
-        end; // eo alpha check
-      end; // eo right screen
-    end; // eo player has position
+        // draw
+        PrintText(Theme.Sing.LineBonusText[PopUp.Rating]);
+      end; // eo alpha check
+    end;
   end
   else
     Log.LogError('TSingScores: Try to draw a non-existing popup');
 end;
 
-{**
- * draws a score by playerindex
- *}
-procedure TSingScores.DrawScore(const Index: integer);
+procedure TSingScores.SetPartyRows(const Rows: TPartyScoreRows);
+var
+  I: integer;
+begin
+  for I := Length(Rows) to High(PartyBackgrounds) do
+    PartyBackgrounds[I].Free;
+  SetLength(PartyBackgrounds, Length(Rows));
+  for I := 0 to High(Rows) do
+  begin
+    if not Rows[I].HasColor or not Theme.Sing.ScorePlayerColor then
+    begin
+      FreeAndNil(PartyBackgrounds[I]);
+      Continue;
+    end;
+    if (I <= High(PartyRows)) and (Rows[I].Color <> PartyRows[I].Color) then
+      FreeAndNil(PartyBackgrounds[I]);
+    if PartyBackgrounds[I] = nil then
+      PartyBackgrounds[I] := Renderer.LoadTexture(Skin.GetTextureFileName('ScoreBG'),
+        TEXTURE_TYPE_COLORIZED, Rows[I].Color);
+  end;
+  PartyRows := Copy(Rows);
+end;
+
+procedure TSingScores.DrawPartyRows;
+var
+  Row, Singer: integer;
+  Rect: TBarRect;
+  BarColor: TRGB;
+begin
+  for Row := 0 to High(PartyRows) do
+    for Singer := 0 to PlayerCount - 1 do
+      if (Singer in PartyRows[Row].Members) and Players[Singer].Visible and
+         PlayerIsOnCurrentScreen(Singer) then
+      begin
+        DrawScore(Singer, Row);
+        if RBVisible and (InfoBarMode <> sibOff) and TryGetBarRect(Singer, Rect) and (Rect.H > 0) then
+          with PartyRows[Row] do
+          begin
+            if HasColor then
+            begin
+              BarColor.R := ((Color shr 16) and $FF) / 255;
+              BarColor.G := ((Color shr 8) and $FF) / 255;
+              BarColor.B := (Color and $FF) / 255;
+            end
+            else
+              BarColor := GetPlayerColor(Ini.SingColor[Singer]);
+            DrawBarTextures(Rect, BarColor.R, BarColor.G, BarColor.B,
+              Rect.W * EnsureRange(Value / Maximum, 0, 1), Rect.W, false);
+          end;
+        Break;
+      end;
+end;
+
+procedure TSingScores.DrawScore(const Index: integer; PartyRow: integer);
 var
   Position: TScorePosition;
-  ScoreStr: String;
+  Background: TTexture;
+  ScoreStr: UTF8String;
   Drawing: boolean;
   TextW: real;
   TextX: real;
   TextSize: integer;
-  MaxTextW: real;
+  MaxTextW, LeftEdge, RightEdge: real;
   Scale: real;
+  Score: integer;
 begin
   Drawing := false;
 
-  if Players[Index].Position <> High(byte) then
+  if PlayerIsOnCurrentScreen(Index) and Players[Index].Visible then
   begin
-    if IsPlayerVisibleOnScreen(Players[Index].Position, ScreenAct) and Players[Index].Visible then
-    begin
-      Position := GetScorePositionForPlayer(Index);
-      Drawing := true;
-    end;
+    Position := GetScorePositionForPlayer(Index);
+    Drawing := true;
   end;
 
   if (Drawing) then
   begin
-    // draw scorebg
-    with Players[Index].ScoreBG do
+    Background := Players[Index].ScoreBG;
+    if (PartyRow >= 0) and Theme.Sing.ScorePlayerColor and (PartyBackgrounds[PartyRow] <> nil) then
+      Background := PartyBackgrounds[PartyRow];
+    with Background do
     begin
       X := Position.BGX;
       Y := Position.BGY;
@@ -969,12 +1051,21 @@ begin
       ScaleMode := Theme.Sing.PlayerTemplate.ScoreBackground.ScaleMode;
       Alpha := Theme.Sing.ScoreAlpha;
     end;
-    Renderer.DrawTexture(Players[Index].ScoreBG);
+    Renderer.DrawTexture(Background);
 
-    // draw score text
-    ScoreStr := IntToStr(Max(0, Players[Index].ScoreDisplayed));
+    if PartyRow >= 0 then
+      Score := PartyRows[PartyRow].Value
+    else
+    begin
+      Score := Max(0, Players[Index].ScoreDisplayed);
+      if AudienceRoundKind = pakCheer then
+        Score := Party.CheerScore(Index, Score).Total;
+    end;
+    ScoreStr := IntToStr(Score);
     while (Length(ScoreStr) < Theme.Sing.ScoreDigits) do
       ScoreStr := '0' + ScoreStr;
+    if PartyRow >= 0 then
+      ScoreStr := PartyRows[PartyRow].Caption + '  ' + ScoreStr;
 
     if Theme.Sing.ScoreThemedText then
       SetFontFamily(ResolveThemeFont(Theme.Sing.PlayerTemplate.Score.FontFile, Position.TextFont))
@@ -989,10 +1080,33 @@ begin
     TextW := TextWidth(ScoreStr);
 
     MaxTextW := Max(0, Position.BGW - 8);
+    if PartyRow >= 0 then
+    begin
+      ResolveLayoutRect(Position.BGX, Position.BGY, Position.BGW, Position.BGH,
+        Theme.Sing.PlayerTemplate.ScoreBackground.ScaleMode);
+      LeftEdge := Position.BGX + 3;
+      RightEdge := Position.BGX + Position.BGW - 3;
+      if Theme.Sing.ScoreThemedText then
+      begin
+        if Theme.Sing.ScoreAlpha = 0 then
+          RightEdge := Max(RightEdge, Position.RBX - 3);
+        case Theme.Sing.PlayerTemplate.Score.Align of
+          1: MaxTextW := 2 * Min(Position.TextX - LeftEdge, RightEdge - Position.TextX);
+          2: MaxTextW := Position.TextX - LeftEdge;
+          else MaxTextW := RightEdge - Position.TextX;
+        end;
+      end
+      else
+        MaxTextW := RightEdge - LeftEdge;
+      MaxTextW := Max(1, MaxTextW);
+    end;
     if (TextW > 0) and (TextW > MaxTextW) then
     begin
       Scale := MaxTextW / TextW;
-      TextSize := Max(1, Round(TextSize * Scale));
+      if PartyRow >= 0 then
+        TextSize := Max(1, Floor(TextSize * Scale))
+      else
+        TextSize := Max(1, Round(TextSize * Scale));
       SetFontSize(TextSize);
       TextW := TextWidth(ScoreStr);
     end;
@@ -1084,15 +1198,10 @@ begin
   Result := false;
   Drawing := false;
 
-  if Players[Index].Position <> High(byte) then
+  if PlayerIsOnCurrentScreen(Index) and Players[Index].RBVisible and Players[Index].Visible then
   begin
-    if IsPlayerVisibleOnScreen(Players[Index].Position, ScreenAct) and
-       Players[index].RBVisible and
-       Players[index].Visible then
-    begin
-      Drawing := true;
-      Position := GetScorePositionForPlayer(Index);
-    end;
+    Drawing := true;
+    Position := GetScorePositionForPlayer(Index);
   end;
 
   if (not Drawing) then
@@ -1118,7 +1227,6 @@ var
   ScoreValue: real;
   R, G, B: real;
   FillEnd: real;
-  StartX: real;
   BackgroundEnd: real;
   PotentialPoints: real;
   BackgroundRatio: real;
@@ -1138,7 +1246,6 @@ begin
     TargetPosPtr := @aPlayers[Index].RemainingTarget;
   end;
 
-  StartX := Rect.X;
   BackgroundRatio := 1.0;
   ScoreRatio := 0;
   BackgroundEnd := Rect.X + Rect.W; // default for rating segment
@@ -1233,6 +1340,13 @@ begin
     end;
   end;
 
+  DrawBarTextures(Rect, R, G, B, FillEnd - Rect.X, BackgroundEnd - Rect.X,
+    Segment = sbsRemaining);
+end;
+
+procedure TSingScores.DrawBarTextures(const Rect: TBarRect; const R, G, B, FillWidth,
+  BackgroundWidth: real; ShowPotential: boolean);
+begin
   if Settings.RatingBar_BG_Tex <> nil then
   begin
     with Settings.RatingBar_BG_Tex do
@@ -1246,13 +1360,13 @@ begin
       ColB := 1;
       Alpha := 0.8;
     end;
-    if Segment = sbsRemaining then
+    if ShowPotential then
     begin
       Settings.RatingBar_BG_Tex.Alpha := 0.25;
       Renderer.DrawTexture(Settings.RatingBar_BG_Tex);
       Settings.RatingBar_BG_Tex.Alpha := 0.8;
     end;
-    Settings.RatingBar_BG_Tex.W := BackgroundEnd - Rect.X;
+    Settings.RatingBar_BG_Tex.W := BackgroundWidth;
     Renderer.DrawTexture(Settings.RatingBar_BG_Tex);
   end;
 
@@ -1260,9 +1374,9 @@ begin
   begin
     with Settings.RatingBar_Bar_Tex do
     begin
-      X := StartX;
+      X := Rect.X;
       Y := Rect.Y;
-      W := FillEnd - StartX;
+      W := FillWidth;
       H := Rect.H;
       ColR := R;
       ColG := G;

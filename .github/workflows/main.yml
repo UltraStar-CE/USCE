@@ -14,7 +14,6 @@ on:
       - "installer/**"
       - "icons/**"
       - "res/**"
-      - "game/plugins/**"
       - "**/*.pas"
       - "**/*.dpr"
       - "**/*.lpr"
@@ -27,8 +26,6 @@ on:
       - "**/*.mm"
       - "**/*.rc"
       - "**/*.res"
-      - "**/*.lua"
-      - "**/*.usdx"
       - "**/*.py"
       - "**/*.sh"
       - "**/*.cmake"
@@ -98,6 +95,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git -c core.whitespace=blank-at-eol diff --check --no-ext-diff "$BASE_SHA...$HEAD_SHA" -- . ':!src/lib' ':!src/webSDK'
+      - name: Check packaging and branding
+        run: |
+          python3 tools/generate-version.py
+          python3 tools/check-usce-branding.py
+      - name: Check About translations
+        run: python3 tools/test_about_translations.py
       - name: Read pinned Modern revision
         id: modern-pin
         run: python3 tools/bundle-themes.py pin >> "$GITHUB_OUTPUT"
@@ -109,6 +112,18 @@ jobs:
           persist-credentials: false
       - name: Check bundled Modern against the pinned source
         run: python3 tools/bundle-themes.py check-modern
+      - name: Test display roles, voice parts and fade targets
+        if: needs.scope.outputs.platforms == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y fp-compiler
+          out="$RUNNER_TEMP/usce-display-tests"
+          mkdir -p "$out"
+          for test in test_display_roles test_voice_parts; do
+            fpc -Cr -Co -Fusrc/base -FU"$out" -FE"$out" "tools/$test.pas"
+            "$out/$test"
+          done
+          python3 -m unittest discover -s tools -p "test_fade_target.py" -v
 
   automation:
     name: Automation

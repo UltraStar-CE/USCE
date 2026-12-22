@@ -55,6 +55,7 @@ uses
   Math,
   MidiOut,
   UMidiInput,
+  UShortcutKeys,
   sdl2,
   strutils,
   SysUtils;
@@ -118,7 +119,6 @@ type
       PlayVideo:               boolean;
       PlayStopTime:            real;
       CopySrc:                 TPos;
-      CopySrcValid:            Boolean;
       MidiOut:                 TMidiOutput;
       MidiStart:               real;
       MidiStop:                real;
@@ -418,7 +418,6 @@ type
       function  HasVocalsPreviewSource: Boolean;
       function  HasVocalsPreviewPlayback: Boolean;
       function  HasVocalsPreviewPlaybackAtTime(const Time: Real): Boolean;
-      function  HasCopySource: Boolean;
       procedure StartAnalysisThread(const BuildPreview: Boolean; const Track: Integer);
       procedure StopAnalysisThread;
       function  EnsureVocalsPreviewPlaybackStream: Boolean;
@@ -441,7 +440,7 @@ type
       procedure HandleDivideBPM(SDL_ModState: word);
       procedure HandleMultiplyBPM(SDL_ModState: word);
       procedure HandleLinePlayback(SDL_ModState: word; const WithVideo: Boolean;
-        const AllowVocalsPreview: Boolean);
+        const AudioWithMidi: Boolean);
       procedure HandleVideo(SDL_ModState: word);
       procedure HandlePaste(SDL_ModState: word);
       procedure HandleFixTimings(SDL_ModState: word);
@@ -630,11 +629,6 @@ const
   VOCALS_PITCH_INVALID = -1000.0;
   NotesSkipX:  Integer = 20;
   LineSpacing: Integer = 15;
-  EditorMidiToneOffset = 60;
-  EditorMidiMinPitch = 0;
-  EditorMidiMaxPitch = 127;
-  EditorMidiVocalLow = 36;
-  EditorMidiVocalHigh = 96;
 
 constructor TEditSubAnalysisThread.Create(AOwner: TScreenEditSub; const BuildPreview: Boolean; const Track: Integer);
 begin
@@ -849,7 +843,7 @@ begin
   else
     Inc(RepeatCounter);
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT + KMOD_RALT {+ KMOD_CAPS});
 
   // Alt+Tab belongs to the system task switch, not the editor help popup.
@@ -934,9 +928,6 @@ begin
       SDLK_F7: if (SDL_ModState = 0) and not Repeated then
         SetMicrophoneEnabled(not MicrophoneEnabled);
       SDLK_SPACE: PlayNote(SDL_ModState);
-      SDLK_W:
-        if (SDL_ModState and (KMOD_LALT or KMOD_RALT)) <> 0 then
-          Text[TextInfo].Text := 'Pitch contour is always shown';
       SDLK_RETURN: ToggleTextEditMode(SDL_ModState);
       SDLK_DELETE: DeleteNotes(SDL_ModState);
       SDLK_PERIOD: HandleMoveTextRight(SDL_ModState);
@@ -1464,9 +1455,7 @@ var
   NoteIndex: Integer;
   MinTone: Integer;
   MaxTone: Integer;
-  FoundTone: Boolean;
 begin
-  FoundTone := false;
   MinTone := High(Integer);
   MaxTone := Low(Integer);
 
@@ -1475,32 +1464,18 @@ begin
       for NoteIndex := 0 to CurrentSong.Tracks[TrackIndex].Lines[LineIndex].HighNote do
         with CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Notes[NoteIndex] do
         begin
-          FoundTone := true;
           if Tone < MinTone then
             MinTone := Tone;
           if Tone > MaxTone then
             MaxTone := Tone;
         end;
 
-  EditorMidiPitchOffset := EditorMidiToneOffset;
-  if FoundTone and (MinTone >= EditorMidiMinPitch) and (MaxTone <= EditorMidiMaxPitch) and
-     ((MaxTone + EditorMidiToneOffset > EditorMidiMaxPitch) or
-      ((MinTone >= EditorMidiVocalLow) and (MaxTone <= EditorMidiVocalHigh) and
-       (MaxTone + EditorMidiToneOffset > EditorMidiVocalHigh))) then
-    EditorMidiPitchOffset := 0;
+  EditorMidiPitchOffset := ChartMidiPitchOffset(MinTone, MaxTone);
 end;
 
 function TScreenEditSub.GetMidiPitch(NoteTone: Integer): Byte;
-var
-  Pitch: Integer;
 begin
-  Pitch := NoteTone + EditorMidiPitchOffset;
-  if Pitch < EditorMidiMinPitch then
-    Pitch := EditorMidiMinPitch
-  else if Pitch > EditorMidiMaxPitch then
-    Pitch := EditorMidiMaxPitch;
-
-  Result := Pitch;
+  Result := ChartMidiPitch(NoteTone, EditorMidiPitchOffset);
 end;
 
 procedure TScreenEditSub.StopMidiPlayback;
@@ -1629,7 +1604,7 @@ begin
 end;
 
 procedure TScreenEditSub.HandleLinePlayback(SDL_ModState: word; const WithVideo: Boolean;
-  const AllowVocalsPreview: Boolean);
+  const AudioWithMidi: Boolean);
 var
   R: real;
   PlaybackStart: real;
@@ -1646,10 +1621,11 @@ var
 begin
   ManualPreviewNavigation := false;
   ContinuePlayback := (SDL_ModState and KMOD_ALT) <> 0;
-  RequestedVocalsPreview := AllowVocalsPreview and ((SDL_ModState and KMOD_CTRL) <> 0);
+  RequestedVocalsPreview := ((SDL_ModState and KMOD_CTRL) <> 0);
   UseVocalsPreview := RequestedVocalsPreview;
   UseMidiPreview := (SDL_ModState and KMOD_SHIFT) <> 0;
-  UseClicks := (not WithVideo) and (SDL_ModState = 0);
+  UseClicks := not WithVideo and not RequestedVocalsPreview and
+    (not UseMidiPreview or AudioWithMidi);
 
   if UseVocalsPreview then
   begin
@@ -1700,7 +1676,7 @@ begin
     end;
   end;
 
-  UseAudio := UseVocalsPreview or RequestedVocalsPreview or not UseMidiPreview;
+  UseAudio := UseVocalsPreview or RequestedVocalsPreview or not UseMidiPreview or AudioWithMidi;
 
   if UseAudio then
     SetPlaybackVolume(VolumeAudioIndex / 100);
@@ -1724,7 +1700,7 @@ begin
   if WithVideo then
     Text[TextInfo].Text := Language.Translate('EDIT_INFO_PLAY_SONG')
   else if UseVocalsPreview then
-    Text[TextInfo].Text := 'Play sentence vocals'
+    Text[TextInfo].Text := Language.Translate('EDIT_LINE_VOCALS')
   else if UseMidiPreview then
     Text[TextInfo].Text := Language.Translate('EDIT_INFO_PLAY_SENTENCE_AUDIO_AND_MIDI')
   else
@@ -1821,7 +1797,7 @@ end;
       // SDLK_P: PlaySentence;
 procedure TScreenEditSub.HandlePlaySentence(SDL_ModState: word);
 begin
-  HandleLinePlayback(SDL_ModState, false, true);
+  HandleLinePlayback(SDL_ModState, false, false);
 end;
 
       // SDLK_G: SetGoldenNote;
@@ -1866,6 +1842,8 @@ begin
       Notes[CurrentNote[CurrentTrack]].NoteType := NoteType;
       Text[TextInfo].Text := Language.Translate('EDIT_INFO_NOTE_SET_TO_' + Names[NoteType]);
     end;
+  UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+  ShowInteractiveBackground;
   GoldenRec.KillAll;
 
   // update lyrics
@@ -2534,6 +2512,8 @@ begin
       begin
         CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].NoteType := ntFreestyle;
       end;
+      UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+      ShowInteractiveBackground;
       GoldenRec.KillAll;
 
       // update lyrics
@@ -2557,6 +2537,8 @@ begin
       begin
         CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].NoteType := ntGolden;
       end;
+      UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+      ShowInteractiveBackground;
       GoldenRec.KillAll;
       Exit;
     end;
@@ -2790,7 +2772,7 @@ begin
   if SDL_ModState = KMOD_LALT + KMOD_LCTRL + KMOD_LSHIFT then
   begin
     CopyToUndo;
-    MoveAllToEnd(1);
+    MoveAllToEnd(Floor(1+(RepeatCounter/20)));
     TriggerGlobalPreviewRescore;
     Text[TextInfo].Text := Language.Translate('EDIT_INFO_NOTES_SHIFTED_RIGHT');
     GoldenRec.KillAll;
@@ -2869,7 +2851,7 @@ begin
   if SDL_ModState = KMOD_LALT + KMOD_LCTRL + KMOD_LSHIFT then
   begin
     CopyToUndo;
-    MoveAllToEnd(-1);
+    MoveAllToEnd(-Floor(1+(RepeatCounter/20)));
     TriggerGlobalPreviewRescore;
     Text[TextInfo].Text := Language.Translate('EDIT_INFO_NOTES_SHIFTED_LEFT');
     GoldenRec.KillAll;
@@ -2980,7 +2962,7 @@ begin
   // used when in Text Edit Mode
   Result := true;
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   if (PressedDown) then
@@ -3305,7 +3287,7 @@ begin
   // used when in Text Edit Mode
   Result := true;
 
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   if (PressedDown) then
@@ -3454,7 +3436,6 @@ begin
     if CurrentSong.Tracks[Voice].Lines[Line].StartBeat <= Beat then TargetLine := Line;
   RestoreStandardPlayback(false);
   GoToLineAndBeat(Voice, TargetLine, Beat);
-  EnsurePreviewScoreCache(CurrentTrack);
   if FPreviewBuildComplete and not FAnalysisThreadRunning and HasVocalsPreviewPlayback then
     StartAnalysisThread(false, CurrentTrack);
   Text[TextInfo].Text := Language.Translate('EDIT_INFO_SWITCHED_TO_TRACK') + ' P' + IntToStr(CurrentTrack + 1);
@@ -3539,6 +3520,7 @@ begin
   if Display.CurrentScreen = nil then Exit;
   if Display.CurrentScreen^ <> Self then Exit;
   if (Display.NextScreen <> nil) or (Display.NextScreenWithCheck <> nil) then Exit;
+  if ModalPopupOpen then Exit;
   ApplyTone(Note - 48);
   // Play current note
 end;
@@ -3553,7 +3535,7 @@ begin
   // used when in Piano Edit Mode
   Result := true;
   NewNote := -1000;
-  SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
 
   Shift := 0;
@@ -3620,9 +3602,7 @@ var
   SDL_ModState: word;
 begin
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
+  X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
 
   CurrentX := X;
@@ -3731,7 +3711,7 @@ begin
 
     if Interactions[nBut].Num = PlayWithNoteButtonID then
     begin
-      HandlePlaySentence(KMOD_LSHIFT or KMOD_LCTRL);
+      HandleLinePlayback(KMOD_LSHIFT, false, true);
       Exit;
     end;
 
@@ -3765,7 +3745,7 @@ begin
       LastY := CurrentY;
       MouseDownX := CurrentX;
       MouseDownY := CurrentY;
-      MouseDownModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+      MouseDownModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
       PressedNoteId := NoteIndex;
       DragStartTone := CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Tone;
@@ -3792,7 +3772,7 @@ begin
 
       SelectNote(NoteIndex);
 
-      SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
+      SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
         + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT {+ KMOD_CAPS});
       if (MouseButton = SDL_BUTTON_LEFT) and PendingNoteClick and
          (PendingNoteClickTrack = CurrentTrack) and
@@ -4861,35 +4841,43 @@ end;
 
 procedure TScreenEditSub.UpdateLineBaseNote(const TrackIndex, LineIndex: Integer);
 var
-  NoteIndex: Integer;
+  Line: PLine;
   MinTone: Integer;
   MaxTone: Integer;
+
+  function ReadPitchBounds(IncludeUnpitched: boolean): boolean;
+  var
+    NoteIndex: Integer;
+  begin
+    Result := false;
+    MinTone := High(Integer);
+    MaxTone := Low(Integer);
+    for NoteIndex := 0 to Line.HighNote do
+      with Line.Notes[NoteIndex] do
+        if IncludeUnpitched or not IsUnpitchedNote(NoteType) then
+        begin
+          MinTone := Min(MinTone, Tone);
+          MaxTone := Max(MaxTone, Tone);
+          Result := true;
+        end;
+  end;
+
 begin
   if (TrackIndex < 0) or (TrackIndex > High(CurrentSong.Tracks)) then
     Exit;
   if (LineIndex < 0) or (LineIndex > High(CurrentSong.Tracks[TrackIndex].Lines)) then
     Exit;
 
-  with CurrentSong.Tracks[TrackIndex].Lines[LineIndex] do
+  Line := @CurrentSong.Tracks[TrackIndex].Lines[LineIndex];
+  if Line.HighNote < 0 then
   begin
-    if HighNote < 0 then
-    begin
-      BaseNote := 0;
-      Exit;
-    end;
-
-    MinTone := Notes[0].Tone;
-    MaxTone := Notes[0].Tone;
-    for NoteIndex := 1 to HighNote do
-    begin
-      if Notes[NoteIndex].Tone < MinTone then
-        MinTone := Notes[NoteIndex].Tone;
-      if Notes[NoteIndex].Tone > MaxTone then
-        MaxTone := Notes[NoteIndex].Tone;
-    end;
-
-    BaseNote := Round((MinTone + MaxTone) / 2) - 5;
+    Line.BaseNote := 0;
+    Exit;
   end;
+  if not ReadPitchBounds(false) then
+    ReadPitchBounds(true);
+  Line.BaseNote := EnsureRange(Round((Int64(MinTone) + MaxTone) / 2) - 5,
+    Low(Integer), High(Integer));
 end;
 
 procedure TScreenEditSub.ChangeWholeTone(Tone: Integer);
@@ -4961,15 +4949,6 @@ begin
   CopySrc.track := CurrentTrack;
   CopySrc.line  := CurrentSong.Tracks[CurrentTrack].CurrentLine;
   CopySrc.note  := CurrentNote[CurrentTrack];
-  CopySrcValid  := true;
-end;
-
-function TScreenEditSub.HasCopySource: Boolean;
-begin
-  Result := CopySrcValid and
-    (CopySrc.track >= 0) and (CopySrc.track <= High(CurrentSong.Tracks)) and
-    (CopySrc.line >= 0) and
-    (CopySrc.line <= High(CurrentSong.Tracks[CopySrc.track].Lines));
 end;
 
 procedure TScreenEditSub.CopySentence(SrcTrack, SrcLine, DstTrack, DstLine: Integer; CopyText, CopyNotes, EnforceSrcLength: boolean);
@@ -5543,13 +5522,16 @@ end;
 procedure TScreenEditSub.ClearVocalsWaveformCache(const ClearPreview: Boolean = true);
 var TrackIndex: integer;
 begin
-  if Assigned(FVocalsPreviewPlaybackStream) then
+  if ClearPreview then
   begin
-    FVocalsPreviewPlaybackStream.Stop;
-    FreeAndNil(FVocalsPreviewPlaybackStream);
+    if Assigned(FVocalsPreviewPlaybackStream) then
+    begin
+      FVocalsPreviewPlaybackStream.Stop;
+      FreeAndNil(FVocalsPreviewPlaybackStream);
+    end;
+    if Assigned(FVocalsPreviewSourceStream) then
+      FreeAndNil(FVocalsPreviewSourceStream);
   end;
-  if Assigned(FVocalsPreviewSourceStream) then
-    FreeAndNil(FVocalsPreviewSourceStream);
 
   EnterCriticalSection(FAnalysisDataLock);
   try
@@ -5605,9 +5587,9 @@ begin
     if FAnalysisThreadRunning then
       StopAnalysisThread;
     RefreshPreviewScoreMetadata(CurrentTrack);
-    EnsurePreviewScoreCache(CurrentTrack);
     EnterCriticalSection(FAnalysisDataLock);
     try
+      EnsurePreviewScoreCache(CurrentTrack);
       if (CurrentTrack >= 0) and (CurrentTrack <= High(FPreviewLineScoreReadyByTrack)) then
       begin
         for LineIndex := 0 to High(FPreviewLineScoreReadyByTrack[CurrentTrack]) do
@@ -6339,12 +6321,12 @@ var
     ScoreBeatIndex: Integer;
     LineReady: Boolean;
   begin
-    EnsurePreviewScoreCache(Track);
     Difficulty := GetEditorScoreDifficulty;
     Range := 2 - Difficulty;
 
     EnterCriticalSection(FAnalysisDataLock);
     try
+      EnsurePreviewScoreCache(Track);
       for ScoreLineIndex := 0 to High(LineSnapshots) do
       begin
         if AnalysisCancelled then
@@ -6432,14 +6414,7 @@ var
           end;
         end;
 
-        if LineMaxScore <= 2 then
-          LinePerfection := 1
-        else
-          LinePerfection := LineDetectedScore / (LineMaxScore - 2);
-        if LinePerfection < 0 then
-          LinePerfection := 0
-        else if LinePerfection > 1 then
-          LinePerfection := 1;
+        LinePerfection := CalculateLinePerfection(LineDetectedScore, LineMaxScore);
 
         if NonEmptyLineCountSnapshot > 0 then
           LineBonus := MAX_SONG_LINE_BONUS / NonEmptyLineCountSnapshot
@@ -6503,7 +6478,6 @@ begin
   end;
 
   ClearVocalsWaveformCache(false);
-  FUsingVocalsPreviewPlayback := false;
   OriginalStream := nil;
   KaraokeStream := nil;
   OriginalConverter := nil;
@@ -6568,9 +6542,9 @@ begin
       if LineSnapshots[SnapshotLineIndex].ScoreValue > 0 then
         Inc(NonEmptyLineCountSnapshot);
     end;
-    EnsurePreviewScoreCache(Track);
     EnterCriticalSection(FAnalysisDataLock);
     try
+      EnsurePreviewScoreCache(Track);
       for SnapshotLineIndex := 0 to High(LineSnapshots) do
       begin
         if Track <= High(FPreviewLineNormalScoreByTrack) then
@@ -7263,11 +7237,11 @@ begin
   AnalysisPercent := 0;
   if HasVocalsPreviewPlayback then
   begin
-    EnsurePreviewScoreCache(Track);
 
     HasReadyPreviewLine := false;
     EnterCriticalSection(FAnalysisDataLock);
     try
+      EnsurePreviewScoreCache(Track);
       if Track <= High(FPreviewLineScoreReadyByTrack) then
         for LineIndex := 0 to High(FPreviewLineScoreReadyByTrack[Track]) do
           if FPreviewLineScoreReadyByTrack[Track][LineIndex] then
@@ -7290,6 +7264,7 @@ begin
     PreviewLineBonusScore := 0;
     EnterCriticalSection(FAnalysisDataLock);
     try
+      EnsurePreviewScoreCache(Track);
       for LineIndex := 0 to High(CurrentSong.Tracks[Track].Lines) do
       begin
         if Track <= High(FPreviewLineNormalScoreByTrack) then
@@ -7400,8 +7375,7 @@ begin
           // left part
           Rec.Left  := 0;
           Rec.Right := 0;
-          BaseNote := CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].BaseNote;
-          Rec.Top := Y - (Tone-BaseNote)*Space/2 - NotesH[0];
+          Rec.Top := Y - EditNotePitchOffset(Notes[Count], BaseNote) * Space / 2 - NotesH[0];
           Rec.Bottom := Rec.Top + 2 * NotesH[0];
           // middle part
           Rec.Left := (StartBeat - CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].Notes[0].StartBeat) * TempR + X + 0.5 + NotesW[0];
@@ -7453,6 +7427,7 @@ procedure TScreenEditSub.ShowInteractiveBackground;
 var
   TempR:     real;
   NoteIndex: Integer;
+  Line: PLine;
 begin
 
   for NoteIndex := 0 to High(TransparentNoteButtonId) do
@@ -7473,12 +7448,14 @@ begin
     //TransparentNoteButtonId[Length(TransparentNoteButtonId)-1] := AddButton(0, 0, 0, 0, Skin.GetTextureFileName(Theme.Main.Buttonsolo.Tex));
     InteractiveNoteId[Length(InteractiveNoteId) - 1] := Length(Interactions) - 1;
   end;
-  TempR := 720 / (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].EndBeat - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[0].StartBeat);
-  for NoteIndex := 0 to CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].HighNote do
+  Line := @CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine];
+  TempR := 720 / (Line.EndBeat - Line.Notes[0].StartBeat);
+  for NoteIndex := 0 to Line.HighNote do
   begin
-    Button[TransparentNoteButtonId[NoteIndex]].SetX(Theme.EditSub.NotesBackground.X + NotesSkipX + (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].StartBeat - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[0].StartBeat) * TempR + 0.5);
-    Button[TransparentNoteButtonId[NoteIndex]].SetY(Theme.EditSub.NotesBackground.Y + 7 * LineSpacing - (CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Tone - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].BaseNote) * LineSpacing / 2 - NotesH[0]);
-    Button[TransparentNoteButtonId[NoteIndex]].SetW((CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[NoteIndex].Duration) * TempR - 0.5);
+    Button[TransparentNoteButtonId[NoteIndex]].SetX(Theme.EditSub.NotesBackground.X + NotesSkipX + (Line.Notes[NoteIndex].StartBeat - Line.Notes[0].StartBeat) * TempR + 0.5);
+    Button[TransparentNoteButtonId[NoteIndex]].SetY(Theme.EditSub.NotesBackground.Y + 7 * LineSpacing -
+      EditNotePitchOffset(Line.Notes[NoteIndex], Line.BaseNote) * LineSpacing / 2 - NotesH[0]);
+    Button[TransparentNoteButtonId[NoteIndex]].SetW(Line.Notes[NoteIndex].Duration * TempR - 0.5);
     Button[TransparentNoteButtonId[NoteIndex]].SetH(2 * NotesH[0]);
   end;
 end;
@@ -7780,7 +7757,7 @@ begin
   fCurrentVideo := nil;
   ClearVocalsWaveformCache;
 
-  EditorMidiPitchOffset := EditorMidiToneOffset;
+  EditorMidiPitchOffset := RelativeMidiPitchOffset;
   PendingSaveRelative := false;
   TimingErrorValid := false;
 
@@ -8003,18 +7980,12 @@ begin
   // Initialize Piano Keys to default values
   PianoKeysLow := Ini.PianoKeysLow;
   PianoKeysHigh := Ini.PianoKeysHigh;
-
-  {$IFDEF MSWINDOWS}
-  OpenMidiIn(OnMidiNote);
-  {$ENDIF}
 end;
 
 destructor TScreenEditSub.Destroy;
 var I: integer;
 begin
   StopAnalysisThread;
-  StopPlayback;
-  RestoreStandardPlayback(false);
   ClearVocalsWaveformCache;
   DoneCriticalSection(FAnalysisDataLock);
   DoneCriticalSection(FAnalysisDecodeLock);
@@ -8417,6 +8388,7 @@ begin
       CurrentNote[TrackIndex] := 0;
       CurrentSong.Tracks[TrackIndex].Lines[0].Notes[0].Color := P1_INVERTED;
       RefreshPreviewScoreMetadata(TrackIndex);
+      UpdateLineBaseNote(TrackIndex, 0);
     end;
 
     AudioPlayBack.Open(CurrentSong.Path.Append(CurrentSong.Audio),nil);
@@ -8429,7 +8401,7 @@ begin
       if HasVocalsPreviewSource then
       begin
         StartAnalysisThread(true, CurrentTrack);
-        Text[TextInfo].Text := 'Vocals analysis is building in the background';
+        Text[TextInfo].Text := Language.Translate('EDIT_VOCALS_BACKGROUND');
       end;
     end
     else if HasVocalsPreviewSource and (not FPreviewBuildComplete) and (not FAnalysisThreadRunning) and (not FAnalysisFailed) then
@@ -8528,9 +8500,7 @@ end;
 procedure TScreenEditSub.OnShowFinish;
 begin
   inherited;
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   OpenMidiIn(OnMidiNote);
-  {$ENDIF}
   // The outgoing song screen resets the shared playback volume in OnHide,
   // after this editor's OnShow opened its audio. Reapply the editor's setting.
   AudioPlayback.SetVolume(EnsureRange(Ini.AudioVolume, 0, 100) / 100);
@@ -8565,9 +8535,7 @@ var
   NoteIndex: Integer;
   Count:     Integer;
 begin
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   PollMidiIn;
-  {$ENDIF}
   SyncVolumeSlidersFromIni;
   PlayPendingNoteClick;
 
@@ -8678,7 +8646,7 @@ begin
   Button[TextNote].Text[0].Text :=  Language.Translate('EDIT_INFO_CURRENT_NOTE') + ' ' + IntToStr(CurrentNote[CurrentTrack] + 1) + ' / ' + IntToStr(CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].HighNote + 1);
 
   if FAnalysisFailed and not (PlaySentence or PlayVideo or PlayOne) then
-    Text[TextInfo].Text := 'Analysis failed: ' + FAnalysisError;
+    Text[TextInfo].Text := Language.Translate('EDIT_ANALYSIS_FAILED') + ': ' + FAnalysisError;
 
   // Song info
   // VideoGap
@@ -8883,14 +8851,14 @@ begin
      not (PlaySentence or PlayVideo or PlayOne) then
   begin
     if FAnalysisThreadBuildPreview then
-      Text[TextInfo].Text := 'Vocals preview building: ' + IntToStr(FAnalysisProgressPct) + '%'
+      Text[TextInfo].Text := Language.Translate('EDIT_VOCALS_PROGRESS') + ': ' + IntToStr(FAnalysisProgressPct) + '%'
     else
-      Text[TextInfo].Text := 'Pitch contour building: ' + IntToStr(FAnalysisProgressPct) + '%';
+      Text[TextInfo].Text := Language.Translate('EDIT_PITCH_PROGRESS') + ': ' + IntToStr(FAnalysisProgressPct) + '%';
   end;
 
   if (not FAnalysisThreadRunning) and (FAnalysisProgressPct >= 100) and
-     ((Text[TextInfo].Text = 'Vocals preview building: 100%') or
-      (Text[TextInfo].Text = 'Pitch contour building: 100%')) then
+     ((Text[TextInfo].Text = Language.Translate('EDIT_VOCALS_PROGRESS') + ': 100%') or
+      (Text[TextInfo].Text = Language.Translate('EDIT_PITCH_PROGRESS') + ': 100%')) then
     Text[TextInfo].Text := '';
 
   Result := true;
@@ -8919,9 +8887,7 @@ end;
 procedure TScreenEditSub.OnHide;
 begin
   inherited;
-  {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
   CloseMidiIn;
-  {$ENDIF}
   StopAnalysisThread;
   CancelPendingNoteClick;
   PressedNoteId := -1;

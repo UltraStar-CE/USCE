@@ -4,6 +4,7 @@
 #include "game_clock.h"
 #include <rtc/rtc.hpp>
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <memory>
@@ -51,10 +52,34 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
   std::atomic<uint64_t> generation{0};
 
   void fail(const std::string &message) { error = message.substr(0, 240); }
-  void enqueue(Json message, bool send = false) {
+  uint64_t droppedEvents = 0;
+  static bool isPcm(const Json &m) {
+    auto type = m.find("type");
+    return type != m.end() && (*type == "audio.pcm" || *type == "audio.calibration.pcm");
+  }
+  bool enqueue(Json message, bool send = false) {
     std::lock_guard<std::mutex> lock(mutex);
     auto &queue = send ? outgoing : incoming;
-    if (queue.size() < 128) queue.push_back(std::move(message));
+    if (queue.size() >= 128) {
+      // Preserve ordering around ownership changes. An old PCM packet is
+      // expendable, but losing a disconnect would keep the previous mic live.
+      auto audio = std::find_if(queue.begin(), queue.end(), isPcm);
+      if (audio != queue.end()) {
+        queue.erase(audio);
+        ++droppedEvents;
+      } else if (send || isPcm(message)) {
+        ++droppedEvents;
+        return false;
+      } else {
+        // With only control messages left, invalidate the old owner before
+        // accepting more signals. A fresh assignment can restore the slot.
+        droppedEvents += queue.size();
+        queue.clear();
+        queue.push_back({{"type", "bridge.disconnected"}});
+      }
+    }
+    queue.push_back(std::move(message));
+    return true;
   }
   void send(Json message) {
     message["protocol"] = 1;
@@ -108,7 +133,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
   void offer(const Json &message) {
     // Slot and player identity come from the authenticated relay, not audio data.
     if (message.value("slot", 0) != 1) return;
-    if (assignmentKnown && message.value("playerId", "") != owner) return;
+    if (assignmentKnown && (owner.empty() || message.value("playerId", "") != owner)) return;
     closePeer();
     player = message.at("playerId").get<std::string>();
     attempt = message.value("attempt", 0);
@@ -429,8 +454,7 @@ int32_t usce_pa_signal(void *p, const char *text) {
     if (length > 128 * 1024) return -1;
     auto message = Json::parse(text, text + length);
     if (!message.is_object()) return -1;
-    (*static_cast<Handle *>(p))->enqueue(std::move(message));
-    return 0;
+    return (*static_cast<Handle *>(p))->enqueue(std::move(message)) ? 0 : -1;
   } catch (...) { return -1; }
 }
 int32_t usce_pa_event(void *p, char *buffer, int32_t capacity) {
@@ -476,7 +500,8 @@ int32_t usce_pa_poll(void *p, int16_t *samples, int32_t capacity) {
 int32_t usce_pa_poll_generation(void *p, int16_t *samples, int32_t capacity, uint32_t *generation) {
   return usce_pa_poll_gates(p, samples, capacity, generation, nullptr);
 }
-int32_t usce_pa_poll_gates(void *p, int16_t *samples, int32_t capacity, uint32_t *generation, uint8_t *gates) {
+static int32_t pollPcm(void *p, const char *expected, int16_t *samples, int32_t capacity,
+    uint32_t *generation, uint8_t *gates) {
   if (!p || !samples || capacity <= 0 || capacity > 9600) return -1;
   try {
     const auto &self = *static_cast<Handle *>(p);
@@ -486,6 +511,7 @@ int32_t usce_pa_poll_gates(void *p, int16_t *samples, int32_t capacity, uint32_t
     int32_t count;
     {
       std::lock_guard<std::mutex> lock(self->mutex);
+      if (expected && (!self->assignmentKnown || self->owner != expected)) return -1;
       count = self->pcm.read(samples, capacity, Clock::now(), gates);
       if (count > 0 && generation) *generation = self->pcm.captureGeneration;
       const auto now = Clock::now();
@@ -505,20 +531,39 @@ int32_t usce_pa_poll_gates(void *p, int16_t *samples, int32_t capacity, uint32_t
     return count;
   } catch (...) { return -1; }
 }
+int32_t usce_pa_poll_gates(void *p, int16_t *samples, int32_t capacity, uint32_t *generation, uint8_t *gates) {
+  return pollPcm(p, nullptr, samples, capacity, generation, gates);
+}
+int32_t usce_pa_poll_owner(void *p, const char *expected, int16_t *samples, int32_t capacity,
+    uint32_t *generation, uint8_t *gates) {
+  if (!expected || !*expected) return -1;
+  return pollPcm(p, expected, samples, capacity, generation, gates);
+}
 int32_t usce_pa_capture_window(void *p, int64_t targetEndUs, int16_t *samples, uint32_t count) {
   return usce_pa_capture_window_gate(p, targetEndUs, samples, count, nullptr);
 }
-int32_t usce_pa_capture_window_gate(void *p, int64_t targetEndUs, int16_t *samples, uint32_t count, int32_t *gate) {
+static int32_t captureWindow(void *p, const char *expected, int64_t targetEndUs,
+    int16_t *samples, uint32_t count, int32_t *gate) {
   if (!p || targetEndUs <= 0 || targetEndUs > 9000000000000000LL) return -1;
   try {
     const auto &self = *static_cast<Handle *>(p);
+    if (expected) self->tick();
     std::lock_guard<std::mutex> lock(self->mutex);
+    if (expected && (!self->assignmentKnown || self->owner != expected)) return -1;
     if (!self->captureHistory) return -1;
     CaptureHistory::Gate decision = CaptureHistory::Gate::unknown;
     if (!self->captureHistory->read(targetEndUs, samples, count, gate ? &decision : nullptr)) return 0;
     if (gate) *gate = static_cast<int32_t>(decision);
     return 1;
   } catch (...) { return -1; }
+}
+int32_t usce_pa_capture_window_gate(void *p, int64_t targetEndUs, int16_t *samples, uint32_t count, int32_t *gate) {
+  return captureWindow(p, nullptr, targetEndUs, samples, count, gate);
+}
+int32_t usce_pa_capture_window_owner(void *p, const char *expected, int64_t targetEndUs,
+    int16_t *samples, uint32_t count, int32_t *gate) {
+  if (!expected || !*expected) return -1;
+  return captureWindow(p, expected, targetEndUs, samples, count, gate);
 }
 int32_t usce_pa_poll_calibration(void *p, int16_t *samples, int32_t capacity) {
   if (!p || !samples || capacity <= 0 || capacity > 9600) return -1;
@@ -546,7 +591,7 @@ int32_t usce_pa_status(void *p, char *buffer, int32_t capacity) {
     const char *route = age < 0 || age >= 250 ? "inactive" :
       recentDirect && directPath && !recentRelay ? "direct" : "server";
     auto status = Json({{"code", self->code}, {"state", self->state}, {"error", self->error},
-      {"audioRoute", route},
+      {"audioRoute", route}, {"droppedEvents", self->droppedEvents},
       {"packets", q.packets}, {"gaps", q.gaps}, {"rejected", q.rejected}, {"droppedSamples", q.dropped},
       {"calibrationPackets", self->calibration.packets},
       {"duplicateOrLatePackets", q.duplicates},

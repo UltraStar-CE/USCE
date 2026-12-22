@@ -533,7 +533,7 @@ begin
     mtError: Flags := MB_ICONERROR or MB_OK;
     else Flags := MB_OK;
   end;
-  MessageBox(0, PChar(msg), PChar(USCEVersionStr()), Flags);
+  MessageBoxW(0, PWideChar(UTF8Decode(msg)), PWideChar(UTF8Decode(USCEVersionStr())), Flags);
 {$ELSE}
   ConsoleWriteln(msg);
   case msgType of

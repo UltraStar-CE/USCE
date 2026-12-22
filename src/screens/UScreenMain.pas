@@ -89,7 +89,7 @@ uses
   ULanguage,
   ULog,
   UNote,
-  UParty,
+  UParty, UPlaylist,
   URenderer,
   USkins,
   USongs,
@@ -305,8 +305,15 @@ begin
     Preview[I].Alpha := Ord(I = Interaction);
   RemoteBridgeIPC.SendGameState('main_menu', 0, 0);
 
+  // A direct return may have skipped the Party standings. Stop even with menu music off.
+  AudioPlayback.Stop;
   SoundLib.StartBgMusic;
 
+  if Party.bPartyGame or (ScreenSong.Mode in [smPartyClassic, smPartyTournament, smPartyFree]) then
+  begin
+    PlaylistMan.Mode := smAll;
+    PlaylistMan.CurPlayList := -1;
+  end;
   ScreenSong.Mode := smNormal;
 
   if not Help.SetHelpID(ID) then

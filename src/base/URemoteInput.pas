@@ -18,10 +18,11 @@ interface
 uses
   Math,
   sdl2,
-  SysUtils;
+  SysUtils,
+  URemoteMicSlots;
 
 const
-  REMOTE_INPUT_MAX_PLAYERS = 12;
+  REMOTE_INPUT_MAX_PLAYERS = MaxPhoneMicSlots;
   REMOTE_INPUT_BASE_TONE_FREQ = 440;
   REMOTE_INPUT_NUM_HALFTONES = 49;
   REMOTE_TONE_VOICED_UNSTABLE = -1000;

@@ -39,7 +39,9 @@ uses
   Math,
   URecentNames,
   UCompanionViews,
+  UDisplayRoles,
   UContinuousPlayback,
+  UPartyOptions,
   Classes,
   IniFiles,
   SysUtils,
@@ -92,6 +94,7 @@ type
 function GetNameTemplateIndexFromKey(const Key: cardinal): integer;
 function CreateNumericOptionArray(const FirstValue, LastValue: integer): TUTF8StringArray;
 function GetPlayerColorOptionCount: integer;
+function GetDisplayNames: TDisplayNames;
 function TryGetMixedPlayerColorPair(ColorIndex: integer; out LeftColor, RightColor: integer): boolean;
 
 const
@@ -125,6 +128,8 @@ type
 
       procedure LoadPaths(IniFile: TCustomIniFile);
       procedure LoadScreenModes(IniFile: TCustomIniFile);
+      procedure LoadDisplayAssignments(IniFile: TCustomIniFile; const Names: TDisplayNames);
+      procedure WriteDisplayAssignments(IniFile: TCustomIniFile);
       procedure LoadSlotDelays(IniFile: TMemIniFile);
       procedure LoadWebcamSettings(IniFile: TCustomIniFile);
 
@@ -134,7 +139,7 @@ type
       
       Name:           array[0..(IMaxPlayerCount-1)] of UTF8String;
       PlayerColor:    array[0..(IMaxPlayerCount-1)] of integer;
-      TeamColor:      array[0..2] of integer;
+      TeamColor:      array[0..IMaxPlayerCount-1] of integer;
       SlotDelay:    array[0..(IMaxPlayerCount-1)] of integer;
 
       PlayerAvatar:   array[0..(IMaxPlayerCount-1)] of UTF8String;
@@ -173,13 +178,10 @@ type
       // Graphics
       MaxFramerate:   byte;
       MaxFramerateGet: byte;
-      Screens:        integer;
-      Split:          integer;
-      PositionX:      integer;
-      PositionY:      integer;
+      DisplayRoles: string;
+      DisplayRoleNames: TDisplayNames;
       Resolution:     integer;             // Resolution for windowed mode
       ResolutionFullscreen:     integer;   // Resolution for real fullscreen (changing Video mode)
-      Depth:          integer;
       VisualizerOption: integer;
       FullScreen:     integer;
       TextureSize:    integer;
@@ -188,7 +190,6 @@ type
       // not used
       //Spectrum:       integer;
       //Spectrograph:   integer;
-      MovieSize:      integer;
       VideoPreview:   integer;
       VideoEnabled:   integer;
       PreferredCodecNames: string;
@@ -205,7 +206,6 @@ type
       SavePlayback:   integer;
       ThresholdIndex: integer;
       AudioOutputBufferSizeIndex: integer;
-      AudioInputBufferSizeIndex: integer;
       VoicePassthrough: integer;
       ReplayGain:     integer;
 
@@ -227,6 +227,7 @@ type
       LyricsStyle:    integer;
       LyricsEffect:   integer;
       NoteLines:      integer;
+      LyricsPosition: integer;
       GapCountdown:   integer;
 
       // Themes
@@ -247,7 +248,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyHighscores: integer;
+      PartyHighscores, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
@@ -280,15 +281,15 @@ type
       // Remote bridge
       RemoteBridgeEnabled: integer;
       RemoteBridgeServerUrl: string;
-      RemoteBridgeViews: array[TCompanionView] of integer;
       RemoteBridgeDefaultView: TCompanionView;
-      procedure NormalizeRemoteBridgeViews;
       function RemoteBridgeViewPolicy: LongInt;
 
       procedure Load();
       procedure Save();
       procedure SaveRecordingAssignments;
       procedure SaveNames;
+      function LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+      procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
       procedure RememberUsedNames(const Values: array of UTF8String);
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
       function ReloadNames: boolean;
@@ -305,6 +306,7 @@ type
       procedure SaveNumberOfPlayers;
       procedure SaveStatDetailCount;
       procedure SaveStatPeriod;
+      procedure SaveDisplaySettings;
       procedure SaveSingTimebarMode;
 
       procedure TranslateOptionValues;
@@ -322,6 +324,8 @@ type
       function GetResolution(out w,h: integer): string; overload;
       function GetResolution(index: integer; out ResolutionString: string): boolean; overload;
 
+      procedure SelectDesktopFullscreenResolution(DisplayIndex: integer);
+      function GetDisplayAssignments(const Names: TDisplayNames): TDisplayRoles;
       function GetResolutionFullscreen(): string; overload;
       function GetResolutionFullscreen(out w,h: integer): string; overload;
       function GetResolutionFullscreen(index: integer; out ResolutionString: string): boolean; overload;
@@ -362,10 +366,7 @@ const
   IDebug:            array[0..1] of UTF8String  = ('Off', 'On');
 
   IMaxFramerate:     array[0..11] of UTF8String  = ('10', '20', '30', '40', '50', '60', '70', '80', '90', '100', '150', '200');
-  IScreens:          array[0..1] of UTF8String  = ('1', '2');
-  ISplit:            array[0..1] of UTF8String  = ('Off', 'On');
   IFullScreen:       array[0..2] of UTF8String  = ('Off', 'On', 'Borderless');
-  IDepth:            array[0..1] of UTF8String  = ('16 bit', '32 bit');
   IVisualizer:       array[0..3] of UTF8String  = ('Off', 'WhenNoVideo', 'WhenNoVideoAndImage', 'On');
 
   IBackgroundMusic:  array[0..1] of UTF8String  = ('Off', 'On');
@@ -379,7 +380,6 @@ const
 
   ISpectrum:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrograph:     array[0..1] of UTF8String  = ('Off', 'On');
-  IMovieSize:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
   IVideoPreview:     array[0..1] of UTF8String  = ('Off', 'On');
   IVideoEnabled:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -424,6 +424,8 @@ const
   ILyricsAlphaVals: array[0..20] of single = (0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50,
                                               0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00);
 
+  ILyricsPosition: array[0..1] of UTF8String = ('Bottom', 'Top');
+  ILyricsPositionTranslated: array[0..1] of UTF8String = ('Bottom', 'Top');
   IGapCountdown: array[0..12] of UTF8String = ('Off', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60');
   IGapCountdownTranslated: array[0..12] of UTF8String = ('Off', '5 s', '10 s', '15 s', '20 s', '25 s', '30 s', '35 s', '40 s', '45 s', '50 s', '55 s', '60 s');
 
@@ -461,7 +463,8 @@ const
   sOpenMenu = 2;
 
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
-  IPartyHighscores: array[0..2] of UTF8String = ('Nothing', 'Duels', 'FullSongs');
+  PartyHighscoreAsk = 3;
+  IPartyHighscores: array[0..PartyHighscoreAsk] of UTF8String = ('Nothing', 'Duels', 'FullSongs', 'Ask');
 
   ISongKeyboard: array[0..1] of UTF8String = ('Modern', 'Classic');
   ISongKeyboardTranslated: array[0..1] of UTF8String = ('Modern', 'Classic');
@@ -513,7 +516,6 @@ var
 
   ISpectrumTranslated:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrographTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
-  IMovieSizeTranslated:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
   IVideoPreviewTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
   IVideoEnabledTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -561,7 +563,7 @@ var
   IAskbeforeDelTranslated:     array[0..1] of UTF8String = ('Off', 'On');
   IOnSongClickTranslated:      array[0..2] of UTF8String = ('Sing', 'Select Players', 'Open Menu');
   IPartyPopupTranslated:       array[0..1] of UTF8String = ('Off', 'On');
-  IPartyHighscoresTranslated: array[0..2] of UTF8String;
+  IPartyHighscoresTranslated: array[0..PartyHighscoreAsk] of UTF8String;
   ISingScoresTranslated:       array[0..3] of UTF8String = ('Off', 'On', 'Bar Rating', 'Remaining Score');
   IDuetScoresTranslated:       array[0..3] of UTF8String = ('Off', 'Separate', 'Combined', 'Both');
   ITopScoresTranslated:        array[0..1] of UTF8String = ('All', 'Player');
@@ -924,10 +926,6 @@ begin
   ISpectrographTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISpectrographTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
 
-  IMovieSizeTranslated[0]             := ULanguage.Language.Translate('OPTION_VALUE_HALF');
-  IMovieSizeTranslated[1]             := ULanguage.Language.Translate('OPTION_VALUE_FULL_VID');
-  IMovieSizeTranslated[2]             := ULanguage.Language.Translate('OPTION_VALUE_FULL_VID_BG');
-
   IVideoPreviewTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IVideoPreviewTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
 
@@ -971,6 +969,8 @@ begin
   ILyricsEffectTranslated[3]          := ULanguage.Language.Translate('OPTION_VALUE_BALL');
   ILyricsEffectTranslated[4]          := ULanguage.Language.Translate('OPTION_VALUE_SHIFT');
 
+  ILyricsPositionTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_LYRICS_BOTTOM');
+  ILyricsPositionTranslated[1] := ULanguage.Language.Translate('OPTION_VALUE_LYRICS_TOP');
   IGapCountdownTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_OFF');
 
   INoteLinesTranslated[0]             := ULanguage.Language.Translate('OPTION_VALUE_OFF');
@@ -1092,6 +1092,7 @@ begin
   IPartyHighscoresTranslated[0] := ULanguage.Language.Translate('PARTY_HIGHSCORES_NOTHING');
   IPartyHighscoresTranslated[1] := ULanguage.Language.Translate('PARTY_HIGHSCORES_DUELS');
   IPartyHighscoresTranslated[2] := ULanguage.Language.Translate('PARTY_HIGHSCORES_FULL');
+  IPartyHighscoresTranslated[PartyHighscoreAsk] := ULanguage.Language.Translate('PARTY_HIGHSCORES_ASK');
 
   ISingScoresTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISingScoresTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -1485,6 +1486,65 @@ begin
   Color := ReadArrayIndex(IColor, IniFile, 'Themes', 'Color', Skin.GetDefaultColor(SkinNo));
 end;
 
+function GetDisplayNames: TDisplayNames;
+var
+  I: integer;
+  Name: PAnsiChar;
+begin
+  Result := nil;
+  SetLength(Result, Max(0, SDL_GetNumVideoDisplays));
+  for I := 0 to High(Result) do
+  begin
+    Name := SDL_GetDisplayName(I);
+    if Name <> nil then Result[I] := StrPas(Name);
+  end;
+end;
+
+function TIni.GetDisplayAssignments(const Names: TDisplayNames): TDisplayRoles;
+begin
+  Result := ReadDisplayRoles(DisplayRoles, DisplayRoleNames, Names);
+  if Assigned(Params) and (Params.LegacyScreens > 0) then
+    Result := LegacyDisplayRoles(Length(Names), DisplayForRole(Result, drPlayer1), Params.LegacyScreens);
+end;
+
+procedure TIni.LoadDisplayAssignments(IniFile: TCustomIniFile; const Names: TDisplayNames);
+var
+  X, Y, I, Primary, Players, Count: integer;
+  Bounds: TSDL_Rect;
+begin
+  DisplayRoles := IniFile.ReadString('Graphics', 'DisplayRoles', '');
+  DisplayRoleNames := ReadDisplayNames(IniFile.ReadString('Graphics', 'DisplayRoleNames', ''));
+  if Length(DisplayRoleNames) = 0 then DisplayRoleNames := Names;
+  if DisplayRoles <> '' then Exit;
+
+  Players := IniFile.ReadInteger('Graphics', 'Screens', 1);
+  X := IniFile.ReadInteger('Graphics', 'PositionX', 0);
+  Y := IniFile.ReadInteger('Graphics', 'PositionY', 0);
+  Primary := 0;
+  for I := 0 to High(Names) do
+    if (SDL_GetDisplayBounds(I, @Bounds) = 0) and
+       (X >= Bounds.x) and (Int64(X) - Bounds.x < Bounds.w) and
+       (Y >= Bounds.y) and (Int64(Y) - Bounds.y < Bounds.h) then
+    begin
+      Primary := I;
+      Break;
+    end;
+  Count := Max(Length(Names), 1);
+  // Keep the second role in the saved config if its display is disconnected.
+  if Players = 2 then Count := Max(Count, 2);
+  DisplayRoles := WriteDisplayRoles(LegacyDisplayRoles(Count, Primary, Players));
+end;
+
+procedure TIni.WriteDisplayAssignments(IniFile: TCustomIniFile);
+begin
+  IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
+  IniFile.WriteString('Graphics', 'DisplayRoleNames', WriteDisplayNames(DisplayRoleNames));
+  IniFile.DeleteKey('Graphics', 'Screens');
+  IniFile.DeleteKey('Graphics', 'Split');
+  IniFile.DeleteKey('Graphics', 'PositionX');
+  IniFile.DeleteKey('Graphics', 'PositionY');
+end;
+
 procedure TIni.LoadScreenModes(IniFile: TCustomIniFile);
 
   // swap two strings
@@ -1501,23 +1561,15 @@ var
   I, Success, DisplayIndex:     integer;
   CurrentMode, ModeIter, MaxMode: TSDL_DisplayMode;
   CurrentRes, ResString: string;
+  Names: TDisplayNames;
 begin
   MaxFramerate := ReadArrayIndex(IMaxFramerate, IniFile, 'Graphics', 'MaxFramerate', IGNORE_INDEX, '60');
   MaxFramerateGet:= StrToInt(IMaxFramerate[MaxFramerate]);
-  // Screens
-  Screens := ReadArrayIndex(IScreens, IniFile, 'Graphics', 'Screens', 0);
-
-  // Split mode
-  Split := ReadArrayIndex(ISplit, IniFile, 'Graphics', 'Split', 0);
+  Names := GetDisplayNames;
+  LoadDisplayAssignments(IniFile, Names);
 
   // FullScreen
   FullScreen := ReadArrayIndex(IFullScreen, IniFile, 'Graphics', 'FullScreen', IGNORE_INDEX, 'Borderless');
-
-  // PositionX
-  PositionX := StrToInt(IniFile.ReadString('Graphics', 'PositionX', '0'));
-
-  // PositionY
-  PositionY := StrToInt(IniFile.ReadString('Graphics', 'PositionY', '0'));
 
   // standard fallback resolutions
   SetLength(IResolution, 27);
@@ -1648,9 +1700,6 @@ begin
     Log.LogStatus( Format('No video mode found! Default to: %s ', [IResolution[Resolution]]), 'Video');
     FullScreen := 0; // default to fullscreen OFF in this case
   end;
-
-  // Depth
-  Depth := ReadArrayIndex(IDepth, IniFile, 'Graphics', 'Depth', IGNORE_INDEX, '32 bit');
 end;
 
 function TIni.InitializePianoKeyArray(const Values: array of Cardinal): TPianoKeyArray;
@@ -1663,26 +1712,9 @@ begin
     Result[i] := Values[i];
 end;
 
-procedure TIni.NormalizeRemoteBridgeViews;
-var View: TCompanionView;
-begin
-  if RemoteBridgeViews[RemoteBridgeDefaultView] <> 0 then Exit;
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    if RemoteBridgeViews[View] <> 0 then
-    begin
-      RemoteBridgeDefaultView := View;
-      Exit;
-    end;
-  RemoteBridgeViews[cvFull] := 1;
-  RemoteBridgeDefaultView := cvFull;
-end;
-
 function TIni.RemoteBridgeViewPolicy: LongInt;
-var View: TCompanionView;
 begin
-  Result := Ord(RemoteBridgeDefaultView) shl 3;
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    if RemoteBridgeViews[View] <> 0 then Result := Result or (1 shl Ord(View));
+  Result := (Ord(RemoteBridgeDefaultView) shl 3) or (1 shl Ord(RemoteBridgeDefaultView));
 end;
 
 procedure TIni.LoadSlotDelays(IniFile: TMemIniFile);
@@ -1793,8 +1825,8 @@ begin
   LoadSlotDelays(IniFile);
 
   // Color Team
-  for I := 0 to 2 do
-    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), I + 1);
+  for I := 0 to High(TeamColor) do
+    TeamColor[I] := IniFile.ReadInteger('TeamColor', 'T'+IntToStr(I+1), GetDefaultPlayerColor(I));
 
   // Templates for Names Mod
   for I := 0 to 2 do
@@ -1844,9 +1876,18 @@ begin
   if LegacyWebApp = '' then LegacyWebApp := GetEnvironmentVariable('USDX_REMOTE_WEB_APP');
   RemoteBridgeDefaultView := CompanionViewFromName(Trim(
     IniFile.ReadString('RemoteBridge', 'DefaultView', LegacyWebApp)));
-  for View := Low(TCompanionView) to High(TCompanionView) do
-    RemoteBridgeViews[View] := Ord(IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true));
-  NormalizeRemoteBridgeViews;
+  // An explicit choice in this version can differ from a stable release's view switches.
+  if not IniFile.ValueExists('RemoteBridge', 'DefaultView') and
+     not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
+  begin
+    RemoteBridgeDefaultView := cvFull;
+    for View := Low(TCompanionView) to High(TCompanionView) do
+      if IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true) then
+      begin
+        RemoteBridgeDefaultView := View;
+        Break;
+      end;
+  end;
   EditorMidiLeadMs := IniFile.ReadInteger('Editor', 'MidiPreviewLeadMs', 0);
   EditorClickLeadMs := IniFile.ReadInteger('Editor', 'ClickLeadMs', 0);
 
@@ -1910,9 +1951,6 @@ begin
 
   // Spectrograph
   //Spectrograph := ReadArrayIndex(ISpectrograph, IniFile, 'Graphics', 'Spectrograph', IGNORE_INDEX, 'Off');
-
-  // MovieSize
-  MovieSize := ReadArrayIndex(IMovieSize, IniFile, 'Graphics', 'MovieSize', 2);
 
   // VideoPreview
   VideoPreview := ReadArrayIndex(IVideoPreview, IniFile, 'Graphics', 'VideoPreview', 1);
@@ -1978,6 +2016,7 @@ begin
   // Lyrics Effect
   LyricsEffect := ReadArrayIndex(ILyricsEffect, IniFile, 'Lyrics', 'LyricsEffect', 2);
 
+  LyricsPosition := ReadArrayIndex(ILyricsPosition, IniFile, 'Lyrics', 'Position', 0);
   GapCountdown := ReadArrayIndex(IGapCountdown, IniFile, 'Lyrics', 'GapCountdown', 0);
 
   // NoteLines
@@ -2020,7 +2059,8 @@ begin
 
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
-  PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Nothing');
+  PartyHighscores := ReadArrayIndex(IPartyHighscores, IniFile, 'Party', 'Highscores', IGNORE_INDEX, 'Ask');
+  PartyReactions := Ord(IniFile.ReadBool('Party', 'Reactions', false));
 
   // SingScores
   SingScores := ReadArrayIndex(ISingScores, IniFile, 'Advanced', 'SingScores', IGNORE_INDEX, 'On');
@@ -2102,7 +2142,6 @@ end;
 procedure TIni.Save;
 var
   I: integer;
-  View: TCompanionView;
   IniFile: TIniFile;
   NoteType: TNoteType;
 begin
@@ -2152,8 +2191,7 @@ begin
     IniFile.WriteInteger('Game', 'MicDelay', MicDelay);
     IniFile.WriteString('RemoteBridge', 'Enabled', ITabs[RemoteBridgeEnabled]);
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
-    for View := Low(TCompanionView) to High(TCompanionView) do
-      IniFile.WriteBool('RemoteBridge', 'View_' + CompanionViewNames[View], RemoteBridgeViews[View] <> 0);
+    // Stable builds still use the independent View_* settings.
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
     IniFile.WriteInteger('Editor', 'MidiPreviewLeadMs', EditorMidiLeadMs);
     IniFile.WriteInteger('Editor', 'ClickLeadMs', EditorClickLeadMs);
@@ -2161,11 +2199,7 @@ begin
     // MaxFramerate
     IniFile.WriteString('Graphics', 'MaxFramerate', IMaxFramerate[MaxFramerate]);
 
-    // Screens
-    IniFile.WriteString('Graphics', 'Screens', IScreens[Screens]);
-
-    // Split
-    IniFile.WriteString('Graphics', 'Split', ISplit[Split]);
+    WriteDisplayAssignments(IniFile);
 
     // FullScreen
     IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
@@ -2176,13 +2210,6 @@ begin
     // Resolution
     IniFile.WriteString('Graphics', 'Resolution', GetResolution);
     IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);
-
-    // Position
-    IniFile.WriteString('Graphics', 'PositionX', IntToStr(PositionX));
-    IniFile.WriteString('Graphics', 'PositionY', IntToStr(PositionY));
-
-    // Depth
-    IniFile.WriteString('Graphics', 'Depth', IDepth[Depth]);
 
     // TextureSize
     IniFile.WriteString('Graphics', 'TextureSize', ITextureSize[TextureSize]);
@@ -2198,9 +2225,6 @@ begin
 
     // Spectrograph
     //IniFile.WriteString('Graphics', 'Spectrograph', ISpectrograph[Spectrograph]);
-
-    // Movie Size
-    IniFile.WriteString('Graphics', 'MovieSize', IMovieSize[MovieSize]);
 
     // VideoPreview
     IniFile.WriteString('Graphics', 'VideoPreview', IVideoPreview[VideoPreview]);
@@ -2257,6 +2281,7 @@ begin
     // Lyrics Effect
     IniFile.WriteString('Lyrics', 'LyricsEffect', ILyricsEffect[LyricsEffect]);
 
+    IniFile.WriteString('Lyrics', 'Position', ILyricsPosition[LyricsPosition]);
     IniFile.WriteString('Lyrics', 'GapCountdown', IGapCountdown[GapCountdown]);
 
     // NoteLines
@@ -2294,6 +2319,7 @@ begin
     //Party Popup
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);
+    IniFile.WriteBool('Party', 'Reactions', PartyReactions = 1);
 
     //SingScores
     IniFile.WriteString('Advanced', 'SingScores', ISingScores[SingScores]);
@@ -2392,6 +2418,49 @@ begin
   finally
     IniFile.Free;
   end;
+end;
+
+const
+  PartyRandomOptionsSection = 'PartyRandomOptions';
+
+function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
+var
+  IniFile: TMemIniFile;
+  I: integer;
+begin
+  Result := nil;
+  if Length(Options) = 0 then Exit;
+  IniFile := TMemIniFile.Create(FileName.ToNative);
+  try
+    SetLength(Result, Length(Options));
+    for I := 0 to High(Options) do
+      Result[I] := IniFile.ReadInteger(PartyRandomOptionsSection, Options[I].Key, Options[I].DefaultValue);
+  finally
+    IniFile.Free;
+  end;
+  Result := ResolvePartyOptions(Options, Result);
+end;
+
+procedure TIni.SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
+var
+  IniFile: TIniFile;
+  Resolved: TPartyOptionValues;
+  I: integer;
+  PreviousAge, SavedAge: LongInt;
+begin
+  if (Length(Options) = 0) or (Length(Options) <> Length(Values)) then Exit;
+  Resolved := ResolvePartyOptions(Options, Values);
+  PreviousAge := FileAge(FileName.ToNative);
+  IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SavePartyRandomOptions');
+  try
+    for I := 0 to High(Options) do
+      IniFile.WriteInteger(PartyRandomOptionsSection, Options[I].Key, Resolved[I]);
+  finally
+    IniFile.Free;
+  end;
+  SavedAge := FileAge(FileName.ToNative);
+  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
+  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
 end;
 
 procedure TIni.SaveDelays(Slots: cardinal);
@@ -2550,8 +2619,8 @@ begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveTeamColors');
   try
     //Colors for Names Mod
-    for I := 1 to 3 do
-      IniFile.WriteString('TeamColor', 'T' + IntToStr(I), IntToStr(TeamColor[I-1]));
+    for I := 0 to High(TeamColor) do
+      IniFile.WriteString('TeamColor', 'T' + IntToStr(I + 1), IntToStr(TeamColor[I]));
   finally
     IniFile.Free;
   end;
@@ -2601,6 +2670,21 @@ begin
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveStatDetailCount');
   try
     IniFile.WriteInteger('Advanced', 'StatDetailCount', StatDetailCount);
+  finally
+    IniFile.Free;
+  end;
+end;
+
+procedure TIni.SaveDisplaySettings;
+var
+  IniFile: TIniFile;
+begin
+  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDisplaySettings');
+  try
+    WriteDisplayAssignments(IniFile);
+    IniFile.WriteString('Graphics', 'FullScreen', IFullScreen[FullScreen]);
+    IniFile.WriteString('Graphics', 'Resolution', GetResolution);
+    IniFile.WriteString('Graphics', 'ResolutionFullscreen', GetResolutionFullscreen);
   finally
     IniFile.Free;
   end;
@@ -2676,12 +2760,6 @@ end;
 
 function TIni.SetResolution(w,h: integer; RemoveCurrent: boolean; NoSave: boolean): boolean;
 begin
-
-  // hacky fix to support multiplied resolution (in width) in multiple screen setup (Screens=2 and more)
-  // TODO: RattleSN4K3: Improve the way multiplied screen resolution is applied and stored (see UGraphics::InitializeScreen; W := W * Screens)
-  if (Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w div (Screens+1) // integral div
-  else if (Params.Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w div (Params.Screens+1);
-
   Result := SetResolution(BuildResolutionString(w, h), RemoveCurrent, NoSave);
 end;
 
@@ -2706,11 +2784,6 @@ function TIni.GetResolution(out w,h: integer): string;
 begin
   Result := GetResolution();
   ParseResolutionString(Result, w, h);
-
-  // hacky fix to support multiplied resolution (in width) in multiple screen setup (Screens=2 and more)
-  // TODO: RattleSN4K3: Improve the way multiplied screen resolution is applied and stored (see UGraphics::InitializeScreen; W := W * Screens)
-  if (Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w * (Screens+1)
-  else if (Params.Screens > 0) and not ((Params.Split = spmSplit ) or (Split > 0)) then w := w * (Params.Screens+1);
 end;
 
 function TIni.GetResolution(index: integer; out ResolutionString: string): boolean;
@@ -2721,6 +2794,21 @@ begin
       ResolutionString := IResolution[index];
       Result := true;
   end;
+end;
+
+procedure TIni.SelectDesktopFullscreenResolution(DisplayIndex: integer);
+var
+  Desktop: TSDL_DisplayMode;
+  DesktopResolution: UTF8String;
+begin
+  if (DisplayIndex < 0) or (SDL_GetDesktopDisplayMode(DisplayIndex, @Desktop) <> 0) then Exit;
+  DesktopResolution := BuildResolutionString(Desktop.w, Desktop.h);
+  ResolutionFullscreen := GetArrayIndex(IResolutionFullScreen, DesktopResolution);
+  if ResolutionFullscreen >= 0 then Exit;
+
+  ResolutionFullscreen := Length(IResolutionFullScreen);
+  SetLength(IResolutionFullScreen, ResolutionFullscreen + 1);
+  IResolutionFullScreen[ResolutionFullscreen] := DesktopResolution;
 end;
 
 function TIni.GetResolutionFullscreen(): string;

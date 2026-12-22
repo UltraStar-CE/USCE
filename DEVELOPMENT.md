@@ -105,6 +105,14 @@ Themes can override `[SongSearchPanel]`, `[SongSearchText]` and
 panel coordinates and hit testing share the same scale mode. The Blue skin uses
 a widescreen song background with the USCE logo at the right of the header. The Modern legend
 replaces key hints while retaining the theme's existing footer bars.
+Keycaps in a footer mirror below the bar. The default mirror follows the
+enabled `[DefaultBar1]` and `[DefaultBar2]` sections, including their reflection
+spacing. Themes with a custom footer can set `FooterTop`, `FooterBottom` and
+`FooterReflectionGap` in `[Keycaps]` in theme units. An equal top and bottom
+disables the shared footer line. The keycap's `Reflection` and
+`ReflectionSpacing` settings still control whether it reflects and its minimum
+spacing.
+
 `TMenu.AddKeyHint` enables the existing `**bold**` text markup for trusted footer
 hints, so keys can be bold and action labels regular. Other text stays literal.
 
@@ -123,8 +131,8 @@ Use the source tree matching that executable; a passing source-tree check alone
 does not verify the language files in a different installation. The command
 reports missing, empty and duplicate keys and returns a failing exit status.
 
-This static check cannot evaluate arbitrary plugin-generated text. Test changed
-screens in game as well, including labels, formatting arguments and text fit.
+Test changed screens in game as well, including labels, formatting arguments
+and text fit.
 
 ### Whitespace checks
 - CI checks trailing whitespace in changed text files (excluding vendored `src/lib` and `src/webSDK`).

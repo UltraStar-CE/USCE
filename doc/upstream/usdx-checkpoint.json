@@ -1,22 +1,50 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "a6ac27d6fd7aa1269c0d10999864366b0fe319e0",
-  "sha": "ed489ac0c962a6e44a2a1adbae9673d7db3fb91a",
-  "meaning": "Already covered by the USCE Windows build: official FPC installer URL, SHA-256 verification, retries, timeouts, and installer exit-code checks. USCE also verifies NSIS.",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/a6ac27d6fd7aa1269c0d10999864366b0fe319e0...ed489ac0c962a6e44a2a1adbae9673d7db3fb91a",
+  "from": "3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8",
+  "sha": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
+  "meaning": "Assessed USDX tip. Applicable changes are already covered by USCE.",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/3e3f4c8eee55d15e48a8bf7e54fd94f1da4a37a8...233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
   "commits": [
     {
-      "sha": "e547d7ed1c414cd1a16571f48f43ea297030bc5a",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e547d7ed1c414cd1a16571f48f43ea297030bc5a",
-      "authoredAt": "2026-12-04T19:23:25Z",
-      "subject": "ci(windows): fetch FPC from freepascal.org with checksum and timeouts"
+      "sha": "58dd51f7f1c8cfff73bbee433917b9351b3b62ea",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/58dd51f7f1c8cfff73bbee433917b9351b3b62ea",
+      "authoredAt": "2026-12-16T15:25:57Z",
+      "subject": "Mac: Use command instead of ctrl for keyboard shortcuts"
     },
     {
-      "sha": "ed489ac0c962a6e44a2a1adbae9673d7db3fb91a",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ed489ac0c962a6e44a2a1adbae9673d7db3fb91a",
-      "authoredAt": "2026-12-04T21:25:21Z",
-      "subject": "Merge pull request #1508 from UltraStar-Deluxe/fix/ci-windows-fpc-download"
+      "sha": "3482db347fbaac51cb4273b2d796892b2e6bc22b",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3482db347fbaac51cb4273b2d796892b2e6bc22b",
+      "authoredAt": "2026-12-19T13:01:01Z",
+      "subject": "release v2026.12.1"
+    },
+    {
+      "sha": "c85fcaf25c45d4c3ca7d602863ebb4f8671ce39a",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c85fcaf25c45d4c3ca7d602863ebb4f8671ce39a",
+      "authoredAt": "2026-12-19T13:04:36Z",
+      "subject": "set dev version again"
+    },
+    {
+      "sha": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
+      "authoredAt": "2026-12-19T13:46:56Z",
+      "subject": "Merge pull request #1536 from UltraStar-Deluxe/ctrl"
     }
-  ]
+  ],
+  "assessment": {
+    "assessedAt": "2026-12-20",
+    "assessedAgainst": "dacc7392bdcbbc56dd326be86e87a21280afb7f3",
+    "outcomes": {
+      "58dd51f7f1c8": "USCE #593 adopted the macOS Command shortcuts and kept physical Control for system shortcuts. Verified the merged tree matches the tested head e069a828.",
+      "3482db347fba": "USDX 2026.12.1 release metadata only. USCE maintains separate version numbers and packaging.",
+      "c85fcaf25c45": "USDX development version reset only. USCE generates its own version.",
+      "233fa216bce8": "The first-parent diff matches 58dd51f7 (stable patch ID 3132c33b47530ac0b2a77bb07180392e73d83d97). No additional changes."
+    },
+    "sources": [
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1536"
+    ],
+    "evidence": [
+      "https://github.com/UltraStar-CE/USCE/pull/593"
+    ]
+  }
 }

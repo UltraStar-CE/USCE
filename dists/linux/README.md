@@ -10,9 +10,13 @@ How to use
 
 First you need to install a few dependencies:
 
-`curl chrpath build-essential fpc liblua5.3-dev`
+`curl chrpath build-essential fpc`
 
 To build the game, run `make`.
+
+To build the experimental AppImage on an ARM64 builder, run
+`ARCH=aarch64 ./dockerenv.sh make compress`. In GitHub Actions, select
+**Build the experimental AppImage** when starting **Experimental Linux ARM build**.
 
 To clean up, run `make clean`. This will only remove the built compressed file and build dir.
 
