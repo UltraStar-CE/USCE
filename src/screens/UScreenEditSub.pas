@@ -210,6 +210,9 @@ type
       CreatorVal:              array of UTF8String;
       SlideCreatorIndex:       Integer;
       // mp3 header
+      LineSpacing: real;
+      CompactMedia: boolean;
+      MediaSlide, MediaMenu, MediaCursor, MediaFirst: Integer;
       MP3SlideId:              Integer;
       MP3Data:                 Integer;
       MP3Val:                  array of UTF8String;
@@ -389,6 +392,9 @@ type
       procedure PlayNote(SDL_ModState: word);
       procedure IncreaseNoteLength(SDL_ModState: word);
       procedure CapitalizeLyrics(SDL_ModState: word);
+      procedure DrawMedia;
+      procedure PickMedia;
+      procedure ChangeMedia(Id, Idx: Integer);
       procedure Undo(SDL_ModState: word);
       procedure LeaveScope(SDL_ModState: word);
       procedure IncreaseAllNoteTones(SDL_ModState: word);
@@ -516,7 +522,7 @@ const
   DEFAULT_FADE_OUT_TIME = 2;
   NOT_SET = '-';
   NotesSkipX:  Integer = 20;
-  LineSpacing: Integer = 15;
+
 
 procedure OnSaveEncodingError(Value: boolean; Data: Pointer);
 var
@@ -586,6 +592,20 @@ begin
   // Alt+Tab belongs to the system task switch, not the editor help popup.
   if (PressedKey = SDLK_TAB) and ((SDL_ModState and KMOD_ALT) <> 0) then Exit;
 
+  if MediaMenu > 0 then
+  begin
+    if PressedDown then
+    begin
+      case PressedKey of
+        SDLK_ESCAPE: MediaMenu := 0;
+        SDLK_RETURN: PickMedia;
+        SDLK_UP: MediaCursor := Max(0, MediaCursor-1);
+        SDLK_DOWN: MediaCursor := Min(IfThen(MediaMenu=1,3,High(SelectsS[MediaSlide].TextOptT)), MediaCursor+1);
+      end;
+      MediaFirst := Max(0, EnsureRange(MediaFirst,MediaCursor-7,MediaCursor));
+    end;
+    Exit;
+  end;
   if PianoEditMode then
   begin
     Result := ParseInputEditPiano(PressedKey, CharCode, PressedDown);
@@ -3367,6 +3387,114 @@ begin
   end; //if (PressedDown)
 end;
 
+procedure TScreenEditSub.ChangeMedia(Id, Idx: Integer);
+var FileName: UTF8String;
+begin
+  if (Idx < 0) or (Idx >= Length(SelectsS[Id].TextOptT)) or (Idx = SelectsS[Id].SelectedOption) then Exit;
+  CopyToUndo;
+  FileName := SelectsS[Id].TextOptT[Idx];
+  SelectsS[Id].SelectedOption := Idx;
+  if Id = MP3SlideId then
+  begin
+    CurrentSong.Audio := Path(FileName);
+    AudioPlayback.Close;
+    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil);
+  end
+  else if Id = CoverSlideId then CurrentSong.Cover := Path(FileName)
+  else if Id = VideoSlideId then CurrentSong.Video := Path(FileName)
+  else if Id = BackgroundSlideId then
+  begin
+    CurrentSong.Background := Path(FileName);
+    Tex_PrevBackground.Free;
+    if FileName = '' then
+    begin
+      Tex_PrevBackground := nil;
+      Statics[BackgroundImageId].Visible := false;
+      Exit;
+    end;
+    Tex_PrevBackground := Renderer.LoadTexture(CurrentSong.Path.Append(CurrentSong.Background));
+    Statics[BackgroundImageId].Texture.Free;
+    Statics[BackgroundImageId].Texture := Tex_PrevBackground.Clone;
+    Statics[BackgroundImageId].Texture.X := theme.EditSub.BackgroundImage.X;
+    Statics[BackgroundImageId].Texture.Y := theme.EditSub.BackgroundImage.Y;
+    Statics[BackgroundImageId].Texture.W := theme.EditSub.BackgroundImage.W;
+    Statics[BackgroundImageId].Texture.H := theme.EditSub.BackgroundImage.H;
+    Statics[BackgroundImageId].Visible := false;
+  end;
+end;
+
+procedure TScreenEditSub.PickMedia;
+begin
+  if MediaMenu = 1 then MediaSlide := MP3SlideId + MediaCursor
+  else ChangeMedia(MediaSlide, MediaCursor);
+  MediaMenu := 0;
+end;
+
+procedure TScreenEditSub.DrawMedia;
+var
+  Org: TFont;
+  X,Y,W,H,I,Count: Integer;
+  function Value(Id: Integer): UTF8String;
+  begin
+    if Id = MP3SlideId then Result := CurrentSong.Audio.ToUTF8
+    else if Id = VideoSlideId then Result := CurrentSong.Video.ToUTF8
+    else if Id = BackgroundSlideId then Result := CurrentSong.Background.ToUTF8
+    else Result := CurrentSong.Cover.ToUTF8;
+    if Result = '' then Result := NOT_SET;
+  end;
+  procedure Cell(L,T,Width: Integer; Caption: UTF8String; Active, Drop: boolean);
+  var Limit,K: Integer;
+  begin
+    if Active then Renderer.DrawQuad(L,T,0,Width,H,0.07,0.38,0.61,1)
+    else Renderer.DrawQuad(L,T,0,Width,H,0.09,0.18,0.27,1);
+    if Caption = '' then Caption := NOT_SET;
+    Limit := Width - 12 - Ord(Drop)*16;
+    if TextWidth(Caption) > Limit then
+    begin
+      while (Length(Caption)>0) and (TextWidth('...' + Caption)>Limit) do
+      begin
+        Delete(Caption,1,1);
+        while (Length(Caption)>0) and ((Ord(Caption[1]) and $C0)=$80) do Delete(Caption,1,1);
+      end;
+      Caption := '...' + Caption;
+    end;
+    SetFontPos(L+5,T+1);
+    PrintText(Caption);
+    if Drop then
+    begin
+      for K := 0 to 4 do
+        Renderer.DrawQuad(L+Width-15+K,T+7+K,0,9-2*K,1,1,1,1,1);
+    end;
+  end;
+begin
+  Org := CurrentFont;
+  SetFontFamily(0);
+  SetFontStyle(ftRegular);
+  SetFontSize(16);
+  SetFontColor(1,1,1,1);
+  X := Round(Theme.EditSub.SlideMP3.X);
+  Y := Round(Theme.EditSub.SlideMP3.Y);
+  W := Round(Theme.EditSub.SlideMP3.SBGW);
+  H := Round(Theme.EditSub.SlideMP3.H);
+  Cell(X,Y,110,SelectsS[MediaSlide].Text.Text,MediaMenu=1,true);
+  Cell(X+112,Y,W-32,Value(MediaSlide),MediaMenu=2,true);
+  if MediaMenu > 0 then
+  begin
+    if MediaMenu = 1 then Count := 4 else Count := Length(SelectsS[MediaSlide].TextOptT);
+    for I := MediaFirst to Min(Count-1,MediaFirst+7) do
+    begin
+      Inc(Y,H);
+      if MediaMenu = 1 then
+      begin
+        Cell(X,Y,112,SelectsS[MP3SlideId+I].Text.Text,I=MediaCursor,false);
+        Cell(X+112,Y,W-32,Value(MP3SlideId+I),I=MediaCursor,false);
+      end
+      else Cell(X+112,Y,W-32,SelectsS[MediaSlide].TextOptT[I],I=MediaCursor,false);
+    end;
+  end;
+  SetFont(Org);
+end;
+
 function TScreenEditSub.ParseMouse(MouseButton: Integer; BtnDown: boolean; X, Y: Integer): boolean;
 var
   nBut:   Integer;
@@ -3397,6 +3525,47 @@ begin
 
   Result := true;
   Action := maNone;
+
+  if CompactMedia then
+  begin
+    Dec(X, Round(Theme.EditSub.SlideMP3.X));
+    Dec(Y, Round(Theme.EditSub.SlideMP3.Y));
+    if MediaMenu <> 0 then
+    begin
+      if MouseButton = SDL_BUTTON_WHEELDOWN then Exit(ParseInput(SDLK_DOWN,0,BtnDown));
+      if MouseButton = SDL_BUTTON_WHEELUP then Exit(ParseInput(SDLK_UP,0,BtnDown));
+      CursorWordIndex := Y div Round(Theme.EditSub.SlideMP3.H) - 1;
+      if (X >= IfThen(MediaMenu=1,0,112)) and (X < Theme.EditSub.SlideMP3.SBGW+80) and
+         InRange(CursorWordIndex,0,7) and
+         (MediaFirst + CursorWordIndex < IfThen(MediaMenu=1,4,Length(SelectsS[MediaSlide].TextOptT))) then
+      begin
+        if MouseButton in [0,SDL_BUTTON_LEFT] then MediaCursor := MediaFirst + CursorWordIndex;
+        if BtnDown and (MouseButton = SDL_BUTTON_LEFT) then PickMedia;
+      end
+      else if BtnDown and (MouseButton <> 0) then MediaMenu := 0;
+      Exit;
+    end;
+    if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and (Y >= 0) and (Y < Theme.EditSub.SlideMP3.H)
+       and (X >= 0) and (X < Theme.EditSub.SlideMP3.SBGW+80) and
+       not (TextEditMode or BPMEditMode or BoundaryEditMode or PianoEditMode or VoiceNameEditMode or VoiceCountEditMode
+         or TitleEditMode or ArtistEditMode or LanguageEditMode or EditionEditMode or GenreEditMode or YearEditMode or CreatorEditMode) then
+    begin
+      if X < 112 then
+      begin
+        MediaMenu := 1;
+        MediaCursor := MediaSlide - MP3SlideId;
+      end
+      else if Length(SelectsS[MediaSlide].TextOptT) > 0 then
+      begin
+        MediaMenu := 2;
+        MediaCursor := Max(0,SelectsS[MediaSlide].SelectedOption);
+      end;
+      MediaFirst := Max(0,MediaCursor-7);
+      Exit;
+    end;
+    X := CurrentX;
+    Y := CurrentY;
+  end;
 
   if BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
   begin
@@ -3722,86 +3891,9 @@ begin
     end;
   end;
 
-  // changed cover
-  if ((CoverSlideId = Interactions[nBut].Num) and (Action = maLeft) and (SelectsS[Interactions[nBut].Num].SelectedOption > 0)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption -1;
-    CurrentSong.Cover := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-  end;
-
-  if ((CoverSlideId = Interactions[nBut].Num) and (Action = maRight) and (SelectsS[Interactions[nBut].Num].SelectedOption < Length(SelectsS[Interactions[nBut].Num].TextOptT)-1)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption +1;
-    CurrentSong.Cover := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-  end;
-
-  // changed background picture
-  if ((BackgroundSlideId = Interactions[nBut].Num) and (Action = maLeft) and (SelectsS[Interactions[nBut].Num].SelectedOption > 0)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption -1;
-    CurrentSong.Background := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-    Tex_PrevBackground.Free;
-    Tex_PrevBackground := Renderer.LoadTexture(CurrentSong.Path.Append(CurrentSong.Background));
-    Statics[BackgroundImageId].Texture.Free;
-    Statics[BackgroundImageId].Texture := Tex_PrevBackground.Clone;
-    Statics[BackgroundImageId].Texture.X := theme.EditSub.BackgroundImage.X;
-    Statics[BackgroundImageId].Texture.Y := theme.EditSub.BackgroundImage.Y;
-    Statics[BackgroundImageId].Texture.W := theme.EditSub.BackgroundImage.W;
-    Statics[BackgroundImageId].Texture.H := theme.EditSub.BackgroundImage.H;
-    Statics[BackgroundImageId].Visible := false;
-  end;
-
-  if ((BackgroundSlideId = Interactions[nBut].Num) and (Action = maRight) and (SelectsS[Interactions[nBut].Num].SelectedOption < Length(SelectsS[Interactions[nBut].Num].TextOptT)-1)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption +1;
-    CurrentSong.Background := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-    Tex_PrevBackground.Free;
-    Tex_PrevBackground := Renderer.LoadTexture(CurrentSong.Path.Append(CurrentSong.Background));
-    Statics[BackgroundImageId].Texture.Free;
-    Statics[BackgroundImageId].Texture := Tex_PrevBackground.Clone;
-    Statics[BackgroundImageId].Texture.X := theme.EditSub.BackgroundImage.X;
-    Statics[BackgroundImageId].Texture.Y := theme.EditSub.BackgroundImage.Y;
-    Statics[BackgroundImageId].Texture.W := theme.EditSub.BackgroundImage.W;
-    Statics[BackgroundImageId].Texture.H := theme.EditSub.BackgroundImage.H;
-    Statics[BackgroundImageId].Visible := false;
-  end;
-
-  // changed video
-  if ((VideoSlideId = Interactions[nBut].Num) and (Action = maLeft) and (SelectsS[Interactions[nBut].Num].SelectedOption > 0)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption -1;
-    CurrentSong.Video := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-  end;
-
-  if ((VideoSlideId = Interactions[nBut].Num) and (Action = maRight) and (SelectsS[Interactions[nBut].Num].SelectedOption < Length(SelectsS[Interactions[nBut].Num].TextOptT)-1)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption +1;
-    CurrentSong.Video := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-  end;
-
-  if ((Mp3SlideId = Interactions[nBut].Num) and (Action = maLeft) and (SelectsS[Interactions[nBut].Num].SelectedOption > 0)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption -1;
-    CurrentSong.Audio := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-    AudioPlayback.Close;
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio),nil);
-  end;
-
-  if ((Mp3SlideId = Interactions[nBut].Num) and (Action = maRight) and (SelectsS[Interactions[nBut].Num].SelectedOption < Length(SelectsS[Interactions[nBut].Num].TextOptT)-1)) then
-  begin
-    CopyToUndo;
-    SelectsS[Interactions[nBut].Num].SelectedOption := SelectsS[Interactions[nBut].Num].SelectedOption +1;
-    CurrentSong.Audio := Path(SelectsS[Interactions[nBut].Num].TextOptT[SelectsS[Interactions[nBut].Num].SelectedOption]);
-    AudioPlayback.Close();
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio),nil);
-  end;
+  if (nBut >= 0) and (Interactions[nBut].Typ = iSelectS) and
+     InRange(Interactions[nBut].Num, MP3SlideId, VideoSlideId) and (Action in [maLeft, maRight]) then
+    ChangeMedia(Interactions[nBut].Num, SelectsS[Interactions[nBut].Num].SelectedOption + IfThen(Action = maRight, 1, -1));
 
   if (((VolumeAudioSlideId = Interactions[nBut].Num) or (VolumeMidiSlideId = Interactions[nBut].Num) or (VolumeClickSlideId = Interactions[nBut].Num))
     and (Action = maLeft) and (SelectsS[Interactions[nBut].Num].SelectedOption > 0)) then
@@ -6235,11 +6327,39 @@ var
   FileIndex:   Integer;
   TrackIndex, LineIndex, NoteIndex: Integer;
   VolumeIndex: Integer;
-  Ext:         string;
   TimingErrors: UTF8String;
+
+  procedure ListMedia(const Extensions: array of string);
+  var
+    Iter: IFileIterator;
+    Entry: TFileInfo;
+    Ext: string;
+  begin
+    Iter := FileSystem.FileFind(CurrentSong.Path.Append('*'), 0);
+    while Iter.HasNext do
+    begin
+      Entry := Iter.Next;
+      if (Entry.Attr and faDirectory) <> 0 then Continue;
+      for Ext in Extensions do
+        if Path(Ext).Equals(Entry.Name.GetExtension, true) then
+        begin
+          SetLength(Files, Length(Files) + 1);
+          Files[High(Files)] := Entry.Name;
+          Break;
+        end;
+    end;
+  end;
 
 begin
   inherited;
+  LineSpacing := Theme.EditSub.NotesBackground.H / 9;
+  CompactMedia := Theme.EditSub.CompactMedia and (Theme.EditSub.SlideMP3.H >= 1)
+    and (Theme.EditSub.SlideMP3.SBGW > 48);
+  MediaSlide := MP3SlideId;
+  MediaMenu := 0;
+  if CompactMedia then
+    for FileIndex := MP3SlideId to VideoSlideId do
+      SelectsS[FileIndex].Visible := false;
   SoundLib.PauseBgMusic;
   // reset video playback engine
   CurrentTrack := 0;
@@ -6390,8 +6510,7 @@ begin
     SetLength(Files, 0);
     SlideMP3Index := -1;
 
-    for Ext in SUPPORTED_EXTS_AUDIO do
-      Songs.FindFilesByExtension(Path(includeTrailingPathDelimiter(CurrentSong.Path.ToNative)), Path(Ext), true, Files);
+    ListMedia(SUPPORTED_EXTS_AUDIO);
 
     for FileIndex := 0 to High(Files) do
     begin
@@ -6400,6 +6519,12 @@ begin
       if (UTF8CompareText(MP3Val[FileIndex],CurrentSong.Audio.ToUTF8) = 0) then
             SlideMP3Index := FileIndex;
     end;
+    if SlideMP3Index < 0 then
+    begin
+      SlideMP3Index := Length(MP3Val);
+      SetLength(MP3Val, SlideMP3Index + 1);
+      MP3Val[SlideMP3Index] := CurrentSong.Audio.ToUTF8;
+    end;
     UpdateSelectSlideOptions(MP3SlideId,MP3Val,SlideMP3Index);
 
     // Header Cover
@@ -6407,8 +6532,7 @@ begin
     SetLength(CoverVal, 0);
     SlideCoverIndex := -1;
 
-    for Ext in SUPPORTED_EXTS_IMAGE do
-      Songs.FindFilesByExtension(Path(includeTrailingPathDelimiter(CurrentSong.Path.ToNative)), Path(Ext), true, Files);
+    ListMedia(SUPPORTED_EXTS_IMAGE);
 
     for FileIndex := 0 to High(Files) do
     begin
@@ -6418,11 +6542,11 @@ begin
             SlideCoverIndex := FileIndex;
     end;
 
-    if High(Files) < 0 then
+    if SlideCoverIndex < 0 then
     begin
-      SetLength(CoverVal, 1);
-      CoverVal[0] := CurrentSong.Cover.ToUTF8;
-      SlideCoverIndex := 0;
+      SlideCoverIndex := Length(CoverVal);
+      SetLength(CoverVal, SlideCoverIndex + 1);
+      CoverVal[SlideCoverIndex] := CurrentSong.Cover.ToUTF8;
     end;
     UpdateSelectSlideOptions(CoverSlideId,CoverVal,SlideCoverIndex);
 
@@ -6431,8 +6555,7 @@ begin
     SetLength(BackgroundVal, 0);
     SlideBackgroundIndex := -1;
 
-    for Ext in SUPPORTED_EXTS_IMAGE do
-      Songs.FindFilesByExtension(Path(includeTrailingPathDelimiter(CurrentSong.Path.ToNative)), Path(Ext), true, Files);
+    ListMedia(SUPPORTED_EXTS_IMAGE);
 
     for FileIndex := 0 to High(Files) do
     begin
@@ -6442,11 +6565,11 @@ begin
             SlideBackgroundIndex := FileIndex;
     end;
 
-    if High(Files) < 0 then
+    if SlideBackgroundIndex < 0 then
     begin
-      SetLength(BackgroundVal, 1);
-      BackgroundVal[0] := CurrentSong.Background.ToUTF8;
-      SlideBackgroundIndex := 0;
+      SlideBackgroundIndex := Length(BackgroundVal);
+      SetLength(BackgroundVal, SlideBackgroundIndex + 1);
+      BackgroundVal[SlideBackgroundIndex] := CurrentSong.Background.ToUTF8;
     end;
     UpdateSelectSlideOptions(BackgroundSlideId,BackgroundVal,SlideBackgroundIndex);
 
@@ -6454,8 +6577,7 @@ begin
     SetLength(Files, 0);
     SetLength(VideoVal, 0);
     SlideVideoIndex := -1;
-    for Ext in SUPPORTED_EXTS_VIDEO do
-      Songs.FindFilesByExtension(Path(includeTrailingPathDelimiter(CurrentSong.Path.ToNative)), Path(Ext), true, Files);
+    ListMedia(SUPPORTED_EXTS_VIDEO);
 
     for FileIndex := 0 to High(Files) do
     begin
@@ -6465,11 +6587,11 @@ begin
             SlideVideoIndex := FileIndex;
     end;
 
-    if High(Files) < 0 then
+    if SlideVideoIndex < 0 then
     begin
-      SetLength(VideoVal, 1);
-      VideoVal[0] := CurrentSong.Video.ToUTF8;
-      SlideVideoIndex := 0;
+      SlideVideoIndex := Length(VideoVal);
+      SetLength(VideoVal, SlideVideoIndex + 1);
+      VideoVal[SlideVideoIndex] := CurrentSong.Video.ToUTF8;
     end;
     UpdateSelectSlideOptions(VideoSlideId,VideoVal,SlideVideoIndex);
 
@@ -6849,7 +6971,7 @@ begin
   // EndTag
   EndTagVal[0] := ifthen(CurrentSong.Finish > 0.0, FloatToStr(CurrentSong.Finish) + ' ms', NOT_SET);
   SelectsS[EndTagSlideId].TextOpt[0].Text := EndTagVal[0];
-  SelectsS[MedleyStartSlideId].Text.Text := 'P' + IntToStr(CurrentTrack + 1) + ':';
+  SelectsS[MedleyStartSlideId].Text.Text := Format(Language.Translate('SING_VOICE_NUMBER'), [CurrentTrack + 1]) + ':';
   MedleyStartVal[0] := CurrentSong.DuetNames[CurrentTrack];
   SelectsS[MedleyStartSlideId].TextOpt[0].Text := MedleyStartVal[0];
   SelectsS[MedleyStartSlideId].TextOpt[0].Writable := true;
@@ -6858,7 +6980,7 @@ begin
   SelectsS[MedleyStartSlideId].TextOpt[0].W := Max(1, SelectsS[MedleyStartSlideId].TextureSBG.W -
     2 * (Max(SelectsS[MedleyStartSlideId].Tex_SelectS_ArrowL.W,
       SelectsS[MedleyStartSlideId].Tex_SelectS_ArrowR.W) + Theme.EditSub.VoiceFieldPadding));
-  SelectsS[MedleyStartSlideId].ShowArrows := true;
+  SelectsS[MedleyStartSlideId].ShowArrows := EditorVoiceCount > 1;
   SelectsS[MedleyStartSlideId].Tex_SelectS_ArrowL.Alpha := 1;
   SelectsS[MedleyStartSlideId].Tex_SelectS_ArrowR.Alpha := 1;
   SelectsS[MedleyEndSlideId].Text.Text := Language.Translate('EDIT_VOICE_COUNT') + ':';
@@ -6951,7 +7073,7 @@ begin
       // notes background
       EditDrawBorderedBox(Theme.EditSub.NotesBackground.X, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.W + Xmouse, Theme.EditSub.NotesBackground.H, Theme.EditSub.NotesBackground.ColR, Theme.EditSub.NotesBackground.ColG, Theme.EditSub.NotesBackground.ColB, Theme.EditSub.NotesBackground.Alpha);
       // horizontal lines
-      SingDrawNoteLines(Theme.EditSub.NotesBackground.X, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.X + Theme.EditSub.NotesBackground.W + Xmouse, 15, 2);
+      SingDrawNoteLines(Theme.EditSub.NotesBackground.X, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.X + Theme.EditSub.NotesBackground.W + Xmouse, Round(LineSpacing), 2);
       // vertical lines
       EditDrawBeatDelimiters(Theme.EditSub.NotesBackground.X + NotesSkipX, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.H, CurrentTrack);
       // Inactive song voices use the same axes behind the selected voice.
@@ -6960,7 +7082,7 @@ begin
         Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Min(0, Xmouse),
         Theme.EditSub.NotesBackground.H, CurrentTrack, EditorVoiceCount);
       // draw notes
-      EditDrawLine(Theme.EditSub.NotesBackground.X + NotesSkipX, Theme.EditSub.NotesBackground.Y + 7 * LineSpacing, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.W, CurrentTrack);
+      EditDrawLine(Theme.EditSub.NotesBackground.X + NotesSkipX, Theme.EditSub.NotesBackground.Y + 7 * LineSpacing, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.H, CurrentTrack);
       // draw text on notes
       DrawText(Theme.EditSub.NotesBackground.X + NotesSkipX, Theme.EditSub.NotesBackground.Y + 7 * LineSpacing, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.H, CurrentTrack);
     end
@@ -6969,7 +7091,7 @@ begin
       // notes background
       EditDrawBorderedBox(Theme.EditSub.NotesBackground.X + Xmouse, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.W - Xmouse, Theme.EditSub.NotesBackground.H, Theme.EditSub.NotesBackground.ColR, Theme.EditSub.NotesBackground.ColG, Theme.EditSub.NotesBackground.ColB, Theme.EditSub.NotesBackground.Alpha);
       // horizontal lines
-      SingDrawNoteLines(Theme.EditSub.NotesBackground.X + Xmouse, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.X + Theme.EditSub.NotesBackground.W, 15, 2);
+      SingDrawNoteLines(Theme.EditSub.NotesBackground.X + Xmouse, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.X + Theme.EditSub.NotesBackground.W, Round(LineSpacing), 2);
       // vertical lines
       EditDrawBeatDelimiters(Theme.EditSub.NotesBackground.X + NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX, Theme.EditSub.NotesBackground.H, CurrentTrack);
       // Inactive song voices use the same axes behind the selected voice.
@@ -7026,6 +7148,7 @@ begin
     fCurrentVideo.Draw;
   end;
 
+  if CompactMedia then DrawMedia;
   Result := true;
 end;
 
