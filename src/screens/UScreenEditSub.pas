@@ -3433,7 +3433,8 @@ end;
 procedure TScreenEditSub.DrawMedia;
 var
   Org: TFont;
-  X,Y,W,H,I,Count: Integer;
+  X,Y,W,H,I,Count,LabelWidth: Integer;
+  Field: TThemeSelectSlide;
   function Value(Id: Integer): UTF8String;
   begin
     if Id = MP3SlideId then Result := CurrentSong.Audio.ToUTF8
@@ -3443,10 +3444,39 @@ var
     if Result = '' then Result := NOT_SET;
   end;
   procedure Cell(L,T,Width: Integer; Caption: UTF8String; Active, Drop: boolean);
-  var Limit,K: Integer;
+  var
+    Limit, K: Integer;
+    R, G, B: real;
   begin
-    if Active then Renderer.DrawQuad(L,T,0,Width,H,0.07,0.38,0.61,1)
-    else Renderer.DrawQuad(L,T,0,Width,H,0.09,0.18,0.27,1);
+    // The closed type picker doubles as the field label.
+    with Field do
+    begin
+      if Drop and (L = X) then
+      begin
+        R := TDColR * TDInt;
+        G := TDColG * TDInt;
+        B := TDColB * TDInt;
+      end
+      else
+      begin
+        if Drop then
+        begin
+          SelectsS[MP3SlideId].Selected := Active;
+          if not Active and SelectsS[MP3SlideId].ColorizedSBG then
+            Renderer.DrawTexture(SelectsS[MP3SlideId].DeselectTextureSBG)
+          else
+            Renderer.DrawTexture(SelectsS[MP3SlideId].TextureSBG);
+        end
+        else if Active then
+          Renderer.DrawQuad(L,T,0,Width,H,SBGColR*SBGInt,SBGColG*SBGInt,SBGColB*SBGInt,1)
+        else
+          Renderer.DrawQuad(L,T,0,Width,H,SBGDColR*SBGDInt,SBGDColG*SBGDInt,SBGDColB*SBGDInt,1);
+        R := STColR * STInt;
+        G := STColG * STInt;
+        B := STColB * STInt;
+      end;
+    end;
+    SetFontColor(R,G,B,1);
     if Caption = '' then Caption := NOT_SET;
     Limit := Width - 12 - Ord(Drop)*16;
     if TextWidth(Caption) > Limit then
@@ -3463,21 +3493,22 @@ var
     if Drop then
     begin
       for K := 0 to 4 do
-        Renderer.DrawQuad(L+Width-15+K,T+7+K,0,9-2*K,1,1,1,1,1);
+        Renderer.DrawQuad(L+Width-15+K,T+H div 2-2+K,0,9-2*K,1,R,G,B,1);
     end;
   end;
 begin
   Org := CurrentFont;
   SetFontFamily(0);
   SetFontStyle(ftRegular);
-  SetFontSize(16);
-  SetFontColor(1,1,1,1);
-  X := Round(Theme.EditSub.SlideMP3.X);
-  Y := Round(Theme.EditSub.SlideMP3.Y);
-  W := Round(Theme.EditSub.SlideMP3.SBGW);
-  H := Round(Theme.EditSub.SlideMP3.H);
-  Cell(X,Y,110,SelectsS[MediaSlide].Text.Text,MediaMenu=1,true);
-  Cell(X+112,Y,W-32,Value(MediaSlide),MediaMenu=2,true);
+  Field := Theme.EditSub.SlideMP3;
+  SetFontSize(Field.TextSize);
+  X := Field.X;
+  Y := Field.Y;
+  W := Field.SBGW;
+  H := Field.H;
+  LabelWidth := Field.W + Field.SkipX;
+  Cell(X,Y,Field.W,SelectsS[MediaSlide].Text.Text,MediaMenu=1,true);
+  Cell(X+LabelWidth,Y,W,Value(MediaSlide),MediaMenu=2,true);
   if MediaMenu > 0 then
   begin
     if MediaMenu = 1 then Count := 4 else Count := Length(SelectsS[MediaSlide].TextOptT);
@@ -3486,10 +3517,10 @@ begin
       Inc(Y,H);
       if MediaMenu = 1 then
       begin
-        Cell(X,Y,112,SelectsS[MP3SlideId+I].Text.Text,I=MediaCursor,false);
-        Cell(X+112,Y,W-32,Value(MP3SlideId+I),I=MediaCursor,false);
+        Cell(X,Y,LabelWidth,SelectsS[MP3SlideId+I].Text.Text,I=MediaCursor,false);
+        Cell(X+LabelWidth,Y,W,Value(MP3SlideId+I),I=MediaCursor,false);
       end
-      else Cell(X+112,Y,W-32,SelectsS[MediaSlide].TextOptT[I],I=MediaCursor,false);
+      else Cell(X+LabelWidth,Y,W,SelectsS[MediaSlide].TextOptT[I],I=MediaCursor,false);
     end;
   end;
   SetFont(Org);
@@ -3497,6 +3528,7 @@ end;
 
 function TScreenEditSub.ParseMouse(MouseButton: Integer; BtnDown: boolean; X, Y: Integer): boolean;
 var
+  LabelWidth: Integer;
   nBut:   Integer;
   Action: TMouseClickAction;
   TempR:  real;
@@ -3528,6 +3560,7 @@ begin
 
   if CompactMedia then
   begin
+    LabelWidth := Theme.EditSub.SlideMP3.W + Theme.EditSub.SlideMP3.SkipX;
     Dec(X, Round(Theme.EditSub.SlideMP3.X));
     Dec(Y, Round(Theme.EditSub.SlideMP3.Y));
     if MediaMenu <> 0 then
@@ -3535,7 +3568,7 @@ begin
       if MouseButton = SDL_BUTTON_WHEELDOWN then Exit(ParseInput(SDLK_DOWN,0,BtnDown));
       if MouseButton = SDL_BUTTON_WHEELUP then Exit(ParseInput(SDLK_UP,0,BtnDown));
       CursorWordIndex := Y div Round(Theme.EditSub.SlideMP3.H) - 1;
-      if (X >= IfThen(MediaMenu=1,0,112)) and (X < Theme.EditSub.SlideMP3.SBGW+80) and
+      if (X >= IfThen(MediaMenu=1,0,LabelWidth)) and (X < Theme.EditSub.SlideMP3.SBGW+LabelWidth) and
          InRange(CursorWordIndex,0,7) and
          (MediaFirst + CursorWordIndex < IfThen(MediaMenu=1,4,Length(SelectsS[MediaSlide].TextOptT))) then
       begin
@@ -3546,11 +3579,11 @@ begin
       Exit;
     end;
     if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and (Y >= 0) and (Y < Theme.EditSub.SlideMP3.H)
-       and (X >= 0) and (X < Theme.EditSub.SlideMP3.SBGW+80) and
+       and (X >= 0) and (X < Theme.EditSub.SlideMP3.SBGW+LabelWidth) and
        not (TextEditMode or BPMEditMode or BoundaryEditMode or PianoEditMode or VoiceNameEditMode or VoiceCountEditMode
          or TitleEditMode or ArtistEditMode or LanguageEditMode or EditionEditMode or GenreEditMode or YearEditMode or CreatorEditMode) then
     begin
-      if X < 112 then
+      if X < LabelWidth then
       begin
         MediaMenu := 1;
         MediaCursor := MediaSlide - MP3SlideId;
