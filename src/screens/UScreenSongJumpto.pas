@@ -262,7 +262,7 @@ end;
 
 function TScreenSongJumpto.SongMatchesSyncerLikes(Song: TSong): boolean;
 begin
-  Result := not Assigned(fLikedCharts) or (TSyncerClient.LikesForSong(fLikedCharts, Song) > 0);
+  Result := Assigned(fLikedCharts) and (TSyncerClient.LikesForSong(fLikedCharts, Song) > 0);
 end;
 
 procedure TScreenSongJumpto.SuspendLikesFilter;
@@ -884,7 +884,7 @@ begin
     PlaylistMan.SetPlayList(fPlaylist, fLastPlayed);
     if not Active then Exit(CatSongs.VisibleSongs);
   end;
-  Result := CatSongs.SetFilters(fRows);
+  Result := CatSongs.SetFilters(fRows, LikesActive);
   if LikesActive or (fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist)) then
   begin
     Result := 0;
@@ -1050,6 +1050,11 @@ begin
     fSuggestionContext := #1;
   end;
   if fSyncerMode then Text[0].Text := fSyncerMessage
+  else if LikesFilterActive and not Assigned(fLikedCharts) then
+  begin
+    if Assigned(fLikesRequest) then Text[0].Text := Language.Translate('SYNCER_SEARCHING')
+    else Text[0].Text := Language.Translate('SYNCER_CONNECTION_FAILED');
+  end
   else if fVisSongs = 0 then
   begin
     Text[0].Text := Theme.SongJumpto.NoSongsFound;

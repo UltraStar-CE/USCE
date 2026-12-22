@@ -123,6 +123,7 @@ end;
 procedure TContinuousPlayback.PrioritizeUpcoming(const Votes: array of integer);
 var I, Best, BestVotes, Song: integer;
 begin
+  if Ordered then Exit;
   Best := -1;
   BestVotes := 0;
   for I := Position + 1 to High(Songs) do
@@ -160,6 +161,7 @@ begin
     begin
       if not RepeatSongs then Exit;
       Position := 0;
+      FillChar(Played[0], Length(Played) * SizeOf(boolean), 0);
       if not Ordered then Shuffle;
     end;
     if not Rejected[Position] then
