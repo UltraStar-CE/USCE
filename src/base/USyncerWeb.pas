@@ -32,6 +32,8 @@ type
     class function ChartID(const Folder, Chart: IPath): Int64; static;
   end;
 
+function EncodeQuery(const Query: UTF8String): UTF8String;
+
 implementation
 
 uses SysUtils, Sockets, FPHTTPClient, fpjson, jsonparser, UFilesystem, UIni, ULibraryLockdown
@@ -319,7 +321,7 @@ begin
         Succeeded := Status = 'Synchronized';
         Exit;
       end;
-      Client.Get(URL + '?limit=100&search=' + EncodeQuery(FQuery), Body);
+      Client.Get(URL + '?limit=100' + FQuery, Body);
       Body.Position := 0;
       Data := GetJSON(Body);
       if not (Data is TJSONArray) then Exit;
