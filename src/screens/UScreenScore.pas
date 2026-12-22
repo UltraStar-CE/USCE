@@ -1713,6 +1713,77 @@ begin
   Result := true;
 end;
 
+// The score sheet groups golden rap with rap. Preserve the rounded category
+// totals used for highscores, and move the same points in both bar layouts.
+function GoldenRapPoints(const Singer: TPlayer): integer;
+begin
+  Result := Min(Singer.ScoreGoldenInt, Round(Singer.Unpitched.Golden));
+end;
+
+function NotesRowPoints(const Singer: TPlayer): integer;
+begin
+  Result := Singer.ScoreInt + GoldenRapPoints(Singer);
+end;
+
+function GoldenRowPoints(const Singer: TPlayer): integer;
+begin
+  Result := Singer.ScoreGoldenInt - GoldenRapPoints(Singer);
+end;
+
+// Keep the two existing theme anchors. Measure both halves at their final
+// digit count so the labels do not shrink as the score counts up.
+procedure FillNoteRow(Slot: integer; const Singer: TPlayer; Shown: integer;
+  LeftText, RightText: UMenuText.TText);
+var
+  LabelText, Extra: UTF8String;
+  ExtraPoints, Total: integer;
+  Scale, Width: real;
+  SavedFont: TFont;
+
+  function WidthOf(const Spec: TThemeText; const Value: UTF8String): real;
+  begin
+    SetFontFamily(ResolveThemeFont(Spec.FontFile, Spec.Font));
+    SetFontStyle(Spec.Style);
+    SetFontSize(Spec.Size);
+    Result := TextWidth(Value);
+  end;
+
+begin
+  LabelText := Theme.Score.TextNotes[Slot].Text;
+  LeftText.Size := Theme.Score.TextNotes[Slot].Size;
+  RightText.Size := Theme.Score.TextNotesScore[Slot].Size;
+  LeftText.W := Theme.Score.TextNotes[Slot].W;
+  RightText.W := Theme.Score.TextNotesScore[Slot].W;
+  if not (Singer.Unpitched.HasRap or Singer.Unpitched.HasFreestyle) then
+  begin
+    LeftText.Text := LabelText;
+    RightText.Text := IntToStr(Shown);
+    Exit;
+  end;
+
+  if Singer.Unpitched.HasRap and Singer.Unpitched.HasFreestyle then
+    Extra := Language.Translate('SING_RAP_FREESTYLE')
+  else if Singer.Unpitched.HasRap then
+    Extra := Language.Translate('SING_OPTIONS_ADVANCED_SCORE_WEIGHT_RAP')
+  else
+    Extra := Language.Translate('SING_OPTIONS_ADVANCED_SCORE_WEIGHT_FREESTYLE');
+
+  Total := NotesRowPoints(Singer);
+  ExtraPoints := Min(Singer.ScoreInt, Round(Singer.Unpitched.Regular)) + GoldenRapPoints(Singer);
+  if Total > 0 then ExtraPoints := Round(ExtraPoints * Shown / Total);
+  SavedFont := CurrentFont;
+  Width := WidthOf(Theme.Score.TextNotes[Slot], LabelText + ' 0000') +
+           WidthOf(Theme.Score.TextNotesScore[Slot], Extra + ' 0000');
+  SetFont(SavedFont);
+  Scale := EnsureRange((RightText.X - LeftText.X - LeftText.Size * 0.4) / Max(1.0, Width), 0.0, 1.0);
+  LeftText.Size := LeftText.Size * Scale;
+  RightText.Size := RightText.Size * Scale;
+  LeftText.W := 0;
+  RightText.W := 0;
+  LeftText.Text := LabelText + ' ' + IntToStr(Shown - ExtraPoints);
+  RightText.Text := Extra + ' ' + IntToStr(ExtraPoints);
+end;
+
 procedure TscreenScore.FillPlayerItems(PlayerNumber: integer);
 var
   SlotIndex: integer;
@@ -1721,7 +1792,9 @@ begin
   if (SlotIndex > 0) and (ScreenAct = PlayerPositionMap[PlayerNumber-1].Screen) then
   begin
     Text[TextName[SlotIndex]].Text := Player[PlayerNumber-1].Name;
-    // end todo
+    FillNoteRow(SlotIndex, Player[PlayerNumber-1], TextScore_ActualValue[PlayerNumber],
+      Text[TextNotes[SlotIndex]],
+      Text[TextNotesScore[SlotIndex]]);
 
     //golden
     Text[TextGoldenNotesScore[SlotIndex]].Text         := IntToStr(TextGolden_ActualValue[PlayerNumber]);
@@ -1738,7 +1811,6 @@ begin
     Text[TextLineBonus[SlotIndex]].Alpha               := (BarPhrase_EaseOut_Step / 100);
 
     // plain score
-    Text[TextNotesScore[SlotIndex]].Text               := IntToStr(TextScore_ActualValue[PlayerNumber]);
     Text[TextNotes[SlotIndex]].Alpha                   := (BarScore_EaseOut_Step / 100);
 
     Statics[StaticBoxDark[SlotIndex]].Texture.Alpha     := (BarScore_EaseOut_Step / 100);
@@ -1907,7 +1979,7 @@ begin
   // EaseOut_Step is the actual step in the raising process, like the 20iest step of EaseOut_MaxSteps
   if (BarType = sbtScore) then
   begin
-    Score        := Player[PlayerNumber - 1].ScoreInt;
+    Score        := NotesRowPoints(Player[PlayerNumber - 1]);
     RaiseStep    := BarScore_EaseOut_Step;
     BarStartPosY := Theme.Score.StaticBackLevel[SlotIndex].Y + MaxHeight;
   end
@@ -1919,7 +1991,7 @@ begin
   end
   else if (BarType = sbtGolden) then
   begin
-    Score        := Player[PlayerNumber - 1].ScoreGoldenInt;
+    Score        := GoldenRowPoints(Player[PlayerNumber - 1]);
     RaiseStep    := BarGolden_EaseOut_Step;
     BarStartPosY := Theme.Score.StaticBackLevel[SlotIndex].Y - aPlayerScoreScreenDatas[PlayerNumber].BarScore_ActualHeight - aPlayerScoreScreenDatas[PlayerNumber].BarLine_ActualHeight + MaxHeight;
   end;
@@ -1975,7 +2047,7 @@ begin
     end
     else
     begin
-    SegmentFraction := Player[PlayerNumber - 1].ScoreInt / MAX_SONG_SCORE;
+    SegmentFraction := NotesRowPoints(Player[PlayerNumber - 1]) / MAX_SONG_SCORE;
     SegmentColor := GetPlayerColor(Ini.PlayerColor[PlayerNumber - 1]);
     end;
     if BarType <> sbtScore then
@@ -1987,7 +2059,7 @@ begin
     if BarType = sbtGolden then
     begin
       SegmentStart := SegmentStart + SegmentFraction;
-      SegmentFraction := Player[PlayerNumber - 1].ScoreGoldenInt / MAX_SONG_SCORE;
+      SegmentFraction := GoldenRowPoints(Player[PlayerNumber - 1]) / MAX_SONG_SCORE;
       SegmentColor := ColorSqrt(SegmentColor);
     end;
 
@@ -2064,7 +2136,7 @@ begin
   begin
     EaseOut_Step     := BarScore_EaseOut_Step;
     ActualScoreValue := TextScore_ActualValue[PlayerNumber];
-    ScoreReached     := Player[PlayerNumber-1].ScoreInt;
+    ScoreReached     := NotesRowPoints(Player[PlayerNumber - 1]);
   end;
   if (ScoreType = sbtLine) then
   begin
@@ -2076,7 +2148,7 @@ begin
   begin
     EaseOut_Step     := BarGolden_EaseOut_Step;
     ActualScoreValue := TextGolden_ActualValue[PlayerNumber];
-    ScoreReached     := Player[PlayerNumber-1].ScoreGoldenInt;
+    ScoreReached     := GoldenRowPoints(Player[PlayerNumber - 1]);
   end;
 
   // EaseOut_Step is the actual step in the raising process, like the 20iest step of EaseOut_MaxSteps
