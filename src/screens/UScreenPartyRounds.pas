@@ -68,7 +68,7 @@ type
       RoundSettingsMode: array of integer;
       FRandomSettings: TPartyOptionValues;
       EditingSettings, EditingValues: TPartyOptionValues;
-      EditingRow, EditingOption, LastOption, ContinueLegend: integer;
+      EditingInteraction, EditingMode, EditingOption, LastOption, ContinueLegend: integer;
 
       EditSlot, HintCap, HintLabel: integer;
       procedure ShowTileOptions;
@@ -110,7 +110,7 @@ uses
 
 function TScreenPartyRounds.EditingOptions: boolean;
 begin
-  Result := EditingRow >= 0;
+  Result := EditingInteraction >= 0;
 end;
 
 procedure TScreenPartyRounds.InteractNext;
@@ -282,7 +282,7 @@ begin
     Hint := '';
     if EditingOptions then
     begin
-      Mode := RoundOptionsMode(RoundMode[Actual + EditingRow]);
+      Mode := RoundOptionsMode(EditingMode);
       if (EditingOption < LastOption) and
          (Party.Modes[Mode].Options[EditingOption + 1].CoverageFor <> '') and
          (EditingSettings[EditingOption] > 0) then
@@ -307,7 +307,7 @@ begin
         Hint := Language.Translate('PARTY_LINE_COVERAGE');
       end;
     end
-    else if Interaction > 0 then
+    else if Party.SessionFormat <> pfTicTacToe then
     begin
       Mode := RoundOptionsMode(SelectedPartyModeId);
       if (Mode >= 0) and (Length(Party.Modes[Mode].Options) > 0) then
@@ -334,8 +334,8 @@ var
   Options: TPartyModeOptions;
   Heading: UTF8String;
 begin
-  RoundIndex := Actual + EditingRow;
-  Mode := RoundOptionsMode(RoundMode[RoundIndex]);
+  RoundIndex := Actual + EditingInteraction - 1;
+  Mode := RoundOptionsMode(EditingMode);
   Options := Party.Modes[Mode].Options;
   if ContinueLegend >= 0 then
     Text[ContinueLegend].Text := Language.Translate('PARTY_APPLY_EDIT');
@@ -351,7 +351,7 @@ begin
     end;
   Page := EditSlot div Length(SelectRound);
   EditSlot := EditSlot mod Length(SelectRound);
-  if RoundMode[RoundIndex] = Party_Round_Random then
+  if EditingMode = Party_Round_Random then
     Heading := Language.Translate('PARTY_ALL_RANDOM')
   else
     Heading := Format(Language.Translate('PARTY_SELECTMODE'), [RoundIndex + 1]);
@@ -401,8 +401,8 @@ var
 begin
   if Accept then
   begin
-    RoundIndex := Actual + EditingRow;
-    if RoundMode[RoundIndex] = Party_Round_Random then
+    RoundIndex := Actual + EditingInteraction - 1;
+    if EditingMode = Party_Round_Random then
     begin
       FRandomSettings := Copy(EditingSettings);
       Party.FormationDefaults := Copy(FRandomSettings);
@@ -426,8 +426,8 @@ begin
   end;
   if ContinueLegend >= 0 then
     Text[ContinueLegend].Text := Language.Translate('PARTY_ROUNDS_LEGEND_CONTINUE');
-  SetInteraction(EditingRow + 1);
-  EditingRow := -1;
+  SetInteraction(EditingInteraction);
+  EditingInteraction := -1;
 end;
 
 function TScreenPartyRounds.DefaultSettings(Mode: integer): TPartyOptionValues;
@@ -513,11 +513,10 @@ var
   Mode, RoundIndex, Next: integer;
 begin
   Result := true;
-  if EditingRow >= 0 then
+  if EditingInteraction >= 0 then
   begin
     if not PressedDown then Exit;
-    RoundIndex := Actual + EditingRow;
-    Mode := RoundOptionsMode(RoundMode[RoundIndex]);
+    Mode := RoundOptionsMode(EditingMode);
     case PressedKey of
       SDLK_LEFT, SDLK_RIGHT:
         begin
@@ -578,18 +577,20 @@ begin
       begin
         if Repeated then Exit;
         if Party.SessionFormat = pfTicTacToe then Exit;
-        if (Interaction <= 0) or (Interaction > Length(SelectRound)) or
+        // The count row opens the shared pool without borrowing a numbered round.
+        if (Interaction < 0) or (Interaction > Length(SelectRound)) or
            (Actual + Interaction - 1 >= RoundCount) then Exit;
         Mode := RoundOptionsMode(SelectedPartyModeId);
         if (Mode >= 0) and (Length(Party.Modes[Mode].Options) > 0) then
         begin
-          EditingRow := Interaction - 1;
+          EditingMode := SelectedPartyModeId;
+          EditingInteraction := Interaction;
           EditingOption := 0;
           LastOption := High(Party.Modes[Mode].Options);
           if (SelectedPartyModeId <> Party_Round_Random) and (Party.Modes[Mode].SingingOptionCount > 0) then
             LastOption := Party.Modes[Mode].SingingOptionCount - 1;
-          RoundIndex := Actual + EditingRow;
-          if RoundMode[RoundIndex] = Party_Round_Random then
+          RoundIndex := Actual + EditingInteraction - 1;
+          if EditingMode = Party_Round_Random then
             EditingSettings := Copy(FRandomSettings)
           else if RoundSettingsMode[RoundIndex] = Mode then
             EditingSettings := Copy(RoundSettings[RoundIndex])
@@ -691,7 +692,7 @@ var
 begin
   inherited Create;
   RoundCount := 7;
-  EditingRow := -1;
+  EditingInteraction := -1;
 
 
   //Load Screen From Theme
