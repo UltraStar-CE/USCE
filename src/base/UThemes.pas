@@ -753,6 +753,7 @@ type
       SlideGenre:          TThemeSelectSlide;
       SlideYear:           TThemeSelectSlide;
       SlideCreator:        TThemeSelectSlide;
+      CompactMedia:        boolean;
       SlideMP3:            TThemeSelectSlide;
       SlideCover:          TThemeSelectSlide;
       SlideBackground:     TThemeSelectSlide;
@@ -2671,6 +2672,7 @@ begin
       ThemeLoadSelectSlide(EditSub.SlideGenre, 'EditSubGenre');
       ThemeLoadSelectSlide(EditSub.SlideYear, 'EditSubYear');
       ThemeLoadSelectSlide(EditSub.SlideCreator, 'EditSubCreator');
+      EditSub.CompactMedia := ReadBool(GetSectionList('EditSubMP3'), 'CompactMedia', false);
       ThemeLoadSelectSlide(EditSub.SlideMP3, 'EditSubMP3');
       ThemeLoadSelectSlide(EditSub.SlideCover, 'EditSubSlideCover');
       ThemeLoadSelectSlide(EditSub.SlideBackground, 'EditSubSlideBackground');
