@@ -19,6 +19,7 @@ type
   public
     FirstScoredBeat, LastScoredBeat: integer;
     procedure SongLoaded(const Plan: TConfiguredPartyPlan);
+    procedure Restart;
     procedure UpdateEffects;
     procedure ClearEffects;
   end;
@@ -250,6 +251,12 @@ begin
   // The preview stream may lack the backing track. Check the singing stream on its first tick.
   FPendingVocals := Plan.Effects[ceMuteVocals];
   FPlaybackRevision := ScreenSing.PlaybackRevision;
+end;
+
+procedure TConfiguredPartyPlayback.Restart;
+begin
+  // Keep the drawn phrase masks. Only the wall-clock mute cycle starts over.
+  FTimedMute := Default(TPartyTimedMute);
 end;
 
 procedure TConfiguredPartyPlayback.UpdateEffects;

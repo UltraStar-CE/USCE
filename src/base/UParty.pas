@@ -537,6 +537,10 @@ begin
   Rounds[RoundIndex].Mode := FTileModes[Tile];
   Rounds[RoundIndex].Options := Copy(FTileOptions[Tile]);
   Rounds[RoundIndex].VoiceCount := 1;
+  // NextRound needs the handoff rule before choosing local or phone singers.
+  Rounds[RoundIndex].ConfiguredPlan := FTilePlans[Tile];
+  if (Modes[FTileModes[Tile]].ConfiguredKind <> cpkNone) and
+     (FTilePlans[Tile].Voices = 0) then PlanSingingRound(RoundIndex, Teams);
   Result := NextRound = RoundIndex;
   if Result then
   begin
@@ -1348,11 +1352,7 @@ begin
   end;
   with Rounds[CurRound] do
   begin
-    // A tied or interrupted square keeps its first draw, including effects.
-    if Assigned(FTicTacToe) and (FTicTacToe.PendingTile >= 0) and
-       (FTilePlans[FTicTacToe.PendingTile].Voices > 0) then
-      ConfiguredPlan := FTilePlans[FTicTacToe.PendingTile]
-    else if ConfiguredPlan.Voices = 0 then
+    if ConfiguredPlan.Voices = 0 then
       PlanSingingRound(CurRound, RoundTeams);
     UnavailableReason := ConfiguredPartyBlockReason(ConfiguredPlan);
     if UnavailableReason <> '' then Exit;
@@ -1935,6 +1935,7 @@ begin
       begin
         Rounds[CurRound].RankingSet := false;
         Rounds[CurRound].Ranking := nil;
+        FConfiguredPlayback.Restart;
         FConfiguredPresentation.Restart;
       end
       else with Rounds[CurRound].ConfiguredPlan do FConfiguredPresentation.Start(Choir, Shared, PassMic);
@@ -2070,7 +2071,7 @@ begin
       Changed := false;
       for Lane := 0 to High(Player) do
       begin
-        Visible := Hidden and (cardinal(1) shl (Lane div Voices)) = 0;
+        Visible := Hidden and (cardinal(1) shl (Lane div TeamVoiceCount)) = 0;
         if ScreenSing.Settings.NotesVisible[Lane] = Visible then Continue;
         ScreenSing.Settings.NotesVisible[Lane] := Visible;
         Changed := true;
