@@ -16,8 +16,12 @@ if [[ -z $INSTALL_PREFIX ]]; then
     INSTALL_PREFIX=$HOME/fpc
 fi
 
+# Homebrew ships the target compiler. Accept that exact version alongside
+# the 3.2.2 bootstrap, keeping FPC's version check for other compilers.
+bootstrap="REQUIREDVERSION2=$FPC_VERSION"
+
 # Download and extract FPC source
-curl -L -O --output-dir $TMPDIR https://gitlab.com/freepascal.org/fpc/source/-/archive/release_$FPC_TAG/source-release_$FPC_TAG.tar.gz?ref_type=tags
+curl -fL --retry 4 --retry-max-time 180 -O --output-dir $TMPDIR https://gitlab.com/freepascal.org/fpc/source/-/archive/release_$FPC_TAG/source-release_$FPC_TAG.tar.gz?ref_type=tags
 echo "$FPC_SHA256 $TMPDIR/source-release_$FPC_TAG.tar.gz" | sha256sum -c -
 tar -xf $TMPDIR/source-release_$FPC_TAG.tar.gz -C $TMPDIR
 SOURCE_DIR=$TMPDIR/source-release_$FPC_TAG
@@ -26,13 +30,13 @@ SOURCE_DIR=$TMPDIR/source-release_$FPC_TAG
 rm -rf $INSTALL_PREFIX
 
 # Build Apple Silicon compiler
-make -C $SOURCE_DIR distclean all OPT="-XR$(xcrun --show-sdk-path) -WM$DEPLOYMENT_TARGET_ARM64"
-make -C $SOURCE_DIR install INSTALL_PREFIX=$INSTALL_PREFIX
+make -C "$SOURCE_DIR" "$bootstrap" distclean all OPT="-XR$(xcrun --show-sdk-path) -WM$DEPLOYMENT_TARGET_ARM64"
+make -C "$SOURCE_DIR" "$bootstrap" install INSTALL_PREFIX=$INSTALL_PREFIX
 ln -s $INSTALL_PREFIX/lib/fpc/$FPC_VERSION/ppca64 $INSTALL_PREFIX/bin/ppca64
 
 # Build x86_64 cross compiler
-make -C $SOURCE_DIR distclean all OPT="-XR$(xcrun --show-sdk-path) -WM$DEPLOYMENT_TARGET_X86_64 -dFPC_SOFT_FPUX80" OS_TARGET=darwin CPU_TARGET=x86_64
-make -C $SOURCE_DIR crossinstall OS_TARGET=darwin CPU_TARGET=x86_64 INSTALL_PREFIX=$INSTALL_PREFIX
+make -C "$SOURCE_DIR" "$bootstrap" distclean all OPT="-XR$(xcrun --show-sdk-path) -WM$DEPLOYMENT_TARGET_X86_64 -dFPC_SOFT_FPUX80" OS_TARGET=darwin CPU_TARGET=x86_64
+make -C "$SOURCE_DIR" "$bootstrap" crossinstall OS_TARGET=darwin CPU_TARGET=x86_64 INSTALL_PREFIX=$INSTALL_PREFIX
 ln -s $INSTALL_PREFIX/lib/fpc/$FPC_VERSION/ppcrossx64 $INSTALL_PREFIX/bin/ppcx64
 
 # Generate fpc.cfg
