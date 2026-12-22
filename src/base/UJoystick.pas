@@ -868,7 +868,19 @@ begin
   if not AxesStates.Find(Axis, index) then AxesStates.Add(Axis, State);
   State := AxesStates.Data[index];
 
-  if TranslateAxisToMouseAxis(Axis, Sign(Perc), MouseAxis) then begin
+  // Triggers are one-shot actions. Require a release before another pull.
+  if (_Type = ctGameController) and
+     (Axis in [SDL_CONTROLLER_AXIS_TRIGGERLEFT, SDL_CONTROLLER_AXIS_TRIGGERRIGHT]) then
+  begin
+    if Axis = SDL_CONTROLLER_AXIS_TRIGGERLEFT then Key := SDLK_MEDIASELECT
+    else Key := SDLK_AUDIOPLAY;
+    if (not State.Pressed and (Perc >= 0.6)) or (State.Pressed and (Perc <= 0.2)) then
+    begin
+      State.Pressed := not State.Pressed;
+      SimulateKeyboard(Key, State.Pressed);
+    end;
+  end
+  else if TranslateAxisToMouseAxis(Axis, Sign(Perc), MouseAxis) then begin
     SimulateMouse(MouseAxis, Perc);
   end
   else if TranslateAxisToKey(Axis, Sign(Perc), Key) then
@@ -1182,8 +1194,6 @@ begin
   case ButtonId of
     SDL_CONTROLLER_BUTTON_A: Button := SDL_BUTTON_LEFT;
     SDL_CONTROLLER_BUTTON_B: Button := SDL_BUTTON_RIGHT;
-    SDL_CONTROLLER_BUTTON_LEFTSTICK,
-    SDL_CONTROLLER_BUTTON_RIGHTSTICK: Button := SDL_BUTTON_MIDDLE;
 
     // TODO: Mouse wheel
     // Button := SDL_BUTTON_WHEELUP
@@ -1201,34 +1211,17 @@ begin
     SDL_CONTROLLER_BUTTON_DPAD_DOWN: Key := SDLK_DOWN;
     SDL_CONTROLLER_BUTTON_DPAD_LEFT: Key := SDLK_LEFT;
     SDL_CONTROLLER_BUTTON_DPAD_RIGHT: Key := SDLK_RIGHT;
+    SDL_CONTROLLER_BUTTON_LEFTSHOULDER: Key := SDLK_PAGEUP;
+    SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: Key := SDLK_PAGEDOWN;
+    SDL_CONTROLLER_BUTTON_LEFTSTICK: Key := SDLK_AC_SEARCH;
+    SDL_CONTROLLER_BUTTON_RIGHTSTICK: Key := SDLK_AC_BOOKMARKS;
+    SDL_CONTROLLER_BUTTON_START: Key := SDLK_RETURN;
+    SDL_CONTROLLER_BUTTON_BACK: Key := SDLK_TAB;
+    SDL_CONTROLLER_BUTTON_A: Key := SDLK_RETURN;
+    SDL_CONTROLLER_BUTTON_B: Key := SDLK_ESCAPE;
+    SDL_CONTROLLER_BUTTON_Y: Key := SDLK_m;
+    SDL_CONTROLLER_BUTTON_X: Key := SDLK_r;
     otherwise Result := false;
-  end;
-
-  // for mouse mode switching
-  if Result then
-  begin
-    MouseMode := false;
-    Exit;
-  end;
-
-  Result := true;
-  if MouseMode then
-  begin
-    case ButtonId of
-      SDL_CONTROLLER_BUTTON_START: Key := SDLK_RETURN;
-      SDL_CONTROLLER_BUTTON_BACK: Key := SDLK_ESCAPE;
-      otherwise Result := false;
-    end;
-  end
-  else
-  begin
-    case ButtonId of
-      SDL_CONTROLLER_BUTTON_A: Key := SDLK_RETURN;
-      SDL_CONTROLLER_BUTTON_B: Key := SDLK_ESCAPE;
-      SDL_CONTROLLER_BUTTON_Y: Key := SDLK_m;
-      SDL_CONTROLLER_BUTTON_X: Key := SDLK_r;
-      otherwise Result := false;
-    end;
   end;
 end;
 
@@ -1240,6 +1233,8 @@ begin
       SDL_CONTROLLER_BUTTON_DPAD_UP,
       SDL_CONTROLLER_BUTTON_DPAD_DOWN,
       SDL_CONTROLLER_BUTTON_DPAD_LEFT,
+      SDL_CONTROLLER_BUTTON_LEFTSTICK,
+      SDL_CONTROLLER_BUTTON_RIGHTSTICK,
       SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
         MouseMode := false;
     end;
