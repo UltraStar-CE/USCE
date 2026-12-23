@@ -23,7 +23,7 @@ type
   private
     FAddress, FQuery: UTF8String;
     FSongID: Int64;
-    FPort, FLastPort: integer;
+    FPort: integer;
     FCharts: TSyncerCharts;
     procedure ReadLikes(Client: TFPHTTPClient; Body: TMemoryStream);
   protected
@@ -32,7 +32,7 @@ type
     Operation: TSyncerOperation;
     Songs: TSyncerSongs;
     ResponseCode: integer;
-    Succeeded: boolean;
+    Succeeded, PortRequired: boolean;
     Likes: TStringList;
     constructor Create(Kind: TSyncerOperation; const Query: UTF8String; SongID: Int64;
       const Charts: TSyncerCharts = nil);
@@ -50,125 +50,63 @@ implementation
 
 uses SysUtils, Sockets, StrUtils, fpjson, jsonparser, UFilesystem, UIni, ULibraryLockdown, USongs, UUnicodeUtils
   {$IFDEF WINDOWS}, Registry, Windows{$ENDIF}
-  {$IFDEF DARWIN}, Process{$ENDIF};
+  {$IFDEF LINUX}, IniFiles{$ENDIF};
 
 type
   TResponseBuffer = class(TMemoryStream)
     function Write(const Buffer; Count: Longint): Longint; override;
   end;
 
+function ConfiguredSyncerPort: integer;
 {$IFDEF WINDOWS}
-type
-  PTcpRow = ^TTcpRow;
-  TTcpRow = record
-    State, LocalAddress, LocalPort, RemoteAddress, RemotePort: DWORD;
-  end;
-
-function GetTcpTable(Table: Pointer; var Size: DWORD; Sort: BOOL): DWORD; stdcall;
-  external 'iphlpapi.dll' name 'GetTcpTable';
+var Settings: TRegistry;
 {$ENDIF}
-
-procedure ListListeningPorts(Ports: TStrings; const Host: string);
-{$IFDEF WINDOWS}
-const
-  TcpListen = 2;
+{$IFDEF LINUX}
 var
-  Table: PDWORD;
-  Row: PTcpRow;
-  Size, Required, I: DWORD;
-  HostAddress, LoopbackAddress: in_addr;
+  Config: string;
+  Settings: TMemIniFile;
+{$ENDIF}
 begin
-  HostAddress := StrToNetAddr(Host);
-  LoopbackAddress := StrToNetAddr('127.0.0.1');
-  Size := 0;
-  if GetTcpTable(nil, Size, false) <> ERROR_INSUFFICIENT_BUFFER then Exit;
-  repeat
-    Required := Size;
-    GetMem(Table, Required);
-    try
-      case GetTcpTable(Table, Size, false) of
-        NO_ERROR:
-          begin
-            Row := PTcpRow(PByte(Table) + SizeOf(DWORD));
-            I := 0;
-            while I < Table^ do
-            begin
-              if ((Row^.LocalAddress = 0) or
-                  (Row^.LocalAddress = HostAddress.s_addr) or
-                  (Row^.LocalAddress = LoopbackAddress.s_addr)) and
-                 ((Row^.State = TcpListen) or
-                  ((Row^.RemoteAddress = 0) and (Row^.RemotePort = 0))) then
-                Ports.Add(Format('%.5d', [ntohs(Word(Row^.LocalPort))]));
-              Inc(Row);
-              Inc(I);
-            end;
-            Exit;
-          end;
-        ERROR_INSUFFICIENT_BUFFER: ;
-        else Exit;
-      end;
-    finally
-      FreeMem(Table);
-    end;
-  until Size <= Required;
-end;
-{$ELSE}
-var
-  Lines, Fields: TStringList;
-  Line, Address: string;
-  Port: integer;
-  {$IFDEF LINUX}
-  Table: TextFile;
-  {$ENDIF}
-begin
-  Lines := TStringList.Create;
-  Fields := TStringList.Create;
+  Result := 0;
+  // Syncer stores a fixed port in QSettings. An OS-assigned port must
+  // be copied from Syncer instead of guessing which service is listening.
   try
-    {$IFDEF LINUX}
-    if not FileExists('/proc/net/tcp') then Exit;
-    AssignFile(Table, '/proc/net/tcp');
-    Reset(Table);
+    {$IFDEF WINDOWS}
+    Settings := TRegistry.Create(KEY_READ);
     try
-      while not EOF(Table) do
-      begin
-        ReadLn(Table, Line);
-        Lines.Add(Line);
-      end;
+      Settings.RootKey := HKEY_CURRENT_USER;
+      if Settings.OpenKeyReadOnly('Software\bohning\usdb_syncer\webserver') and
+         Settings.ValueExists('port') then
+        case Settings.GetDataType('port') of
+          rdInteger: Result := Settings.ReadInteger('port');
+          rdString: Result := StrToIntDef(Settings.ReadString('port'), 0);
+        end;
     finally
-      CloseFile(Table);
+      Settings.Free;
     end;
     {$ENDIF}
-    {$IFDEF DARWIN}
-    if not RunCommand('/usr/sbin/netstat', ['-an', '-p', 'tcp'], Line) then Exit;
-    Lines.Text := Line;
-    {$ENDIF}
-    for Line in Lines do
+    {$IFDEF LINUX}
+    Config := GetEnvironmentVariable('XDG_CONFIG_HOME');
+    if Config = '' then
     begin
-      ExtractStrings([' ', #9], [], PChar(Line), Fields);
-      {$IFDEF LINUX}
-      if (Fields.Count > 3) and (Fields[3] = '0A') then
-      begin
-        Address := Fields[1];
-        Port := StrToIntDef('$' + Copy(Address, Pos(':', Address) + 1, MaxInt), 0);
-        if Port > 0 then Ports.Add(Format('%.5d', [Port]));
-      end;
-      {$ENDIF}
-      {$IFDEF DARWIN}
-      if (Fields.Count > 5) and (Fields[0] = 'tcp4') and (Fields[5] = 'LISTEN') then
-      begin
-        Address := Fields[3];
-        Port := StrToIntDef(Copy(Address, LastDelimiter('.', Address) + 1, MaxInt), 0);
-        if Port > 0 then Ports.Add(Format('%.5d', [Port]));
-      end;
-      {$ENDIF}
-      Fields.Clear;
+      Config := GetEnvironmentVariable('HOME');
+      if Config = '' then Exit;
+      Config := IncludeTrailingPathDelimiter(Config) + '.config';
     end;
-  finally
-    Fields.Free;
-    Lines.Free;
+    Config := IncludeTrailingPathDelimiter(Config) + 'bohning/usdb_syncer.conf';
+    if not FileExists(Config) then Exit;
+    Settings := TMemIniFile.Create(Config);
+    try
+      Result := StrToIntDef(Settings.ReadString('webserver', 'port', ''), 0);
+    finally
+      Settings.Free;
+    end;
+    {$ENDIF}
+  except
+    Result := 0;
   end;
+  if (Result < 1) or (Result > 65535) then Result := 0;
 end;
-{$ENDIF}
 
 function TResponseBuffer.Write(const Buffer; Count: Longint): Longint;
 begin
@@ -221,7 +159,6 @@ constructor TSyncerClient.Create(Kind: TSyncerOperation; const Query: UTF8String
 begin
   inherited Create(true);
   FPort := Ini.SyncerPort;
-  FLastPort := InterlockedExchangeAdd(Ini.SyncerLastPort, 0);
   FQuery := Query;
   FSongID := SongID;
   Operation := Kind;
@@ -270,45 +207,17 @@ var
   end;
 
   function Connect: boolean;
-  var
-    Host: string;
-    Ports: TStringList;
-    Port, Index: integer;
-
-    function Probe(Port: integer): boolean;
-    begin
-      Result := not Terminated and (Port > 0) and (Port <= 65535) and
-        (FindSyncer('127.0.0.1', Port) or
-         ((Host <> '') and (Host <> '127.0.0.1') and FindSyncer(Host, Port)));
-      if Result and (FPort = 0) then InterlockedExchange(Ini.SyncerLastPort, Port);
-    end;
-
+  var Host: string;
   begin
-    Host := LocalIPv4;
-    if FPort > 0 then Exit(Probe(FPort));
-    if Probe(FLastPort) then Exit(true);
-
-    // Auto asks the OS for a port. Probe actual listeners instead of guessing its range.
-    Ports := TStringList.Create;
-    try
-      Ports.Sorted := true;
-      Ports.Duplicates := dupIgnore;
-      ListListeningPorts(Ports, Host);
-      Client.ConnectTimeout := 250;
-      Client.IOTimeout := 750;
-      // Auto ports are usually high. Leave services on conventional ports until last.
-      for Index := Ports.Count - 1 downto 0 do
-      begin
-        if Terminated then Break;
-        Port := StrToInt(Ports[Index]);
-        if (Port <> FLastPort) and Probe(Port) then Exit(true);
-      end;
-    finally
-      Client.ConnectTimeout := 700;
-      Client.IOTimeout := 1500;
-      Ports.Free;
-    end;
     Result := false;
+    if Terminated then Exit;
+    if FPort = 0 then FPort := ConfiguredSyncerPort;
+    PortRequired := (FPort < 1) or (FPort > 65535);
+    if PortRequired then Exit;
+    if FindSyncer('127.0.0.1', FPort) then Exit(true);
+    Host := LocalIPv4;
+    Result := not Terminated and (Host <> '') and (Host <> '127.0.0.1') and
+      FindSyncer(Host, FPort);
   end;
 
   function DownloadStatus(Post: boolean): string;
