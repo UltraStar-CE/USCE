@@ -69,17 +69,18 @@ const
 type
   TLog = class
   private
-    ErrorLogFile:        TextFile;
-    ErrorLogFileOpened:  boolean;
+    ErrorCount, CrashCount: integer;
+    SessionLogFile:        TextFile;
+    SessionLogFileOpened:  boolean;
     SongLogFile:         TextFile;
     SongLogFileOpened:   boolean;
     BenchmarkFile:       TextFile;
     BenchmarkFileOpened: boolean;
     Lock:                TRTLCriticalSection;
-    ErrorLogBuffer: array[0..65535] of byte;
+    SessionLogBuffer: array[0..65535] of byte;
     SongLogBuffer: array[0..65535] of byte;
     LastFlushTime: QWord;
-    ErrorLogPending: boolean;
+    SessionLogPending: boolean;
     SongLogPending: boolean;
     FileWriteFailed: boolean;
 
@@ -87,6 +88,8 @@ type
     // level of messages written to the log-file
     LogFileLevel: integer;
 
+    procedure WriteErrorEntry(const Text: string);
+    procedure WriteReportEntry(const FileName, Text: string; var Count: integer);
     procedure LogToFile(const Text: string; const LogName: string;
             var LogFileOpened: boolean; var LogFile: TextFile;
             Immediate: boolean = false);
@@ -189,7 +192,7 @@ begin
         Report := Report + 'Message: ' + Exception(ExceptObject).Message + LineEnding;
     end;
     Trace := Platform.GetBacktraceFunction();
-    Report := Report + Trace(ExceptAddr);
+    Report := Report + 'Stack trace:' + LineEnding + Trace(ExceptAddr);
     for I := 0 to ExceptFrameCount - 1 do
       Report := Report + LineEnding + Trace(ExceptFrames[I]);
     Log.LogExceptionReport(Report);
@@ -204,11 +207,11 @@ begin
   LogLevel := LOG_LEVEL_DEFAULT;
   LogFileLevel := LOG_FILE_LEVEL_DEFAULT;
   FileOutputEnabled := false;
-  ErrorLogFileOpened := false;
+  SessionLogFileOpened := false;
   SongLogFileOpened := false;
   BenchmarkFileOpened := false;
   LastFlushTime := GetTickCount64;
-  ErrorLogPending := false;
+  SessionLogPending := false;
   SongLogPending := false;
   FileWriteFailed := false;
   InitCriticalSection(Lock);
@@ -220,8 +223,8 @@ begin
     try CloseFile(BenchmarkFile); except end;
   //if AnalyzeFileOpened then
   //  CloseFile(AnalyzeFile);
-  if ErrorLogFileOpened then
-    try CloseFile(ErrorLogFile); except end;
+  if SessionLogFileOpened then
+    try CloseFile(SessionLogFile); except end;
   if SongLogFileOpened then
     try CloseFile(SongLogFile); except end;
   DoneCriticalSection(Lock);
@@ -348,14 +351,14 @@ begin
     if IOResult = 0 then
     begin
       LogFileOpened := true;
-      if LogName = 'Error.log' then
-        SetTextBuf(LogFile, ErrorLogBuffer)
+      if LogName = 'Session.log' then
+        SetTextBuf(LogFile, SessionLogBuffer)
       else
         SetTextBuf(LogFile, SongLogBuffer);
     end;
     {$I+}
 
-    //If File is opened write Date to Error File
+    // Write the session header once.
     if (LogFileOpened) then
     begin
       WriteLogLine(Title + ' ' + ChangeFileExt(LogName, '') + ' Log');
@@ -370,15 +373,15 @@ begin
   begin
     try
       WriteLogLine(Text);
-      if LogName = 'Error.log' then
-        ErrorLogPending := true
+      if LogName = 'Session.log' then
+        SessionLogPending := true
       else
         SongLogPending := true;
       if Immediate then
       begin
         Flush(LogFile);
-        if LogName = 'Error.log' then
-          ErrorLogPending := false
+        if LogName = 'Session.log' then
+          SessionLogPending := false
         else
           SongLogPending := false;
       end;
@@ -403,10 +406,10 @@ begin
     if FileWriteFailed then
       Exit;
     try
-      if ErrorLogFileOpened and ErrorLogPending then
+      if SessionLogFileOpened and SessionLogPending then
       begin
-        Flush(ErrorLogFile);
-        ErrorLogPending := false;
+        Flush(SessionLogFile);
+        SessionLogPending := false;
       end;
       if SongLogFileOpened and SongLogPending then
       begin
@@ -422,12 +425,59 @@ begin
   end;
 end;
 
-procedure TLog.LogExceptionReport(const Report: string);
+procedure TLog.WriteErrorEntry(const Text: string);
 begin
-  // Persist the complete report before showing a modal error dialog. Bypass
-  // verbosity filters and console output, which may already be shutting down.
+  WriteReportEntry('Error.log', Text, ErrorCount);
+end;
+
+procedure TLog.WriteReportEntry(const FileName, Text: string; var Count: integer);
+var
+  Details, Path: string;
+  Stream: TFileStream;
+begin
+  if not FileOutputEnabled then Exit;
+  EnterCriticalSection(Lock);
   try
-    LogToFile('EXCEPTION: ' + Report, 'Error.log', ErrorLogFileOpened, ErrorLogFile, true);
+    try
+      // Only the first error of a new session starts a new list. A clean
+      // restart leaves the previous report intact, even if Session.log fails.
+      Path := LogPath.Append(FileName).ToNative;
+      Details := IntToStr(Count + 1) + ') ' + FormatDateTime('hh:nn:ss', Now) +
+        '  ' + Text + LineEnding;
+      if (Count = 0) or not FileExists(Path) then
+      begin
+        Details := Title + ' - ' + FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + LineEnding + Details;
+        Stream := TFileStream.Create(Path, fmCreate);
+      end
+      else
+        Stream := TFileStream.Create(Path, fmOpenWrite or fmShareDenyWrite);
+      try
+        Stream.Seek(0, soEnd);
+        Stream.WriteBuffer(Details[1], Length(Details) * SizeOf(Char));
+        Inc(Count);
+      finally
+        Stream.Free;
+      end;
+    except
+      // Report writing must never replace the original error.
+    end;
+  finally
+    LeaveCriticalSection(Lock);
+  end;
+end;
+
+procedure TLog.LogExceptionReport(const Report: string);
+var
+  Stack: integer;
+begin
+  if not FileOutputEnabled then Exit;
+  // Keep the full trace across restarts, including those with device errors.
+  WriteReportEntry('Crash.log', Report, CrashCount);
+  Stack := Pos(LineEnding + 'Stack trace:', Report);
+  if Stack > 0 then WriteErrorEntry(Copy(Report, 1, Stack - 1))
+  else WriteErrorEntry(Report);
+  try
+    LogToFile('EXCEPTION: ' + Report, 'Session.log', SessionLogFileOpened, SessionLogFile, true);
   except
     // A logging failure must not replace the original exception dialog.
   end;
@@ -476,7 +526,8 @@ begin
     // write message to log-file
     if (Level <= LogFileLevel) then
     begin
-      LogToFile(LogMsg, 'Error.log', ErrorLogFileOpened, ErrorLogFile,
+      if Level <= LOG_LEVEL_ERROR_MAX then WriteErrorEntry(LogMsg);
+      LogToFile(LogMsg, 'Session.log', SessionLogFileOpened, SessionLogFile,
         Level <= LOG_LEVEL_ERROR_MAX);
     end;
   end;
@@ -484,7 +535,6 @@ begin
   // exit application on criticial errors (cannot be turned off)
   if (Level <= LOG_LEVEL_CRITICAL_MAX) then
   begin
-    // Show information (window)
     ShowMessage(Text, mtError);
     Halt;
   end;

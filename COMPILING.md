@@ -83,10 +83,14 @@ check that `make -C dists/windows install` completed successfully, then rerun
 `./configure` and `make` so configuration and binaries match those dependencies.
 
 #### configure flags
-* `--enable-debug`: Outputs warnings and errors from Error.log also to the console.
-  Caught exceptions include their class, message and available stack trace in
-  `Error.log` in both normal and debug builds. The report is flushed before the
-  error dialog opens. Debug information makes stack addresses more useful.
+* `--enable-debug`: Also prints warnings and errors to the console.
+  `Error.log` lists errors and exceptions in order, with a number and time
+  for each. The first error of a new run starts a fresh list. A clean run
+  leaves the previous list intact. `Crash.log` keeps all exception reports
+  and stacks from the last run with an exception, even after a restart.
+  `Session.log` contains startup details,
+  warnings and full stack traces from the current run. Song import errors
+  stay in `SongError.log`.
 * `--with-portaudio`: This is the default on Linux and macOS. Windows uses SDL for playback and microphone input.
 * `--without-portaudio`: Use SDL audio input instead.
   This should support newer platforms like PulseAudio and PipeWire.
