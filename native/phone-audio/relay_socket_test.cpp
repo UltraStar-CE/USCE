@@ -45,8 +45,14 @@ static void testMedia(void *relay) {
     return dc->isOpen();
   });
   auto received = std::make_shared<std::atomic<bool>>(false);
-  dc->onMessage([received](rtc::message_variant message) {
+  auto busy = std::make_shared<std::atomic<bool>>(false);
+  dc->onMessage([received,busy](rtc::message_variant message) {
     auto packet = Json::parse(std::get<std::string>(message));
+    if (packet["type"] == "song.preview.error") {
+      assert(packet["requestId"] == "web5" && packet["reason"] == "busy");
+      *busy = true;
+      return;
+    }
     assert(packet["requestId"] == "web1" && packet["data"].get<std::string>().size() == 43692);
     *received = true;
   });
@@ -65,9 +71,24 @@ static void testMedia(void *relay) {
   auto chunk = Json({{"type","song.preview.chunk"},{"requestId",request["requestId"]},{"data",std::string(43692,'A')}}).dump();
   assert(usce_media_send(relay, chunk.c_str()) == 1);
   waitFor([&] { return received->load(); });
+  for (int i = 2; i <= 5; ++i) {
+    dc->send(Json{{"type","song.preview.request"},{"purpose","song-preview"},
+                  {"requestId","web"+std::to_string(i)},{"formatHint","ogg"},{"songId",5}}.dump());
+    if (i < 5) {
+      auto preview = poll();
+      assert(preview["formatHint"] == "ogg");
+    }
+  }
+  waitFor([&] {
+    assert(usce_media_poll(relay,buffer,sizeof(buffer)) <= 0);
+    return busy->load();
+  });
   assert(usce_media_signal(relay, R"({"type":"media.sealed","sealed":true})") == 1);
-  auto cancel = poll();
-  assert(cancel["requestId"] == request["requestId"] && cancel["type"] == "song.preview.cancel");
+  for (int i = 0; i < 4; ++i) {
+    auto cancel = poll();
+    assert(cancel["type"] == "song.preview.cancel");
+    if (i == 0) assert(cancel["requestId"] == request["requestId"]);
+  }
   dc->close();
   pc->close();
 }
@@ -138,7 +159,7 @@ int main(int argc, char **argv) {
   auto audio = usce_pa_create("ipc://", "");
   assert(audio);
   assert(usce_relay_send(relay, "") == -1);
-  const std::string text = "{\"type\":\"control.command\",\"text\":\"GrÃ¼ÃŸe ðŸŽ¤\"}";
+  const std::string text = "{\"type\":\"control.command\",\"text\":\"Grüße 🎤\"}";
   assert(usce_relay_send(relay, text.c_str()) == 1);
   char small[2], buffer[4096];
   waitFor([&] { return usce_relay_receive(relay, small, sizeof(small)) == -2; });
