@@ -12,7 +12,7 @@ type
   private
     Socket: TRemoteRelaySocket;
     SentJoin: boolean;
-    LastBeat, Started: QWord;
+    LastBeat, Started, PageStarted: QWord;
     PlayerId, PlayerName, LibraryHash: UTF8String;
     CommandId, SongSeq, PageRequest: int64;
     CanBrowse, CanSelect: boolean;
@@ -132,6 +132,8 @@ begin
     Handle(Packet);
     if Socket = nil then Exit;
   end;
+  if (PageRequest <> 0) and (GetTickCount64 - PageStarted >= 12000) then
+    PageRequest := 0;
   if (Phase = gpJoined) and (GetTickCount64 - LastBeat >= 5000) then
   begin
     LastBeat := GetTickCount64;
@@ -143,6 +145,9 @@ end;
 procedure TRemoteGuest.Navigate(const Action: UTF8String);
 begin
   if (Phase <> gpJoined) or (Socket = nil) then Exit;
+  // Do not navigate or confirm a stale row while the next page is in flight.
+  if (Screen = 'song select') and (PageRequest <> 0) and
+     ((Action = 'up') or (Action = 'down') or (Action = 'select')) then Exit;
   if (Screen = 'song select') and (Count > 0) then
   begin
     if Action = 'up' then
@@ -169,6 +174,7 @@ end;
 procedure TRemoteGuest.RequestPage(Start: integer);
 begin
   if not CanBrowse or (Socket = nil) or (Screen <> 'song select') then Exit;
+  PageStarted := GetTickCount64;
   PageRequest := CommandId + 1;
   SendCommand('song.list', TJSONObject.Create(['offset', Start, 'limit', Length(Titles)]));
 end;
@@ -201,7 +207,7 @@ begin
 end;
 
 procedure TRemoteGuest.ReadPage(M: TJSONObject);
-var Page: TJSONObject; Items: TJSONArray; I: integer;
+var Page: TJSONObject; Items: TJSONArray; I: integer; GoingBack: boolean;
 begin
   if (PageRequest = 0) or (M.Get('commandId', int64(-1)) <> PageRequest) then Exit;
   PageRequest := 0;
@@ -210,6 +216,7 @@ begin
   if Page = nil then Exit;
   Items := Page.Get('songs', TJSONArray(nil));
   if Items = nil then Exit;
+  GoingBack := (Count > 0) and (Page.Get('offset', 0) < Offset);
   Count := 0;
   Offset := Page.Get('offset', 0);
   Total := Page.Get('total', 0);
@@ -222,6 +229,7 @@ begin
     SongIds[I] := Items.Objects[I].Get('songId', -1);
     Inc(Count);
   end;
+  if GoingBack and (Count > 0) then Selected := Count - 1;
 end;
 
 function Rows(M: TJSONObject; const Key, Field: string): UTF8String;
