@@ -37,7 +37,7 @@ type
    SessionLogPending, SongLogPending, FileWriteFailed: boolean;
    LastFlushTime: QWord;
    Lock: TRTLCriticalSection;
-   LogLevel, LogFileLevel, Errors, ErrorCount: integer;
+   LogLevel, LogFileLevel, Errors, ErrorCount, CrashCount: integer;
    FileOutputEnabled: boolean;
    Title: string;
    constructor Create;
@@ -45,6 +45,7 @@ type
    procedure LogToFile(const Text, LogName: string; var LogFileOpened: boolean; var LogFile: TextFile; Immediate: boolean=false);
    procedure FlushPending;
    procedure WriteErrorEntry(const Text: string);
+    procedure WriteReportEntry(const FileName, Text: string; var Count: integer);
    procedure LogExceptionReport(const Report: string);
    procedure LogError(const Msg, Context: string);
  end;
@@ -118,12 +119,19 @@ begin
  Log.LogToFile('close must drain','Session.log',Log.SessionLogFileOpened,Log.SessionLogFile);
  Log.Free;
  Check(Pos('close must drain',Contents('Session.log'))>0,'close lost buffered line');
+ Check(Pos('PARSEMOUSE',Contents('Crash.log'))>0,'missing saved stack');
  BeforeText:=Contents('Error.log');
  Log:=TLog.Create; Log.FileOutputEnabled:=true;
  Log.LogToFile('restart','Session.log',Log.SessionLogFileOpened,Log.SessionLogFile,true);
  Check(Contents('Error.log')=BeforeText,'restart erased crash report');
+ Log.WriteErrorEntry('unavailable input on restart');
+ Check(Pos('PARSEMOUSE',Contents('Crash.log'))>0,'startup error erased stack');
  Log.FileWriteFailed:=true;
  Log.LogExceptionReport('next failure');
+ Log.LogExceptionReport('second failure');
+ Check(Pos('next failure',Contents('Crash.log'))>0,'lost earlier exception');
+ Check(Pos('second failure',Contents('Crash.log'))>0,'lost later exception');
+ Check(Pos('PARSEMOUSE',Contents('Crash.log'))=0,'previous stack still present');
  Check(Pos('next failure',Contents('Error.log'))>0,'session failure prevented crash report');
  Check(Pos('test crash',Contents('Error.log'))=0,'previous failure still present');
  LogPath.Value:=P;

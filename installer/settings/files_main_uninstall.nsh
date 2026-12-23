@@ -35,6 +35,7 @@
 
  Delete "$INSTDIR\Error.log"
  Delete "$INSTDIR\Session.log"
+ Delete "$INSTDIR\Crash.log"
  Delete "$INSTDIR\Benchmark.log"
  Delete "$INSTDIR\cover.db"
  Delete "$INSTDIR\avatar.db"
@@ -156,6 +157,7 @@
 
  Delete "$APPDATA\usce\Error.log"
  Delete "$APPDATA\usce\Session.log"
+ Delete "$APPDATA\usce\Crash.log"
  Delete "$APPDATA\usce\Benchmark.log"
  Delete "$APPDATA\usce\cover.db"
  

@@ -86,7 +86,9 @@ check that `make -C dists/windows install` completed successfully, then rerun
 * `--enable-debug`: Also prints warnings and errors to the console.
   `Error.log` lists errors and exceptions in order, with a number and time
   for each. The first error of a new run starts a fresh list. A clean run
-  leaves the previous list intact. `Session.log` contains startup details,
+  leaves the previous list intact. `Crash.log` keeps all exception reports
+  and stacks from the last run with an exception, even after a restart.
+  `Session.log` contains startup details,
   warnings and full stack traces from the current run. Song import errors
   stay in `SongError.log`.
 * `--with-portaudio`: This is the default on Linux and macOS. Windows uses SDL for playback and microphone input.

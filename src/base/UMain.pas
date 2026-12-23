@@ -1200,7 +1200,7 @@ begin
             Report := Report + LineEnding + BackTraceFunction(ExceptFrames[I]);
           if Assigned(Log) then
             Log.LogExceptionReport(Report);
-          ShowMessage('Sorry, an error ocurred! Please report this error to the game-developers. Also check the Error.log file in the game folder.' + LineEnding + Report);
+          ShowMessage('USCE encountered an error. Please include Crash.log and Error.log in your report.' + LineEnding + Report);
           done := true;
         end
         else

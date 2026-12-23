@@ -69,7 +69,7 @@ const
 type
   TLog = class
   private
-    ErrorCount: integer;
+    ErrorCount, CrashCount: integer;
     SessionLogFile:        TextFile;
     SessionLogFileOpened:  boolean;
     SongLogFile:         TextFile;
@@ -89,6 +89,7 @@ type
     LogFileLevel: integer;
 
     procedure WriteErrorEntry(const Text: string);
+    procedure WriteReportEntry(const FileName, Text: string; var Count: integer);
     procedure LogToFile(const Text: string; const LogName: string;
             var LogFileOpened: boolean; var LogFile: TextFile;
             Immediate: boolean = false);
@@ -425,6 +426,11 @@ begin
 end;
 
 procedure TLog.WriteErrorEntry(const Text: string);
+begin
+  WriteReportEntry('Error.log', Text, ErrorCount);
+end;
+
+procedure TLog.WriteReportEntry(const FileName, Text: string; var Count: integer);
 var
   Details, Path: string;
   Stream: TFileStream;
@@ -435,12 +441,12 @@ begin
     try
       // Only the first error of a new session starts a new list. A clean
       // restart leaves the previous report intact, even if Session.log fails.
-      Path := LogPath.Append('Error.log').ToNative;
-      Details := IntToStr(ErrorCount + 1) + ') ' + FormatDateTime('hh:nn:ss', Now) +
+      Path := LogPath.Append(FileName).ToNative;
+      Details := IntToStr(Count + 1) + ') ' + FormatDateTime('hh:nn:ss', Now) +
         '  ' + Text + LineEnding;
-      if (ErrorCount = 0) or not FileExists(Path) then
+      if (Count = 0) or not FileExists(Path) then
       begin
-        Details := Title + ' - ' + FormatDateTime('yyyy-mm-dd', Now) + LineEnding + Details;
+        Details := Title + ' - ' + FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + LineEnding + Details;
         Stream := TFileStream.Create(Path, fmCreate);
       end
       else
@@ -448,7 +454,7 @@ begin
       try
         Stream.Seek(0, soEnd);
         Stream.WriteBuffer(Details[1], Length(Details) * SizeOf(Char));
-        Inc(ErrorCount);
+        Inc(Count);
       finally
         Stream.Free;
       end;
@@ -465,6 +471,8 @@ var
   Stack: integer;
 begin
   if not FileOutputEnabled then Exit;
+  // Keep the full trace across restarts, including those with device errors.
+  WriteReportEntry('Crash.log', Report, CrashCount);
   Stack := Pos(LineEnding + 'Stack trace:', Report);
   if Stack > 0 then WriteErrorEntry(Copy(Report, 1, Stack - 1))
   else WriteErrorEntry(Report);
