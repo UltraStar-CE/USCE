@@ -39,6 +39,19 @@ begin
 {$IFEND}
   Check(Ini.AudioInput = Expected, 'Wrong legacy input driver: ' + Ini.AudioInput);
   Ini.SaveRecordingAssignments; // Startup saves before the first device scan.
+  // Force a timestamp change even on filesystems with coarse resolution.
+  Check(FileSetDate(FileName, DateTimeToFileDate(Now - 1)) = 0, 'Could not set config timestamp');
+  Ini.LastReadNames := FileAge(FileName);
+  Ini.LastReadDelays := Ini.LastReadNames;
+  Ini.SetPendingAudioInput(Expected);
+  Check((Ini.LastReadNames = FileAge(FileName)) and (Ini.LastReadDelays = FileAge(FileName)),
+    'Driver guard triggered a spurious names or delays reload');
+  Ini.LastReadNames := 0;
+  Ini.LastReadDelays := 0;
+  Ini.SetPendingAudioInput('');
+  Ini.SaveRecordingAssignments;
+  Check((Ini.LastReadNames = 0) and (Ini.LastReadDelays = 0),
+    'Recording writes hid pending external changes');
   Config := TMemIniFile.Create(FileName);
   try
     Check(Config.ReadInteger('Record', 'ConfigVersion', 0) = 2, 'Migration was not saved');

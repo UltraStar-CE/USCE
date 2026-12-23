@@ -756,6 +756,7 @@ var
   DefaultAudioPlayback : IAudioPlayback;
   DefaultAudioInput    : IAudioInput;
   ActiveAudioInputId   : UTF8String = '';
+  CrashedAudioInputId  : UTF8String = '';
   AudioDecoderList     : TInterfaceList;
   MediaInterfaceList   : TInterfaceList;
 
@@ -950,14 +951,15 @@ begin
     Result := StringReplace(Id, '.', ' ', [rfReplaceAll]);
 end;
 
-// First, then SDL, then every other backend of this build.
-function AudioInputFallbackOrder(const First: UTF8String): TAudioInputBackendIds;
+// Prefer the configured driver, then the current fallback on a rescan.
+function AudioInputFallbackOrder(const First: UTF8String; const Current: UTF8String = ''): TAudioInputBackendIds;
 var
   All: TAudioInputBackendIds;
   i:   integer;
 begin
   Result := nil;
   AppendBackendId(Result, First);
+  AppendBackendId(Result, Current);
   AppendBackendId(Result, AUDIO_INPUT_SDL);
   All := AudioInputBackendIds();
   for i := 0 to High(All) do
@@ -1131,11 +1133,8 @@ begin
     if (Module.GetFoundDeviceCount() = 0) then
     begin
       Result := false;
-      // ASIO lists one device per installed driver
-      if (Id = AUDIO_INPUT_PORTAUDIO_ASIO) then
-        Reason := Language.Translate('AUDIO_INPUT_ERROR_NO_ASIO_DRIVER')
-      else
-        Reason := Language.Translate('AUDIO_INPUT_ERROR_NO_DEVICES');
+      // Disconnected ASIO hardware can also leave an installed driver invisible.
+      Reason := Language.Translate('AUDIO_INPUT_ERROR_NO_DEVICES');
     end
     else if (ScanMode = aimFull) and (Length(AudioInputProcessor.DeviceList) = 0) then
     begin
@@ -1209,7 +1208,10 @@ begin
   FirstReason := '';
   for i := 0 to High(Order) do
   begin
-    if (Order[i] = Skip) then
+    // PortAudio initializes all its host APIs together. Retrying even a
+    // different one could trigger the same crash without user intervention.
+    if (Order[i] = Skip) or ((CrashedAudioInputId <> '') and
+       (Pos('PortAudio.', CrashedAudioInputId) = 1) and (Pos('PortAudio.', Order[i]) = 1)) then
       continue;
     if StartAudioInput(Order[i], ScanMode, Order[i] <> AUDIO_INPUT_SDL, Reason) then
       break;
@@ -1231,11 +1233,11 @@ end;
 procedure InitializeAudioInput();
 var
   Configured: UTF8String;
-  Crashed:    UTF8String;
   Reason:     UTF8String;
 begin
   DefaultAudioInput := nil;
   ActiveAudioInputId := '';
+  CrashedAudioInputId := '';
 
   AudioInputMessage := '';
   // Playback-only tools do not register capture drivers or initialize the UI.
@@ -1244,21 +1246,21 @@ begin
     UseDummyAudioInput;
     Exit;
   end;
+  CrashedAudioInputId := Ini.PendingAudioInputAtStart;
   Configured := Ini.AudioInput;
   if Configured = '' then Configured := AUDIO_INPUT_SDL;
-  Crashed := Ini.PendingAudioInputAtStart;
-  if (Crashed <> '') then
+  if (CrashedAudioInputId <> '') then
   begin
     Log.LogError('The last start of USCE did not finish starting audio input ' +
-        Crashed + ' (crash or hang). Skipping it this time.', 'AudioInput');
+        CrashedAudioInputId + ' (crash or hang). Skipping it this time.', 'AudioInput');
     Ini.SetPendingAudioInput('');
   end;
 
-  StartFirstWorkingAudioInput(AudioInputFallbackOrder(Configured), Crashed, aimFast, Reason);
+  StartFirstWorkingAudioInput(AudioInputFallbackOrder(Configured), CrashedAudioInputId, aimFast, Reason);
 
-  if (Crashed <> '') then
+  if (CrashedAudioInputId <> '') then
     AudioInputMessage := Format(Language.Translate('AUDIO_INPUT_ERROR_CRASHED'),
-        [AudioInputBackendLabel(Crashed), AudioInputBackendLabel(ActiveAudioInputId)])
+        [AudioInputBackendLabel(CrashedAudioInputId), AudioInputBackendLabel(ActiveAudioInputId)])
   else if (ActiveAudioInputId = '') then
     AudioInputMessage := Language.Translate('AUDIO_INPUT_ERROR_NONE')
   else if (ActiveAudioInputId <> Configured) then
@@ -1327,6 +1329,8 @@ begin
 
   if Result then
   begin
+    // Explicitly selecting a working PortAudio backend clears the crash guard.
+    if Pos('PortAudio.', NewId) = 1 then CrashedAudioInputId := '';
     Ini.AudioInput := NewId;
     Ini.SaveRecordingAssignments;
     Exit;
@@ -1337,18 +1341,18 @@ end;
 
 function RefreshAudioInputDevices(ScanMode: TAudioInputScanMode): boolean;
 var
-  Id:     UTF8String;
+  Previous: UTF8String;
   Reason: UTF8String;
 begin
-  // rescan the running backend; if it fails now, fall back like at startup
-  Id := ActiveAudioInputId;
-  if (Id = '') then
-    Id := Ini.AudioInput;
+  Previous := ActiveAudioInputId;
   StopAudioInput();
-  Result := StartFirstWorkingAudioInput(AudioInputFallbackOrder(Id), '', ScanMode, Reason);
-  if Result and (ActiveAudioInputId <> Id) then
+  Result := StartFirstWorkingAudioInput(AudioInputFallbackOrder(Ini.AudioInput, Previous),
+    CrashedAudioInputId, ScanMode, Reason);
+  if Result and (ActiveAudioInputId = Ini.AudioInput) then
+    AudioInputMessage := ''
+  else if Result and (ActiveAudioInputId <> Previous) and (Reason <> '') then
     AudioInputMessage := Format(Language.Translate('AUDIO_INPUT_ERROR_FALLBACK'),
-        [AudioInputBackendLabel(Id), Reason, AudioInputBackendLabel(ActiveAudioInputId)])
+        [AudioInputBackendLabel(Ini.AudioInput), Reason, AudioInputBackendLabel(ActiveAudioInputId)])
   else if not Result then
     AudioInputMessage := Language.Translate('AUDIO_INPUT_ERROR_NONE');
 end;
