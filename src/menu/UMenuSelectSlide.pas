@@ -72,6 +72,7 @@ type
       //For automatically Setting LineCount
       Lines: integer;
 
+      ArrowAreaPercent: single;
       //Arrows on/off
       showArrows: boolean;      //default is false
 
@@ -134,6 +135,7 @@ type
       function GetY(): single; override;
       function GetW(): single; override;
       function GetH(): single; override;
+      procedure PositionArrows;
       procedure SetSBGW(SBGWidth: single);
       function GetSBGW(): single;
 
@@ -537,13 +539,26 @@ begin
   end;
 end;
 
+procedure TSelectSlide.PositionArrows;
+var
+  PanelWidth: single;
+begin
+  // Center each texture independently. Without end panels keep edge alignment.
+  PanelWidth := TextureSBG.W * ArrowAreaPercent / 100;
+  Tex_SelectS_ArrowL.X := TextureSBG.X;
+  Tex_SelectS_ArrowR.X := TextureSBG.X + TextureSBG.W - Tex_SelectS_ArrowR.W;
+  if PanelWidth > 0 then
+  begin
+    Tex_SelectS_ArrowL.X := TextureSBG.X + (PanelWidth - Tex_SelectS_ArrowL.W) / 2;
+    Tex_SelectS_ArrowR.X := TextureSBG.X + TextureSBG.W - (PanelWidth + Tex_SelectS_ArrowR.W) / 2;
+  end;
+end;
+
 procedure TSelectSlide.SetX(PosX: single);
 begin
   Texture.X := PosX;
-  self.Tex_SelectS_ArrowL.X := PosX + Texture.W + SkipX;
-  self.Tex_SelectS_ArrowR.X := PosX + Texture.W + SkipX + SBGW - self.Tex_SelectS_ArrowR.W;
-
   TextureSBG.X := PosX + Texture.W + SkipX;
+  PositionArrows;
   Text.X := PosX + 20;
   self.PosX := PosX;
 end;
@@ -586,6 +601,7 @@ end;
 procedure TSelectSlide.SetSBGW(SBGWidth: single);
 begin
   TextureSBG.W := SBGWidth;
+  PositionArrows;
 end;
 
 function TSelectSlide.GetSBGW(): single;
@@ -780,8 +796,8 @@ function TSelectSlide.OnClick(X, Y: single): TMouseClickAction;
 begin
   // default: press return on click 
   Result := maReturn;
-  // use left sides to inc or dec selection by click
-  AreaW := self.Tex_SelectS_ArrowL.W;
+  // Keep the existing hit target if the shaded panel is narrower.
+  AreaW := Max(Tex_SelectS_ArrowL.W, TextureSBG.W * ArrowAreaPercent / 100);
 
   if ClickSelectsPosition and (Length(TextOptT) > 0) and (TextureSBG.W > 0) then
   begin
