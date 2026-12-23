@@ -13,7 +13,7 @@ finish-args:
   - --device=dri
   - --share=network
   - --filesystem=xdg-music:ro
-  - --persist=.usce
+  - --filesystem=~/.usce:create
 cleanup:
   - /include
   - /lib/cmake
@@ -144,7 +144,7 @@ modules:
         sed -e 's|<id>org.ultrastarce.usce</id>|<id>io.github.ultrastar_ce.USCE</id>|' \
             -e 's|>usce.desktop<|>io.github.ultrastar_ce.USCE.desktop<|' \
             -e 's|<project_license>GPL-2.0</project_license>|<project_license>GPL-2.0-only</project_license>|' \
-            -e '/^[[:space:]]*<\/description>$/i\    <p>To add songs, copy them into ~/.var/app/io.github.ultrastar_ce.USCE/.usce/songs/. You can also use a song folder in your Music directory with the -songpath launch option.</p>' \
+            -e '/^[[:space:]]*<\/description>$/i\    <p>To add songs, copy them into ~/.usce/songs/. You can also use a song folder in your Music directory with the -songpath launch option.</p>' \
             dists/usce.appdata.xml > /app/share/metainfo/io.github.ultrastar_ce.USCE.metainfo.xml
     sources:
       - type: git
