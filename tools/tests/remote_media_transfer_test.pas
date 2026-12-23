@@ -37,6 +37,7 @@ begin
  Buf := TMemoryStream.Create;
  try
   Original.SaveToFile(Path, Writer);
+  Assert(CoverFileAvailable(Path));
   Transfer := TRemoteMediaTransfer.Create('cover', Path, 'image/png', 0, -1, true);
   try
    Message := AwaitMeta;
@@ -61,7 +62,11 @@ begin
   finally Transfer.Free; end;
   // Cancel before any metadata has been sent.
   TRemoteMediaTransfer.Create('cancel', Path, 'image/png', 0, -1, true).Free;
+  with TFileStream.Create(Path, fmCreate) do
+  try Size := RemoteCoverInputBytes + 1; finally Free; end;
+  Assert(not CoverFileAvailable(Path));
   TFileStream.Create(Path, fmCreate).Free;
+  Assert(not CoverFileAvailable(Path));
   Transfer := TRemoteMediaTransfer.Create('bad', Path, 'image/png', 0, -1, true);
   try
    Failed := false;

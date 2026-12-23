@@ -12,6 +12,24 @@ using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
 #include "media_peers.h"
 
+// Invalid input from the first peer must not end the pass before
+// another connected phone gets its turn.
+static void testMalformedMedia() {
+  MediaPeers media;
+  auto bad = media.peers["a"] = std::make_shared<MediaPeer>();
+  auto good = media.peers["b"] = std::make_shared<MediaPeer>();
+  bad->active.insert("x");
+  for (auto text : {"{", "[]", R"({"type":3})",
+                    R"({"type":"song.preview.credit","requestId":"x"})",
+                    R"({"type":"song.preview.credit","requestId":"x","bytes":1.5})",
+                    R"({"type":"song.preview.credit","requestId":"x","bytes":4294967297})"}) {
+    bad->input.push_back(text);
+    good->active.insert("y");
+    good->input.emplace_back(R"({"type":"song.preview.cancel","requestId":"y"})");
+    assert(Json::parse(media.poll()).at("requestId") == "y");
+  }
+}
+
 // A blocked send must keep retriable frames, but Pascal has already
 // discarded the transfer by the time it sends a terminal error.
 static void testBlockedMediaError() {
@@ -191,6 +209,7 @@ int main(int argc, char **argv) {
     sender = peer;
     return sender && sender->isOpen();
   });
+  testMalformedMedia();
   testBlockedMediaError();
   testMedia(relay);
   // No silent loss when a stopped Pascal consumer fills its receive queue.

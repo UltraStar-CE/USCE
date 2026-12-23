@@ -6,10 +6,34 @@ uses Classes, SysUtils;
 const
   RemoteCoverEdge = 192;
   RemoteCoverBytes = 32768;
+  RemoteCoverInputBytes = 8 * 1024 * 1024;
+function CoverFileAvailable(const FileName: string): boolean;
 function CoverSupported(const FileName: string): boolean;
 function CoverThumbnail(Source: TStream; const FileName: string): TMemoryStream;
 implementation
-uses Types, Math, FPImage, FPReadJPEG, FPReadPNG, FPWriteJPEG;
+uses {$IFDEF UNIX}BaseUnix,{$ENDIF} Types, Math, FPImage, FPReadJPEG, FPReadPNG, FPWriteJPEG;
+
+// Replace the library's existence check with one metadata lookup. Decoding
+// and validating image dimensions still happen only on demand.
+function CoverFileAvailable(const FileName: string): boolean;
+var
+  {$IFDEF UNIX}Info: Stat;{$ELSE}Info: TUnicodeSearchRec;{$ENDIF}
+begin
+  Result := false;
+  if not CoverSupported(FileName) then Exit;
+  {$IFDEF UNIX}
+  if fpStat(FileName, Info) = 0 then
+    Result := fpS_ISREG(Info.st_mode) and (Info.st_size > 0) and (Info.st_size <= RemoteCoverInputBytes);
+  {$ELSE}
+  if (Pos('*', FileName) > 0) or (Pos('?', FileName) > 0) then Exit;
+  if FindFirst(UTF8Decode(FileName), faAnyFile, Info) = 0 then
+  try
+    Result := ((Info.Attr and faDirectory) = 0) and (Info.Size > 0) and (Info.Size <= RemoteCoverInputBytes);
+  finally
+    FindClose(Info);
+  end;
+  {$ENDIF}
+end;
 
 function CoverSupported(const FileName: string): boolean;
 var Ext: string;
@@ -30,7 +54,7 @@ var
   InputBytes: Int64;
 begin
   InputBytes := Source.Size;
-  if not CoverSupported(FileName) or (InputBytes <= 0) or (InputBytes > 8 * 1024 * 1024) then
+  if not CoverSupported(FileName) or (InputBytes <= 0) or (InputBytes > RemoteCoverInputBytes) then
     raise EReadError.Create('unsupported_cover');
   Input := TMemoryStream.Create;
   Reader := nil;
