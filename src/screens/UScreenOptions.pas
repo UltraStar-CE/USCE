@@ -66,6 +66,7 @@ type
       function RunAction(const Action: UTF8String): boolean;
       procedure UpdateTextDescriptionFor(IID: integer); virtual;
       procedure OpenRecordOptions;
+      procedure OpenGraphicsOptions;
 
     public
       TextDescription:    integer;
@@ -90,6 +91,7 @@ uses
   UHelp,
   ULanguage,
   ULog,
+  UScreenOptionsGraphics,
   UScreenOptionsRecord,
   UWebcam,
   UUnicodeUtils;
@@ -102,11 +104,21 @@ begin
   FadeTo(@ScreenOptionsRecord, SoundLib.Start);
 end;
 
+procedure TScreenOptions.OpenGraphicsOptions;
+begin
+  if ScreenOptionsGraphics.DisplayCount <> SDL_GetNumVideoDisplays then
+  begin
+    FreeAndNil(ScreenOptionsGraphics);
+    ScreenOptionsGraphics := TScreenOptionsGraphics.Create;
+  end;
+  FadeTo(@ScreenOptionsGraphics, SoundLib.Start);
+end;
+
 function TScreenOptions.RunAction(const Action: UTF8String): boolean;
 begin
   Result := true;
   if Action = uiSettingsGame then FadeTo(@ScreenOptionsGame, SoundLib.Start)
-  else if Action = uiSettingsGraphics then FadeTo(@ScreenOptionsGraphics, SoundLib.Start)
+  else if Action = uiSettingsGraphics then OpenGraphicsOptions
   else if Action = uiSettingsSound then FadeTo(@ScreenOptionsSound, SoundLib.Start)
   else if Action = uiSettingsInput then FadeTo(@ScreenOptionsInput, SoundLib.Start)
   else if Action = uiSettingsLyrics then FadeTo(@ScreenOptionsLyrics, SoundLib.Start)

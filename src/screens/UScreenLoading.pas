@@ -269,7 +269,7 @@ begin
 
   Self.Draw;
   Display.Draw;
-  Renderer.SwapBuffers;
+
   LastRedrawTicks := NowTicks;
 end;
 
