@@ -26,9 +26,18 @@ flatpak install --user ./USCE-x86_64.flatpak
 flatpak run io.github.ultrastar_ce.USCE
 ```
 
-The bundle keeps its settings, playlists, scores and private song folder in
-`~/.var/app/io.github.ultrastar_ce.USCE/.usce`. Copy songs to its `songs` subfolder
-or pass a path inside the desktop's Music directory, which is accessible read-only.
+## Songs and settings
+
+Copy songs to `~/.usce/songs`. The Flatpak has read and write access to
+`~/.usce` so it can share settings, scores and playlists with a native install.
+Close one copy of USCE before starting the other.
+
+Upgrading from a release that used `~/.var/app/io.github.ultrastar_ce.USCE/.usce`?
+If only that private folder has a config or score database, it remains your active
+profile. If both have profiles, the host profile wins. USCE reads songs in both
+locations and does not copy, merge or delete profiles.
+
+You can also pass a path inside the desktop's Music directory, which is accessible read-only.
 
 ```sh
 flatpak run io.github.ultrastar_ce.USCE -songpath "$(xdg-user-dir MUSIC)/Karaoke"

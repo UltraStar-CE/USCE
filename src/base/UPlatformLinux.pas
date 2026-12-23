@@ -46,9 +46,11 @@ type
 
       procedure DetectLocalExecution();
       function GetHomeDir(): IPath;
+      function FlatpakProfile: IPath;
     public
       procedure Init; override;
       
+      function GetMusicPath: IPath; override;
       function GetLogPath        : IPath; override;
       function GetGameSharedPath : IPath; override;
       function GetGameUserPath   : IPath; override;
@@ -129,14 +131,49 @@ begin
   end;
 end;
 
+// Older bundles used --persist=.usce, which stored the profile privately.
+function TPlatformLinux.FlatpakProfile: IPath;
+begin
+  Result := PATH_NONE;
+  if not UseLocalDirs and (GetEnvironmentVariable('FLATPAK_ID') = 'io.github.ultrastar_ce.USCE') then
+    Result := GetHomeDir().Append('.var/app/io.github.ultrastar_ce.USCE/.usce', pdAppend);
+end;
+
+function TPlatformLinux.GetMusicPath: IPath;
+begin
+  Result := FlatpakProfile;
+  if Result.IsUnset then
+    Exit;
+  // Include songs from the other profile, without creating or migrating it.
+  if Result.Equals(GetGameUserPath()) then
+    Result := GetHomeDir().Append('.usce');
+  Result := Result.Append('songs');
+  if not Result.IsDirectory then
+    Result := PATH_NONE;
+end;
+
 function TPlatformLinux.GetGameUserPath: IPath;
+var
+  PrivateProfile: IPath;
+
+  function HasProfile(const Dir: IPath): boolean;
+  begin
+    Result := Dir.Append('config.ini').Exists() or Dir.Append('Ultrastar.db').Exists();
+  end;
+
 begin
   if UseLocalDirs then
     Result := GetExecutionDir()
   else
   begin
     Result := GetHomeDir().Append('.usce', pdAppend);
-    if not Result.Append('config.ini').Exists() and GetHomeDir().Append('.ultrastardx/config.ini').Exists() then
+    PrivateProfile := FlatpakProfile;
+    if PrivateProfile.IsSet then
+    begin
+      if not HasProfile(Result) and HasProfile(PrivateProfile) then
+        Result := PrivateProfile;
+    end
+    else if not Result.Append('config.ini').Exists() and GetHomeDir().Append('.ultrastardx/config.ini').Exists() then
       Result := GetHomeDir().Append('.ultrastardx', pdAppend);
   end;
 end;
