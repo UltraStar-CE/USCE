@@ -321,7 +321,7 @@ begin
        not SameText(ExtractFileName(ParamStr(0)), 'usce') then
       WindowTitle := WindowTitle + ' [' + ExtractFileName(ParamStr(0)) + ']';
 
-    // Resolve -song against the caller's directory before an installed
+    // Resolve -song and -songpath against the caller's directory before an installed
     // Linux build switches to the executable directory for stack traces.
     Params := TCMDParams.Create;
     Platform.Init;

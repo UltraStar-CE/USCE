@@ -336,6 +336,8 @@ begin
         begin
           // write value to string
           SongPath := Path(ParamStr(I + 1));
+          if not SongPath.IsUnset then
+            SongPath := SongPath.GetAbsolutePath;
         end;
       end
 
