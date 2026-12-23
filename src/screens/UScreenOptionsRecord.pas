@@ -999,7 +999,6 @@ begin
 
   ChannelToPlayerMapDummy := CHANNEL_OFF;
   SelectAssigneeID := AddSelectSlide('SING_OPTIONS_RECORD_ASSIGNEE', ChannelToPlayerMapDummy, IChannelPlayerTranslated);
-  SelectsS[SelectAssigneeID].showArrows := false;
   SelectsS[SelectAssigneeID].oneItemOnly := false;
 
   YNextWidget := Round(SelectsS[SelectAssigneeID].Y + SelectsS[SelectAssigneeID].H + BarUpperSpacing);
