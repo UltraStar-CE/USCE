@@ -223,6 +223,9 @@ begin
 {$ELSE}
   AddSongPath(SharedPath.Append('songs'));
   AddSongPath(UserPath.Append('songs'));
+  {$IFDEF LINUX}
+  AddSongPath(Platform.GetMusicPath, false);
+  {$ENDIF}
 {$IFEND}
 
   // Add category cover paths
