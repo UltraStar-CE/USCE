@@ -542,6 +542,12 @@ end;
 procedure TSelectSlide.PositionArrows;
 var
   PanelWidth: single;
+
+  function Inset(ArrowWidth: single): single;
+  begin
+    // Narrow panels may push only transparent padding outside the field.
+    Result := Max((PanelWidth - ArrowWidth) / 2, -Theme.ArrowPadding * ArrowWidth);
+  end;
 begin
   // Center each texture independently. Without end panels keep edge alignment.
   PanelWidth := TextureSBG.W * ArrowAreaPercent / 100;
@@ -549,8 +555,8 @@ begin
   Tex_SelectS_ArrowR.X := TextureSBG.X + TextureSBG.W - Tex_SelectS_ArrowR.W;
   if PanelWidth > 0 then
   begin
-    Tex_SelectS_ArrowL.X := TextureSBG.X + (PanelWidth - Tex_SelectS_ArrowL.W) / 2;
-    Tex_SelectS_ArrowR.X := TextureSBG.X + TextureSBG.W - (PanelWidth + Tex_SelectS_ArrowR.W) / 2;
+    Tex_SelectS_ArrowL.X := Tex_SelectS_ArrowL.X + Inset(Tex_SelectS_ArrowL.W);
+    Tex_SelectS_ArrowR.X := Tex_SelectS_ArrowR.X - Inset(Tex_SelectS_ArrowR.W);
   end;
 end;
 

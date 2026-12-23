@@ -1237,6 +1237,7 @@ type
     SongJumpto:       TThemeSongJumpTo;
     DuplicateSongs: TThemeDuplicateSongs;
     BoldSelection: boolean;
+    ArrowPadding: single;
     SongProblemIndicator: TThemeStatic;
     //Party Screens:
     PartyNewRound:    TThemePartyNewRound;
@@ -2155,6 +2156,8 @@ begin
     OpenFile(ThemeNum);
     LoadKeycapFooter;
     BoldSelection := ReadBool(GetSectionList('Selection'), 'Bold', false);
+    ArrowPadding := EnsureRange(ReadFloat(GetSectionList('Selection'),
+      'ArrowPaddingPercent', 0), 0.0, 50.0) / 100;
     DefaultButtonAlpha := 0.9;
     for I := High(BaseThemeInis) downto Low(BaseThemeInis) do
       DefaultButtonAlpha := StrToFloatDef(
