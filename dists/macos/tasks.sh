@@ -76,7 +76,8 @@ deps+=('libwebp,https://storage.googleapis.com/downloads.webmproject.org/release
 deps+=('portaudio,https://github.com/PortAudio/portaudio/archive/refs/tags/v19.7.0.tar.gz,5af29ba58bbdbb7bbcefaaecc77ec8fc413f0db6f4c4e286c40c3e1b83174fa0')
 PROJECTM_VERSION=4.1.8
 deps+=('projectm',https://github.com/projectM-visualizer/projectm/releases/download/v$PROJECTM_VERSION/libprojectM-$PROJECTM_VERSION.tar.gz,f72135e8b8e5fd807f908537255b41ac7ba4830309265e830cb756535487239e)
-deps+=('opencv,https://github.com/opencv/opencv/archive/refs/tags/5.0.0.tar.gz,b0528f5a1d379d59d4701cb28c36e22214cc51cf64594e5b56f2d3e6c0233095')
+# OpenCV 5.0.0, pinned to the release commit.
+deps+=('opencv,https://github.com/opencv/opencv/archive/40738fb16ceddb5fb3fea747585f7ce6abb0605b.tar.gz,23affb17b8f7a46517a62b5e9fa637a8bc660acb5460bef9f130ee939df01ebb')
 
 unset MAKEFLAGS # this interferes with some build systems
 
@@ -353,7 +354,7 @@ task_dl() {
 			hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 			if [ ! -f "deps/dl/$bname" ] || [ "$hashA" != "$hashB" ]; then
 				echo "Downloading $name from $url"
-				curl -s -S -L "$url" -o "deps/dl/$bname"
+				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/dl/$bname"
 				hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 				if [ "$hashA" != "$hashB" ]; then
 					echo "Hashes doesn't match!" "$hashA" "$hashB"
@@ -383,7 +384,7 @@ task_dl() {
 			hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 			if [ ! -f "deps/dl/$bname" ] || [ "$hashA" != "$hashB" ]; then
 				echo "Downloading $name from $url"
-				curl -s -S -L "$url" -o "deps/dl/$bname"
+				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/dl/$bname"
 				hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 				if [ "$hashA" != "$hashB" ]; then
 					echo "Hashes doesn't match!" "$hashA" "$hashB"
@@ -402,7 +403,7 @@ task_dl() {
 			hashB="$(sha256sum "deps/$name" 2> /dev/null | awk '{print $1}')"
 			if [ ! -f "deps/$name" ] || [ "$hashA" != "$hashB" ]; then
 				echo "Downloading $name from $url"
-				curl -s -S -L "$url" -o "deps/$name"
+				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/$name"
 				hashB="$(sha256sum "deps/$name" 2> /dev/null | awk '{print $1}')"
 				if [ "$hashA" != "$hashB" ]; then
 					echo "Hashes doesn't match!" "$hashA" "$hashB"
