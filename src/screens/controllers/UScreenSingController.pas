@@ -374,7 +374,7 @@ begin
       end;
 
       // restart song
-      SDLK_R:
+      SDLK_R, SDLK_AC_REFRESH:
       begin
         if ScreenSong.Mode = smMedley then Exit;
         // R explicitly starts a fresh attempt; timeline seeking preserves scores.
