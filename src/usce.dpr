@@ -186,6 +186,7 @@ uses
   ULockdownLaunch    in 'base\ULockdownLaunch.pas',
   ULibraryLockdown   in 'base\ULibraryLockdown.pas',
   ULockdownUI        in 'screens\ULockdownUI.pas',
+  UDisplayRoles     in 'base\UDisplayRoles.pas',
   UIni              in 'base\UIni.pas',
   URecentNames      in 'base\URecentNames.pas',
   UCompanionViews   in 'base\UCompanionViews.pas',

@@ -828,16 +828,8 @@ begin
   for IterLayoutPlayerCount := 1 to UIni.IMaxPlayerCount do
     hideGroup(IterLayoutPlayerCount);
 
-  if Ini.Screens = 1 then
-  begin
-    LocalPlayerCount := GetScreenPlayerCount(PlayersPlay, 2, Screen);
-    FirstPlayerIndex := GetFirstPlayerIndexForScreen(PlayersPlay, 2, Screen);
-  end
-  else
-  begin
-    LocalPlayerCount := PlayersPlay;
-    FirstPlayerIndex := 0;
-  end;
+  LocalPlayerCount := GetScreenPlayerCount(PlayersPlay, Screens, Screen);
+  FirstPlayerIndex := GetFirstPlayerIndexForScreen(PlayersPlay, Screens, Screen);
 
   GetSingWidgetSlots(Self, LocalPlayerCount, FrameSlots, AvatarSlots);
   setVisibleSlotColors(FrameSlots, LocalPlayerCount, FirstPlayerIndex);
@@ -1377,8 +1369,7 @@ begin
   // USE FFMPEG
   if not TMenuBackground.SuppressDrawing and Assigned(ScreenSing.fCurrentVideo) and (not ScreenSing.fShowWebcam) then
   begin
-    // Just call this once
-    // when Screens = 2
+    // Decode once and reuse the frame in every view.
     if (ScreenAct = 1) then
     begin
       if (ScreenSing.ShowFinish) then
@@ -1469,7 +1460,7 @@ begin
        (not ScreenSing.Settings.Finish) then
     begin
       // analyze song if not paused
-      if (not ScreenSing.Paused) then
+      if (ScreenAct = 1) and not ScreenSing.Paused then
       begin
         Sing(ScreenSing);
 
@@ -1483,7 +1474,7 @@ begin
     else
     begin
       if not ScreenSing.ContinueDelayedScoring and
-        (((not ScreenSing.FadeOut) and (Screens=1)) or (ScreenAct=2)) then
+        not ScreenSing.FadeOut and (ScreenAct = Screens) then
       begin
         ScreenSing.Finish;
       end;

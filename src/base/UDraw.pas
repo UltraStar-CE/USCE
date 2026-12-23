@@ -44,6 +44,7 @@ uses
 
 procedure SingDraw;
 procedure SingDrawLaneNotes(const Layout: TSingLaneLayout; GuideTop: real; TrackIndex, PlayerIndex: integer);
+procedure SingDrawLyrics(AllVoices: boolean = false);
 procedure SingDrawBackground;
 procedure SingDrawOscilloscopes;
 procedure SingDrawOscilloscope(Position: TThemePosition; NrSound: integer);
@@ -230,7 +231,7 @@ begin
       //  1. Screen/display resolution (e.g. 1920x1080 -> 16:9)
       //  2. Render aspect (fWidth x fHeight -> variable)
       //  3. Movie aspect (video frame aspect stored in fAspect)
-      ScreenAspect := ScreenWPerScreen / ScreenH;
+      ScreenAspect := ScreenW / ScreenH;
 
       case ScreenSing.PictureAspectCorrection of
         acoCrop: begin
@@ -1141,33 +1142,16 @@ begin
   end;
 end;
 
-procedure SingDraw;
+procedure SingDrawLyrics(AllVoices: boolean);
 var
-  NR: TRecR;         // lyrics area bounds (NR = NoteRec?)
   LyricEngine: TLyricEngine;
-  I: integer;
-  Difficulty: integer;
-  PlayerCountOnScreen: integer;
-  PlayerIndex: integer;
-  LocalIndex: integer;
-  GuideTop: real;
-  TrackIndex: integer;
-  Layout: TSingLaneLayout;
-  ContentScale: real;
-  BaseNoteH: real;
-  BaseNoteW: real;
+  I, TrackIndex: integer;
 begin
-  // positions
-  NR.Left := 20;
-  NR.Right := 780;
-  NR.Width := 760; //NR.Right - NR.Left;
-  NR.WMid  := 380; //NR.Width / 2;
-  NR.Mid   := 400; //NR.Left + NR.WMid;
   if ScreenSing.Settings.LyricsVisible then
   begin
     if CurrentSong.isDuet then
     begin
-      ScreenSing.LayoutVoiceLyrics;
+      ScreenSing.LayoutVoiceLyrics(AllVoices);
       for I := 0 to High(ScreenSing.DisplayedVoices) do
       begin
         ScreenSing.PositionVoiceLyrics(I);
@@ -1197,9 +1181,25 @@ begin
     else
     begin
       ScreenSing.Lyrics.Draw(LyricsState.MidBeat);
-      SingDrawLyricHelper(0, NR.Left, NR.WMid, Theme.LyricBar.IndicatorYOffset);
+      SingDrawLyricHelper(0, 20, 380, Theme.LyricBar.IndicatorYOffset);
     end;
   end;
+end;
+
+procedure SingDraw;
+var
+  Difficulty: integer;
+  PlayerCountOnScreen: integer;
+  PlayerIndex: integer;
+  LocalIndex: integer;
+  GuideTop: real;
+  TrackIndex: integer;
+  Layout: TSingLaneLayout;
+  ContentScale: real;
+  BaseNoteH: real;
+  BaseNoteW: real;
+begin
+  SingDrawLyrics;
 
   // oscilloscope
   if (ScreenSing.Settings.OscilloscopeVisible) then
