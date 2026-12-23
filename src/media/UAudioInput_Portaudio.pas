@@ -632,9 +632,9 @@ begin
       continue;
     end;
 
-    // ASIO4ALL takes all sound cards it wraps for itself while recording, so
-    // the game would have no sound while singing. It only wraps devices that
-    // are usable through WASAPI/MME anyway.
+    // Pa_Initialize has already probed installed ASIO drivers, even for
+    // WASAPI. Excluding ASIO4ALL here prevents opening a recording stream
+    // that would take over the sound card and silence playback.
     if (HostApiType = paASIO) and (Pos('ASIO4ALL', UpperCase(string(paDeviceInfo^.name))) = 1) then
     begin
       Log.LogWarn('Skipping "' + paDeviceInfo^.name + '", it blocks the sound output while recording. Use WASAPI instead', 'Portaudio.EnumDevices');
@@ -791,9 +791,8 @@ end;
 
 function TAudioInput_Portaudio.GetBackendIds(): TAudioInputBackendIds;
 begin
-  // Without starting PortAudio, so the options screen does not load every
-  // installed ASIO driver. If a listed host API does not work on this system,
-  // selecting it fails with a message.
+  // Listing choices only checks exports. Starting any PortAudio backend
+  // initializes all host APIs in the library, including ASIO on Windows.
   Result := nil;
 {$IF Defined(MSWINDOWS)}
   AddIfInLibrary(Result, AUDIO_INPUT_PORTAUDIO_WASAPI, 'PaWasapi_GetFramesPerHostBuffer');
