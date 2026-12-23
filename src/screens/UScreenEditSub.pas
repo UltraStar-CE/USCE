@@ -3177,22 +3177,17 @@ begin
         begin
           UTF8Delete(CurrentEditText, TextPosition, 1);
           Dec(TextPosition);
-          Dec(editLengthText);
         end;
       SDLK_DELETE:
-        if TextPosition < editLengthText then
-        begin
+        if TextPosition < LengthUTF8(CurrentEditText) then
           UTF8Delete(CurrentEditText, TextPosition + 1, 1);
-          Dec(editLengthText);
-        end;
-      SDLK_RIGHT: if TextPosition < editLengthText then Inc(TextPosition);
+      SDLK_RIGHT: if TextPosition < LengthUTF8(CurrentEditText) then Inc(TextPosition);
       SDLK_LEFT: if TextPosition > 0 then Dec(TextPosition);
     end;
     Exit;
   end;
-  if editLengthText >= 20 then Exit;
+  if LengthUTF8(CurrentEditText) >= 20 then Exit;
   Insert(UCS4ToUTF8String(CharCode), CurrentEditText, TextPosition + 1);
-  Inc(editLengthText);
   Inc(TextPosition);
 end;
 
