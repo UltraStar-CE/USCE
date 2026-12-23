@@ -1334,6 +1334,7 @@ begin
   FreeAndNil(ScreenSongJumpto);
   FreeAndNil(ScreenPopupCheck);
   FreeAndNil(ScreenPopupError);
+  FreeAndNil(ScreenPopupHelp);
   FreeAndNil(ScreenPopupInfo);
   FreeAndNil(ScreenPopupInsertUser);
   FreeAndNil(ScreenPopupSendScore);
