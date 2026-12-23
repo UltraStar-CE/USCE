@@ -925,6 +925,8 @@ begin
     if ControllerKeyInput then
       case PressedKey of
         SDLK_AC_SEARCH: PressedKey := SDLK_j;
+        SDLK_MENU: PressedKey := SDLK_m;
+        SDLK_AC_REFRESH: PressedKey := SDLK_r;
         SDLK_AC_BOOKMARKS: PressedKey := SDLK_p;
         SDLK_MEDIASELECT: PressedKey := SDLK_f;
         SDLK_AUDIOPLAY: if MakeMedley then PressedKey := SDLK_RETURN else PressedKey := SDLK_s;
