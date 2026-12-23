@@ -214,6 +214,16 @@ var
   SkipThrough, Setting: integer;
   Value: UTF8String;
   Folder: IPath;
+
+  // relative paths are meant relative to the directory the game was started from,
+  // so make them absolute before the current directory changes
+  function GetPathParam(Index: integer): IPath;
+  begin
+    Result := Path(ParamStr(Index));
+    if (Result.IsSet) then
+      Result := Result.GetAbsolutePath;
+  end;
+
 begin
   SkipThrough := 0;
   PCount := ParamCount;
@@ -349,7 +359,7 @@ begin
           Continue;
         end;
         SkipThrough := I + 1;
-        Folder := Path(ParamStr(I + 1));
+        Folder := GetPathParam(I + 1);
         if Assigned(LaunchDir) and not Folder.IsAbsolute then
           Folder := LaunchDir.Append(Folder);
         Folder := Folder.GetAbsolutePath;
@@ -382,7 +392,7 @@ begin
         if (PCount > I) then
         begin
           // write value to string
-          ScoreFile := Path(ParamStr(I + 1));
+          ScoreFile := GetPathParam(I + 1);
         end;
       end
 
@@ -392,7 +402,7 @@ begin
         if (PCount > I) then
         begin
           // write value to string
-          Song := Path(ParamStr(I + 1)).GetAbsolutePath;
+          Song := GetPathParam(I + 1);
         end;
       end
 

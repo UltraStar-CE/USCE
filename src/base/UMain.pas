@@ -323,13 +323,13 @@ begin
        not SameText(ExtractFileName(ParamStr(0)), 'usce') then
       WindowTitle := WindowTitle + ' [' + ExtractFileName(ParamStr(0)) + ']';
 
-    LaunchDir := SongPathLaunchDir;
+    // Commandline Parameter Parser
+    // must run before Platform.Init, which changes the current directory of installed Linux versions
+    Params := TCMDParams.Create;
+
     Platform.Init;
     Log.Title := WindowTitle;
     Log.FileOutputEnabled := true;
-    
-    // Commandline Parameter Parser
-    Params := TCMDParams.Create(LaunchDir);
     // A malformed exclusive launch must not start scanning the regular library.
     if Assigned(LaunchDir) and (Params.StartupError <> '') then
     begin
