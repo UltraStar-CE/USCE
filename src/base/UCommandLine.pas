@@ -202,6 +202,15 @@ var
   Command:  string;
   SkipThrough, Setting: integer;
   Value: UTF8String;
+
+  // Installed Linux builds change directories after parsing the command line.
+  function GetPathParam(Index: integer): IPath;
+  begin
+    Result := Path(ParamStr(Index));
+    if Result.IsSet then
+      Result := Result.GetAbsolutePath;
+  end;
+
 begin
   SkipThrough := 0;
   PCount := ParamCount;
@@ -335,9 +344,7 @@ begin
         if (PCount > I) then
         begin
           // write value to string
-          SongPath := Path(ParamStr(I + 1));
-          if not SongPath.IsUnset then
-            SongPath := SongPath.GetAbsolutePath;
+          SongPath := GetPathParam(I + 1);
         end;
       end
 
@@ -360,8 +367,11 @@ begin
         // check if there is another parameter to get the value from
         if (PCount > I) then
         begin
-          // write value to string
-          ScoreFile := Path(ParamStr(I + 1));
+          // Keep SQLite's in-memory database and URI filenames intact.
+          if (ParamStr(I + 1) = ':memory:') or (Pos('file:', ParamStr(I + 1)) = 1) then
+            ScoreFile := Path(ParamStr(I + 1))
+          else
+            ScoreFile := GetPathParam(I + 1);
         end;
       end
 
@@ -371,7 +381,7 @@ begin
         if (PCount > I) then
         begin
           // write value to string
-          Song := Path(ParamStr(I + 1)).GetAbsolutePath;
+          Song := GetPathParam(I + 1);
         end;
       end
 
