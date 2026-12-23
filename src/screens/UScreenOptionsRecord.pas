@@ -780,7 +780,7 @@ begin
       // current device has a channel
       // add slider, assign to first channel of the device
       SelectAssigneeID := AddSelectSlide('SING_OPTIONS_RECORD_ASSIGNEE', InputDeviceCfg.ChannelToPlayerMap[0], IChannelPlayerTranslated);
-      SelectsS[SelectAssigneeID].showArrows := false;
+      SelectsS[SelectAssigneeID].showArrows := true;
       SelectsS[SelectAssigneeID].oneItemOnly := false;
     end
     else
