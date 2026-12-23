@@ -142,7 +142,9 @@ struct MediaPeers {
       auto text = std::move(p->input.front());
       p->input.pop_front();
       guard.unlock();
-      auto msg = Json::parse(text);
+      // An invalid frame must not stop polling the remaining phones.
+      auto msg = Json::parse(text, nullptr, false);
+      if (!msg.is_object() || !msg["type"].is_string() || !msg["requestId"].is_string()) continue;
       auto type = msg.value("type","");
       auto id = msg.value("requestId","");
       if (id.empty() || id.size() > 64 || id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos) continue;
@@ -159,6 +161,7 @@ struct MediaPeers {
           }
           continue;
         }
+        if (!msg["purpose"].is_string()) continue;
         auto purpose = msg.value("purpose","");
         if (purpose != "song-cover" && purpose != "song-preview" && purpose != "game-audio" && purpose != "song-list") continue;
         out["purpose"] = purpose;
@@ -172,12 +175,17 @@ struct MediaPeers {
         out["creditEnabled"] = true;
         for (auto key : {"songId","songSeq","rangeStart","rangeEnd"})
           if (msg.contains(key) && msg[key].is_number_integer()) out[key] = msg[key];
-        if (purpose == "game-audio" && msg.contains("audioSource")) out["audioSource"] = msg.at("audioSource").get<std::string>();
+        if (purpose == "game-audio" && msg.contains("audioSource")) {
+          if (!msg["audioSource"].is_string()) continue;
+          out["audioSource"] = msg["audioSource"];
+        }
         p->active.insert(full);
       } else if (type == "song.preview.cancel") {
         if (!p->active.erase(full)) continue;
       } else if (type == "song.preview.credit" && p->active.count(full)) {
-        out["bytes"] = msg.at("bytes").get<int>();
+        const auto &bytes = msg["bytes"];
+        if (!bytes.is_number_integer() || bytes <= 0 || bytes > 262144) continue;
+        out["bytes"] = bytes;
       } else continue;
       return out.dump();
     }

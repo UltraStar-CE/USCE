@@ -54,6 +54,7 @@ begin
   for J := 1 to 4 do Request('peer:' + IntToStr(J), 'song-preview');
   Request('relay1', 'song-preview');
   Request('relay2', 'song-preview');
+  Request('relay3', 'song-preview');
   Assert(Probe.Sent.Count = First);
   Request('peer:blocked', 'song-preview');
   Request('relayBlocked', 'song-preview');
@@ -65,6 +66,7 @@ begin
   for J := 1 to 4 do Cancel('peer:' + IntToStr(J));
   Cancel('relay1');
   Cancel('relay2');
+  Cancel('relay3');
   Cancel('audio');
   Cancel('instrumental');
   Cancel('peer:audio');

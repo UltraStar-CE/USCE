@@ -10,6 +10,16 @@ Normal playback uses a local song library. The baseline does not include an
 Internet service accepting arbitrary remote requests. Remote exploitation is
 therefore not a primary concern for this operating model.
 
+## Optional remote media
+
+When remote access is enabled, the relay binds media offers to a room and
+player. Once connected, a phone sends requests straight to the game. The
+relay cannot validate or rate-limit frames on that channel. Treat each
+frame as untrusted, bound message and queue sizes per peer, and drop malformed
+requests without delaying other phones. Serve only public catalog fields,
+re-encoded thumbnails and game-resolved audio. Never accept a path from
+a phone or send local filenames in errors.
+
 ## Song format and local components
 
 Song TXT files use a defined format for metadata, timing, pitches and lyrics.

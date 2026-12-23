@@ -385,7 +385,8 @@ begin
  CancelMedia(Id);
  try
   IsCover := (Message.Get('purpose', '') = 'song-cover') or (Message.Get('purpose', '') = 'cover');
-  // Keep four relay slots available during peer negotiation and fallback.
+  // Legacy catalogs fetch three covers at a time and cache errors as missing.
+  // Leave two additional slots for live audio and instrumental playback.
   Direct := Copy(Id, 1, 5) = 'peer:';
   GameAudio := Message.Get('purpose', '') = 'game-audio';
   Active := 0;
@@ -396,7 +397,7 @@ begin
       Inc(Active);
       if not TRemoteMediaTransfer(FTransfers.Objects[I]).GameAudio then Inc(Background);
     end;
-  if (not Direct and ((Active >= 4) or (not GameAudio and (Background >= 2)))) or
+  if (not Direct and ((Active >= 5) or (not GameAudio and (Background >= 3)))) or
      (Direct and ((Active >= 16) or (not GameAudio and (Background >= 4)))) then
     raise Exception.Create('too_many_active_previews');
   if Direct and (Message.Get('purpose', '') = 'song-list') then

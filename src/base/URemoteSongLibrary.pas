@@ -9,7 +9,7 @@ function RemoteSongLibraryJson: string;
 function RemotePlaylistFieldsJson: string;
 procedure SelectRemoteAudio(const Item: TSong; var AudioPath: IPath; var AudioSource: UTF8String);
 implementation
-uses Classes, SysUtils, Math, sha1, UIni, USongs, UPlaylist, URemoteBridgeIPC;
+uses Classes, SysUtils, Math, sha1, UIni, USongs, UPlaylist, URemoteBridgeIPC, URemoteCover;
 function BoolJson(Value: boolean): string;
 begin
   if Value then Result := 'true' else Result := 'false';
@@ -56,7 +56,8 @@ begin
   Result := '';
   if not Assigned(Item) or not Assigned(Item.Cover) or Item.Cover.IsUnset then Exit;
   CoverPath := Item.Path.Append(Item.Cover);
-  if CoverPath.IsFile then Result := CoverPath.ToUTF8;
+  Result := CoverPath.ToUTF8;
+  if not CoverFileAvailable(Result) then Result := '';
 end;
 
 function RemoteSongToJson(const SongIndex: integer): string;

@@ -30,6 +30,20 @@ an isolated game-issued ladder and reports uncertainty; it replaces the global
 baseline for that input and adds manual trim once. Hardware and browser capture
 buffers are not measured. See the [API reference](usce-game-bridge-ipc.md).
 
+## Catalog and playback media
+
+The separate ordered WebRTC media channel carries catalog pages, cover
+thumbnails, previews and game audio. The relay handles signaling and room
+controls. If direct delivery fails, the browser can resume an HTTP range
+through the relay. This transport is independent of microphone input.
+
+Deploy [usrelay #54](https://github.com/UltraStar-CE/usrelay/pull/54) first
+for retryable overload responses. Older catalogs fetch three covers at once
+and treat relay errors as missing images. The game accepts three background
+relay transfers plus two live audio transfers. Direct requests have their
+own budget of four per phone and sixteen across the game, including at most
+four background transfers in total to bound concurrent thumbnail decoding.
+
 ## Building
 
 Requires CMake 3.24+, C++17, OpenSSL development files and Git. CMake pins
