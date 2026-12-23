@@ -149,7 +149,16 @@ struct MediaPeers {
       auto full = p->prefix + id;
       Json out = {{"protocol",1},{"type",type},{"requestId",full}};
       if (type == "song.preview.request") {
-        if (p->active.size() >= 4) continue;
+        if (p->active.count(full)) continue;
+        if (p->active.size() >= 4) {
+          std::unique_lock<std::mutex> lock(p->mutex);
+          auto dc = p->dc;
+          lock.unlock();
+          if (dc && dc->isOpen() && dc->bufferedAmount() <= 256 * 1024) {
+            dc->send(Json{{"type","song.preview.error"},{"requestId",id},{"reason","busy"}}.dump());
+          }
+          continue;
+        }
         auto purpose = msg.value("purpose","");
         if (purpose != "song-cover" && purpose != "song-preview" && purpose != "game-audio" && purpose != "song-list") continue;
         out["purpose"] = purpose;
@@ -158,6 +167,8 @@ struct MediaPeers {
             if (msg.contains(key) && msg[key].is_number_integer()) out[key] = msg[key];
           if (msg.contains("snapshotId") && msg["snapshotId"].is_string()) out["snapshotId"] = msg["snapshotId"];
         }
+        if (msg.contains("formatHint") && msg["formatHint"].is_string())
+          out["formatHint"] = msg["formatHint"];
         out["creditEnabled"] = true;
         for (auto key : {"songId","songSeq","rangeStart","rangeEnd"})
           if (msg.contains(key) && msg[key].is_number_integer()) out[key] = msg[key];
