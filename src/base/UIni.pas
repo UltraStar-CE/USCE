@@ -245,7 +245,7 @@ type
       ScreenFade:     integer;
       AskBeforeDel:   integer;
       OnSongClick:    integer;
-      ExternalSongSearch: integer;
+      ExternalSongSearch, SyncerContinuousLikes: integer;
       SyncerPort: integer;
       PartyPopup:     integer;
       PartyHighscores, PartyReactions: integer;
@@ -2059,6 +2059,7 @@ begin
   SyncerPort := StrToIntDef(Copy(LegacySyncerAddress, LastDelimiter(':', LegacySyncerAddress) + 1, MaxInt), 0);
   SyncerPort := IniFile.ReadInteger('ExternalSongTools', 'SyncerPort', SyncerPort);
   if (SyncerPort < 0) or (SyncerPort > 65535) then SyncerPort := 0;
+  SyncerContinuousLikes := EnsureRange(IniFile.ReadInteger('ExternalSongTools', 'SyncerContinuousLikes', 0), 0, 1);
 
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
@@ -2320,6 +2321,7 @@ begin
     IniFile.WriteString('ExternalSongTools', 'Search', IExternalSongSearch[ExternalSongSearch]);
     IniFile.WriteInteger('ExternalSongTools', 'SyncerPort', SyncerPort);
     IniFile.DeleteKey('ExternalSongTools', 'SyncerAddress');
+    IniFile.WriteInteger('ExternalSongTools', 'SyncerContinuousLikes', SyncerContinuousLikes);
 
     //OnSongClick
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);

@@ -13,6 +13,19 @@ end;
 begin
   Session := TContinuousPlayback.Create;
   try
+    Session.Start([0, 1, 2], 0, true, false, false);
+    Next(0);
+    Session.PrioritizeUpcoming([0, 0, 5]);
+    Next(1);
+    for I := 1 to 20 do
+    begin
+      Session.Start([0, 1, 2], 0, false, true, false);
+      Next(0);
+      Expect(Session.NextSong(Song) and Session.NextSong(Song), 'First pass');
+      Expect(Session.NextSong(Song), 'Repeat');
+      Session.PrioritizeUpcoming([1, 2, 3]);
+      if Song = 2 then Next(1) else Next(2);
+    end;
     Session.Start([], -1, true, false, false);
     Expect(not Session.Active and not Session.NextSong(Song), 'Empty selection');
     Session.Start([11, 22, 33], 22, true, false, true);
