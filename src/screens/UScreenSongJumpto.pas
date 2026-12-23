@@ -333,7 +333,8 @@ begin
       if not fSyncerRequest.Succeeded then
       begin
         fSyncerDownloadID := 0;
-        if fSyncerRequest.ResponseCode = 403 then fSyncerMessage := Language.Translate('SYNCER_DOWNLOAD_DISABLED')
+        if fSyncerRequest.PortRequired then fSyncerMessage := Language.Translate('SYNCER_PORT_REQUIRED')
+        else if fSyncerRequest.ResponseCode = 403 then fSyncerMessage := Language.Translate('SYNCER_DOWNLOAD_DISABLED')
         else if fSyncerRequest.Operation = soSearch then
           fSyncerMessage := Language.Translate('SYNCER_CONNECTION_FAILED')
         else fSyncerMessage := Language.Translate('SYNCER_REQUEST_FAILED');
