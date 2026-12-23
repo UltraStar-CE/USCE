@@ -23,6 +23,38 @@ begin
   Screen.OnSentenceEnd(Track, LineIndex, 0, false);
 end;
 
+procedure CheckOverlappingRapLines;
+var Beat: integer;
+begin
+  Player[0].ResetScores;
+  Player[0].Track := 1;
+  Check(GetPlayerSentenceScore(0, 1, 0, Points), 'initialize overlapping lines');
+  with CurrentSong.Tracks[1] do
+  begin
+    SetLength(Lines[0].Notes, 1);
+    Lines[0].Notes[0].NoteType := ntRap;
+    Lines[0].Notes[0].StartBeat := 0;
+    Lines[0].Notes[0].Duration := 40;
+    SetLength(Lines[1].Notes, 1);
+    Lines[1].Notes[0].NoteType := ntRapGolden;
+    Lines[1].Notes[0].StartBeat := 8;
+    Lines[1].Notes[0].Duration := 4;
+    Lines[2].HighNote := -1;
+  end;
+  // NewNote credits the last matching line, then returns to the longer one.
+  for Beat := 0 to 39 do
+    if Beat in [8..11] then
+      Player[0].ReplaceBeatScore(1, 1, Beat, 10, true)
+    else
+      Player[0].ReplaceBeatScore(1, 0, Beat, 10, false);
+  Player[0].CollectUnpitchedScore(false);
+  Equal(Player[0].Unpitched.Regular, 360, 'long rap line retains both sides of overlap');
+  Equal(Player[0].Unpitched.Golden, 40, 'nested rap line retains its golden beats');
+  Player[0].ReplaceBeatScore(1, 1, 8, 0, true);
+  Player[0].CollectUnpitchedScore(false);
+  Equal(Player[0].Unpitched.Golden, 30, 'retry replaces one overlapping beat');
+end;
+
 procedure CheckMicrophoneRetries;
 var Device: TAudioInputDevice; Sound: TCaptureBuffer; PerBeat: real; Color: TRGB;
   RatingBefore: real;
@@ -358,6 +390,7 @@ begin
       Check(Length(Player[0].ScoredBeats) = 0, 'explicit restart clears retry history');
       Check(Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'restart restores potential');
     end;
+    CheckOverlappingRapLines;
     CheckMicrophoneRetries;
     WriteLn('Seek score replacement, partial retries, bonuses, freestyle tails and 8 voices passed');
   finally

@@ -89,6 +89,7 @@ type
     procedure SetScoreLine(newScoreLine: real);
     procedure SetScoreGolden(newScoreGolden: real);
     procedure UpdateIntScores;
+    function ScoredBeatLowerBound(Track, Beat: integer): integer;
     function ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean = true): integer;
 
   public
@@ -343,8 +344,10 @@ begin
   Part := 0;
   if CurrentSong.isDuet then Part := Track;
   if (Part < 0) or (Part > High(CurrentSong.Tracks)) then Exit;
-  I := 0;
   for L := 0 to CurrentSong.Tracks[Part].High do
+  begin
+    // Overlapping lines can own beats inside the preceding line's range.
+    I := -1;
     for N := 0 to CurrentSong.Tracks[Part].Lines[L].HighNote do
     begin
       Note := @CurrentSong.Tracks[Part].Lines[L].Notes[N];
@@ -354,9 +357,11 @@ begin
          (Note.StartBeat >= CurrentSong.Medley.EndBeat)) then Continue;
       if Note.NoteType = ntFreestyle then Unpitched.HasFreestyle := true
       else Unpitched.HasRap := true;
-      while (I < ScoredBeatCount) and (ScoredBeats[I].Beat < Note.EndBeat) do
+      if I < 0 then I := ScoredBeatLowerBound(Part, Note.StartBeat);
+      while (I < ScoredBeatCount) and (ScoredBeats[I].Track = Part) and
+            (ScoredBeats[I].Beat < Note.EndBeat) do
       begin
-        if (ScoredBeats[I].Beat >= Note.StartBeat) and (ScoredBeats[I].Track = Part) and
+        if (ScoredBeats[I].Beat >= Note.StartBeat) and
            (ScoredBeats[I].SentenceIndex = L) then
           if ScoredBeats[I].Golden then
             Unpitched.Golden := Unpitched.Golden + ScoredBeats[I].Points
@@ -365,6 +370,7 @@ begin
         Inc(I);
       end;
     end;
+  end;
 end;
 
 procedure EnsurePlayerSentenceScores(PlayerIndex: integer);
@@ -391,8 +397,8 @@ begin
 end;
 
 // Sorted by track and beat: normal playback appends, retries find the old result.
-function TPlayer.ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean): integer;
-var L, R, M, I: integer;
+function TPlayer.ScoredBeatLowerBound(Track, Beat: integer): integer;
+var L, R, M: integer;
 begin
   L := 0;
   R := ScoredBeatCount;
@@ -405,6 +411,13 @@ begin
     else
       R := M;
   end;
+  Result := L;
+end;
+
+function TPlayer.ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean): integer;
+var L, I: integer;
+begin
+  L := ScoredBeatLowerBound(Track, Beat);
   Result := L;
   if (L < ScoredBeatCount) and
      (ScoredBeats[L].Track = Track) and (ScoredBeats[L].Beat = Beat) then Exit;
