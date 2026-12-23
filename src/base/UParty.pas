@@ -787,6 +787,27 @@ begin
   Result := true;
 end;
 
+// Leads rotate after the draw. Check live ownership and audio at preflight.
+function HasChoirCandidates(const Roster: TPartyTeams): boolean;
+var
+  Team: TParty_TeamInfo;
+  Singer: TParty_PlayerInfo;
+  Found: boolean;
+begin
+  for Team in Roster do
+  begin
+    Found := false;
+    for Singer in Team.Players do
+      if Singer.PhoneMic and (Singer.ParticipantId <> '') then
+      begin
+        Found := true;
+        Break;
+      end;
+    if not Found then Exit(false);
+  end;
+  Result := true;
+end;
+
 function TPartyGame.DrawSessionMode(Custom: integer; var Settings: TPartyOptionValues): integer;
 var
   Candidates: ARounds;
@@ -841,6 +862,7 @@ begin
       if (Key = 'team_voices') and
          ((Settings[J] > MaxVoices) or not HasSingingInputs(Teams, Settings[J])) then Continue;
       if ((Key = 'shared_lines') or (Key = 'choir')) and (MaxVoices < 2) then Continue;
+      if (Key = 'choir') and not HasChoirCandidates(Teams) then Continue;
       if ((Key = 'handicap') or (Key = 'blind_lead')) and (Length(Teams) < 2) then Continue;
       Consider(Length(Modes) + J);
     end;
@@ -2864,7 +2886,7 @@ end;
 
 function TPartyGame.RoundBlockReason: UTF8String;
 var
-  Team, Voice, Index, Slot, ChoirOption: integer;
+  Team, Voice, Index, Slot, ChoirOption, Option: integer;
   HasParticipant, HandoffReady, Represented: boolean;
   Phones: TPartyChoirPhones;
   Phone: TPartyChoirPhone;
@@ -2915,7 +2937,18 @@ begin
       Represented := false;
       for Phone in Phones do
         if Phone.Team = Team + 1 then Represented := true;
-      if not Represented then Exit('PARTY_CHOIR_INPUTS_UNAVAILABLE');
+      if Represented then Continue;
+      if not Rounds[CurRound].RandomChallenge then Exit('PARTY_CHOIR_INPUTS_UNAVAILABLE');
+      // The only phone singer may now be leading or disconnected. Keep
+      // the announced race and remove just the optional Choir challenge.
+      with Rounds[CurRound] do
+      begin
+        for Option := 0 to High(Modes[Mode].Options) do
+          if Modes[Mode].Options[Option].Key = 'choir' then Options[Option] := 0;
+        ConfiguredPlan.Choir := false;
+        Instruction := ConfiguredPartyInstruction(ConfiguredPlan, false);
+      end;
+      Exit;
     end;
   end;
 end;

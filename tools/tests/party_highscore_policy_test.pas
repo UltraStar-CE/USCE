@@ -9,6 +9,53 @@ begin
   if not Value then raise Exception.Create(Message_);
 end;
 
+procedure CheckRandomChoir;
+var
+  Game: TPartyGame;
+  Mode: TParty_ModeInfo;
+  Schedule: ARounds;
+  Manual: TPartyRoundOptionValues;
+  I, Value, Target: integer;
+begin
+  Game := TPartyGame.Create;
+  try
+    // Expose Choir without hardware and limit the draw to Choir and plain singing.
+    Game.DefaultModeInfo(Mode);
+    Mode.Name := Party_Formation_Mode;
+    Mode.CanParty := true;
+    Mode.ConfiguredKind := cpkRandom;
+    Mode.Options := ConfiguredPartyOptions(cpkRandom, 2, true, true);
+    Mode.SingingOptionCount := Length(Mode.Options);
+    Check(Game.RegisterMode(Mode), 'Register the Choir fixture');
+    SetLength(Manual, 1);
+    Manual[0] := ResolvePartyOptions(Mode.Options, nil);
+    for I := 0 to High(Mode.Options) do
+      if Mode.Options[I].Key = 'choir' then Manual[0][I] := 2;
+    Game.FormationDefaults := Copy(Manual[0]);
+    for I := 0 to 1 do
+    begin
+      Game.AddPlayer(Game.AddTeam(IntToStr(I)), 'First');
+      Game.AddPlayer(I, 'Second');
+    end;
+    SetLength(Schedule, 3);
+    Schedule[0] := 0;
+    Schedule[1] := Party_Round_Random;
+    Schedule[2] := Party_Round_Random;
+    Check(Game.StartGame(Schedule, Manual), 'Start local teams with Choir enabled');
+    Check(not Game.Rounds[1].ConfiguredPlan.Choir and not Game.Rounds[2].ConfiguredPlan.Choir,
+      'Local-only teams cannot draw Choir');
+    Check(Game.RoundBlockReason = 'PARTY_CHOIR_INPUTS_UNAVAILABLE', 'Manual Choir requires phones');
+    // Simulate losing the backing singers after the draw.
+    Game.Rounds[0].RandomChallenge := true;
+    Target := Game.Rounds[0].ConfiguredPlan.Target;
+    Check((Game.RoundBlockReason = '') and Game.CurrentModeOption('choir', Value) and
+      (Value = 0) and not Game.Rounds[0].ConfiguredPlan.Choir and
+      (Game.Rounds[0].ConfiguredPlan.Target = Target), 'Random Choir falls back to the same race');
+  finally
+    Game.Free;
+  end;
+end;
+
 procedure CheckRandomSchedule;
 var
   Game: TPartyGame;
@@ -506,6 +553,7 @@ begin
   CheckStockPresets;
   Language := TLanguage(TLanguage.NewInstance);
   try
+    CheckRandomChoir;
     CheckRandomSchedule;
   finally
     FreeAndNil(Language);
