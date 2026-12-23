@@ -198,6 +198,8 @@ type
   TBooleanDynArray = array of boolean;
 
   TAudioInputProcessor = class
+    private
+      WarnedDevices: TStringList;
     public
       Sound:  array of TCaptureBuffer; // sound-buffers for every player
       DeviceList: array of TAudioInputDevice;
@@ -1233,6 +1235,7 @@ var
   i: integer;
 begin
   inherited;
+  WarnedDevices := TStringList.Create;
   SetLength(Sound, UIni.IMaxPlayerCount);
   for i := 0 to High(Sound) do
     Sound[i] := TCaptureBuffer.Create;
@@ -1242,6 +1245,7 @@ destructor TAudioInputProcessor.Destroy;
 var
   i: integer;
 begin
+  WarnedDevices.Free;
   for i := 0 to High(Sound) do
   begin
     Sound[i].Free;
@@ -1665,6 +1669,7 @@ var
   DeviceUsed:   boolean;
   Player:       integer;
   FailedDevices: UTF8String;
+  DeviceKey: UTF8String;
 begin
   if (Started) then
     CaptureStop();
@@ -1713,6 +1718,11 @@ begin
       if not Device.Start() then
       begin
         Log.LogError('Could not start "' + Device.Name + '": ' + Device.LastError, 'TAudioInputBase.CaptureStart');
+        // A persistent failure should not interrupt every song in a medley.
+        DeviceKey := ActiveAudioInputBackend() + ':' + Device.Name;
+        if not Assigned(ScreenPopupError) or (AudioInputProcessor.WarnedDevices.IndexOf(DeviceKey) >= 0) then
+          Continue;
+        AudioInputProcessor.WarnedDevices.Add(DeviceKey);
         if (FailedDevices <> '') then
           FailedDevices := FailedDevices + ', ';
         FailedDevices := FailedDevices + '"' + Device.Name + '"';

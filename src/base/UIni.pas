@@ -136,6 +136,7 @@ type
           IniSection: string; IniProperty: string; Default: integer; DefaultValue: UTF8String; CaseInsensitive: boolean = false): integer; overload;
       function InitializePianoKeyArray(const Values: array of Cardinal): TPianoKeyArray;
 
+      procedure TrackPartialWrite(PreviousAge: LongInt);
       procedure SaveInputDeviceCfg(IniFile: TIniFile);
       procedure LoadInputDeviceList(IniFile: TCustomIniFile; const Section: string; out Devices: TInputDeviceConfigArray);
       procedure SaveInputDeviceList(IniFile: TCustomIniFile; const Section: string; const Devices: TInputDeviceConfigArray);
@@ -1565,10 +1566,23 @@ begin
   Result := IniFile.ReadInteger('Record', 'ConfigVersion', 1) <= INPUT_CONFIG_VERSION;
 end;
 
+// Preserve pending external edits, but do not reload names or delays for
+// writes that only affect other parts of the configuration.
+procedure TIni.TrackPartialWrite(PreviousAge: LongInt);
+var
+  SavedAge: LongInt;
+begin
+  SavedAge := FileAge(FileName.ToNative);
+  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
+  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
+end;
+
 procedure TIni.SetPendingAudioInput(const Id: UTF8String);
 var
   IniFile: TIniFile;
+  PreviousAge: LongInt;
 begin
+  PreviousAge := FileAge(FileName.ToNative);
   // written to disk at once: it must survive a crash inside the audio driver
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SetPendingAudioInput');
   try
@@ -1580,6 +1594,7 @@ begin
   finally
     IniFile.Free;
   end;
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.LoadInputDeviceCfg(IniFile: TMemIniFile);
@@ -2632,15 +2647,16 @@ end;
 procedure TIni.SaveRecordingAssignments;
 var
   IniFile: TIniFile;
+  PreviousAge: LongInt;
 begin
+  PreviousAge := FileAge(FileName.ToNative);
   IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SaveRecordingAssignments');
   try
     SaveInputDeviceCfg(IniFile);
   finally
     IniFile.Free;
   end;
-  // This write changes only capture assignments, not the names being edited.
-  LastReadNames := FileAge(FileName.ToNative);
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.SaveNames;
@@ -2690,7 +2706,7 @@ var
   IniFile: TIniFile;
   Resolved: TPartyOptionValues;
   I: integer;
-  PreviousAge, SavedAge: LongInt;
+  PreviousAge: LongInt;
 begin
   if (Length(Options) = 0) or (Length(Options) <> Length(Values)) then Exit;
   Resolved := ResolvePartyOptions(Options, Values);
@@ -2702,16 +2718,14 @@ begin
   finally
     IniFile.Free;
   end;
-  SavedAge := FileAge(FileName.ToNative);
-  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
-  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.SaveDelays(Slots: cardinal);
 var
   IniFile: TIniFile;
   I: integer;
-  PreviousAge, SavedAge: LongInt;
+  PreviousAge: LongInt;
 begin
   PreviousAge := FileAge(Filename.ToNative);
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDelays');
@@ -2722,9 +2736,7 @@ begin
   finally
     IniFile.Free;
   end;
-  SavedAge := FileAge(Filename.ToNative);
-  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
-  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.ReloadDelays;
