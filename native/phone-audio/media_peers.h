@@ -189,6 +189,9 @@ struct MediaPeers {
     for (auto &entry : peers) {
       auto p = entry.second;
       if (!p->active.count(full)) continue;
+      // Pascal abandons failed transfers before reporting the error. Release
+      // the slot even if the notification gets blocked or the channel throws.
+      if (msg["type"] == "song.preview.error") p->active.erase(full);
       std::unique_lock<std::mutex> guard(p->mutex);
       auto dc = p->dc;
       guard.unlock();
@@ -196,7 +199,7 @@ struct MediaPeers {
       if (dc->bufferedAmount() > 256 * 1024) return false;
       msg["requestId"] = full.substr(p->prefix.size());
       dc->send(msg.dump());
-      if (msg["type"] == "song.preview.end" || msg["type"] == "song.preview.error") p->active.erase(full);
+      if (msg["type"] == "song.preview.end") p->active.erase(full);
       return true;
     }
     return true; // Already cancelled, never fall back to another player's socket.

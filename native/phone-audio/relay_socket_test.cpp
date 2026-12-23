@@ -8,6 +8,24 @@
 #include <mutex>
 #include <thread>
 
+using Json = nlohmann::json;
+using Clock = std::chrono::steady_clock;
+#include "media_peers.h"
+
+// A blocked send must keep retriable frames, but Pascal has already
+// discarded the transfer by the time it sends a terminal error.
+static void testBlockedMediaError() {
+  MediaPeers media;
+  auto p = std::make_shared<MediaPeer>();
+  media.peers["test"] = p;
+  p->active.insert("id");
+  for (auto type : {"song.preview.chunk", "song.preview.end", "song.preview.error"}) {
+    assert(p->active.count("id"));
+    assert(!media.send(Json{{"type", type}, {"requestId", "id"}}));
+  }
+  assert(p->active.empty());
+}
+
 template <typename Check> static void waitFor(Check check) {
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
   while (!check()) {
@@ -173,6 +191,7 @@ int main(int argc, char **argv) {
     sender = peer;
     return sender && sender->isOpen();
   });
+  testBlockedMediaError();
   testMedia(relay);
   // No silent loss when a stopped Pascal consumer fills its receive queue.
   for (int i = 0; i < 129; ++i) sender->send(std::string("{}"));
