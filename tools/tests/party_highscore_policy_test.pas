@@ -16,6 +16,8 @@ var
   I, J, Custom, Challenge, SavedTarget, Trial: integer;
   Used: set of byte;
   Limits: TPartyOptionValues;
+  Manual: TPartyRoundOptionValues;
+  Draft: TPartyGame;
 begin
   Game := TPartyGame.Create;
   try
@@ -70,23 +72,66 @@ begin
         'Apply shared limits to every random row');
     Check(Game.Rounds[High(Schedule)].Options[0] = 1000, 'Manual rounds remain independent');
     Game.Clear;
+    for I := 0 to 1 do
+    begin
+      Game.AddPlayer(Game.AddTeam(IntToStr(I)), 'First');
+      Game.AddPlayer(I, 'Second');
+    end;
+    for I := 0 to High(Limits) do
+      if Game.Modes[Custom].Options[I].Key = 'team_voices' then Limits[I] := 2;
+    Game.FormationDefaults := Limits;
+    Check(Game.StartGame(Schedule), 'Plan two teams of two without assigned inputs');
+    for I := 0 to High(Schedule) - 1 do
+      Check(Game.Rounds[I].ConfiguredPlan.Voices = 1, 'Do not draw unavailable extra input lanes');
+    Game.Clear;
+    // Seed future challenges explicitly, as if all four cable lanes had been
+    // available at draw time. No capture hardware is needed for roster edits.
+    SetLength(Manual, 3);
+    SetLength(Schedule, 3);
+    for I := 0 to 2 do Schedule[I] := Custom;
+    Manual[2] := Copy(Limits);
+    Manual[1] := ResolvePartyOptions(Game.Modes[Custom].Options, nil);
+    for I := 0 to High(Manual[1]) do
+      if Game.Modes[Custom].Options[I].Key = 'pass_mic' then Manual[1][I] := 1;
+    Game.AddPlayer(Game.AddTeam('Alpha'), 'One', 'participant', false);
+    Game.AddPlayer(0, 'Two');
+    Game.AddPlayer(Game.AddTeam('Beta'), 'Three', 'third', true);
+    Game.AddPlayer(1, 'Four');
+    Check(Game.StartGame(Schedule, Manual), 'Seed future handoff and two-voice challenges');
+    Check(Game.Rounds[1].ConfiguredPlan.PassMic and (Game.Rounds[2].ConfiguredPlan.Voices = 2),
+      'Preserve manual challenges');
+    Draft := TPartyGame.Create;
+    try
+      Draft.AddPlayer(Draft.AddTeam('Alpha'), 'One', 'participant', true);
+      Draft.AddPlayer(0, 'Two');
+      Draft.AddPlayer(Draft.AddTeam('Beta'), 'Three', 'third', true);
+      Draft.AddPlayer(1, 'Four');
+      Check(not Game.ApplyRoundMics(Draft.Teams), 'Protect a future explicit handoff');
+      Game.Rounds[1].RandomChallenge := true;
+      Check(Game.ApplyRoundMics(Draft.Teams) and not Game.Rounds[1].ConfiguredPlan.PassMic,
+        'Switching to a phone adapts the future random handoff');
+      Game.Rounds[0].AlreadyPlayed := true;
+      SetLength(Draft.Teams[0].Players, 1);
+      Check(not Game.RemainingRoundsAllow(Draft), 'Protect a future explicit two-voice round');
+      Game.Rounds[2].RandomChallenge := true;
+      Check(Game.RemainingRoundsAllow(Draft), 'Allow departure before random two-voice round');
+      Game.ReplaceCompletedRoster(Draft.Teams);
+      Check((Game.Rounds[2].ConfiguredPlan.Voices = 1) and (Game.Rounds[2].ConfiguredPlan.Target = 6000),
+        'Adapt the random challenge and retain pool limits');
+    finally
+      Draft.Free;
+    end;
+    Game.Clear;
     Game.AddTeam('Mixed');
     Game.AddPlayer(0, 'Phone', 'mobile', true);
     Game.AddPlayer(0, 'Cable A');
     Game.AddPlayer(0, 'Cable B');
     Game.AddPlayer(Game.AddTeam('Solo'), 'Cable C');
-    for I := 0 to High(Limits) do
-      if Game.Modes[Custom].Options[I].Key = 'pass_mic' then Limits[I] := 1;
-    Game.FormationDefaults := Limits;
     SetLength(Schedule, 2);
-    Check(Game.StartGame(Schedule), 'Start mixed roster with a handoff and a race');
-    for I := 0 to 1 do
-    begin
-      if Game.IsPassMicRound then
-        Check(Length(Game.PassMicRoster(0)) = 2, 'Start handoff with a physical microphone');
-      Game.Rounds[I].AlreadyPlayed := true;
-      Game.NextRound;
-    end;
+    Check(Game.StartGame(Schedule, Manual), 'Start mixed roster with a race and a handoff');
+    Game.Rounds[0].AlreadyPlayed := true;
+    Check((Game.NextRound = 1) and Game.IsPassMicRound and (Length(Game.PassMicRoster(0)) = 2),
+      'Start handoff with a physical microphone');
   finally
     Game.Free;
   end;
