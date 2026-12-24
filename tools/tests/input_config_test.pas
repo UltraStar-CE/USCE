@@ -23,6 +23,13 @@ begin
   try
     TTestIni(Ini).LoadInputDeviceCfg(Config);
     Check(Ini.AudioInput = AUDIO_INPUT_SDL, 'Fresh installs must use SDL');
+    Ini.SelectInputBackendConfig(AUDIO_INPUT_SDL);
+    Ini.MicDelay := 60;
+    Ini.SelectInputBackendConfig(AUDIO_INPUT_PORTAUDIO_ALSA);
+    Check(Ini.MicDelay = 60, 'An unused ALSA driver must inherit the current delay');
+    Ini.SelectInputBackendConfig(AUDIO_INPUT_PORTAUDIO_COREAUDIO);
+    Check(Ini.MicDelay = 60, 'An unused CoreAudio driver must inherit the current delay');
+    Ini.SelectInputBackendConfig(AUDIO_INPUT_SDL);
     Config.WriteString('Record', 'DeviceName[1]', 'USB mic');
     Config.WriteInteger('Record', 'Channel2[1]', 3);
     Config.UpdateFile;

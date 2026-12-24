@@ -795,11 +795,8 @@ begin
   begin
     // The user chose the running backend. After a fallback at start that
     // makes the fallback the configured backend, so its message stops.
-    if (ActiveAudioInputBackend() <> '') and (Ini.AudioInput <> ActiveAudioInputBackend()) then
-    begin
-      Ini.AudioInput := ActiveAudioInputBackend();
-      Ini.SaveRecordingAssignments;
-    end;
+    if ActiveAudioInputBackend() <> '' then
+      SwitchAudioInput(ActiveAudioInputBackend(), ErrorMsg);
     // the device slide already shows "switching...": show the devices again
     if ShowedSwitching then
     begin

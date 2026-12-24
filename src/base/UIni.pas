@@ -1628,17 +1628,18 @@ begin
     // backend this build used before. It is copied, the old keys stay as they
     // are, so an older USCE still finds them.
     LoadInputDeviceList(IniFile, 'Record', Devices);
-    Id := LegacyAudioInputBackend();
-    SetInputBackendConfig(Id, MicDelay, Devices);
-    // SDL is the default now. Device names often match between backends,
-    // so start SDL with the same assignments.
-    if (Id <> AUDIO_INPUT_SDL) then
-      SetInputBackendConfig(AUDIO_INPUT_SDL, MicDelay, Devices);
-    // Keep an existing setup on its original driver. Fresh installs use SDL.
-    if Length(Devices) > 0 then AudioInput := Id
-    else AudioInput := AUDIO_INPUT_SDL;
+    AudioInput := AUDIO_INPUT_SDL;
+    // Without legacy devices no driver has a saved delay yet.
+    if Length(Devices) > 0 then
+    begin
+      AudioInput := LegacyAudioInputBackend();
+      SetInputBackendConfig(AudioInput, MicDelay, Devices);
+      // Device names often match, so seed SDL with the same assignments.
+      if AudioInput <> AUDIO_INPUT_SDL then
+        SetInputBackendConfig(AUDIO_INPUT_SDL, MicDelay, Devices);
+    end;
     Log.LogStatus(Format('Upgrading [Record] to version %d: %d device(s) taken over for %s',
-        [INPUT_CONFIG_VERSION, Length(Devices), Id]), 'TIni.LoadInputDeviceCfg');
+        [INPUT_CONFIG_VERSION, Length(Devices), AudioInput]), 'TIni.LoadInputDeviceCfg');
   end
   else
   begin

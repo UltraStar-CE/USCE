@@ -363,6 +363,7 @@ begin
     OpenedName := SDLName;
     OpenedIdentity := '';
     OpenedInstance := '';
+    SDL_ClearError;
     if SDLName = '' then
       DevID := SDL_OpenAudioDevice(nil, 1, @spec, @spec, 0)
     else if not Reconnect and (Identity = '') and (USBModel = '') and (USBInstance = '') then
@@ -471,7 +472,8 @@ begin
     if DevID <= 0 then
     begin
       LastError := SDL_GetError;
-      Log.LogError('Could not open input device "' + Name + '": ' + LastError, 'SDL');
+      if not Reconnect then
+        Log.LogError('Could not open input device "' + Name + '": ' + LastError, 'SDL');
     end;
   end;
 
