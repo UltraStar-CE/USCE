@@ -2,11 +2,89 @@ program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
+  SysUtils, IniFiles, UPath, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
   if not Value then raise Exception.Create(Message_);
+end;
+
+procedure CheckPartyDefaults;
+var
+  Legacy: TIniFile;
+  Schema, Pool: TPartyModeOptions;
+  Board, Limits: TPartyOptionValues;
+  I, Lyrics: integer;
+  FileName: string;
+begin
+  FileName := GetTempFileName(GetTempDir, 'pry');
+  Ini.Filename := Path(UTF8String(FileName));
+  try
+    Schema := ConfiguredPartyOptions(cpkRandom, 2, false, true);
+    Pool := RandomPartySchema(Schema);
+    Lyrics := -1;
+    Legacy := TIniFile.Create(FileName);
+    try
+      for I := 0 to High(Schema) do
+      begin
+        if Schema[I].Key = 'hide_lyrics' then Lyrics := I;
+        if (Schema[I].CoverageFor = '') and (Schema[I].Key <> 'blind_lead') then
+          Legacy.WriteInteger('PartyRandomOptions', Schema[I].Key, Schema[I].DefaultValue);
+      end;
+    finally
+      Legacy.Free;
+    end;
+    Check(Lyrics >= 0, 'Missing lyrics setting');
+    Limits := Ini.LoadPartyRandomOptions(Pool);
+    Check(Limits[Lyrics] = 100, 'A neutral 2026.12.1 phone form enables the new random pool');
+    Board := Ini.LoadPartyRandomOptions(Schema, true);
+    Check(Board[Lyrics] = 0, 'Keep legacy board defaults');
+    Board[Lyrics] := 40;
+    Ini.SavePartyRandomOptions(Schema, Board, true);
+    Limits := Ini.LoadPartyRandomOptions(Pool);
+    Check(Limits[Lyrics] = 100, 'Changing the board before saving Random cannot change Random');
+    Legacy := TIniFile.Create(FileName);
+    try
+      Legacy.WriteInteger('PartyRandomOptions', 'max_target', 6000);
+    finally
+      Legacy.Free;
+    end;
+    Limits := Ini.LoadPartyRandomOptions(Pool);
+    Check((Limits[Lyrics] = 0) and (Limits[1] = 6000), 'Keep customized legacy rules');
+    Ini.SavePartyRandomOptions(Schema, ResolvePartyOptions(Schema, nil));
+    Limits := Ini.LoadPartyRandomOptions(Pool);
+    Board := Ini.LoadPartyRandomOptions(Schema, true);
+    Check((Limits[Lyrics] = 0) and (Board[Lyrics] = 40), 'Explicit Off and board rules survive separately');
+  finally
+    Ini.Filename := nil;
+    DeleteFile(FileName);
+  end;
+end;
+
+procedure CheckVoicePool;
+var
+  Chart: TSong;
+begin
+  PlaylistMan := TPlaylistManager(TPlaylistManager.NewInstance);
+  CatSongs := TCatSongs.Create;
+  Chart := TSong.Create;
+  try
+    Chart.Path := Path(UTF8String(ExtractFilePath(ParamStr(0))));
+    Chart.Audio := Path(UTF8String(ExtractFileName(ParamStr(0))));
+    SetLength(CatSongs.Song, 1);
+    CatSongs.Song[0] := Chart;
+    Chart.VoiceCount := 1;
+    Check(not PartyPoolHasVoices(2), 'Solo-only pool cannot supply two voices');
+    Chart.VoiceCount := 2;
+    Check(PartyPoolHasVoices(2), 'Playable duet in pool');
+    Chart.Audio := nil;
+    Check(not PartyPoolHasVoices(2), 'Missing audio cannot supply two voices');
+  finally
+    CatSongs.Song := nil;
+    Chart.Free;
+    FreeAndNil(CatSongs);
+    FreeAndNil(PlaylistMan);
+  end;
 end;
 
 procedure CheckRandomChoir;
@@ -125,18 +203,23 @@ begin
       Game.AddPlayer(I, 'Second');
     end;
     for I := 0 to High(Limits) do
-      if Game.Modes[Custom].Options[I].Key = 'team_voices' then Limits[I] := 2;
+      if Game.Modes[Custom].Options[I].Key = 'team_voices' then Limits[I] := 2
+      else if Game.Modes[Custom].Options[I].Key = 'shared_lines' then Limits[I] := 1;
     Game.FormationDefaults := Limits;
     Check(Game.StartGame(Schedule), 'Plan two teams of two without assigned inputs');
     for I := 0 to High(Schedule) - 1 do
-      Check(Game.Rounds[I].ConfiguredPlan.Voices = 1, 'Do not draw unavailable extra input lanes');
+      Check((Game.Rounds[I].ConfiguredPlan.Voices = 1) and not Game.Rounds[I].ConfiguredPlan.Shared,
+        'Do not draw unavailable extra input lanes');
     Game.Clear;
     // Seed future challenges explicitly, as if all four cable lanes had been
     // available at draw time. No capture hardware is needed for roster edits.
-    SetLength(Manual, 3);
-    SetLength(Schedule, 3);
-    for I := 0 to 2 do Schedule[I] := Custom;
+    SetLength(Manual, 4);
+    SetLength(Schedule, 4);
+    for I := 0 to 3 do Schedule[I] := Custom;
+    for I := 0 to High(Limits) do
+      if Game.Modes[Custom].Options[I].Key = 'shared_lines' then Limits[I] := 0;
     Manual[2] := Copy(Limits);
+    Manual[3] := Copy(Limits);
     Manual[1] := ResolvePartyOptions(Game.Modes[Custom].Options, nil);
     for I := 0 to High(Manual[1]) do
       if Game.Modes[Custom].Options[I].Key = 'pass_mic' then Manual[1][I] := 1;
@@ -159,12 +242,19 @@ begin
         'Switching to a phone adapts the future random handoff');
       Game.Rounds[0].AlreadyPlayed := true;
       SetLength(Draft.Teams[0].Players, 1);
-      Check(not Game.RemainingRoundsAllow(Draft), 'Protect a future explicit two-voice round');
-      Game.Rounds[2].RandomChallenge := true;
-      Check(Game.RemainingRoundsAllow(Draft), 'Allow departure before random two-voice round');
+      Game.Rounds[3].RandomChallenge := true;
+      Check(Game.RemainingRoundsAllow(Draft), 'Allow departure before manual and random two-voice rounds');
       Game.ReplaceCompletedRoster(Draft.Teams);
-      Check((Game.Rounds[2].ConfiguredPlan.Voices = 1) and (Game.Rounds[2].ConfiguredPlan.Target = 6000),
+      Check(Game.Rounds[2].ConfiguredPlan.Voices = 2, 'Do not silently edit the manual round');
+      Check((Game.Rounds[3].ConfiguredPlan.Voices = 1) and (Game.Rounds[3].ConfiguredPlan.Target = 6000),
         'Adapt the random challenge and retain pool limits');
+      Check(Game.NextRound = 1, 'Advance to the adapted handoff');
+      Game.Rounds[1].AlreadyPlayed := true;
+      Check((Game.NextRound = 2) and (Game.RoundBlockReason = 'PARTY_TEAM_VOICE_ROSTER_UNAVAILABLE') and
+        Game.OfferRegularRound(false) and (Game.TeamVoiceCount = 2),
+        'The host can choose whether to replace the unavailable two-voice round');
+      Check(Game.OfferRegularRound(true) and (Game.TeamVoiceCount = 1),
+        'Accept the fallback for this round');
     finally
       Draft.Free;
     end;
@@ -553,6 +643,8 @@ begin
   CheckStockPresets;
   Language := TLanguage(TLanguage.NewInstance);
   try
+    CheckPartyDefaults;
+    CheckVoicePool;
     CheckRandomChoir;
     CheckRandomSchedule;
   finally
