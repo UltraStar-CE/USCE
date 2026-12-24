@@ -384,7 +384,13 @@ task_dl() {
 			hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 			if [ ! -f "deps/dl/$bname" ] || [ "$hashA" != "$hashB" ]; then
 				echo "Downloading $name from $url"
-				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/dl/$bname"
+				if ! curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/dl/$bname"; then
+					# Avoid the github.com archive redirect if it is rate limited.
+					[ "$name" = opencv ] || exit 1
+					echo "Retrying OpenCV directly from codeload.github.com"
+					curl -fsSL --retry 4 --retry-max-time 180 \
+						"https://codeload.github.com/opencv/opencv/tar.gz/${bname%.tar.gz}" -o "deps/dl/$bname"
+				fi
 				hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 				if [ "$hashA" != "$hashB" ]; then
 					echo "Hashes doesn't match!" "$hashA" "$hashB"

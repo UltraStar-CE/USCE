@@ -46,10 +46,16 @@ still waits for a successful native build.
 
 As a fallback, a scheduled workflow checks open PRs and the latest code build on `main`
 twice an hour. It leaves queued and running builds alone. After a confirmed
-allocation failure, the next scheduled attempt can start at least 50 minutes after the
-previous attempt started and at least 30 minutes after GitHub reported the
-failure. The second delay doubles on later attempts, up to 24 hours.
+allocation failure, a run is eligible once 30 minutes have elapsed since the
+attempt started. Each scheduled pass retries up to three eligible builds,
+oldest first. The delay stays the same on later attempts.
 A documentation-only update to `main` keeps the preceding code build eligible.
+
+On a compiled dependency cache miss, the Mac build checks the source
+archives against their pinned SHA-256 digests and caches the downloads before
+compilation. The archives can be reused across Mac runner versions and CPU
+targets. If GitHub's archive endpoint fails for OpenCV, the build tries the
+same commit directly from codeload.github.com with the same digest.
 
 New validation runs queue separately or wait in the workflow's pending queue.
 They leave running jobs and earlier queued jobs in place.
