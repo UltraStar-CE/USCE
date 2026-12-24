@@ -255,11 +255,30 @@ jobs:
         with:
           path: ${{ env.MAC_PREFIX }}
           key: mac-source-v1-${{ env.MAC_HOST_OS }}-${{ matrix.arch }}-${{ env.DEPLOYMENT_TARGET }}-${{ hashFiles('dists/macos/tasks.sh', 'dists/macos/*.patch') }}
+      # Only verified source downloads can be reused across Mac versions and architectures.
+      - name: Restore dependency downloads
+        id: mac-downloads
+        if: inputs.use-caches && steps.cache-dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: dists/macos/deps/dl
+          key: mac-downloads-v1-${{ hashFiles('dists/macos/tasks.sh') }}
+      - name: Download and verify dependencies
+        if: steps.cache-dependencies.outputs.cache-hit != 'true'
+        working-directory: dists/macos
+        run: ./tasks.sh dl
+      - name: Save verified downloads before compilation
+        if: inputs.use-caches && steps.cache-dependencies.outputs.cache-hit != 'true' && steps.mac-downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: dists/macos/deps/dl
+          key: ${{ steps.mac-downloads.outputs.cache-primary-key }}
       - name: Build Dependencies
         if: steps.cache-dependencies.outputs.cache-hit != 'true'
+        working-directory: dists/macos
         run: |
           brew install meson nasm
-          make -C dists/macos ARCH="${{ matrix.arch }}" MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
+          ARCH="${{ matrix.arch }}" MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" ./tasks.sh all_deps
           brew uninstall meson nasm
       - name: Restore FPC
         id: restore-fpc

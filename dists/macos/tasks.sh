@@ -73,11 +73,13 @@ deps+=('freetype,https://download-mirror.savannah.gnu.org/releases/freetype/free
 deps+=('dav1d,https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz,686616b7c69eb88d44459391ab25cac13b6647a3b288835c5784e71c1514a5c5')
 deps+=('ffmpeg,https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz,8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e')
 deps+=('libwebp,https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz,e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564')
-deps+=('portaudio,https://github.com/PortAudio/portaudio/archive/refs/tags/v19.7.0.tar.gz,5af29ba58bbdbb7bbcefaaecc77ec8fc413f0db6f4c4e286c40c3e1b83174fa0')
+deps+=('portaudio,https://github.com/PortAudio/portaudio/archive/refs/tags/v19.7.0.tar.gz,5af29ba58bbdbb7bbcefaaecc77ec8fc413f0db6f4c4e286c40c3e1b83174fa0,'\
+'https://deb.debian.org/debian/pool/main/p/portaudio19/portaudio19_19.7.0.orig.tar.gz,5af29ba58bbdbb7bbcefaaecc77ec8fc413f0db6f4c4e286c40c3e1b83174fa0')
 PROJECTM_VERSION=4.1.8
 deps+=('projectm',https://github.com/projectM-visualizer/projectm/releases/download/v$PROJECTM_VERSION/libprojectM-$PROJECTM_VERSION.tar.gz,f72135e8b8e5fd807f908537255b41ac7ba4830309265e830cb756535487239e)
 # OpenCV 5.0.0, pinned to the release commit.
-deps+=('opencv,https://github.com/opencv/opencv/archive/40738fb16ceddb5fb3fea747585f7ce6abb0605b.tar.gz,23affb17b8f7a46517a62b5e9fa637a8bc660acb5460bef9f130ee939df01ebb')
+deps+=('opencv,https://github.com/opencv/opencv/archive/40738fb16ceddb5fb3fea747585f7ce6abb0605b.tar.gz,23affb17b8f7a46517a62b5e9fa637a8bc660acb5460bef9f130ee939df01ebb,'\
+'https://fossies.org/linux/misc/opencv-5.0.0.tar.gz,b0528f5a1d379d59d4701cb28c36e22214cc51cf64594e5b56f2d3e6c0233095')
 
 unset MAKEFLAGS # this interferes with some build systems
 
@@ -335,6 +337,37 @@ Cflags: -I\${includedir}
 	rm -rf build
 }
 
+# Each source is a URL and SHA-256 pair. Mirrors must use the same archive
+# format and extract to the same tree. OpenCV's tag and commit archives
+# differ in their top-level directory, which tar strips on extraction.
+download_verified() {
+	local name=$1 dest=$2 cached actual url expected n
+	shift 2
+	if [ -f "$dest" ]; then
+		cached=$(sha256sum "$dest")
+		for ((n=2; n<=$#; n+=2)); do
+			[ "${cached%% *}" != "${!n}" ] || return 0
+		done
+	fi
+	while [ "$#" -ge 2 ]; do
+		url=$1
+		expected=$2
+		shift 2
+		echo "Downloading $name from $url"
+		if curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "$dest.part"; then
+			actual=$(sha256sum "$dest.part") || return 1
+			if [ "${actual%% *}" = "$expected" ]; then
+				mv -f "$dest.part" "$dest" || return 1
+				return 0
+			fi
+			echo "SHA-256 mismatch for $url" >&2
+		fi
+		rm -f "$dest.part"
+	done
+	echo "No verified download for $name" >&2
+	return 1
+}
+
 task_dl() {
 	for i in "${deps[@]}"; do
 		IFS=',' read -a dep <<< "$i"
@@ -345,22 +378,12 @@ task_dl() {
 			extract=no
 		esac
 		url="${dep[1]}"
-		hashA="${dep[2]}"
 		filename="${url%/download}"
 		bname="$(basename "$filename")"
 		case "$filename" in
 		*.zip)
 			mkdir -p "deps/dl"
-			hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
-			if [ ! -f "deps/dl/$bname" ] || [ "$hashA" != "$hashB" ]; then
-				echo "Downloading $name from $url"
-				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/dl/$bname"
-				hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
-				if [ "$hashA" != "$hashB" ]; then
-					echo "Hashes doesn't match!" "$hashA" "$hashB"
-					exit 1
-				fi
-			fi
+			download_verified "$name" "deps/dl/$bname" "${dep[@]:1}" || return 1
 			[ $extract = yes ] || continue
 			mkdir -p "deps/$name.tmp"
 			echo "Extracting $name"
@@ -381,16 +404,7 @@ task_dl() {
 			*)	compressor= ;;
 			esac
 			mkdir -p "deps/dl"
-			hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
-			if [ ! -f "deps/dl/$bname" ] || [ "$hashA" != "$hashB" ]; then
-				echo "Downloading $name from $url"
-				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/dl/$bname"
-				hashB="$(sha256sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
-				if [ "$hashA" != "$hashB" ]; then
-					echo "Hashes doesn't match!" "$hashA" "$hashB"
-					exit 1
-				fi
-			fi
+			download_verified "$name" "deps/dl/$bname" "${dep[@]:1}" || return 1
 			[ $extract = yes ] || continue
 			echo "Extracting $name"
 			rm -rf "deps/$name"
@@ -400,16 +414,7 @@ task_dl() {
 
 		*)
 			mkdir -p deps
-			hashB="$(sha256sum "deps/$name" 2> /dev/null | awk '{print $1}')"
-			if [ ! -f "deps/$name" ] || [ "$hashA" != "$hashB" ]; then
-				echo "Downloading $name from $url"
-				curl -fsSL --retry 4 --retry-max-time 180 "$url" -o "deps/$name"
-				hashB="$(sha256sum "deps/$name" 2> /dev/null | awk '{print $1}')"
-				if [ "$hashA" != "$hashB" ]; then
-					echo "Hashes doesn't match!" "$hashA" "$hashB"
-					exit 1
-				fi
-			fi
+			download_verified "$name" "deps/$name" "${dep[@]:1}" || return 1
 			echo "Extracting $name"
 			chmod +x "deps/$name"
 			;;
