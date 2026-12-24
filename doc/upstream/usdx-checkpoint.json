@@ -2,9 +2,9 @@
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
   "from": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
-  "sha": "7ffa556dc1857db177527718743036160ec954d0",
+  "sha": "f426cca12925eb512d8de965f6b3221bcc7202bd",
   "meaning": "Assessed upstream tip, not a claim that changes have been incorporated",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/233fa216bce88612fcd9b1b0f9da32dfaa1f3d59...7ffa556dc1857db177527718743036160ec954d0",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/233fa216bce88612fcd9b1b0f9da32dfaa1f3d59...f426cca12925eb512d8de965f6b3221bcc7202bd",
   "commits": [
     {
       "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
@@ -86,68 +86,80 @@
     },
     {
       "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/8ce1384ae67249aedbdf17fca086d37fc693a690",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/8ce1384ae67249aedbdf17fca086d37fc693a690",
       "authoredAt": "2026-12-07T06:30:16Z",
       "subject": "Refine Italian.ini"
     },
     {
       "sha": "d76e39a967248230a561291c9c3489b02222f074",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/d76e39a967248230a561291c9c3489b02222f074",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/d76e39a967248230a561291c9c3489b02222f074",
       "authoredAt": "2026-12-07T21:24:18Z",
       "subject": "Refine Esperanto.ini"
     },
     {
       "sha": "019e5974748275b07183a2ce09fa466941b999a7",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/019e5974748275b07183a2ce09fa466941b999a7",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/019e5974748275b07183a2ce09fa466941b999a7",
       "authoredAt": "2026-12-07T22:12:36Z",
       "subject": "Refine Icelandic.ini"
     },
     {
       "sha": "1a7817944384fd61fb934f308adead2f588dea1f",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/1a7817944384fd61fb934f308adead2f588dea1f",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1a7817944384fd61fb934f308adead2f588dea1f",
       "authoredAt": "2026-12-12T09:47:11Z",
       "subject": "Update audio input error message in Esperanto.ini"
     },
     {
       "sha": "968af1f7e44880e82236c4ba01b9e4330d2dbbcb",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/968af1f7e44880e82236c4ba01b9e4330d2dbbcb",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/968af1f7e44880e82236c4ba01b9e4330d2dbbcb",
       "authoredAt": "2026-12-12T09:52:45Z",
       "subject": "Update audio input error message in Icelandic.ini"
     },
     {
       "sha": "4fc738386327b9bd0a5aeb62749c5c3da9079a07",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/4fc738386327b9bd0a5aeb62749c5c3da9079a07",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4fc738386327b9bd0a5aeb62749c5c3da9079a07",
       "authoredAt": "2026-12-12T09:56:18Z",
       "subject": "Update audio input error message in Italian.ini"
     },
     {
       "sha": "c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
       "authoredAt": "2026-12-21T20:58:21Z",
       "subject": "Editor: Make START and END editable"
     },
     {
       "sha": "c6a6ab391ac3fa26c43199835428468796060819",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/c6a6ab391ac3fa26c43199835428468796060819",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c6a6ab391ac3fa26c43199835428468796060819",
       "authoredAt": "2026-12-22T21:44:11Z",
       "subject": "Add unified number parsing function."
     },
     {
       "sha": "55099178b56ac7a0fff78b543be6a83dd4c4d28c",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/55099178b56ac7a0fff78b543be6a83dd4c4d28c",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/55099178b56ac7a0fff78b543be6a83dd4c4d28c",
       "authoredAt": "2026-12-23T17:51:42Z",
       "subject": "Merge pull request #1544 from Wiccio/patch-7"
     },
     {
       "sha": "7ffa556dc1857db177527718743036160ec954d0",
-      "url": "https://github.com/UltraStar-CE/USCE/commit/7ffa556dc1857db177527718743036160ec954d0",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/7ffa556dc1857db177527718743036160ec954d0",
       "authoredAt": "2026-12-23T18:10:17Z",
       "subject": "Merge pull request #1543 from UltraStar-Deluxe/editor_start_end_editable"
+    },
+    {
+      "sha": "78389c574a203e1959fdeb38dbb4bb3d3c4e98f1",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/78389c574a203e1959fdeb38dbb4bb3d3c4e98f1",
+      "authoredAt": "2026-12-23T18:48:42Z",
+      "subject": "fix(#1546): show the visualization in medleys after a song with video"
+    },
+    {
+      "sha": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "authoredAt": "2026-12-24T07:57:34Z",
+      "subject": "Merge pull request #1548 from UltraStar-Deluxe/fix/1546-medley-visualization"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-23",
-    "assessedAgainst": "bad4b802acf2acc05774fa4d5b19dfcfcc864028",
+    "assessedAt": "2026-12-24",
+    "assessedAgainst": "3d2f484f8d54a1c35c552f49a817877514a9fec8",
     "outcomes": {
       "8bbbe46d219c": "USCE #624 tracks SDL and PortAudio driver selection.",
       "c6c012ab9b96": "USCE #624 tracks driver translations.",
@@ -171,7 +183,9 @@
       "c8b523bd52ab": "USCE #626 adapts START and END editing with range checks and undo. Themes #59 supplies the editable colors.",
       "c6a6ab391ac3": "USCE #626 shares input handling between the two boundaries. BPM keeps its existing editor and validation.",
       "55099178b56a": "USDX #1544 merge patch matches its branch delta (6b1d0753). No additional merge change.",
-      "7ffa556dc185": "USDX #1543 merge patch matches its branch delta (5e00c349). No additional merge change."
+      "7ffa556dc185": "USDX #1543 merge patch matches its branch delta (5e00c349). No additional merge change.",
+      "78389c574a20": "USCE #632 clears fVideoClip on medley transitions and resets background and visualization flags before choosing the next backdrop. Independently implemented for USDX #1546, matching the fix by basisbit in USDX #1548.",
+      "f426cca12925": "USDX #1548 merge tree matches the source branch exactly. No additional changes."
     },
     "sources": [
       "https://github.com/UltraStar-Deluxe/USDX/pull/1512",
@@ -179,13 +193,15 @@
       "https://github.com/UltraStar-Deluxe/USDX/pull/1533",
       "https://github.com/UltraStar-Deluxe/USDX/pull/1540",
       "https://github.com/UltraStar-Deluxe/USDX/pull/1543",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1544"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1544",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1548"
     ],
     "evidence": [
       "https://github.com/UltraStar-CE/USCE/pull/624",
       "https://github.com/UltraStar-CE/USCE/pull/577",
       "https://github.com/UltraStar-CE/USCE/pull/626",
-      "https://github.com/UltraStar-CE/Themes/pull/59"
+      "https://github.com/UltraStar-CE/Themes/pull/59",
+      "https://github.com/UltraStar-CE/USCE/pull/632"
     ]
   }
 }
