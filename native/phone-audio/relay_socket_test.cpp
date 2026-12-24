@@ -30,6 +30,59 @@ static void testMalformedMedia() {
   }
 }
 
+static const char mediaCredit[] = R"({"type":"song.preview.credit","requestId":"x","bytes":1})";
+
+static std::shared_ptr<MediaPeer> readyPeer(MediaPeers &media, const std::string &id) {
+  auto p = media.peers[id] = std::make_shared<MediaPeer>();
+  p->prefix = "peer:" + id + ":";
+  p->active.insert(p->prefix + "x");
+  p->input.emplace_back(mediaCredit);
+  return p;
+}
+
+static void testMediaRoundRobin() {
+  MediaPeers media;
+  for (auto id : {"a", "b", "c"}) readyPeer(media, id);
+  // Refill immediately so all three phones are ready at every poll.
+  for (int round = 0; round < 32; ++round) {
+    for (auto id : {"a", "b", "c"}) {
+      auto p = media.peers.at(id);
+      auto msg = Json::parse(media.poll());
+      assert(msg.at("type") == "song.preview.credit");
+      assert(msg.at("requestId") == p->prefix + "x");
+      p->input.emplace_back(mediaCredit);
+    }
+  }
+}
+
+static void testMediaPeerChanges() {
+  MediaPeers media;
+  media.signal({{"type","media.sealed"},{"sealed",false}}, nullptr);
+  auto a = readyPeer(media, "a");
+  readyPeer(media, "b");
+  readyPeer(media, "d");
+  assert(Json::parse(media.poll()).at("requestId") == "peer:a:x");
+  a->input.emplace_back(mediaCredit);
+  assert(Json::parse(media.poll()).at("requestId") == "peer:b:x");
+
+  // Remove the last sender and insert a new successor before the next poll.
+  media.signal({{"type","player.left"},{"playerId","b"}}, nullptr);
+  readyPeer(media, "c");
+  auto cancel = Json::parse(media.poll());
+  assert(cancel.at("type") == "song.preview.cancel" && cancel.at("requestId") == "peer:b:x");
+  assert(Json::parse(media.poll()).at("requestId") == "peer:c:x");
+
+  // Skip disconnected and timed-out peers and wrap to the waiting phone.
+  auto d = media.peers.at("d");
+  d->active.clear();
+  d->closed = true;
+  auto e = media.peers["e"] = std::make_shared<MediaPeer>();
+  e->created -= std::chrono::seconds(16);
+  assert(Json::parse(media.poll()).at("requestId") == "peer:a:x");
+  assert(!media.peers.count("d") && !media.peers.count("e"));
+  assert(media.poll().empty());
+}
+
 // A blocked send must keep retriable frames, but Pascal has already
 // discarded the transfer by the time it sends a terminal error.
 static void testBlockedMediaError() {
@@ -210,6 +263,8 @@ int main(int argc, char **argv) {
     return sender && sender->isOpen();
   });
   testMalformedMedia();
+  testMediaRoundRobin();
+  testMediaPeerChanges();
   testBlockedMediaError();
   testMedia(relay);
   // No silent loss when a stopped Pascal consumer fills its receive queue.
