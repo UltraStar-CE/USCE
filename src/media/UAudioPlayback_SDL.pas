@@ -231,12 +231,21 @@ begin
   if (UInt32(SDL_GetTicks() - LastReopenTicks) < REOPEN_INTERVAL_MS) then
     Exit;
 
-  LastReopenTicks := SDL_GetTicks();
+  {$IFDEF MSWINDOWS}
+  // WASAPI can block the main thread for seconds waiting for a missing
+  // default endpoint. Poll for outputs until one is available again.
+  if SDL_GetNumAudioDevices(0) = 0 then
+  begin
+    LastReopenTicks := SDL_GetTicks();
+    Exit;
+  end;
+  {$ENDIF}
   Inc(ReopenAttempts);
 
   // no changes allowed: SDL converts to the format the mixer works with
   Spec := DeviceSpec;
   NewDeviceID := SDL_OpenAudioDevice(nil, 0, @Spec, nil, 0);
+  LastReopenTicks := SDL_GetTicks();
   if (NewDeviceID = 0) then
   begin
     if (ReopenAttempts = 1) then
