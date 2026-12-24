@@ -13762,25 +13762,25 @@
     {
       "repository": "SecretUnicorn/USDX",
       "branch": "master",
-      "head": "db41c50fa82e56f291d184a004047fb41702d718",
-      "upstreamHead": "1592d0c8075aa86b83f50f101cf7020dbbeb1319",
-      "comparisonBase": "f1211b3378e722b5310fe73ad3715795d5746a22",
+      "head": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "db41c50fa82e56f291d184a004047fb41702d718",
       "comparisonKind": "since-checkpoint",
       "ahead": 2,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/f1211b3378e722b5310fe73ad3715795d5746a22...db41c50fa82e56f291d184a004047fb41702d718",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/db41c50fa82e56f291d184a004047fb41702d718...c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
       "novelCommits": [
         {
-          "sha": "dabf78013066e3d1c9a1b33298a66b09a2203e67",
-          "title": "Open an input device with the channels it really has",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-05T22:16:06Z"
+          "sha": "e2713e3c2768c653c330c92f52549fa4c6655b45",
+          "title": "CI: fix the Windows build, drop Linux and Intel Mac",
+          "author": "Secret Unicorn",
+          "authoredAt": "2026-12-23T01:16:58Z"
         },
         {
-          "sha": "db41c50fa82e56f291d184a004047fb41702d718",
-          "title": "Ask for eight channels, and survive a queued song again",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-05T22:40:06Z"
+          "sha": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
+          "title": "Fix the Syncer request timeout on Windows, build on macos-15",
+          "author": "Secret Unicorn",
+          "authoredAt": "2026-12-23T01:47:22Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -13788,33 +13788,39 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "dabf78013066e3d1c9a1b33298a66b09a2203e67",
-          "title": "Open an input device with the channels it really has",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-05T22:16:06Z"
+          "sha": "e2713e3c2768c653c330c92f52549fa4c6655b45",
+          "title": "CI: fix the Windows build, drop Linux and Intel Mac",
+          "author": "Secret Unicorn",
+          "authoredAt": "2026-12-23T01:16:58Z"
         },
         {
-          "sha": "db41c50fa82e56f291d184a004047fb41702d718",
-          "title": "Ask for eight channels, and survive a queued song again",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-05T22:40:06Z"
+          "sha": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
+          "title": "Fix the Syncer request timeout on Windows, build on macos-15",
+          "author": "Secret Unicorn",
+          "authoredAt": "2026-12-23T01:47:22Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "dabf78013066e3d1c9a1b33298a66b09a2203e67",
-          "title": "Open an input device with the channels it really has",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-05T22:16:06Z"
+          "sha": "e2713e3c2768c653c330c92f52549fa4c6655b45",
+          "title": "CI: fix the Windows build, drop Linux and Intel Mac",
+          "author": "Secret Unicorn",
+          "authoredAt": "2026-12-23T01:16:58Z"
         },
         {
-          "sha": "db41c50fa82e56f291d184a004047fb41702d718",
-          "title": "Ask for eight channels, and survive a queued song again",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-05T22:40:06Z"
+          "sha": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
+          "title": "Fix the Syncer request timeout on Windows, build on macos-15",
+          "author": "Secret Unicorn",
+          "authoredAt": "2026-12-23T01:47:22Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "db41c50fa82e56f291d184a004047fb41702d718",
+      "previousAssessment": {
         "decision": "already-covered",
         "assessedAgainst": "cfb370c8ac5657d8f705f54c32a5f479415a4419",
         "assessedAt": "2026-12-06",
@@ -13824,24 +13830,6 @@
         ],
         "reason": "USCE #468 already opens the advertised SDL capture format, caps the request at eight channels, respects explicit overrides and falls back when the advertised format fails. The other hunk repairs signed parsing of persisted IDs in the fork-only UWebQueue unit. USCE main has no UWebQueue unit or that persistence path and uses the relay bridge.",
         "reviewedCommitCount": 2
-      },
-      "previousHead": "f1211b3378e722b5310fe73ad3715795d5746a22",
-      "previousAssessment": {
-        "decision": "routed",
-        "assessedAgainst": "7b4edd33961d1c3be497db089e11f3a98c448a58",
-        "assessedAt": "2026-11-17",
-        "reason": "Ported the reproduced narrow UTF-8 slider failure in #417 and verified the candidate with range checks. Queue/remote mic work uses usrelay; calibration and Syncer have existing outputs. Main already has refresh, skin inheritance, pitch trace and the same oscilloscope stride. No bulk port of the standalone score merge, theme pack or embedded web server.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/pull/417",
-          "https://github.com/UltraStar-CE/USCE/pull/168",
-          "https://github.com/UltraStar-CE/usrelay/issues/16",
-          "https://github.com/UltraStar-CE/USCE/issues/193",
-          "https://github.com/UltraStar-CE/USCE/pull/405",
-          "https://github.com/UltraStar-CE/USCE/pull/367",
-          "https://github.com/UltraStar-CE/USCE/pull/31",
-          "https://github.com/UltraStar-CE/USCE/pull/52"
-        ],
-        "reviewedCommitCount": 55
       },
       "assessmentHistory": [
         {
@@ -14212,6 +14200,34 @@
               "https://github.com/UltraStar-CE/USCE/pull/52"
             ],
             "reviewedCommitCount": 55
+          }
+        },
+        {
+          "head": "db41c50fa82e56f291d184a004047fb41702d718",
+          "commits": [
+            {
+              "sha": "dabf78013066e3d1c9a1b33298a66b09a2203e67",
+              "title": "Open an input device with the channels it really has",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-05T22:16:06Z"
+            },
+            {
+              "sha": "db41c50fa82e56f291d184a004047fb41702d718",
+              "title": "Ask for eight channels, and survive a queued song again",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-05T22:40:06Z"
+            }
+          ],
+          "assessment": {
+            "decision": "already-covered",
+            "assessedAgainst": "cfb370c8ac5657d8f705f54c32a5f479415a4419",
+            "assessedAt": "2026-12-06",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/468",
+              "https://github.com/UltraStar-CE/USCE/blob/cfb370c8ac5657d8f705f54c32a5f479415a4419/src/base/URemoteBridgeIPC.pas"
+            ],
+            "reason": "USCE #468 already opens the advertised SDL capture format, caps the request at eight channels, respects explicit overrides and falls back when the advertised format fails. The other hunk repairs signed parsing of persisted IDs in the fork-only UWebQueue unit. USCE main has no UWebQueue unit or that persistence path and uses the relay bridge.",
+            "reviewedCommitCount": 2
           }
         }
       ]
@@ -72252,25 +72268,25 @@
     {
       "repository": "shininchi/USDX",
       "branch": "feature/song-generator",
-      "head": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
-      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
-      "comparisonBase": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
+      "head": "d752a50bcf4d1c8785f7ab552739e9956a3ca9c7",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
       "comparisonKind": "since-checkpoint",
       "ahead": 2,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/ee19bf81b4cb18c6bd0b4f5747801aba34b11770...8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8145816c5ffc27dde7b66d133cbb21a870b4bb8e...d752a50bcf4d1c8785f7ab552739e9956a3ca9c7",
       "novelCommits": [
         {
-          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
-          "title": "Fit the editor's pitch line to the notes stretch by stretch",
+          "sha": "014b1cc08a4590b4aa68364c60b4789b42a85e56",
+          "title": "Correct the wording of the songbook guide",
           "author": "shininchi",
-          "authoredAt": "2026-12-21T20:44:59Z"
+          "authoredAt": "2026-12-23T11:41:59Z"
         },
         {
-          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
-          "title": "Hear the pitch of rough voices and mark what may be wrong",
+          "sha": "d752a50bcf4d1c8785f7ab552739e9956a3ca9c7",
+          "title": "Join a held syllable that was cut on the same pitch",
           "author": "shininchi",
-          "authoredAt": "2026-12-21T21:49:57Z"
+          "authoredAt": "2026-12-24T12:29:27Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -72278,33 +72294,39 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
-          "title": "Fit the editor's pitch line to the notes stretch by stretch",
+          "sha": "014b1cc08a4590b4aa68364c60b4789b42a85e56",
+          "title": "Correct the wording of the songbook guide",
           "author": "shininchi",
-          "authoredAt": "2026-12-21T20:44:59Z"
+          "authoredAt": "2026-12-23T11:41:59Z"
         },
         {
-          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
-          "title": "Hear the pitch of rough voices and mark what may be wrong",
+          "sha": "d752a50bcf4d1c8785f7ab552739e9956a3ca9c7",
+          "title": "Join a held syllable that was cut on the same pitch",
           "author": "shininchi",
-          "authoredAt": "2026-12-21T21:49:57Z"
+          "authoredAt": "2026-12-24T12:29:27Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
-          "title": "Fit the editor's pitch line to the notes stretch by stretch",
+          "sha": "014b1cc08a4590b4aa68364c60b4789b42a85e56",
+          "title": "Correct the wording of the songbook guide",
           "author": "shininchi",
-          "authoredAt": "2026-12-21T20:44:59Z"
+          "authoredAt": "2026-12-23T11:41:59Z"
         },
         {
-          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
-          "title": "Hear the pitch of rough voices and mark what may be wrong",
+          "sha": "d752a50bcf4d1c8785f7ab552739e9956a3ca9c7",
+          "title": "Join a held syllable that was cut on the same pitch",
           "author": "shininchi",
-          "authoredAt": "2026-12-21T21:49:57Z"
+          "authoredAt": "2026-12-24T12:29:27Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
         "assessedAt": "2026-12-22",
@@ -72323,28 +72345,6 @@
           "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/UScreenEditSub.pas"
         ],
         "reason": "The per-stretch octave shift and negative low-confidence pitch samples require the fork generator and its pyin sidecar. USCE edits chart notes and monitors live input without this file format."
-      },
-      "previousHead": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
-      "previousAssessment": {
-        "decision": "assessed",
-        "assessedAgainst": "9a53de7b17477ed9d5f6714ff84077bb165eecc0",
-        "assessedAt": "2026-12-21",
-        "scope": "Source comparison of new commits only. No runtime adoption.",
-        "items": [
-          {
-            "area": "Chart generation",
-            "decision": "not-applicable",
-            "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
-            "usceReferences": [
-              "https://github.com/UltraStar-CE/USCE/pull/603"
-            ]
-          }
-        ],
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/pull/603"
-        ],
-        "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
-        "reviewedCommitCount": 6
       },
       "assessmentHistory": [
         {
@@ -73259,6 +73259,43 @@
             ],
             "reason": "Choir filtering, video trimming, repeated lines, word splitting, syllable timing and octave corrections all run in the external chart generator. USCE plays authored charts and does not run that generator.",
             "reviewedCommitCount": 6
+          }
+        },
+        {
+          "head": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+          "commits": [
+            {
+              "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
+              "title": "Fit the editor's pitch line to the notes stretch by stretch",
+              "author": "shininchi",
+              "authoredAt": "2026-12-21T20:44:59Z"
+            },
+            {
+              "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+              "title": "Hear the pitch of rough voices and mark what may be wrong",
+              "author": "shininchi",
+              "authoredAt": "2026-12-21T21:49:57Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+            "assessedAt": "2026-12-22",
+            "scope": "New commits only, checked against existing ports and prior branch heads.",
+            "items": [
+              {
+                "area": "Generated pitch sidecar",
+                "decision": "not-applicable",
+                "reason": "The per-stretch octave shift and negative low-confidence pitch samples require the fork generator and its pyin sidecar. USCE edits chart notes and monitors live input without this file format.",
+                "usceReferences": [
+                  "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/UScreenEditSub.pas"
+                ]
+              }
+            ],
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/blob/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5/src/screens/UScreenEditSub.pas"
+            ],
+            "reason": "The per-stretch octave shift and negative low-confidence pitch samples require the fork generator and its pyin sidecar. USCE edits chart notes and monitors live input without this file format."
           }
         }
       ]
@@ -75825,77 +75862,65 @@
     {
       "repository": "ddbrown30/USDX",
       "branch": "controller-bridge",
-      "head": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
-      "upstreamHead": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
-      "comparisonBase": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
-      "comparisonKind": "outside-usce",
-      "ahead": 24,
-      "behind": 1154,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5...b8779211a155cd059ad55daae51a71d8c43fd2c3",
+      "head": "1f56ff736f3bffe2b1a8d324da03e4fe25f9a516",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 2,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/b8779211a155cd059ad55daae51a71d8c43fd2c3...1f56ff736f3bffe2b1a8d324da03e4fe25f9a516",
       "novelCommits": [
         {
-          "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
-          "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+          "sha": "2d69b4d0b6d1253b8970ed5ee0c8ff6e0393206e",
+          "title": "Update make_portable.ps1",
           "author": "ddbrown30",
-          "authoredAt": "2026-12-22T00:03:13Z"
+          "authoredAt": "2026-12-22T16:55:55Z"
         },
         {
-          "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
-          "title": "Build",
+          "sha": "1f56ff736f3bffe2b1a8d324da03e4fe25f9a516",
+          "title": "Added toggle vocals support",
           "author": "ddbrown30",
-          "authoredAt": "2026-12-22T05:46:15Z"
-        },
-        {
-          "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
-          "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
-          "author": "ddbrown30",
-          "authoredAt": "2026-12-22T05:47:21Z"
+          "authoredAt": "2026-12-22T16:56:14Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
-      "ignoredUpstreamCommitCount": 13,
-      "ignoredOldCommitCount": 8,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
-          "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+          "sha": "2d69b4d0b6d1253b8970ed5ee0c8ff6e0393206e",
+          "title": "Update make_portable.ps1",
           "author": "ddbrown30",
-          "authoredAt": "2026-12-22T00:03:13Z"
+          "authoredAt": "2026-12-22T16:55:55Z"
         },
         {
-          "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
-          "title": "Build",
+          "sha": "1f56ff736f3bffe2b1a8d324da03e4fe25f9a516",
+          "title": "Added toggle vocals support",
           "author": "ddbrown30",
-          "authoredAt": "2026-12-22T05:46:15Z"
-        },
-        {
-          "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
-          "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
-          "author": "ddbrown30",
-          "authoredAt": "2026-12-22T05:47:21Z"
+          "authoredAt": "2026-12-22T16:56:14Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
-          "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+          "sha": "2d69b4d0b6d1253b8970ed5ee0c8ff6e0393206e",
+          "title": "Update make_portable.ps1",
           "author": "ddbrown30",
-          "authoredAt": "2026-12-22T00:03:13Z"
+          "authoredAt": "2026-12-22T16:55:55Z"
         },
         {
-          "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
-          "title": "Build",
+          "sha": "1f56ff736f3bffe2b1a8d324da03e4fe25f9a516",
+          "title": "Added toggle vocals support",
           "author": "ddbrown30",
-          "authoredAt": "2026-12-22T05:46:15Z"
-        },
-        {
-          "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
-          "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
-          "author": "ddbrown30",
-          "authoredAt": "2026-12-22T05:47:21Z"
+          "authoredAt": "2026-12-22T16:56:14Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
         "assessedAt": "2026-12-22",
@@ -75916,7 +75941,54 @@
           "https://github.com/UltraStar-CE/USCE/pull/624"
         ],
         "reason": "Both sync merges bring in upstream history tracked by USCE #629. The batch files target the fork portable layout. The extra ASIOSDK/host/pc/* pattern is already covered by recursive host/* extraction in #624."
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+          "commits": [
+            {
+              "sha": "7f8ee42f776dddfee895aaa024816555cae424ba",
+              "title": "Merge branch 'master' of https://github.com/UltraStar-Deluxe/USDX into UltraStar-Deluxe-master",
+              "author": "ddbrown30",
+              "authoredAt": "2026-12-22T00:03:13Z"
+            },
+            {
+              "sha": "f13ab0d1cb6c0ad03cf65ee2b8c4df5a25833165",
+              "title": "Build",
+              "author": "ddbrown30",
+              "authoredAt": "2026-12-22T05:46:15Z"
+            },
+            {
+              "sha": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
+              "title": "Merge branch 'UltraStar-Deluxe-master' into controller-bridge",
+              "author": "ddbrown30",
+              "authoredAt": "2026-12-22T05:47:21Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAgainst": "fb7b6a112871dc25f3d58f2f69c92b2d6f529ec5",
+            "assessedAt": "2026-12-22",
+            "scope": "New commits only, checked against existing ports and prior branch heads.",
+            "items": [
+              {
+                "area": "Controller bridge build",
+                "decision": "already-covered",
+                "reason": "Both sync merges bring in upstream history tracked by USCE #629. The batch files target the fork portable layout. The extra ASIOSDK/host/pc/* pattern is already covered by recursive host/* extraction in #624.",
+                "usceReferences": [
+                  "https://github.com/UltraStar-CE/USCE/pull/629",
+                  "https://github.com/UltraStar-CE/USCE/pull/624"
+                ]
+              }
+            ],
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/629",
+              "https://github.com/UltraStar-CE/USCE/pull/624"
+            ],
+            "reason": "Both sync merges bring in upstream history tracked by USCE #629. The batch files target the fork portable layout. The extra ASIOSDK/host/pc/* pattern is already covered by recursive host/* extraction in #624."
+          }
+        }
+      ]
     },
     {
       "repository": "michel-sakr/USDX",
@@ -75976,6 +76048,1601 @@
           "https://github.com/UltraStar-CE/Themes/pull/59"
         ],
         "reason": "Same c8b523bd source as USDX #1543 by bohning. Game and theme changes are tracked separately and remain drafts while upstream is open."
+      }
+    },
+    {
+      "repository": "MarlonAdam0707/USDX_modern",
+      "branch": "feat/mvp-long-song-sync",
+      "head": "320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "8e52779de7a502f8a17a89c84483beac9ad20357",
+      "comparisonKind": "outside-usce",
+      "ahead": 37,
+      "behind": 1160,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8e52779de7a502f8a17a89c84483beac9ad20357...320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+      "novelCommits": [
+        {
+          "sha": "fb460b06bebf025821c2ae81efd0d179b31fd30d",
+          "title": "feat(singing-ui): add native MVP singing screen",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T14:51:10Z"
+        },
+        {
+          "sha": "ab604d33a29421eec2336e7deaf29b2323dfe45e",
+          "title": "fix(audio): expose unassigned input channels",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T16:14:47Z"
+        },
+        {
+          "sha": "9b5eac4bb799039c6728e857d6395cbe4f7fe680",
+          "title": "fix(parser): accept practical UltraStar song syntax",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:55:21Z"
+        },
+        {
+          "sha": "e4237d61fafff522d85682b27568a42840888f7b",
+          "title": "chore: ignore provided song test files",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:58:26Z"
+        },
+        {
+          "sha": "9c1912aba28db8c383a1c887e3ca1c4b14a270c1",
+          "title": "feat(singing-ui): add fullscreen performance layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:13:55Z"
+        },
+        {
+          "sha": "dfba033ec54e45c05b1f19bf995d41b106f8c1c8",
+          "title": "fix(audio): buffer complete YIN analysis windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:19:20Z"
+        },
+        {
+          "sha": "c925ae497cc0ef91cca04d8b4ab8c1a851f2bf7b",
+          "title": "fix(sync): align singing playback timelines",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:31:38Z"
+        },
+        {
+          "sha": "320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+          "title": "fix(singing): honor UltraStar fourfold BPM on seek",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:56:03Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 29,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "c7407139563dc08fab0a98507b704b17f74482c0",
+          "title": "Pause Menu hinzugefügt – mit Option fortsetzen udn von vorn",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T18:10:00Z"
+        },
+        {
+          "sha": "567ea7eb8214806b373cb5c722f5b4e921523962",
+          "title": "Add workflow_dispatch trigger to main.yml",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-20T18:24:46Z"
+        },
+        {
+          "sha": "a34056931ad839e2b54947a2cfe882690d13bfe6",
+          "title": "Interaktive Ordner-Auswahl",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:25:25Z"
+        },
+        {
+          "sha": "8386e13912347d950e92f61bdf3cf478022217b7",
+          "title": "Ui Update 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:46:58Z"
+        },
+        {
+          "sha": "f13520e157507cfa9ed9c66a30b14a7176220624",
+          "title": "Modern UI Theme ver 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:11:36Z"
+        },
+        {
+          "sha": "3376c1d1ecda222294a213502739624a9b9d2146",
+          "title": "Ui Update 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:42:31Z"
+        },
+        {
+          "sha": "c3a513d49cd452f53c8f18a0e8d1c525f0f24247",
+          "title": "Apple Ui Step 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:08:32Z"
+        },
+        {
+          "sha": "e267fa52e2fcaa73753d799f0d5a5f469fb8dda6",
+          "title": "Aple Ui Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:16:27Z"
+        },
+        {
+          "sha": "965d4be169cafa068a0ce0709e54ae7af608728f",
+          "title": "Apple Ui 2.0 Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:39:59Z"
+        },
+        {
+          "sha": "e1c21f428073889da3b07d9ec25abf6731220dfa",
+          "title": "Apple Ui ver 3",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:55:53Z"
+        },
+        {
+          "sha": "18bc368c055200bc7f449ddcc6d8ab5d409bf9c8",
+          "title": "Apple Ui ver 3.0 Font Update to Inter",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:14:10Z"
+        },
+        {
+          "sha": "44140c0f533146c2455e107429d5675bbfe825f2",
+          "title": "Apple UI ver 3.0 Roulette update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:30:50Z"
+        },
+        {
+          "sha": "7f3e52d444d7e2282df05e579c2ddb2e86218480",
+          "title": "Apple Ui ver 3 Icons and 4k Scaling fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:10:51Z"
+        },
+        {
+          "sha": "1c9cc27ff9df65428a8a829149c7803616b3e22d",
+          "title": "Settings update and fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:35:51Z"
+        },
+        {
+          "sha": "78387a8341003978c68f4f981878cf23483c6978",
+          "title": "ettings update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T00:03:45Z"
+        },
+        {
+          "sha": "b445367a80d0efd591dfbfc1fe05701a1a2ced5b",
+          "title": "Ultastar Web Launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T02:19:37Z"
+        },
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "8c3dc4fd00889f33591a2311a5015919345ff73b",
+          "title": "Clean up",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:28:26Z"
+        },
+        {
+          "sha": "47a54736bc031a31c159947769cb6791776943e1",
+          "title": "feat(setup): record MVP baseline and project structure",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:35:38Z"
+        },
+        {
+          "sha": "27c957f5268300f4c4a04ddb9da1db665fc8009d",
+          "title": "feat(parser): add UltraStar text song parser",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:39:26Z"
+        },
+        {
+          "sha": "9a9bfb6669669d018b8ad7376ec1d4d04d26fa8e",
+          "title": "feat(audio): add pitch detection and note scoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:07:15Z"
+        },
+        {
+          "sha": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+          "title": "feat(audio): connect CPAL pitch events and song clock",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:31:29Z"
+        },
+        {
+          "sha": "fb460b06bebf025821c2ae81efd0d179b31fd30d",
+          "title": "feat(singing-ui): add native MVP singing screen",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T14:51:10Z"
+        },
+        {
+          "sha": "ab604d33a29421eec2336e7deaf29b2323dfe45e",
+          "title": "fix(audio): expose unassigned input channels",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T16:14:47Z"
+        },
+        {
+          "sha": "9b5eac4bb799039c6728e857d6395cbe4f7fe680",
+          "title": "fix(parser): accept practical UltraStar song syntax",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:55:21Z"
+        },
+        {
+          "sha": "e4237d61fafff522d85682b27568a42840888f7b",
+          "title": "chore: ignore provided song test files",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:58:26Z"
+        },
+        {
+          "sha": "9c1912aba28db8c383a1c887e3ca1c4b14a270c1",
+          "title": "feat(singing-ui): add fullscreen performance layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:13:55Z"
+        },
+        {
+          "sha": "dfba033ec54e45c05b1f19bf995d41b106f8c1c8",
+          "title": "fix(audio): buffer complete YIN analysis windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:19:20Z"
+        },
+        {
+          "sha": "c925ae497cc0ef91cca04d8b4ab8c1a851f2bf7b",
+          "title": "fix(sync): align singing playback timelines",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:31:38Z"
+        },
+        {
+          "sha": "320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+          "title": "fix(singing): honor UltraStar fourfold BPM on seek",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:56:03Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "fb460b06bebf025821c2ae81efd0d179b31fd30d",
+          "title": "feat(singing-ui): add native MVP singing screen",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T14:51:10Z"
+        },
+        {
+          "sha": "ab604d33a29421eec2336e7deaf29b2323dfe45e",
+          "title": "fix(audio): expose unassigned input channels",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T16:14:47Z"
+        },
+        {
+          "sha": "9b5eac4bb799039c6728e857d6395cbe4f7fe680",
+          "title": "fix(parser): accept practical UltraStar song syntax",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:55:21Z"
+        },
+        {
+          "sha": "e4237d61fafff522d85682b27568a42840888f7b",
+          "title": "chore: ignore provided song test files",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:58:26Z"
+        },
+        {
+          "sha": "9c1912aba28db8c383a1c887e3ca1c4b14a270c1",
+          "title": "feat(singing-ui): add fullscreen performance layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:13:55Z"
+        },
+        {
+          "sha": "dfba033ec54e45c05b1f19bf995d41b106f8c1c8",
+          "title": "fix(audio): buffer complete YIN analysis windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:19:20Z"
+        },
+        {
+          "sha": "c925ae497cc0ef91cca04d8b4ab8c1a851f2bf7b",
+          "title": "fix(sync): align singing playback timelines",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:31:38Z"
+        },
+        {
+          "sha": "320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+          "title": "fix(singing): honor UltraStar fourfold BPM on seek",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:56:03Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "MarlonAdam0707/USDX_modern",
+      "branch": "feat/mvp-multiplayer",
+      "head": "0ce8b39d5aea53247cab2ca3c27a2b4808302a06",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "8e52779de7a502f8a17a89c84483beac9ad20357",
+      "comparisonKind": "outside-usce",
+      "ahead": 41,
+      "behind": 1160,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8e52779de7a502f8a17a89c84483beac9ad20357...0ce8b39d5aea53247cab2ca3c27a2b4808302a06",
+      "novelCommits": [
+        {
+          "sha": "6e663350cf492b1b46bc126662b1888213035b49",
+          "title": "feat(singing): add octave-aware pitch display",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:15:41Z"
+        },
+        {
+          "sha": "c6137cf6c6476e1aaecc66117bfc4e2e92ac3abc",
+          "title": "feat(singing): add pause menu and mic reassignment",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:33:41Z"
+        },
+        {
+          "sha": "d976c3261defdc5619540b62c71c925a507632f2",
+          "title": "feat(singing): polish lyrics and add microphone monitoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:11:08Z"
+        },
+        {
+          "sha": "0ce8b39d5aea53247cab2ca3c27a2b4808302a06",
+          "title": "feat(multiplayer): add persistent players and singing lanes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:37:15Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 37,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "c7407139563dc08fab0a98507b704b17f74482c0",
+          "title": "Pause Menu hinzugefügt – mit Option fortsetzen udn von vorn",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T18:10:00Z"
+        },
+        {
+          "sha": "567ea7eb8214806b373cb5c722f5b4e921523962",
+          "title": "Add workflow_dispatch trigger to main.yml",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-20T18:24:46Z"
+        },
+        {
+          "sha": "a34056931ad839e2b54947a2cfe882690d13bfe6",
+          "title": "Interaktive Ordner-Auswahl",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:25:25Z"
+        },
+        {
+          "sha": "8386e13912347d950e92f61bdf3cf478022217b7",
+          "title": "Ui Update 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:46:58Z"
+        },
+        {
+          "sha": "f13520e157507cfa9ed9c66a30b14a7176220624",
+          "title": "Modern UI Theme ver 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:11:36Z"
+        },
+        {
+          "sha": "3376c1d1ecda222294a213502739624a9b9d2146",
+          "title": "Ui Update 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:42:31Z"
+        },
+        {
+          "sha": "c3a513d49cd452f53c8f18a0e8d1c525f0f24247",
+          "title": "Apple Ui Step 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:08:32Z"
+        },
+        {
+          "sha": "e267fa52e2fcaa73753d799f0d5a5f469fb8dda6",
+          "title": "Aple Ui Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:16:27Z"
+        },
+        {
+          "sha": "965d4be169cafa068a0ce0709e54ae7af608728f",
+          "title": "Apple Ui 2.0 Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:39:59Z"
+        },
+        {
+          "sha": "e1c21f428073889da3b07d9ec25abf6731220dfa",
+          "title": "Apple Ui ver 3",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:55:53Z"
+        },
+        {
+          "sha": "18bc368c055200bc7f449ddcc6d8ab5d409bf9c8",
+          "title": "Apple Ui ver 3.0 Font Update to Inter",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:14:10Z"
+        },
+        {
+          "sha": "44140c0f533146c2455e107429d5675bbfe825f2",
+          "title": "Apple UI ver 3.0 Roulette update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:30:50Z"
+        },
+        {
+          "sha": "7f3e52d444d7e2282df05e579c2ddb2e86218480",
+          "title": "Apple Ui ver 3 Icons and 4k Scaling fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:10:51Z"
+        },
+        {
+          "sha": "1c9cc27ff9df65428a8a829149c7803616b3e22d",
+          "title": "Settings update and fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:35:51Z"
+        },
+        {
+          "sha": "78387a8341003978c68f4f981878cf23483c6978",
+          "title": "ettings update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T00:03:45Z"
+        },
+        {
+          "sha": "b445367a80d0efd591dfbfc1fe05701a1a2ced5b",
+          "title": "Ultastar Web Launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T02:19:37Z"
+        },
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "8c3dc4fd00889f33591a2311a5015919345ff73b",
+          "title": "Clean up",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:28:26Z"
+        },
+        {
+          "sha": "47a54736bc031a31c159947769cb6791776943e1",
+          "title": "feat(setup): record MVP baseline and project structure",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:35:38Z"
+        },
+        {
+          "sha": "27c957f5268300f4c4a04ddb9da1db665fc8009d",
+          "title": "feat(parser): add UltraStar text song parser",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:39:26Z"
+        },
+        {
+          "sha": "9a9bfb6669669d018b8ad7376ec1d4d04d26fa8e",
+          "title": "feat(audio): add pitch detection and note scoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:07:15Z"
+        },
+        {
+          "sha": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+          "title": "feat(audio): connect CPAL pitch events and song clock",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:31:29Z"
+        },
+        {
+          "sha": "fb460b06bebf025821c2ae81efd0d179b31fd30d",
+          "title": "feat(singing-ui): add native MVP singing screen",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T14:51:10Z"
+        },
+        {
+          "sha": "ab604d33a29421eec2336e7deaf29b2323dfe45e",
+          "title": "fix(audio): expose unassigned input channels",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T16:14:47Z"
+        },
+        {
+          "sha": "9b5eac4bb799039c6728e857d6395cbe4f7fe680",
+          "title": "fix(parser): accept practical UltraStar song syntax",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:55:21Z"
+        },
+        {
+          "sha": "e4237d61fafff522d85682b27568a42840888f7b",
+          "title": "chore: ignore provided song test files",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:58:26Z"
+        },
+        {
+          "sha": "9c1912aba28db8c383a1c887e3ca1c4b14a270c1",
+          "title": "feat(singing-ui): add fullscreen performance layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:13:55Z"
+        },
+        {
+          "sha": "dfba033ec54e45c05b1f19bf995d41b106f8c1c8",
+          "title": "fix(audio): buffer complete YIN analysis windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:19:20Z"
+        },
+        {
+          "sha": "c925ae497cc0ef91cca04d8b4ab8c1a851f2bf7b",
+          "title": "fix(sync): align singing playback timelines",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:31:38Z"
+        },
+        {
+          "sha": "320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+          "title": "fix(singing): honor UltraStar fourfold BPM on seek",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:56:03Z"
+        },
+        {
+          "sha": "6e663350cf492b1b46bc126662b1888213035b49",
+          "title": "feat(singing): add octave-aware pitch display",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:15:41Z"
+        },
+        {
+          "sha": "c6137cf6c6476e1aaecc66117bfc4e2e92ac3abc",
+          "title": "feat(singing): add pause menu and mic reassignment",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:33:41Z"
+        },
+        {
+          "sha": "d976c3261defdc5619540b62c71c925a507632f2",
+          "title": "feat(singing): polish lyrics and add microphone monitoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:11:08Z"
+        },
+        {
+          "sha": "0ce8b39d5aea53247cab2ca3c27a2b4808302a06",
+          "title": "feat(multiplayer): add persistent players and singing lanes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:37:15Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "6e663350cf492b1b46bc126662b1888213035b49",
+          "title": "feat(singing): add octave-aware pitch display",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:15:41Z"
+        },
+        {
+          "sha": "c6137cf6c6476e1aaecc66117bfc4e2e92ac3abc",
+          "title": "feat(singing): add pause menu and mic reassignment",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:33:41Z"
+        },
+        {
+          "sha": "d976c3261defdc5619540b62c71c925a507632f2",
+          "title": "feat(singing): polish lyrics and add microphone monitoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:11:08Z"
+        },
+        {
+          "sha": "0ce8b39d5aea53247cab2ca3c27a2b4808302a06",
+          "title": "feat(multiplayer): add persistent players and singing lanes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:37:15Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "MarlonAdam0707/USDX_modern",
+      "branch": "launcher-standalone",
+      "head": "3f69daf9f5070584a05827c0bc280930aeecdc0b",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "8e52779de7a502f8a17a89c84483beac9ad20357",
+      "comparisonKind": "outside-usce",
+      "ahead": 73,
+      "behind": 1160,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8e52779de7a502f8a17a89c84483beac9ad20357...3f69daf9f5070584a05827c0bc280930aeecdc0b",
+      "novelCommits": [
+        {
+          "sha": "b341b6de4bcbe77c3f8305ee41b560a499f94254",
+          "title": "fix(ui): stabilize roulette media previews",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T04:03:41Z"
+        },
+        {
+          "sha": "7e9e18efb5fcc88e78d84b5fb49a46790f4586c0",
+          "title": "feat: improve song metadata and remote library support",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T04:45:52Z"
+        },
+        {
+          "sha": "fa059e9ffffe1e39bea4fcdfc707318ed8d8cfef",
+          "title": "Add local ToonHead player avatars",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:00:35Z"
+        },
+        {
+          "sha": "4c0f25efeb478f846720a864ca18fb500ce6f67f",
+          "title": "Improve player profile editing",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:15:58Z"
+        },
+        {
+          "sha": "1cb1abd08ce60f50f71caa74b55d0ca23d0fb9c2",
+          "title": "feat: add responsive four-player selection tiles",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:31:20Z"
+        },
+        {
+          "sha": "536e97536fe56cf25124a1c656c475c3cbbde7cc",
+          "title": "Improve player setup flow and song header",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T06:17:46Z"
+        },
+        {
+          "sha": "96aee0b17785398d193763e894018af93dcbbd82",
+          "title": "Refine Tauri singing UI layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T06:26:18Z"
+        },
+        {
+          "sha": "90ac51df076b369037faff2c9be3c6c05bedaff3",
+          "title": "Add singing UI mock mode and hit feedback",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:38:28Z"
+        },
+        {
+          "sha": "4dbc375c2300d3e5a756fc4025edf5ac57bc9141",
+          "title": "Add configurable broadcast singing theme",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:50:44Z"
+        },
+        {
+          "sha": "69fb08d6b78d13de1093a2767d5a5fd68a07c570",
+          "title": "Improve singing UI and resolve player color conflicts",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:58:16Z"
+        },
+        {
+          "sha": "9f51f428b60b884f65b2b38141218a541870cb87",
+          "title": "Restyle singing settings and remove legacy launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T08:12:56Z"
+        },
+        {
+          "sha": "02a9118f64f8f167fcced27b2e8b1c3e0a741050",
+          "title": "Improve singing overlays and profile UI",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T08:47:17Z"
+        },
+        {
+          "sha": "c79210eb9cb40b9678dd0797c5797d1906abd385",
+          "title": "Remove level meter stop button from player selection",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T10:44:38Z"
+        },
+        {
+          "sha": "9d8a7752c9dc02c13fe571d7fa5ab0b2bff3d14e",
+          "title": "feat(launcher): create standalone app branch",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T12:49:13Z"
+        },
+        {
+          "sha": "30ae663cc638c978d4c30ef8156a67e867368147",
+          "title": "fix(singing): smooth pitch trace and keep outliers visible",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:13:55Z"
+        },
+        {
+          "sha": "b9372b5077a05e3d797f0141dd5fcddd1a542a62",
+          "title": "fix(singing): animate live pitch feedback smoothly",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:25:15Z"
+        },
+        {
+          "sha": "b84d90f05b8becd8a6fab890f18a2c591aebdd0b",
+          "title": "fix(singing): restore pitch scale and note accents",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:40:43Z"
+        },
+        {
+          "sha": "bcc0458939203c4c415368a75e770cd398954a4a",
+          "title": "fix(singing): prevent lyric overlap and smooth pitch trace",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T17:02:27Z"
+        },
+        {
+          "sha": "135609bd90bae7443491a86a873c711ef3bc702a",
+          "title": "feat(singing): load example charts and constrain chart layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T17:16:34Z"
+        },
+        {
+          "sha": "51b52cf1f3b07e4e102823cd81c58f4988d130a3",
+          "title": "fix(singing): keep notes and lyrics within chart bounds",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:05:00Z"
+        },
+        {
+          "sha": "ce703c139b4f3617c019e27566a384506e453f1a",
+          "title": "feat(singing): add winner screen with refrain playback",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:05:14Z"
+        },
+        {
+          "sha": "0221e80fb69273456100eadb0894a790c21aba65",
+          "title": "fix(avatar): keep avatar color options neutral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:09:48Z"
+        },
+        {
+          "sha": "db3b0a2c5906855e2d93f4ed80efe53a17e46742",
+          "title": "chore(launcher): remove singing mock mode and sample charts",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:19:36Z"
+        },
+        {
+          "sha": "0d61705bb9867a0fa6042641318ccd26b5ceb1a1",
+          "title": "fix(avatar): keep profile color options neutral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:21:46Z"
+        },
+        {
+          "sha": "f91df074f4b663e4d6c82b4433b07f2c5f67b850",
+          "title": "fix(singing): join syllables in main lyrics",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:27:23Z"
+        },
+        {
+          "sha": "9524dd776e4eec5d362bd52e49809fe7703f2c0e",
+          "title": "fix(singing): honor chart word spacing in main lyrics",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:47:56Z"
+        },
+        {
+          "sha": "6054876aea011786351db35e2128bc2f7123306a",
+          "title": "feat(launcher): add gamepad UI controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T10:55:05Z"
+        },
+        {
+          "sha": "ee05f9454596de57dc99d435e6bfb04783833a24",
+          "title": "feat(launcher): add interactive song folder management",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T12:24:39Z"
+        },
+        {
+          "sha": "a78f3a531de9011eb73cd8fb923c500f170c7f29",
+          "title": "feat(launcher): improve gamepad navigation and controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T12:58:17Z"
+        },
+        {
+          "sha": "1bc27d99fc15d8fd47d4d5dd7b87884dd6a6125f",
+          "title": "feat(launcher): optimize fullscreen layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:14:07Z"
+        },
+        {
+          "sha": "6bba70087c5820e78cf36f2fb5eb387fa7d1069d",
+          "title": "feat(launcher): complete gamepad settings controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:51:24Z"
+        },
+        {
+          "sha": "3f69daf9f5070584a05827c0bc280930aeecdc0b",
+          "title": "fix(launcher): keep gamepad numeric input integral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:54:09Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 41,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "c7407139563dc08fab0a98507b704b17f74482c0",
+          "title": "Pause Menu hinzugefügt – mit Option fortsetzen udn von vorn",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T18:10:00Z"
+        },
+        {
+          "sha": "567ea7eb8214806b373cb5c722f5b4e921523962",
+          "title": "Add workflow_dispatch trigger to main.yml",
+          "author": "MarlonAdam0707",
+          "authoredAt": "2026-12-20T18:24:46Z"
+        },
+        {
+          "sha": "a34056931ad839e2b54947a2cfe882690d13bfe6",
+          "title": "Interaktive Ordner-Auswahl",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:25:25Z"
+        },
+        {
+          "sha": "8386e13912347d950e92f61bdf3cf478022217b7",
+          "title": "Ui Update 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T19:46:58Z"
+        },
+        {
+          "sha": "f13520e157507cfa9ed9c66a30b14a7176220624",
+          "title": "Modern UI Theme ver 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:11:36Z"
+        },
+        {
+          "sha": "3376c1d1ecda222294a213502739624a9b9d2146",
+          "title": "Ui Update 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T20:42:31Z"
+        },
+        {
+          "sha": "c3a513d49cd452f53c8f18a0e8d1c525f0f24247",
+          "title": "Apple Ui Step 1",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:08:32Z"
+        },
+        {
+          "sha": "e267fa52e2fcaa73753d799f0d5a5f469fb8dda6",
+          "title": "Aple Ui Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:16:27Z"
+        },
+        {
+          "sha": "965d4be169cafa068a0ce0709e54ae7af608728f",
+          "title": "Apple Ui 2.0 Step 2",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:39:59Z"
+        },
+        {
+          "sha": "e1c21f428073889da3b07d9ec25abf6731220dfa",
+          "title": "Apple Ui ver 3",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T21:55:53Z"
+        },
+        {
+          "sha": "18bc368c055200bc7f449ddcc6d8ab5d409bf9c8",
+          "title": "Apple Ui ver 3.0 Font Update to Inter",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:14:10Z"
+        },
+        {
+          "sha": "44140c0f533146c2455e107429d5675bbfe825f2",
+          "title": "Apple UI ver 3.0 Roulette update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T22:30:50Z"
+        },
+        {
+          "sha": "7f3e52d444d7e2282df05e579c2ddb2e86218480",
+          "title": "Apple Ui ver 3 Icons and 4k Scaling fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:10:51Z"
+        },
+        {
+          "sha": "1c9cc27ff9df65428a8a829149c7803616b3e22d",
+          "title": "Settings update and fixes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-20T23:35:51Z"
+        },
+        {
+          "sha": "78387a8341003978c68f4f981878cf23483c6978",
+          "title": "ettings update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T00:03:45Z"
+        },
+        {
+          "sha": "b445367a80d0efd591dfbfc1fe05701a1a2ced5b",
+          "title": "Ultastar Web Launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T02:19:37Z"
+        },
+        {
+          "sha": "8b55b8a9210f0a4cbbdde6399fe02b5578a06cad",
+          "title": "Roulette und Kachel Ansicht, Menü und Design an-",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:26:53Z"
+        },
+        {
+          "sha": "602fd3e98cde7a786c5b2d5617abdd5e5444d8b2",
+          "title": "Vorbereitung für Tauri",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T10:54:25Z"
+        },
+        {
+          "sha": "e71d8a0e0452e97ed367642b6d5906fe58991561",
+          "title": "Update",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:36:10Z"
+        },
+        {
+          "sha": "0a02d14bb7cece1c773ac1e40b30825e6de35dbd",
+          "title": "Managed to run Tauri on Windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:37:58Z"
+        },
+        {
+          "sha": "bbe48a74e4af5c65b3ab0e74640d88a9de3ebf78",
+          "title": "Clean up und prepare for Overlay",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-21T23:58:07Z"
+        },
+        {
+          "sha": "0a2ba91613c27e6340a4a1195dd712e61176bd44",
+          "title": "USDX Overlay läuft im Web",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T00:13:13Z"
+        },
+        {
+          "sha": "eefa905fc22cc15e71326d7717eb360641c3ada2",
+          "title": "Update Overlay for differnet Window sizes, added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T01:43:14Z"
+        },
+        {
+          "sha": "e40522456e9ad9cbe96b8181b22281d3085d1276",
+          "title": "Update of Audio ntegration: New Mics can be added",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T02:20:47Z"
+        },
+        {
+          "sha": "8c3dc4fd00889f33591a2311a5015919345ff73b",
+          "title": "Clean up",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T09:28:26Z"
+        },
+        {
+          "sha": "47a54736bc031a31c159947769cb6791776943e1",
+          "title": "feat(setup): record MVP baseline and project structure",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:35:38Z"
+        },
+        {
+          "sha": "27c957f5268300f4c4a04ddb9da1db665fc8009d",
+          "title": "feat(parser): add UltraStar text song parser",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T12:39:26Z"
+        },
+        {
+          "sha": "9a9bfb6669669d018b8ad7376ec1d4d04d26fa8e",
+          "title": "feat(audio): add pitch detection and note scoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:07:15Z"
+        },
+        {
+          "sha": "f7d118f4c6eac5f7feaae68601f83bde584948b7",
+          "title": "feat(audio): connect CPAL pitch events and song clock",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T13:31:29Z"
+        },
+        {
+          "sha": "fb460b06bebf025821c2ae81efd0d179b31fd30d",
+          "title": "feat(singing-ui): add native MVP singing screen",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T14:51:10Z"
+        },
+        {
+          "sha": "ab604d33a29421eec2336e7deaf29b2323dfe45e",
+          "title": "fix(audio): expose unassigned input channels",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-22T16:14:47Z"
+        },
+        {
+          "sha": "9b5eac4bb799039c6728e857d6395cbe4f7fe680",
+          "title": "fix(parser): accept practical UltraStar song syntax",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:55:21Z"
+        },
+        {
+          "sha": "e4237d61fafff522d85682b27568a42840888f7b",
+          "title": "chore: ignore provided song test files",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T00:58:26Z"
+        },
+        {
+          "sha": "9c1912aba28db8c383a1c887e3ca1c4b14a270c1",
+          "title": "feat(singing-ui): add fullscreen performance layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:13:55Z"
+        },
+        {
+          "sha": "dfba033ec54e45c05b1f19bf995d41b106f8c1c8",
+          "title": "fix(audio): buffer complete YIN analysis windows",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:19:20Z"
+        },
+        {
+          "sha": "c925ae497cc0ef91cca04d8b4ab8c1a851f2bf7b",
+          "title": "fix(sync): align singing playback timelines",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:31:38Z"
+        },
+        {
+          "sha": "320281c271e39326b6c9be2dd6de69ee6a22e5cf",
+          "title": "fix(singing): honor UltraStar fourfold BPM on seek",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T01:56:03Z"
+        },
+        {
+          "sha": "6e663350cf492b1b46bc126662b1888213035b49",
+          "title": "feat(singing): add octave-aware pitch display",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:15:41Z"
+        },
+        {
+          "sha": "c6137cf6c6476e1aaecc66117bfc4e2e92ac3abc",
+          "title": "feat(singing): add pause menu and mic reassignment",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T02:33:41Z"
+        },
+        {
+          "sha": "d976c3261defdc5619540b62c71c925a507632f2",
+          "title": "feat(singing): polish lyrics and add microphone monitoring",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:11:08Z"
+        },
+        {
+          "sha": "0ce8b39d5aea53247cab2ca3c27a2b4808302a06",
+          "title": "feat(multiplayer): add persistent players and singing lanes",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T03:37:15Z"
+        },
+        {
+          "sha": "b341b6de4bcbe77c3f8305ee41b560a499f94254",
+          "title": "fix(ui): stabilize roulette media previews",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T04:03:41Z"
+        },
+        {
+          "sha": "7e9e18efb5fcc88e78d84b5fb49a46790f4586c0",
+          "title": "feat: improve song metadata and remote library support",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T04:45:52Z"
+        },
+        {
+          "sha": "fa059e9ffffe1e39bea4fcdfc707318ed8d8cfef",
+          "title": "Add local ToonHead player avatars",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:00:35Z"
+        },
+        {
+          "sha": "4c0f25efeb478f846720a864ca18fb500ce6f67f",
+          "title": "Improve player profile editing",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:15:58Z"
+        },
+        {
+          "sha": "1cb1abd08ce60f50f71caa74b55d0ca23d0fb9c2",
+          "title": "feat: add responsive four-player selection tiles",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:31:20Z"
+        },
+        {
+          "sha": "536e97536fe56cf25124a1c656c475c3cbbde7cc",
+          "title": "Improve player setup flow and song header",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T06:17:46Z"
+        },
+        {
+          "sha": "96aee0b17785398d193763e894018af93dcbbd82",
+          "title": "Refine Tauri singing UI layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T06:26:18Z"
+        },
+        {
+          "sha": "90ac51df076b369037faff2c9be3c6c05bedaff3",
+          "title": "Add singing UI mock mode and hit feedback",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:38:28Z"
+        },
+        {
+          "sha": "4dbc375c2300d3e5a756fc4025edf5ac57bc9141",
+          "title": "Add configurable broadcast singing theme",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:50:44Z"
+        },
+        {
+          "sha": "69fb08d6b78d13de1093a2767d5a5fd68a07c570",
+          "title": "Improve singing UI and resolve player color conflicts",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:58:16Z"
+        },
+        {
+          "sha": "9f51f428b60b884f65b2b38141218a541870cb87",
+          "title": "Restyle singing settings and remove legacy launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T08:12:56Z"
+        },
+        {
+          "sha": "02a9118f64f8f167fcced27b2e8b1c3e0a741050",
+          "title": "Improve singing overlays and profile UI",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T08:47:17Z"
+        },
+        {
+          "sha": "c79210eb9cb40b9678dd0797c5797d1906abd385",
+          "title": "Remove level meter stop button from player selection",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T10:44:38Z"
+        },
+        {
+          "sha": "9d8a7752c9dc02c13fe571d7fa5ab0b2bff3d14e",
+          "title": "feat(launcher): create standalone app branch",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T12:49:13Z"
+        },
+        {
+          "sha": "30ae663cc638c978d4c30ef8156a67e867368147",
+          "title": "fix(singing): smooth pitch trace and keep outliers visible",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:13:55Z"
+        },
+        {
+          "sha": "b9372b5077a05e3d797f0141dd5fcddd1a542a62",
+          "title": "fix(singing): animate live pitch feedback smoothly",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:25:15Z"
+        },
+        {
+          "sha": "b84d90f05b8becd8a6fab890f18a2c591aebdd0b",
+          "title": "fix(singing): restore pitch scale and note accents",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:40:43Z"
+        },
+        {
+          "sha": "bcc0458939203c4c415368a75e770cd398954a4a",
+          "title": "fix(singing): prevent lyric overlap and smooth pitch trace",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T17:02:27Z"
+        },
+        {
+          "sha": "135609bd90bae7443491a86a873c711ef3bc702a",
+          "title": "feat(singing): load example charts and constrain chart layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T17:16:34Z"
+        },
+        {
+          "sha": "51b52cf1f3b07e4e102823cd81c58f4988d130a3",
+          "title": "fix(singing): keep notes and lyrics within chart bounds",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:05:00Z"
+        },
+        {
+          "sha": "ce703c139b4f3617c019e27566a384506e453f1a",
+          "title": "feat(singing): add winner screen with refrain playback",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:05:14Z"
+        },
+        {
+          "sha": "0221e80fb69273456100eadb0894a790c21aba65",
+          "title": "fix(avatar): keep avatar color options neutral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:09:48Z"
+        },
+        {
+          "sha": "db3b0a2c5906855e2d93f4ed80efe53a17e46742",
+          "title": "chore(launcher): remove singing mock mode and sample charts",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:19:36Z"
+        },
+        {
+          "sha": "0d61705bb9867a0fa6042641318ccd26b5ceb1a1",
+          "title": "fix(avatar): keep profile color options neutral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:21:46Z"
+        },
+        {
+          "sha": "f91df074f4b663e4d6c82b4433b07f2c5f67b850",
+          "title": "fix(singing): join syllables in main lyrics",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:27:23Z"
+        },
+        {
+          "sha": "9524dd776e4eec5d362bd52e49809fe7703f2c0e",
+          "title": "fix(singing): honor chart word spacing in main lyrics",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:47:56Z"
+        },
+        {
+          "sha": "6054876aea011786351db35e2128bc2f7123306a",
+          "title": "feat(launcher): add gamepad UI controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T10:55:05Z"
+        },
+        {
+          "sha": "ee05f9454596de57dc99d435e6bfb04783833a24",
+          "title": "feat(launcher): add interactive song folder management",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T12:24:39Z"
+        },
+        {
+          "sha": "a78f3a531de9011eb73cd8fb923c500f170c7f29",
+          "title": "feat(launcher): improve gamepad navigation and controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T12:58:17Z"
+        },
+        {
+          "sha": "1bc27d99fc15d8fd47d4d5dd7b87884dd6a6125f",
+          "title": "feat(launcher): optimize fullscreen layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:14:07Z"
+        },
+        {
+          "sha": "6bba70087c5820e78cf36f2fb5eb387fa7d1069d",
+          "title": "feat(launcher): complete gamepad settings controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:51:24Z"
+        },
+        {
+          "sha": "3f69daf9f5070584a05827c0bc280930aeecdc0b",
+          "title": "fix(launcher): keep gamepad numeric input integral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:54:09Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "b341b6de4bcbe77c3f8305ee41b560a499f94254",
+          "title": "fix(ui): stabilize roulette media previews",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T04:03:41Z"
+        },
+        {
+          "sha": "7e9e18efb5fcc88e78d84b5fb49a46790f4586c0",
+          "title": "feat: improve song metadata and remote library support",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T04:45:52Z"
+        },
+        {
+          "sha": "fa059e9ffffe1e39bea4fcdfc707318ed8d8cfef",
+          "title": "Add local ToonHead player avatars",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:00:35Z"
+        },
+        {
+          "sha": "4c0f25efeb478f846720a864ca18fb500ce6f67f",
+          "title": "Improve player profile editing",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:15:58Z"
+        },
+        {
+          "sha": "1cb1abd08ce60f50f71caa74b55d0ca23d0fb9c2",
+          "title": "feat: add responsive four-player selection tiles",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T05:31:20Z"
+        },
+        {
+          "sha": "536e97536fe56cf25124a1c656c475c3cbbde7cc",
+          "title": "Improve player setup flow and song header",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T06:17:46Z"
+        },
+        {
+          "sha": "96aee0b17785398d193763e894018af93dcbbd82",
+          "title": "Refine Tauri singing UI layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T06:26:18Z"
+        },
+        {
+          "sha": "90ac51df076b369037faff2c9be3c6c05bedaff3",
+          "title": "Add singing UI mock mode and hit feedback",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:38:28Z"
+        },
+        {
+          "sha": "4dbc375c2300d3e5a756fc4025edf5ac57bc9141",
+          "title": "Add configurable broadcast singing theme",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:50:44Z"
+        },
+        {
+          "sha": "69fb08d6b78d13de1093a2767d5a5fd68a07c570",
+          "title": "Improve singing UI and resolve player color conflicts",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T07:58:16Z"
+        },
+        {
+          "sha": "9f51f428b60b884f65b2b38141218a541870cb87",
+          "title": "Restyle singing settings and remove legacy launcher",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T08:12:56Z"
+        },
+        {
+          "sha": "02a9118f64f8f167fcced27b2e8b1c3e0a741050",
+          "title": "Improve singing overlays and profile UI",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T08:47:17Z"
+        },
+        {
+          "sha": "c79210eb9cb40b9678dd0797c5797d1906abd385",
+          "title": "Remove level meter stop button from player selection",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T10:44:38Z"
+        },
+        {
+          "sha": "9d8a7752c9dc02c13fe571d7fa5ab0b2bff3d14e",
+          "title": "feat(launcher): create standalone app branch",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T12:49:13Z"
+        },
+        {
+          "sha": "30ae663cc638c978d4c30ef8156a67e867368147",
+          "title": "fix(singing): smooth pitch trace and keep outliers visible",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:13:55Z"
+        },
+        {
+          "sha": "b9372b5077a05e3d797f0141dd5fcddd1a542a62",
+          "title": "fix(singing): animate live pitch feedback smoothly",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:25:15Z"
+        },
+        {
+          "sha": "b84d90f05b8becd8a6fab890f18a2c591aebdd0b",
+          "title": "fix(singing): restore pitch scale and note accents",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T16:40:43Z"
+        },
+        {
+          "sha": "bcc0458939203c4c415368a75e770cd398954a4a",
+          "title": "fix(singing): prevent lyric overlap and smooth pitch trace",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T17:02:27Z"
+        },
+        {
+          "sha": "135609bd90bae7443491a86a873c711ef3bc702a",
+          "title": "feat(singing): load example charts and constrain chart layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-23T17:16:34Z"
+        },
+        {
+          "sha": "51b52cf1f3b07e4e102823cd81c58f4988d130a3",
+          "title": "fix(singing): keep notes and lyrics within chart bounds",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:05:00Z"
+        },
+        {
+          "sha": "ce703c139b4f3617c019e27566a384506e453f1a",
+          "title": "feat(singing): add winner screen with refrain playback",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:05:14Z"
+        },
+        {
+          "sha": "0221e80fb69273456100eadb0894a790c21aba65",
+          "title": "fix(avatar): keep avatar color options neutral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:09:48Z"
+        },
+        {
+          "sha": "db3b0a2c5906855e2d93f4ed80efe53a17e46742",
+          "title": "chore(launcher): remove singing mock mode and sample charts",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:19:36Z"
+        },
+        {
+          "sha": "0d61705bb9867a0fa6042641318ccd26b5ceb1a1",
+          "title": "fix(avatar): keep profile color options neutral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:21:46Z"
+        },
+        {
+          "sha": "f91df074f4b663e4d6c82b4433b07f2c5f67b850",
+          "title": "fix(singing): join syllables in main lyrics",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:27:23Z"
+        },
+        {
+          "sha": "9524dd776e4eec5d362bd52e49809fe7703f2c0e",
+          "title": "fix(singing): honor chart word spacing in main lyrics",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T00:47:56Z"
+        },
+        {
+          "sha": "6054876aea011786351db35e2128bc2f7123306a",
+          "title": "feat(launcher): add gamepad UI controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T10:55:05Z"
+        },
+        {
+          "sha": "ee05f9454596de57dc99d435e6bfb04783833a24",
+          "title": "feat(launcher): add interactive song folder management",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T12:24:39Z"
+        },
+        {
+          "sha": "a78f3a531de9011eb73cd8fb923c500f170c7f29",
+          "title": "feat(launcher): improve gamepad navigation and controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T12:58:17Z"
+        },
+        {
+          "sha": "1bc27d99fc15d8fd47d4d5dd7b87884dd6a6125f",
+          "title": "feat(launcher): optimize fullscreen layout",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:14:07Z"
+        },
+        {
+          "sha": "6bba70087c5820e78cf36f2fb5eb387fa7d1069d",
+          "title": "feat(launcher): complete gamepad settings controls",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:51:24Z"
+        },
+        {
+          "sha": "3f69daf9f5070584a05827c0bc280930aeecdc0b",
+          "title": "fix(launcher): keep gamepad numeric input integral",
+          "author": "Marlon Adam",
+          "authoredAt": "2026-12-24T13:54:09Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "Wiccio/USDX",
+      "branch": "fix/record-assignee-arrows",
+      "head": "09b6161e40aeb917a3f4ea4e2ca8a59fb7bfc534",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "8e52779de7a502f8a17a89c84483beac9ad20357",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 2,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8e52779de7a502f8a17a89c84483beac9ad20357...09b6161e40aeb917a3f4ea4e2ca8a59fb7bfc534",
+      "novelCommits": [
+        {
+          "sha": "09b6161e40aeb917a3f4ea4e2ca8a59fb7bfc534",
+          "title": "Show arrows for record assignee selector",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-23T06:20:27Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "09b6161e40aeb917a3f4ea4e2ca8a59fb7bfc534",
+          "title": "Show arrows for record assignee selector",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-23T06:20:27Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "09b6161e40aeb917a3f4ea4e2ca8a59fb7bfc534",
+          "title": "Show arrows for record assignee selector",
+          "author": "Wiccio",
+          "authoredAt": "2026-12-23T06:20:27Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "weimarer76/USDX",
+      "branch": "mic-open-retry",
+      "head": "1013d9580b253de877c661557ffc4e11494e84c2",
+      "upstreamHead": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+      "comparisonBase": "8e52779de7a502f8a17a89c84483beac9ad20357",
+      "comparisonKind": "outside-usce",
+      "ahead": 14,
+      "behind": 1160,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/8e52779de7a502f8a17a89c84483beac9ad20357...1013d9580b253de877c661557ffc4e11494e84c2",
+      "novelCommits": [
+        {
+          "sha": "1013d9580b253de877c661557ffc4e11494e84c2",
+          "title": "Retry microphones that fail to open before the song starts",
+          "author": "weimarer76",
+          "authoredAt": "2026-12-22T16:59:38Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 13,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "1013d9580b253de877c661557ffc4e11494e84c2",
+          "title": "Retry microphones that fail to open before the song starts",
+          "author": "weimarer76",
+          "authoredAt": "2026-12-22T16:59:38Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "1013d9580b253de877c661557ffc4e11494e84c2",
+          "title": "Retry microphones that fail to open before the song starts",
+          "author": "weimarer76",
+          "authoredAt": "2026-12-22T16:59:38Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
       }
     }
   ],
