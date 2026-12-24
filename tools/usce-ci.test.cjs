@@ -196,10 +196,30 @@ test('macOS uses the upstream runner, targets and shared compiler cache', () => 
   assert.match(mac, /DEPLOYMENT_TARGET_X86_64: '10\.15'/);
   assert.match(mac, /check-macos-targets\.py/);
   assert.doesNotMatch(mac, /continue-on-error|mac_retry_plan/);
-  const keys = [...mac.matchAll(/^          key: (mac-fpc-.+)$/gm)].map(match => match[1]);
-  assert.equal(keys.length, 2);
-  assert.equal(keys[0], keys[1]);
-  assert.doesNotMatch(keys[0], /matrix\.arch/);
-  assert.match(mac, /if: inputs\.use-caches\n\s+uses: actions\/cache\/restore@v6/);
-  assert.match(mac, /if: inputs\.use-caches && steps\.restore-fpc\.outputs\.cache-hit != 'true' && matrix\.arch == 'arm64'\n\s+uses: actions\/cache\/save@v6/);
+  assert.match(mac, /if: inputs\.use-caches\n +uses: \.\/\.github\/actions\/mac-toolchain/);
+  assert.match(mac, /if: \$\{\{ !inputs\.use-caches \}\}\n +run: \|[\s\S]*make -C dists\/macos/);
+  const action = fs.readFileSync(path.join(__dirname, '../.github/actions/mac-toolchain/action.yml'), 'utf8');
+  assert.match(action, /key: mac-source-v1-\$\{\{ steps.host.outputs.major \}\}-\$\{\{ inputs.arch \}\}/);
+  const fpc = action.split('key: mac-fpc-')[1].split('\n')[0];
+  assert.match(fpc, /steps.host.outputs.major.*make_fpc.sh.*DEPLOYMENT_TARGET_ARM64.*DEPLOYMENT_TARGET_X86_64/);
+  assert.doesNotMatch(fpc, /inputs.arch/);
+  assert.match(action, /cache-hit != 'true' && inputs.arch == 'arm64'\n +uses: actions\/cache\/save@v6/);
+  for (const id of ['cache-dependencies', 'mac-downloads', 'restore-fpc']) {
+    assert.ok(action.includes('key: ${{ steps.' + id + '.outputs.cache-primary-key }}'));
+  }
+  const stages = ['Download and verify dependencies', 'Save verified downloads before compilation',
+    'Build Dependencies', 'Save compiled dependencies', 'Restore FPC', 'Build FPC', 'Cache FPC'];
+  let last = -1;
+  for (const stage of stages) {
+    const index = action.indexOf('- name: ' + stage);
+    assert.ok(index > last, stage);
+    last = index;
+  }
+  const warm = fs.readFileSync(path.join(__dirname, '../.github/workflows/warm-mac.yml'), 'utf8');
+  assert.match(warm, /branches: \[main\]/);
+  assert.match(warm, /if: github.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(warm, /pull_request|: write/);
+  assert.match(warm, /workflow_dispatch' && '\["macos-15","macos-26","xcode-27"\]' \|\| '\["macos-26","xcode-27"\]'/);
+  for (const target of mac.match(/DEPLOYMENT_TARGET_\w+: '[^']+'/g)) assert.ok(warm.includes(target));
+  assert.ok(warm.includes('uses: ./.github/actions/mac-toolchain'));
 });

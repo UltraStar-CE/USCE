@@ -1,0 +1,74 @@
+name: macOS build dependencies
+description: Restore or build the native libraries and both FPC targets.
+inputs:
+  arch:
+    description: Target processor
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Identify the macOS version
+      id: host
+      shell: bash
+      run: echo "major=$(sw_vers -productVersion | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+    - name: Restore compiled dependencies
+      id: cache-dependencies
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ github.workspace }}/dists/macos/prefix/${{ inputs.arch }}
+        key: mac-source-v1-${{ steps.host.outputs.major }}-${{ inputs.arch }}-${{ inputs.arch == 'arm64' && env.DEPLOYMENT_TARGET_ARM64 || env.DEPLOYMENT_TARGET_X86_64 }}-${{ hashFiles('dists/macos/tasks.sh', 'dists/macos/*.patch') }}
+    # Only verified source downloads can be reused across Mac versions and architectures.
+    - name: Restore dependency downloads
+      id: mac-downloads
+      if: steps.cache-dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: dists/macos/deps/dl
+        key: mac-downloads-v1-${{ hashFiles('dists/macos/tasks.sh') }}
+    - name: Download and verify dependencies
+      if: steps.cache-dependencies.outputs.cache-hit != 'true'
+      working-directory: dists/macos
+      shell: bash
+      run: ./tasks.sh dl
+    - name: Save verified downloads before compilation
+      if: steps.cache-dependencies.outputs.cache-hit != 'true' && steps.mac-downloads.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: dists/macos/deps/dl
+        key: ${{ steps.mac-downloads.outputs.cache-primary-key }}
+    - name: Build Dependencies
+      env:
+        ARCH: ${{ inputs.arch }}
+        MACOSX_DEPLOYMENT_TARGET: ${{ inputs.arch == 'arm64' && env.DEPLOYMENT_TARGET_ARM64 || env.DEPLOYMENT_TARGET_X86_64 }}
+      if: steps.cache-dependencies.outputs.cache-hit != 'true'
+      working-directory: dists/macos
+      shell: bash
+      run: |
+        brew install meson nasm
+        ./tasks.sh all_deps
+        brew uninstall meson nasm
+    - name: Save compiled dependencies
+      if: steps.cache-dependencies.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ github.workspace }}/dists/macos/prefix/${{ inputs.arch }}
+        key: ${{ steps.cache-dependencies.outputs.cache-primary-key }}
+    - name: Restore FPC
+      id: restore-fpc
+      uses: actions/cache/restore@v6
+      with:
+        path: fpc
+        key: mac-fpc-${{ steps.host.outputs.major }}-${{ hashFiles('dists/macos/make_fpc.sh') }}-${{ env.DEPLOYMENT_TARGET_ARM64 }}-${{ env.DEPLOYMENT_TARGET_X86_64 }}
+    - name: Build FPC
+      if: steps.restore-fpc.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        brew install fpc
+        INSTALL_PREFIX="$GITHUB_WORKSPACE/fpc" bash dists/macos/make_fpc.sh
+        brew uninstall fpc
+    - name: Cache FPC
+      if: steps.restore-fpc.outputs.cache-hit != 'true' && inputs.arch == 'arm64'
+      uses: actions/cache/save@v6
+      with:
+        path: fpc
+        key: ${{ steps.restore-fpc.outputs.cache-primary-key }}
