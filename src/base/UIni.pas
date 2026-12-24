@@ -172,6 +172,8 @@ type
       Debug:          integer;
       AVDelay:        integer;
       MicDelay:       integer;
+      EditorMidiLeadMs: integer;
+      EditorClickLeadMs: integer;
 
       // Graphics
       MaxFramerate:   byte;
@@ -1886,6 +1888,8 @@ begin
         Break;
       end;
   end;
+  EditorMidiLeadMs := IniFile.ReadInteger('Editor', 'MidiPreviewLeadMs', 0);
+  EditorClickLeadMs := IniFile.ReadInteger('Editor', 'ClickLeadMs', 0);
 
   // Read Users Info (Network)
   DataBase.ReadUsers;
@@ -2189,6 +2193,8 @@ begin
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
     // Stable builds still use the independent View_* settings.
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
+    IniFile.WriteInteger('Editor', 'MidiPreviewLeadMs', EditorMidiLeadMs);
+    IniFile.WriteInteger('Editor', 'ClickLeadMs', EditorClickLeadMs);
 
     // MaxFramerate
     IniFile.WriteString('Graphics', 'MaxFramerate', IMaxFramerate[MaxFramerate]);

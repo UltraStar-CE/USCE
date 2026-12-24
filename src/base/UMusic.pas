@@ -691,6 +691,7 @@ function  MediaManager: TInterfaceList;
 
 procedure DumpMediaInterfaces();
 
+
 function FindNote(beat: integer): TPos;
 function IsUnpitchedNote(NoteType: TNoteType): boolean;
 function HasStandardScoreFactors: boolean;
