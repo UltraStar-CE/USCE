@@ -1078,7 +1078,8 @@ var
       end;
     finally
       if (Id <> AUDIO_INPUT_SDL) then
-        Ini.SetPendingAudioInput('');
+        // A failed manual retry must not re-enable a previously hung driver.
+        Ini.SetPendingAudioInput(CrashedAudioInputId);
     end;
   end;
 
@@ -1253,11 +1254,8 @@ begin
   Configured := Ini.AudioInput;
   if Configured = '' then Configured := AUDIO_INPUT_SDL;
   if (CrashedAudioInputId <> '') then
-  begin
-    Log.LogError('The last start of USCE did not finish starting audio input ' +
-        CrashedAudioInputId + ' (crash or hang). Skipping it this time.', 'AudioInput');
-    Ini.SetPendingAudioInput('');
-  end;
+    Log.LogError('A previous start of USCE did not finish starting audio input ' +
+        CrashedAudioInputId + ' (crash or hang). Skipping it until a driver is chosen.', 'AudioInput');
 
   StartFirstWorkingAudioInput(AudioInputFallbackOrder(Configured), CrashedAudioInputId, aimFast, Reason);
 
@@ -1278,6 +1276,17 @@ var
   Dummy:  UTF8String;
   Module: IAudioInput;
 
+  procedure SaveSelection;
+  begin
+    Ini.AudioInput := NewId;
+    Ini.SaveRecordingAssignments;
+    if CrashedAudioInputId <> '' then
+    begin
+      Ini.SetPendingAudioInput('');
+      CrashedAudioInputId := '';
+    end;
+  end;
+
   function SwitchError(): UTF8String;
   begin
     if (ActiveAudioInputId = '') then
@@ -1295,7 +1304,8 @@ begin
 
   if (NewId = OldId) and assigned(DefaultAudioInput) then
   begin
-    Ini.AudioInput := NewId;
+    if (Ini.AudioInput <> NewId) or (CrashedAudioInputId <> '') then
+      SaveSelection;
     Result := true;
     Exit;
   end;
@@ -1332,10 +1342,7 @@ begin
 
   if Result then
   begin
-    // Explicitly selecting a working PortAudio backend clears the crash guard.
-    if Pos('PortAudio.', NewId) = 1 then CrashedAudioInputId := '';
-    Ini.AudioInput := NewId;
-    Ini.SaveRecordingAssignments;
+    SaveSelection;
     Exit;
   end;
 
