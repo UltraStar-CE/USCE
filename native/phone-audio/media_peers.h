@@ -29,6 +29,7 @@ struct MediaPeer {
 
 struct MediaPeers {
   std::map<std::string, std::shared_ptr<MediaPeer>> peers;
+  std::string lastServed;
   std::deque<std::string> cancellations;
   bool sealed = true;
   uint64_t serial = 0;
@@ -45,6 +46,7 @@ struct MediaPeers {
       if (sealed) {
         for (auto &entry : peers) drop(entry.second);
         peers.clear();
+        lastServed.clear();
       }
       return;
     }
@@ -123,20 +125,27 @@ struct MediaPeers {
     peers.emplace(id, std::move(peer));
   }
 
+  std::string pollCancellation() {
+    Json cancel = {{"type","song.preview.cancel"},{"protocol",1},{"requestId",cancellations.front()}};
+    cancellations.pop_front();
+    return cancel.dump();
+  }
+
   std::string poll() {
-    if (!cancellations.empty()) {
-      Json cancel = {{"type","song.preview.cancel"},{"protocol",1},{"requestId",cancellations.front()}};
-      cancellations.pop_front();
-      return cancel.dump();
-    }
-    for (auto it = peers.begin(); it != peers.end(); ++it) {
+    if (!cancellations.empty()) return pollCancellation();
+    // The last sender may have left. Resume by key and visit each peer at most once.
+    auto next = peers.upper_bound(lastServed);
+    for (auto remaining = peers.size(); remaining > 0; --remaining) {
+      if (next == peers.end()) next = peers.begin();
+      auto it = next++;
       auto p = it->second;
       std::unique_lock<std::mutex> guard(p->mutex);
       if (p->closed || (!p->dc && Clock::now() - p->created > std::chrono::seconds(15))) {
         guard.unlock();
         drop(p);
         peers.erase(it);
-        break;
+        if (!cancellations.empty()) return pollCancellation();
+        continue;
       }
       if (p->input.empty()) continue;
       auto text = std::move(p->input.front());
@@ -187,6 +196,7 @@ struct MediaPeers {
         if (!bytes.is_number_integer() || bytes <= 0 || bytes > 262144) continue;
         out["bytes"] = bytes;
       } else continue;
+      lastServed = it->first;
       return out.dump();
     }
     return {};
