@@ -161,6 +161,7 @@ type
       VoiceNameEditMode:              boolean;
       VoiceCountEditMode:              boolean;
       BPMEditMode:             boolean;
+      BoundaryEditMode:        boolean;
       PianoEditMode:           boolean;
 
       PianoKeysLow: TPianoKeyArray;
@@ -482,6 +483,7 @@ type
       procedure OnShowFinish; override;
       function  ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       function  ParseInputEditText(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
+      function  ParseInputEditBoundary(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
       function  ParseInputEditBPM(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
       function  ParseInputEditPiano(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
       procedure ApplyTone(NewTone: Integer);
@@ -615,6 +617,8 @@ begin
   begin
     Result := ParseInputEditBPM(PressedKey, CharCode, PressedDown)
   end
+  else if BoundaryEditMode then
+    Result := ParseInputEditBoundary(PressedKey, CharCode, PressedDown)
   else
   begin
 
@@ -2140,9 +2144,20 @@ begin
       StartTextInput;
     end;
 
+    if (Interaction = StartTagSlideId) or (Interaction = EndTagSlideId) then
+    begin
+      if Interaction = StartTagSlideId then
+        CurrentEditText := ifthen(CurrentSong.Start <> 0, FloatToStr(CurrentSong.Start), '')
+      else
+        CurrentEditText := ifthen(CurrentSong.Finish > 0, IntToStr(CurrentSong.Finish), '');
+      CurrentSlideId := Interaction;
+      editLengthText := LengthUTF8(CurrentEditText);
+      TextPosition := editLengthText;
+      BoundaryEditMode := true;
+      StartTextInput;
+    end;
+
     // Interaction = 13 // GAPSlideId
-    // Interaction = 14 // StartTagSlideId
-    // Interaction = 15 // EndTagSlideId
     // Interaction = 16 // PreviewSlideId
     // Interaction = 17 // RelativeSlideId
 
@@ -3086,6 +3101,81 @@ begin
   end; //if (PressedDown)
 end;
 
+function TScreenEditSub.ParseInputEditBoundary(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
+var
+  NewStart: real;
+  NewFinish: integer;
+  IsStart: boolean;
+begin
+  Result := true;
+  if not PressedDown then Exit;
+  IsStart := CurrentSlideId = StartTagSlideId;
+  // START is in seconds, END in whole milliseconds. Store the local separator
+  // while editing so FloatToStr and TryStrToFloat agree on every platform.
+  if IsStart and ((CharCode = 44) or (CharCode = 46)) and
+     (Pos(DecimalSeparator, CurrentEditText) = 0) then
+    CharCode := Ord(DecimalSeparator)
+  else if (CharCode < 48) or (CharCode > 57) then
+  begin
+    case PressedKey of
+      SDLK_ESCAPE, SDLK_RETURN, SDLK_KP_ENTER, SDLK_F5:
+        begin
+          if PressedKey <> SDLK_ESCAPE then
+          begin
+            if IsStart then
+            begin
+              NewStart := 0;
+              if (CurrentEditText <> '') and not TryStrToFloat(CurrentEditText, NewStart) then Exit;
+              if (NewStart < 0) or (NewStart > High(Integer) / 1000) or
+                 ((CurrentSong.Finish > 0) and (NewStart * 1000 >= CurrentSong.Finish)) then Exit;
+              if NewStart <> CurrentSong.Start then
+              begin
+                CopyToUndo;
+                CurrentSong.Start := NewStart;
+              end;
+            end
+            else
+            begin
+              NewFinish := 0;
+              if (CurrentEditText <> '') and not TryStrToInt(CurrentEditText, NewFinish) then Exit;
+              if (NewFinish < 0) or ((NewFinish > 0) and (NewFinish <= CurrentSong.Start * 1000)) then Exit;
+              if NewFinish <> CurrentSong.Finish then
+              begin
+                CopyToUndo;
+                CurrentSong.Finish := NewFinish;
+              end;
+            end;
+          end;
+          BoundaryEditMode := false;
+          StopTextInput;
+          editLengthText := 0;
+          TextPosition := -1;
+          CurrentSlideId := -1;
+        end;
+      SDLK_BACKSPACE:
+        if TextPosition > 0 then
+        begin
+          UTF8Delete(CurrentEditText, TextPosition, 1);
+          Dec(TextPosition);
+          Dec(editLengthText);
+        end;
+      SDLK_DELETE:
+        if TextPosition < editLengthText then
+        begin
+          UTF8Delete(CurrentEditText, TextPosition + 1, 1);
+          Dec(editLengthText);
+        end;
+      SDLK_RIGHT: if TextPosition < editLengthText then Inc(TextPosition);
+      SDLK_LEFT: if TextPosition > 0 then Dec(TextPosition);
+    end;
+    Exit;
+  end;
+  if editLengthText >= 20 then Exit;
+  Insert(UCS4ToUTF8String(CharCode), CurrentEditText, TextPosition + 1);
+  Inc(editLengthText);
+  Inc(TextPosition);
+end;
+
 procedure TScreenEditSub.ApplyTone(NewTone: Integer);
 begin
   if not Assigned(CurrentSong) then Exit;
@@ -3332,6 +3422,7 @@ begin
       VoiceNameEditMode := false;
       VoiceCountEditMode := false;
       BPMEditMode := false;
+      BoundaryEditMode := false;
 
       BackupEditText := CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote[CurrentTrack]].Text;
       CurrentEditText := BackupEditText;
@@ -6599,6 +6690,7 @@ begin
   VoiceNameEditMode := false;
   VoiceCountEditMode := false;
   BPMEditMode := false;
+  BoundaryEditMode := false;
   StopTextInput;
 
   editLengthText := 0;
@@ -6818,6 +6910,7 @@ begin
      CreatorEditMode or
      VoiceNameEditMode or
      VoiceCountEditMode or
+     BoundaryEditMode or
      BPMEditMode then
   begin
     if TextPosition >= 0 then
