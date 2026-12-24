@@ -3,7 +3,7 @@ program remote_media_transfer_test;
 uses {$IFDEF UNIX}cthreads,{$ENDIF} Classes, SysUtils, fpjson, base64, FPImage,
  FPWritePNG, FPWriteJPEG, FPReadJPEG, URemoteCover, URemoteMediaTransfer;
 
-procedure CheckCover(const Ext: string);
+procedure CheckCover(const Ext: string; PNG: boolean);
 var
  Path: string;
  Original, Decoded: TFPMemoryImage;
@@ -32,7 +32,7 @@ begin
  Path := Path + Ext;
  Original := TFPMemoryImage.Create(512, 256);
  Decoded := TFPMemoryImage.Create(0, 0);
- if Ext = '.png' then Writer := TFPWriterPNG.Create else Writer := TFPWriterJPEG.Create;
+ if PNG then Writer := TFPWriterPNG.Create else Writer := TFPWriterJPEG.Create;
  Reader := TFPReaderJPEG.Create;
  Buf := TMemoryStream.Create;
  try
@@ -40,6 +40,8 @@ begin
   Assert(CoverFileAvailable(Path));
   Transfer := TRemoteMediaTransfer.Create('cover', Path, 'image/png', 0, -1, true);
   try
+   Assert(Transfer.Peek(false) = nil);
+   Assert(not Transfer.CoverRunning);
    Message := AwaitMeta;
    Assert(Message.Get('contentType', '') = 'image/jpeg');
    Assert(Message.Get('contentLength', 0) <= RemoteCoverBytes);
@@ -83,11 +85,45 @@ begin
  end;
 end;
 
+procedure CheckLargeJPEG;
+var
+ Original: TFPMemoryImage;
+ Writer: TFPWriterJPEG;
+ Input, Thumb: TMemoryStream;
+begin
+ Input := TMemoryStream.Create;
+ Original := TFPMemoryImage.Create(3000, 3000);
+ Writer := TFPWriterJPEG.Create;
+ try
+  Original.SaveToStream(Input, Writer);
+  Input.Position := 0;
+  Thumb := CoverThumbnail(Input, 'large.jpg');
+  try Assert((Thumb.Size > 0) and (Thumb.Size <= RemoteCoverBytes)); finally Thumb.Free; end;
+  Writer.ProgressiveEncoding := true;
+  Input.Clear;
+  Original.SaveToStream(Input, Writer);
+  Input.Position := 0;
+  try
+   CoverThumbnail(Input, 'large.jpg').Free;
+   Assert(false, 'Oversized progressive JPEG should retain the original limit');
+  except
+   on E: EReadError do Assert(E.Message = 'invalid_cover_dimensions');
+  end;
+ finally
+  Writer.Free;
+  Original.Free;
+  Input.Free;
+ end;
+end;
+
 var Path: string; Stream: TFileStream; Transfer: TRemoteMediaTransfer;
  Data, Received: RawByteString; Message: TJSONObject;
 begin
- CheckCover('.jpg');
- CheckCover('.png');
+ CheckCover('.jpg', false);
+ CheckCover('.png', true);
+ CheckCover('.jpg', true);
+ CheckCover('.png', false);
+ CheckLargeJPEG;
  Path := GetTempFileName;
  try
   Data := StringOfChar('x', 70000);

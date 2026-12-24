@@ -42,6 +42,32 @@ begin
   Result := (Ext = '.jpg') or (Ext = '.jpeg') or (Ext = '.png');
 end;
 
+// Only baseline JPEGs get the larger budget. Skip complete metadata segments
+// so an embedded thumbnail cannot disguise a progressive main image.
+function BaselineJPEG(Input: TMemoryStream): boolean;
+var
+  Marker: Byte;
+  Len: Word;
+begin
+  Result := false;
+  Input.Position := 2; // JPEG signature already checked
+  while Input.Position < Input.Size do
+  begin
+    if Input.ReadByte <> $FF then Exit;
+    repeat Marker := Input.ReadByte until Marker <> $FF;
+    case Marker of
+      $C0: Exit(true);
+      $C4, $DB, $DD, $E0..$EF, $FE:
+        begin
+          Len := BEtoN(Input.ReadWord);
+          if Len < 2 then Exit;
+          Input.Seek(Len - 2, soCurrent);
+        end;
+      else Exit;
+    end;
+  end;
+end;
+
 function CoverThumbnail(Source: TStream; const FileName: string): TMemoryStream;
 var
   Reader: TFPCustomImageReader;
@@ -65,17 +91,25 @@ begin
     // Probe and decode the same bytes even if a library refresh replaces the file.
     Input.CopyFrom(Source, InputBytes);
     Input.Position := 0;
-    if SameText(ExtractFileExt(FileName), '.png') then
-      Reader := TFPReaderPNG.Create
-    else
+    Reader := TFPReaderJPEG.Create;
+    if Reader.CheckContents(Input) then
     begin
-      Reader := TFPReaderJPEG.Create;
       TFPReaderJPEG(Reader).MinWidth := RemoteCoverEdge;
       TFPReaderJPEG(Reader).MinHeight := RemoteCoverEdge;
+    end
+    else
+    begin
+      FreeAndNil(Reader);
+      Reader := TFPReaderPNG.Create;
+      if not Reader.CheckContents(Input) then raise EReadError.Create('unsupported_cover');
     end;
+    Input.Position := 0;
     Size := Reader.ImageSize(Input);
+    // Baseline JPEG is downscaled during decode. PNG and progressive JPEG
+    // can require full-resolution storage, so keep the smaller pixel limit.
     if (Size.X <= 0) or (Size.Y <= 0) or (Size.X > 4096) or (Size.Y > 4096) or
-       (Int64(Size.X) * Size.Y > 4194304) then
+       ((Int64(Size.X) * Size.Y > 4194304) and
+        not ((Reader is TFPReaderJPEG) and BaselineJPEG(Input))) then
       raise EReadError.Create('invalid_cover_dimensions');
     Input.Position := 0;
     Original := TFPMemoryImage.Create(0, 0);
