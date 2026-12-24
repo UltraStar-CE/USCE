@@ -287,7 +287,7 @@ type
       procedure SaveRecordingAssignments;
       procedure SaveNames;
       function LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean = false): TPartyOptionValues;
-      procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
+      procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues; Board: boolean = false);
       procedure RememberUsedNames(const Values: array of UTF8String);
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
       function ReloadNames: boolean;
@@ -2415,7 +2415,8 @@ begin
 end;
 
 const
-  PartyRandomOptionsSection = 'PartyRandomOptions'; // legacy settings used by board tiles
+  PartyRandomOptionsSection = 'PartyRandomOptions'; // shared in 2026.12.1, read only
+  PartyBoardSection = 'PartyBoardOptions';
   PartyRandomPoolSection = 'PartyRandomPool';
 
 function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean): TPartyOptionValues;
@@ -2423,13 +2424,36 @@ var
   IniFile: TMemIniFile;
   I: integer;
   Section: string;
+  // 2026.12.1 saved a full neutral form even when the phone organizer
+  // changed nothing. Preserve partial files and any non-default setting.
+  function LegacyDefaults: boolean;
+  var
+    Item: TPartyModeOption;
+    Neutral: integer;
+  begin
+    Result := false;
+    for Item in Options do
+    begin
+      if (Item.CoverageFor <> '') or (Item.Key = 'blind_lead') then Continue;
+      if (Item.Key = 'choir') and not IniFile.ValueExists(Section, Item.Key) then Continue;
+      Neutral := Item.DefaultValue;
+      if Item.RandomValue <> 0 then Neutral := Item.Values[0];
+      if Item.Key = 'personal_performance' then Neutral := 0;
+      if IniFile.ReadInteger(Section, Item.Key, -1) <> Neutral then Exit;
+    end;
+    Result := true;
+  end;
 begin
   Result := nil;
   if Length(Options) = 0 then Exit;
   IniFile := TMemIniFile.Create(FileName.ToNative);
   try
-    Section := PartyRandomOptionsSection;
-    if not Board and IniFile.SectionExists(PartyRandomPoolSection) then Section := PartyRandomPoolSection;
+    if Board then Section := PartyBoardSection else Section := PartyRandomPoolSection;
+    if not IniFile.SectionExists(Section) then
+    begin
+      Section := PartyRandomOptionsSection;
+      if not Board and LegacyDefaults then Exit(ResolvePartyOptions(Options, nil));
+    end;
     SetLength(Result, Length(Options));
     for I := 0 to High(Options) do
     begin
@@ -2444,8 +2468,9 @@ begin
   Result := ResolvePartyOptions(Options, Result);
 end;
 
-procedure TIni.SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
+procedure TIni.SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues; Board: boolean);
 var
+  Section: string;
   IniFile: TIniFile;
   Resolved: TPartyOptionValues;
   I: integer;
@@ -2456,8 +2481,9 @@ begin
   PreviousAge := FileAge(FileName.ToNative);
   IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SavePartyRandomOptions');
   try
+    if Board then Section := PartyBoardSection else Section := PartyRandomPoolSection;
     for I := 0 to High(Options) do
-      IniFile.WriteInteger(PartyRandomPoolSection, Options[I].Key, Resolved[I]);
+      IniFile.WriteInteger(Section, Options[I].Key, Resolved[I]);
   finally
     IniFile.Free;
   end;

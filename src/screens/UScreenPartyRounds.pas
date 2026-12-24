@@ -497,7 +497,11 @@ begin
   begin
     Party.FormationDefaults := Copy(FRandomSettings);
     if Party.StartTicTacToe then
-      FadeTo(@ScreenPartyTicTacToe, SoundLib.Start)
+    begin
+      I := RoundOptionsMode(Party_Round_Random);
+      if I >= 0 then Ini.SavePartyRandomOptions(Party.Modes[I].Options, FRandomSettings, true);
+      FadeTo(@ScreenPartyTicTacToe, SoundLib.Start);
+    end
     else
       ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_MODES_FOR_CURRENT_SETUP'));
     Exit;

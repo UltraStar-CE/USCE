@@ -401,6 +401,7 @@ uses
   UMusic,
   USong,
   USongs,
+  UPartySongPool,
   UNote,
   UPartyAudience,
   UPartyQuizRules,
@@ -859,9 +860,9 @@ begin
       if Modes[Custom].Options[J].RandomValue = 0 then Continue;
       if ((Key = 'pass_mic') or (Key = 'pass_medley')) and
          (not CanPass or not HasSingingInputs(Teams, 1)) then Continue;
-      if (Key = 'team_voices') and
-         ((Settings[J] > MaxVoices) or not HasSingingInputs(Teams, Settings[J])) then Continue;
+      if (Key = 'team_voices') and (Settings[J] > MaxVoices) then Continue;
       if ((Key = 'shared_lines') or (Key = 'choir')) and (MaxVoices < 2) then Continue;
+      if (Key = 'shared_lines') and not HasSingingInputs(Teams, 2) then Continue;
       if (Key = 'choir') and not HasChoirCandidates(Teams) then Continue;
       if ((Key = 'handicap') or (Key = 'blind_lead')) and (Length(Teams) < 2) then Continue;
       Consider(Length(Modes) + J);
@@ -1069,8 +1070,8 @@ end;
   has to be added by AddTeam and AddPlayer }
 function TPartyGame.StartGame(Rounds: ARounds; const Options: TPartyRoundOptionValues): Boolean;
   var
-    I, Mode, Custom: integer;
-    Settings: TPartyOptionValues;
+    I, J, Mode, Custom: integer;
+    Settings, PoolSettings: TPartyOptionValues;
     UsesPerformance: boolean;
 begin
   Result := false;
@@ -1101,7 +1102,16 @@ begin
       if (Mode = Party_Round_Random) and (Custom >= 0) then
       begin
         // Only Random may replace the selected singing rules with a quiz or audience activity.
-        Settings := ResolvePartyOptions(RandomPartySchema(Modes[Custom].Options), FormationDefaults);
+        // Probe the chosen library, folder or playlist once for the whole draw.
+        if PoolSettings = nil then
+        begin
+          PoolSettings := ResolvePartyOptions(RandomPartySchema(Modes[Custom].Options), FormationDefaults);
+          for J := 0 to High(PoolSettings) do
+            if (Modes[Custom].Options[J].Key = 'team_voices') and (PoolSettings[J] > 1) and
+               (not HasSingingInputs(Teams, PoolSettings[J]) or
+                not PartyPoolHasVoices(PoolSettings[J])) then PoolSettings[J] := 1;
+        end;
+        Settings := Copy(PoolSettings);
         Mode := DrawSessionMode(Custom, Settings);
         if (Mode >= 0) and (Mode <> Custom) then
           Settings := ActivitySettings(Modes[Mode], Modes[Custom], Settings);
@@ -1595,19 +1605,13 @@ end;
 
 function TPartyGame.RemainingRoundsAllow(Candidate: TPartyGame): boolean;
 var
-  RoundIndex, MaxVoices: integer;
-  CanPass: boolean;
+  RoundIndex: integer;
 begin
   if not CanEditRoster or (Length(Candidate.Teams) < Party_Teams_Min) then Exit(false);
-  SingingCapacity(Candidate.Teams, MaxVoices, CanPass);
+  // A departing singer must not strand the party. Keep manual voice and
+  // handoff rules and let the round preflight offer the host a Duel.
   for RoundIndex := CurRound + 1 to High(Rounds) do
-    with Rounds[RoundIndex] do
-    begin
-      if not Candidate.RosterFitsMode(Modes[Mode]) then Exit(false);
-      if RandomChallenge then Continue;
-      if ConfiguredPlan.PassMic and not CanPass then Exit(false);
-      if ConfiguredPlan.Voices > MaxVoices then Exit(false);
-    end;
+    if not Candidate.RosterFitsMode(Modes[Rounds[RoundIndex].Mode]) then Exit(false);
   Result := true;
 end;
 
@@ -2887,9 +2891,22 @@ end;
 function TPartyGame.RoundBlockReason: UTF8String;
 var
   Team, Voice, Index, Slot, ChoirOption, Option: integer;
-  HasParticipant, HandoffReady, Represented: boolean;
-  Phones: TPartyChoirPhones;
-  Phone: TPartyChoirPhone;
+  HasParticipant, HandoffReady: boolean;
+  function EveryTeamRepresented(const Phones: TPartyChoirPhones): boolean;
+  var
+    Phone: TPartyChoirPhone;
+    TeamIndex: integer;
+    Represented: boolean;
+  begin
+    for TeamIndex := 0 to High(RoundTeams) do
+    begin
+      Represented := false;
+      for Phone in Phones do
+        if Phone.Team = TeamIndex + 1 then Represented := true;
+      if not Represented then Exit(false);
+    end;
+    Result := true;
+  end;
 begin
   Result := '';
   if ActiveMode < 0 then Exit;
@@ -2931,14 +2948,12 @@ begin
   if CurrentModeOption('choir', ChoirOption) and
      (ChoirOption = 2) then
   begin
-    Phones := ChoirPhones(true);
-    for Team := 0 to High(RoundTeams) do
+    if not EveryTeamRepresented(ChoirPhones(true)) then
     begin
-      Represented := false;
-      for Phone in Phones do
-        if Phone.Team = Team + 1 then Represented := true;
-      if Represented then Continue;
-      if not Rounds[CurRound].RandomChallenge then Exit('PARTY_CHOIR_INPUTS_UNAVAILABLE');
+      // A connected phone can resume capture. Let the host retry without
+      // permanently changing the challenge because of one missing window.
+      if not Rounds[CurRound].RandomChallenge or EveryTeamRepresented(ChoirPhones(false)) then
+        Exit('PARTY_CHOIR_INPUTS_UNAVAILABLE');
       // The only phone singer may now be leading or disconnected. Keep
       // the announced race and remove just the optional Choir challenge.
       with Rounds[CurRound] do
