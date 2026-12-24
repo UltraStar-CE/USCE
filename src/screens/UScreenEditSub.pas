@@ -394,6 +394,7 @@ type
       procedure CapitalizeLyrics(SDL_ModState: word);
       procedure DrawMedia;
       procedure PickMedia;
+      procedure ApplyMedia(Id: Integer; const FileName: IPath);
       procedure ChangeMedia(Id, Idx: Integer);
       procedure Undo(SDL_ModState: word);
       procedure LeaveScope(SDL_ModState: word);
@@ -480,7 +481,6 @@ type
       function  GetMidiPitch(NoteTone: Integer): Byte;
 
     public
-      Tex_PrevBackground:      TTexture;
       FadeOut:                 boolean;
 
       constructor Create; override;
@@ -3382,40 +3382,48 @@ begin
   end; //if (PressedDown)
 end;
 
+procedure TScreenEditSub.ApplyMedia(Id: Integer; const FileName: IPath);
+var
+  Image: TTexture;
+begin
+  if Id = MP3SlideId then
+  begin
+    CurrentSong.Audio := FileName;
+    AudioPlayback.Close;
+    AudioPlayback.Open(CurrentSong.Path.Append(FileName), nil);
+  end
+  else if Id = CoverSlideId then CurrentSong.Cover := FileName
+  else if Id = VideoSlideId then CurrentSong.Video := FileName
+  else if Id = BackgroundSlideId then
+  begin
+    CurrentSong.Background := FileName;
+    Image := nil;
+    try
+      if FileName.IsSet and CurrentSong.Path.Append(FileName).IsFile then
+        Image := Renderer.LoadTexture(CurrentSong.Path.Append(FileName));
+    except
+      Log.LogError('Background could not be loaded: ' + FileName.ToNative);
+    end;
+    if Image = nil then
+      Image := Renderer.CreateEmptyTexture(PATH_NONE);
+    Image.X := Theme.EditSub.BackgroundImage.X;
+    Image.Y := Theme.EditSub.BackgroundImage.Y;
+    Image.W := Theme.EditSub.BackgroundImage.W;
+    Image.H := Theme.EditSub.BackgroundImage.H;
+    // The static owns the texture, including the empty replacement.
+    Statics[BackgroundImageId].Visible := false;
+    Statics[BackgroundImageId].Texture.Free;
+    Statics[BackgroundImageId].Texture := Image;
+  end;
+end;
+
 procedure TScreenEditSub.ChangeMedia(Id, Idx: Integer);
-var FileName: UTF8String;
 begin
   if (Idx < 0) or (Idx >= Length(SelectsS[Id].TextOptT)) or (Idx = SelectsS[Id].SelectedOption) then Exit;
   CopyToUndo;
-  FileName := SelectsS[Id].TextOptT[Idx];
+  StopPreviewPlayback;
   SelectsS[Id].SelectedOption := Idx;
-  if Id = MP3SlideId then
-  begin
-    CurrentSong.Audio := Path(FileName);
-    AudioPlayback.Close;
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil);
-  end
-  else if Id = CoverSlideId then CurrentSong.Cover := Path(FileName)
-  else if Id = VideoSlideId then CurrentSong.Video := Path(FileName)
-  else if Id = BackgroundSlideId then
-  begin
-    CurrentSong.Background := Path(FileName);
-    Tex_PrevBackground.Free;
-    if FileName = '' then
-    begin
-      Tex_PrevBackground := nil;
-      Statics[BackgroundImageId].Visible := false;
-      Exit;
-    end;
-    Tex_PrevBackground := Renderer.LoadTexture(CurrentSong.Path.Append(CurrentSong.Background));
-    Statics[BackgroundImageId].Texture.Free;
-    Statics[BackgroundImageId].Texture := Tex_PrevBackground.Clone;
-    Statics[BackgroundImageId].Texture.X := theme.EditSub.BackgroundImage.X;
-    Statics[BackgroundImageId].Texture.Y := theme.EditSub.BackgroundImage.Y;
-    Statics[BackgroundImageId].Texture.W := theme.EditSub.BackgroundImage.W;
-    Statics[BackgroundImageId].Texture.H := theme.EditSub.BackgroundImage.H;
-    Statics[BackgroundImageId].Visible := false;
-  end;
+  ApplyMedia(Id, Path(SelectsS[Id].TextOptT[Idx]));
 end;
 
 procedure TScreenEditSub.PickMedia;
@@ -5290,13 +5298,17 @@ begin
   CurrentSong.Genre        := Undoheader[CurrentUndoLines].Genre;
   CurrentSong.Year         := Undoheader[CurrentUndoLines].Year;
   CurrentSong.Creator      := Undoheader[CurrentUndoLines].Creator;
-  CurrentSong.Audio          := Undoheader[CurrentUndoLines].Mp3;
+  if CurrentSong.Audio.ToUTF8 <> Undoheader[CurrentUndoLines].Mp3.ToUTF8 then
+    ApplyMedia(Mp3SlideId, Undoheader[CurrentUndoLines].Mp3);
   SelectsS[Mp3SlideId].SelectedOption := Undoheader[CurrentUndoLines].Mp3Id;
-  CurrentSong.Cover        := Undoheader[CurrentUndoLines].Cover;
+  if CurrentSong.Cover.ToUTF8 <> Undoheader[CurrentUndoLines].Cover.ToUTF8 then
+    ApplyMedia(CoverSlideId, Undoheader[CurrentUndoLines].Cover);
   SelectsS[CoverSlideId].SelectedOption := Undoheader[CurrentUndoLines].CoverId;
-  CurrentSong.Background   := Undoheader[CurrentUndoLines].Background;
+  if CurrentSong.Background.ToUTF8 <> Undoheader[CurrentUndoLines].Background.ToUTF8 then
+    ApplyMedia(BackgroundSlideId, Undoheader[CurrentUndoLines].Background);
   SelectsS[BackgroundSlideId].SelectedOption := Undoheader[CurrentUndoLines].BackgroundId;
-  CurrentSong.Video        := Undoheader[CurrentUndoLines].Video;
+  if CurrentSong.Video.ToUTF8 <> Undoheader[CurrentUndoLines].Video.ToUTF8 then
+    ApplyMedia(VideoSlideId, Undoheader[CurrentUndoLines].Video);
   SelectsS[VideoSlideId].SelectedOption := Undoheader[CurrentUndoLines].VideoId;
   CurrentSong.VideoGAP     := Undoheader[CurrentUndoLines].VideoGAP;
   CurrentSong.BPM := Undoheader[CurrentUndoLines].BPM;
@@ -5379,13 +5391,14 @@ var
 begin
   BarWidth := 16;
   BarHeight := 16;
-  HalfToneHeight := 7.5;
+  HalfToneHeight := LineSpacing / 2;
   Rec.Right := 40 + 0.5 + Count;
   Rec.Left  := Rec.Right - BarWidth;
 
   scale := Round((CurrentTone - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].Notes[CurrentNote].Tone) / 12);
 
-  Rec.Top := 429 - (CurrentTone - 12*scale - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].BaseNote) * HalfToneHeight - 0.5 * BarHeight;
+  Rec.Top := Theme.EditSub.NotesBackground.Y + 7 * LineSpacing -
+    (CurrentTone - 12*scale - CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine].BaseNote) * HalfToneHeight - 0.5 * BarHeight;
   Rec.Bottom := Rec.Top + BarHeight;
 
   with Tex_Lyric_Help_Bar do
@@ -6118,6 +6131,7 @@ constructor TScreenEditSub.Create;
     begin
       Width := Max(1, Round(Spec.H * ScreenH * RenderW / (RenderH * ScreenW)));
       Inc(Spec.X, (Spec.W - Width) div 2);
+      if Spec.SelectW = Spec.W then Spec.SelectW := Width;
       Spec.W := Width;
     end;
     Result := AddButton(Spec);
@@ -6354,7 +6368,6 @@ var I: integer;
 begin
   CloseMidiIn;
   for I := 0 to High(EditorLyrics) do EditorLyrics[I].Free;
-  Tex_PrevBackground.Free;
   StopMidiPlayback;
   FreeAndNil(MidiOut);
   inherited;
@@ -6384,7 +6397,7 @@ var
       Entry := Iter.Next;
       if (Entry.Attr and faDirectory) <> 0 then Continue;
       for Ext in Extensions do
-        if Path(Ext).Equals(Entry.Name.GetExtension, true) then
+        if SameText(Ext, Entry.Name.GetExtension.ToUTF8) then
         begin
           SetLength(Files, Length(Files) + 1);
           Files[High(Files)] := Entry.Name;
@@ -6824,24 +6837,7 @@ begin
     SetMicrophoneEnabled(false);
   end;
 
-  // background picture
-  try
-    if (not (CurrentSong.Background = PATH_NONE) and CurrentSong.Path.Append(CurrentSong.Background).Exists) then
-    begin
-      Tex_PrevBackground.Free;
-      Tex_PrevBackground := Renderer.LoadTexture(CurrentSong.Path.Append(CurrentSong.Background));
-      Statics[BackgroundImageId].Texture.Free;
-      Statics[BackgroundImageId].Texture   := Tex_PrevBackground.Clone;
-      Statics[BackgroundImageId].Texture.X := Theme.EditSub.BackgroundImage.X;
-      Statics[BackgroundImageId].Texture.Y := Theme.EditSub.BackgroundImage.Y;
-      Statics[BackgroundImageId].Texture.W := Theme.EditSub.BackgroundImage.W;
-      Statics[BackgroundImageId].Texture.H := Theme.EditSub.BackgroundImage.H;
-      Statics[BackgroundImageId].Visible := false;
-    end;
-  except
-    Log.LogError('Background could not be loaded: ' + CurrentSong.Background.ToNative);
-    FreeAndNil(Tex_PrevBackground);
-  end;
+  ApplyMedia(BackgroundSlideId, CurrentSong.Background);
 
   //Interaction := 0;
   TextEditMode := false;
