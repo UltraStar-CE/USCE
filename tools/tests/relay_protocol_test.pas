@@ -1,6 +1,7 @@
 program relay_protocol_test;
 {$MODE Delphi}{$H+}{$ASSERTIONS ON}
-uses Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol, UPhoneAudioSnapshot;
+uses {$IFDEF UNIX}cthreads, BaseUnix, FPImage, FPWriteJPEG,{$ENDIF}
+  Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol, UPhoneAudioSnapshot;
 type
   TProbe = class
     Sent, Received: TJSONArray;
@@ -71,6 +72,63 @@ begin
   Cancel('instrumental');
   Cancel('peer:audio');
 end;
+
+{$IFDEF UNIX}
+procedure CheckCoverCancellation;
+var
+  Pipe, Path: string;
+  Cover: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+  Songs: TJSONArray;
+  First, FD: integer;
+  Deadline: QWord;
+begin
+  // A FIFO holds the worker in open until the test releases it. Cancelling
+  // must return immediately so the relay can answer pings before that.
+  Path := GetTempFileName;
+  DeleteFile(Path);
+  Pipe := Path + '-blocked.jpg';
+  Path := Path + '.jpg';
+  Assert(fpMkFifo(Pipe, &600) = 0);
+  Cover := TFPMemoryImage.Create(16, 16);
+  Writer := TFPWriterJPEG.Create;
+  try
+    Cover.SaveToFile(Path, Writer);
+    Songs := TJSONArray.Create;
+    try
+      Songs.Add(TJSONObject.Create(['songId', 1, 'coverPath', Pipe]));
+      Songs.Add(TJSONObject.Create(['songId', 2, 'coverPath', Path]));
+      Adapter.MediaSources.Replace(Songs);
+    finally Songs.Free; end;
+    Relay('{"type":"song.preview.request","songId":1,"requestId":"old","purpose":"cover"}');
+    Adapter.TickMedia;
+    Relay('{"type":"song.preview.cancel","requestId":"old"}');
+    First := Probe.Sent.Count;
+    Relay('{"type":"song.preview.request","songId":2,"requestId":"new","purpose":"cover"}');
+    Adapter.TickMedia;
+    Assert(Probe.Sent.Count = First);
+    Relay('{"type":"clock.sync.ping","playerId":"test"}');
+    Assert(Probe.Sent.Objects[First].Get('type', '') = 'clock.sync.pong');
+    FD := fpOpen(Pipe, O_WrOnly);
+    Assert(FD >= 0);
+    fpClose(FD);
+    Deadline := GetTickCount64 + 3000;
+    repeat
+      Adapter.TickMedia;
+      Sleep(1);
+    until (Probe.Sent.Count > First + 1) or (GetTickCount64 > Deadline);
+    Assert(Probe.Sent.Count = First + 2);
+    Assert(Probe.Sent.Objects[First + 1].Get('requestId', '') = 'new');
+    Assert(Probe.Sent.Objects[First + 1].Get('statusCode', 0) = 200);
+    Relay('{"type":"song.preview.cancel","requestId":"new"}');
+  finally
+    Writer.Free;
+    Cover.Free;
+    DeleteFile(Pipe);
+    DeleteFile(Path);
+  end;
+end;
+{$ENDIF}
 
 procedure CheckLiveAudio;
 var
@@ -339,6 +397,7 @@ begin
     Relay('{"type":"song.state.request"}');
     for I := 0 to Probe.Sent.Count - 1 do
       Assert(TJSONObject(Probe.Sent.Items[I]).Get('protocol', 0) = 1);
+    {$IFDEF UNIX}CheckCoverCancellation;{$ENDIF}
     MediaPath := GetTempFileName;
     try
       FileStream := TFileStream.Create(MediaPath, fmCreate);

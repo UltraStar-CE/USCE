@@ -18,6 +18,8 @@ type
  private
   FReader: TRemoteMediaStream;
   FCover: TCoverWorker;
+  FCoverPath: string;
+  FFirst, FLast: int64;
   FPending: TJSONObject;
   FRequestId: string;
   FStage, FCredit: integer;
@@ -32,7 +34,8 @@ type
   destructor Destroy; override;
   procedure RequireCredit;
   procedure Grant(Bytes: Int64);
-  function Peek: TJSONObject;
+  function CoverRunning: boolean;
+  function Peek(StartCover: boolean = true): TJSONObject;
   procedure Accepted;
   function Done: boolean;
  end;
@@ -59,7 +62,12 @@ constructor TRemoteMediaTransfer.Create(const RequestId, ResolvedPath, ContentTy
 begin
  inherited Create;
  FRequestId := RequestId;
- if IsCover then FCover := TCoverWorker.Create(ResolvedPath, RangeStart, RangeEnd)
+ if IsCover then
+ begin
+  FCoverPath := ResolvedPath;
+  FFirst := RangeStart;
+  FLast := RangeEnd;
+ end
  else
  begin
   FReader := TRemoteMediaStream.Create(ResolvedPath, RangeStart, RangeEnd);
@@ -98,12 +106,22 @@ begin
  if not FLimited or (Bytes <= 0) or (Bytes > 262144 - FCredit) then Exit;
  Inc(FCredit, integer(Bytes));
 end;
-function TRemoteMediaTransfer.Peek: TJSONObject;
+function TRemoteMediaTransfer.CoverRunning: boolean;
+begin
+ Result := Assigned(FCover) and not FCover.Finished;
+end;
+function TRemoteMediaTransfer.Peek(StartCover: boolean): TJSONObject;
 var Chunk: RawByteString;
 begin
  if Done then Exit(nil);
  if FLimited and (GetTickCount64 - FLastProgress > 30000) then
   raise Exception.Create('media_credit_timeout');
+ if FCoverPath <> '' then
+ begin
+  if not StartCover then Exit(nil);
+  FCover := TCoverWorker.Create(FCoverPath, FFirst, FLast);
+  FCoverPath := '';
+ end;
  if Assigned(FCover) then
  begin
   if not FCover.Finished then Exit(nil);

@@ -6,7 +6,7 @@ unit URemoteRelayProtocol;
 
 interface
 
-uses Classes, SysUtils, fpjson, URemoteSongSnapshot, URemoteMediaSources, URemoteMediaTransfer;
+uses Classes, SysUtils, Contnrs, fpjson, URemoteSongSnapshot, URemoteMediaSources, URemoteMediaTransfer;
 
 type
   TRelayProtocolEvent = procedure(Message: TJSONObject) of object;
@@ -29,6 +29,7 @@ type
     FPlayingSongId, FPlayingSeq: integer;
     FPlayingAudio, FPlayingInstrumental: string;
     FTransfers: TStringList;
+    FCancelledCovers: TObjectList;
     FRoomId: string;
     FOnGame: TRelayProtocolEvent;
     FOnSend: TRelayProtocolSend;
@@ -137,6 +138,7 @@ begin
   FMediaSources := TRemoteMediaSources.Create;
   FTransfers := TStringList.Create;
   FTransfers.CaseSensitive := true;
+  FCancelledCovers := TObjectList.Create(true);
   FPlayers := TJSONObject.Create;
   FCache := TJSONObject.Create;
   FResults := TJSONArray.Create;
@@ -149,6 +151,7 @@ destructor TRemoteRelayProtocol.Destroy;
 begin
   while FTransfers.Count > 0 do CancelMedia(FTransfers[0]);
   FTransfers.Free;
+  FCancelledCovers.Free;
   FMediaSources.Free;
   FSongs.Free;
   FPlayers.Free;
@@ -367,10 +370,16 @@ end;
 
 procedure TRemoteRelayProtocol.CancelMedia(const Id: string);
 var I: integer;
+    Transfer: TRemoteMediaTransfer;
 begin
  I := FTransfers.IndexOf(Id);
  if I < 0 then Exit;
- FTransfers.Objects[I].Free; FTransfers.Delete(I);
+ Transfer := TRemoteMediaTransfer(FTransfers.Objects[I]);
+ FTransfers.Delete(I);
+ // A thread destructor waits for decoding. Keep the relay loop responsive
+ // and retire cancelled transfers on a later tick, even after disconnect.
+ if Transfer.CoverRunning then FCancelledCovers.Add(Transfer)
+ else Transfer.Free;
 end;
 procedure TRemoteRelayProtocol.MediaRequest(Message: TJSONObject);
 var Id, Path, Mime, Ext: string; First, Last: int64; Value: TJSONData;
@@ -452,11 +461,17 @@ begin
 end;
 procedure TRemoteRelayProtocol.TickMedia;
 var Transfer: TRemoteMediaTransfer; Id: string; Error, Pending: TJSONObject;
+    I: integer;
 begin
+ for I := FCancelledCovers.Count - 1 downto 0 do
+   if not TRemoteMediaTransfer(FCancelledCovers[I]).CoverRunning then
+     FCancelledCovers.Delete(I);
  if not FReady or (FTransfers.Count = 0) then Exit;
  Id := FTransfers[0]; Transfer := TRemoteMediaTransfer(FTransfers.Objects[0]);
  try
-  Pending := Transfer.Peek;
+  // Defer new decodes while cancelled workers drain. Rapid scrolling must
+  // neither spawn unbounded threads nor report queued covers as missing.
+  Pending := Transfer.Peek(FCancelledCovers.Count = 0);
   if Assigned(Pending) and Send(Pending) then Transfer.Accepted;
   if Transfer.Done then CancelMedia(Id)
   else FTransfers.Move(0, FTransfers.Count - 1);
