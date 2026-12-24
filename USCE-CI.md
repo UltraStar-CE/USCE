@@ -54,8 +54,10 @@ A documentation-only update to `main` keeps the preceding code build eligible.
 On a compiled dependency cache miss, the Mac build checks the source
 archives against their pinned SHA-256 digests and caches the downloads before
 compilation. The archives can be reused across Mac runner versions and CPU
-targets. If GitHub's archive endpoint fails for OpenCV, the build tries the
-same commit directly from codeload.github.com with the same digest.
+targets. If GitHub fails or sends incorrect data, the build can fetch OpenCV
+from Fossies and PortAudio from Debian. Each source has a pinned SHA-256.
+When updating either dependency, verify the mirror matches the new source
+tree or remove the mirror and its digest together.
 
 New validation runs queue separately or wait in the workflow's pending queue.
 They leave running jobs and earlier queued jobs in place.
