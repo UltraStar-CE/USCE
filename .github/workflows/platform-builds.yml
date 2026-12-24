@@ -238,7 +238,6 @@ jobs:
         uses: ./.github/actions/bundle-themes
       - name: Set Deployment Target
         run: |
-          echo "MAC_HOST_OS=$(sw_vers -productVersion | cut -d. -f1)" >> "$GITHUB_ENV"
           if [[ "${{ matrix.arch }}" == arm64 ]]; then
             echo "DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET_ARM64" >> "$GITHUB_ENV"
             echo "FPC_CPU_TARGET=aarch64" >> "$GITHUB_ENV"
@@ -248,57 +247,21 @@ jobs:
             echo "FPC_CPU_TARGET=x86_64" >> "$GITHUB_ENV"
             echo "MAC_ARTIFACT_ARCH=x86" >> "$GITHUB_ENV"
           fi
-      - name: Cache Dependencies
-        id: cache-dependencies
+      - name: Prepare cached Mac toolchain
         if: inputs.use-caches
-        uses: actions/cache@v6
+        uses: ./.github/actions/mac-toolchain
         with:
-          path: ${{ env.MAC_PREFIX }}
-          key: mac-source-v1-${{ env.MAC_HOST_OS }}-${{ matrix.arch }}-${{ env.DEPLOYMENT_TARGET }}-${{ hashFiles('dists/macos/tasks.sh', 'dists/macos/*.patch') }}
-      # Only verified source downloads can be reused across Mac versions and architectures.
-      - name: Restore dependency downloads
-        id: mac-downloads
-        if: inputs.use-caches && steps.cache-dependencies.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v6
-        with:
-          path: dists/macos/deps/dl
-          key: mac-downloads-v1-${{ hashFiles('dists/macos/tasks.sh') }}
-      - name: Download and verify dependencies
-        if: steps.cache-dependencies.outputs.cache-hit != 'true'
-        working-directory: dists/macos
-        run: ./tasks.sh dl
-      - name: Save verified downloads before compilation
-        if: inputs.use-caches && steps.cache-dependencies.outputs.cache-hit != 'true' && steps.mac-downloads.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: dists/macos/deps/dl
-          key: ${{ steps.mac-downloads.outputs.cache-primary-key }}
-      - name: Build Dependencies
-        if: steps.cache-dependencies.outputs.cache-hit != 'true'
-        working-directory: dists/macos
+          arch: ${{ matrix.arch }}
+      # Protected candidate validation must not delegate cache policy to the PR.
+      - name: Build uncached Mac toolchain
+        if: ${{ !inputs.use-caches }}
         run: |
           brew install meson nasm
-          ARCH="${{ matrix.arch }}" MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" ./tasks.sh all_deps
+          make -C dists/macos ARCH="${{ matrix.arch }}" MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
           brew uninstall meson nasm
-      - name: Restore FPC
-        id: restore-fpc
-        if: inputs.use-caches
-        uses: actions/cache/restore@v6
-        with:
-          path: fpc
-          key: mac-fpc-${{ env.MAC_HOST_OS }}-${{ hashFiles('dists/macos/make_fpc.sh') }}-${{ env.DEPLOYMENT_TARGET_ARM64 }}-${{ env.DEPLOYMENT_TARGET_X86_64 }}
-      - name: Build FPC
-        if: steps.restore-fpc.outputs.cache-hit != 'true'
-        run: |
           brew install fpc
           INSTALL_PREFIX="$GITHUB_WORKSPACE/fpc" bash dists/macos/make_fpc.sh
           brew uninstall fpc
-      - name: Cache FPC
-        if: inputs.use-caches && steps.restore-fpc.outputs.cache-hit != 'true' && matrix.arch == 'arm64'
-        uses: actions/cache/save@v6
-        with:
-          path: fpc
-          key: mac-fpc-${{ env.MAC_HOST_OS }}-${{ hashFiles('dists/macos/make_fpc.sh') }}-${{ env.DEPLOYMENT_TARGET_ARM64 }}-${{ env.DEPLOYMENT_TARGET_X86_64 }}
       - name: Test native library notifications
         env:
           USCE_FPC: ${{ github.workspace }}/fpc/bin/fpc

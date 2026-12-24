@@ -51,6 +51,14 @@ attempt started. Each scheduled pass retries up to three eligible builds,
 oldest first. The delay stays the same on later attempts.
 A documentation-only update to `main` keeps the preceding code build eligible.
 
+On changes to the Mac toolchain scripts or workflows, the normal `main`
+build populates the macOS 15 cache. **Warm macOS build caches** runs the
+same ARM library and compiler steps on macOS 26 and Xcode 27. Run it
+manually on `main` to fill missing caches for all three runners. Each host
+version has its own compiled caches. Libraries are saved before FPC builds
+and both caches survive later packaging failures. PR caches remain local
+to their PR. Protected candidate builds use no shared caches.
+
 On a compiled dependency cache miss, the Mac build checks the source
 archives against their pinned SHA-256 digests and caches the downloads before
 compilation. The archives can be reused across Mac runner versions and CPU
