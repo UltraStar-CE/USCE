@@ -84,20 +84,24 @@ type
     private
       RecordStream: PPaStream;
       PaDeviceIndex:  TPaDeviceIndex;
+{$IFDEF MSWINDOWS}
+      IsWasapi: boolean;
+{$ENDIF}
+      CaptureWanted: boolean;
+      NextRetry: System.QWord;
 {$IF Defined(LINUX) or Defined(DARWIN)}
       CaptureIdentity, CaptureModel: UTF8String;
       ActiveIdentity, ActiveAttachment: UTF8String;
       CapturePCM, ActivePCM: integer;
       ActiveIndex: TPaDeviceIndex;
-      CaptureWanted: boolean;
-      NextRetry: QWord;
       function CaptureAvailable(Index: TPaDeviceIndex; const Identity, Attachment: UTF8String;
         PCM: integer; Verified: boolean): boolean;
       function Reopen(): boolean;
-      procedure CheckCapture(Now: System.QWord); override;
 {$ENDIF}
       function StartDevice(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
       function Open(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
+    protected
+      procedure CheckCapture(Now: System.QWord); override;
     public
       function Close(): boolean;
       function Start(): boolean; override;
@@ -353,7 +357,8 @@ begin
     hostApiSpecificStreamInfo := nil;
   end;
 
-  Log.LogStatus('Open ' + deviceInfo^.name, 'Portaudio');
+  if not CaptureWanted then
+    Log.LogStatus('Open ' + deviceInfo^.name, 'Portaudio');
 
   // open input stream
   Error := Pa_OpenStream(RecordStream, @inputParams, nil,
@@ -364,7 +369,8 @@ begin
   begin
     RecordStream := nil;
     LastError := Pa_GetErrorText(Error);
-    Log.LogError('Error opening stream: ' + LastError, 'TPortaudioInputDevice.Open');
+    if not CaptureWanted then
+      Log.LogError('Error opening stream: ' + LastError, 'TPortaudioInputDevice.Open');
     Exit;
   end;
 
@@ -403,11 +409,15 @@ begin
   if (RecordStream <> nil) then
     Stop();
 
-{$IF Defined(LINUX) or Defined(DARWIN)}
-  CaptureWanted := true;
-  NextRetry := GetTickCount64 + 1000;
-{$ENDIF}
+  CaptureWanted := false;
   Result := StartDevice(PaDeviceIndex, false);
+  NextRetry := GetTickCount64 + 1000;
+{$IFDEF MSWINDOWS}
+  // ASIO drivers may block when opened and only support one active interface.
+  CaptureWanted := IsWasapi;
+{$ELSE}
+  CaptureWanted := true;
+{$ENDIF}
 end;
 
 function TPortaudioInputDevice.StartDevice(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
@@ -422,7 +432,8 @@ begin
   if (Error <> paNoError) then
   begin
     LastError := Pa_GetErrorText(Error);
-    Log.LogError('Error starting stream: ' + LastError, 'TPortaudioInputDevice.Start');
+    if not CaptureWanted then
+      Log.LogError('Error starting stream: ' + LastError, 'TPortaudioInputDevice.Start');
     Close();
     RecordStream := nil;
     Exit;
@@ -435,9 +446,7 @@ function TPortaudioInputDevice.Stop(): boolean;
 var
   Error: TPaError;
 begin
-{$IF Defined(LINUX) or Defined(DARWIN)}
   CaptureWanted := false;
-{$ENDIF}
   Result := false;
 
   if (RecordStream = nil) then
@@ -535,10 +544,14 @@ begin
     end;
   end;
 end;
+{$ENDIF}
 
 procedure TPortaudioInputDevice.CheckCapture(Now: System.QWord);
 begin
   if not CaptureWanted then Exit;
+{$IFDEF MSWINDOWS}
+  if Now < NextRetry then Exit;
+{$ENDIF}
   if RecordStream <> nil then
   begin
     if (Pa_IsStreamActive(RecordStream) = 1)
@@ -557,10 +570,14 @@ begin
   end;
   if Now < NextRetry then Exit;
   NextRetry := Now + 1000;
+{$IF Defined(LINUX) or Defined(DARWIN)}
   if Reopen() then
+{$ELSE}
+  // Keep the original WASAPI endpoint. A same-name device may be another singer's.
+  if StartDevice(PaDeviceIndex, false) then
+{$ENDIF}
     Log.LogStatus('Input reopened: "' + Name + '"', 'PortAudio');
 end;
-{$ENDIF}
 
 
 { TAudioInput_Portaudio }
@@ -727,6 +744,7 @@ begin
       paDevice.CaptureSerial, paDevice.CaptureModel, Attachment, paDevice.CapturePCM);
 {$ENDIF}
 {$IF Defined(MSWINDOWS)}
+    paDevice.IsWasapi := HostApiType = paWASAPI;
     if (HostApiType = paASIO) then
       ReadAsioChannelNames(paDevice, paDeviceIndex);
 {$IFEND}
