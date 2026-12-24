@@ -232,7 +232,12 @@ lookup behavior. This avoids implicitly changing existing derived-theme layouts.
 
 ### Optional button focus outline
 
-Ordinary button and button-collection sections may opt into a focus outline:
+Ordinary buttons and button collections support `CornerRadius` for the
+selected and unselected fill, as a fraction of the shorter rendered side
+(0 to 0.5). If `FocusRadius` is omitted, the outline follows the rounded
+fill, adjusted for the inset. Set `FocusRadius=0` for a square outline.
+
+To specify the focus outline independently:
 
 ```ini
 FocusWidth=3
