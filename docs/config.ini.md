@@ -142,6 +142,14 @@ threshold apply to every driver.
 
 On Windows, starting PortAudio can initialize installed ASIO drivers even
 when you choose PortAudio WASAPI. Choose SDL to avoid that scan.
+PortAudio can open only one ASIO interface at a time. Assign all ASIO
+microphones to channels on that interface, or choose WASAPI or SDL to use
+multiple interfaces. WASAPI retries an interrupted stream on the original
+endpoint once a second. If Windows assigns a new endpoint, rescan devices.
+
+If USCE exits while starting a PortAudio driver, it skips PortAudio on
+subsequent starts and rescans. Select a working driver in Options > Record
+to clear the guard.
 
 | Key in `[Record]` | Values; default | What it does |
 | --- | --- | --- |
