@@ -77665,13 +77665,13 @@
         }
       ],
       "assessment": {
-        "decision": "tracked",
+        "decision": "not-adopted",
         "usceReferences": [
           "https://github.com/UltraStar-CE/USCE/pull/624"
         ],
-        "reason": "Consider a bounded retry for failed local microphone opens after #624. Its CaptureStart warns once per device and continues. The fork instead delays playback, retries three times and prompts. Avoid blocking unattended playback or interrupting every medley transition. Test busy hardware and unaffected phone singers before adopting.",
+        "reason": "USCE already retries failed opens and mid-song disconnects through CheckLocalCaptureDevices. SDL retries about every 1.5 s, PortAudio about every second on Linux and macOS. #624 adds Windows WASAPI recovery and avoids repeated blocking ASIO opens. Keep background recovery without pausing playback for the fork's Retry or Ignore prompt.",
         "reviewedCommitCount": 1,
-        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAgainst": "d78dedc19218ebf2e6d2cfd87f4b9c3e43888674",
         "assessedAt": "2026-12-25"
       }
     }
