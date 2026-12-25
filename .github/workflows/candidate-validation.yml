@@ -26,8 +26,8 @@ jobs:
           REF_PROTECTED: ${{ github.ref_protected }}
         with:
           script: |
-            if (context.ref !== 'refs/tags/ci-validation-v5' || process.env.REF_PROTECTED !== 'true') {
-              throw Error('Select the protected ci-validation-v5 tag for candidate validation');
+            if (context.ref !== 'refs/tags/ci-validation-v6' || process.env.REF_PROTECTED !== 'true') {
+              throw Error('Select the protected ci-validation-v6 tag for candidate validation');
             }
             // Compare reviewed files before launching the build. Execute only the tagged versions.
             const main = await github.rest.repos.getCommit({...context.repo, ref: context.payload.repository.default_branch});
