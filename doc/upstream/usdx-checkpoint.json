@@ -1,207 +1,37 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
-  "sha": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+  "from": "f426cca12925eb512d8de965f6b3221bcc7202bd",
+  "sha": "1931780367dc63962ec1b4133f71847c86875548",
   "meaning": "Assessed upstream tip, not a claim that changes have been incorporated",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/233fa216bce88612fcd9b1b0f9da32dfaa1f3d59...f426cca12925eb512d8de965f6b3221bcc7202bd",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/f426cca12925eb512d8de965f6b3221bcc7202bd...1931780367dc63962ec1b4133f71847c86875548",
   "commits": [
     {
-      "sha": "8bbbe46d219ce9548d2b508df4343c7982615067",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/8bbbe46d219ce9548d2b508df4343c7982615067",
-      "authoredAt": "2026-12-04T21:09:03Z",
-      "subject": "feat(audio): selectable audio input backend with SDL default and PortAudio WASAPI/ASIO/ALSA/JACK/CoreAudio"
+      "sha": "f5dc25f76b363cbe31cdf1627b5676d2ec5fc8ae",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f5dc25f76b363cbe31cdf1627b5676d2ec5fc8ae",
+      "authoredAt": "2026-12-20T21:54:01Z",
+      "subject": "Jukebox: let Ctrl+S sort the song list again"
     },
     {
-      "sha": "c6c012ab9b965c9270d008661dbb203a06aca11b",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c6c012ab9b965c9270d008661dbb203a06aca11b",
-      "authoredAt": "2026-12-04T21:35:04Z",
-      "subject": "feat(i18n): translate audio input backend texts"
-    },
-    {
-      "sha": "ab5b401811ccc7da3fb8915e61b714926e4efd21",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ab5b401811ccc7da3fb8915e61b714926e4efd21",
-      "authoredAt": "2026-12-04T22:38:39Z",
-      "subject": "fix(audio): harden audio input backend fallback and per-backend mic settings"
-    },
-    {
-      "sha": "6823805f33e6fed8651db02eaa5baffd7ea83125",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/6823805f33e6fed8651db02eaa5baffd7ea83125",
-      "authoredAt": "2026-12-05T00:12:30Z",
-      "subject": "fix(audio): make audio input switching skip failed backends and wait for busy capture hardware"
-    },
-    {
-      "sha": "a72969ac7294cd03710ae35e809042069624a256",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a72969ac7294cd03710ae35e809042069624a256",
-      "authoredAt": "2026-12-06T19:28:55Z",
-      "subject": "fix(ci): allow building PortAudio with CMake 4 on Windows"
-    },
-    {
-      "sha": "d587aea3858af66236d77207f7cb1fa979709082",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/d587aea3858af66236d77207f7cb1fa979709082",
-      "authoredAt": "2026-12-09T19:49:17Z",
-      "subject": "fix: delete libportaudio.dll during uninstall"
-    },
-    {
-      "sha": "e8858122bdbd7b8ebd545a4ff52697399f57cb5e",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e8858122bdbd7b8ebd545a4ff52697399f57cb5e",
-      "authoredAt": "2026-12-14T19:53:25Z",
-      "subject": "feat(audio): show ASIO input channel names on the microphone options screen"
-    },
-    {
-      "sha": "c3a953b8643a002a2def0736b27a93047852ec11",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c3a953b8643a002a2def0736b27a93047852ec11",
-      "authoredAt": "2026-12-14T21:35:20Z",
-      "subject": "fix(#979): reopen the SDL audio output device after it was lost"
-    },
-    {
-      "sha": "e2a13a5e8d3cff12e8a5333a06e3c2820237dd27",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e2a13a5e8d3cff12e8a5333a06e3c2820237dd27",
-      "authoredAt": "2026-12-20T17:28:35Z",
-      "subject": "fix: skip ASIO4ALL from discovered ASIO drivers because of how buggy its behaviour is - use SDL or Portaudio with WASAP for them instead"
-    },
-    {
-      "sha": "62346abc332ad4efc6241bf81dd2b765934e7a7b",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/62346abc332ad4efc6241bf81dd2b765934e7a7b",
-      "authoredAt": "2026-12-21T19:04:59Z",
-      "subject": "Merge pull request #1512 from UltraStar-Deluxe/feat/979-audio-input-backends"
-    },
-    {
-      "sha": "f3e756d5d690e517ad5d0d8fb1c9694f8c58f7d5",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f3e756d5d690e517ad5d0d8fb1c9694f8c58f7d5",
-      "authoredAt": "2026-12-21T19:04:59Z",
-      "subject": "Merge pull request #1531 from UltraStar-Deluxe/feat/979-asio-channel-names"
-    },
-    {
-      "sha": "759c724f7ab6464dbbdc0a4d6e049c35fa0b1007",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/759c724f7ab6464dbbdc0a4d6e049c35fa0b1007",
-      "authoredAt": "2026-12-21T19:04:59Z",
-      "subject": "Merge pull request #1533 from UltraStar-Deluxe/fix/979-playback-device-recovery"
-    },
-    {
-      "sha": "705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/705fa0ba5d4bcd2a73e1b2b0f53725a37a8cd861",
-      "authoredAt": "2026-12-21T19:04:59Z",
-      "subject": "Merge pull request #1540 from UltraStar-Deluxe/fix/979-skip-asio4all"
-    },
-    {
-      "sha": "8ce1384ae67249aedbdf17fca086d37fc693a690",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/8ce1384ae67249aedbdf17fca086d37fc693a690",
-      "authoredAt": "2026-12-07T06:30:16Z",
-      "subject": "Refine Italian.ini"
-    },
-    {
-      "sha": "d76e39a967248230a561291c9c3489b02222f074",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/d76e39a967248230a561291c9c3489b02222f074",
-      "authoredAt": "2026-12-07T21:24:18Z",
-      "subject": "Refine Esperanto.ini"
-    },
-    {
-      "sha": "019e5974748275b07183a2ce09fa466941b999a7",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/019e5974748275b07183a2ce09fa466941b999a7",
-      "authoredAt": "2026-12-07T22:12:36Z",
-      "subject": "Refine Icelandic.ini"
-    },
-    {
-      "sha": "1a7817944384fd61fb934f308adead2f588dea1f",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1a7817944384fd61fb934f308adead2f588dea1f",
-      "authoredAt": "2026-12-12T09:47:11Z",
-      "subject": "Update audio input error message in Esperanto.ini"
-    },
-    {
-      "sha": "968af1f7e44880e82236c4ba01b9e4330d2dbbcb",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/968af1f7e44880e82236c4ba01b9e4330d2dbbcb",
-      "authoredAt": "2026-12-12T09:52:45Z",
-      "subject": "Update audio input error message in Icelandic.ini"
-    },
-    {
-      "sha": "4fc738386327b9bd0a5aeb62749c5c3da9079a07",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4fc738386327b9bd0a5aeb62749c5c3da9079a07",
-      "authoredAt": "2026-12-12T09:56:18Z",
-      "subject": "Update audio input error message in Italian.ini"
-    },
-    {
-      "sha": "c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c8b523bd52ab801d13af1fb148f41ba48aa30a2b",
-      "authoredAt": "2026-12-21T20:58:21Z",
-      "subject": "Editor: Make START and END editable"
-    },
-    {
-      "sha": "c6a6ab391ac3fa26c43199835428468796060819",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/c6a6ab391ac3fa26c43199835428468796060819",
-      "authoredAt": "2026-12-22T21:44:11Z",
-      "subject": "Add unified number parsing function."
-    },
-    {
-      "sha": "55099178b56ac7a0fff78b543be6a83dd4c4d28c",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/55099178b56ac7a0fff78b543be6a83dd4c4d28c",
-      "authoredAt": "2026-12-23T17:51:42Z",
-      "subject": "Merge pull request #1544 from Wiccio/patch-7"
-    },
-    {
-      "sha": "7ffa556dc1857db177527718743036160ec954d0",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/7ffa556dc1857db177527718743036160ec954d0",
-      "authoredAt": "2026-12-23T18:10:17Z",
-      "subject": "Merge pull request #1543 from UltraStar-Deluxe/editor_start_end_editable"
-    },
-    {
-      "sha": "78389c574a203e1959fdeb38dbb4bb3d3c4e98f1",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/78389c574a203e1959fdeb38dbb4bb3d3c4e98f1",
-      "authoredAt": "2026-12-23T18:48:42Z",
-      "subject": "fix(#1546): show the visualization in medleys after a song with video"
-    },
-    {
-      "sha": "f426cca12925eb512d8de965f6b3221bcc7202bd",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f426cca12925eb512d8de965f6b3221bcc7202bd",
-      "authoredAt": "2026-12-24T07:57:34Z",
-      "subject": "Merge pull request #1548 from UltraStar-Deluxe/fix/1546-medley-visualization"
+      "sha": "1931780367dc63962ec1b4133f71847c86875548",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/1931780367dc63962ec1b4133f71847c86875548",
+      "authoredAt": "2026-12-25T09:09:18Z",
+      "subject": "Merge pull request #1542 from arminmoradi96/fix-jukebox-ctrl-s"
     }
   ],
   "assessment": {
-    "assessedAt": "2026-12-24",
-    "assessedAgainst": "3d2f484f8d54a1c35c552f49a817877514a9fec8",
+    "assessedAt": "2026-12-25",
+    "assessedAgainst": "abacf44baf3eaf23089670e0b2ed79871f41ab7f",
     "outcomes": {
-      "8bbbe46d219c": "USCE #624 tracks SDL and PortAudio driver selection.",
-      "c6c012ab9b96": "USCE #624 tracks driver translations.",
-      "ab5b401811cc": "USCE #624 tracks backend fallback and assignments.",
-      "6823805f33e6": "USCE #624 tracks busy-device retry and unavailable drivers.",
-      "a72969ac7294": "USCE #624 tracks CMake 4 PortAudio policy.",
-      "d587aea3858a": "USCE #624 tracks Windows libportaudio.dll uninstall.",
-      "e8858122bdbd": "USCE #624 tracks ASIO channel labels.",
-      "c3a953b8643a": "USCE #577 tracks SDL playback device removal recovery.",
-      "e2a13a5e8d3c": "USCE #624 tracks ASIO4ALL exclusion.",
-      "62346abc332a": "USDX #1512 first-parent patch matches its branch delta (9b77d49d). No additional merge change.",
-      "f3e756d5d690": "USDX #1531 first-parent patch matches its branch delta (43b05f8f). No additional merge change.",
-      "759c724f7ab6": "USDX #1533 first-parent patch matches its branch delta (a46d323b). No additional merge change.",
-      "705fa0ba5d4b": "USDX #1540 first-parent patch matches its branch delta (33d15d0e). No additional merge change.",
-      "8ce1384ae672": "USCE #624 includes the corresponding microphone translation change from USDX #1544.",
-      "d76e39a96724": "USCE #624 includes the corresponding microphone translation change from USDX #1544.",
-      "019e59747482": "USCE #624 includes the corresponding microphone translation change from USDX #1544.",
-      "1a7817944384": "USCE #624 includes the corresponding microphone translation change from USDX #1544.",
-      "968af1f7e448": "USCE #624 includes the corresponding microphone translation change from USDX #1544.",
-      "4fc738386327": "USCE #624 includes the corresponding microphone translation change from USDX #1544.",
-      "c8b523bd52ab": "USCE #626 adapts START and END editing with range checks and undo. Themes #59 supplies the editable colors.",
-      "c6a6ab391ac3": "USCE #626 shares input handling between the two boundaries. BPM keeps its existing editor and validation.",
-      "55099178b56a": "USDX #1544 merge patch matches its branch delta (6b1d0753). No additional merge change.",
-      "7ffa556dc185": "USDX #1543 merge patch matches its branch delta (5e00c349). No additional merge change.",
-      "78389c574a20": "USCE #632 clears fVideoClip on medley transitions and resets background and visualization flags before choosing the next backdrop. Independently implemented for USDX #1546, matching the fix by basisbit in USDX #1548.",
-      "f426cca12925": "USDX #1548 merge tree matches the source branch exactly. No additional changes."
+      "f5dc25f76b36": "No port. The competing skip-intro and sort handlers belong to TScreenJukebox. USCE uses continuous playback and has no such screen.",
+      "1931780367dc": "USDX #1542 changes only UScreenJukebox.pas relative to the preceding master. No additional merge changes."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1512",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1531",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1533",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1540",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1543",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1544",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1548"
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1542"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/624",
-      "https://github.com/UltraStar-CE/USCE/pull/577",
-      "https://github.com/UltraStar-CE/USCE/pull/626",
-      "https://github.com/UltraStar-CE/Themes/pull/59",
-      "https://github.com/UltraStar-CE/USCE/pull/632"
+      "https://github.com/UltraStar-CE/USCE/pull/629",
+      "https://github.com/UltraStar-CE/USCE/tree/abacf44baf3eaf23089670e0b2ed79871f41ab7f/src/screens"
     ]
   }
 }
