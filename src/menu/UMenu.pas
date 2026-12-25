@@ -1675,6 +1675,7 @@ begin
     SelectsS[High(SelectsS)].Tex_SelectS_ArrowL.H := ThemeSelectS.ArrowH;
     SelectsS[High(SelectsS)].Tex_SelectS_ArrowR.H := ThemeSelectS.ArrowH;
   end;
+  SelectsS[High(SelectsS)].ArrowAreaPercent := ThemeSelectS.ArrowAreaPercent;
   SelectsS[High(SelectsS)].SetX(ThemeSelectS.X);
   SelectsS[High(SelectsS)].SetY(ThemeSelectS.Y);
   

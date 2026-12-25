@@ -258,6 +258,7 @@ type
     TextSize: integer;
     ArrowW: integer;
     ArrowH: integer;
+    ArrowAreaPercent: single;
 
     showArrows:boolean;
     oneItemOnly:boolean;
@@ -1236,6 +1237,7 @@ type
     SongJumpto:       TThemeSongJumpTo;
     DuplicateSongs: TThemeDuplicateSongs;
     BoldSelection: boolean;
+    ArrowPadding: single;
     SongProblemIndicator: TThemeStatic;
     //Party Screens:
     PartyNewRound:    TThemePartyNewRound;
@@ -2154,6 +2156,8 @@ begin
     OpenFile(ThemeNum);
     LoadKeycapFooter;
     BoldSelection := ReadBool(GetSectionList('Selection'), 'Bold', false);
+    ArrowPadding := EnsureRange(ReadFloat(GetSectionList('Selection'),
+      'ArrowPaddingPercent', 0), 0.0, 50.0) / 100;
     DefaultButtonAlpha := 0.9;
     for I := High(BaseThemeInis) downto Low(BaseThemeInis) do
       DefaultButtonAlpha := StrToFloatDef(
@@ -4176,6 +4180,8 @@ begin
   ThemeSelectS.TextSize := ReadInteger(SectionList, 'TextSize', 30);
   ThemeSelectS.ArrowW := ReadInteger(SectionList, 'ArrowW', 0);
   ThemeSelectS.ArrowH := ReadInteger(SectionList, 'ArrowH', 0);
+  ThemeSelectS.ArrowAreaPercent := EnsureRange(ReadFloat(SectionList, 'ArrowAreaPercent',
+    ReadFloat(GetSectionList('SelectArrowAreaPercent'), ThemeSelectS.TexSBG, 0)), 0.0, 50.0);
 
   ThemeSelectS.SkipX := ReadInteger(SectionList, 'SkipX', 0);
 
