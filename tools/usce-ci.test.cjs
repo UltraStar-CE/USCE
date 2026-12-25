@@ -124,7 +124,7 @@ test('candidate builds require a protected tag with current trusted validation f
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/candidate-validation.yml'), 'utf8');
   const script = workflow.split('          script: |')[1].split('\n  platforms:')[0];
   const files = ['.github/workflows/candidate-validation.yml', '.github/workflows/platform-builds.yml', 'tools/usce-ci.cjs'];
-  async function resolve({tag = 'refs/tags/ci-validation-v5', protectedRef = 'true', staleFile} = {}) {
+  async function resolve({tag = 'refs/tags/ci-validation-v6', protectedRef = 'true', staleFile} = {}) {
     const outputs = [];
     const github = {rest: {repos: {
       getCommit: async ({ref}) => ({data: {sha: ref === 'main' ? 'reviewed-sha' : 'candidate-sha'}}),
@@ -141,8 +141,8 @@ test('candidate builds require a protected tag with current trusted validation f
     return outputs;
   }
   assert.deepEqual(await resolve(), [['sha', 'candidate-sha']]);
-  await assert.rejects(resolve({tag: 'refs/heads/main'}), /protected ci-validation-v5/);
-  await assert.rejects(resolve({protectedRef: 'false'}), /protected ci-validation-v5/);
+  await assert.rejects(resolve({tag: 'refs/heads/main'}), /protected ci-validation-v6/);
+  await assert.rejects(resolve({protectedRef: 'false'}), /protected ci-validation-v6/);
   for (const staleFile of files) {
     await assert.rejects(resolve({staleFile}), error => error.message.includes(staleFile));
   }

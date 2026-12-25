@@ -80,7 +80,7 @@ revision. Candidate build jobs run separately from publication, without shared
 dependency caches or repository write access. Missing or ambiguous results do
 not count as passing checks. A human reviews the results before merging.
 
-Dispatch `candidate-validation.yml` at the protected `ci-validation-v5` tag
+Dispatch `candidate-validation.yml` at the protected `ci-validation-v6` tag
 and supply the candidate revision as its `ref` input. Both the build workflow
 and status publisher come from the tag. Before starting any builds the resolver
 checks those files against the default branch. For example, an older Windows
