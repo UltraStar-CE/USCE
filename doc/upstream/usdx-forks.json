@@ -13815,9 +13815,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-applicable",
         "usceReferences": [],
-        "reason": ""
+        "reason": "The Windows timeout change belongs to a Syncer socket server absent from USCE. Retain the Linux and Intel Mac release builds.",
+        "reviewedCommitCount": 2,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       },
       "previousHead": "db41c50fa82e56f291d184a004047fb41702d718",
       "previousAssessment": {
@@ -72321,9 +72324,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-applicable",
         "usceReferences": [],
-        "reason": ""
+        "reason": "Joining a split held syllable is postprocessing for generated charts. Applying the same heuristic to authored notes on import would change scoring boundaries. The other edit documents the fork songbook.",
+        "reviewedCommitCount": 2,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       },
       "previousHead": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
       "previousAssessment": {
@@ -75915,9 +75921,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "already-covered",
         "usceReferences": [],
-        "reason": ""
+        "reason": "USCE already has a three-step vocal mix and reports vocalsPercent to the companion. The Lua controller bridge and its portable build script are fork-specific.",
+        "reviewedCommitCount": 2,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       },
       "previousHead": "b8779211a155cd059ad55daae51a71d8c43fd2c3",
       "previousAssessment": {
@@ -76388,9 +76397,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-applicable",
         "usceReferences": [],
-        "reason": ""
+        "reason": "The parser, fourfold BPM seek and YIN window changes target the Rust launcher. USCE uses its native chart timing and capture buffers. No shared implementation to patch.",
+        "reviewedCommitCount": 8,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       }
     },
     {
@@ -76707,9 +76719,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "already-covered",
         "usceReferences": [],
-        "reason": ""
+        "reason": "USCE already provides singer profiles, microphone selection, monitoring and multiple singing lanes. The fork uses its own pause UI and scoring state.",
+        "reviewedCommitCount": 4,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       }
     },
     {
@@ -77554,9 +77569,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/636"
+        ],
+        "reason": "The standalone Tauri launcher removes the Pascal game. Its responsive profile tiles and gamepad controls are useful design references. Keep native menus and track controller shortcuts in #636. The later pitch-grid change also targets launcher/public/app.js.",
+        "reviewedCommitCount": 32,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       }
     },
     {
@@ -77597,9 +77617,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/638"
+        ],
+        "reason": "Wiccio submitted the same record assignee arrows directly to USCE in #638.",
+        "reviewedCommitCount": 1,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       }
     },
     {
@@ -77640,9 +77665,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/624"
+        ],
+        "reason": "Consider a bounded retry for failed local microphone opens after #624. Its CaptureStart warns once per device and continues. The fork instead delays playback, retries three times and prompts. Avoid blocking unattended playback or interrupting every medley transition. Test busy hardware and unaffected phone singers before adopting.",
+        "reviewedCommitCount": 1,
+        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
+        "assessedAt": "2026-12-25"
       }
     }
   ],
