@@ -9,7 +9,8 @@ const ago = minutes => new Date(now - minutes * minute).toISOString();
 const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
 const sha = 'a'.repeat(40);
 const merge = 'b'.repeat(40);
-const pr = {number: 502, state: 'open', base: {ref: 'main'}, head: {repo: {id: 42}, ref: 'branch', sha}};
+const base = 'c'.repeat(40);
+const pr = {number: 502, state: 'open', base: {ref: 'main', sha: base}, head: {repo: {id: 42}, ref: 'branch', sha}};
 function metadata(number, tested = merge) {
   return {pull_requests: [{number, head: pr.head, base: pr.base}],
     referenced_workflows: [{path: `UltraStar-CE/USCE/.github/workflows/platform-builds.yml@${tested}`,
@@ -40,7 +41,7 @@ const push = {...run, id: 47359538700, event: 'push', head_branch: 'main', head_
   }]};
 
 function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs = [run], newest = runs,
-  annotations = [note], conflict, mainPush, latestPush = mainPush, mainTip = sha, latestTip = mainTip,
+  annotations = [note], conflict, mainPush, latestPush = mainPush, mainTip = base, latestTip = mainTip, branch = 'main',
   comparisons = {}} = {}) {
   const retried = [];
   const lists = new Map();
@@ -59,11 +60,12 @@ function fixture({pulls = [pr], refreshed = pulls, jobs = [arm, ...others], runs
   const repos = {
     async get() { return {data: repository}; },
     async getBranch(args) {
-      assert.equal(args.branch, 'main');
+      assert.equal(args.branch, branch);
       return {data: {commit: {sha: tipCalls++ ? latestTip : mainTip}}};
     },
     async compareCommitsWithBasehead({basehead}) {
-      const data = comparisons[basehead];
+      const data = comparisons[basehead] ?? (basehead === base + '...' + sha ?
+        {status: 'ahead', base_commit: {sha: base}, merge_base_commit: {sha: base}} : undefined);
       if (!data) throw Object.assign(new Error('Comparison unavailable'), {status: 404});
       return {data};
     },
@@ -94,7 +96,7 @@ test('recover only the latest main push for the current trusted branch tip', asy
   const jobs = [arm, intel, ...platforms.filter(job => job.name.startsWith('Platforms /')),
     {...windows, name: 'Platforms / Build Ubuntu 22.04 package (amd64)'}];
   for (const pushJobs of [jobs, [...jobs, {...gate, conclusion: 'skipped'}]]) {
-    const f = fixture({pulls: [], mainPush: push, jobs: pushJobs});
+    const f = fixture({pulls: [], mainTip: sha, mainPush: push, jobs: pushJobs});
     await f.recover();
     assert.deepEqual(f.retried, [{...repo, run_id: push.id}]);
   }
@@ -105,7 +107,7 @@ test('recover only the latest main push for the current trusted branch tip', asy
     {mainPush: {...push, path: '.github/workflows/candidate-validation.yml'}},
     {mainPush: {...push, referenced_workflows: run.referenced_workflows}},
     {jobs: [...jobs, {...gate, conclusion: 'failure'}]}, {jobs: [arm, {...windows, conclusion: 'failure'}]}]) {
-    const f = fixture({pulls: [], mainPush: push, jobs, ...change});
+    const f = fixture({pulls: [], mainTip: sha, mainPush: push, jobs, ...change});
     await f.recover();
     assert.deepEqual(f.retried, []);
   }
@@ -209,7 +211,7 @@ test('leave queued and running builds alone even after a day', async () => {
 test('bind to the original PR, source and base ref and never rerun a superseded Build', async () => {
   const f = fixture({refreshed: [{...pr, merge_commit_sha: 'c'.repeat(40)}]});
   await f.recover();
-  assert.equal(f.retried.length, 1, 'main can advance while GitHub retains the original merge commit');
+  assert.equal(f.retried.length, 1, 'GitHub can regenerate a merge ref without changing either branch');
   for (const patch of [{head_sha: merge}, {head_branch: 'other'}, {head_repository: {id: 1}},
     {display_title: `PR #87 @ ${merge} -> main`}, {display_title: `PR #502 @ ${merge} -> other`},
     {pull_requests: [{number: 99, base: {ref: 'main'}}]},
@@ -226,6 +228,30 @@ test('bind to the original PR, source and base ref and never rerun a superseded 
     await f.recover();
     assert.deepEqual(f.retried, []);
   }
+});
+
+test('skip immediate and scheduled retries when the PR needs a rebase', async () => {
+  const moved = 'd'.repeat(40);
+  for (const event of [{}, {eventName: 'workflow_run', payload: {workflow_run: run}}]) {
+    const comparisons = {[moved + '...' + sha]: {status: 'diverged', base_commit: {sha: moved},
+      merge_base_commit: {sha: base}}};
+    for (const options of [{mainTip: moved, comparisons}, {mainTip: moved},
+      {refreshed: [{...pr, mergeable_state: 'behind'}]}, {refreshed: [{...pr, mergeable_state: 'dirty'}]}]) {
+      const f = fixture(options);
+      await f.recover(event);
+      assert.deepEqual(f.retried, []);
+    }
+  }
+});
+
+test('a stacked PR uses its actual parent branch for retry decisions', async () => {
+  const branch = 'fix/parent';
+  const child = {...pr, base: {ref: branch, sha: base}};
+  const runs = [{...run, pull_requests: [{number: child.number, head: child.head, base: child.base}],
+    display_title: `PR #502 @ ${merge} -> ${branch}`}];
+  const f = fixture({pulls: [child], branch, runs});
+  await f.recover();
+  assert.deepEqual(f.retried, [{...repo, run_id: run.id}]);
 });
 
 test('the oldest due jobs get the available batch even if someone manually reruns the first one', async () => {
