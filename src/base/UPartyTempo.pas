@@ -6,6 +6,8 @@ interface
   {$MODE Delphi}
 {$ENDIF}
 
+uses UPartyCheer;
+
 const
   PartyTempoWarning = 5;
   PartyTempoDuration = 15;
@@ -26,11 +28,60 @@ type
     function Status(SongTime: double; out Seconds: integer): integer;
   end;
 
+function SungTempoWindow(const Chart: TPartyCheerScore; First, Last: double): boolean;
+function SelectPartyTempoWindow(const Notes: TPartyCheerSpans; var First, Last: real): boolean;
 function PlanPartyTempo(First, Last, StartChoice: double; Faster: boolean): TPartyTempo;
 
 implementation
 
 uses Math;
+
+const
+  FastRate = 1.15;
+  SlowRate = 0.85;
+  TempoTail = PartyTempoDuration * FastRate + 1;
+
+function SungTempoWindow(const Chart: TPartyCheerScore; First, Last: double): boolean;
+var
+  Middle, Required: double;
+begin
+  // Require singing for at least a third of each half. Overlapping voices
+  // count only once, and isolated notes either side of a break don't qualify.
+  Required := (Last - First) / 6;
+  Middle := Chart.ChartTimeAt((First + Last) / 2);
+  Result := (Required > 0) and (Middle - Chart.ChartTimeAt(First) >= Required) and
+    (Chart.ChartTimeAt(Last) - Middle >= Required);
+end;
+
+function SelectPartyTempoWindow(const Notes: TPartyCheerSpans; var First, Last: real): boolean;
+var
+  Chart: TPartyCheerScore;
+  Note: TPartyCheerSpan;
+  Earliest, Latest, Onset, Selected: double;
+  Count: integer;
+begin
+  Result := false;
+  Earliest := First + PartyTempoWarning;
+  Latest := Last - TempoTail;
+  if Latest < Earliest then Exit;
+  Chart.Start(Notes, First, Last, 1);
+  Count := 0;
+  Selected := 0;
+  for Note in Notes do
+  begin
+    Onset := Max(Earliest, Note.First);
+    if (Onset > Latest) or (Note.Last <= Onset) then Continue;
+    // The slower direction covers less chart time in the same 15 seconds.
+    if not SungTempoWindow(Chart, Onset, Onset + PartyTempoDuration * SlowRate) then Continue;
+    Inc(Count);
+    if Random(Count) = 0 then Selected := Onset;
+  end;
+  if Count = 0 then Exit;
+  // Constrain the decoder's existing random start to the selected onset.
+  First := Selected - PartyTempoWarning;
+  Last := Selected + TempoTail;
+  Result := true;
+end;
 
 function PlanPartyTempo(First, Last, StartChoice: double; Faster: boolean): TPartyTempo;
 var
@@ -39,10 +90,10 @@ begin
   Result := Default(TPartyTempo);
   Earliest := First + PartyTempoWarning;
   // Leave room for either direction and for the return to normal to be audible.
-  Latest := Last - PartyTempoDuration * 1.15 - 1;
-  if Latest < Earliest then Exit;
+  Latest := Last - TempoTail;
+  if Latest + 1e-6 < Earliest then Exit;
   Result.Start := Earliest + EnsureRange(StartChoice, 0.0, 1.0) * (Latest - Earliest);
-  if Faster then Result.Rate := 1.15 else Result.Rate := 0.85;
+  if Faster then Result.Rate := FastRate else Result.Rate := SlowRate;
 end;
 
 function TPartyTempo.Duration: double;
