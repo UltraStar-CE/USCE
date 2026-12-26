@@ -686,6 +686,20 @@ begin
   CheckStockPresets;
   Language := TLanguage(TLanguage.NewInstance);
   try
+    Party := TPartyGame.Create;
+    try
+      Ini.PartyJokers := -1;
+      Party.AddTeam('Minimum');
+      Check(Party.Teams[0].JokersLeft = 0, 'No negative joker balance');
+      Ini.PartyJokers := 8;
+      Party.AddTeam('Maximum');
+      Check(Party.Teams[1].JokersLeft = 5, 'At most five jokers');
+      Ini.PartyJokers := 3;
+      Party.AddTeam('Custom');
+      Check(Party.Teams[2].JokersLeft = 3, 'Respect configured joker count');
+    finally
+      FreeAndNil(Party);
+    end;
     CheckJokerHistory;
     CheckPartyDefaults;
     CheckVoicePool;

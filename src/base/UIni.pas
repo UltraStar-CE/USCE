@@ -246,7 +246,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyJokerCost, PartyJokerChoice: integer;
+      PartyJokers, PartyJokerCost, PartyJokerChoice: integer;
       PartyHighscores, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
@@ -2056,6 +2056,7 @@ begin
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
 
+  PartyJokers := EnsureRange(IniFile.ReadInteger('Party', 'Jokers', MaxPartyJokers), 0, MaxPartyJokers);
   PartyJokerChoice := ReadArrayIndex(IPartyJokerChoice, IniFile, 'Party', 'JokerChoice', IGNORE_INDEX, 'Random');
   PartyJokerCost := ReadArrayIndex(IPartyJokerCost, IniFile, 'Party', 'JokerCost', IGNORE_INDEX, 'Always');
   // PartyPopup
@@ -2316,6 +2317,7 @@ begin
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
 
     //Party Popup
+    IniFile.WriteInteger('Party', 'Jokers', EnsureRange(PartyJokers, 0, MaxPartyJokers));
     IniFile.WriteString('Party', 'JokerChoice', IPartyJokerChoice[PartyJokerChoice]);
     IniFile.WriteString('Party', 'JokerCost', IPartyJokerCost[PartyJokerCost]);
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);

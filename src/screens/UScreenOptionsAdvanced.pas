@@ -39,11 +39,14 @@ uses
   UIni,
   UMenu,
   UMusic,
+  UPartyOptions,
   UThemes,
   sdl2;
 
 type
   TScreenOptionsAdvanced = class(TOptionsMenu)
+    private
+      JokerCountSlide: integer;
     public
       constructor Create; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
@@ -91,6 +94,13 @@ begin
           Exit;
         end;
     end;
+
+    if (Interactions[SelInteraction].Typ = iSelectS) and
+       (Interactions[SelInteraction].Num = JokerCountSlide) then
+      case PressedKey of
+        SDLK_PLUS, SDLK_EQUALS, SDLK_KP_PLUS: PressedKey := SDLK_RIGHT;
+        SDLK_MINUS, SDLK_KP_MINUS: PressedKey := SDLK_LEFT;
+      end;
 
     // check special keys
     case PressedKey of
@@ -174,6 +184,7 @@ begin
 
   AddSection('PARTY_MODE');
   AddSelectSlide('SING_OPTIONS_ADVANCED_PARTYPOPUP', Ini.PartyPopup, IPartyPopupTranslated);
+  JokerCountSlide := AddSelectSlide('PARTY_JOKERS', Ini.PartyJokers, CreateNumericOptionArray(0, MaxPartyJokers));
   AddSelectSlide('PARTY_JOKER_CHOICE', Ini.PartyJokerChoice,
     [Language.Translate('PARTY_JOKER_RANDOM'), Language.Translate('PARTY_JOKER_CHOOSE')]);
   AddSelectSlide('PARTY_JOKER_COST', Ini.PartyJokerCost,

@@ -6,6 +6,9 @@ unit UPartyOptions;
 
 interface
 
+const
+  MaxPartyJokers = 5;
+
 type
   TPartyOptionValues = array of integer;
   TPartyRoundOptionValues = array of TPartyOptionValues;
