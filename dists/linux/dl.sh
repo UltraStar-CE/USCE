@@ -60,7 +60,7 @@ fi
 
 deps+=('dav1d,https://downloads.videolan.org/pub/videolan/dav1d/1.5.3/dav1d-1.5.3.tar.xz,a547b3830b3469ef9e6a33a2fa62b714eb1f611c')
 deps+=('nv-codec-headers,https://github.com/FFmpeg/nv-codec-headers/releases/download/n12.1.14.0/nv-codec-headers-12.1.14.0.tar.gz,74231bb5572ebde98652a26ce98ede7895b4c730')
-deps+=('libdrm,https://dri.freedesktop.org/libdrm/libdrm-2.4.134.tar.xz,5c6452dfcceea5ed1073c2de4d826c4c5f59838d')
+deps+=('libdrm,https://deb.debian.org/debian/pool/main/libd/libdrm/libdrm_2.4.134.orig.tar.xz,5c6452dfcceea5ed1073c2de4d826c4c5f59838d')
 deps+=('libva,https://github.com/intel/libva/releases/download/2.24.1/libva-2.24.1.tar.bz2,f165c0ba44060750fde1478dbf6311e0c5a940c8')
 deps+=('ffmpeg,https://distfiles.macports.org/ffmpeg/ffmpeg-8.1.1.tar.xz,0b8318579556aaa736096ceb1e8333d2260b63bf')
 deps+=('libjpeg-turbo,https://download.sourceforge.net/libjpeg-turbo/libjpeg-turbo-2.1.5.1.tar.gz,3ec9f6a19781a583285d93c2c4653f3dbe845fcc')
@@ -137,7 +137,12 @@ for i in "${deps[@]}"; do
 		hashB="$(sha1sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 		if [ ! -f "deps/dl/$bname" ] || [ "$hashA" != "$hashB" ]; then
 			echo "Downloading $name from $url"
-			curl -s -S -L "$url" -o "deps/dl/$bname"
+			if [ "$name" = libdrm ]; then
+				curl -fsSL --connect-timeout 15 "$url" -o "deps/dl/$bname" ||
+					curl -fsSL --connect-timeout 15 https://dri.freedesktop.org/libdrm/libdrm-2.4.134.tar.xz -o "deps/dl/$bname"
+			else
+				curl -s -S -L "$url" -o "deps/dl/$bname"
+			fi
 			hashB="$(sha1sum "deps/dl/$bname" 2> /dev/null | awk '{print $1}')"
 			if [ "$hashA" != "$hashB" ]; then
 				echo "Hashes doesn't match!" "$hashA" "$hashB"
