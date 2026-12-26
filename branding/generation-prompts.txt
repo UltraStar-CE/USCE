@@ -20,3 +20,6 @@ COVER BRANDING CORRECTIONS
 NoCover.jpg: preserve the original pale blue background, blue folder, sheets, microphone emblem, reflection and glossy style. Replace folder text with USCE and lower wordmark with UltraStar Community Edition.
 Modern songCover.png: preserve blue background, microphone, wings, laurel and ribbon. Replace UltraStarDeluxe with UltraStar CE and remove USDX branding.
 Built-in image tool; exported at original 256x256 JPEG and 200x200 PNG dimensions.
+
+FOLDER COVER
+Folder.png: original full-bleed square karaoke illustration. Two adult singers holding microphones in side profile, blue halftone lights and one large centered five-point star. Leave the star blank. Soften the edges and contrast, and use translucent muted straw yellow so the blue silhouettes show through. No letters, text or logos. Generated with the built-in OpenAI image tool and exported as a 512x512 PNG.
