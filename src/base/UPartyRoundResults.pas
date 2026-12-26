@@ -16,7 +16,7 @@ type
   TPartyRoundScores = array of integer;
   TPartyPerformanceBaselines = array of double;
   TPartyCheerBreakdown = record
-    Singing, Audience, Total: integer;
+    Singing, Audience, Medals, Total: integer;
   end;
   TPartyCheerBreakdowns = array of TPartyCheerBreakdown;
 
@@ -37,6 +37,8 @@ type
     Points: TPartyRoundScores; // Standings points by team or entrant slot.
   end;
 
+function CombineAudienceChoice(Singing, Cheers, Medals, MedalMax: integer;
+  HasCheers: boolean): TPartyCheerBreakdown;
 function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
   HasRoundCheers: boolean): TPartyCheerBreakdown;
 function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
@@ -53,9 +55,26 @@ implementation
 
 uses Math;
 
+function CombineAudienceChoice(Singing, Cheers, Medals, MedalMax: integer;
+  HasCheers: boolean): TPartyCheerBreakdown;
+var
+  Share: integer;
+begin
+  Share := 10000 div (1 + Ord(HasCheers) + Ord(MedalMax > 0));
+  Result := Default(TPartyCheerBreakdown);
+  if HasCheers then
+    Result.Audience := Round(Share * (EnsureRange(Cheers, 0, 5000) / 5000));
+  if MedalMax > 0 then
+    Result.Medals := Round(Share * (EnsureRange(Medals, 0, MedalMax) / MedalMax));
+  Result.Singing := Round((10000 - Share * (Ord(HasCheers) + Ord(MedalMax > 0))) *
+    (EnsureRange(Singing, 0, 10000) / 10000));
+  Result.Total := Result.Singing + Result.Audience + Result.Medals;
+end;
+
 function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
   HasRoundCheers: boolean): TPartyCheerBreakdown;
 begin
+  Result.Medals := 0;
   Result.Singing := RawSinging;
   Result.Audience := 0;
   if HasRoundCheers then
