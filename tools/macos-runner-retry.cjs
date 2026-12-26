@@ -99,6 +99,18 @@ async function latestBuild({github, repo}, pr) {
   }
 }
 
+async function includesCurrentBase({github, repo}, pr) {
+  if (['behind', 'dirty'].includes(pr.mergeable_state)) return false;
+  // A PR's cached base SHA can lag a merge. Check the live target, including
+  // for stacked PRs, before spending another runner on the old revision.
+  const {data: branch} = await github.rest.repos.getBranch({...repo, branch: pr.base.ref});
+  const tip = branch.commit?.sha;
+  if (!/^[a-f0-9]{40}$/.test(tip)) return false;
+  const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo,
+    basehead: `${tip}...${pr.head.sha}`, per_page: 1});
+  return data.status === 'ahead' && data.base_commit?.sha === tip && data.merge_base_commit?.sha === tip;
+}
+
 function dueAt(run, now, completed) {
   if (run?.status !== 'completed' || !['failure', 'cancelled'].includes(run.conclusion) || !Number.isInteger(run.run_attempt) ||
       run.run_attempt < 1 || run.run_attempt > 50) return;
@@ -148,9 +160,13 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
       const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun,
         {...repo, run_id: run.id, filter: 'latest', per_page: 100});
       if (!await retryableRun({...api, jobs, event: run.event})) continue;
-      const latest = pr ? await latestBuild(api, (await github.rest.pulls.get({...repo, pull_number: pr.number})).data)
-        : await latestMainPush(api, repository, now());
+      const current = pr && (await github.rest.pulls.get({...repo, pull_number: pr.number})).data;
+      const latest = pr ? await latestBuild(api, current) : await latestMainPush(api, repository, now());
       if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now(), completed) === undefined) continue;
+      if (pr && !await includesCurrentBase(api, current)) {
+        core.info(`Skipping ${target}, run ${run.id}: update the branch before retrying.`);
+        continue;
+      }
       await github.rest.actions.reRunWorkflowFailedJobs({...repo, run_id: run.id});
     } catch (error) {
       // The PR/run may disappear, or someone may rerun it first.
