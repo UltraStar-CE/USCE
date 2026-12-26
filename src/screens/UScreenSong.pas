@@ -3466,7 +3466,7 @@ end;
 
 procedure TScreenSong.OnShowFinish;
 var
-  PlaylistItem, TargetSongID, NextSongID: Integer;
+  TargetSongID, NextSongID: Integer;
   PlaylistReloaded, PlaylistReapplied: Boolean;
 begin
   SetTextInput(ModernKeyboard);
@@ -3487,13 +3487,7 @@ begin
       if Assigned(ScreenSing) and ScreenSing.SungToEnd then
       begin
         if PlaylistMan.Playlists[PlaylistMan.CurPlayList].FixedOrder then // continues with the next playlist item
-        begin
-          PlaylistItem := PlaylistMan.GetIndexbySongID(CatSongs.Selected);
-          if (PlaylistItem <> -1) and
-             (Length(PlaylistMan.Playlists[PlaylistMan.CurPlayList].Items) > 0) then
-            TargetSongID := PlaylistMan.Playlists[PlaylistMan.CurPlayList]
-              .Items[(PlaylistItem + 1) mod Length(PlaylistMan.Playlists[PlaylistMan.CurPlayList].Items)].SongID;
-        end
+          TargetSongID := PlaylistMan.NextAvailableSong(CatSongs.Selected)
         else
           TargetSongID := -1; // let SetPlayList select a random song
       end;
