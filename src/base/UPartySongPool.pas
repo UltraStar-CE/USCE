@@ -24,6 +24,8 @@ type
 
 function PartySongEligible(Mode: TSingMode; Song: TSong): boolean;
 
+function PartyPoolHasVoices(VoiceCount: integer): boolean;
+
 implementation
 
 uses UCommon, UNote, UParty, UPlaylist, USongs;
@@ -87,11 +89,32 @@ begin
   end;
 end;
 
+function CurrentPool: TMedleySongIndices;
+begin
+  if (PlaylistMan.Mode = smPlaylist) and (PlaylistMan.CurPlayList >= 0) then
+    PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList);
+  Result := PlaylistMan.PartySongIndices;
+end;
+
+function PartyPoolHasVoices(VoiceCount: integer): boolean;
+var
+  Index: integer;
+  Song: TSong;
+begin
+  Result := false;
+  if not Assigned(PlaylistMan) or not Assigned(CatSongs) then Exit;
+  for Index in CurrentPool do
+  begin
+    Song := CatSongs.Song[Index];
+    if (Song.VoiceCount = VoiceCount) and Assigned(Song.Audio) and
+       Song.Path.Append(Song.Audio).IsFile then Exit(true);
+  end;
+end;
+
 function TPartySongPool.Prepare(Mode: TSingMode): UTF8String;
 var
-  SongCount, ClipSeconds, I, Index, VoiceCount: integer;
-  Pool, Draft: TMedleySongIndices;
-  Song: TSong;
+  SongCount, ClipSeconds, I, VoiceCount: integer;
+  Draft: TMedleySongIndices;
   Medley: boolean;
 begin
   Result := '';
@@ -99,26 +122,17 @@ begin
   if (Mode <> smPartyClassic) or Party.IsPrivateQuiz then Exit;
   VoiceCount := Party.TeamChartVoiceCount;
   Medley := Party.PassMedleyOptions(SongCount, ClipSeconds);
-  if not Medley and (VoiceCount <= 1) then Exit;
-  if (PlaylistMan.Mode = smPlaylist) and (PlaylistMan.CurPlayList >= 0) then
-    PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList);
-  Pool := PlaylistMan.PartySongIndices;
   if Medley then
   begin
-    if not DrawRandomMedley(Pool, SongCount, true, MedleySongEligible, Draft) then
+    if not DrawRandomMedley(CurrentPool, SongCount, true, MedleySongEligible, Draft) then
       Exit('PARTY_MEDLEY_POOL_TOO_SMALL');
     SetLength(FIntroMedley, Length(Draft));
     for I := 0 to High(Draft) do FIntroMedley[I] := CatSongs.Song[Draft[I]];
     FIntroMedleyClipSeconds := ClipSeconds;
     Exit;
   end;
-  for Index in Pool do
-  begin
-    Song := CatSongs.Song[Index];
-    if (Song.VoiceCount = VoiceCount) and Assigned(Song.Audio) and
-       Song.Path.Append(Song.Audio).IsFile then Exit;
-  end;
-  Result := 'PARTY_MULTIPART_POOL_EMPTY';
+  if (VoiceCount > 1) and not PartyPoolHasVoices(VoiceCount) then
+    Result := 'PARTY_MULTIPART_POOL_EMPTY';
 end;
 
 procedure TPartySongPool.ClearSelection;

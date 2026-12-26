@@ -40,7 +40,7 @@ uses
   UMenu,
   UMusic,
   fpjson, UNote,
-  UParty, UPartyOptions, UPartyLobby, UIni,
+  UParty, UPartyConfiguredRules, UPartyOptions, UPartyLobby, UIni,
   UScreenSingController,
   UScreenPartyNewRound,
   UScreenPartyScore,
@@ -497,7 +497,7 @@ var
 begin
   if not ManualSetup and (Party.SessionFormat = pfTicTacToe) then
   begin
-    Party.FormationDefaults := Ini.LoadPartyRandomOptions(FormationOptions);
+    Party.FormationDefaults := Ini.LoadPartyRandomOptions(FormationOptions, true);
     Result := Party.StartTicTacToe;
   end
   else Result := Party.ModesAvailable;
@@ -990,7 +990,7 @@ begin
   Result := nil;
   if not BetweenRounds and (Party.SessionFormat = pfRegular) then
   begin
-    Result := Copy(FormationOptions);
+    Result := RandomPartySchema(FormationOptions);
     Values := Ini.LoadPartyRandomOptions(Result);
     for I := 0 to High(Result) do Result[I].DefaultValue := Values[I];
   end;

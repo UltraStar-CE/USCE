@@ -15,6 +15,8 @@ type
     Values: TPartyOptionValues;
     ValueLabels: TPartyOptionLabels;
     DefaultValue: integer;
+    CoverageFor: UTF8String; // paired with the preceding probability in the editor
+    RandomValue: integer; // nonzero for individual challenges in the Random pool
   end;
   TPartyModeOptions = array of TPartyModeOption;
 
@@ -157,7 +159,11 @@ var
   Handoff, Multipart, Survival, SharedLines: boolean;
 begin
   if Value('team_voices') > MaxVoices then ClearRule('team_voices', 1);
-  if TeamCount = 1 then ClearRule('handicap');
+  if TeamCount = 1 then
+  begin
+    ClearRule('handicap');
+    ClearRule('blind_lead');
+  end;
   if SoloSinger then
   begin
     ClearRule('shared_lines');

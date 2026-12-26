@@ -114,7 +114,7 @@ uses
   UMenuText,
   UParty,
   UPartyConfiguredRules,
-  UPartyRace,
+  UPartyConfiguredPlayback,
   UPartyResultPresenter,
   UPartyRoundResults,
   UPlaylist,
@@ -262,7 +262,7 @@ function RoundListCaption(Index: integer): UTF8String;
 var
   Mode: TParty_ModeInfo;
   Detail: UTF8String;
-  Count, MedleyOption: integer;
+  Count: integer;
 begin
   Mode := Party.Modes[Party.Rounds[Index].Mode];
   Result := Language.Translate('MODE_' + UpperCase(Mode.Name) + '_NAME');
@@ -273,33 +273,8 @@ begin
     else Detail := Format(Language.Translate('PARTY_ROUND_SONG_COUNT'), [Count]);
   end
   else if Mode.ConfiguredKind = cpkRandom then
-    with Party.Rounds[Index].ConfiguredPlan do
-      if Voices = 0 then
-      begin
-        if Party.RoundModeOption(Index, 'pass_medley', MedleyOption) then
-          if MedleyOption = 0 then Detail := Language.Translate('PARTY_ROUND_ONE_SONG')
-          else if Party.RoundModeOption(Index, 'medley_songs', Count) then
-            Detail := Format(Language.Translate('PARTY_ROUND_MAX_SONG_COUNT'), [Count]);
-      end
-      else if Medley > 0 then
-      begin
-        if Medley = 2 then Result := Language.Translate('PARTY_PASS_MICRO_MEDLEY')
-        else Result := Language.Translate('PARTY_PASS_MEDLEY');
-        Detail := Format(Language.Translate('PARTY_ROUND_CLIP_COUNT'), [MedleySongs]);
-      end
-      else
-      begin
-        case Survival of
-          csHold: Exit(Language.Translate('MODE_HOLDTHELINE_NAME'));
-          csPerfect: Exit(Language.Translate('PARTY_PERFECT_LINES_NAME'));
-        end;
-        if Handicap then Exit(Language.Translate('MODE_TEAMHANDICAP_NAME'));
-        if PassMic then Exit(Language.Translate('PARTY_PASS_MIC'));
-        if ShortSong then Exit(Language.Translate('MODE_SHORTSONG_NAME'));
-        if Target = PartyRaceFull then Exit(Language.Translate('PARTY_OPTION_FULL'));
-        Result := Language.Translate('PARTY_ROUND_SCORE_RACE');
-        Detail := Format(Language.Translate('PARTY_ROUND_TARGET_POINTS'), [Target]);
-      end;
+    Result := ConfiguredPartyCaption(Mode.Options, Party.Rounds[Index].Options,
+      Party.Rounds[Index].ConfiguredPlan);
   if Detail <> '' then Result := Result + ' (' + Detail + ')';
 end;
 
