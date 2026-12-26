@@ -246,7 +246,7 @@ type
       AskBeforeDel:   integer;
       OnSongClick:    integer;
       PartyPopup:     integer;
-      PartyJokerCost: integer;
+      PartyJokerCost, PartyJokerChoice: integer;
       PartyHighscores, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
@@ -461,6 +461,7 @@ const
   sSelectPlayer = 1;
   sOpenMenu = 2;
 
+  IPartyJokerChoice: array[0..1] of UTF8String = ('Random', 'Choose');
   IPartyJokerCost: array[0..1] of UTF8String = ('Always', 'Scored');
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
   PartyHighscoreAsk = 3;
@@ -2055,6 +2056,7 @@ begin
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
 
+  PartyJokerChoice := ReadArrayIndex(IPartyJokerChoice, IniFile, 'Party', 'JokerChoice', IGNORE_INDEX, 'Random');
   PartyJokerCost := ReadArrayIndex(IPartyJokerCost, IniFile, 'Party', 'JokerCost', IGNORE_INDEX, 'Always');
   // PartyPopup
   PartyPopup := ReadArrayIndex(IPartyPopup, IniFile, 'Advanced', 'PartyPopup', IGNORE_INDEX, 'On');
@@ -2314,6 +2316,7 @@ begin
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
 
     //Party Popup
+    IniFile.WriteString('Party', 'JokerChoice', IPartyJokerChoice[PartyJokerChoice]);
     IniFile.WriteString('Party', 'JokerCost', IPartyJokerCost[PartyJokerCost]);
     IniFile.WriteString('Advanced', 'PartyPopup', IPartyPopup[PartyPopup]);
     IniFile.WriteString('Party', 'Highscores', IPartyHighscores[PartyHighscores]);

@@ -100,6 +100,7 @@ begin
   PlaylistMan := TPlaylistManager(TPlaylistManager.NewInstance);
   CatSongs := TCatSongs.Create;
   Chart := TSong.Create;
+  Party := TPartyGame.Create;
   try
     Chart.Path := Path(UTF8String(ExtractFilePath(ParamStr(0))));
     Chart.Audio := Path(UTF8String(ExtractFileName(ParamStr(0))));
@@ -109,9 +110,19 @@ begin
     Check(not PartyPoolHasVoices(2), 'Solo-only pool cannot supply two voices');
     Chart.VoiceCount := 2;
     Check(PartyPoolHasVoices(2), 'Playable duet in pool');
+    Chart.VoiceCount := 1;
+    CatSongs.CatNumShow := -1;
+    Chart.Visible := false;
+    LimitPartySongChoice;
+    Check(Chart.Visible, 'Empty joker search shows songs even with category tabs');
+    Chart.Visible := false;
+    LimitPartySongChoice;
+    Check(not Chart.Visible, 'Keep a nonmatching song hidden after searching');
+    Chart.VoiceCount := 2;
     Chart.Audio := nil;
     Check(not PartyPoolHasVoices(2), 'Missing audio cannot supply two voices');
   finally
+    FreeAndNil(Party);
     CatSongs.Song := nil;
     Chart.Free;
     FreeAndNil(CatSongs);

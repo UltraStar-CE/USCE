@@ -174,6 +174,8 @@ begin
 
   AddSection('PARTY_MODE');
   AddSelectSlide('SING_OPTIONS_ADVANCED_PARTYPOPUP', Ini.PartyPopup, IPartyPopupTranslated);
+  AddSelectSlide('PARTY_JOKER_CHOICE', Ini.PartyJokerChoice,
+    [Language.Translate('PARTY_JOKER_RANDOM'), Language.Translate('PARTY_JOKER_CHOOSE')]);
   AddSelectSlide('PARTY_JOKER_COST', Ini.PartyJokerCost,
     [Language.Translate('PARTY_JOKER_ALWAYS'), Language.Translate('PARTY_JOKER_SCORED')]);
 
