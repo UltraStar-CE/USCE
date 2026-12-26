@@ -26,17 +26,18 @@ type
   TPacket = record stream_index: integer; end;
   PAVPacket = ^TPacket;
   PPAVPacket = ^PAVPacket;
-  TLogger = class procedure LogError(const Msg, Context: string); end;
+  TLogger = class function GetErrorString(Code: integer): string; procedure LogError(const Msg, Context: string); end;
   TVideo_FFmpeg = class
     fEOF, fDecodeFailed: boolean;
-    fCodecContext, fAVFrame: pointer;
+    fCodecContext, fAVFrame, fSoftwareCodec: pointer;
     fFormatContext: PFormat;
     fStreamIndex: integer;
     function DecodeFrame: boolean;
   end;
 const EAGAIN = 11; AVERROR_EOF = -100;
 var Scenario, Calls, Reads, Frees, LivePackets, Errors: integer;
-    Log: TLogger;
+    Log, FFmpegCore: TLogger;
+function TLogger.GetErrorString(Code: integer): string; begin Result := IntToStr(Code); end;
 function AVERROR(Value: integer): integer; begin Result := -Value; end;
 procedure TLogger.LogError(const Msg, Context: string);
 begin Inc(Errors); end;
@@ -48,6 +49,8 @@ begin
     0: Result := 0;
     1: if Calls = 1 then Result := AVERROR(EAGAIN) else Result := 0;
     2: Result := AVERROR_EOF;
+    4, 5: if Calls < 3 then Result := AVERROR(EAGAIN) else Result := 0;
+    6: Result := AVERROR(EAGAIN);
     else Result := -99;
   end;
 end;
@@ -59,7 +62,11 @@ begin
 end;
 function av_read_frame(F: PFormat; P: PAVPacket): integer;
 begin Inc(Reads); Result := 0; end;
-procedure avcodec_send_packet(C: pointer; P: PAVPacket); begin end;
+function avcodec_send_packet(C: pointer; P: PAVPacket): integer;
+begin
+  if (Scenario = 6) or ((Scenario >= 4) and (Reads = 1)) then Exit(-99);
+  Result := 0;
+end;
 function avio_feof(P: PAVIOContext): integer; begin Result := 0; end;
 function avio_size(P: PAVIOContext): int64; begin Result := 100; end;
 function TVideo_FFmpeg.DecodeFrame: boolean;
@@ -71,11 +78,24 @@ begin if not Value then raise Exception.Create(Msg); end;
 var V: TVideo_FFmpeg;
 begin
   Log := TLogger.Create;
-  for Scenario := 0 to 3 do
+  FFmpegCore := Log;
+  for Scenario := 0 to 6 do
   begin
     Calls := 0; Reads := 0; Frees := 0; Errors := 0;
     V := TVideo_FFmpeg.Create;
-    if Scenario < 2 then Check(V.DecodeFrame, 'ordinary frame rejected')
+    V.fCodecContext := V;
+    if Scenario >= 5 then V.fSoftwareCodec := V;
+    if Scenario in [4, 5] then
+    begin
+      Check(V.DecodeFrame and not V.fDecodeFailed, 'one bad packet stopped playback');
+      Check((Reads = 2) and (Frees = 2) and (Errors = 0), 'bad packet not skipped');
+    end
+    else if Scenario = 6 then
+    begin
+      Check(not V.DecodeFrame and V.fDecodeFailed, 'persistent packet failure ignored');
+      Check((Reads = 3) and (Frees = 3) and (Errors = 1), 'incorrect fallback threshold');
+    end
+    else if Scenario < 2 then Check(V.DecodeFrame, 'ordinary frame rejected')
     else Check(not V.DecodeFrame, 'error accepted');
     Check(LivePackets = 0, 'packet leaked');
     if Scenario = 1 then Check((Reads = 1) and (Frees = 1), 'EAGAIN did not advance');
