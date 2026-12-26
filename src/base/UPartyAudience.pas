@@ -44,6 +44,7 @@ procedure CloseAudience;
 procedure ReceiveAudience(Message: TJSONObject);
 function AudienceOpen: boolean;
 function AudienceCount(Index: integer): integer;
+function AudienceMedalMax: integer;
 function AudienceSummary: UTF8String;
 function ReactionSummary: UTF8String;
 
@@ -90,7 +91,7 @@ var
   ReceivedFinal: boolean;
   Labels: TAudienceLabels;
   Counts: TAudienceCounts;
-  VoteRoomSeq: integer;
+  VoteRoomSeq, MedalMax: integer;
   BurstText: UTF8String;
   BurstExpiresAt, CheerSnapshotTick: QWord;
   CheerEligible: integer;
@@ -179,6 +180,7 @@ begin
   Packet := TJSONObject.Create(['type', 'party.audience.state', 'phase', 'open',
     'kind', KindName[Kind], 'id', CurrentId, 'durationMs', DurationMs]);
   try
+    if Kind = pakVote then Packet.Add('medals', true);
     TargetList := TJSONArray.Create;
     Packet.Add('targets', TargetList);
     for LabelText in Targets do TargetList.Add(LabelText);
@@ -209,6 +211,7 @@ begin
   ReceivedFinal := false;
   Labels := nil;
   Counts := nil;
+  MedalMax := 0;
   BurstText := '';
   CheerBursts := nil;
   ExpiresAt := 0;
@@ -229,6 +232,7 @@ var
 begin
   if (CurrentId = '') or (Message.Get('id', '') <> CurrentId) or
      (Message.Get('kind', '') <> KindName[CurrentKind]) then Exit;
+  if ReceivedFinal then Exit;
   if not ReadAudienceCounts(Message, Length(Counts), Values) then Exit;
   if (CurrentKind in [pakReaction, pakCheer]) and (Message.Find('bursts') is TJSONArray) then
     CaptureCheerBursts(Message.Arrays['bursts'], Length(Counts), GetTickCount64, CheerBursts);
@@ -240,6 +244,8 @@ begin
     if Message.Get('closed', false) then CheerEligible := 0;
     Exit;
   end;
+  if CurrentKind = pakVote then
+    MedalMax := Max(MedalMax, AudienceNumber(Message.Find('medalMax'), 0));
   for I := 0 to High(Counts) do
   begin
     N := Values[I];
@@ -276,6 +282,19 @@ begin
   if (Index >= 0) and (Index < Length(Counts)) then Result := Counts[Index];
 end;
 
+function AudienceMedalMax: integer;
+var
+  Count: integer;
+  Total: Int64;
+begin
+  if CurrentKind <> pakVote then Exit(0);
+  if MedalMax > 0 then Exit(MedalMax);
+  // A legacy relay accepts a single first choice from each voter.
+  Total := 0;
+  for Count in Counts do Inc(Total, Count);
+  Result := Min(Total, Int64(High(integer)));
+end;
+
 function AudienceSummary: UTF8String;
 var
   I, Maximum: integer;
@@ -288,7 +307,8 @@ begin
   else Exit;
   if AudienceOpen then
   begin
-    if CurrentKind = pakVote then Exit(Language.Translate('PARTY_AUDIENCE_VOTE_OPEN'));
+    if CurrentKind = pakVote then Exit(Language.Translate('PARTY_AUDIENCE_VOTE_OPEN') +
+      ' ' + IntToStr(Max(Int64(0), Int64(ExpiresAt) - Int64(GetTickCount64) + 499) div 1000) + 's');
     Exit(Language.Translate('PARTY_AUDIENCE_TAP_OPEN'));
   end;
   if not ReceivedFinal then Exit(Language.Translate('PARTY_AUDIENCE_UNAVAILABLE'));
@@ -384,7 +404,7 @@ var
   Targets: TAudienceLabels;
   I: integer;
 begin
-  if AudienceRoundKind = pakCheer then
+  if AudienceRoundKind in [pakCheer, pakVote] then
   begin
     RoundCheer.Start(SingingNoteSpans, StartTime, LyricsState.TotalTime, Length(Party.RoundTeams));
     SetLength(Targets, Length(Party.RoundTeams));
@@ -449,7 +469,7 @@ begin
     if Playing and (GetTickCount64 >= FNextReactionCheck) then RefreshReactions;
     Exit;
   end;
-  if AudienceRoundKind = pakCheer then
+  if AudienceRoundKind in [pakCheer, pakVote] then
   begin
     AdvanceCheering(LyricsState.GetCurrentTime, Playing);
     Exit;
@@ -509,7 +529,7 @@ begin
   // Reactions span the song. Only challenges depend on a particular phrase.
   // A full restart resets and starts a new window in AnnounceRemoteSongStarted.
   case AudienceRoundKind of
-    pakCheer: RoundCheer.Seek(Position);
+    pakCheer, pakVote: RoundCheer.Seek(Position);
     pakChallenge: Reset;
   end;
 end;
@@ -525,7 +545,7 @@ end;
 
 procedure TSongAudience.Finish(Playing: boolean);
 begin
-  if AudienceRoundKind = pakCheer then AdvanceCheering(LyricsState.GetCurrentTime, Playing);
+  if AudienceRoundKind in [pakCheer, pakVote] then AdvanceCheering(LyricsState.GetCurrentTime, Playing);
   Reset;
 end;
 
