@@ -107,6 +107,8 @@ type
       procedure   MoveItem(const iItem, iNewItem: Cardinal; const iPlaylist: Integer = -1; const RefreshDisplay: boolean = true); overload;
 
       procedure   GetNames(var PLNames: array of UTF8String);
+      function    AvailableItemIndex(PlaylistIndex, Position: Integer): Integer;
+      function    NextAvailableSong(SongID: Integer): Integer;
       function    GetIndexbySongID(const SongID: Cardinal; const iPlaylist: Integer = -1): Integer;
     end;
 
@@ -240,26 +242,10 @@ end;
 //----------
 function TPlayListManager.LoadPlayList(Index: Cardinal; const Filename: IPath): Boolean;
 
-  function FindSong(Artist, Title: UTF8String): Integer;
-  var I: Integer;
-  begin
-    Result := -1;
-
-    For I := low(CatSongs.Song) to high(CatSongs.Song) do
-    begin
-      if (CatSongs.Song[I].Title = Title) and (CatSongs.Song[I].Artist = Artist) then
-      begin
-        Result := I;
-        Break;
-      end;
-    end;
-  end;
-
 var
   TextStream: TTextFileStream;
   Line: UTF8String;
   PosDelimiter: Integer;
-  SongID: Integer;
   Len: Integer;
   FilenameAbs: IPath;
 begin
@@ -307,18 +293,16 @@ begin
         //Song Entry
         else
         begin
-          SongID := FindSong(Trim(copy(Line, 1, PosDelimiter - 1)), Trim(copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter)));
-          if (SongID <> -1) then
+          // Keep the entry in file order even if its drive is offline.
+          // ReindexAllPlaylists resolves SongID = -1 when the song returns.
+          Len := Length(PlayLists[Index].Items);
+          SetLength(PlayLists[Index].Items, Len + 1);
+          with PlayLists[Index].Items[Len] do
           begin
-            Len := Length(PlayLists[Index].Items);
-            SetLength(PlayLists[Index].Items, Len + 1);
-
-            PlayLists[Index].Items[Len].SongID := SongID;
-
-            PlayLists[Index].Items[Len].Artist := Trim(copy(Line, 1, PosDelimiter - 1));
-            PlayLists[Index].Items[Len].Title  := Trim(copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter));
-          end
-          else Log.LogError('Could not find Song in Playlist: ' + PlayLists[Index].Filename.ToNative + ', ' + Line);
+            Artist := Trim(Copy(Line, 1, PosDelimiter - 1));
+            Title := Trim(Copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter));
+            SongID := FindSongIndexByNames(Artist, Title);
+          end;
         end;
       end;
     end;
@@ -439,9 +423,7 @@ begin
   begin
     SongIdx := PlayLists[Index].Items[I].SongID;
     if (SongIdx >= 0) and (SongIdx <= High(CatSongs.Song)) then
-      CatSongs.Song[SongIdx].Visible := True
-    else
-      Log.LogError('Playlist entry has invalid SongID after reordering: ' + Playlists[Index].Items[I].Artist + ' - ' + Playlists[Index].Items[I].Title);
+      CatSongs.Song[SongIdx].Visible := True;
   end;
 
   CatSongs.ResetVisibleIndexCache;
@@ -1010,6 +992,38 @@ begin
     PLNames[I] := Playlists[I].Name;
 end;
 
+// Remote playlist positions count only playable rows.
+function TPlaylistManager.AvailableItemIndex(PlaylistIndex, Position: Integer): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  if (PlaylistIndex < 0) or (PlaylistIndex > High(Playlists)) or (Position < 0) then Exit;
+  for I := 0 to High(Playlists[PlaylistIndex].Items) do
+  begin
+    if Playlists[PlaylistIndex].Items[I].SongID < 0 then Continue;
+    if Position = 0 then Exit(I);
+    Dec(Position);
+  end;
+end;
+
+function TPlaylistManager.NextAvailableSong(SongID: Integer): Integer;
+var
+  Start, I: Integer;
+begin
+  Result := -1;
+  if (SongID < 0) or (CurPlaylist < 0) or (CurPlaylist > High(Playlists)) then Exit;
+  Start := GetIndexbySongID(SongID);
+  if Start < 0 then Exit;
+  I := Start;
+  repeat
+    I := (I + 1) mod Length(Playlists[CurPlaylist].Items);
+    Result := Playlists[CurPlaylist].Items[I].SongID;
+    if (Result >= 0) and (Result <= High(CatSongs.Song)) then Exit;
+  until I = Start;
+  Result := -1;
+end;
+
 //----------
 //GetIndexbySongID - Returns Index in the specified Playlist of the given Song
 //----------
@@ -1122,8 +1136,6 @@ begin
     begin
       NewIndex := FindSongIndexByNames(Playlists[P].Items[I].Artist,
                                        Playlists[P].Items[I].Title);
-      if NewIndex = -1 then
-        Log.LogError('Could not reindex playlist entry: ' + Playlists[P].Items[I].Artist + ' - ' + Playlists[P].Items[I].Title);
       Playlists[P].Items[I].SongID := NewIndex;
     end;
   end;
