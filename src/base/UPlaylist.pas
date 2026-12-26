@@ -130,6 +130,7 @@ uses
   UMain,
   UFilesystem,
   UFolderFilter,
+  UPlaylistName,
   UGraphic,
   UThemes,
   UUnicodeUtils;
@@ -558,7 +559,7 @@ end;
 function TPlayListManager.AddPlaylist(const Name: UTF8String): cardinal;
 var
   I: Integer;
-  PlaylistFile: IPath;
+  Filename: IPath;
 begin
   Result := Length(Playlists);
   SetLength(Playlists, Result + 1);
@@ -576,14 +577,15 @@ begin
   // clear playlist items
   SetLength(Playlists[Result].Items, 0);
 
+  // Check exactly the leaf name SavePlayList will write. Keep Name for #Name.
   I := 1;
-  PlaylistFile := PlaylistPath.Append(Name + '.upl');
-  while (PlaylistFile.Exists) do
+  Filename := Path(PlaylistFileStem(Name) + '.upl');
+  while PlaylistPath.Append(Filename).Exists do
   begin
     Inc(I);
-    PlaylistFile := PlaylistPath.Append(Name + InttoStr(I) + '.upl');
+    Filename := Path(PlaylistFileStem(Name + IntToStr(I)) + '.upl');
   end;
-  Playlists[Result].Filename := PlaylistFile.GetName;
+  Playlists[Result].Filename := Filename;
 
   //Save new Playlist
   SavePlayList(Result);
