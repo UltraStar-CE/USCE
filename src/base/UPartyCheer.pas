@@ -25,7 +25,6 @@ type
     FPlayed: TPartyCheerSpans;
     FSupportTime: array of Double;
     FTotalTime, FPlayedTime, FPosition: Double;
-    function ChartTimeAt(Position: Double): Double;
     function AddPlayedTime(First, Last: Double): Double;
   public
     procedure Reset;
@@ -35,6 +34,7 @@ type
     procedure Advance(Position: Double; Playing: Boolean;
       const ActiveCounts: array of Integer; EligibleCount: Integer);
     function Points(TeamIndex: Integer): Integer;
+    function ChartTimeAt(Position: Double): Double;
     function SingableProgress: Double;
   end;
 

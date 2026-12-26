@@ -46,6 +46,7 @@ function AudienceOpen: boolean;
 function AudienceCount(Index: integer): integer;
 function AudienceSummary: UTF8String;
 function ReactionSummary: UTF8String;
+function SingingNoteSpans(PitchedOnly: boolean = false): TPartyCheerSpans;
 
 var
   RoundCheer: TPartyCheerScore;
@@ -346,7 +347,7 @@ begin
   FWindowId := '';
 end;
 
-function SingingNoteSpans: TPartyCheerSpans;
+function SingingNoteSpans(PitchedOnly: boolean): TPartyCheerSpans;
 var
   Notes: TList<TPartyCheerSpan>;
   Seen: array of boolean;
@@ -368,6 +369,7 @@ begin
         for Note in Line.Notes do
         begin
           if Note.ScoreExcluded or (Note.NoteType = ntFreestyle) or (Note.Duration <= 0) then Continue;
+          if PitchedOnly and IsUnpitchedNote(Note.NoteType) then Continue;
           Span.First := GetTimeFromBeat(Note.StartBeat);
           Span.Last := GetTimeFromBeat(Note.EndBeat);
           Notes.Add(Span);
