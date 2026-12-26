@@ -1,6 +1,6 @@
 program input_roster_test;
 {$mode Delphi}{$H+}
-uses {$IFDEF UNIX}cthreads,{$ENDIF}SysUtils, UIni, URecord, URemoteInput, UPhoneAudio;
+uses {$IFDEF UNIX}cthreads,{$ENDIF}SysUtils, UIni, ULog, UMusic, URecord, URemoteInput, UPhoneAudio;
 type TTestDevice = class(TAudioInputDevice)
   function Stop: boolean; override;
 end;
@@ -39,11 +39,35 @@ begin
   ExpectCount(2); // A transport loss cannot erase singers or live scores.
   if RemoteInputProcessor.AssignedPlayerId(1) <> 'one' then
     raise Exception.Create('Temporary transport loss changed the singer identity');
+  Ini.SelectInputBackendConfig('SDL');
   SetLength(Ini.InputDeviceConfig, 1);
   SetLength(Ini.InputDeviceConfig[0].ChannelToPlayerMap, 1);
   Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 7;
   Device := TTestDevice.Create;
   Device.CfgIndex := 0;
+  SetLength(Device.CaptureChannel, 2);
+  SetLength(Device.ChannelName, 2);
+  Device.ChannelName[1] := 'Mic B';
+  if (Device.ChannelLabel(0) <> '1') or (Device.ChannelLabel(1) <> '2: Mic B') or
+     (Device.ChannelLabel(2) <> '3') then
+    raise Exception.Create('Driver names must preserve the one-based channel number');
+  Ini.InputDeviceConfig[0].Name := 'USB mic';
+  Ini.MicDelay := 120;
+  Ini.SelectInputBackendConfig('PortAudio.ALSA');
+  if Length(Ini.InputDeviceConfig) <> 0 then raise Exception.Create('New backend has stale devices');
+  SetLength(Ini.InputDeviceConfig, 1);
+  if not Ini.FindInputDeviceConfigInOtherBackends('USB mic', Ini.InputDeviceConfig[0]) then
+    raise Exception.Create('Missing seed for the same microphone');
+  Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 3;
+  Ini.MicDelay := 90;
+  Ini.SelectInputBackendConfig('SDL');
+  if (Ini.MicDelay <> 120) or (Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] <> 7) then
+    raise Exception.Create('Switching overwrote the original backend');
+  Ini.SelectInputBackendConfig('PortAudio.ALSA');
+  if (Ini.MicDelay <> 90) or (Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] <> 3) or
+     (Ini.SlotDelay[0] <> 24) or (RemoteInputProcessor.AssignedPlayerId(1) <> 'one') then
+    raise Exception.Create('Switching lost backend settings, slot timing or a phone');
+  Ini.SelectInputBackendConfig('SDL');
   SetLength(AudioInputProcessor.DeviceList, 1);
   AudioInputProcessor.DeviceList[0] := Device;
   ExpectCount(7);
@@ -71,6 +95,22 @@ begin
     ExpectCount(0); // Enabling the receiver must never invent a local microphone.
     PhoneAudio.Stop;
   end;
+  // The missing SDL mic still owns slot 3. Seed only the free slot from ALSA.
+  Ini.InputDeviceConfig[0].Name := 'Disconnected mic';
+  Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 3;
+  Ini.SelectInputBackendConfig('PortAudio.ALSA');
+  SetLength(Ini.InputDeviceConfig[0].ChannelToPlayerMap, 2);
+  Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] := 4;
+  Ini.SelectInputBackendConfig('SDL');
+  Device.Name := 'USB mic';
+  Device.AudioFormat := TAudioFormatInfo.Create(2, 48000, asfS16);
+  Log := TLog.Create;
+  AudioInputProcessor.UpdateInputDeviceConfig;
+  FreeAndNil(Log);
+  if (Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] <> 3) or
+     (Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[0] <> CHANNEL_OFF) or
+     (Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[1] <> 4) then
+    raise Exception.Create('Seeding must reserve offline slots and still copy free slots');
   SetLength(AudioInputProcessor.DeviceList, 0);
   Device.Free;
   Ini.Free;

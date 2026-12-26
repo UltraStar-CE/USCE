@@ -76,6 +76,18 @@ type
      *}
     ChannelToPlayerMap: array of integer;
   end;
+  TInputDeviceConfigArray = array of TInputDeviceConfig;
+
+  {**
+   * Device list and mic delay of one audio input backend (SDL, PortAudio.ASIO, ...),
+   * stored in config.ini section [Record.<backend id>]. Device names differ
+   * between backends, so each keeps its own player assignments.
+   *}
+  TInputBackendConfig = record
+    Id:       UTF8String;
+    MicDelay: integer;
+    Devices:  TInputDeviceConfigArray;
+  end;
 
 {* Constants for TInputDeviceConfig *}
 const
@@ -113,6 +125,8 @@ type
 
   TIni = class
     private
+      InputBackendConfig: array of TInputBackendConfig; // all backends, see SelectInputBackendConfig
+      ActiveInputBackendConfig: UTF8String;            // backend whose devices are in InputDeviceConfig
 
       function ExtractKeyIndex(const Key, Prefix, Suffix: string): integer;
       function GetMaxKeyIndex(Keys: TStringList; const Prefix, Suffix: string): integer;
@@ -122,8 +136,13 @@ type
           IniSection: string; IniProperty: string; Default: integer; DefaultValue: UTF8String; CaseInsensitive: boolean = false): integer; overload;
       function InitializePianoKeyArray(const Values: array of Cardinal): TPianoKeyArray;
 
-      procedure LoadInputDeviceCfg(IniFile: TMemIniFile);
+      procedure TrackPartialWrite(PreviousAge: LongInt);
       procedure SaveInputDeviceCfg(IniFile: TIniFile);
+      procedure LoadInputDeviceList(IniFile: TCustomIniFile; const Section: string; out Devices: TInputDeviceConfigArray);
+      procedure SaveInputDeviceList(IniFile: TCustomIniFile; const Section: string; const Devices: TInputDeviceConfigArray);
+      function FindInputBackendConfig(const Id: UTF8String): integer;
+      procedure SetInputBackendConfig(const Id: UTF8String; BackendMicDelay: integer; const Devices: TInputDeviceConfigArray);
+      procedure StoreActiveInputBackendConfig;
       procedure LoadThemes(IniFile: TCustomIniFile);
 
       procedure LoadPaths(IniFile: TCustomIniFile);
@@ -132,6 +151,9 @@ type
       procedure WriteDisplayAssignments(IniFile: TCustomIniFile);
       procedure LoadSlotDelays(IniFile: TMemIniFile);
       procedure LoadWebcamSettings(IniFile: TCustomIniFile);
+
+    protected
+      procedure LoadInputDeviceCfg(IniFile: TMemIniFile);
 
     public
       // Players or Teams colors
@@ -237,7 +259,9 @@ type
       BackgroundMusicOption: integer;
 
       // Record
-      InputDeviceConfig: array of TInputDeviceConfig;
+      InputDeviceConfig: TInputDeviceConfigArray; // devices of the running audio input backend
+      AudioInput: UTF8String;               // configured audio input backend ([Record] AudioInput)
+      PendingAudioInputAtStart: UTF8String; // crash guard left over from the last start
 
       // Advanced
       LoadAnimation:  integer;
@@ -285,6 +309,13 @@ type
       procedure Load();
       procedure Save();
       procedure SaveRecordingAssignments;
+
+      // makes Id's devices and MicDelay the current ones (InputDeviceConfig, MicDelay)
+      procedure SelectInputBackendConfig(const Id: UTF8String);
+      // same-named device with assigned players under another backend
+      function FindInputDeviceConfigInOtherBackends(const Name: UTF8String; out Cfg: TInputDeviceConfig): boolean;
+      // crash guard: set before a backend's driver init, cleared after it
+      procedure SetPendingAudioInput(const Id: UTF8String);
       procedure SaveNames;
       function LoadPartyRandomOptions(const Options: TPartyModeOptions): TPartyOptionValues;
       procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues);
@@ -1334,7 +1365,40 @@ begin
   end;
 end;
 
-procedure TIni.LoadInputDeviceCfg(IniFile: TMemIniFile);
+const
+  INPUT_CONFIG_VERSION = 2;               // [Record] ConfigVersion
+  INPUT_BACKEND_SECTION_PREFIX = 'Record.'; // [Record.<backend id>]
+
+// Backend that wrote the old (version 1) [Record] device list.
+function LegacyAudioInputBackend(): UTF8String;
+begin
+{$IF Defined(USCE_APPIMAGE)}
+  // Both Linux AppImages shipped SDL-only before the driver selector.
+  Result := AUDIO_INPUT_SDL;
+{$ELSEIF Defined(UsePortaudioInput) and Defined(DARWIN)}
+  Result := AUDIO_INPUT_PORTAUDIO_COREAUDIO;
+{$ELSEIF Defined(UsePortaudioInput) and Defined(UNIX)}
+  Result := AUDIO_INPUT_PORTAUDIO_ALSA;
+{$ELSE}
+  Result := AUDIO_INPUT_SDL;
+{$IFEND}
+end;
+
+function CopyDeviceConfigs(const Src: TInputDeviceConfigArray): TInputDeviceConfigArray;
+var
+  i: integer;
+begin
+  Result := nil;
+  SetLength(Result, Length(Src));
+  for i := 0 to High(Src) do
+  begin
+    Result[i].Name := Src[i].Name;
+    Result[i].Latency := Src[i].Latency;
+    Result[i].ChannelToPlayerMap := Copy(Src[i].ChannelToPlayerMap);
+  end;
+end;
+
+procedure TIni.LoadInputDeviceList(IniFile: TCustomIniFile; const Section: string; out Devices: TInputDeviceConfigArray);
 var
   DeviceCfg:    PInputDeviceConfig;
   DeviceIndex:  integer;
@@ -1344,54 +1408,269 @@ var
   RecordKeys:   TStringList;
   i:            integer;
 begin
+  Devices := nil;
   RecordKeys := TStringList.Create();
+  try
+    // read all keys of the section for filtering
+    IniFile.ReadSection(Section, RecordKeys);
 
-  // read all record-keys for filtering
-  IniFile.ReadSection('Record', RecordKeys);
-
-  SetLength(InputDeviceConfig, 0);
-
-  for i := 0 to RecordKeys.Count-1 do
-  begin
-    // find next device-name
-    DeviceIndex := ExtractKeyIndex(RecordKeys[i], 'DeviceName[', ']');
-    if (DeviceIndex >= 0) then
+    for i := 0 to RecordKeys.Count-1 do
     begin
-      if not IniFile.ValueExists('Record', Format('DeviceName[%d]', [DeviceIndex])) then
-        Continue;
-
-      // resize list
-      SetLength(InputDeviceConfig, Length(InputDeviceConfig)+1);
-
-      // read an input device's config.
-      // Note: All devices are appended to the list whether they exist or not.
-      //   Otherwise an external device's config will be lost if it is not
-      //   connected (e.g. singstar mics or USB-Audio devices).
-      DeviceCfg := @InputDeviceConfig[High(InputDeviceConfig)];
-      DeviceCfg.Name := IniFile.ReadString('Record', Format('DeviceName[%d]', [DeviceIndex]), '');
-      DeviceCfg.Latency := IniFile.ReadInteger('Record', Format('Latency[%d]', [DeviceIndex]), LATENCY_AUTODETECT);
-
-      // find the largest channel-number of the current device in the ini-file
-      ChannelCount := GetMaxKeyIndex(RecordKeys, 'Channel', Format('[%d]', [DeviceIndex]));
-      if (ChannelCount < 0) then
-        ChannelCount := 0;
-
-      SetLength(DeviceCfg.ChannelToPlayerMap, ChannelCount);
-
-      // read channel-to-player mapping for every channel of the current device
-      // or set non-configured channels to no player (=0).
-      for ChannelIndex := 0 to High(DeviceCfg.ChannelToPlayerMap) do
+      // find next device-name
+      DeviceIndex := ExtractKeyIndex(RecordKeys[i], 'DeviceName[', ']');
+      if (DeviceIndex >= 0) then
       begin
-        PlayerNumber :=
-          IniFile.ReadInteger('Record', Format('Channel%d[%d]', [ChannelIndex+1, DeviceIndex]), CHANNEL_OFF);
-        if (PlayerNumber < 1) or (PlayerNumber > IMaxPlayerCount) then
-          PlayerNumber := CHANNEL_OFF;
-        DeviceCfg.ChannelToPlayerMap[ChannelIndex] := PlayerNumber;
+        if not IniFile.ValueExists(Section, Format('DeviceName[%d]', [DeviceIndex])) then
+          Continue;
+
+        // resize list
+        SetLength(Devices, Length(Devices)+1);
+
+        // read an input device's config.
+        // Note: All devices are appended to the list whether they exist or not.
+        //   Otherwise an external device's config will be lost if it is not
+        //   connected (e.g. singstar mics or USB-Audio devices).
+        DeviceCfg := @Devices[High(Devices)];
+        DeviceCfg.Name := IniFile.ReadString(Section, Format('DeviceName[%d]', [DeviceIndex]), '');
+        DeviceCfg.Latency := IniFile.ReadInteger(Section, Format('Latency[%d]', [DeviceIndex]), LATENCY_AUTODETECT);
+
+        // find the largest channel-number of the current device in the ini-file
+        ChannelCount := GetMaxKeyIndex(RecordKeys, 'Channel', Format('[%d]', [DeviceIndex]));
+        if (ChannelCount < 0) then
+          ChannelCount := 0;
+
+        SetLength(DeviceCfg.ChannelToPlayerMap, ChannelCount);
+
+        // read channel-to-player mapping for every channel of the current device
+        // or set non-configured channels to no player (=0).
+        for ChannelIndex := 0 to High(DeviceCfg.ChannelToPlayerMap) do
+        begin
+          PlayerNumber :=
+            IniFile.ReadInteger(Section, Format('Channel%d[%d]', [ChannelIndex+1, DeviceIndex]), CHANNEL_OFF);
+          if (PlayerNumber < 1) or (PlayerNumber > IMaxPlayerCount) then
+            PlayerNumber := CHANNEL_OFF;
+          DeviceCfg.ChannelToPlayerMap[ChannelIndex] := PlayerNumber;
+        end;
+      end;
+    end;
+  finally
+    RecordKeys.Free();
+  end;
+end;
+
+procedure TIni.SaveInputDeviceList(IniFile: TCustomIniFile; const Section: string; const Devices: TInputDeviceConfigArray);
+var
+  DeviceIndex:  integer;
+  ChannelIndex: integer;
+  PlayerNumber: integer;
+begin
+  for DeviceIndex := 0 to High(Devices) do
+  begin
+    IniFile.WriteString(Section, Format('DeviceName[%d]', [DeviceIndex+1]), Devices[DeviceIndex].Name);
+    IniFile.WriteInteger(Section, Format('Latency[%d]', [DeviceIndex+1]), Devices[DeviceIndex].Latency);
+
+    // Channel-to-Player Mapping (unassigned channels are not written)
+    for ChannelIndex := 0 to High(Devices[DeviceIndex].ChannelToPlayerMap) do
+    begin
+      PlayerNumber := Devices[DeviceIndex].ChannelToPlayerMap[ChannelIndex];
+      if (PlayerNumber >= 1) and (PlayerNumber <= IMaxPlayerCount) then
+        IniFile.WriteInteger(Section, Format('Channel%d[%d]', [ChannelIndex+1, DeviceIndex+1]), PlayerNumber);
+    end;
+  end;
+end;
+
+function TIni.FindInputBackendConfig(const Id: UTF8String): integer;
+var
+  i: integer;
+begin
+  Result := -1;
+  for i := 0 to High(InputBackendConfig) do
+  begin
+    if (InputBackendConfig[i].Id = Id) then
+    begin
+      Result := i;
+      Exit;
+    end;
+  end;
+end;
+
+procedure TIni.SetInputBackendConfig(const Id: UTF8String; BackendMicDelay: integer; const Devices: TInputDeviceConfigArray);
+var
+  i: integer;
+begin
+  i := FindInputBackendConfig(Id);
+  if (i < 0) then
+  begin
+    SetLength(InputBackendConfig, Length(InputBackendConfig)+1);
+    i := High(InputBackendConfig);
+    InputBackendConfig[i].Id := Id;
+  end;
+  InputBackendConfig[i].MicDelay := BackendMicDelay;
+  InputBackendConfig[i].Devices := CopyDeviceConfigs(Devices);
+end;
+
+procedure TIni.StoreActiveInputBackendConfig;
+begin
+  if (ActiveInputBackendConfig <> '') then
+    SetInputBackendConfig(ActiveInputBackendConfig, MicDelay, InputDeviceConfig);
+end;
+
+procedure TIni.SelectInputBackendConfig(const Id: UTF8String);
+var
+  i: integer;
+begin
+  if (Id = ActiveInputBackendConfig) then
+    Exit;
+
+  StoreActiveInputBackendConfig;
+
+  i := FindInputBackendConfig(Id);
+  if (i >= 0) then
+  begin
+    InputDeviceConfig := CopyDeviceConfigs(InputBackendConfig[i].Devices);
+    MicDelay := InputBackendConfig[i].MicDelay;
+  end
+  else
+  begin
+    // first use of this backend: no devices yet, keep the current MicDelay
+    InputDeviceConfig := nil;
+  end;
+  ActiveInputBackendConfig := Id;
+end;
+
+function TIni.FindInputDeviceConfigInOtherBackends(const Name: UTF8String; out Cfg: TInputDeviceConfig): boolean;
+var
+  i, j, c: integer;
+begin
+  Result := false;
+  for i := 0 to High(InputBackendConfig) do
+  begin
+    if (InputBackendConfig[i].Id = ActiveInputBackendConfig) then
+      continue;
+    for j := 0 to High(InputBackendConfig[i].Devices) do
+    begin
+      if (InputBackendConfig[i].Devices[j].Name <> Name) then
+        continue;
+      // only worth taking over if a player is assigned
+      for c := 0 to High(InputBackendConfig[i].Devices[j].ChannelToPlayerMap) do
+      begin
+        if (InputBackendConfig[i].Devices[j].ChannelToPlayerMap[c] <> CHANNEL_OFF) then
+        begin
+          Cfg := InputBackendConfig[i].Devices[j];
+          Cfg.ChannelToPlayerMap := Copy(Cfg.ChannelToPlayerMap);
+          Result := true;
+          Exit;
+        end;
       end;
     end;
   end;
+end;
 
-  RecordKeys.Free();
+function CanWriteInputConfig(IniFile: TCustomIniFile): boolean;
+begin
+  // Check the file being written, including saves made before audio startup.
+  Result := IniFile.ReadInteger('Record', 'ConfigVersion', 1) <= INPUT_CONFIG_VERSION;
+end;
+
+// Preserve pending external edits, but do not reload names or delays for
+// writes that only affect other parts of the configuration.
+procedure TIni.TrackPartialWrite(PreviousAge: LongInt);
+var
+  SavedAge: LongInt;
+begin
+  SavedAge := FileAge(FileName.ToNative);
+  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
+  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
+end;
+
+procedure TIni.SetPendingAudioInput(const Id: UTF8String);
+var
+  IniFile: TIniFile;
+  PreviousAge: LongInt;
+begin
+  PreviousAge := FileAge(FileName.ToNative);
+  // written to disk at once: it must survive a crash inside the audio driver
+  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SetPendingAudioInput');
+  try
+    if not CanWriteInputConfig(IniFile) then Exit;
+    if (Id = '') then
+      IniFile.DeleteKey('Record', 'PendingAudioInput')
+    else
+      IniFile.WriteString('Record', 'PendingAudioInput', Id);
+  finally
+    IniFile.Free;
+  end;
+  TrackPartialWrite(PreviousAge);
+end;
+
+procedure TIni.LoadInputDeviceCfg(IniFile: TMemIniFile);
+var
+  Version:  integer;
+  Sections: TStringList;
+  Devices:  TInputDeviceConfigArray;
+  Id:       UTF8String;
+  i:        integer;
+  Selected: UTF8String;
+begin
+  // a reload (e.g. after a theme change) keeps the running backend's devices
+  Selected := ActiveInputBackendConfig;
+  InputBackendConfig := nil;
+  InputDeviceConfig := nil;
+  ActiveInputBackendConfig := '';
+
+  AudioInput := Trim(IniFile.ReadString('Record', 'AudioInput', ''));
+  PendingAudioInputAtStart := Trim(IniFile.ReadString('Record', 'PendingAudioInput', ''));
+  Version := IniFile.ReadInteger('Record', 'ConfigVersion', 1);
+
+  if (Version < INPUT_CONFIG_VERSION) then
+  begin
+    // Upgrade from version 1: one device list in [Record], written by the
+    // backend this build used before. It is copied, the old keys stay as they
+    // are, so an older USCE still finds them.
+    LoadInputDeviceList(IniFile, 'Record', Devices);
+    AudioInput := AUDIO_INPUT_SDL;
+    // Without legacy devices no driver has a saved delay yet.
+    if Length(Devices) > 0 then
+    begin
+      AudioInput := LegacyAudioInputBackend();
+      SetInputBackendConfig(AudioInput, MicDelay, Devices);
+      // Device names often match, so seed SDL with the same assignments.
+      if AudioInput <> AUDIO_INPUT_SDL then
+        SetInputBackendConfig(AUDIO_INPUT_SDL, MicDelay, Devices);
+    end;
+    Log.LogStatus(Format('Upgrading [Record] to version %d: %d device(s) taken over for %s',
+        [INPUT_CONFIG_VERSION, Length(Devices), AudioInput]), 'TIni.LoadInputDeviceCfg');
+  end
+  else
+  begin
+    if (Version > INPUT_CONFIG_VERSION) then
+      Log.LogWarn(Format('[Record] ConfigVersion=%d is newer than this USCE supports (%d), recording settings are read-only',
+          [Version, INPUT_CONFIG_VERSION]), 'TIni.LoadInputDeviceCfg');
+
+    Sections := TStringList.Create();
+    try
+      IniFile.ReadSections(Sections);
+      for i := 0 to Sections.Count-1 do
+      begin
+        if (Pos(INPUT_BACKEND_SECTION_PREFIX, Sections[i]) <> 1) or
+           (Length(Sections[i]) <= Length(INPUT_BACKEND_SECTION_PREFIX)) then
+          continue;
+        Id := Copy(Sections[i], Length(INPUT_BACKEND_SECTION_PREFIX)+1, MaxInt);
+        LoadInputDeviceList(IniFile, Sections[i], Devices);
+        SetInputBackendConfig(Id, IniFile.ReadInteger(Sections[i], 'MicDelay', MicDelay), Devices);
+      end;
+    finally
+      Sections.Free;
+    end;
+  end;
+
+  // unknown or not compiled-in values are handled (with a message) when the
+  // audio input starts, see UMusic.InitializeAudioInput
+  if (AudioInput = '') then
+    AudioInput := AUDIO_INPUT_SDL;
+
+  if (Selected <> '') then
+    SelectInputBackendConfig(Selected);
 
   // MicBoost
   MicBoost := ReadArrayIndex(IMicBoost, IniFile, 'Record', 'MicBoost', IGNORE_INDEX, 'Off');
@@ -1401,34 +1680,27 @@ end;
 
 procedure TIni.SaveInputDeviceCfg(IniFile: TIniFile);
 var
-  DeviceIndex:  integer;
-  ChannelIndex: integer;
-  PlayerNumber: integer;
+  i:       integer;
+  Section: string;
 begin
-  for DeviceIndex := 0 to High(InputDeviceConfig) do
-  begin
-    // DeviceName
-    IniFile.WriteString('Record', Format('DeviceName[%d]', [DeviceIndex+1]),
-                        InputDeviceConfig[DeviceIndex].Name);
-    IniFile.WriteInteger('Record', Format('Latency[%d]', [DeviceIndex+1]),
-                        InputDeviceConfig[DeviceIndex].Latency);
+  if not CanWriteInputConfig(IniFile) then Exit;
+  StoreActiveInputBackendConfig;
 
-    // Channel-to-Player Mapping
-    for ChannelIndex := 0 to High(InputDeviceConfig[DeviceIndex].ChannelToPlayerMap) do
-    begin
-      PlayerNumber := InputDeviceConfig[DeviceIndex].ChannelToPlayerMap[ChannelIndex];
-      if (PlayerNumber >= 1) and (PlayerNumber <= IMaxPlayerCount) then
-      begin
-        IniFile.WriteInteger('Record',
-            Format('Channel%d[%d]', [ChannelIndex+1, DeviceIndex+1]),
-            PlayerNumber);
-      end
-      else
-      begin
-        IniFile.DeleteKey('Record',
-            Format('Channel%d[%d]', [ChannelIndex+1, DeviceIndex+1]));
-      end;
+  IniFile.WriteInteger('Record', 'ConfigVersion', INPUT_CONFIG_VERSION);
+  IniFile.WriteString('Record', 'AudioInput', AudioInput);
+
+  for i := 0 to High(InputBackendConfig) do
+  begin
+    Section := INPUT_BACKEND_SECTION_PREFIX + InputBackendConfig[i].Id;
+    // rewrite the section, so removed assignments do not survive
+    try
+      IniFile.EraseSection(Section);
+    except
+      on E: Exception do
+        Log.LogError('Could not write to config-file: ' + E.Message, 'TIni.SaveInputDeviceCfg');
     end;
+    IniFile.WriteInteger(Section, 'MicDelay', InputBackendConfig[i].MicDelay);
+    SaveInputDeviceList(IniFile, Section, InputBackendConfig[i].Devices);
   end;
 
   // MicBoost
@@ -2382,15 +2654,16 @@ end;
 procedure TIni.SaveRecordingAssignments;
 var
   IniFile: TIniFile;
+  PreviousAge: LongInt;
 begin
+  PreviousAge := FileAge(FileName.ToNative);
   IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SaveRecordingAssignments');
   try
     SaveInputDeviceCfg(IniFile);
   finally
     IniFile.Free;
   end;
-  // This write changes only capture assignments, not the names being edited.
-  LastReadNames := FileAge(FileName.ToNative);
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.SaveNames;
@@ -2440,7 +2713,7 @@ var
   IniFile: TIniFile;
   Resolved: TPartyOptionValues;
   I: integer;
-  PreviousAge, SavedAge: LongInt;
+  PreviousAge: LongInt;
 begin
   if (Length(Options) = 0) or (Length(Options) <> Length(Values)) then Exit;
   Resolved := ResolvePartyOptions(Options, Values);
@@ -2452,16 +2725,14 @@ begin
   finally
     IniFile.Free;
   end;
-  SavedAge := FileAge(FileName.ToNative);
-  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
-  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.SaveDelays(Slots: cardinal);
 var
   IniFile: TIniFile;
   I: integer;
-  PreviousAge, SavedAge: LongInt;
+  PreviousAge: LongInt;
 begin
   PreviousAge := FileAge(Filename.ToNative);
   IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveDelays');
@@ -2472,9 +2743,7 @@ begin
   finally
     IniFile.Free;
   end;
-  SavedAge := FileAge(Filename.ToNative);
-  if LastReadNames >= PreviousAge then LastReadNames := SavedAge;
-  if LastReadDelays >= PreviousAge then LastReadDelays := SavedAge;
+  TrackPartialWrite(PreviousAge);
 end;
 
 procedure TIni.ReloadDelays;
