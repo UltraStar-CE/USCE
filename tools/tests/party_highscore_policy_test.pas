@@ -67,6 +67,12 @@ begin
       Legacy.Free;
     end;
     Check(Lyrics >= 0, 'Missing lyrics setting');
+    Check(not Ini.PartyCanEdit('hide_lyrics'), 'Party settings start fixed');
+    Ini.PartyEditable := 'min_target,hide_lyrics,audience_reactions';
+    Check(Ini.PartyCanEdit(PartyOptionGroup(Pool, 1)), 'Target bounds are a single permission');
+    Check(Ini.PartyCanEdit(PartyOptionGroup(Pool, Lyrics + 1)), 'Coverage follows probability');
+    Check(not Ini.PartyCanEdit('lyrics'), 'No partial key matches');
+    Ini.PartyEditable := '';
     Limits := Ini.LoadPartyRandomOptions(Pool);
     Check(Limits[Lyrics] = 100, 'A neutral 2026.12.1 phone form enables the new random pool');
     Board := Ini.LoadPartyRandomOptions(Schema, true);

@@ -46,9 +46,16 @@ uses
 type
   TScreenOptionsAdvanced = class(TOptionsMenu)
     private
-      JokerCountSlide: integer;
+      PartyPage: boolean;
+      PartyButton, JokerCountSlide: integer;
+      Schema: TPartyModeOptions;
+      Settings, Indices, Slides, Editable: TPartyOptionValues;
+      procedure LoadPartyWidgets;
+      procedure SaveAndReturn;
+      procedure UpdatePartyValue;
     public
       constructor Create; override;
+      constructor CreateParty;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
     protected
@@ -62,6 +69,7 @@ implementation
 
 uses
   UGraphic,
+  UParty, UPartyConfiguredRules,
   UHelp,
   ULanguage,
   ULog,
@@ -107,9 +115,7 @@ begin
       SDLK_ESCAPE,
       SDLK_BACKSPACE :
         begin
-          Ini.Save;
-          AudioPlayback.PlaySound(SoundLib.Back);
-          FadeTo(@ScreenOptions);
+          SaveAndReturn;
         end;
       SDLK_TAB:
       begin
@@ -119,9 +125,13 @@ begin
         begin
           if Interactions[SelInteraction].Typ = iButton then
           begin
-            Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-            FadeTo(@ScreenOptions);
+            if not PartyPage and (Interactions[SelInteraction].Num = PartyButton) then
+            begin
+              FreeAndNil(ScreenOptionsParty);
+              ScreenOptionsParty := TScreenOptionsAdvanced.CreateParty;
+              FadeTo(@ScreenOptionsParty);
+            end
+            else SaveAndReturn;
           end;
         end;
       SDLK_DOWN:
@@ -134,6 +144,7 @@ begin
           begin
             AudioPlayback.PlaySound(SoundLib.Option);
             InteractInc;
+            if PartyPage then UpdatePartyValue;
           end;
         end;
       SDLK_LEFT:
@@ -142,6 +153,7 @@ begin
           begin
             AudioPlayback.PlaySound(SoundLib.Option);
             InteractDec;
+            if PartyPage then UpdatePartyValue;
           end;
         end;
     end;
@@ -151,10 +163,108 @@ end;
 constructor TScreenOptionsAdvanced.Create;
 begin
   inherited Create;
+  JokerCountSlide := -1;
   Description := Language.Translate('SING_OPTIONS_ADVANCED_DESC');
   WhereAmI := Language.Translate('SING_OPTIONS_ADVANCED_WHEREAMI');
   Load;
   Interaction := 0;
+end;
+
+constructor TScreenOptionsAdvanced.CreateParty;
+begin
+  inherited Create;
+  PartyPage := true;
+  Description := Language.Translate('PARTY_SETUP_DEFAULTS');
+  WhereAmI := Language.Translate('PARTY_MODE');
+  Load;
+  Interaction := 0;
+end;
+
+procedure TScreenOptionsAdvanced.LoadPartyWidgets;
+var
+  I, J: integer;
+  Labels: TPartyOptionLabels;
+  procedure AllowSetup(Index: integer; const Key: UTF8String);
+  begin
+    Editable[Index] := Ord(Ini.PartyCanEdit(Key));
+    AddSelectSlide('PARTY_DURING_SETUP', Editable[Index],
+      [Language.Translate('PARTY_FIXED'), Language.Translate('PARTY_ADJUSTABLE')]);
+  end;
+begin
+  AddSelectSlide('SING_OPTIONS_ADVANCED_PARTYPOPUP', Ini.PartyPopup, IPartyPopupTranslated);
+  JokerCountSlide := AddSelectSlide('PARTY_JOKERS', Ini.PartyJokers, CreateNumericOptionArray(0, MaxPartyJokers));
+  AddSelectSlide('PARTY_JOKER_CHOICE', Ini.PartyJokerChoice,
+    [Language.Translate('PARTY_JOKER_RANDOM'), Language.Translate('PARTY_JOKER_CHOOSE')]);
+  AddSelectSlide('PARTY_JOKER_COST', Ini.PartyJokerCost,
+    [Language.Translate('PARTY_JOKER_ALWAYS'), Language.Translate('PARTY_JOKER_SCORED')]);
+
+  Schema := RandomPartySchema(Party.FormationOptions);
+  Settings := Ini.LoadPartyRandomOptions(Schema);
+  SetLength(Indices, Length(Schema));
+  SetLength(Slides, Length(Schema));
+  SetLength(Editable, Length(Schema) + 2);
+  AddSelectSlide('PARTY_HIGHSCORES', Ini.PartyHighscores, IPartyHighscoresTranslated);
+  AllowSetup(Length(Schema), 'individual_highscores');
+  AddSelectSlide('PARTY_OPTION_AUDIENCE_REACTIONS', Ini.PartyReactions,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
+  AllowSetup(Length(Schema) + 1, 'audience_reactions');
+  AddSection('PARTY_ALL_RANDOM');
+  for I := 0 to High(Schema) do
+  begin
+    Indices[I] := PartyOptionIndex(Schema[I], Settings[I]);
+    SetLength(Labels, Length(Schema[I].Values));
+    for J := 0 to High(Labels) do
+    begin
+      Labels[J] := IntToStr(Schema[I].Values[J]);
+      if (Schema[I].CoverageFor <> '') or
+         ((I < High(Schema)) and (Schema[I + 1].CoverageFor <> '')) then
+        Labels[J] := Labels[J] + '%';
+      if (J < Length(Schema[I].ValueLabels)) and (Schema[I].ValueLabels[J] <> '') then
+        Labels[J] := Language.Translate(Schema[I].ValueLabels[J]);
+    end;
+    Slides[I] := AddSelectSlide(Schema[I].LabelText, Indices[I], Labels);
+    if (I = High(Schema)) or (PartyOptionGroup(Schema, I) <> PartyOptionGroup(Schema, I + 1)) then
+      AllowSetup(I, PartyOptionGroup(Schema, I));
+  end;
+end;
+
+procedure TScreenOptionsAdvanced.UpdatePartyValue;
+var I, J: integer;
+begin
+  for I := 0 to High(Schema) do
+    if Slides[I] = Interactions[SelInteraction].Num then
+    begin
+      SetPartyOptionValue(Schema, Settings, I, Schema[I].Values[Indices[I]]);
+      for J := 0 to High(Schema) do
+      begin
+        Indices[J] := PartyOptionIndex(Schema[J], Settings[J]);
+        SelectsS[Slides[J]].SelectedOption := Indices[J];
+      end;
+      Exit;
+    end;
+end;
+
+procedure TScreenOptionsAdvanced.SaveAndReturn;
+var I: integer;
+  procedure SaveEditable(Index: integer; const Key: UTF8String);
+  begin
+    if Editable[Index] = 0 then Exit;
+    if Ini.PartyEditable <> '' then Ini.PartyEditable := Ini.PartyEditable + ',';
+    Ini.PartyEditable := Ini.PartyEditable + Key;
+  end;
+begin
+  AudioPlayback.PlaySound(SoundLib.Back);
+  if PartyPage then
+  begin
+    Ini.PartyEditable := '';
+    SaveEditable(Length(Schema), 'individual_highscores');
+    SaveEditable(Length(Schema) + 1, 'audience_reactions');
+    for I := 0 to High(Schema) do SaveEditable(I, PartyOptionGroup(Schema, I));
+    Ini.SavePartyRandomOptions(Schema, Settings);
+    FadeTo(@ScreenOptionsAdvanced);
+  end
+  else FadeTo(@ScreenOptions);
+  Ini.Save;
 end;
 
 procedure TScreenOptionsAdvanced.OnShow;
@@ -174,6 +284,11 @@ var
   DefaultSuffix: UTF8String;
   WeightOptions: array[0..MaxScoreFactor] of UTF8String;
 begin
+  if PartyPage then
+  begin
+    LoadPartyWidgets;
+    Exit;
+  end;
   AddSelectSlide('SING_OPTIONS_ADVANCED_SCREENFADE', Ini.ScreenFade, IScreenFadeTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_EFFECTSING', Ini.EffectSing, IEffectSingTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_ONSONGCLICK', Ini.OnSongClick, IOnSongClickTranslated);
@@ -183,12 +298,7 @@ begin
   AddSelectSlide('SING_OPTIONS_ADVANCED_TOPSCORES', Ini.TopScores, ITopScoresTranslated);
 
   AddSection('PARTY_MODE');
-  AddSelectSlide('SING_OPTIONS_ADVANCED_PARTYPOPUP', Ini.PartyPopup, IPartyPopupTranslated);
-  JokerCountSlide := AddSelectSlide('PARTY_JOKERS', Ini.PartyJokers, CreateNumericOptionArray(0, MaxPartyJokers));
-  AddSelectSlide('PARTY_JOKER_CHOICE', Ini.PartyJokerChoice,
-    [Language.Translate('PARTY_JOKER_RANDOM'), Language.Translate('PARTY_JOKER_CHOOSE')]);
-  AddSelectSlide('PARTY_JOKER_COST', Ini.PartyJokerCost,
-    [Language.Translate('PARTY_JOKER_ALWAYS'), Language.Translate('PARTY_JOKER_SCORED')]);
+  PartyButton := AddButton('PARTY_SETUP_DEFAULTS');
 
   DefaultSuffix := ' (' + Language.Translate('OPTION_VALUE_DEFAULT') + ')';
   for Weight := Low(WeightOptions) to High(WeightOptions) do

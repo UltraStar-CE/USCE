@@ -265,6 +265,7 @@ type
       players and teams that are currently set
       up. if there are no teams set up it returns
       if there are any party modes available }
+    function FormationOptions: TPartyModeOptions;
     function ModesAvailable: Boolean;
 
     { returns an array with the name of all available modes (that
@@ -970,6 +971,14 @@ end;
   players and teams that are currently set
   up. if there are no teams set up it returns
   if there are any party modes available }
+function TPartyGame.FormationOptions: TPartyModeOptions;
+var Mode: TParty_ModeInfo;
+begin
+  for Mode in Modes do
+    if Mode.Name = Party_Formation_Mode then Exit(Mode.Options);
+  Result := nil;
+end;
+
 function TPartyGame.ModesAvailable: Boolean;
   var
     I: integer;

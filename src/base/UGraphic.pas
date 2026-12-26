@@ -144,7 +144,7 @@ var
   ScreenOptionsLyrics:    TScreenOptionsLyrics;
   ScreenOptionsThemes:    TScreenOptionsThemes;
   ScreenOptionsRecord:    TScreenOptionsRecord;
-  ScreenOptionsAdvanced:  TScreenOptionsAdvanced;
+  ScreenOptionsAdvanced, ScreenOptionsParty: TScreenOptionsAdvanced;
   ScreenOptionsNetwork:   TScreenOptionsNetwork;
   ScreenOptionsWebcam:    TScreenOptionsWebcam;
   ScreenEditSub:      TScreenEditSub;
@@ -1323,6 +1323,7 @@ begin
   FreeAndNil(ScreenOptionsLyrics);
   FreeAndNil(ScreenOptionsThemes);
   FreeAndNil(ScreenOptionsRecord);
+  FreeAndNil(ScreenOptionsParty);
   FreeAndNil(ScreenOptionsAdvanced);
   FreeAndNil(ScreenOptionsNetwork);
   FreeAndNil(ScreenOptionsWebcam);

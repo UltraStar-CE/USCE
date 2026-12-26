@@ -245,6 +245,7 @@ type
       ScreenFade:     integer;
       AskBeforeDel:   integer;
       OnSongClick:    integer;
+      PartyEditable: string;
       PartyPopup:     integer;
       PartyJokers, PartyJokerCost, PartyJokerChoice: integer;
       PartyHighscores, PartyReactions: integer;
@@ -287,6 +288,7 @@ type
       procedure Save();
       procedure SaveRecordingAssignments;
       procedure SaveNames;
+      function PartyCanEdit(const Key: UTF8String): boolean;
       function LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean = false): TPartyOptionValues;
       procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues; Board: boolean = false);
       procedure RememberUsedNames(const Values: array of UTF8String);
@@ -2056,6 +2058,7 @@ begin
   // OnSongClick
   OnSongClick := ReadArrayIndex(IOnSongClick, IniFile, 'Advanced', 'OnSongClick', IGNORE_INDEX, 'Sing');
 
+  PartyEditable := IniFile.ReadString('Party', 'Editable', '');
   PartyJokers := EnsureRange(IniFile.ReadInteger('Party', 'Jokers', MaxPartyJokers), 0, MaxPartyJokers);
   PartyJokerChoice := ReadArrayIndex(IPartyJokerChoice, IniFile, 'Party', 'JokerChoice', IGNORE_INDEX, 'Random');
   PartyJokerCost := ReadArrayIndex(IPartyJokerCost, IniFile, 'Party', 'JokerCost', IGNORE_INDEX, 'Always');
@@ -2317,6 +2320,7 @@ begin
     IniFile.WriteString('Advanced', 'OnSongClick', IOnSongClick[OnSongClick]);
 
     //Party Popup
+    IniFile.WriteString('Party', 'Editable', PartyEditable);
     IniFile.WriteInteger('Party', 'Jokers', EnsureRange(PartyJokers, 0, MaxPartyJokers));
     IniFile.WriteString('Party', 'JokerChoice', IPartyJokerChoice[PartyJokerChoice]);
     IniFile.WriteString('Party', 'JokerCost', IPartyJokerCost[PartyJokerCost]);
@@ -2428,6 +2432,11 @@ const
   PartyBoardSection = 'PartyBoardOptions';
   PartyRandomPoolSection = 'PartyRandomPool';
 
+function TIni.PartyCanEdit(const Key: UTF8String): boolean;
+begin
+  Result := Pos(',' + Key + ',', ',' + PartyEditable + ',') > 0;
+end;
+
 function TIni.LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean): TPartyOptionValues;
 var
   IniFile: TMemIniFile;
@@ -2491,6 +2500,7 @@ begin
   IniFile := TSafeIniFile.Create(FileName.ToNative, 'TIni.SavePartyRandomOptions');
   try
     if Board then Section := PartyBoardSection else Section := PartyRandomPoolSection;
+    if not Board then IniFile.WriteString('Party', 'Editable', PartyEditable);
     for I := 0 to High(Options) do
       IniFile.WriteInteger(Section, Options[I].Key, Resolved[I]);
   finally
