@@ -37,7 +37,7 @@ uses
   UDisplay,
   UFiles,
   UIni,
-  UMenu,
+  UMenu, UMenuSelectSlide,
   UMusic,
   UPartyOptions,
   UThemes,
@@ -49,17 +49,21 @@ type
       PartyPage: boolean;
       PartyButton, JokerCountSlide: integer;
       Schema: TPartyModeOptions;
-      Settings, Indices, Slides, Editable: TPartyOptionValues;
+      Settings, Indices, Slides: TPartyOptionValues;
+      ShowInSetup: array of boolean;
+      Eyes: TVisibilityIcons;
       procedure LoadPartyWidgets;
       procedure SaveAndReturn;
       procedure UpdatePartyValue;
     public
       constructor Create; override;
       constructor CreateParty;
+      destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
     protected
       procedure LoadWidgets; override;
+      procedure LoadLegend; override;
   end;
 
 const
@@ -68,7 +72,7 @@ const
 implementation
 
 uses
-  UGraphic,
+  UGraphic, URenderer, UScale, Math,
   UParty, UPartyConfiguredRules,
   UHelp,
   ULanguage,
@@ -117,6 +121,9 @@ begin
         begin
           SaveAndReturn;
         end;
+      SDLK_V:
+        if PartyPage and not Repeated and (Interactions[SelInteraction].Typ = iSelectS) then
+          SelectsS[Interactions[SelInteraction].Num].ToggleVisibility;
       SDLK_TAB:
       begin
         ScreenPopupHelp.ShowPopup();
@@ -170,25 +177,78 @@ begin
   Interaction := 0;
 end;
 
+// One pair of smooth, tintable icons for all the rows in this menu.
+function SetupEye(Shown: boolean): TTexture;
+const Size = 64;
+var
+  Pixels: array[0..Size * Size * 4 - 1] of byte;
+  I, J: integer;
+  X, Y, D, Slash, Along: double;
+begin
+  FillChar(Pixels, SizeOf(Pixels), 255);
+  for J := 0 to Size - 1 do
+    for I := 0 to Size - 1 do
+    begin
+      X := (I + 0.5) * 24 / Size - 12;
+      Y := (J + 0.5) * 24 / Size - 12;
+      D := Min(Abs(Hypot(X, Abs(Y) + 4.5) - 11.5) - 1, Hypot(X, Y) - 3.2);
+      if not Shown then
+      begin
+        Along := EnsureRange((X + Y) / 2, -9.0, 9.0);
+        Slash := Hypot(X - Along, Y - Along);
+        D := Min(Slash - 1, Max(D, 2.6 - Slash));
+      end;
+      Pixels[(J * Size + I) * 4 + 3] := Round(255 * EnsureRange(0.5 - D * Size / 24, 0.0, 1.0));
+    end;
+  Result := Renderer.CreateTexture(PChar(@Pixels[0]), nil, Size, Size, TEXTURE_TYPE_TRANSPARENT);
+  if Result <> nil then Result.ScaleMode := lsUniform;
+end;
+
+destructor TScreenOptionsAdvanced.Destroy;
+begin
+  Eyes[false].Free;
+  Eyes[true].Free;
+  inherited;
+end;
+
 constructor TScreenOptionsAdvanced.CreateParty;
 begin
   inherited Create;
   PartyPage := true;
+  Eyes[false] := SetupEye(false);
+  Eyes[true] := SetupEye(true);
   Description := Language.Translate('PARTY_SETUP_DEFAULTS');
   WhereAmI := Language.Translate('PARTY_MODE');
   Load;
   Interaction := 0;
 end;
 
+procedure TScreenOptionsAdvanced.LoadLegend;
+var
+  Cap: TThemeStatic;
+  Caption: TThemeText;
+begin
+  inherited;
+  if not PartyPage or (Length(Theme.OptionsSub.LegendStatic) = 0) or
+     (Length(Theme.OptionsSub.LegendText) = 0) then Exit;
+  Cap := Theme.OptionsSub.LegendStatic[High(Theme.OptionsSub.LegendStatic)];
+  Caption := Theme.OptionsSub.LegendText[High(Theme.OptionsSub.LegendText)];
+  Cap.X := Caption.X + 100;
+  Cap.KeyCap := 'V';
+  Caption.X := Cap.X + Cap.W + 8;
+  Caption.Text := Language.Translate('PARTY_SETUP_VISIBILITY');
+  AddStatic(Cap);
+  Text[AddText(Caption)].SingleLineWidth := Max(1, 796 - Caption.X);
+end;
+
 procedure TScreenOptionsAdvanced.LoadPartyWidgets;
 var
-  I, J: integer;
+  I, J, GroupStart: integer;
   Labels: TPartyOptionLabels;
-  procedure AllowSetup(Index: integer; const Key: UTF8String);
+  procedure BindSetup(Index: integer; const Key: UTF8String);
   begin
-    Editable[Index] := Ord(Ini.PartyCanEdit(Key));
-    AddSelectSlide('PARTY_DURING_SETUP', Editable[Index],
-      [Language.Translate('PARTY_FIXED'), Language.Translate('PARTY_ADJUSTABLE')]);
+    ShowInSetup[Index] := Ini.PartyCanEdit(Key);
+    SelectsS[High(SelectsS)].BindVisibility(ShowInSetup[Index], Eyes);
   end;
 begin
   AddSelectSlide('SING_OPTIONS_ADVANCED_PARTYPOPUP', Ini.PartyPopup, IPartyPopupTranslated);
@@ -202,13 +262,14 @@ begin
   Settings := Ini.LoadPartyRandomOptions(Schema);
   SetLength(Indices, Length(Schema));
   SetLength(Slides, Length(Schema));
-  SetLength(Editable, Length(Schema) + 2);
+  SetLength(ShowInSetup, Length(Schema) + 2);
   AddSelectSlide('PARTY_HIGHSCORES', Ini.PartyHighscores, IPartyHighscoresTranslated);
-  AllowSetup(Length(Schema), 'individual_highscores');
+  BindSetup(Length(Schema), 'individual_highscores');
   AddSelectSlide('PARTY_OPTION_AUDIENCE_REACTIONS', Ini.PartyReactions,
     [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
-  AllowSetup(Length(Schema) + 1, 'audience_reactions');
+  BindSetup(Length(Schema) + 1, 'audience_reactions');
   AddSection('PARTY_ALL_RANDOM');
+  GroupStart := 0;
   for I := 0 to High(Schema) do
   begin
     Indices[I] := PartyOptionIndex(Schema[I], Settings[I]);
@@ -223,8 +284,12 @@ begin
         Labels[J] := Language.Translate(Schema[I].ValueLabels[J]);
     end;
     Slides[I] := AddSelectSlide(Schema[I].LabelText, Indices[I], Labels);
-    if (I = High(Schema)) or (PartyOptionGroup(Schema, I) <> PartyOptionGroup(Schema, I + 1)) then
-      AllowSetup(I, PartyOptionGroup(Schema, I));
+    if (I = 0) or (PartyOptionGroup(Schema, I) <> PartyOptionGroup(Schema, I - 1)) then
+    begin
+      GroupStart := I;
+      BindSetup(I, PartyOptionGroup(Schema, I));
+    end
+    else SelectsS[Slides[I]].BindVisibility(ShowInSetup[GroupStart], Eyes);
   end;
 end;
 
@@ -248,7 +313,7 @@ procedure TScreenOptionsAdvanced.SaveAndReturn;
 var I: integer;
   procedure SaveEditable(Index: integer; const Key: UTF8String);
   begin
-    if Editable[Index] = 0 then Exit;
+    if not ShowInSetup[Index] then Exit;
     if Ini.PartyEditable <> '' then Ini.PartyEditable := Ini.PartyEditable + ',';
     Ini.PartyEditable := Ini.PartyEditable + Key;
   end;

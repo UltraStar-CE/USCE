@@ -67,7 +67,7 @@ begin
       Legacy.Free;
     end;
     Check(Lyrics >= 0, 'Missing lyrics setting');
-    Check(not Ini.PartyCanEdit('hide_lyrics'), 'Party settings start fixed');
+    Check(not Ini.PartyCanEdit('hide_lyrics'), 'Party settings start hidden');
     Ini.PartyEditable := 'min_target,hide_lyrics,audience_reactions';
     Check(Ini.PartyCanEdit(PartyOptionGroup(Pool, 1)), 'Target bounds are a single permission');
     Check(Ini.PartyCanEdit(PartyOptionGroup(Pool, Lyrics + 1)), 'Coverage follows probability');

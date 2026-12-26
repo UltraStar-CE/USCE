@@ -72,7 +72,7 @@ type
       EditingInteraction, EditingMode, EditingOption, LastOption, ContinueLegend: integer;
 
       EditKeys: array[0..6] of integer;
-      EditSlot, HintCap, HintLabel: integer;
+      EditSlot, HintCap, HintLabel, HideCap, HideLabel: integer;
       procedure ShowTileOptions;
       procedure UpdateInterface;
       procedure UpdateRoundSlide(Row: integer);
@@ -284,6 +284,7 @@ begin
   if HintCap >= 0 then
   begin
     Hint := '';
+    Statics[HideCap].Visible := false;
     if EditingOptions then
     begin
       Mode := RoundOptionsMode(EditingMode);
@@ -293,11 +294,12 @@ begin
       begin
         Statics[HintCap].KeyCap := '+/-';
         Hint := Language.Translate('PARTY_LINE_COVERAGE');
+        Statics[HideCap].Visible := EditingMode = Party_Round_Random;
       end
       else if EditingMode = Party_Round_Random then
       begin
-        Statics[HintCap].KeyCap := 'Space';
-        Hint := Language.Translate('PARTY_FREEZE');
+        Statics[HintCap].KeyCap := 'Del';
+        Hint := Language.Translate('PARTY_HIDE_SETTING');
       end
       else
       begin
@@ -330,6 +332,10 @@ begin
           Hint := Language.Translate('PARTY_EDIT_OPTIONS');
       end;
     end;
+    Text[HideLabel].Visible := Statics[HideCap].Visible;
+    if Statics[HideCap].Visible then
+      Text[HintLabel].SingleLineWidth := Max(1, Statics[HideCap].Texture.X - Text[HintLabel].X - 6)
+    else Text[HintLabel].SingleLineWidth := Max(1, 796 - Text[HintLabel].X);
     Statics[HintCap].Visible := Hint <> '';
     Text[HintLabel].Visible := Hint <> '';
     if Text[HintLabel].Text <> Hint then Text[HintLabel].Text := Hint;
@@ -481,7 +487,7 @@ begin
   Result := Language.Translate(Options[Index].LabelText);
 end;
 
-procedure OnFreezePartySetting(Proceed: boolean; Data: Pointer);
+procedure OnHidePartySetting(Proceed: boolean; Data: Pointer);
 var
   Setup: TScreenPartyRounds;
   Options: TPartyModeOptions;
@@ -612,11 +618,11 @@ begin
           end
           else if PressedKey = SDLK_TAB then FinishRoundOptions(true);
         end;
-      SDLK_SPACE:
+      SDLK_DELETE:
         if not Repeated and (EditingMode = Party_Round_Random) then
-          ScreenPopupCheck.ShowPopup(Format(Language.Translate('PARTY_FREEZE_CONFIRM'),
+          ScreenPopupCheck.ShowPopup(Format(Language.Translate('PARTY_HIDE_SETTING_CONFIRM'),
             [PartyGroupCaption(Party.Modes[Mode].Options, EditingOption)]),
-            OnFreezePartySetting, Self, false);
+            OnHidePartySetting, Self, false);
       SDLK_RETURN:
         if not Repeated then FinishRoundOptions(true);
       SDLK_ESCAPE, SDLK_BACKSPACE: FinishRoundOptions(false);
@@ -784,12 +790,18 @@ begin
       begin
         Cap := Theme.PartyRounds.Statics[I];
         Caption := Theme.PartyRounds.Text[ContinueLegend];
-        Cap.X := Caption.X + 136;
+        Cap.X := Caption.X + 106;
         Cap.KeyCap := 'Tab';
         Caption.X := Cap.X + Cap.W + 8;
         HintCap := AddStatic(Cap);
         HintLabel := AddText(Caption);
-        Text[HintLabel].SingleLineWidth := Max(1, 796 - Caption.X);
+        Cap.X := Caption.X + 105;
+        Cap.KeyCap := 'Del';
+        Caption.X := Cap.X + Cap.W + 8;
+        Caption.Text := Language.Translate('PARTY_HIDE_SETTING');
+        HideCap := AddStatic(Cap);
+        HideLabel := AddText(Caption);
+        Text[HideLabel].SingleLineWidth := Max(1, 796 - Caption.X);
         Break;
       end;
 
@@ -831,7 +843,7 @@ begin
         Break;
       end;
   ModeList := Party.GetAvailableModes;
-  // A fixed-off activity must not reappear as a manual choice.
+  // A hidden, disabled activity must not reappear as a manual choice.
   if RandomMode >= 0 then
     for I := High(ModeList) downto 1 do
       for J := 0 to High(FRandomSettings) do
