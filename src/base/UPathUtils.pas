@@ -71,11 +71,11 @@ uses
   UCommandLine,
   ULog;
 
-procedure AddSpecialPath(var PathList: IInterfaceList; const Path: IPath; CreateMissing: boolean);
+procedure AddSpecialPath(var PathList: IInterfaceList; const Path: IPath;
+  CreateMissing: boolean; Recursive: boolean = false);
 var
-  Index: integer;
-  PathAbs, PathTmp: IPath;
-  OldPath, OldPathAbs, OldPathTmp: IPath;
+  Index, Other: integer;
+  PathAbs, OldPathAbs: IPath;
 begin
   if (PathList = nil) then
     PathList := TInterfaceList.Create;
@@ -97,32 +97,34 @@ begin
     Exit;
   end;
 
-  PathTmp := Path.GetAbsolutePath();
-  PathAbs := PathTmp.AppendPathDelim();
-
-  // check if path or a part of the path was already added
-  for Index := 0 to PathList.Count-1 do
+  PathAbs := Path.GetAbsolutePath.AppendPathDelim;
+  for Index := 0 to PathList.Count - 1 do
   begin
-    OldPath := PathList[Index] as IPath;
-    OldPathTmp := OldPath.GetAbsolutePath();
-    OldPathAbs := OldPathTmp.AppendPathDelim();
-
-    // check if the new directory is a sub-directory of a previously added one.
-    // This is also true, if both paths point to the same directories.
-    if (OldPathAbs.IsChildOf(PathAbs, false) or OldPathAbs.Equals(PathAbs)) then
+    OldPathAbs := PathList[Index] as IPath;
+    if OldPathAbs.Equals(PathAbs) then
     begin
-      // ignore the new path
       Log.LogInfo('Path "'+ PathAbs.ToNative +'" is already added, ignoring duplicate', 'UPathUtils.AddSpecialPath');
       Exit;
     end;
 
-    // check if a previously added directory is a sub-directory of the new one.
-    if (PathAbs.IsChildOf(OldPathAbs, false)) then
+    if Recursive then
     begin
-      // replace the old with the new one.
-      PathList[Index] := PathAbs;
-      Exit;
+      // One song root covers all descendants. Keep the earliest slot
+      // and remove other directories the same scan will now visit.
+      if PathAbs.IsChildOf(OldPathAbs, false) then Exit;
+      if not OldPathAbs.IsChildOf(PathAbs, false) then Continue;
+      for Other := PathList.Count - 1 downto Index + 1 do
+        if (PathList[Other] as IPath).IsChildOf(PathAbs, false) then
+          PathList.Delete(Other);
+    end
+    else
+    begin
+      // Preserve the more specific path for non-recursive asset lookups.
+      if OldPathAbs.IsChildOf(PathAbs, false) then Exit;
+      if not PathAbs.IsChildOf(OldPathAbs, false) then Continue;
     end;
+    PathList[Index] := PathAbs;
+    Exit;
   end;
 
   PathList.Add(PathAbs);
@@ -131,7 +133,7 @@ end;
 
 procedure AddSongPath(const Path: IPath; CreateMissing: boolean);
 begin
-  AddSpecialPath(SongPaths, Path, CreateMissing);
+  AddSpecialPath(SongPaths, Path, CreateMissing, true);
 end;
 
 procedure AddCoverPath(const Path: IPath);
