@@ -1,4 +1,4 @@
-"""Test persistent local song-problem flags and failed-write rollback.
+"""Test recursive song roots, persistent local song-problem flags and failed-write rollback.
 Requires a configured checkout, FPC and the game shared libraries.
 """
 from pathlib import Path
@@ -32,7 +32,7 @@ def main():
         env['PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('PATH', '')
         if os.name != 'nt':
             env['LD_LIBRARY_PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
-        for name in ('song_problems_test', 'song_problem_filter_test'):
+        for name in ('song_paths_test', 'song_problems_test', 'song_problem_filter_test'):
             subprocess.run(command + [str(ROOT / 'tools/tests' / (name + '.pas'))], cwd=ROOT / 'src', check=True)
             exe = out / (name + ('.exe' if os.name == 'nt' else ''))
             subprocess.run([str(exe), str(out)], env=env, check=True)
