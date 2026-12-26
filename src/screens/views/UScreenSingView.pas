@@ -65,7 +65,7 @@ type
     AudienceText, TempoText, TempoBackground: integer;
     DefaultAvatarTexture: TTexture;
     procedure DrawHeaders;
-    procedure DrawCheerBursts;
+    procedure DrawCheerBursts(ModifierVisible: boolean);
     procedure DrawModifierCue;
     procedure DrawLanePanels;
     procedure DrawGapCountdown;
@@ -744,17 +744,29 @@ begin
   end;
 end;
 
-procedure TScreenSingView.DrawCheerBursts;
+procedure TScreenSingView.DrawCheerBursts(ModifierVisible: boolean);
 const
   LifetimeMs = 1900;
+  DiameterBase = 46;
+  Pulse = 0.14;
 var
   Target, Slot, Count, Local, Left, Width, Top, Visible: integer;
   NowTick, Tick: QWord;
   Lane: TSingLaneLayout;
   Kind: TReactionKind;
-  Age, Scale, Step, X, Y, Aspect, Diameter: real;
-  Badge: TTexture;
+  Age, Scale, Step, X, Y, Aspect, Diameter, Radius: real;
+  Badge, Cue: TTexture;
+  CueX, CueY, CueW, CueH: single;
 begin
+  if ModifierVisible then
+  begin
+    Cue := ScreenSing.Statics[TempoBackground].Texture;
+    CueX := Cue.X;
+    CueY := Cue.Y;
+    CueW := Cue.W;
+    CueH := Cue.H;
+    ResolveLayoutRect(CueX, CueY, CueW, CueH, Cue.ScaleMode);
+  end;
   NowTick := GetTickCount64;
   Count := GetScreenPlayerCount(PlayersPlay, Screens, ScreenAct);
   Aspect := (RenderW / RenderH) * (ScreenH / ScreenW);
@@ -775,6 +787,7 @@ begin
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
     Scale := Min(1.2, Min(Scale, Width / (280 * Aspect)));
+    Radius := DiameterBase * Scale * (1 + Pulse) / 2;
     Step := 55 * Scale * Aspect;
     X := Left + Width * 0.54 - (Visible - 1) * Step / 2;
     for Kind := Low(Kind) to High(Kind) do
@@ -782,10 +795,20 @@ begin
       Tick := CheerBursts[Target][Kind];
       if (Tick = 0) or (NowTick - Tick >= LifetimeMs) then Continue;
       Age := (NowTick - Tick) / LifetimeMs;
-      Diameter := 46 * Scale;
+      Diameter := DiameterBase * Scale;
       if (Ini.EffectSing = 1) and (Age < 0.18) then
-        Diameter := Diameter * (1 + 0.14 * Sin(Pi * Age / 0.18));
+        Diameter := Diameter * (1 + Pulse * Sin(Pi * Age / 0.18));
       Y := Max(Diameter / 2, Top + (22 - 18 * Age) * Scale);
+      // Keep the entire reaction clear of the tempo message during its pulse.
+      if ModifierVisible and (X + Radius * Aspect > CueX) and
+         (X - Radius * Aspect < CueX + CueW) and
+         (Y + Radius > CueY - 2) and (Y - Radius < CueY + CueH + 2) then
+      begin
+        if CueY >= Radius * 2 + 2 then
+          Y := CueY - 2 - Radius
+        else
+          Y := CueY + CueH + 2 + Radius;
+      end;
       if ReactionBadges[Kind] = nil then
         ReactionBadges[Kind] := CreateReactionBadge(Kind);
       Badge := ReactionBadges[Kind];
@@ -1171,7 +1194,7 @@ begin
     ScreenSing.Text[TempoText].Visible := false;
   end;
 
-  DrawCheerBursts;
+  DrawCheerBursts(TempoMessage <> '');
   ScreenSing.Text[AudienceText].Text := ScreenSing.AudienceCaption;
   if ScreenSing.Text[AudienceText].Text <> '' then ScreenSing.Text[AudienceText].Draw;
 
