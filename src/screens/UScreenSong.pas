@@ -3659,7 +3659,7 @@ var
         else
           Last := Middle - 1;
       end;
-      LabelText := UTF8Copy(LabelText, 1, First) + '...';
+      LabelText := TrimRight(UTF8Copy(LabelText, 1, First)) + '...';
     end;
     if Song.Main then
     begin
@@ -3711,31 +3711,48 @@ begin
   Brightness := 0.76;
   if Song.BPM > 0 then
     Brightness := 0.86 - 0.16 * EnsureRange((Song.BPM / 4 - 70) / 110, 0.0, 1.0);
-  if 0.78 * (0.213 * Accent.R + 0.715 * Accent.G + 0.072 * Accent.B) > 0.45 then
+  if Song.Main then
+  begin
+    // Match artwork selection contrast and the theme's rounded cover mask.
+    Brightness := Brightness * Cover.Int;
+    Renderer.DrawRoundedOutline(TileX, TileY, Min(Cover.Z, 0.998) - 0.001,
+      TileW, TileH, Brightness * Accent.R, Brightness * Accent.G,
+      Brightness * Accent.B, Cover.Alpha, Cover.CornerRadius, 0, false, 0);
+  end
+  else
+  begin
+    SetLength(Quads, 1);
+    with Quads[0] do
+    begin
+      X := TileX;
+      Y := TileY;
+      W := TileW;
+      H := TileH;
+      Z := Min(Cover.Z, 0.998) - 0.001;
+      Gradient := gdVertical;
+      ColR := (Brightness + 0.035) * Accent.R;
+      ColG := (Brightness + 0.035) * Accent.G;
+      ColB := (Brightness + 0.035) * Accent.B;
+      Alpha := Cover.Alpha;
+      ColR2 := (Brightness - 0.035) * Accent.R;
+      ColG2 := (Brightness - 0.035) * Accent.G;
+      ColB2 := (Brightness - 0.035) * Accent.B;
+      Alpha2 := Cover.Alpha;
+    end;
+    Renderer.DrawQuads(Quads);
+    Brightness := 0.78;
+  end;
+  if Brightness * (0.213 * Accent.R + 0.715 * Accent.G + 0.072 * Accent.B) > 0.45 then
     TextShade := 0.06
   else
     TextShade := 1;
-  SetLength(Quads, 1);
-  with Quads[0] do
-  begin
-    X := TileX;
-    Y := TileY;
-    W := TileW;
-    H := TileH;
-    Z := Min(Cover.Z, 0.998) - 0.001;
-    Gradient := gdVertical;
-    ColR := (Brightness + 0.035) * Accent.R;
-    ColG := (Brightness + 0.035) * Accent.G;
-    ColB := (Brightness + 0.035) * Accent.B;
-    Alpha := Cover.Alpha;
-    ColR2 := (Brightness - 0.035) * Accent.R;
-    ColG2 := (Brightness - 0.035) * Accent.G;
-    ColB2 := (Brightness - 0.035) * Accent.B;
-    Alpha2 := Cover.Alpha;
-  end;
-  Renderer.DrawQuads(Quads);
 
   Padding := Min(TileW, TileH) * 0.10;
+  // The enlarged grid selection can overlap labels on neighboring tiles.
+  if Song.Main and (TSongMenuMode(Ini.SongMenu) = smChessboard) and
+     (Cover.W = Theme.Song.Cover.W) and (Cover.W > 0) then
+    Padding := Max(Padding, TileW * ((Theme.Song.Cover.ZoomThumbW - Cover.W) / 2 -
+      Theme.Song.Cover.Padding) / Cover.W + TileW * 0.04);
   AvailableWidth := TileW - 2 * Padding;
   Size := Min(22, Min(TileW * 0.16, TileH * 0.25));
   if Size < 5 then Exit;
