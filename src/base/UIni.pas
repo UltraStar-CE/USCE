@@ -775,7 +775,7 @@ begin
   SetLength(IAutoPlayerTranslated, IMaxPlayerCount + 1);
   SetLength(IPlayerTranslated, IMaxPlayerCount);
 
-  IChannelPlayerTranslated[0] := 'Off';
+  IChannelPlayerTranslated[0] := '-';
   for I := 1 to IMaxPlayerCount do
     IChannelPlayerTranslated[I] := IntToStr(I);
 
@@ -1164,12 +1164,6 @@ begin
   IPreviewFadingTranslated[5]         := '5 ' + ULanguage.Language.Translate('OPTION_VALUE_SECS');
 
   // Recording options
-  IChannelPlayerTranslated[0]         := ULanguage.Language.Translate('SING_OPTIONS_RECORD_NOONE');
-  for I:=1 to IMaxPlayerCount do
-  begin
-    IChannelPlayerTranslated[I]       :=IntToStr(I);
-  end;
-
   IMicBoostTranslated[0]              := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IMicBoostTranslated[1]              := '+6dB';
   IMicBoostTranslated[2]              := '+12dB';
