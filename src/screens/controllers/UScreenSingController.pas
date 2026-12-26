@@ -1438,8 +1438,12 @@ begin
   fScoringSeekStartBeat := 0;
   FreeAndNil(Tex_Background);
 
-  // reset video playback engine
+  // Medley entries reuse this screen without OnHide. Release both references
+  // before choosing the next song's video, picture or visualization.
   fCurrentVideo := nil;
+  fVideoClip := nil;
+  fShowBackground := false;
+  fShowVisualization := false;
 
   // setup score manager
   Scores.ClearPlayers; // clear old player values
@@ -1599,7 +1603,6 @@ begin
    * set background to: video
    * Note: ffmpeg / this is also used for many background formats"
    *}
-  fShowVisualization := false;
   VideoFile := CurrentSong.Path.Append(CurrentSong.Video);
   if (Ini.VideoEnabled = 1) and CurrentSong.Video.IsSet() and VideoFile.IsFile then
   begin
