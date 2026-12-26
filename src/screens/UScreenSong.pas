@@ -395,7 +395,7 @@ uses
   UMenuButton,
   UMenuStatic,
   UNote,
-  UParty,
+  UParty, UPartyResultPresenter, UScreenPartyNewRound, UMenuText,
   UPlaylist,
   URemoteBridgeIPC,
   UScreenSongMenu,
@@ -5341,6 +5341,7 @@ end;
 
 procedure TScreenSong.SetStatics;
 var
+  Heading: TText;
   I:       integer;
   Visible: boolean;
 begin
@@ -5351,7 +5352,20 @@ begin
     Statics[StaticParty[I]].Visible := Visible;
 
   for I := 0 to High(TextParty) do
+  begin
     Text[TextParty[I]].Visible := Visible;
+    // The title slot varies between themes and cover layouts. Leave the
+    // joker shortcuts and other themed captions intact.
+    if Visible and Party.bPartyGame and
+       (Theme.Song.TextParty[I].Text = Language.Translate('PARTY_MODE')) then
+    begin
+      Heading := Text[TextParty[I]];
+      Heading.SingleLineWidth := PartyColumnTextWidth(Heading, 0, RenderW - 100);
+      if Theme.Song.TextParty[I].W > 0 then
+        Heading.SingleLineWidth := Min(Heading.SingleLineWidth, Theme.Song.TextParty[I].W);
+      Heading.Text := RoundListCaption(Party.CurrentRound);
+    end;
+  end;
 
   //Set Visibility of Non Party Statics and Text
   Visible := not Visible;
