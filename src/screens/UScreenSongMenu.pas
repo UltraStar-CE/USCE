@@ -51,6 +51,7 @@ type
       CurMenu: byte; // num of the cur. shown menu
       ID:       String; //for help-system
       procedure ChangeJokerPage(Delta: integer);
+      procedure UpdateJokerButton(Row: integer);
     public
       Visible: boolean; // whether the menu should be drawn
 
@@ -210,6 +211,18 @@ begin
               InteractDec;
         end;
 
+      SDLK_PLUS, SDLK_EQUALS, SDLK_KP_PLUS, SDLK_MINUS, SDLK_KP_MINUS:
+        if (CurMenu = SM_Party_Joker) and (Interaction in [0..2]) and
+           Button[Interaction].Visible and not Repeated then
+        begin
+          if (PressedKey = SDLK_MINUS) or (PressedKey = SDLK_KP_MINUS) then
+            Party.AdjustJokers(FJokerFirstTeam + Interaction, -1)
+          else
+            Party.AdjustJokers(FJokerFirstTeam + Interaction, 1);
+          UpdateJokerButton(Interaction);
+          ScreenSong.SetJoker;
+        end;
+
       SDLK_1:
         begin // joker
             // use joker
@@ -309,10 +322,24 @@ begin
   MenuShow(SM_Party_Joker);
 end;
 
+procedure TScreenSongMenu.UpdateJokerButton(Row: integer);
+var
+  Team: integer;
+  FreeSkip: boolean;
+begin
+  Team := FJokerFirstTeam + Row;
+  // A team at zero can still receive a joker or skip an unfamiliar song.
+  Button[Row].Visible := Team < Length(Party.Teams);
+  if not Button[Row].Visible then Exit;
+  ScreenSong.JokerAvailable(Team, FreeSkip);
+  Button[Row].Text[0].Text := Format('%d - %s', [Party.Teams[Team].JokersLeft, Party.Teams[Team].Name]);
+  if FreeSkip then
+    Button[Row].Text[0].Text := Language.Translate('PARTY_JOKER_FREE') + ' - ' + Button[Row].Text[0].Text;
+end;
+
 procedure TScreenSongMenu.MenuShow(sMenu: byte);
 var
-  I, Team: integer;
-  FreeSkip: boolean;
+  I: integer;
 begin
   StopTextInput;
   Interaction := 0; // reset interaction
@@ -651,15 +678,8 @@ begin
         for I := 2 downto 0 do
         begin
           SelectsS[I].Visible := false;
-          Team := FJokerFirstTeam + I;
-          Button[I].Visible := ScreenSong.JokerAvailable(Team, FreeSkip);
-          if Button[I].Visible then
-          begin
-            Button[I].Text[0].Text := UTF8String(Party.Teams[Team].Name);
-            if FreeSkip then
-              Button[I].Text[0].Text := Language.Translate('PARTY_JOKER_FREE') + ' - ' + Button[I].Text[0].Text;
-            Interaction := I;
-          end;
+          UpdateJokerButton(I);
+          if Button[I].Visible then Interaction := I;
         end;
 
       end;
@@ -1165,11 +1185,8 @@ begin
       begin
         case Interaction of
           0..2:
-            if Button[Interaction].Visible then
-            begin
+            if Button[Interaction].Visible and ScreenSong.DoJoker(FJokerFirstTeam + Interaction, SDL_ModState) then
               Visible := false;
-              ScreenSong.DoJoker(FJokerFirstTeam + Interaction, SDL_ModState);
-            end;
           6: MenuShow(SM_Party_Main);
           7: if Button[4].Visible then ChangeJokerPage(1);
         end;

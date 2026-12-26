@@ -18,7 +18,8 @@ type
   public
     procedure ClearSelection;
     function Prepare(Mode: TSingMode): UTF8String;
-    function Pick(Mode: TSingMode; AllCategories: boolean; out ErrorReason: UTF8String): integer;
+    function Pick(Mode: TSingMode; AllCategories: boolean; out ErrorReason: UTF8String; Previous: TSong = nil): integer;
+    function HasMedley: boolean;
     function PreparePlayback(var Mode: TSingMode): boolean;
   end;
 
@@ -159,7 +160,12 @@ begin
   FSelectedMedley := nil;
 end;
 
-function TPartySongPool.Pick(Mode: TSingMode; AllCategories: boolean; out ErrorReason: UTF8String): integer;
+function TPartySongPool.HasMedley: boolean;
+begin
+  Result := Length(FSelectedMedley) > 0;
+end;
+
+function TPartySongPool.Pick(Mode: TSingMode; AllCategories: boolean; out ErrorReason: UTF8String; Previous: TSong): integer;
 var
   I, Count, SongCount, ClipSeconds: integer;
   Candidates: CardinalArray;
@@ -195,6 +201,9 @@ begin
     end;
   SetLength(Candidates, Count);
   Result := Party.NextRandomSong(Candidates);
+  // A new shuffle can start with the previous song.
+  if (Count > 1) and (CatSongs.Song[Result] = Previous) then
+    Result := Party.NextRandomSong(Candidates);
   if Result < 0 then ErrorReason := 'SONG_JUMPTO_NOSONGSFOUND';
 end;
 

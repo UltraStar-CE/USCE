@@ -324,7 +324,7 @@ type
       function FreeListMode: boolean;
 
       //Party Mode
-      function SelectRandomSong: boolean;
+      function SelectRandomSong(Previous: TSong = nil): boolean;
       function PreparePartySongPool: UTF8String;
       procedure ShowPartyPoolError(const Reason: UTF8String);
       procedure SetJoker;
@@ -341,7 +341,7 @@ type
       procedure OpenEditor;
       function LimitJokerSongs(Count: cardinal): cardinal;
       function JokerAvailable(Team: integer; out FreeSkip: boolean): boolean;
-      procedure DoJoker(Team: integer; SDL_ModState: Word);
+      function DoJoker(Team: integer; SDL_ModState: Word): boolean;
       procedure SelectPlayers;
 
       procedure OnSongSelect;   // called when song flows movement stops at a song
@@ -912,7 +912,7 @@ begin
   //Song Screen Extensions (Jumpto + Menu)
   if (ScreenSongMenu.Visible) then
   begin
-    Result := ScreenSongMenu.ParseInput(PressedKey, CharCode, PressedDown);
+    Result := ScreenSongMenu.ParseInput(PressedKey, CharCode, PressedDown, Repeated);
     if not ScreenSongMenu.Visible and not ScreenPopupInsertUser.Visible then
       SetTextInput(ModernKeyboard);
     Exit;
@@ -5169,7 +5169,7 @@ begin
   Result := FPartySongPool.Prepare(Mode);
 end;
 
-function TScreenSong.SelectRandomSong: boolean;
+function TScreenSong.SelectRandomSong(Previous: TSong): boolean;
 var
   Target: integer;
   AllCategories: boolean;
@@ -5194,7 +5194,7 @@ begin
       end;
   end;
 
-  Target := FPartySongPool.Pick(Mode, AllCategories, ErrorReason);
+  Target := FPartySongPool.Pick(Mode, AllCategories, ErrorReason, Previous);
   if Target < 0 then
   begin
     ShowPartyPoolError(ErrorReason);
@@ -5208,7 +5208,7 @@ begin
   FixSelected2;
   AudioPlayback.PlaySound(SoundLib.Change);
   SetScroll;
-  Result := true;
+  Result := (Previous <> CatSongs.Song[Target]) or FPartySongPool.HasMedley;
 end;
 
 function TScreenSong.PermitCategory(ID: integer): boolean;
@@ -5433,7 +5433,7 @@ begin
     if JokerCostsToken and (CatSongs.Song[Interaction] <> JokerOriginal) then
     begin
       if Party.Teams[JokerTeam].JokersLeft <= 0 then Exit;
-      Dec(Party.Teams[JokerTeam].JokersLeft);
+      Party.AdjustJokers(JokerTeam, -1);
     end;
     JokerOriginal := nil;
     ScreenSongJumpto.ResetFilters;
@@ -5589,12 +5589,13 @@ begin
   Result := FreeSkip or (Party.Teams[Team].JokersLeft > 0);
 end;
 
-procedure TScreenSong.DoJoker (Team: integer; SDL_ModState: Word);
+function TScreenSong.DoJoker(Team: integer; SDL_ModState: Word): boolean;
 var
   Tick: cardinal;
   SongCount, ClipSeconds: integer;
   FreeSkip: boolean;
 begin
+  Result := false;
   if JokerAvailable(Team, FreeSkip) then
   begin
     if Length(JokerDebounce) <> Length(Party.Teams) then
@@ -5613,15 +5614,17 @@ begin
       BrowseJokerSongs;
       BuildJokerFooter;
       SetTextInput(ModernKeyboard);
-      Exit;
+      Exit(true);
     end;
-    if not SelectRandomSong then Exit;
+    if not HasSelection then Exit;
+    if not SelectRandomSong(CatSongs.Song[Interaction]) then Exit;
+    Result := true;
     JokerDebounce[Team].LastTick := Tick;
     JokerDebounce[Team].Active := true;
 
     //Use Joker (unless ALT modifier is used to cheat)
     if not FreeSkip and (SDL_ModState <> KMOD_LALT) then
-      Dec(Party.Teams[Team].JokersLeft);
+      Party.AdjustJokers(Team, -1);
 
     SetJoker;
     SetScrollRefresh;

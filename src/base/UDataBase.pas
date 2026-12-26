@@ -766,9 +766,6 @@ end;
 (**
  * Adds one new score to DB
  *)
-(**
- * Names that have scores, the most frequent singers first.
- *)
 // Allow a free skip only when the lookup succeeded for known singers.
 function TDataBaseSystem.HasNoSoloScore(Song: TSong; const Singers: array of UTF8String): boolean;
 var
@@ -804,6 +801,9 @@ begin
   end;
 end;
 
+(**
+ * Names that have scores, the most frequent singers first.
+ *)
 function TDataBaseSystem.GetPlayerNames: TPlayerNameList;
 var
   TableData: TSQLiteUniTable;
