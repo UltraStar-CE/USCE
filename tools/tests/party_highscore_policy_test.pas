@@ -697,13 +697,6 @@ begin
       Ini.PartyJokers := 3;
       Party.AddTeam('Custom');
       Check(Party.Teams[2].JokersLeft = 3, 'Respect configured joker count');
-      Party.AdjustJokers(0, -1);
-      Party.AdjustJokers(1, 1);
-      Check((Party.Teams[0].JokersLeft = 0) and (Party.Teams[1].JokersLeft = 5), 'Clamp live joker adjustments');
-      Party.AdjustJokers(0, 1);
-      Party.AdjustJokers(1, -1);
-      Check((Party.Teams[0].JokersLeft = 1) and (Party.Teams[1].JokersLeft = 4) and
-        (Party.Teams[2].JokersLeft = 3), 'Only adjust the selected team');
     finally
       FreeAndNil(Party);
     end;

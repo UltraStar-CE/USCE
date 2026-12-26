@@ -5499,7 +5499,7 @@ begin
     if JokerCostsToken and (CatSongs.Song[Interaction] <> JokerOriginal) then
     begin
       if Party.Teams[JokerTeam].JokersLeft <= 0 then Exit;
-      Party.AdjustJokers(JokerTeam, -1);
+      Dec(Party.Teams[JokerTeam].JokersLeft);
     end;
     JokerSnapshot := '';
     JokerOriginal := nil;
@@ -5693,7 +5693,7 @@ begin
 
     //Use Joker (unless ALT modifier is used to cheat)
     if not FreeSkip and (SDL_ModState <> KMOD_LALT) then
-      Party.AdjustJokers(Team, -1);
+      Dec(Party.Teams[Team].JokersLeft);
 
     SetJoker;
     SetScrollRefresh;

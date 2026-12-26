@@ -281,7 +281,6 @@ type
     { adds a team to the team array, returning its id
       can only be called when game is not already started }
     function AddTeam(Name: String): Integer;
-    procedure AdjustJokers(Team, Delta: integer);
 
     { adds a player to the player array, returning its id
       can only be called when game is not already started }
@@ -1015,12 +1014,6 @@ begin
       Result[Len].Index := I;
       Result[Len].Name := Language.Translate('MODE_' + Uppercase(Modes[I].Name) + '_NAME');
     end;
-end;
-
-procedure TPartyGame.AdjustJokers(Team, Delta: integer);
-begin
-  if (Team < 0) or (Team > High(Teams)) then Exit;
-  Teams[Team].JokersLeft := EnsureRange(Teams[Team].JokersLeft + Delta, 0, MaxPartyJokers);
 end;
 
 { adds a team to the team array, returning its id
