@@ -5,6 +5,9 @@ Use threat-model.md to scope runtime reviews around trusted local execution,
 compatible song handling, playback reliability and preservation of user files.
 Preserve upstream copyright, licenses, authorship, and compatible song/config
 behavior. Do not bundle music or artwork without documented permission.
+Follow CONTRIBUTING.md for upstream credit. Use redirect.github.com source
+links without notifying mentions. Keep original patches separate from USCE
+adaptations. Never assign a rewrite to the author of the source idea.
 
 ## Code Review Rules
 

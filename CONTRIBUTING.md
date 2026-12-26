@@ -61,13 +61,26 @@ do not close it automatically because a PR exists or was merged.
 ## Working with upstream
 
 USCE derives from [UltraStar Deluxe](https://github.com/UltraStar-Deluxe/USDX),
-which builds on UltraStar by corvus5. Thank you to their contributors. Preserve
-authorship when porting changes, link the source commit, and document adaptations.
+which builds on UltraStar by corvus5. Preserve copyright, license and change
+notices. Credit the people who wrote the work.
 
-Link the original PRs and issues using fully qualified references, for example
-`UltraStar-Deluxe/USDX#1460`, and credit their authors with GitHub mentions.
-This includes upstream maintainers. Keep the original PR description as a quote;
-references inside it should point to the original repository. Record USCE
-adaptations in separate commits and link the corresponding USCE PRs in our tracker.
+- For an unchanged merge, keep the original commits. For a direct cherry-pick,
+  preserve the original author and author date. The person applying the patch
+  is the committer. Use `git cherry-pick -x` for a public source commit.
+- Commit USCE adaptations separately under their actual authors. Explain any
+  necessary conflict resolution and omitted changes in the PR.
+- For a rewrite or a new implementation of an idea, credit the source by
+  name and link in the description. Use the actual implementer as Git author.
+  Reserve new `Co-authored-by` trailers for people who worked on the commit
+  and agreed to that credit. Keep existing credits on imported commits.
+- Use plain names or handles in inline code without an at-sign. Link to the
+  source once with [GitHub's redirect domain](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/autolinked-references-and-urls#avoiding-backlinks-to-linked-references),
+  for example `[USDX 1536](https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1536)`.
+  Use this format for external issues, PRs and commits in new descriptions,
+  messages, assessments and release notes. Summarize imported text without
+  copying mentions or active issue references. Keep normal USCE issue links.
+
+See [source credit clarifications](doc/upstream/attribution.md) for historical
+ports whose Git author field alone does not distinguish the source from USCE work.
 
 For conduct concerns, read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

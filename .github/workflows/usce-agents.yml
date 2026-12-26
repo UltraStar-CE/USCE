@@ -94,8 +94,10 @@ jobs:
             intended behavior are clear. Otherwise use files=[] and explain
             what is missing. Never fabricate a test or reporter confirmation.
             For upstream: adapt the specified USDX commit to this codebase,
-            preserving source authorship and describing omitted hunks. If the
-            patch is incomplete or needs unsupported paths, use files=[] and
+            identifying source code, USCE changes and omitted hunks separately.
+            Credit the source in plain text without tagging users or adding
+            co-author trailers. Use redirect.github.com for upstream links.
+            If the patch is incomplete or needs unsupported paths, use files=[] and
             explain the manual work required.
             For candidates, output at most eight full replacement text files.
             Allowed paths: Pascal files under src/base, src/screens,

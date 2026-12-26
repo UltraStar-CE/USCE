@@ -57,9 +57,10 @@ test('draft publisher pins source, retains attribution and retries matching asse
   assert.equal(x.state.releases[0].target_commitish,x.context.sha);
   assert(x.state.releases[0].body.includes('<!-- usce-upstream-release:v2026.10.0 -->'));
   assert(x.state.releases[0].body.includes('#123'));
-  assert(x.state.releases[0].body.includes('@contributor'));
-  assert(x.state.releases[0].body.includes('UltraStar-Deluxe/USDX#1460'));
-  assert(x.state.releases[0].body.includes('https://github.com/UltraStar-Deluxe/USDX/pull/1460'));
+  assert(x.state.releases[0].body.includes('contributor'));
+  assert(!x.state.releases[0].body.includes('@contributor'));
+  assert(x.state.releases[0].body.includes('UltraStar-Deluxe/USDX 1460'));
+  assert(x.state.releases[0].body.includes('https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1460'));
   assert(x.state.releases[0].body.includes(themePin.sha));
   assert.equal(x.state.uploads,14);
   await publishDraft(x,'2026.10.0');

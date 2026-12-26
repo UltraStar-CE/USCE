@@ -1,4 +1,5 @@
 'use strict';
+const {quietReferences} = require('./source-references.cjs');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
@@ -28,7 +29,7 @@ function gitChanges(ref, sha, repositoryUrl) {
   const notes = commits.trim().split('\n').filter(Boolean).map(line => {
     const [hash, ...subject] = line.split('\t');
     const title = subject.join('\t').replace(/[\[\]]/g, '\\$&');
-    return '- ' + title + ' ([`' + hash.slice(0, 7) + '`](' + repositoryUrl + '/commit/' + hash + '))';
+    return '- ' + quietReferences(title) + ' ([`' + hash.slice(0, 7) + '`](' + repositoryUrl + '/commit/' + hash + '))';
   }).join('\n');
   const count = Number(execFileSync('git', ['rev-list', '--count', range], {encoding: 'utf8'}).trim());
   const stats = execFileSync('git', ['diff', '--numstat', ref, sha, '--'], {encoding: 'utf8'}).trim();
@@ -177,7 +178,7 @@ async function publishDraft({github, context, core}, version) {
     const themes = readThemePin();
     release = (await github.rest.repos.createRelease({...context.repo, tag_name: tag, target_commitish: context.sha,
       name: 'USCE ' + version, draft: true, prerelease: false,
-      body: marker + '\n' + upstreamMarker + '\n' + notes +
+      body: marker + '\n' + upstreamMarker + '\n' + quietReferences(notes) +
         '\n\n<details>\n<summary>Build information</summary>\n\nSource revision: `' + context.sha +
         '`.\nThemes revision: `' + themes.sha + '`.\n\n</details>\n'})).data;
   }
