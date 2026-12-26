@@ -3627,6 +3627,7 @@ var
   var
     LabelText: UTF8String;
     Bounds: TBoundsDbl;
+    LabelX, Width: real;
     First, Last, Middle: integer;
   begin
     if Value = '' then Exit;
@@ -3634,6 +3635,17 @@ var
     ResetFont;
     SetFontSize(FontSize);
     LabelText := StringReplace(StringReplace(Value, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]);
+    if Song.Main then
+    begin
+      // Folder cards store the caption in brackets for the song list.
+      if (Length(LabelText) >= 2) and (LabelText[1] = '[') and
+         (LabelText[Length(LabelText)] = ']') then
+        LabelText := Copy(LabelText, 2, Length(LabelText) - 2);
+      Width := TextWidth(LabelText);
+      if Width <= 0 then Exit;
+      // Enlarge short captions, then use the normal ellipsis for long paths.
+      SetFontSize(Max(FontSize, Min(TileH * 0.75, FontSize * 0.95 * AvailableWidth / Width)));
+    end;
     if TextWidth(LabelText) > AvailableWidth then
     begin
       if TextWidth('...') > AvailableWidth then Exit;
@@ -3649,8 +3661,17 @@ var
       end;
       LabelText := UTF8Copy(LabelText, 1, First) + '...';
     end;
-    Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(UTF8String('M'), false);
-    SetFontPos(TileX + Padding, CenterY -
+    if Song.Main then
+    begin
+      Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(LabelText, false);
+      LabelX := TileX + (TileW - Bounds.Right - Bounds.Left) / 2;
+    end
+    else
+    begin
+      Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(UTF8String('M'), false);
+      LabelX := TileX + Padding;
+    end;
+    SetFontPos(LabelX, CenterY -
       Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.Ascender +
       (Bounds.Top + Bounds.Bottom) / 2);
     SetFontZ(Min(Cover.Z, 0.998));
