@@ -129,6 +129,7 @@ type
       LastRemoteStateVisibleSongs: integer;
       LastRemoteStateTick: cardinal;
       ModernFooter: TMenu;
+      FolderCover: TTexture;
       function SuppressTransitionPreview(Song: TSong): boolean;
       function ModernKeyboard: boolean;
       procedure DrawSearchField;
@@ -400,7 +401,7 @@ uses
   URemoteBridgeIPC,
   UScreenSongMenu,
   USkins,
-  UFont, UText, UUnicodeUtils,
+  UFont, UText, UUnicodeUtils, UFolderFilter,
   Math;
 
 function GetSongPlayerColor(PlayerIndex: integer): TRGB;
@@ -3569,6 +3570,7 @@ begin
   AudioPreviewLoad.Free;
   VideoPreviewLoad.Free;
   ModernFooter.Free;
+  FolderCover.Free;
   inherited;
 end;
 
@@ -3623,6 +3625,37 @@ var
   Quads: TQuadList;
   Padding, AvailableWidth, Size, Brightness, TextShade, Peak: real;
 
+  procedure DrawFolderInitial;
+  var
+    Initial: UTF8String;
+    Bounds: TBoundsDbl;
+    SavedFont: UText.TFont;
+    Scale: real;
+  begin
+    Initial := FolderInitial(Song.FolderPath);
+    SavedFont := CurrentFont;
+    SetFont(0, ftOutline);
+    ResetFont;
+    try
+      SetFontSize(TileH);
+      Bounds := Fonts[0][ftOutline].Font.BBox(Initial, false);
+      Scale := Min(0.90, Min(TileW * 0.60 / Max(1, Bounds.Right - Bounds.Left),
+                             TileH * 0.54 / Max(1, Bounds.Top - Bounds.Bottom)));
+      SetFontSize(TileH * Scale);
+      Bounds := Fonts[0][ftOutline].Font.BBox(Initial, false);
+      SetFontPos(TileX + (TileW - Bounds.Right - Bounds.Left) / 2,
+        TileY + TileH * 0.53 - Fonts[0][ftOutline].Font.Ascender +
+        (Bounds.Top + Bounds.Bottom) / 2);
+      SetFontZ(Min(Cover.Z + 0.001, 1.0));
+      SetOutlineColor(Cover.Int, Cover.Int, Cover.Int, Cover.Alpha);
+      SetFontColor(0, 0, 0, Cover.Alpha);
+      PrintText(Initial);
+    finally
+      ResetFont;
+      SetFont(SavedFont);
+    end;
+  end;
+
   procedure DrawLabel(const Value: UTF8String; Style: integer; CenterY, FontSize, Shade: real);
   var
     LabelText: UTF8String;
@@ -3667,6 +3700,12 @@ begin
   TileH := Cover.H;
   ResolveLayoutRect(TileX, TileY, TileW, TileH, Cover.ScaleMode);
   if (TileW <= 0) or (TileH <= 0) then Exit;
+
+  if Song.Main then
+  begin
+    DrawFolderInitial;
+    Exit;
+  end;
 
   with Theme.Main.Buttons[0] do
   begin
@@ -3929,8 +3968,10 @@ var
   begin
     Button[Index].SetSelect(Index = Interaction);
     Button[Index].Draw;
-    if Button[Index].Visible and Button[Index].Texture.IsEmpty and
-       ((TSongMenuMode(Ini.SongMenu) <> smList) or Theme.Song.HasListRowCover) then
+    if Button[Index].Visible and
+       ((CatSongs.Song[Index].Main and CatSongs.Song[Index].Cover.IsUnset) or
+        (Button[Index].Texture.IsEmpty and
+         ((TSongMenuMode(Ini.SongMenu) <> smList) or Theme.Song.HasListRowCover))) then
       DrawSongCoverTile(CatSongs.Song[Index], Button[Index].Texture);
   end;
 
@@ -4216,7 +4257,7 @@ begin
       DrawCover(I);
 
   if HasSelection and Statics[StaticActual].Visible and
-     Statics[StaticActual].Texture.IsEmpty then
+     Statics[StaticActual].Texture.IsEmpty and not CatSongs.Song[Interaction].Main then
     DrawSongCoverTile(CatSongs.Song[Interaction], Statics[StaticActual].Texture);
 
   //  StopVideoPreview;
@@ -4298,6 +4339,9 @@ begin
       if J <= High(StaticParty) then Continue;
     end;
     Statics[I].Draw;
+    if (I = StaticActual) and Statics[I].Visible and HasSelection and
+       CatSongs.Song[Interaction].Main and CatSongs.Song[Interaction].Cover.IsUnset then
+      DrawSongCoverTile(CatSongs.Song[Interaction], Statics[I].Texture);
   end;
   for I := 0 to High(Text) do
   begin
@@ -5518,14 +5562,24 @@ procedure TScreenSong.LoadCover(NumberOfButtonInArray: integer);
 var
   Tex: TTexture;
 begin
-  If (Button[NumberOfButtonInArray].Texture.IsEmpty) and not Button[NumberOfButtonInArray].Texture.Name.IsUnset then
+  if not Button[NumberOfButtonInArray].Texture.IsEmpty then Exit;
+  if CatSongs.Song[NumberOfButtonInArray].Main and CatSongs.Song[NumberOfButtonInArray].Cover.IsUnset then
   begin
+    // All folder buttons borrow one GPU image, including after a library refresh.
+    if FolderCover = nil then
+      FolderCover := Renderer.LoadTexture(CatCovers.DefaultCover('Folder.png'));
+    if FolderCover.IsEmpty then Exit;
+    Tex := FolderCover.Clone;
+  end
+  else
+  begin
+    if Button[NumberOfButtonInArray].Texture.Name.IsUnset then Exit;
     Tex := Renderer.LoadTexture(Button[NumberOfButtonInArray].Texture.Name);
-    Tex.ScaleMode := Theme.Song.Cover.ScaleMode;
-    Tex.CornerRadius := Theme.Song.Cover.CornerRadius;
-    Button[NumberOfButtonInArray].Texture.Free;
-    Button[NumberOfButtonInArray].Texture := Tex;
   end;
+  Tex.ScaleMode := Theme.Song.Cover.ScaleMode;
+  Tex.CornerRadius := Theme.Song.Cover.CornerRadius;
+  Button[NumberOfButtonInArray].Texture.Free;
+  Button[NumberOfButtonInArray].Texture := Tex;
 end;
 
 procedure TScreenSong.ApplyLibraryRefresh;

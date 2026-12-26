@@ -9,8 +9,35 @@ function FolderQueryValue(const Value: UTF8String): UTF8String;
 function MatchesFolderPath(const Folder, Query: UTF8String): boolean;
 procedure AddFolderChoices(const Folder: UTF8String; Depth: integer; Choices: TStrings);
 
+// Display the initial of the last component of a normalized folder path.
+function FolderInitial(const Folder: UTF8String): UTF8String;
+
 implementation
-uses SysUtils;
+uses SysUtils, Character;
+
+function FolderInitial(const Folder: UTF8String): UTF8String;
+var
+  First, Last, I: integer;
+  Name: UnicodeString;
+begin
+  Last := Length(Folder);
+  while (Last > 0) and (Folder[Last] = '/') do Dec(Last);
+  First := Last;
+  while (First > 0) and (Folder[First] <> '/') do Dec(First);
+  Name := Trim(UTF8Decode(Copy(Folder, First + 1, Last - First)));
+  if Name = '' then Exit('#');
+
+  // Keep supplementary characters and any accents attached to the initial.
+  I := 1;
+  repeat
+    if TCharacter.IsHighSurrogate(Name[I]) and (I < Length(Name)) and
+       TCharacter.IsLowSurrogate(Name[I + 1]) then Inc(I);
+    Inc(I);
+  until (I > Length(Name)) or not (TCharacter.GetUnicodeCategory(Name, I) in
+    [TUnicodeCategory.ucNonSpacingMark, TUnicodeCategory.ucCombiningMark,
+     TUnicodeCategory.ucEnclosingMark]);
+  Result := UTF8Encode(Copy(Name, 1, I - 1));
+end;
 
 function NormalizeFolderPath(const Value: UTF8String): UTF8String;
 var I, Start: integer; Part, Text: UTF8String;

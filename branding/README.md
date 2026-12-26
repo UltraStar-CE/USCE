@@ -29,3 +29,7 @@ copyright and license notices remain in the project.
 The missing-song-cover fallback in `game/covers/NoCover.jpg` retains the original
 blue folder design. Its wordmark and the Modern theme song-cover badge use USCE
 branding, edited with the built-in OpenAI image tool.
+
+The shared folder background in `game/covers/Folder.png` is original artwork
+generated with OpenAI image generation for distribution with USCE under the
+project license. The game draws the folder initial separately.
