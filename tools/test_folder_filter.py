@@ -41,8 +41,21 @@ begin
   Check(CompleteFilterTerm('"/Rock, Pop/"', '"/Rock, Pop/"', false, true) = '"/Rock, Pop/", ', 'complete quoted comma');
   Check(CompleteFilterTerm('/Jazz/, "/Rock; Pop/"', '"/Rock; Pop/"', false, true) = '/Jazz/, "/Rock; Pop/", ', 'keep earlier alternatives');
   Check(FilterTermStart('"/Rock""n, Roll/"', false, true) = 1, 'doubled quotes preserve separators');
+  Check(FolderInitial('/') = '#', 'root tile');
+  Check(FolderInitial('/Rock/7 hits/') = '7', 'nested folder digit');
+  Check(FolderInitial('/!/') = '!', 'punctuation');
+  Check(FolderInitial('/Łódź/') = 'Ł', 'non-ASCII initial');
+  Check(FolderInitial('/東京/') = '東', 'CJK initial');
+  Check(FolderInitial('/Été/') = 'É', 'decomposed accent');
+  Check(FolderInitial('/🎤 Mix/') = '🎤', 'supplementary character');
+  // Match UMain before storing UTF-8 paths in the RTL string list.
+  SetMultiByteConversionCodePage(CP_UTF8);
   Choices := TStringList.Create;
   try
+    AddFolderChoices('/東京/Łódź/', 2, Choices);
+    Check(FolderInitial(Choices[0]) = '東', 'root folder initial after normalization');
+    Check(FolderInitial(Choices[1]) = 'Ł', 'nested initial after normalization');
+    Choices.Clear;
     AddFolderChoices('/Denglish/Kids/GanzKlein/', 0, Choices);
     Check(Choices.Count = 0, 'off');
     AddFolderChoices('/Denglish/Kids/GanzKlein/', 1, Choices);

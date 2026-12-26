@@ -129,6 +129,7 @@ type
       LastRemoteStateVisibleSongs: integer;
       LastRemoteStateTick: cardinal;
       ModernFooter: TMenu;
+      FolderCover: TTexture;
       function SuppressTransitionPreview(Song: TSong): boolean;
       function ModernKeyboard: boolean;
       procedure DrawSearchField;
@@ -400,7 +401,7 @@ uses
   URemoteBridgeIPC,
   UScreenSongMenu,
   USkins,
-  UFont, UText, UUnicodeUtils,
+  UFont, UText, UUnicodeUtils, UFolderFilter,
   Math;
 
 function GetSongPlayerColor(PlayerIndex: integer): TRGB;
@@ -3569,6 +3570,7 @@ begin
   AudioPreviewLoad.Free;
   VideoPreviewLoad.Free;
   ModernFooter.Free;
+  FolderCover.Free;
   inherited;
 end;
 
@@ -3623,11 +3625,41 @@ var
   Quads: TQuadList;
   Padding, AvailableWidth, Size, Brightness, TextShade, Peak: real;
 
+  procedure DrawFolderInitial;
+  var
+    Initial: UTF8String;
+    Bounds: TBoundsDbl;
+    SavedFont: UText.TFont;
+    Scale: real;
+  begin
+    Initial := FolderInitial(Song.FolderPath);
+    SavedFont := CurrentFont;
+    SetFont(0, ftOutline);
+    ResetFont;
+    try
+      SetFontSize(TileH);
+      Bounds := Fonts[0][ftOutline].Font.BBox(Initial, false);
+      Scale := Min(0.90, Min(TileW * 0.60 / Max(1, Bounds.Right - Bounds.Left),
+                             TileH * 0.54 / Max(1, Bounds.Top - Bounds.Bottom)));
+      SetFontSize(TileH * Scale);
+      Bounds := Fonts[0][ftOutline].Font.BBox(Initial, false);
+      SetFontPos(TileX + (TileW - Bounds.Right - Bounds.Left) / 2,
+        TileY + TileH * 0.53 - Fonts[0][ftOutline].Font.Ascender +
+        (Bounds.Top + Bounds.Bottom) / 2);
+      SetFontZ(Min(Cover.Z + 0.001, 1.0));
+      SetOutlineColor(Cover.Int, Cover.Int, Cover.Int, Cover.Alpha);
+      SetFontColor(0, 0, 0, Cover.Alpha);
+      PrintText(Initial);
+    finally
+      ResetFont;
+      SetFont(SavedFont);
+    end;
+  end;
+
   procedure DrawLabel(const Value: UTF8String; Style: integer; CenterY, FontSize, Shade: real);
   var
     LabelText: UTF8String;
     Bounds: TBoundsDbl;
-    LabelX, Width: real;
     First, Last, Middle: integer;
   begin
     if Value = '' then Exit;
@@ -3635,17 +3667,6 @@ var
     ResetFont;
     SetFontSize(FontSize);
     LabelText := StringReplace(StringReplace(Value, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]);
-    if Song.Main then
-    begin
-      // Folder cards store the caption in brackets for the song list.
-      if (Length(LabelText) >= 2) and (LabelText[1] = '[') and
-         (LabelText[Length(LabelText)] = ']') then
-        LabelText := Copy(LabelText, 2, Length(LabelText) - 2);
-      Width := TextWidth(LabelText);
-      if Width <= 0 then Exit;
-      // Enlarge short captions, then use the normal ellipsis for long paths.
-      SetFontSize(Max(FontSize, Min(TileH * 0.75, FontSize * 0.95 * AvailableWidth / Width)));
-    end;
     if TextWidth(LabelText) > AvailableWidth then
     begin
       if TextWidth('...') > AvailableWidth then Exit;
@@ -3659,19 +3680,10 @@ var
         else
           Last := Middle - 1;
       end;
-      LabelText := TrimRight(UTF8Copy(LabelText, 1, First)) + '...';
+      LabelText := UTF8Copy(LabelText, 1, First) + '...';
     end;
-    if Song.Main then
-    begin
-      Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(LabelText, false);
-      LabelX := TileX + (TileW - Bounds.Right - Bounds.Left) / 2;
-    end
-    else
-    begin
-      Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(UTF8String('M'), false);
-      LabelX := TileX + Padding;
-    end;
-    SetFontPos(LabelX, CenterY -
+    Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(UTF8String('M'), false);
+    SetFontPos(TileX + Padding, CenterY -
       Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.Ascender +
       (Bounds.Top + Bounds.Bottom) / 2);
     SetFontZ(Min(Cover.Z, 0.998));
@@ -3688,6 +3700,12 @@ begin
   TileH := Cover.H;
   ResolveLayoutRect(TileX, TileY, TileW, TileH, Cover.ScaleMode);
   if (TileW <= 0) or (TileH <= 0) then Exit;
+
+  if Song.Main then
+  begin
+    DrawFolderInitial;
+    Exit;
+  end;
 
   with Theme.Main.Buttons[0] do
   begin
@@ -3711,48 +3729,31 @@ begin
   Brightness := 0.76;
   if Song.BPM > 0 then
     Brightness := 0.86 - 0.16 * EnsureRange((Song.BPM / 4 - 70) / 110, 0.0, 1.0);
-  if Song.Main then
-  begin
-    // Match artwork selection contrast and the theme's rounded cover mask.
-    Brightness := Brightness * Cover.Int;
-    Renderer.DrawRoundedOutline(TileX, TileY, Min(Cover.Z, 0.998) - 0.001,
-      TileW, TileH, Brightness * Accent.R, Brightness * Accent.G,
-      Brightness * Accent.B, Cover.Alpha, Cover.CornerRadius, 0, false, 0);
-  end
-  else
-  begin
-    SetLength(Quads, 1);
-    with Quads[0] do
-    begin
-      X := TileX;
-      Y := TileY;
-      W := TileW;
-      H := TileH;
-      Z := Min(Cover.Z, 0.998) - 0.001;
-      Gradient := gdVertical;
-      ColR := (Brightness + 0.035) * Accent.R;
-      ColG := (Brightness + 0.035) * Accent.G;
-      ColB := (Brightness + 0.035) * Accent.B;
-      Alpha := Cover.Alpha;
-      ColR2 := (Brightness - 0.035) * Accent.R;
-      ColG2 := (Brightness - 0.035) * Accent.G;
-      ColB2 := (Brightness - 0.035) * Accent.B;
-      Alpha2 := Cover.Alpha;
-    end;
-    Renderer.DrawQuads(Quads);
-    Brightness := 0.78;
-  end;
-  if Brightness * (0.213 * Accent.R + 0.715 * Accent.G + 0.072 * Accent.B) > 0.45 then
+  if 0.78 * (0.213 * Accent.R + 0.715 * Accent.G + 0.072 * Accent.B) > 0.45 then
     TextShade := 0.06
   else
     TextShade := 1;
+  SetLength(Quads, 1);
+  with Quads[0] do
+  begin
+    X := TileX;
+    Y := TileY;
+    W := TileW;
+    H := TileH;
+    Z := Min(Cover.Z, 0.998) - 0.001;
+    Gradient := gdVertical;
+    ColR := (Brightness + 0.035) * Accent.R;
+    ColG := (Brightness + 0.035) * Accent.G;
+    ColB := (Brightness + 0.035) * Accent.B;
+    Alpha := Cover.Alpha;
+    ColR2 := (Brightness - 0.035) * Accent.R;
+    ColG2 := (Brightness - 0.035) * Accent.G;
+    ColB2 := (Brightness - 0.035) * Accent.B;
+    Alpha2 := Cover.Alpha;
+  end;
+  Renderer.DrawQuads(Quads);
 
   Padding := Min(TileW, TileH) * 0.10;
-  // The enlarged grid selection can overlap labels on neighboring tiles.
-  if Song.Main and (TSongMenuMode(Ini.SongMenu) = smChessboard) and
-     (Cover.W = Theme.Song.Cover.W) and (Cover.W > 0) then
-    Padding := Max(Padding, TileW * ((Theme.Song.Cover.ZoomThumbW - Cover.W) / 2 -
-      Theme.Song.Cover.Padding) / Cover.W + TileW * 0.04);
   AvailableWidth := TileW - 2 * Padding;
   Size := Min(22, Min(TileW * 0.16, TileH * 0.25));
   if Size < 5 then Exit;
@@ -3967,8 +3968,10 @@ var
   begin
     Button[Index].SetSelect(Index = Interaction);
     Button[Index].Draw;
-    if Button[Index].Visible and Button[Index].Texture.IsEmpty and
-       ((TSongMenuMode(Ini.SongMenu) <> smList) or Theme.Song.HasListRowCover) then
+    if Button[Index].Visible and
+       ((CatSongs.Song[Index].Main and CatSongs.Song[Index].Cover.IsUnset) or
+        (Button[Index].Texture.IsEmpty and
+         ((TSongMenuMode(Ini.SongMenu) <> smList) or Theme.Song.HasListRowCover))) then
       DrawSongCoverTile(CatSongs.Song[Index], Button[Index].Texture);
   end;
 
@@ -4254,7 +4257,7 @@ begin
       DrawCover(I);
 
   if HasSelection and Statics[StaticActual].Visible and
-     Statics[StaticActual].Texture.IsEmpty then
+     Statics[StaticActual].Texture.IsEmpty and not CatSongs.Song[Interaction].Main then
     DrawSongCoverTile(CatSongs.Song[Interaction], Statics[StaticActual].Texture);
 
   //  StopVideoPreview;
@@ -4336,6 +4339,9 @@ begin
       if J <= High(StaticParty) then Continue;
     end;
     Statics[I].Draw;
+    if (I = StaticActual) and Statics[I].Visible and HasSelection and
+       CatSongs.Song[Interaction].Main and CatSongs.Song[Interaction].Cover.IsUnset then
+      DrawSongCoverTile(CatSongs.Song[Interaction], Statics[I].Texture);
   end;
   for I := 0 to High(Text) do
   begin
@@ -5556,14 +5562,24 @@ procedure TScreenSong.LoadCover(NumberOfButtonInArray: integer);
 var
   Tex: TTexture;
 begin
-  If (Button[NumberOfButtonInArray].Texture.IsEmpty) and not Button[NumberOfButtonInArray].Texture.Name.IsUnset then
+  if not Button[NumberOfButtonInArray].Texture.IsEmpty then Exit;
+  if CatSongs.Song[NumberOfButtonInArray].Main and CatSongs.Song[NumberOfButtonInArray].Cover.IsUnset then
   begin
+    // All folder buttons borrow one GPU image, including after a library refresh.
+    if FolderCover = nil then
+      FolderCover := Renderer.LoadTexture(CatCovers.DefaultCover('Folder.png'));
+    if FolderCover.IsEmpty then Exit;
+    Tex := FolderCover.Clone;
+  end
+  else
+  begin
+    if Button[NumberOfButtonInArray].Texture.Name.IsUnset then Exit;
     Tex := Renderer.LoadTexture(Button[NumberOfButtonInArray].Texture.Name);
-    Tex.ScaleMode := Theme.Song.Cover.ScaleMode;
-    Tex.CornerRadius := Theme.Song.Cover.CornerRadius;
-    Button[NumberOfButtonInArray].Texture.Free;
-    Button[NumberOfButtonInArray].Texture := Tex;
   end;
+  Tex.ScaleMode := Theme.Song.Cover.ScaleMode;
+  Tex.CornerRadius := Theme.Song.Cover.CornerRadius;
+  Button[NumberOfButtonInArray].Texture.Free;
+  Button[NumberOfButtonInArray].Texture := Tex;
 end;
 
 procedure TScreenSong.ApplyLibraryRefresh;
