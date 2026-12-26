@@ -22,7 +22,7 @@ begin
   Song.Mult := 1;
   Song.Path := Path(UTF8String(ParamStr(1)));
   Song.FileName := Path('clipping.txt');
-  Check(Song.Analyse(false, false, Clip, AudioLength, true), 'load clipping fixture: ' + Song.LastError);
+  Check(Song.Analyse(false, false, Clip, AudioLength, true, true), 'load clipping fixture: ' + Song.LastError);
 end;
 
 procedure CheckNote(LineIndex, NoteIndex: integer; Excluded: boolean);
@@ -42,6 +42,15 @@ begin
   CheckNote(0, 0, false);
   CheckNote(0, 1, false);
   Check(Song.Tracks[0].HighestScoredBeat = 8, 'in-bounds high pitch still scores');
+
+  // The key must come from the loaded chart even when its file is gone.
+  Check(DeleteFile(IncludeTrailingPathDelimiter(ParamStr(1)) + 'clipping.txt'), 'remove test chart');
+  Check(Song.MD5 <> '', 'score must use the loaded chart');
+  {$IFDEF MSWINDOWS}
+  Check(Length(Song.MD5) = 32, 'Windows website score digest');
+  {$ELSE}
+  Check(Song.MD5 = 'unknown', 'preserve non-Windows website score behavior');
+  {$ENDIF}
 
   LoadChart(': 44 3 60 before' + LineEnding + ': 44 4 0 exact' + LineEnding +
     ': 44 5 0 beyond' + LineEnding, '', 12);
