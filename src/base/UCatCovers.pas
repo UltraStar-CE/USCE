@@ -194,8 +194,8 @@ begin
     end;
   end;
 
-  //No Cover
-  if (Result.IsUnset) then
+  // An empty folder texture lets song selection draw the folder name.
+  if Result.IsUnset and (Sorting <> sFolder) then
   begin
     NoCoverPath := UThemes.ResolveThemeAsset(Path('NoCover.jpg'));
     if NoCoverPath.IsUnset then
