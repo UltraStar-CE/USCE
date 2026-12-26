@@ -921,6 +921,17 @@ begin
     SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
+    // Resolve the non-printing controller keys only in the song browser.
+    if ControllerKeyInput then
+      case PressedKey of
+        SDLK_AC_SEARCH: PressedKey := SDLK_j;
+        SDLK_MENU: PressedKey := SDLK_m;
+        SDLK_AC_REFRESH: PressedKey := SDLK_r;
+        SDLK_AC_BOOKMARKS: PressedKey := SDLK_p;
+        SDLK_MEDIASELECT: PressedKey := SDLK_f;
+        SDLK_AUDIOPLAY: if MakeMedley then PressedKey := SDLK_RETURN else PressedKey := SDLK_s;
+      end;
+
     // Ctrl+F is shared by both modes; Ctrl+Shift+F retains custom medley.
     if (SDL_ModState and KMOD_CTRL <> 0) and (SDL_ModState and KMOD_ALT = 0) and
        (PressedKey = SDLK_f) and (SDL_ModState and KMOD_SHIFT = 0) then
@@ -1146,7 +1157,7 @@ begin
     // **********************
 
     // check normal keys
-    if (not ModernKeyboard) or (ShortcutModState and KMOD_CTRL <> 0) then
+    if ControllerKeyInput or (not ModernKeyboard) or (ShortcutModState and KMOD_CTRL <> 0) then
     case PressedKey of
       SDLK_Q:
         begin
