@@ -97,7 +97,7 @@ end;
 
 procedure TScreenPartyScore.ContinueRound;
 begin
-  if AudienceOpen or ScreenPopupCheck.Visible or
+  if Voting or AudienceOpen or ScreenPopupCheck.Visible or
      (ScreenPartyPlayer.RosterEditOpen and not ScreenPartyPlayer.RosterEditReady) then Exit;
   ScreenPartyPlayer.ApplyRosterAppearance;
   AudioPlayback.PlaySound(SoundLib.Start);
@@ -160,7 +160,7 @@ begin
       SDLK_BACKSPACE,
       SDLK_RETURN:
         begin
-          if AudienceOpen or ScreenPopupCheck.Visible then Exit;
+          if Voting or AudienceOpen or ScreenPopupCheck.Visible then Exit;
           if ScreenSing.IndividualSavePending then
           begin
             if not Repeated then
@@ -315,6 +315,7 @@ begin
   if Text[FAudienceHint].Text <> Caption then Text[FAudienceHint].Text := Caption;
   if Voting and not AudienceOpen then
   begin
+    Party.FinishAudienceChoice;
     Voting := false;
     ShowTeamPage;
   end;
@@ -373,13 +374,14 @@ begin
   Voting := false;
   Kind := AudienceRoundKind;
   if not FResumingDesktopRoster and (Kind = pakVote) and
-     (Party.Rounds[Party.CurrentRound].CommittedResult.Outcome = proCompleted) then
+     (Party.Rounds[Party.CurrentRound].PendingAwards.Outcome = proCompleted) then
   begin
     SetLength(Targets, Length(Party.RoundTeams));
     for Team := 0 to High(Party.RoundTeams) do Targets[Team] := Party.RoundTeams[Team].Name;
     SetLength(Performing, Length(Party.RoundTeams) * Party.TeamVoiceCount);
     for Team := 0 to High(Performing) do Performing[Team] := Party.TeamSingerParticipantId(Team);
-    Voting := OpenAudience(Kind, Targets, Performing, 8000);
+    Voting := OpenAudience(Kind, Targets, Performing, 30000);
+    if not Voting then Party.FinishAudienceChoice;
   end;
   FResumingDesktopRoster := false;
   // Keep the outro through song scores and highscores, not the Party standings.
@@ -436,7 +438,11 @@ begin
     Statics[StaticTeam[Team]].ApplyTeamColor(Team, RoundTeams[Index].ColorIndex);
     Statics[StaticTeamBG[Team]].ApplyTeamColor(Team, RoundTeams[Index].ColorIndex);
 
-    if HasCheerScore then
+    if HasCheerScore and (AudienceRoundKind = pakVote) then
+      Text[FRoundBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_AWARDS'),
+        [CheerScores[Index].Singing, CheerScores[Index].Audience, CheerScores[Index].Medals,
+         CheerScores[Index].Total])
+    else if HasCheerScore then
       Text[FRoundBreakdown[Team]].Text := Format(Language.Translate('PARTY_SCORE_CHEER_BREAKDOWN'),
         [CheerScores[Index].Singing, CheerScores[Index].Audience, CheerScores[Index].Total])
     else if HasChoirScore then
@@ -502,6 +508,7 @@ begin
     if WinnerCaption >= 0 then Text[WinnerCaption].Visible := false;
     Exit;
   end;
+  if Voting then Exit;
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(Party.CurrentRound)]);
   TieCaption := Party.GetTieCaption(Ranking);

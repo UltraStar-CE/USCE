@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_PROGRAMS = (
     'party_configured_restart_test', 'party_hardcore_start_test',
     'party_highscore_policy_test', 'party_phone_identity_test',
-    'party_quiz_media_test', 'party_standings_colors_test',
+    'party_awards_test', 'party_quiz_media_test', 'party_standings_colors_test',
 )
 
 

@@ -129,7 +129,7 @@ type
     LineCheckpointEnabled: boolean;
     AlreadyPlayed: Boolean; //< true if round was already played
     Ranking: AParty_TeamRanking;
-    CommittedResult: TPartyRoundResult;
+    CommittedResult, PendingAwards: TPartyRoundResult;
     WinnerSnapshot: UTF8String;
     RankingSet: Boolean; //< true if Self.Ranking is already set
   end;
@@ -318,6 +318,7 @@ type
 
     function CompleteQuizRound(RoundId: integer; const Points: array of integer): boolean;
     procedure CompleteSingingRound;
+    procedure FinishAudienceChoice;
     function CanEditRoster: boolean;
     function CanEditRoundMics: boolean;
     function ApplyRoundMics(const NewTeams: TPartyTeams): boolean;
@@ -1137,6 +1138,7 @@ begin
       Self.Rounds[I].LineCheckpointEnabled := false;
       Self.Rounds[I].RankingSet := false;
       Self.Rounds[I].CommittedResult := Default(TPartyRoundResult);
+      Self.Rounds[I].PendingAwards := Default(TPartyRoundResult);
       Self.Rounds[I].WinnerSnapshot := '';
 
       SetLength(Self.Rounds[I].Ranking, 0);
@@ -1594,7 +1596,35 @@ begin
   end;
   Candidate.CheerScores := CheerScores;
   Candidate.PerformanceBaselines := Baselines;
-  CommitCurrentRound(Candidate);
+  if (AudienceRoundKind = pakVote) and (Outcome = proCompleted) and
+     (Length(Scores) = Length(RoundTeams)) then
+    Rounds[CurRound].PendingAwards := Candidate
+  else
+    CommitCurrentRound(Candidate);
+end;
+
+procedure TPartyGame.FinishAudienceChoice;
+var
+  Candidate: TPartyRoundResult;
+  Totals: TPartyRoundScores;
+  I, MedalMax: integer;
+begin
+  if (ActiveMode < 0) or (AudienceRoundKind <> pakVote) then Exit;
+  Candidate := Rounds[CurRound].PendingAwards;
+  if Candidate.Outcome <> proCompleted then Exit;
+  MedalMax := AudienceMedalMax;
+  SetLength(Totals, Length(Candidate.RawScores));
+  SetLength(Candidate.CheerScores, Length(Totals));
+  for I := 0 to High(Totals) do
+  begin
+    Candidate.CheerScores[I] := CombineAudienceChoice(Candidate.RawScores[I],
+      CheerPoints(I), AudienceCount(I), MedalMax, HasRoundCheers);
+    Totals[I] := Candidate.CheerScores[I].Total;
+  end;
+  Candidate.Ranking := RankPartyScores(Totals, prmDense);
+  if SessionFormat = pfTicTacToe then Candidate.BoardScores := Copy(Totals);
+  if CommitCurrentRound(Candidate) then
+    Rounds[CurRound].PendingAwards := Default(TPartyRoundResult);
 end;
 
 function TPartyGame.CanEditRoster: boolean;
