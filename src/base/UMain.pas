@@ -791,41 +791,24 @@ begin
         end;
         Exit;
       end;
-    rccPlaylistRemoveItem:
+    rccPlaylistRemoveItem, rccPlaylistMoveItemUp, rccPlaylistMoveItemDown:
       begin
-        Result := CanEditRemotePlaylist and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists)) and (ArgsItemIndex >= 0) and
-          (ArgsItemIndex <= High(PlaylistMan.Playlists[ArgsIndex].Items));
-        if Result then
+        if not CanEditRemotePlaylist then Exit(false);
+        PlaylistItemIndex := PlaylistMan.AvailableItemIndex(ArgsIndex, ArgsItemIndex);
+        if PlaylistItemIndex < 0 then Exit(false);
+        if Command = rccPlaylistRemoveItem then
+          PlaylistMan.DelItem(PlaylistItemIndex, ArgsIndex, true, Display.CurrentScreen = @ScreenSong)
+        else
         begin
-          PlaylistMan.DelItem(ArgsItemIndex, ArgsIndex, true, Display.CurrentScreen = @ScreenSong);
-          PublishRemotePlaylists;
+          if Command = rccPlaylistMoveItemUp then Dec(ArgsItemIndex)
+          else Inc(ArgsItemIndex);
+          ArgsItemIndex := PlaylistMan.AvailableItemIndex(ArgsIndex, ArgsItemIndex);
+          if ArgsItemIndex < 0 then Exit(false);
+          PlaylistMan.MoveItem(Cardinal(PlaylistItemIndex), Cardinal(ArgsItemIndex), ArgsIndex,
+            Display.CurrentScreen = @ScreenSong);
         end;
-        Exit;
-      end;
-    rccPlaylistMoveItemUp:
-      begin
-        Result := CanEditRemotePlaylist and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists)) and (ArgsItemIndex > 0) and
-          (ArgsItemIndex <= High(PlaylistMan.Playlists[ArgsIndex].Items));
-        if Result then
-        begin
-          PlaylistMan.MoveItem(Cardinal(ArgsItemIndex), Cardinal(ArgsItemIndex - 1), ArgsIndex, Display.CurrentScreen = @ScreenSong);
-          PublishRemotePlaylists;
-        end;
-        Exit;
-      end;
-    rccPlaylistMoveItemDown:
-      begin
-        Result := CanEditRemotePlaylist and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists)) and (ArgsItemIndex >= 0) and
-          (ArgsItemIndex < High(PlaylistMan.Playlists[ArgsIndex].Items));
-        if Result then
-        begin
-          PlaylistMan.MoveItem(Cardinal(ArgsItemIndex), Cardinal(ArgsItemIndex + 1), ArgsIndex, Display.CurrentScreen = @ScreenSong);
-          PublishRemotePlaylists;
-        end;
-        Exit;
+        PublishRemotePlaylists;
+        Exit(true);
       end;
   else
     Result := false;
