@@ -2,11 +2,43 @@ program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, IniFiles, UPath, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
+  SysUtils, IniFiles, UPath, UDataBase, ULog, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
   if not Value then raise Exception.Create(Message_);
+end;
+
+procedure CheckJokerHistory;
+var
+  DB: TDataBaseSystem;
+  Chart: TSong;
+  FileName: string;
+begin
+  Log := TLog.Create;
+  DB := TDataBaseSystem.Create;
+  Chart := TSong.Create;
+  FileName := GetTempFileName(GetTempDir, 'jkr');
+  try
+    Chart.Artist := 'A''s';
+    Chart.Title := 'B';
+    Check(not DB.HasNoSoloScore(Chart, ['Jo']), 'Missing database is not proof of no score');
+    DB.Init(Path(UTF8String(FileName)));
+    Check(DB.HasNoSoloScore(Chart, ['Jo']), 'New singer skips free');
+    Check(not DB.HasNoSoloScore(Chart, [' ']), 'Unknown singer cannot claim a free skip');
+    DB.AddScore(Chart, 0, 2, 3, 'Jo', 6000);
+    Check(DB.HasNoSoloScore(Chart, ['Jo']), 'A group score is not a singer score');
+    DB.AddScore(Chart, 1, 2, 2, 'Jo', 3000);
+    Check(not DB.HasNoSoloScore(Chart, ['Kim', ' JO ']), 'Match an active singer on any part');
+    Check(DB.HasNoSoloScore(Chart, ['Kim']), 'Ignore inactive teammates');
+    Chart.Title := 'C';
+    Check(DB.HasNoSoloScore(Chart, ['Jo']), 'Different song by the same artist');
+  finally
+    DB.Free;
+    Chart.Free;
+    FreeAndNil(Log);
+    DeleteFile(FileName);
+  end;
 end;
 
 procedure CheckPartyDefaults;
@@ -643,6 +675,7 @@ begin
   CheckStockPresets;
   Language := TLanguage(TLanguage.NewInstance);
   try
+    CheckJokerHistory;
     CheckPartyDefaults;
     CheckVoicePool;
     CheckRandomChoir;

@@ -333,6 +333,7 @@ type
       procedure OpenContinuousPlayback;
       procedure MarkSongStarted;
       procedure OpenEditor;
+      function JokerAvailable(Team: integer; out FreeSkip: boolean): boolean;
       procedure DoJoker(Team: integer; SDL_ModState: Word);
       procedure SelectPlayers;
 
@@ -5474,15 +5475,31 @@ begin
   end;}
 end;
 
-//Team No of Team (0-5)
+function TScreenSong.JokerAvailable(Team: integer; out FreeSkip: boolean): boolean;
+var
+  Singers: TPlayerNameList;
+  Voice, SongCount, ClipSeconds: integer;
+begin
+  FreeSkip := false;
+  if (Mode <> smPartyClassic) or (Team < 0) or (Team >= Length(Party.Teams)) then Exit(false);
+  // A medley replaces a whole set. Its first song alone cannot establish familiarity.
+  if (Ini.PartyJokerCost = 1) and HasSelection and not CatSongs.Song[Interaction].Main and
+     not Party.PassMedleyOptions(SongCount, ClipSeconds) then
+  begin
+    SetLength(Singers, Party.TeamVoiceCount);
+    for Voice := 0 to High(Singers) do
+      Singers[Voice] := Party.TeamSingerName(Team, Voice);
+    FreeSkip := DataBase.HasNoSoloScore(CatSongs.Song[Interaction], Singers);
+  end;
+  Result := FreeSkip or (Party.Teams[Team].JokersLeft > 0);
+end;
+
 procedure TScreenSong.DoJoker (Team: integer; SDL_ModState: Word);
 var
   Tick: cardinal;
+  FreeSkip: boolean;
 begin
-  if (Team < 0) or (Team >= Length(Party.Teams)) then Exit;
-  if (Mode = smPartyClassic) and
-     (High(Party.Teams) >= Team) and
-     (Party.Teams[Team].JokersLeft > 0) then
+  if JokerAvailable(Team, FreeSkip) then
   begin
     if Length(JokerDebounce) <> Length(Party.Teams) then
       SetLength(JokerDebounce, Length(Party.Teams));
@@ -5494,7 +5511,7 @@ begin
     JokerDebounce[Team].Active := true;
 
     //Use Joker (unless ALT modifier is used to cheat)
-    if (SDL_ModState <> KMOD_LALT) then
+    if not FreeSkip and (SDL_ModState <> KMOD_LALT) then
       Dec(Party.Teams[Team].JokersLeft);
 
     SetJoker;

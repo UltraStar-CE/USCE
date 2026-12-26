@@ -184,6 +184,7 @@ type
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
       function GetPlayerNames: TPlayerNameList;
+      function HasNoSoloScore(Song: TSong; const Singers: array of UTF8String): boolean;
 
       procedure ReadUsers;
       procedure UpdateUsers;
@@ -768,6 +769,41 @@ end;
 (**
  * Names that have scores, the most frequent singers first.
  *)
+// Allow a free skip only when the lookup succeeded for known singers.
+function TDataBaseSystem.HasNoSoloScore(Song: TSong; const Singers: array of UTF8String): boolean;
+var
+  Rows: TSQLiteUniTable;
+  Player: UnicodeString;
+  Singer: UTF8String;
+begin
+  Result := false;
+  if not Assigned(ScoreDB) or not Assigned(Song) or (Length(Singers) = 0) then Exit;
+  for Singer in Singers do
+    if Trim(Singer) = '' then Exit;
+  try
+    Rows := ScoreDB.GetUniTable(
+      'SELECT DISTINCT sc.[Player] FROM [' + cUS_Scores + '] sc ' +
+      'JOIN [' + cUS_Songs + '] s ON s.[ID] = sc.[SongID] ' +
+      'WHERE s.[Artist] = ? AND s.[Title] = ? AND sc.[TrackMask] > 0 ' +
+      'AND (sc.[TrackMask] & (sc.[TrackMask] - 1)) = 0',
+      [Song.Artist, Song.Title]);
+    try
+      while not Rows.EOF do
+      begin
+        Player := UTF8Decode(Trim(Rows.FieldByName['Player']));
+        for Singer in Singers do
+          if WideCompareText(Player, UTF8Decode(Trim(Singer))) = 0 then Exit;
+        Rows.Next;
+      end;
+      Result := true;
+    finally
+      Rows.Free;
+    end;
+  except on E: Exception do
+    Log.LogError(E.Message, 'TDataBaseSystem.HasNoSoloScore');
+  end;
+end;
+
 function TDataBaseSystem.GetPlayerNames: TPlayerNameList;
 var
   TableData: TSQLiteUniTable;
