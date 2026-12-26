@@ -1,6 +1,7 @@
 program relay_protocol_test;
 {$MODE Delphi}{$H+}{$ASSERTIONS ON}
-uses Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol, UPhoneAudioSnapshot;
+uses {$IFDEF UNIX}cthreads, BaseUnix, FPImage, FPWriteJPEG,{$ENDIF}
+  Classes, SysUtils, base64, fpjson, jsonparser, URemoteRelayProtocol, UPhoneAudioSnapshot;
 type
   TProbe = class
     Sent, Received: TJSONArray;
@@ -38,6 +39,96 @@ begin
   Data := GetJSON(Text);
   try Assert(Adapter.FromGame(TJSONObject(Data))); finally Data.Free; end;
 end;
+
+procedure CheckMediaCapacity;
+var J, First: integer;
+  procedure Request(const Id, Purpose: string);
+  begin
+    Relay('{"type":"song.preview.request","songId":7,"requestId":"' + Id + '","purpose":"' + Purpose + '"}');
+  end;
+  procedure Cancel(const Id: string);
+  begin
+    Relay('{"type":"song.preview.cancel","requestId":"' + Id + '"}');
+  end;
+begin
+  First := Probe.Sent.Count;
+  for J := 1 to 4 do Request('peer:' + IntToStr(J), 'song-preview');
+  Request('relay1', 'song-preview');
+  Request('relay2', 'song-preview');
+  Request('relay3', 'song-preview');
+  Assert(Probe.Sent.Count = First);
+  Request('peer:blocked', 'song-preview');
+  Request('relayBlocked', 'song-preview');
+  Assert(Probe.Sent.Count = First + 2);
+  Request('audio', 'game-audio');
+  Request('instrumental', 'game-audio');
+  Request('peer:audio', 'game-audio');
+  Assert(Probe.Sent.Count = First + 2);
+  for J := 1 to 4 do Cancel('peer:' + IntToStr(J));
+  Cancel('relay1');
+  Cancel('relay2');
+  Cancel('relay3');
+  Cancel('audio');
+  Cancel('instrumental');
+  Cancel('peer:audio');
+end;
+
+{$IFDEF UNIX}
+procedure CheckCoverCancellation;
+var
+  Pipe, Path: string;
+  Cover: TFPMemoryImage;
+  Writer: TFPWriterJPEG;
+  Songs: TJSONArray;
+  First, FD: integer;
+  Deadline: QWord;
+begin
+  // A FIFO holds the worker in open until the test releases it. Cancelling
+  // must return immediately so the relay can answer pings before that.
+  Path := GetTempFileName;
+  DeleteFile(Path);
+  Pipe := Path + '-blocked.jpg';
+  Path := Path + '.jpg';
+  Assert(fpMkFifo(Pipe, &600) = 0);
+  Cover := TFPMemoryImage.Create(16, 16);
+  Writer := TFPWriterJPEG.Create;
+  try
+    Cover.SaveToFile(Path, Writer);
+    Songs := TJSONArray.Create;
+    try
+      Songs.Add(TJSONObject.Create(['songId', 1, 'coverPath', Pipe]));
+      Songs.Add(TJSONObject.Create(['songId', 2, 'coverPath', Path]));
+      Adapter.MediaSources.Replace(Songs);
+    finally Songs.Free; end;
+    Relay('{"type":"song.preview.request","songId":1,"requestId":"old","purpose":"cover"}');
+    Adapter.TickMedia;
+    Relay('{"type":"song.preview.cancel","requestId":"old"}');
+    First := Probe.Sent.Count;
+    Relay('{"type":"song.preview.request","songId":2,"requestId":"new","purpose":"cover"}');
+    Adapter.TickMedia;
+    Assert(Probe.Sent.Count = First);
+    Relay('{"type":"clock.sync.ping","playerId":"test"}');
+    Assert(Probe.Sent.Objects[First].Get('type', '') = 'clock.sync.pong');
+    FD := fpOpen(Pipe, O_WrOnly);
+    Assert(FD >= 0);
+    fpClose(FD);
+    Deadline := GetTickCount64 + 3000;
+    repeat
+      Adapter.TickMedia;
+      Sleep(1);
+    until (Probe.Sent.Count > First + 1) or (GetTickCount64 > Deadline);
+    Assert(Probe.Sent.Count = First + 2);
+    Assert(Probe.Sent.Objects[First + 1].Get('requestId', '') = 'new');
+    Assert(Probe.Sent.Objects[First + 1].Get('statusCode', 0) = 200);
+    Relay('{"type":"song.preview.cancel","requestId":"new"}');
+  finally
+    Writer.Free;
+    Cover.Free;
+    DeleteFile(Pipe);
+    DeleteFile(Path);
+  end;
+end;
+{$ENDIF}
 
 procedure CheckLiveAudio;
 var
@@ -212,6 +303,15 @@ begin
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Objects['data'].Arrays['songs'].Objects[0].Get('title', '') = 'Startup song',
       'Queries before song selection must return the startup snapshot');
     Assert(Pos('private.wav', Probe.Sent.AsJSON) = 0, 'Startup paths must not leave the game');
+    Relay('{"type":"song.preview.request","requestId":"peer:1:list","purpose":"song-list","offset":0,"limit":10}');
+    Adapter.TickMedia;
+    Assert(Probe.Sent.Objects[Probe.Sent.Count - 1].Get('contentType','') = 'application/json');
+    Relay('{"type":"song.preview.credit","requestId":"peer:1:list","bytes":131072}');
+    Adapter.TickMedia;
+    Assert(Pos('Startup song', DecodeStringBase64(Probe.Sent.Objects[Probe.Sent.Count - 1].Get('data',''))) > 0);
+    Assert(Pos('private.wav', DecodeStringBase64(Probe.Sent.Objects[Probe.Sent.Count - 1].Get('data',''))) = 0);
+    Adapter.TickMedia;
+    Assert(Probe.Sent.Objects[Probe.Sent.Count - 1].Get('type','') = 'song.preview.end');
     Relay('{"type":"player.assigned","playerId":"phone","slot":2}');
     Assert(Probe.Last.Get('slot', 0) = 2);
     Assert(Probe.Last.Get('name', '') = 'Daniel');
@@ -297,6 +397,7 @@ begin
     Relay('{"type":"song.state.request"}');
     for I := 0 to Probe.Sent.Count - 1 do
       Assert(TJSONObject(Probe.Sent.Items[I]).Get('protocol', 0) = 1);
+    {$IFDEF UNIX}CheckCoverCancellation;{$ENDIF}
     MediaPath := GetTempFileName;
     try
       FileStream := TFileStream.Create(MediaPath, fmCreate);
@@ -306,10 +407,17 @@ begin
       Snapshot.Add('library', TJSONArray.Create);
       Snapshot.Arrays['library'].Add(TJSONObject.Create(['songId', 7, 'audioPath', MediaPath]));
       try Assert(Adapter.FromGame(Snapshot)); finally Snapshot.Free; end;
+      CheckMediaCapacity;
       CheckLiveAudio;
-      Relay('{"type":"song.preview.request","requestId":"media","songId":7,"purpose":"song-preview","rangeStart":2,"rangeEnd":5}');
+      Relay('{"type":"song.preview.request","requestId":"media","creditEnabled":true,"songId":7,"purpose":"song-preview","rangeStart":2,"rangeEnd":5}');
       Adapter.TickMedia;
       Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('statusCode', 0) = 206);
+      Before := Probe.Sent.Count;
+      Relay('{"type":"song.preview.credit","requestId":"other","bytes":32768}');
+      Relay('{"type":"song.preview.credit","requestId":"media","bytes":262145}');
+      Adapter.TickMedia;
+      Assert(Probe.Sent.Count = Before);
+      Relay('{"type":"song.preview.credit","requestId":"media","bytes":4}');
       Adapter.TickMedia;
       Assert(DecodeStringBase64(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('data', '')) = 'cdef');
       Adapter.TickMedia;

@@ -6,7 +6,7 @@ unit URemoteRelayProtocol;
 
 interface
 
-uses Classes, SysUtils, fpjson, URemoteSongSnapshot, URemoteMediaSources, URemoteMediaTransfer;
+uses Classes, SysUtils, Contnrs, fpjson, URemoteSongSnapshot, URemoteMediaSources, URemoteMediaTransfer;
 
 type
   TRelayProtocolEvent = procedure(Message: TJSONObject) of object;
@@ -29,6 +29,7 @@ type
     FPlayingSongId, FPlayingSeq: integer;
     FPlayingAudio, FPlayingInstrumental: string;
     FTransfers: TStringList;
+    FCancelledCovers: TObjectList;
     FRoomId: string;
     FOnGame: TRelayProtocolEvent;
     FOnSend: TRelayProtocolSend;
@@ -136,6 +137,8 @@ begin
   FSongs := TRemoteSongSnapshot.Create;
   FMediaSources := TRemoteMediaSources.Create;
   FTransfers := TStringList.Create;
+  FTransfers.CaseSensitive := true;
+  FCancelledCovers := TObjectList.Create(true);
   FPlayers := TJSONObject.Create;
   FCache := TJSONObject.Create;
   FResults := TJSONArray.Create;
@@ -148,6 +151,7 @@ destructor TRemoteRelayProtocol.Destroy;
 begin
   while FTransfers.Count > 0 do CancelMedia(FTransfers[0]);
   FTransfers.Free;
+  FCancelledCovers.Free;
   FMediaSources.Free;
   FSongs.Free;
   FPlayers.Free;
@@ -366,48 +370,88 @@ end;
 
 procedure TRemoteRelayProtocol.CancelMedia(const Id: string);
 var I: integer;
+    Transfer: TRemoteMediaTransfer;
 begin
  I := FTransfers.IndexOf(Id);
  if I < 0 then Exit;
- FTransfers.Objects[I].Free; FTransfers.Delete(I);
+ Transfer := TRemoteMediaTransfer(FTransfers.Objects[I]);
+ FTransfers.Delete(I);
+ // A thread destructor waits for decoding. Keep the relay loop responsive
+ // and retire cancelled transfers on a later tick, even after disconnect.
+ if Transfer.CoverRunning then FCancelledCovers.Add(Transfer)
+ else Transfer.Free;
 end;
 procedure TRemoteRelayProtocol.MediaRequest(Message: TJSONObject);
 var Id, Path, Mime, Ext: string; First, Last: int64; Value: TJSONData;
+    IsCover: boolean;
     Transfer: TRemoteMediaTransfer; Error: TJSONObject;
+    Direct, GameAudio: boolean;
+    Page: TJSONObject;
+    I, Active, Background: integer;
 begin
  Id := Message.Get('requestId', '');
  if (Id = '') or (Length(Id) > 200) then Exit;
  CancelMedia(Id);
  try
-  if FTransfers.Count >= 4 then raise Exception.Create('too_many_active_previews');
-  if (Message.Get('purpose', '') = 'game-audio') and (Message.Find('audioSource') <> nil) then
-  begin
-    Path := '';
-    if (FPlayingSeq > 0) and (FPlayingSongId >= 0) and
-       (Message.Get('songSeq', -1) = FPlayingSeq) and (Message.Get('songId', -1) = FPlayingSongId) then
+  IsCover := (Message.Get('purpose', '') = 'song-cover') or (Message.Get('purpose', '') = 'cover');
+  // Legacy catalogs fetch three covers at a time and cache errors as missing.
+  // Leave two additional slots for live audio and instrumental playback.
+  Direct := Copy(Id, 1, 5) = 'peer:';
+  GameAudio := Message.Get('purpose', '') = 'game-audio';
+  Active := 0;
+  Background := 0;
+  for I := 0 to FTransfers.Count - 1 do
+    if (Copy(FTransfers[I], 1, 5) = 'peer:') = Direct then
     begin
-      if Message.Get('audioSource', '') = 'audio' then Path := FPlayingAudio
-      else if Message.Get('audioSource', '') = 'instrumental' then Path := FPlayingInstrumental;
+      Inc(Active);
+      if not TRemoteMediaTransfer(FTransfers.Objects[I]).GameAudio then Inc(Background);
+    end;
+  if (not Direct and ((Active >= 5) or (not GameAudio and (Background >= 3)))) or
+     (Direct and ((Active >= 16) or (not GameAudio and (Background >= 4)))) then
+    raise Exception.Create('too_many_active_previews');
+  if Direct and (Message.Get('purpose', '') = 'song-list') then
+  begin
+    // Same sanitized, versioned snapshot and page bounds as the relay API.
+    Page := FSongs.Query(Message);
+    try
+      Transfer := TRemoteMediaTransfer.CreatePage(Id, Page);
+    finally
+      Page.Free;
     end;
   end
   else
-    Path := FMediaSources.Resolve(Message.Get('songId', -1), Message.Get('purpose', 'song-preview'));
-  if Path = '' then raise Exception.Create('media_unavailable');
-  Ext := LowerCase(ExtractFileExt(Path));
-  Mime := 'application/octet-stream';
-  if Ext = '.wav' then Mime := 'audio/wav'
-  else if Ext = '.mp3' then Mime := 'audio/mpeg'
-  else if Ext = '.ogg' then Mime := 'audio/ogg'
-  else if Ext = '.flac' then Mime := 'audio/flac'
-  else if Ext = '.m4a' then Mime := 'audio/mp4'
-  else if Ext = '.png' then Mime := 'image/png'
-  else if (Ext = '.jpg') or (Ext = '.jpeg') then Mime := 'image/jpeg';
-  First := 0; Last := -1;
-  Value := Message.Find('rangeStart');
-  if (Value <> nil) and (Value.JSONType = jtNumber) then First := Value.AsInt64;
-  Value := Message.Find('rangeEnd');
-  if (Value <> nil) and (Value.JSONType = jtNumber) then Last := Value.AsInt64;
-  Transfer := TRemoteMediaTransfer.Create(Id, Path, Mime, First, Last);
+  begin
+    if (Message.Get('purpose', '') = 'game-audio') and (Message.Find('audioSource') <> nil) then
+    begin
+      Path := '';
+      if (FPlayingSeq > 0) and (FPlayingSongId >= 0) and
+         (Message.Get('songSeq', -1) = FPlayingSeq) and (Message.Get('songId', -1) = FPlayingSongId) then
+      begin
+        if Message.Get('audioSource', '') = 'audio' then Path := FPlayingAudio
+        else if Message.Get('audioSource', '') = 'instrumental' then Path := FPlayingInstrumental;
+      end;
+    end
+    else
+      Path := FMediaSources.Resolve(Message.Get('songId', -1), Message.Get('purpose', 'song-preview'));
+    if Path = '' then raise Exception.Create('media_unavailable');
+    Ext := LowerCase(ExtractFileExt(Path));
+    Mime := 'application/octet-stream';
+    if Ext = '.wav' then Mime := 'audio/wav'
+    else if Ext = '.mp3' then Mime := 'audio/mpeg'
+    else if Ext = '.ogg' then Mime := 'audio/ogg'
+    else if Ext = '.flac' then Mime := 'audio/flac'
+    else if Ext = '.m4a' then Mime := 'audio/mp4'
+    else if Ext = '.png' then Mime := 'image/png'
+    else if (Ext = '.jpg') or (Ext = '.jpeg') then Mime := 'image/jpeg';
+    First := 0; Last := -1;
+    Value := Message.Find('rangeStart');
+    if (Value <> nil) and (Value.JSONType = jtNumber) then First := Value.AsInt64;
+    Value := Message.Find('rangeEnd');
+    if (Value <> nil) and (Value.JSONType = jtNumber) then Last := Value.AsInt64;
+    Transfer := TRemoteMediaTransfer.Create(Id, Path, Mime, First, Last, IsCover);
+  end;
+  Transfer.GameAudio := GameAudio;
+  if Direct or Message.Get('creditEnabled', false) then Transfer.RequireCredit;
   FTransfers.AddObject(Id, Transfer);
  except
   // Do not expose local filenames from filesystem exception messages.
@@ -416,12 +460,19 @@ begin
  end;
 end;
 procedure TRemoteRelayProtocol.TickMedia;
-var Transfer: TRemoteMediaTransfer; Id: string; Error: TJSONObject;
+var Transfer: TRemoteMediaTransfer; Id: string; Error, Pending: TJSONObject;
+    I: integer;
 begin
+ for I := FCancelledCovers.Count - 1 downto 0 do
+   if not TRemoteMediaTransfer(FCancelledCovers[I]).CoverRunning then
+     FCancelledCovers.Delete(I);
  if not FReady or (FTransfers.Count = 0) then Exit;
  Id := FTransfers[0]; Transfer := TRemoteMediaTransfer(FTransfers.Objects[0]);
  try
-  if Send(Transfer.Peek) then Transfer.Accepted;
+  // Defer new decodes while cancelled workers drain. Rapid scrolling must
+  // neither spawn unbounded threads nor report queued covers as missing.
+  Pending := Transfer.Peek(FCancelledCovers.Count = 0);
+  if Assigned(Pending) and Send(Pending) then Transfer.Accepted;
   if Transfer.Done then CancelMedia(Id)
   else FTransfers.Move(0, FTransfers.Count - 1);
  except
@@ -459,6 +510,12 @@ begin
     Exit;
   end;
   if Kind = 'song.preview.request' then begin MediaRequest(Message); Exit; end;
+  if Kind = 'song.preview.credit' then
+  begin
+    I := FTransfers.IndexOf(Message.Get('requestId', ''));
+    if I >= 0 then TRemoteMediaTransfer(FTransfers.Objects[I]).Grant(Message.Get('bytes', Int64(0)));
+    Exit;
+  end;
   if Kind = 'song.preview.cancel' then begin CancelMedia(Message.Get('requestId', '')); Exit; end;
   if Kind = 'bridge.disconnected' then
   begin

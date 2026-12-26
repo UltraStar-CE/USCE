@@ -24,6 +24,8 @@ type
     FState: TRelayState;
     FSend: TRelaySend;
     FReceive: TRelayReceive;
+    FMediaSignal, FMediaSend: TRelaySend;
+    FMediaPoll: TRelayReceive;
     FReadBuffer: UTF8String;
     FError: string;
   public
@@ -35,6 +37,9 @@ type
     // False means not accepted; the owner retains the message for retry.
     function Send(const Text: UTF8String): boolean;
     function Receive(out Text: UTF8String): boolean;
+    function MediaEnabled: boolean;
+    procedure MediaSignal(const Text: UTF8String);
+    function MediaSend(const Text: UTF8String): boolean;
     property LastError: string read FError;
   end;
 
@@ -60,6 +65,9 @@ begin
     FError := 'Cannot load native relay transport: ' + Path
   else
   begin
+    FMediaSignal := TRelaySend(GetProcedureAddress(FLibrary, 'usce_media_signal'));
+    FMediaSend := TRelaySend(GetProcedureAddress(FLibrary, 'usce_media_send'));
+    FMediaPoll := TRelayReceive(GetProcedureAddress(FLibrary, 'usce_media_poll'));
     FCreate := TRelayCreate(GetProcedureAddress(FLibrary, 'usce_relay_create'));
     FDestroy := TRelayDestroy(GetProcedureAddress(FLibrary, 'usce_relay_destroy'));
     FState := TRelayState(GetProcedureAddress(FLibrary, 'usce_relay_state'));
@@ -107,6 +115,21 @@ begin
   Result := FSend(FContext, PAnsiChar(Text)) = 1;
 end;
 
+function TRemoteRelaySocket.MediaEnabled: boolean;
+begin
+  Result := (FContext <> nil) and Assigned(FMediaSignal) and Assigned(FMediaSend) and Assigned(FMediaPoll);
+end;
+
+procedure TRemoteRelaySocket.MediaSignal(const Text: UTF8String);
+begin
+  if MediaEnabled then FMediaSignal(FContext, PAnsiChar(Text));
+end;
+
+function TRemoteRelaySocket.MediaSend(const Text: UTF8String): boolean;
+begin
+  Result := MediaEnabled and (FMediaSend(FContext, PAnsiChar(Text)) = 1);
+end;
+
 function TRemoteRelaySocket.Receive(out Text: UTF8String): boolean;
 var Count: longint;
 begin
@@ -115,6 +138,9 @@ begin
   if FContext = nil then Exit;
   if FReadBuffer = '' then SetLength(FReadBuffer, MaxMessageBytes + 1);
   Count := FReceive(FContext, PAnsiChar(FReadBuffer), Length(FReadBuffer));
+  // Give signaling and microphone packets priority over media events.
+  if (Count = 0) and MediaEnabled then
+    Count := FMediaPoll(FContext, PAnsiChar(FReadBuffer), Length(FReadBuffer));
   if Count > 0 then
   begin
     SetString(Text, PAnsiChar(FReadBuffer), Count);
