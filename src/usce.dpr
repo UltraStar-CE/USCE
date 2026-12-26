@@ -115,6 +115,7 @@ uses
   //------------------------------
   UDisplay               in 'menu\UDisplay.pas',
   UMenu                  in 'menu\UMenu.pas',
+  UAccessibility         in 'base\UAccessibility.pas',
   UMenuStatic            in 'menu\UMenuStatic.pas',
   UMenuText              in 'menu\UMenuText.pas',
   UMenuList              in 'menu\UMenuList.pas',
