@@ -16417,9 +16417,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "reason": "Keep the explicit -scorefile override. An unavailable configured directory silently sending scores to a second database after a log entry risks splitting score history. #635 includes #641 for relative CLI paths. No change to database recovery or theme defaults.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/635",
+          "https://github.com/UltraStar-CE/USCE/pull/641"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 1
       },
       "previousHead": "57c77bd311dbad0e10f6f49d0f1eb2203c7255d0",
       "previousAssessment": {
@@ -77369,9 +77375,18 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "reason": "Four commits are ancestors of USCE main. The remaining selector change has the same stable patch ID as merged #638.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/638",
+          "https://github.com/UltraStar-CE/USCE/pull/629",
+          "https://github.com/UltraStar-CE/USCE/pull/647",
+          "https://github.com/UltraStar-CE/USCE/pull/648",
+          "https://github.com/UltraStar-CE/USCE/pull/646"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 5
       },
       "previousHead": "1528adfd1cfbfaae4c1ff05a307e9a94d671e09c",
       "previousAssessment": {
@@ -78223,9 +78238,19 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "reason": "Keep USCE's editor, themes, languages, visualization, plugins and separate companion. The replacement UI, profile migration, pairing rules, queue server, updater, media preloading and packaging are tied to the fork's screens and distribution. The optional best/weakest passage replay is tracked separately in #663. Output recovery matches USDX #1531 and is adapted in #577. Windows playlist devices and EOF packet cleanup derive from #655 and #560 respectively. Delayed scoring is already in e1978281, and UVideo propagates terminal receive failures to prevent looping.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/663",
+          "https://github.com/UltraStar-CE/USCE/pull/396",
+          "https://github.com/UltraStar-CE/USCE/pull/577",
+          "https://github.com/UltraStar-CE/USCE/pull/655",
+          "https://github.com/UltraStar-CE/USCE/pull/560",
+          "https://github.com/UltraStar-CE/USCE/pull/637"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 36
       }
     },
     {
@@ -78500,9 +78525,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-applicable",
+        "reason": "These workflows package the fork's own Windows installer and publish tagged drafts. USCE already uses separate dependency restore/save steps and a reviewed multi-platform release process.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 2
       }
     },
     {
@@ -78795,9 +78823,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "reason": "UPartyQuiz draws four choices for two sides once per party. USCE already transitions from melody through backing to full audio and supports private guesses and configurable rounds. The alternative controller and distractor logic requires the fork's multiple-choice rules.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/625",
+          "https://github.com/UltraStar-CE/USCE/pull/636"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 3
       }
     },
     {
@@ -79072,9 +79106,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "reason": "USCE retries removed SDL inputs and matches identities, including device suffix handling. Reopening on 1.5 seconds of digital silence would also reopen muted devices. Guessing when two indistinguishable inputs return risks swapping singers.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/624"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 2
       }
     },
     {
@@ -79427,9 +79466,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-applicable",
+        "reason": "The remote, lyric size, up-next display, shuffle, search controls, singer colors and duet column are for the removed Jukebox screen and the fork's evening-page bridge. The four merges integrate the same work. USCE uses continuous playback and a separate companion.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 11
       }
     },
     {
@@ -79956,9 +79998,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "reason": "The combined branch repeats the folder picker, encoding tool and Polish covers assessed separately here. Its README, platform toggles, installer comparison and per-branch release uploads describe and package that fork. No separate runtime fix in the merges.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/653",
+          "https://github.com/UltraStar-CE/USCE/issues/652"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 28
       }
     },
     {
@@ -80071,9 +80119,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "USDX #1551 is covered by the shared background and rendered initials in #653. No extra Polish image set or filename mapping.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/653"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 5
       }
     },
     {
@@ -80168,9 +80221,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "reason": "The bulk chart conversion and restore workflow was declined in #652 (USDX #1552). Its database backup and restore actions are specific to that workflow.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/652"
+        ],
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 4
       }
     },
     {
@@ -80301,9 +80359,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-adopted",
+        "reason": "USDX #1550 was assessed separately. USCE supports SongDir entries, folder sorting, filtering and playlist pools. Keep those choices without a mandatory extra folder selection screen or a second saved path key.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+        "assessedAt": "2026-12-26",
+        "reviewedCommitCount": 6
       }
     }
   ],
