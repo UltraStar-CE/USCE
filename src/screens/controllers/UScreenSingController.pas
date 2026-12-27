@@ -1442,8 +1442,12 @@ begin
   fScoringSeekStartBeat := 0;
   FreeAndNil(Tex_Background);
 
-  // reset video playback engine
+  // Medley entries reuse this screen without OnHide. Release both references
+  // before choosing the next song's video, picture or visualization.
   fCurrentVideo := nil;
+  fVideoClip := nil;
+  fShowBackground := false;
+  fShowVisualization := false;
 
   // setup score manager
   Scores.ClearPlayers; // clear old player values
@@ -1603,7 +1607,6 @@ begin
    * set background to: video
    * Note: ffmpeg / this is also used for many background formats"
    *}
-  fShowVisualization := false;
   VideoFile := CurrentSong.Path.Append(CurrentSong.Video);
   if (Ini.VideoEnabled = 1) and CurrentSong.Video.IsSet() and VideoFile.IsFile then
   begin
@@ -2657,6 +2660,10 @@ begin
     end;
   end;
 
+  if Ini.ShowRapScore = 1 then
+    for I := 0 to PlayersPlay - 1 do
+      Player[I].CollectUnpitchedScore(ScreenSong.Mode = smMedley);
+
   // Keep the chart and medley boundaries available after stopping the lyric clock.
   FPartyReachedChartEnd := (Party.bPartyGame or (ScreenSong.Mode = smPartyTournament)) and
     (CurrentSong.Finish > 0) and PerformanceComplete;
@@ -2728,6 +2735,13 @@ begin
         begin
           for I := 0 to num - 1 do
           begin
+            with PlaylistMedley.Stats[len].Player[I].Unpitched do
+            begin
+              HasRap := HasRap or PlaylistMedley.Stats[J].Player[I].Unpitched.HasRap;
+              HasFreestyle := HasFreestyle or PlaylistMedley.Stats[J].Player[I].Unpitched.HasFreestyle;
+              Regular := Regular + PlaylistMedley.Stats[J].Player[I].Unpitched.Regular / len;
+              Golden := Golden + PlaylistMedley.Stats[J].Player[I].Unpitched.Golden / len;
+            end;
             PlaylistMedley.Stats[len].Player[I].Score :=
               PlaylistMedley.Stats[len].Player[I].Score +
               PlaylistMedley.Stats[J].Player[I].Score;
