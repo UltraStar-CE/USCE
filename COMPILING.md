@@ -5,7 +5,7 @@ For linking and running the game, the following libraries are also required:
 - FFmpeg 4.0-9.0
 - SQLite 3
 - some fonts like DejaVu
-- PortAudio (not on Windows, where SDL is used for audio input)
+- PortAudio (optional, adds selectable microphone drivers)
 - OpenCV if you want webcam support
 - projectM 4,x if you want audio visualisation support
 
@@ -83,11 +83,15 @@ check that `make -C dists/windows install` completed successfully, then rerun
 `./configure` and `make` so configuration and binaries match those dependencies.
 
 #### configure flags
-* `--enable-debug`: Outputs warnings and errors from Error.log also to the console.
-  Caught exceptions include their class, message and available stack trace in
-  `Error.log` in both normal and debug builds. The report is flushed before the
-  error dialog opens. Debug information makes stack addresses more useful.
-* `--with-portaudio`: This is the default on Linux and macOS. Windows uses SDL for playback and microphone input.
+* `--enable-debug`: Also prints warnings and errors to the console.
+  `Error.log` lists errors and exceptions in order, with a number and time
+  for each. The first error of a new run starts a fresh list. A clean run
+  leaves the previous list intact. `Crash.log` keeps all exception reports
+  and stacks from the last run with an exception, even after a restart.
+  `Session.log` contains startup details,
+  warnings and full stack traces from the current run. Song import errors
+  stay in `SongError.log`.
+* `--with-portaudio`: Enable additional input drivers in Record settings. SDL is the default for new installs. Existing mic assignments keep their previous backend when available. Windows builds include WASAPI and ASIO (see game/LICENSE.asio-sdk.txt).
 * `--without-portaudio`: Use SDL audio input instead.
   This should support newer platforms like PulseAudio and PipeWire.
   Uses the device's preferred channel count and sample rate when SDL reports them.
