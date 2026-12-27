@@ -37,6 +37,7 @@ uses
   UIni,
   UMusic,
   UPartyTempo,
+  ULoudnessWorker,
   UTime,
   UPath,
   Classes,
@@ -45,6 +46,9 @@ uses
 type
 
   TAudioPlaybackBase = class(TInterfacedObject, IAudioPlayback)
+    private
+      FLoudness: TLoudnessWorker;
+      procedure ConfigureGain(const Filename: IPath);
     protected
 
       OutputDeviceList: TAudioOutputDeviceList;
@@ -150,7 +154,7 @@ type
 implementation
 
 uses
-  ULog, Math, UPartyTempoStream;
+  ULog, Math, UPartyTempoStream, ULoudness, UPlatform;
 
 constructor TAudioPlaybackBase.Create();
 begin
@@ -163,6 +167,7 @@ end;
 
 function TAudioPlaybackBase.FinalizePlayback: boolean;
 begin
+  FreeAndNil(FLoudness);
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
   ClearOutputDeviceList();
@@ -235,8 +240,6 @@ begin
   FMutePerformanceMusic := false;
   FMutePerformanceVocals := false;
   CurrentFileName := Filename.ToNative;
-  if (Ini.ReplayGain = 1) then
-    MusicStream.ReplayGainEnabled := true;
 
   if assigned(FilenameKaraoke) then
   begin
@@ -254,11 +257,7 @@ begin
       KaraokeMusicStream := OpenStream(FilenameKaraoke);
   end;
 
-  if assigned(KaraokeMusicStream) then
-  begin
-    if (Ini.ReplayGain = 1) then
-      KaraokeMusicStream.ReplayGainEnabled := true;
-  end;
+  ConfigureGain(Filename);
 
   FOverallVolume := Ini.AudioVolume / 100;
   FVocalsShare := Ini.VocalsVolume / 100;
@@ -276,6 +275,40 @@ begin
   Result := true;
 end;
 
+procedure TAudioPlaybackBase.ConfigureGain(const Filename: IPath);
+var
+  Source: TAudioSourceStream;
+  Gain: ITrackGain;
+begin
+  if Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
+  if Ini.ReplayGain = 0 then Exit;
+  if Ini.ReplayGain = 1 then
+  begin
+    MusicStream.ReplayGainEnabled := true;
+    if Assigned(KaraokeMusicStream) then KaraokeMusicStream.ReplayGainEnabled := true;
+    Exit;
+  end;
+
+  // One correction for the song, independent of the current K mix. Only
+  // music opened here participates, never effects or microphone streams.
+  Source := MusicStream.GetSourceStream;
+  Gain := TTrackGain.Create;
+  if Source.HasReplayGain then
+    Gain.Publish(Min(Source.GetReplayGain, 1.995262315))
+  else
+  begin
+    if not Assigned(FLoudness) then
+    begin
+      if AudioDecoders.Count = 0 then Exit;
+      FLoudness := TLoudnessWorker.Create(IAudioDecoder(AudioDecoders[0]),
+        Platform.GetGameUserPath.Append('Loudness.db').ToUTF8);
+    end;
+    FLoudness.Schedule(Filename, Gain);
+  end;
+  MusicStream.TrackGain := Gain;
+  if Assigned(KaraokeMusicStream) then KaraokeMusicStream.TrackGain := Gain;
+end;
+
 function TAudioPlaybackBase.TempoPlan: TPartyTempo;
 begin
   Result := FTempo;
@@ -283,6 +316,7 @@ end;
 
 procedure TAudioPlaybackBase.Close;
 begin
+  if Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
   FMutePerformanceMusic := false;
   FMutePerformanceVocals := false;
   FTempo := Default(TPartyTempo);

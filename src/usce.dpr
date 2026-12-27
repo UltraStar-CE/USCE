@@ -258,6 +258,8 @@ uses
   UGapCountdown             in 'base\UGapCountdown.pas',
   UMusic                    in 'base\UMusic.pas',
   UVideoPresenter           in 'media\UVideoPresenter.pas',
+  ULoudness                 in 'base\ULoudness.pas',
+  ULoudnessWorker           in 'media\ULoudnessWorker.pas',
   UAudioPlaybackBase        in 'media\UAudioPlaybackBase.pas',
   UPartyTempoStream         in 'media\UPartyTempoStream.pas',
 {$IF Defined(UsePortaudioPlayback) or Defined(UseSDLPlayback)}

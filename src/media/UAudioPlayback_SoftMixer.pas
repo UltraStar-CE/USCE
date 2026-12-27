@@ -114,6 +114,7 @@ type
       Engine: TAudioPlayback_SoftMixer;
 
       ActiveStreams: TList;
+      BufferNumber: QWord;
       MixerBuffer: PByteArray;
       InternalLock: PSDL_Mutex;
 
@@ -286,6 +287,7 @@ var
   Size: integer;
   Stream: TGenericPlaybackStream;
   NeedsPacking: boolean;
+  Gain: single;
 begin
   Result := BufferSize;
 
@@ -300,6 +302,7 @@ begin
   Lock();
 
   NeedsPacking := false;
+  Inc(BufferNumber);
 
   // mix streams to one stream
   for i := 0 to ActiveStreams.Count-1 do
@@ -317,7 +320,10 @@ begin
     begin
       // mix stream-data with mixer-buffer
       // Note: use Self.appVolume instead of Self.Volume to prevent recursive locking
-      Engine.MixBuffers(Buffer, MixerBuffer, Size, AppVolume * Stream.Volume * Stream.ReplayGainAdjustment);
+      Gain := Stream.ReplayGainAdjustment;
+      if Assigned(Stream.TrackGain) then
+        Gain := Stream.TrackGain.ForBuffer(BufferNumber, BufferSize / Engine.FormatInfo.BytesPerSec);
+      Engine.MixBuffers(Buffer, MixerBuffer, Size, AppVolume * Stream.Volume * Gain);
     end;
   end;
 
