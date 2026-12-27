@@ -349,6 +349,7 @@ type
 
     { returns a string like "Team 1 (and Team 2) win" }
     function GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
+    function BestWinStreak(const TeamId: UTF8String): integer;
     function GetWinnerString(Round: integer): UTF8String;
 
 
@@ -3064,6 +3065,38 @@ begin
   Result := Language.Translate('PARTY_SCORE_TIE');
   if Result = 'PARTY_SCORE_TIE' then
     Result := 'Tie!';
+end;
+
+function TPartyGame.BestWinStreak(const TeamId: UTF8String): integer;
+var
+  I, Streak, Winner, FirstPlaces: integer;
+  Entry: TParty_TeamRanking;
+begin
+  Result := 0;
+  if TeamId = '' then Exit;
+  Streak := 0;
+  for I := 0 to High(Rounds) do
+  begin
+    if Rounds[I].CommittedResult.Outcome <> proCompleted then Continue;
+    // Rankings use the slots from that round. Teams can move or be replaced.
+    Winner := -1;
+    FirstPlaces := 0;
+    for Entry in Rounds[I].CommittedResult.Ranking do
+      if Entry.Rank = PR_First then
+      begin
+        Inc(FirstPlaces);
+        Winner := Entry.Team;
+      end;
+    if (FirstPlaces = 1) and (Length(Rounds[I].CommittedResult.Ranking) > 1) and
+       (Winner >= 0) and (Winner < Length(Rounds[I].Teams)) and
+       (Rounds[I].Teams[Winner].FormationId = TeamId) then
+    begin
+      Inc(Streak);
+      if Streak > Result then Result := Streak;
+    end
+    else
+      Streak := 0;
+  end;
 end;
 
 function TPartyGame.GetWinnerString(Round: integer): UTF8String;
