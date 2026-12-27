@@ -7,8 +7,9 @@ import argparse
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
+
+from song_test_units import unit_flags
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,17 +40,12 @@ def main():
         command = [args.fpc, '-B', '-Si', '-Ciro', '-gl', '-v0',
                    '-Fi' + str(ROOT / 'src'), '-Fi' + str(ROOT / 'src/base'),
                    '-FU' + str(out), '-FE' + str(out), '-Fl' + str(args.library_dir.resolve())]
-        if os.name == 'nt':
-            command += ['-Px86_64', '-WC']
-        directories = sorted({p.parent for p in (ROOT / 'src').rglob('*.pas')
-            if 'ctypes' not in p.parts and not any(
-                part.startswith('ffmpeg-') and part != 'ffmpeg-8.0' for part in p.parts)})
-        command += ['-Fu' + str(p) for p in directories]
+        command += unit_flags(ROOT / 'src')
         command += [str(ROOT / 'tools/tests/background_video_test.pas')]
         subprocess.run(command, cwd=ROOT / 'src', check=True)
         env = os.environ.copy()
         env['PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('PATH', '')
-        if sys.platform != 'win32':
+        if os.name != 'nt':
             env['LD_LIBRARY_PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
         exe = out / ('background_video_test.exe' if os.name == 'nt' else 'background_video_test')
         subprocess.run([str(exe), str(fixture), str(slow_fixture)], env=env, timeout=25, check=True)

@@ -1,21 +1,27 @@
 program BackgroundVideoTest;
 {$mode Delphi}
 uses {$IFDEF UNIX}cthreads,{$ENDIF} SysUtils, SDL2, UIni, UPath, URenderer,
-  UVideo, UMusic, UMediaCore_FFmpeg;
+  UVideo, UMusic, UMediaCore_FFmpeg, UGraphic, UDisplayRoles, UScreenSingController;
 
 type
+  TTestScreen = class(TScreenSingController);
   TCaptureTexture = class(TTexture)
     procedure UpdateData(Data: PByte; Width, Height: word; PixelsPerRow: integer; Typ: TTextureType); override;
     procedure Release; override;
   end;
   TCaptureRenderer = class(TRenderer)
     constructor Create;
+    procedure DrawTexture(Texture: TTexture); override;
+    procedure DrawQuads(QuadList: TQuadList); override;
+    procedure SetScissorRect(X, Y: integer; W, H: cardinal); override;
+    procedure SetScissorTest(Scissor: boolean); override;
     function LoadTexture(Data: PByte; W, H: integer; const Identifier: IPath;
       Typ: TTextureType; UseMipmaps: boolean): TTexture; override;
   end;
 var
   Owner: TThreadID;
-  Updates, Red, Green, Blue: integer;
+  Updates, Red, Green, Blue, Draws: integer;
+  Screen: TTestScreen;
   V: IVideo;
   P: IVideoPlayback;
   I, BeforePause: integer;
@@ -39,6 +45,15 @@ function TCaptureRenderer.LoadTexture(Data: PByte; W, H: integer;
   const Identifier: IPath; Typ: TTextureType; UseMipmaps: boolean): TTexture;
 begin Result := TCaptureTexture.Create(Identifier); end;
 
+procedure TCaptureRenderer.DrawTexture(Texture: TTexture);
+begin Inc(Draws); end;
+procedure TCaptureRenderer.DrawQuads(QuadList: TQuadList);
+begin end;
+procedure TCaptureRenderer.SetScissorRect(X, Y: integer; W, H: cardinal);
+begin end;
+procedure TCaptureRenderer.SetScissorTest(Scissor: boolean);
+begin end;
+
 procedure AwaitColor(Time: double; Color: integer);
 var Deadline: cardinal; Match: boolean;
 begin
@@ -58,6 +73,8 @@ begin
   SDL_Init(0); Owner := SDL_ThreadID;
   Ini := TIni(TIni.NewInstance);
   Renderer := TCaptureRenderer.Create;
+  RenderW := 800; RenderH := 600;
+  VertexW := 1; VertexH := 1;
   InitializeVideo; P := VideoPlayback;
   for I := 1 to 5 do
   begin
@@ -67,7 +84,28 @@ begin
     V.Pause; BeforePause := Updates;
     V.GetFrame(1.2); SDL_Delay(20); V.GetFrame(1.2);
     Check(Updates = BeforePause, 'paused video uploaded a frame');
-    V.Pause; V.SetPosition(1.2); AwaitColor(1.2, 1);
+    V.Pause;
+    Screen := TTestScreen(TTestScreen.NewInstance);
+    try
+      Screen.fCurrentVideo := V;
+      Draws := 0;
+      Screen.DrawDisplayRole(drVideo);
+      Check(Draws = 1, 'initial song frame missing');
+      // Resume after the audio advanced while the song video was hidden.
+      Screen.ResumeVideoAt(1.2);
+      Screen.DrawCurrentVideo;
+      Screen.DrawDisplayRole(drVideo);
+      Check(Draws = 1, 'old texture drawn after returning to video');
+      AwaitColor(1.2, 1);
+      Screen.DrawDisplayRole(drVideo);
+      Check(Draws = 2, 'new frame missing after returning to video');
+      V.Position := 2.2;
+      Screen.DrawDisplayRole(drVideo);
+      Check(Draws = 3, 'ordinary seek should still hold its last frame');
+    finally
+      Screen.fCurrentVideo := nil;
+      Screen.FreeInstance;
+    end;
     // Replace pending seeks before decoding catches up; only the last wins.
     V.SetPosition(0.2); V.SetPosition(2.2); AwaitColor(2.2, 2);
     V.SetPosition(0.2); AwaitColor(0.2, 0);
@@ -95,6 +133,6 @@ begin
   until (Red > 200) or (SDL_GetTicks - Start > 2000);
   Check(Red > 200, 'loop did not restart after final-frame duration');
   V := nil;
-  WriteLn('PASS: main-thread uploads, pause, seek generations, backward seek, EOF loop, final-frame duration and repeated close');
+  WriteLn('PASS: resumed video, main-thread uploads, pause, seek generations, backward seek, EOF loop, final-frame duration and repeated close');
   P := nil; Renderer.Free; Renderer := nil;
 end.

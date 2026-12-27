@@ -102,6 +102,7 @@ type
     FRemoteLyricsVisible: boolean;
     FHiddenLyricLines: TLyricLineMask;
     FPlaybackRevision, FSongRevision: cardinal;
+    FWaitForResumedFrame: boolean;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
     FPartyReachedChartEnd: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
@@ -144,6 +145,7 @@ type
     function RemoteSongDurationUs: int64;
     procedure ResumeAfterScoringTail;
   protected
+    procedure ResumeVideoAt(Position: real);
     function HasPendingDelayedScoring(EndBeat: integer;
       WaitForBeatMidpoint: boolean = false): boolean;
   public
@@ -287,6 +289,7 @@ type
     procedure ConfigureVoiceLyrics;
     procedure LayoutVoiceLyrics(AllVoices: boolean = false);
     procedure DrawDisplayRole(Role: TDisplayRole);
+    procedure DrawCurrentVideo;
     procedure PositionVoiceLyrics(DisplayIndex: integer);
     procedure OnSentenceChange(Track: integer; SentenceIndex: cardinal);  // for golden notes
     property CountIn: boolean read fCountIn write fCountIn;
@@ -785,9 +788,27 @@ end;
 
 procedure TScreenSingController.SyncBackgroundVideo;
 begin
-  // While the camera is visible, the view stops advancing the song video.
+  // Visualization and camera views stop advancing the song video.
   if Assigned(fCurrentVideo) and not fShowVisualization then
-    fCurrentVideo.Position := CurrentSong.VideoGAP + AudioPlayback.Position;
+    ResumeVideoAt(CurrentSong.VideoGAP + AudioPlayback.Position);
+end;
+
+procedure TScreenSingController.ResumeVideoAt(Position: real);
+begin
+  fCurrentVideo.Position := Position;
+  FWaitForResumedFrame := true;
+end;
+
+procedure TScreenSingController.DrawCurrentVideo;
+begin
+  // A normal seek holds the last uploaded texture. After a hidden interval
+  // that texture can be minutes old, so leave the background visible instead.
+  if FWaitForResumedFrame and not fShowVisualization then
+  begin
+    if not fCurrentVideo.HasFrame then Exit;
+    FWaitForResumedFrame := false;
+  end;
+  fCurrentVideo.Draw;
 end;
 
 procedure TScreenSingController.SetPerformanceMessage(const Caption: UTF8String;
@@ -1451,6 +1472,7 @@ begin
   // before choosing the next song's video, picture or visualization.
   fCurrentVideo := nil;
   fVideoClip := nil;
+  FWaitForResumedFrame := false;
   fShowBackground := false;
   fShowVisualization := false;
 
@@ -1861,7 +1883,7 @@ begin
     drLyrics: SingDrawLyrics(true);
     drVideo:
       if Assigned(fCurrentVideo) and not fShowVisualization and not fShowWebCam then
-        fCurrentVideo.Draw;
+        DrawCurrentVideo;
   end;
 end;
 
