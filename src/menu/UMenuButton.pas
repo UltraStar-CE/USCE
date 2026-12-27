@@ -78,6 +78,7 @@ type
       TextOffset:                array of TTextOffset;
       Texture:                   TTexture; // Button Screen position and size
 
+      SubmenuArrow: TTexture;
       BackgroundAlpha:           single;
       DeselectAlpha: single;
       HasDeselectAlpha: boolean;
@@ -588,6 +589,12 @@ begin
       Renderer.DrawTexture(FadeTex);
 
     DrawFocus;
+    if Assigned(SubmenuArrow) then
+    begin
+      SubmenuArrow.X := Texture.X + Texture.W - SubmenuArrow.W - Theme.OptionsSub.GridArrowInset;
+      SubmenuArrow.Y := Texture.Y + (Texture.H - SubmenuArrow.H) / 2;
+      Renderer.DrawTexture(SubmenuArrow);
+    end;
     for T := 0 to High(Text) do
     begin
       Text[T].NameSuggestionWidth := W - 8;
@@ -659,6 +666,7 @@ end;
 
 destructor TButton.Destroy;
 begin
+  SubmenuArrow.Free;
   FocusTexture.Free;
   Texture.Free;
   DeSelectTexture.Free;

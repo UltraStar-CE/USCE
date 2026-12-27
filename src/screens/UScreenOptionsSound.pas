@@ -105,18 +105,18 @@ end;
 
 type
   InteractionID = (
-    iVoicePassthroughSlide,
-    iBackgroundMusicSlide,
-    iBackgroundMusicVolumeSlide,
-    iClickAssistSlide,
-    iSynthToneSlide,
-    iClickSoundSlide,
-    iReplayGainSlide,
     iAudioVolumeSlide,
     iVocalsVolumeSlide,
     iSfxVolumeSlide,
+    iVoicePassthroughSlide,
+    iBackgroundMusicSlide,
+    iBackgroundMusicVolumeSlide,
     iPreviewVolumeSlide,
     iPreviewFadingSlide,
+    iSynthToneSlide,
+    iClickSoundSlide,
+    iClickAssistSlide,
+    iReplayGainSlide,
     iEndedSongActionSlide,
     iBackButton
   );
@@ -289,20 +289,22 @@ end;
 
 procedure TScreenOptionsSound.LoadWidgets;
 begin
+  AllowGrid := true;
   // when editing this, also update the InteractionID enum declaration
-  AddSelectSlide('SING_OPTIONS_SOUND_VOICEPASSTHROUGH', Ini.VoicePassthrough, IVoicePassthroughTranslated);
-  AddSelectSlide('SING_OPTIONS_SOUND_BACKGROUNDMUSIC', Ini.BackgroundMusicOption, IBackgroundMusicTranslated);
-  BackgroundVolumeSelectId := AddVolumeSlider('SING_OPTIONS_SOUND_BACKGROUNDMUSICVOLUME', Ini.BackgroundMusicVolume);
-  AddSelectSlide('SING_OPTIONS_SOUND_CLICK_ASSIST', Ini.ClickAssist, IClickAssistTranslated);
-  AddSelectSlide('SING_OPTIONS_SOUND_SYNTH_TONE', Ini.SynthTone, ISynthToneTranslated);
-  AddSelectSlide('SING_OPTIONS_SOUND_CLICK_SOUND', Ini.ClickSound, IClickSoundTranslated);
-  AddSelectSlide('SING_OPTIONS_SOUND_MUSICAUTOGAIN', Ini.ReplayGain, IReplayGainTranslated);
   AudioVolumeSelectId := AddVolumeSlider('SING_OPTIONS_SOUND_AUDIOVOLUME', Ini.AudioVolume);
   VocalsVolumeSelectId := AddVolumeSlider('SING_OPTIONS_SOUND_VOCALSVOLUME', Ini.VocalsVolume);
   SfxVolumeSelectId := AddVolumeSlider('SING_OPTIONS_SOUND_SFXVOLUME', Ini.SfxVolume);
+  AddSelectSlide('SING_OPTIONS_SOUND_VOICEPASSTHROUGH', Ini.VoicePassthrough, IVoicePassthroughTranslated);
+  AddSelectSlide('SING_OPTIONS_SOUND_BACKGROUNDMUSIC', Ini.BackgroundMusicOption, IBackgroundMusicTranslated);
+  BackgroundVolumeSelectId := AddVolumeSlider('SING_OPTIONS_SOUND_BACKGROUNDMUSICVOLUME', Ini.BackgroundMusicVolume);
   PreviewVolumeSelectId := AddVolumeSlider('SING_OPTIONS_SOUND_PREVIEWVOLUME', Ini.PreviewVolume);
   AddSelectSlide('SING_OPTIONS_SOUND_PREVIEWFADING', Ini.PreviewFading, IPreviewFadingTranslated);
+  AddSelectSlide('SING_OPTIONS_SOUND_SYNTH_TONE', Ini.SynthTone, ISynthToneTranslated);
+  AddSelectSlide('SING_OPTIONS_SOUND_CLICK_SOUND', Ini.ClickSound, IClickSoundTranslated);
+  AddSelectSlide('SING_OPTIONS_SOUND_CLICK_ASSIST', Ini.ClickAssist, IClickAssistTranslated);
+  AddSelectSlide('SING_OPTIONS_SOUND_MUSICAUTOGAIN', Ini.ReplayGain, IReplayGainTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_ENDED_SONG', Ini.EndedSongAction, IEndedSongActionTranslated);
+  SelectsS[High(SelectsS)].FullWidth := true;
   SyncVolumeSlidersFromIni;
 end;
 

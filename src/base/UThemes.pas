@@ -707,6 +707,13 @@ type
   TThemeOptionsSub = class(TThemeBasic)
     Area:               TThemePosition;
     WidgetVSpacing:     integer;
+    GridColumns, GridY, GridHeight, GridGap, GridRowHeight, GridRowGap: integer;
+    GridTextSize, GridSectionGap, GridMinSize, GridPadding, GridSkipX: integer;
+    GridValuePercent, GridBackGap, GridArrowInset, GridSubmenuInset: integer;
+    GridHeaderIntensity, GridHiddenAlpha: real;
+    GridButtonBack: TThemeButton;
+    GridDetailText: TThemeText;
+    SetupLegendOffset, SetupLegendGap, RegularBackWidth: integer;
     ScrollBar:          TThemeScrollBar;
     SelectS:            TThemeSelectSlide;
     Button:             TThemeButton;
@@ -3586,11 +3593,36 @@ end;
 
 procedure TTheme.ThemeLoadOptionsSub;
 var
+  Grid: TThemeSectionList;
   IniFile: TMemIniFile;
 begin
   ThemeLoadBasic(OptionsSub, 'OptionsSub');
   ThemeLoadPosition(OptionsSub.Area, 'OptionsSubArea');
   IniFile := ResolveThemeFile('OptionsSubArea');
+  Grid := GetSectionList('OptionsSubGrid');
+  with OptionsSub do
+  begin
+    SetupLegendOffset := ReadInteger(Grid, 'SetupLegendOffset', 100);
+    SetupLegendGap := ReadInteger(Grid, 'SetupLegendGap', 8);
+    RegularBackWidth := ReadInteger(Grid, 'RegularBackWidth', 0);
+    GridColumns := ReadInteger(Grid, 'Columns', 1);
+    GridY := ReadInteger(Grid, 'Y', Area.Y);
+    GridHeight := ReadInteger(Grid, 'H', Area.H);
+    GridGap := ReadInteger(Grid, 'ColumnGap', 14);
+    GridRowHeight := ReadInteger(Grid, 'RowHeight', 24);
+    GridRowGap := ReadInteger(Grid, 'RowGap', 3);
+    GridTextSize := ReadInteger(Grid, 'TextSize', 20);
+    GridSectionGap := ReadInteger(Grid, 'SectionGap', 0);
+    GridMinSize := EnsureRange(ReadInteger(Grid, 'MinTextSize', 14), 10, 40);
+    GridPadding := EnsureRange(ReadInteger(Grid, 'Padding', 7), 0, 30);
+    GridSkipX := EnsureRange(ReadInteger(Grid, 'SkipX', 5), 0, 30);
+    GridValuePercent := EnsureRange(ReadInteger(Grid, 'ValuePercent', 41), 25, 70);
+    GridBackGap := EnsureRange(ReadInteger(Grid, 'BackGap', 7), 0, 40);
+    GridArrowInset := EnsureRange(ReadInteger(Grid, 'ArrowInset', 5), 0, 40);
+    GridSubmenuInset := EnsureRange(ReadInteger(Grid, 'SubmenuInset', 20), 0, 50);
+    GridHeaderIntensity := EnsureRange(ReadFloat(Grid, 'HeaderIntensity', 1), 0.0, 1.0);
+    GridHiddenAlpha := EnsureRange(ReadFloat(Grid, 'HiddenEyeAlpha', 1), 0.0, 1.0);
+  end;
   OptionsSub.WidgetVSpacing := IniFile.ReadInteger('OptionsSubArea', 'WidgetVSpacing', 1);
   OptionsSub.ButtonBackVSpacing := IniFile.ReadInteger('OptionsSubArea', 'ButtonBackVSpacing', 1);
   IniFile := ResolveThemeFile('OptionsSubScrollBar');
@@ -3606,6 +3638,14 @@ begin
   ThemeLoadtext(OptionsSub.TextWhereAmI, 'OptionsSubTextWhereAmI');
   ThemeLoadButton(OptionsSub.Button, 'OptionsSubButton');
   ThemeLoadButton(OptionsSub.ButtonBack, 'OptionsSubButtonExit');
+  if Length(GetSectionList('OptionsSubGridDetail')) > 0 then
+    ThemeLoadText(OptionsSub.GridDetailText, 'OptionsSubGridDetail')
+  else
+    OptionsSub.GridDetailText := OptionsSub.TextDescription;
+  if Length(GetSectionList('OptionsSubGridButtonExit')) > 0 then
+    ThemeLoadButton(OptionsSub.GridButtonBack, 'OptionsSubGridButtonExit')
+  else
+    OptionsSub.GridButtonBack := OptionsSub.ButtonBack;
   ThemeLoadStatics(OptionsSub.LegendStatic, 'OptionsSubLegendStatic');
   ThemeLoadTexts(OptionsSub.LegendText, 'OptionsSubLegendText');
 end;
