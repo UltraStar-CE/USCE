@@ -78059,11 +78059,12 @@
       ],
       "assessment": {
         "decision": "assessed",
-        "reason": "The USCE scoring tail already drains delayed input. Background FFmpeg decoding, a held last frame, medley visualizations and the WASAPI no-output guard overlap our playback work. Track packet ownership with #560. Keep the companion transport in #637 and the separate release process. The playlist punctuation defect is real even with #654. Test artist names starting with # or containing a colon separately from unavailable tracks. Consider a bounded wait for transient score database locks and a finite BPM check separately. A database lock must never trigger corruption recovery.",
+        "reason": "The playlist defect reproduced on USCE main with only one of four songs restored correctly. #672 fixes punctuation and preserves compact entries. #654 covers unavailable songs. Keep #560 for packet ownership and #637 for companion media. USCE already drains delayed scoring input, decodes video in the background and handles missing WASAPI output. No change to releases or database recovery based on these differences.",
         "usceReferences": [
           "https://github.com/UltraStar-CE/USCE/pull/560",
           "https://github.com/UltraStar-CE/USCE/pull/637",
-          "https://github.com/UltraStar-CE/USCE/pull/654"
+          "https://github.com/UltraStar-CE/USCE/pull/654",
+          "https://github.com/UltraStar-CE/USCE/pull/672"
         ],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
@@ -78882,8 +78883,8 @@
         }
       ],
       "assessment": {
-        "decision": "assessed",
-        "reason": "USCE supports typed artist and title guesses with timed audio clues. An optional four-cover answer after buzzing would let a controller player answer without typing. Keep the current scoring, avoid equivalent titles and future correct answers as distractors, and skip this format when the library lacks four distinct choices.",
+        "decision": "not-adopted",
+        "reason": "Keep private typed Guess the Song answers. Four covers would form a separate Guess the Cover variant, requiring distinct artwork and a different answer flow. No change to the existing game.",
         "usceReferences": [],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
@@ -79397,7 +79398,7 @@
       ],
       "assessment": {
         "decision": "assessed",
-        "reason": "UAudioInput_SDL already matches returning devices and schedules retries. Test two identical USB inputs with an unused spare before changing identity matching. A missing-device indicator would help. Silence alone is not reliable evidence of removal.",
+        "reason": "UAudioInput_SDL already matches returning devices and schedules retries. No demonstrated improvement for identical USB inputs with an unused spare. Silence alone is not reliable evidence of removal.",
         "usceReferences": [],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
@@ -79699,7 +79700,7 @@
       ],
       "assessment": {
         "decision": "not-applicable",
-        "reason": "The ten-second lead limit belongs to the removed Jukebox screen. For lyrics-only continuous playback, consider hiding distant lyrics only during long gaps and retaining the existing countdown.",
+        "reason": "The ten-second limit applies to a Jukebox screen that USCE no longer uses. Keep the countdown during long gaps in lyrics-only playback.",
         "usceReferences": [],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
@@ -81226,7 +81227,7 @@
       ],
       "assessment": {
         "decision": "assessed",
-        "reason": "Keep USCE search, continuous playback, scoring and companion controls. The Jukebox-only side buttons and scoring toggles require a different screen. A useful extension of #663 is to bookmark the current and preceding phrase for later practice without interrupting playback or writing to the chart.",
+        "reason": "Keep USCE search, continuous playback, scoring and companion controls. The Jukebox-only side buttons and scoring toggles require a different screen. The existing Ctrl-click loop repeats from the selected start without an automatic lead-in. Replaying a line from results remains separate in #663.",
         "usceReferences": [
           "https://github.com/UltraStar-CE/USCE/issues/663"
         ],
@@ -81651,8 +81652,8 @@
         }
       ],
       "assessment": {
-        "decision": "assessed",
-        "reason": "A target scored by absolute distance rewards knowing when to stop. Use the existing configurable target range as an optional win condition. Do not stop at the first crossing or assume two singers. Define ties and the zero-score case before enabling it.",
+        "decision": "not-adopted",
+        "reason": "Do not change the score race. The fork rewards stopping near a target instead of reaching it first. That is a different win condition with different tie and zero-score rules.",
         "usceReferences": [],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
@@ -82076,7 +82077,7 @@
       ],
       "assessment": {
         "decision": "already-covered",
-        "reason": "UPartyConfiguredRules already supplies a rising threshold for Hold the Line. The fork smooths line ratings and groups close eliminations. Check simultaneous misses before changing survival rules. Keep one configurable round.",
+        "reason": "UPartyConfiguredRules already supplies a rising threshold for Hold the Line. Smoothing line ratings or grouping close eliminations would change which teams survive. Keep the existing rules.",
         "usceReferences": [],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
@@ -82482,8 +82483,10 @@
       ],
       "assessment": {
         "decision": "assessed",
-        "reason": "Consider optional, positive end-of-party highlights for a win streak, improvement and best solo song. Use rounds that counted, skip missing baselines and avoid rewarding the same singer repeatedly. These are separate from Audience Choice scoring.",
-        "usceReferences": [],
+        "reason": "Adapted the team win streak in #675 without changing standings. Use only completed rounds and stable team identities. Skip individual awards because team standings do not identify a solo singer or provide a reliable personal baseline.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/675"
+        ],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
         "reviewedCommitCount": 3
@@ -83660,8 +83663,10 @@
       ],
       "assessment": {
         "decision": "assessed",
-        "reason": "Integration of the quiz, target, survival, results, awards and capture branches assessed separately. The solo-song award should only credit the actual singer. Keep the no-winner case for a scoreless quiz. No separate release port.",
-        "usceReferences": [],
+        "reason": "Integration of the quiz, target, survival, results, awards and capture branches. The win streak is tracked in #675. Retain the existing no-winner behavior for a scoreless quiz. No separate release port.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/675"
+        ],
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
         "reviewedCommitCount": 14
@@ -84102,7 +84107,7 @@
       ],
       "assessment": {
         "decision": "existing-proposal",
-        "reason": "Use the existing accessibility work for menu speech and singing prompts. Evaluate the four-beat cue after a long intro or instrumental break and test seeking, medley starts and mute. The additional party and review screens use a different UI.",
+        "reason": "Defer spoken cues and countdowns until a contributor proposes them. The additional party and review screens use a different UI.",
         "usceReferences": [
           "https://github.com/UltraStar-CE/USCE/issues/617",
           "https://github.com/UltraStar-CE/USCE/pull/601"
