@@ -5504,6 +5504,8 @@ begin
     JokerSnapshot := '';
     JokerOriginal := nil;
     ScreenSongJumpto.ResetFilters;
+    // Restore the pool for later draws without reordering the selected song.
+    LimitPartySongChoice(false);
   end;
   if not FPartySongPool.PreparePlayback(Mode) then
   begin

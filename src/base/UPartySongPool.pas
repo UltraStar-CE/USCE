@@ -27,7 +27,7 @@ function PartySongEligible(Mode: TSingMode; Song: TSong): boolean;
 
 function PartyPoolHasVoices(VoiceCount: integer): boolean;
 
-procedure LimitPartySongChoice;
+procedure LimitPartySongChoice(KeepSearch: boolean = true);
 
 implementation
 
@@ -41,7 +41,7 @@ begin
 end;
 
 // Intersect search results with the round's category, playlist and voice limits.
-procedure LimitPartySongChoice;
+procedure LimitPartySongChoice(KeepSearch: boolean);
 var
   Allowed: array of boolean;
   I: integer;
@@ -52,7 +52,7 @@ begin
   for I := 0 to High(Allowed) do
     // With tabs enabled an empty query normally exposes only category tiles.
     CatSongs.Song[I].Visible := Allowed[I] and
-      ((CatSongs.CatNumShow = -1) or CatSongs.Song[I].Visible);
+      (not KeepSearch or (CatSongs.CatNumShow = -1) or CatSongs.Song[I].Visible);
   CatSongs.CatNumShow := -2;
   CatSongs.ResetVisibleIndexCache;
 end;

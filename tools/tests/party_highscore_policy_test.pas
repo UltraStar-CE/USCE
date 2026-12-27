@@ -95,11 +95,15 @@ end;
 
 procedure CheckVoicePool;
 var
-  Chart: TSong;
+  Chart, Match: TSong;
+  Draw: TPartySongPool;
+  Reason: UTF8String;
 begin
   PlaylistMan := TPlaylistManager(TPlaylistManager.NewInstance);
   CatSongs := TCatSongs.Create;
   Chart := TSong.Create;
+  Match := TSong.Create;
+  Draw := TPartySongPool.Create;
   Party := TPartyGame.Create;
   try
     Chart.Path := Path(UTF8String(ExtractFilePath(ParamStr(0))));
@@ -115,15 +119,28 @@ begin
     Chart.Visible := false;
     LimitPartySongChoice;
     Check(Chart.Visible, 'Empty joker search shows songs even with category tabs');
+    SetLength(CatSongs.Song, 2);
+    CatSongs.Song[1] := Match;
+    Match.VoiceCount := 1;
+    Match.Visible := true;
     Chart.Visible := false;
     LimitPartySongChoice;
-    Check(not Chart.Visible, 'Keep a nonmatching song hidden after searching');
+    Check(not Chart.Visible and Match.Visible, 'Only the search result is visible in the picker');
+    LimitPartySongChoice(false);
+    Check(Draw.Pick(smPartyClassic, false, Reason, Match) = 0,
+      'After confirming a joker, the next draw includes nonmatching songs');
+    Chart.isDuet := true;
+    LimitPartySongChoice(false);
+    Check(not Chart.Visible, 'Clearing the joker search must keep voice restrictions');
+    Chart.isDuet := false;
     Chart.VoiceCount := 2;
     Chart.Audio := nil;
     Check(not PartyPoolHasVoices(2), 'Missing audio cannot supply two voices');
   finally
     FreeAndNil(Party);
     CatSongs.Song := nil;
+    Draw.Free;
+    Match.Free;
     Chart.Free;
     FreeAndNil(CatSongs);
     FreeAndNil(PlaylistMan);
