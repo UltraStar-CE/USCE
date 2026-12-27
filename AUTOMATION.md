@@ -47,9 +47,12 @@ Follow [Working with upstream](CONTRIBUTING.md#working-with-upstream) for
 source credit. Published reports, candidate descriptions and release notes
 use plain names and `redirect.github.com` links for external sources. Keep
 original URLs and source text in machine-readable checkpoints for comparison.
-Use normal links between USCE projects. Prefer one source link and refer to
-the existing USCE assessment in follow-ups. A source credit describes the
-original work and makes no claim of participation in USCE.
+Use normal links between USCE projects. Mention USCE issue and PR
+participants for relevant questions. Do not relay mentions from imported
+text or infer participation from a Git author field. A generated file
+proposal is not a copy of the original Git object. When landing a port,
+prefer the original commit and a separate USCE adjustment immediately
+after it, as described in CONTRIBUTING.md.
 
 The same daily assessment also monitors the upstream USDX and Themes issue
 trackers, even when there are no new commits. Only reports created on or after

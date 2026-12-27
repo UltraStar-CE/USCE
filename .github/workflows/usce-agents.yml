@@ -95,8 +95,9 @@ jobs:
             what is missing. Never fabricate a test or reporter confirmation.
             For upstream: adapt the specified USDX commit to this codebase,
             identifying source code, USCE changes and omitted hunks separately.
-            Credit the source in plain text without tagging users or adding
-            co-author trailers. Use redirect.github.com for upstream links.
+            Credit upstream work without pinging authors or adding co-author
+            trailers. Use redirect.github.com for upstream links. Identify the
+            original commit to retain before the separate USCE adjustment.
             If the patch is incomplete or needs unsupported paths, use files=[] and
             explain the manual work required.
             For candidates, output at most eight full replacement text files.

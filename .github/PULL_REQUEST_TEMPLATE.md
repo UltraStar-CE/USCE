@@ -10,7 +10,7 @@ not check. For theme changes, include screenshots and asset provenance.
 
 ## Review notes
 
-- Upstream source and author, if applicable (plain name, redirect.github.com link):
+- Upstream commit and author, if applicable (redirect.github.com link, explain any change of commit ID):
 - USCE changes and who implemented them, if applicable:
 - AI assistance, if applicable:
 - Compatibility, migration, or release considerations:

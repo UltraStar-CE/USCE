@@ -1,5 +1,5 @@
 'use strict';
-const {quietReferences} = require('./source-references.cjs');
+const {quietReferences, withoutBacklinks} = require('./source-references.cjs');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
@@ -178,7 +178,7 @@ async function publishDraft({github, context, core}, version) {
     const themes = readThemePin();
     release = (await github.rest.repos.createRelease({...context.repo, tag_name: tag, target_commitish: context.sha,
       name: 'USCE ' + version, draft: true, prerelease: false,
-      body: marker + '\n' + upstreamMarker + '\n' + quietReferences(notes) +
+      body: marker + '\n' + upstreamMarker + '\n' + withoutBacklinks(notes) +
         '\n\n<details>\n<summary>Build information</summary>\n\nSource revision: `' + context.sha +
         '`.\nThemes revision: `' + themes.sha + '`.\n\n</details>\n'})).data;
   }

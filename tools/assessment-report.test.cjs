@@ -67,7 +67,7 @@ test('fork reports present only novel source commits, not rediscovered history',
 });
 
 test('imported issue, commit and fork excerpts do not tag users or cross-link tickets', () => {
-  const title = '@somebody @org/team UltraStar-Deluxe/USDX#123 #42 https://github.com/a/b/pull/7';
+  const title = '@somebody @dgruss @Tycorc @org/team UltraStar-Deluxe/USDX#123 #42 https://github.com/a/b/pull/7';
   const commit = {sha: 'b'.repeat(40), subject: title, author: '@author', url: 'https://github.com/a/b/commit/abc'};
   const delta = {total: 1, commits: [commit], url: 'https://github.com/a/b/compare/a...b'};
   for (const body of [
@@ -75,7 +75,8 @@ test('imported issue, commit and fork excerpts do not tag users or cross-link ti
     forkReport({batch: [{...delta, repository: 'a/b', branch: 'test', compareUrl: delta.url}]}),
     issueReport({batch: [{source: 'a/b#7', title, description: title, comments: 0}]})
   ]) {
-    assert.doesNotMatch(body, /@[\w-]|USDX#123|https:\/\/github\.com\//);
+    assert.ok(body.includes('mention `@dgruss` in the relevant USCE issue'));
+    assert.doesNotMatch(body.replace('`@dgruss`', ''), /@[\w-]|USDX#123|https:\/\/github\.com\//);
     assert.ok(body.includes('https://redirect.github.com/a/b/pull/7'));
     assert.ok(body.includes('somebody'));
     assert.ok(body.includes('`#42`'));
