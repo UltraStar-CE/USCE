@@ -47,10 +47,12 @@ def test(out):
     tone(backing, 4096, 1)
     cache = out / 'Loudness.db'
 
-    def play(mode, path=song, pair=False):
+    def play(mode, path=song, pair=False, preview=False):
         args = [exe, path, str(mode), ROOT / 'game/sounds']
         if pair:
             args.append(backing)
+        if preview:
+            args.append('--preview')
         subprocess.run(args, cwd=out, env=env, check=True, timeout=20)
         frames = list(struct.iter_unpack('=hh', capture.read_bytes()))
         start = next(i for i, samples in enumerate(frames) if abs(samples[0]) > 50)
@@ -79,17 +81,17 @@ def test(out):
     assert len(rows) == 1 and Path(rows[0][0]) == song
     assert abs(rows[0][1] + 15.05) < 0.1 and abs(rows[0][2] - 0.25) < 1e-5
     target = 8192 * 10 ** ((-18 - rows[0][1]) / 20)
-    assert p(0) > p(1.1) > p(2.4)
+    assert p(0) > p(0.6) > p(2.4)
     for t, left, right in ((2.4, 1, 0), (3.25, 0.5, 0.25), (3.9, 0, 0.5), (4.55, 1, 0)):
         assert abs(p(t) - target * left) < 95 and abs(p(t, 1) - target * right) < 95
     # A different cached reading proves a second process used the database.
     with closing(sqlite3.connect(cache)) as db:
         db.execute('update loudness_v1 set lufs=-12')
         db.commit()
-    assert abs(play(2)(2.4) - 4106) < 95
+    assert abs(play(2, preview=True)(2.4) - 4106) < 95
     tone(song, 4096, 0)
     os.utime(song, (song.stat().st_atime, song.stat().st_mtime + 10))
-    assert abs(play(2)(2.4) - target) < 95
+    assert abs(play(2, preview=True)(2.4) - target) < 95
     # The cache is optional. Playback should still normalize if it cannot be opened.
     cache.rename(out / 'previous.db')
     cache.mkdir()

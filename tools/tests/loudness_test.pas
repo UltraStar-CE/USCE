@@ -2,7 +2,7 @@ program loudness_test;
 
 {$mode Delphi}
 
-uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Math, SysUtils, SDL2,
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, Math, SysUtils, SDL2,
   UIni, UMusic, UPath, UPathUtils, UPlatform, UAudioDecoder_FFmpeg,
   UAudioPlayback_SDL, ULoudness;
 
@@ -61,9 +61,25 @@ begin
   Check(Abs(First - 0.5) < 0.00001, 'settled gain');
 end;
 
+procedure OpenPreview(const Player: IAudioPlayback; const Name: string);
+var
+  Media: TBytes;
+  FileStream: TFileStream;
+begin
+  FileStream := TFileStream.Create(Name, fmOpenRead or fmShareDenyNone);
+  try
+    SetLength(Media, FileStream.Size);
+    FileStream.ReadBuffer(Media[0], Length(Media));
+  finally
+    FileStream.Free;
+  end;
+  Check(Player.Open(Path(Name), nil, Media), 'preview opens');
+end;
+
 var
   Player: IAudioPlayback;
   Backing: IPath;
+  I: integer;
 begin
   TestMeter;
   if ParamCount < 3 then Halt(0);
@@ -80,15 +96,27 @@ begin
   Player := AudioPlayback;
   try
     Check(Assigned(Player) and (Player.GetName = 'SDL_Playback'), 'SDL playback');
-    if ParamCount >= 4 then
+    if ParamStr(4) = '--preview' then
+      OpenPreview(Player, ParamStr(1))
+    else
     begin
-      Backing := Path(ParamStr(4));
-      // Skip a preview before its measurement starts. It must not be cached
-      // or able to change the next playback.
-      Check(Player.Open(Backing, nil), 'preview opens');
-      SDL_Delay(25);
+      if ParamCount >= 4 then
+      begin
+        Backing := Path(ParamStr(4));
+        // Simulate scrolling, then a pause with no new preview to open.
+        // A stopped preview must not be cached or change the next song.
+        for I := 1 to 4 do
+        begin
+          OpenPreview(Player, ParamStr(4));
+          SDL_Delay(25);
+          Player.Stop;
+        end;
+        SDL_Delay(500);
+        OpenPreview(Player, ParamStr(4));
+        SDL_Delay(25);
+      end;
+      Check(Player.Open(Path(ParamStr(1)), Backing), 'audio opens');
     end;
-    Check(Player.Open(Path(ParamStr(1)), Backing), 'audio opens');
     Player.Play;
     SDL_Delay(3000);
     if Assigned(Backing) then

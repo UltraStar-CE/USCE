@@ -48,6 +48,7 @@ type
   TAudioPlaybackBase = class(TInterfacedObject, IAudioPlayback)
     private
       FLoudness: TLoudnessWorker;
+      FPreview: boolean;
       procedure ConfigureGain(const Filename: IPath);
     protected
 
@@ -215,11 +216,15 @@ function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: I
 var
   NewStream: TAudioPlaybackStream;
   PreviousTempo: TPartyTempo;
+  Preview: boolean;
 begin
   PreviousTempo := FTempo;
   FTempo := Default(TPartyTempo);
-  if (Media = nil) and (Source = nil) then
+  // Song selection supplies either an in-memory preview or a disk snapshot.
+  Preview := (Media <> nil) or (Source <> nil);
+  if not Preview then
   begin
+    if Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
     FreeAndNil(MusicStream);
     FreeAndNil(KaraokeMusicStream);
     CurrentFileName := Filename.ToNative;
@@ -234,6 +239,8 @@ begin
     Exit(false);
   end;
 
+  if Preview and Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
+  FPreview := Preview;
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
   MusicStream := NewStream;
@@ -280,7 +287,6 @@ var
   Source: TAudioSourceStream;
   Gain: ITrackGain;
 begin
-  if Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
   if Ini.ReplayGain = 0 then Exit;
   if Ini.ReplayGain = 1 then
   begin
@@ -303,7 +309,7 @@ begin
       FLoudness := TLoudnessWorker.Create(IAudioDecoder(AudioDecoders[0]),
         Platform.GetGameUserPath.Append('Loudness.db').ToUTF8);
     end;
-    FLoudness.Schedule(Filename, Gain);
+    FLoudness.Schedule(Filename, Gain, FPreview);
   end;
   MusicStream.TrackGain := Gain;
   if Assigned(KaraokeMusicStream) then KaraokeMusicStream.TrackGain := Gain;
@@ -466,6 +472,8 @@ end;
 
 procedure TAudioPlaybackBase.Stop;
 begin
+  // The next preview may still be loading, or never open while typing.
+  if FPreview and Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
   if assigned(MusicStream) then
     MusicStream.Stop();
   if assigned(KaraokeMusicStream) then

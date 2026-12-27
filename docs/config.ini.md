@@ -139,6 +139,10 @@ measurement finishes during playback, the volume changes gradually, by up
 to 3 dB per second. The vocal and instrumental mixes share one adjustment.
 Quiet passages stay quiet relative to the rest of the song.
 
+During song selection, USCE waits 250 ms after opening an uncached preview
+before measuring it. Skipping the preview cancels the pending work. Singing,
+cached measurements and loudness tags have no such delay.
+
 USCE keeps measurements in `Loudness.db` in the game profile. Replacing an
 audio file with one of a different size or modification time triggers a new
 measurement. You can delete this cache with the game closed. USCE leaves

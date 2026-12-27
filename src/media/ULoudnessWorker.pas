@@ -19,6 +19,7 @@ type
     FCachePath: UTF8String;
     FPending: IPath;
     FGain: ITrackGain;
+    FAnalyzeAfter: QWord;
     FGeneration: longint;
     function Current(Generation: longint): boolean;
     function Analyze(const Name: IPath; Generation: longint; out Value: TLoudness): boolean;
@@ -27,7 +28,7 @@ type
   public
     constructor Create(const Decoder: IAudioDecoder; const CachePath: UTF8String);
     destructor Destroy; override;
-    procedure Schedule(const Name: IPath; const Gain: ITrackGain);
+    procedure Schedule(const Name: IPath; const Gain: ITrackGain; Preview: boolean = false);
   end;
 
 implementation
@@ -128,13 +129,17 @@ begin
   inherited;
 end;
 
-procedure TLoudnessWorker.Schedule(const Name: IPath; const Gain: ITrackGain);
+procedure TLoudnessWorker.Schedule(const Name: IPath; const Gain: ITrackGain; Preview: boolean);
+const
+  PreviewDelayMs = 250;
 begin
   EnterCriticalSection(FLock);
   try
     InterlockedIncrement(FGeneration);
     FPending := Name;
     FGain := Gain;
+    FAnalyzeAfter := 0;
+    if Preview then FAnalyzeAfter := GetTickCount64 + PreviewDelayMs;
   finally
     LeaveCriticalSection(FLock);
   end;
@@ -169,6 +174,7 @@ begin
       while Current(Generation) do
       begin
         N := Stream.ReadData(@Buffer[0], SizeOf(Buffer));
+        if not Current(Generation) then Exit;
         if Stream.Error or (N < 0) or (N mod Format.FrameSize <> 0) then Exit;
         I := 0;
         while I < N do
@@ -213,35 +219,47 @@ var
   Key: UTF8String;
   Info, After: TFileStamp;
   Generation: longint;
+  AnalyzeAfter, NowMs: QWord;
   Value: TLoudness;
 begin
   DB := OpenCache(FCachePath);
   try
     while not Terminated do
     begin
-      RTLEventWaitFor(FWake);
-      if Terminated then Break;
+      // The preview timer can consume a wakeup. Always check the latest
+      // request before sleeping again.
       EnterCriticalSection(FLock);
       try
         Name := FPending;
         Gain := FGain;
         Generation := FGeneration;
+        AnalyzeAfter := FAnalyzeAfter;
         FPending := nil;
         FGain := nil;
       finally
         LeaveCriticalSection(FLock);
       end;
-      if Name = nil then Continue;
+      if Name = nil then
+      begin
+        RTLEventWaitFor(FWake);
+        Continue;
+      end;
       try
         Name := Name.GetAbsolutePath;
         Key := Name.ToUTF8;
         if not Stamp(Name, Info) then Continue;
         if not CacheEntry(DB, Key, Info, Value, false) then
         begin
-          // Don't open a second decoder for each cover passed while scrolling.
-          Sleep(250);
+          // Delay only uncached previews. A replacement or stop wakes us
+          // immediately, even when the new track is already cached.
+          while Current(Generation) do
+          begin
+            NowMs := GetTickCount64;
+            if NowMs >= AnalyzeAfter then Break;
+            RTLEventWaitFor(FWake, LongInt(AnalyzeAfter - NowMs));
+          end;
           if not Current(Generation) or not Analyze(Name, Generation, Value) then Continue;
-          if not Stamp(Name, After) or (After.Size <> Info.Size) or
+          if not Current(Generation) or not Stamp(Name, After) or (After.Size <> Info.Size) or
              (After.Modified <> Info.Modified) then Continue;
           CacheEntry(DB, Key, Info, Value, true);
         end;
