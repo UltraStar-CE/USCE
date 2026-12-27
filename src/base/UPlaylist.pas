@@ -262,7 +262,9 @@ var
   SongID: Integer;
   Len: Integer;
   FilenameAbs: IPath;
+  InSongList, Header: boolean;
 begin
+  InSongList := false;
   //Load File
   try
     FilenameAbs := PlaylistPath.Append(Filename);
@@ -287,11 +289,28 @@ begin
   begin
     if (Length(Line) > 0) then
     begin
-      PosDelimiter := UTF8Pos(':', Line);
-      if (PosDelimiter <> 0) then
+      if SameText(Trim(Line), '#Songs:') then
       begin
-        //Comment or Name String
-        if (Line[1] = '#') then
+        InSongList := true;
+        Continue;
+      end;
+
+      // SavePlayList writes "Artist : Title". In the song section an artist
+      // may start with # or contain a colon. Keep compact legacy entries too.
+      Header := Line[1] = '#';
+      PosDelimiter := 0;
+      if InSongList then
+        PosDelimiter := UTF8Pos(' : ', Line);
+      if PosDelimiter > 0 then
+      begin
+        Inc(PosDelimiter);
+        Header := false;
+      end
+      else
+        PosDelimiter := UTF8Pos(':', Line);
+      if PosDelimiter <> 0 then
+      begin
+        if Header then
         begin
           //Found Name Value
           if (Uppercase(Trim(copy(Line, 2, PosDelimiter - 2))) = 'NAME') then
