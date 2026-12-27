@@ -80,7 +80,4 @@ notices. Credit the people who wrote the work.
   messages, assessments and release notes. Summarize imported text without
   copying mentions or active issue references. Keep normal USCE issue links.
 
-See [source credit clarifications](doc/upstream/attribution.md) for historical
-ports whose Git author field alone does not distinguish the source from USCE work.
-
 For conduct concerns, read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
