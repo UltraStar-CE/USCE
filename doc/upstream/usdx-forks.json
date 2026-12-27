@@ -78058,9 +78058,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "reason": "The USCE scoring tail already drains delayed input. Background FFmpeg decoding, a held last frame, medley visualizations and the WASAPI no-output guard overlap our playback work. Track packet ownership with #560. Keep the companion transport in #637 and the separate release process. The playlist punctuation defect is real even with #654. Test artist names starting with # or containing a colon separately from unavailable tracks. Consider a bounded wait for transient score database locks and a finite BPM check separately. A database lock must never trigger corruption recovery.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/560",
+          "https://github.com/UltraStar-CE/USCE/pull/637",
+          "https://github.com/UltraStar-CE/USCE/pull/654"
+        ],
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 26
       },
       "previousHead": "407c0bee8ea249d5005ffcbceb4122878881a5c6",
       "previousAssessment": {
@@ -78875,9 +78882,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "assessed",
+        "reason": "USCE supports typed artist and title guesses with timed audio clues. An optional four-cover answer after buzzing would let a controller player answer without typing. Keep the current scoring, avoid equivalent titles and future correct answers as distractors, and skip this format when the library lacks four distinct choices.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 7
       },
       "previousHead": "89c77313e78b42fd5bd0ff9dd3846e9f44743963",
       "previousAssessment": {
@@ -79386,9 +79396,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "assessed",
+        "reason": "UAudioInput_SDL already matches returning devices and schedules retries. Test two identical USB inputs with an unused spare before changing identity matching. A missing-device indicator would help. Silence alone is not reliable evidence of removal.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 5
       },
       "previousHead": "fb3749d660871eabf8d3c47c7629a1d959a9ed65",
       "previousAssessment": {
@@ -79685,9 +79698,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-applicable",
+        "reason": "The ten-second lead limit belongs to the removed Jukebox screen. For lyrics-only continuous playback, consider hiding distant lyrics only during long gaps and retaining the existing countdown.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 1
       },
       "previousHead": "c18dd905562ce523bb852ba0df16916c81c4452e",
       "previousAssessment": {
@@ -81209,9 +81225,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "reason": "Keep USCE search, continuous playback, scoring and companion controls. The Jukebox-only side buttons and scoring toggles require a different screen. A useful extension of #663 is to bookmark the current and preceding phrase for later practice without interrupting playback or writing to the chart.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/663"
+        ],
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 10
       }
     },
     {
@@ -81630,9 +81651,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "assessed",
+        "reason": "A target scored by absolute distance rewards knowing when to stop. Use the existing configurable target range as an optional win condition. Do not stop at the first crossing or assume two singers. Define ties and the zero-score case before enabling it.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 4
       }
     },
     {
@@ -82051,9 +82075,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "already-covered",
+        "reason": "UPartyConfiguredRules already supplies a rising threshold for Hold the Line. The fork smooths line ratings and groups close eliminations. Check simultaneous misses before changing survival rules. Keep one configurable round.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 4
       }
     },
     {
@@ -82454,9 +82481,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "assessed",
+        "reason": "Consider optional, positive end-of-party highlights for a win streak, improvement and best solo song. Use rounds that counted, skip missing baselines and avoid rewarding the same singer repeatedly. These are separate from Audience Choice scoring.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 3
       }
     },
     {
@@ -82857,9 +82887,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-adopted",
+        "reason": "Keep theme and language control of result ranks. The fork changes names, sounds and stars together. No scoring fix or reason to replace the current localized results presentation.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 3
       }
     },
     {
@@ -83626,9 +83659,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "assessed",
+        "reason": "Integration of the quiz, target, survival, results, awards and capture branches assessed separately. The solo-song award should only credit the actual singer. Keep the no-winner case for a scoreless quiz. No separate release port.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 14
       }
     },
     {
@@ -84065,9 +84101,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "Use the existing accessibility work for menu speech and singing prompts. Evaluate the four-beat cue after a long intro or instrumental break and test seeking, medley starts and mute. The additional party and review screens use a different UI.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/617",
+          "https://github.com/UltraStar-CE/USCE/pull/601"
+        ],
+        "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
+        "assessedAt": "2026-12-27",
+        "reviewedCommitCount": 5
       }
     }
   ],
