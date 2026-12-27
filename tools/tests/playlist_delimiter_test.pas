@@ -39,6 +39,7 @@ begin
       for I := 0 to High(Items) do
         if Items[I].SongID <> I then raise Exception.Create('Changed song identity');
     end;
+    AddSong('Björk', 'Two : reprise');
     AssignFile(Legacy, PlaylistPath.Append(PlaylistMan.Playlists[0].Filename).ToNative);
     Rewrite(Legacy);
     try
@@ -48,13 +49,14 @@ begin
       WriteLn(Legacy, '#Songs:');
       WriteLn(Legacy, '#Comment: ignored');
       WriteLn(Legacy, 'Björk:Two: reprise');
+      WriteLn(Legacy, 'Björk:Two : reprise');
     finally
       CloseFile(Legacy);
     end;
     PlaylistMan.LoadPlayLists;
     with PlaylistMan.Playlists[0] do
-      if (Name <> 'Old : List') or not FixedOrder or (Length(Items) <> 1) or
-         (Items[0].SongID <> 0) then raise Exception.Create('Legacy playlist');
+      if (Name <> 'Old : List') or not FixedOrder or (Length(Items) <> 2) or
+         (Items[0].SongID <> 0) or (Items[1].SongID <> 4) then raise Exception.Create('Legacy playlist');
   finally
     FreeAndNil(PlaylistMan);
     for I := 0 to High(CatSongs.Song) do CatSongs.Song[I].Free;

@@ -258,7 +258,7 @@ function TPlayListManager.LoadPlayList(Index: Cardinal; const Filename: IPath): 
 var
   TextStream: TTextFileStream;
   Line: UTF8String;
-  PosDelimiter: Integer;
+  PosDelimiter, FirstColon: Integer;
   SongID: Integer;
   Len: Integer;
   FilenameAbs: IPath;
@@ -297,6 +297,7 @@ begin
 
       // SavePlayList writes "Artist : Title". In the song section an artist
       // may start with # or contain a colon. Keep compact legacy entries too.
+      FirstColon := UTF8Pos(':', Line);
       Header := Line[1] = '#';
       PosDelimiter := 0;
       if InSongList then
@@ -307,7 +308,7 @@ begin
         Header := false;
       end
       else
-        PosDelimiter := UTF8Pos(':', Line);
+        PosDelimiter := FirstColon;
       if PosDelimiter <> 0 then
       begin
         if Header then
@@ -327,6 +328,12 @@ begin
         else
         begin
           SongID := FindSong(Trim(copy(Line, 1, PosDelimiter - 1)), Trim(copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter)));
+          // A legacy Artist:Title row can also contain " : " in its title.
+          if (SongID = -1) and (FirstColon < PosDelimiter) and (Line[1] <> '#') then
+          begin
+            PosDelimiter := FirstColon;
+            SongID := FindSong(Trim(Copy(Line, 1, PosDelimiter - 1)), Trim(Copy(Line, PosDelimiter + 1, MaxInt)));
+          end;
           if (SongID <> -1) then
           begin
             Len := Length(PlayLists[Index].Items);
