@@ -125,7 +125,7 @@ File section: `[Sound]`. Most settings are under **Options → Sound**.
 | `BackgroundMusicVolume` | `0`–`100`; `40` | Menu background music volume. |
 | `BackgroundMusic` | `Off`, `On`; `On` | Background music in menus. |
 | `PreviewFading` | `Off`, `1 Sec`, `2 Secs`, `3 Secs`, `4 Secs`, `5 Secs`; `3 Secs` | Fade duration for song previews. |
-| `ReplayGain` | `Off`, `On`, `Automatic`. Default `Automatic` | Volume normalization. `On` uses tags only. Automatic uses track tags when available and measures untagged mono or stereo audio in the background. |
+| `VolumeNormalization` | `Off`, `TagsOnly`, `Automatic`. Default `Automatic` | `TagsOnly` uses existing loudness tags. `Automatic` also measures untagged mono and stereo audio in the background. |
 | `VoicePassthrough` | `Off`, `On`; `Off` | Plays microphone input through speakers. This can cause feedback; use suitable volume or headphones. |
 | `ClickAssist` | `Off`, `On`, `Synth`, `SynthAndClicks`; `Off` | Note assistance during singing: clicks at note starts, synth notes, or both. `On` retains click assistance. |
 | `AudioOutputBufferSize` | `Auto`, `256`, `512`, `1024`, `2048`, `4096`, `8192`, `16384`, `32768`, `65536`; `Auto` | Output buffer size in samples. Larger buffers can reduce dropouts but add delay. Prefer Auto. |
@@ -142,7 +142,12 @@ Quiet passages stay quiet relative to the rest of the song.
 USCE keeps measurements in `Loudness.db` in the game profile. Replacing an
 audio file with one of a different size or modification time triggers a new
 measurement. You can delete this cache with the game closed. USCE leaves
-your audio files untouched. Existing `On` and `Off` settings are preserved.
+your audio files untouched.
+
+New and existing profiles start on **Automatic**, regardless of the previous
+`ReplayGain` setting. Choose **Tags only** or **Off** in **Settings → Sound**
+to change it. USCE remembers your choice and leaves the old key intact for
+older versions.
 
 ## Microphones
 
