@@ -301,6 +301,7 @@ const
 implementation
 
 uses
+  UJoystick,
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
@@ -358,6 +359,9 @@ begin
     SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
 
+    // Controller X uses a non-printing key. A keyboard refresh must not reset scores.
+    if ControllerKeyInput and (PressedKey = SDLK_AC_REFRESH) then PressedKey := SDLK_R;
+
     // check normal keys
     case PressedKey of
       SDLK_Q:
@@ -374,7 +378,7 @@ begin
       end;
 
       // restart song
-      SDLK_R, SDLK_AC_REFRESH:
+      SDLK_R:
       begin
         if ScreenSong.Mode = smMedley then Exit;
         // R explicitly starts a fresh attempt; timeline seeking preserves scores.
