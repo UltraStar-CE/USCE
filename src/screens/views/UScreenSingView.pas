@@ -1097,7 +1097,7 @@ begin
     end;
 
     ScreenSing.fCurrentVideo.SetScreen(ScreenAct);
-    ScreenSing.fCurrentVideo.Draw;
+    ScreenSing.DrawCurrentVideo;
   end;
 
   ScoreMode := TSingInfoBarMode(EnsureRange(Ini.SingScores, 0, Ord(High(TSingInfoBarMode))));
