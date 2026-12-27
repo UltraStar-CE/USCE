@@ -96,6 +96,7 @@ type }
     private
       fFilename: IPath;
       fState: TMenuVideoState;
+      fFitVideoHeight: boolean;
     public
       constructor Create(const ThemedSettings: TThemeBackground); override;
       procedure   OnShow; override;
@@ -190,6 +191,7 @@ begin
   if (Length(ThemedSettings.Tex) = 0) then
     raise EMenuBackgroundError.Create('TMenuBackgroundVideo: No video filename present');
 
+  fFitVideoHeight := ThemedSettings.FitVideoHeight;
   fFileName := Skin.GetTextureFileName(ThemedSettings.Tex);
   if (not fFilename.IsFile) then
     raise EMenuBackgroundError.Create('TMenuBackgroundVideo: Can''t load background video: ' + fFilename.ToNative);
@@ -221,6 +223,11 @@ begin
   if (fState <> nil) and (fState.Video <> nil) then
   begin
     if ScreenAct = 1 then fState.Video.GetFrame(fState.Timer.GetTime());
+    // Menus can share one playing video but use different framing.
+    if fFitVideoHeight and (ScreenW > ScreenH * fState.Video.FrameAspect) then
+      fState.Video.SetAspectCorrection(acoLetterBox)
+    else
+      fState.Video.SetAspectCorrection(acoCrop);
     fState.Video.SetScreen(ScreenAct);
     fState.Video.Draw();
   end;

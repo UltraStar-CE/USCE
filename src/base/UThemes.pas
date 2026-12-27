@@ -63,6 +63,7 @@ type
     Tex:    string;
     Alpha:  real;
     Motion: real; // optional texture background drift speed
+    FitVideoHeight: boolean;
   end;
 
 const
@@ -72,7 +73,8 @@ const
     Color:  (R:1; G:1; B:1);
     Tex:    '';
     Alpha:  1.0;
-    Motion: 0
+    Motion: 0;
+    FitVideoHeight: false
   );
 
   OPTIONS_DESC_INDEX_BACK      = 0;
@@ -472,6 +474,7 @@ type
       SelectH: integer;
       SelectReflection: boolean;
       SelectReflectionSpacing: integer;
+      CenterY: integer; // Optional roulette axis, independent of aspect ratio
       ZoomThumbW: integer;
       ZoomThumbH: integer;
       ZoomThumbStyle: integer;
@@ -3639,6 +3642,7 @@ begin
   ThemeBackground.Color.G := ReadFloat(SectionList, 'ColG', 1);
   ThemeBackground.Color.B := ReadFloat(SectionList, 'ColB', 1);
   ThemeBackground.Alpha   := ReadFloat(SectionList, 'Alpha', 1);
+  ThemeBackground.FitVideoHeight := ReadBool(SectionList, 'FitVideoHeight', false);
   ThemeBackground.Motion  := EnsureRange(ReadFloat(SectionList, 'Motion', 0), 0, 10);
 end;
 
@@ -5393,6 +5397,7 @@ begin
   SectionList := GetSectionList('Song' + prefix + 'Cover');
   Song.Cover.X := ReadInteger(SectionList, 'X', 300);
   Song.Cover.Y := ReadInteger(SectionList, 'Y', 190);
+  Song.Cover.CenterY := ReadInteger(SectionList, 'CenterY', -1);
   Song.Cover.W := ReadInteger(SectionList, 'W', 300);
   Song.Cover.H := ReadInteger(SectionList, 'H', 200);
   Song.Cover.SelectX := ReadInteger(SectionList, 'SelectX', Song.Cover.X);

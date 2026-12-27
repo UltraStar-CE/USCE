@@ -2809,7 +2809,10 @@ begin
         X := Sin(Angle*1.3) * 0.9 * 1.6;
 
         Button[B].X := Theme.Song.Cover.X + Theme.Song.Cover.W * X - Padding;
-        Button[B].Y := ((Theme.Song.Cover.Y) + ((Theme.Song.Cover.H) - Abs(Theme.Song.Cover.H * cos(Angle))) * 0.5) - (Button[B].H - (Button[B].H/AutoWidthCorrection));
+        if Theme.Song.Cover.CenterY >= 0 then
+          Button[B].Y := Theme.Song.Cover.CenterY - Button[B].H / 2
+        else
+          Button[B].Y := ((Theme.Song.Cover.Y) + ((Theme.Song.Cover.H) - Abs(Theme.Song.Cover.H * cos(Angle))) * 0.5) - (Button[B].H - (Button[B].H/AutoWidthCorrection));
         Button[B].Z := 0.95 - Abs(Pos) * 0.01;
 
         if VS < 5 then
@@ -2892,8 +2895,11 @@ begin
       Button[B].X := Theme.Song.Cover.X +
                      (0.185 * Theme.Song.Cover.W * VS * sin(Angle)) * Z2 -
                      ((Button[B].W - Theme.Song.Cover.W)/2);
-      Button[B].Y := Theme.Song.Cover.Y  +
-                     (Theme.Song.Cover.H - Abs(Button[B].H)) * 0.7;
+      if Theme.Song.Cover.CenterY >= 0 then
+        Button[B].Y := Theme.Song.Cover.CenterY - Button[B].H / 2
+      else
+        Button[B].Y := Theme.Song.Cover.Y  +
+                       (Theme.Song.Cover.H - Abs(Button[B].H)) * 0.7;
       Button[B].Z := Z / 2 + 0.3;
     end;
   end;
