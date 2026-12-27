@@ -145,7 +145,8 @@ and text fit.
   `BASE_REF=origin/main make whitespace-check`
 
 ### About the engine / used libraries:
-- **SDL2** is used as general framework for spawning the window, getting keyboard / other input, and getting microphone and speaker device lists stuff. SDL2 also gets the OpenGL context for the window for us, plays the audio and, on Windows (or with `--without-portaudio`), records the microphones.
+- **SDL2** is used as general framework for spawning the window, getting keyboard / other input, and getting microphone and speaker device lists stuff. SDL2 also gets the OpenGL context for the window for us, plays the audio and records the microphones (default audio input).
+- **PortAudio** (optional) provides additional audio inputs the user can select in Options » Record (WASAPI/ASIO, ALSA/JACK, Core Audio). Only one audio input runs at a time; switching fully stops the old one first. Settings per input are stored in `config.ini` sections `[Record.<input>]`.
 - **OpenGL** is used for all the graphics drawing + rendering stuff. Currently, this is using OpenGL 2.0 and later or OpenGL ES 2.0 and later.
 - **projectM** is used for visualisation.
 - **ffmpeg** is used for decoding video and audio files.
@@ -232,7 +233,12 @@ lookup behavior. This avoids implicitly changing existing derived-theme layouts.
 
 ### Optional button focus outline
 
-Ordinary button and button-collection sections may opt into a focus outline:
+Ordinary buttons and button collections support `CornerRadius` for the
+selected and unselected fill, as a fraction of the shorter rendered side
+(0 to 0.5). If `FocusRadius` is omitted, the outline follows the rounded
+fill, adjusted for the inset. Set `FocusRadius=0` for a square outline.
+
+To specify the focus outline independently:
 
 ```ini
 FocusWidth=3
