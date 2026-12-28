@@ -42,11 +42,15 @@ uses
   URenderer;
 
 type
+  TVisibilityIcons = array[boolean] of TTexture;
   PSelectSlide = ^TSelectSlide;
   TSelectSlide = class(IMenuWidget)
     private
       SelectBool:       boolean;
       FocusOption: integer;
+      VisibilityFlag: ^boolean;
+      VisibilityIcons: TVisibilityIcons;
+      procedure DrawVisibility;
 
       function AdjustOptionTextToFit(OptText: UTF8String): UTF8String;
     public
@@ -171,6 +175,8 @@ type
       procedure genLinesPositionY(TextOption: TText);
 
       function GetMouseOverArea: TMouseOverRect;
+      procedure BindVisibility(var Flag: boolean; const Icons: TVisibilityIcons);
+      procedure ToggleVisibility;
       function OnClick(X, Y: single): TMouseClickAction;
   end;
 
@@ -650,6 +656,36 @@ begin
   end;
 end;
 
+// Like PData, the flag belongs to the screen and may be shared by linked rows.
+procedure TSelectSlide.BindVisibility(var Flag: boolean; const Icons: TVisibilityIcons);
+begin
+  VisibilityIcons := Icons;
+  VisibilityFlag := @Flag;
+  Text.SingleLineWidth := Max(1, Texture.X + Texture.W - Text.X - 1.6 * Texture.H);
+end;
+
+procedure TSelectSlide.ToggleVisibility;
+begin
+  if Assigned(VisibilityFlag) then VisibilityFlag^ := not VisibilityFlag^;
+end;
+
+procedure TSelectSlide.DrawVisibility;
+var Icon: TTexture;
+begin
+  Icon := VisibilityIcons[VisibilityFlag^];
+  if Icon = nil then Exit;
+  Icon.W := Texture.H * 0.88;
+  Icon.H := Icon.W;
+  Icon.X := Texture.X + Texture.W - Texture.H * 0.75 - Icon.W / 2;
+  Icon.Y := Texture.Y + (Texture.H - Icon.H) / 2;
+  Icon.Z := Texture.Z;
+  Icon.ColR := Text.ColR;
+  Icon.ColG := Text.ColG;
+  Icon.ColB := Text.ColB;
+  Icon.Alpha := 1;
+  Renderer.DrawTexture(Icon);
+end;
+
 procedure TSelectSlide.Draw;
 var
   SO: integer;
@@ -689,6 +725,7 @@ begin
     end;
 
     Text.DrawEmphasized(SelectBool and Theme.BoldSelection);
+    if Assigned(VisibilityFlag) then DrawVisibility;
 
     for SO := Low(TextOpt) to High(TextOpt) do
       TextOpt[SO].DrawEmphasized(SelectBool and Theme.BoldSelection and (SO = FocusOption));
@@ -802,6 +839,12 @@ function TSelectSlide.OnClick(X, Y: single): TMouseClickAction;
 begin
   // default: press return on click 
   Result := maReturn;
+  if Assigned(VisibilityFlag) and (X >= Texture.X + Texture.W - 1.5 * Texture.H) and
+     (X <= Texture.X + Texture.W) and (Y >= Texture.Y) and (Y <= Texture.Y + Texture.H) then
+  begin
+    ToggleVisibility;
+    Exit(maNone);
+  end;
   // Keep the existing hit target if the shaded panel is narrower.
   AreaW := Max(Tex_SelectS_ArrowL.W, TextureSBG.W * ArrowAreaPercent / 100);
 
