@@ -80021,9 +80021,20 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "The original one-folder switch is in PR 678. The merge and its follow-up bypass a folder chooser USCE does not use. The other changes name artifacts and publish the combined fork build.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/678"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 4,
+        "source": "https://redirect.github.com/Gacek56/USDX/commit/58d4fa3af03e0ccae7f95c660012ec2af1f1b605",
+        "delta": [
+          "4bbe3fe3249a5aab9e6b3fe7b781920c8d23eaff",
+          "a547bf12fc9fcb2046dd5151a934ac3eda5bf3dd",
+          "58d4fa3af03e0ccae7f95c660012ec2af1f1b605"
+        ]
       },
       "previousHead": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
       "previousAssessment": {
@@ -83915,9 +83926,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "reason": "Issue 652 already declined bulk re-encoding and changes to playlists and scores. The matching upstream proposal closed without merging.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/652"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/Gacek56/USDX/commit/fa78be0afe562ba2860795dbf252078848970931",
+        "delta": []
       }
     },
     {
@@ -83958,9 +83976,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "PR 653 draws the initial over one shared background, including Polish letters, so the 18 separate artist and title assets are unnecessary.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/653"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/Gacek56/USDX/commit/3fbd32974e22b4528a4fb4db2d6728c1a1d20620",
+        "delta": []
       }
     },
     {
@@ -84103,9 +84128,20 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "reason": "The server and its merge were assessed with USDX 1553. USCE already exports artists in URemoteSongLibrary and the Catalog supports artist sorting and search. Keep this in the existing companion. The removed MSYS2 package is absent from USCE builds.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/64868f8dd3928b47b5320deec639fb971f94f28c/src/base/URemoteSongLibrary.pas",
+          "https://github.com/UltraStar-CE/usrelay/blob/5b7907d111f9f597141308288d9346ee22bfb029/public/catalog/catalog.js"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 4,
+        "source": "https://redirect.github.com/guidop182/USDX/commit/d8d91a3f7efc8851102f86da2452a0f0f597b534",
+        "delta": [
+          "2af3ee03f6cf544409f1ae9eadb6e78a46889d5d",
+          "d8d91a3f7efc8851102f86da2452a0f0f597b534"
+        ]
       }
     },
     {
@@ -84260,9 +84296,21 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-adopted",
+        "reason": "The launcher, portable server copy and Windows focus workaround are specific to the separate file-based karaoke server. USCE starts its own bridge. USCE does not install mingw-w64-x86_64-tools.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/blob/64868f8dd3928b47b5320deec639fb971f94f28c/src/base/URemoteBridgeIPC.pas"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 4,
+        "source": "https://redirect.github.com/guidop182/USDX/commit/d1c94122fd207b8d6c15942fc27829b729767090",
+        "delta": [
+          "b224b0e8523ebb942a5469fbd2f2601651b76282",
+          "71574d56502da4eaa5c698e4aea112b88b1d0404",
+          "ecef3e90da4b1b7931ec18197c2417b5a3998626",
+          "d1c94122fd207b8d6c15942fc27829b729767090"
+        ]
       }
     },
     {
@@ -84399,9 +84447,18 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-adopted",
+        "reason": "Two changes rotate network credentials and signup codes on the separate server TV page. The USCE room code does not require sharing Wi-Fi credentials. The Windows dependency removal repeats the other branches.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 3,
+        "source": "https://redirect.github.com/guidop182/USDX/commit/c63d037edc7ca7121237ac7c32d9e511909dfa76",
+        "delta": [
+          "23061eaa313be8915c07594be2240c330727548c",
+          "c0c4a2828bed7e7361978ed6a4a29292abb70433",
+          "c63d037edc7ca7121237ac7c32d9e511909dfa76"
+        ]
       }
     },
     {
@@ -84658,9 +84715,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "Exact head of USDX 1522, including 1521. PR 558 adapts decoding and color conversion to the existing worker with software fallback. PR 560 tracks packet lifetime during EOF flush. No second decoder port.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/558",
+          "https://github.com/UltraStar-CE/USCE/pull/560"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 13,
+        "source": "https://redirect.github.com/StupidHobbit/USDX/commit/6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+        "delta": []
       }
     },
     {
@@ -84701,9 +84766,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "Same commit as USDX 1549. PR 635 includes the command-line path fix and tracks resolution from the launch directory.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/635",
+          "https://github.com/UltraStar-CE/USCE/issues/634"
+        ],
+        "assessedAgainst": "64868f8dd3928b47b5320deec639fb971f94f28c",
+        "assessedAt": "2026-12-28",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/StupidHobbit/USDX/commit/e02823edb0bcc6dc1bdefa285359a91040fbc388",
+        "delta": []
       }
     }
   ],
