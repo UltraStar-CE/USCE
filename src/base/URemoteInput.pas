@@ -47,6 +47,8 @@ type
     RmsDb: double;
     Confidence: double;
     Voiced: boolean;
+    CamdfV1: boolean;
+    ShortCents: integer;
   end;
 
   TRemoteBeatTone = record
@@ -102,7 +104,7 @@ type
     function TryGetTone(SongSeq: integer; SongTimeUs: int64; DelayUs: int64;
       out Tone: TRemoteToneSample): boolean;
     function TryConsumeToneForBeat(SongSeq, Beat: integer; SongTimeUs: int64; DelayUs: int64;
-      out Tone: TRemoteToneSample): boolean;
+      out Tone: TRemoteToneSample; CenterUs: int64 = 0; ShortWindow: boolean = false): boolean;
 
     property Enabled: boolean read FEnabled write FEnabled;
     property PlayerId: UTF8String read FPlayerId;
@@ -133,7 +135,8 @@ type
     procedure AddPitchFrame(PlayerIndex: integer; const Frame: TRemotePitchFrame);
     procedure AddBeatTone(PlayerIndex: integer; Beat, Tone: integer);
     function TryGetTone(PlayerIndex: integer; SongTimeUs: int64; out Tone: TRemoteToneSample): boolean;
-    function TryConsumeToneForBeat(PlayerIndex, Beat: integer; SongTimeUs: int64; out Tone: TRemoteToneSample): boolean;
+    function TryConsumeToneForBeat(PlayerIndex, Beat: integer; SongTimeUs: int64; out Tone: TRemoteToneSample;
+      CenterUs: int64 = 0; ShortWindow: boolean = false): boolean;
     function HasAssignedPlayer(PlayerIndex: integer): boolean;
     procedure GetAssignedPlayerIds(PlayerIndex: integer; out PlayerId, CalibrationId: UTF8String);
     function AssignedPlayerId(PlayerIndex: integer; ForCalibration: boolean = false): UTF8String;
@@ -619,9 +622,10 @@ begin
 end;
 
 function TRemotePlayerBuffer.TryConsumeToneForBeat(SongSeq, Beat: integer; SongTimeUs: int64;
-  DelayUs: int64; out Tone: TRemoteToneSample): boolean;
+  DelayUs: int64; out Tone: TRemoteToneSample; CenterUs: int64; ShortWindow: boolean): boolean;
 var
-  StoredTone: integer;
+  StoredTone, I, Nearest, Cents: integer;
+  Distance, BestDistance: int64;
 begin
   SDL_LockMutex(FLock);
   try
@@ -639,6 +643,39 @@ begin
     if FindBeatTone(SongSeq, Beat, StoredTone) then
     begin
       Result := StoredToneToToneSample(StoredTone, Tone);
+      MarkBeatConsumed(SongSeq, Beat);
+      Exit;
+    end;
+
+    // CAMDF frames already contain the detector decision at the window
+    // centre. Never vote a neighbouring pitch into a silent window.
+    if FEnabled and (Length(FFrames) > 0) and FFrames[High(FFrames)].CamdfV1 then
+    begin
+      DropOldFrames(CenterUs);
+      Nearest := -1;
+      BestDistance := High(int64);
+      for I := 0 to High(FFrames) do
+        if FFrames[I].CamdfV1 and (FFrames[I].SongSeq = SongSeq) then
+        begin
+          Distance := Abs(FFrames[I].SongTimeUs - CenterUs);
+          if Distance < BestDistance then
+          begin
+            BestDistance := Distance;
+            Nearest := I;
+          end;
+        end;
+      // Half a 10 ms hop plus the same +/-20 ms as capture recovery.
+      StoredToneToToneSample(REMOTE_TONE_UNVOICED, Tone);
+      if (Nearest < 0) or (BestDistance > 25000) then Exit(false);
+      if ShortWindow then Cents := FFrames[Nearest].ShortCents
+      else Cents := FFrames[Nearest].F0Cents;
+      if (Cents < 3600) or (Cents > 8400) then Exit(false);
+      Tone.ToneValid := true;
+      Tone.ToneAbs := CentsToToneAbs(Cents);
+      Tone.Tone := Tone.ToneAbs mod 12;
+      Tone.Confidence := 1;
+      Tone.RmsDb := FFrames[Nearest].RmsDb;
+      Result := true;
       MarkBeatConsumed(SongSeq, Beat);
       Exit;
     end;
@@ -770,7 +807,8 @@ begin
   Result := FPlayers[PlayerIndex].TryGetTone(FCurrentSongSeq, SongTimeUs, FDelayUs, Tone);
 end;
 
-function TRemoteInputProcessor.TryConsumeToneForBeat(PlayerIndex, Beat: integer; SongTimeUs: int64; out Tone: TRemoteToneSample): boolean;
+function TRemoteInputProcessor.TryConsumeToneForBeat(PlayerIndex, Beat: integer; SongTimeUs: int64;
+  out Tone: TRemoteToneSample; CenterUs: int64; ShortWindow: boolean): boolean;
 begin
   Result := false;
   Tone.ToneValid := false;
@@ -782,7 +820,7 @@ begin
   if (GetPlayerBuffer(PlayerIndex) = nil) then
     Exit;
 
-  Result := FPlayers[PlayerIndex].TryConsumeToneForBeat(FCurrentSongSeq, Beat, SongTimeUs, FDelayUs, Tone);
+  Result := FPlayers[PlayerIndex].TryConsumeToneForBeat(FCurrentSongSeq, Beat, SongTimeUs, FDelayUs, Tone, CenterUs, ShortWindow);
 end;
 
 function TRemoteInputProcessor.HasAssignedPlayer(PlayerIndex: integer): boolean;

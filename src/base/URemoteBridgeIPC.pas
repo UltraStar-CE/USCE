@@ -64,12 +64,16 @@ type
     FCompanionViews: LongInt;
     FProfilesDirty: boolean;
     FPlayers: TRemoteBridgePlayers;
+    // Roster snapshots rebuild FPlayers, even when a microphone has not moved.
+    FPitchDebugOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
+    FPitchDebugSeq: array[0..MaxPhoneMicSlots-1] of Int64;
     FLastInputState: string;
     FLastInputTick: QWord;
     FPartyInputStatusSeq: integer;
     FPartyMicRequestNumber: QWord;
     FPartyMicRequestId: UTF8String;
     FPartyMicRequestStatus: TPartyMicRequestStatus;
+    procedure SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled: boolean);
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
@@ -100,6 +104,8 @@ type
     procedure SendSongEnded(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
+    function PitchDebugOwner(PlayerIndex: integer): UTF8String;
+    procedure SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject);
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
     function PhoneMicSlotLimit: integer;
     function PartyAudienceSupported: boolean;
@@ -190,7 +196,7 @@ type
     procedure SendSongPaused(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
     procedure SendSongResumed(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
     procedure SendSongEnded(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
-    procedure SendLine(const Line: string);
+    procedure SendLine(const Line: string; Diagnostic: boolean = false);
   protected
     procedure Execute; override;
   public
@@ -382,10 +388,49 @@ begin
   SetRoomStatus(false, '');
 end;
 
+procedure TRemoteBridgeIPC.SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled: boolean);
+begin
+  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchDebugOwners)) or (Owner = '') then Exit;
+  EnterCriticalSection(FStatusLock);
+  try
+    if Enabled then
+    begin
+      if FConnected and PhoneAudio.SupportsOwnerChecks and
+         (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = Owner) then
+        FPitchDebugOwners[PlayerIndex] := Owner;
+    end
+    else if FPitchDebugOwners[PlayerIndex] = Owner then
+      FPitchDebugOwners[PlayerIndex] := '';
+  finally LeaveCriticalSection(FStatusLock); end;
+end;
+
+function TRemoteBridgeIPC.PitchDebugOwner(PlayerIndex: integer): UTF8String;
+begin
+  Result := '';
+  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchDebugOwners)) then Exit;
+  if TryEnterCriticalSection(FStatusLock) = 0 then Exit;
+  try
+    if FConnected and (FPitchDebugOwners[PlayerIndex] <> '') and
+       (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = FPitchDebugOwners[PlayerIndex]) then
+      Result := FPitchDebugOwners[PlayerIndex];
+  finally LeaveCriticalSection(FStatusLock); end;
+end;
+
+procedure TRemoteBridgeIPC.SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject);
+begin
+  if (Owner = '') or (FThread = nil) or (PitchDebugOwner(PlayerIndex) <> Owner) then Exit;
+  Inc(FPitchDebugSeq[PlayerIndex]);
+  Data.Add('type', 'audio.pitch.result');
+  Data.Add('playerId', string(Owner));
+  Data.Add('slot', PlayerIndex + 1);
+  Data.Add('seq', FPitchDebugSeq[PlayerIndex]);
+  TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true);
+end;
+
 procedure TRemoteBridgeIPC.SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
   AdvertisedMicSlots: integer);
 var
-  SlotLimit: integer;
+  SlotLimit, I: integer;
 begin
   SlotLimit := LegacyPhoneMicSlots;
   if Connected and (AdvertisedMicSlots = MaxPhoneMicSlots) then SlotLimit := MaxPhoneMicSlots;
@@ -397,6 +442,8 @@ begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
       FPhoneMicSlotLimit := SlotLimit;
+      for I := Low(FPitchDebugOwners) to High(FPitchDebugOwners) do
+        FPitchDebugOwners[I] := '';
       FPartyAudienceSupported := false;
       FPartyCheerSupported := false;
       FPartyQuizSupported := false;
@@ -952,12 +999,18 @@ begin
   inherited;
 end;
 
-procedure TRemoteBridgeIPCThread.SendLine(const Line: string);
+procedure TRemoteBridgeIPCThread.SendLine(const Line: string; Diagnostic: boolean);
 begin
   // Never let socket backpressure block the game/render/audio consumer thread.
-  EnterCriticalSection(FQueueLock);
+  if Diagnostic then
+  begin
+    if TryEnterCriticalSection(FQueueLock) = 0 then Exit;
+  end
+  else EnterCriticalSection(FQueueLock);
   try
     if Terminated then Exit;
+    // Drop optional comparisons before they can crowd out game state or audio.
+    if Diagnostic and (FSendQueue.Count >= 16) then Exit;
     if (FSendQueue.Count >= 128) or (FSendQueueBytes + Length(Line) > 32 * 1024 * 1024) then
     begin
       Log.LogWarn('Native bridge output queue full; update dropped', 'Remote Bridge IPC');
@@ -1176,7 +1229,10 @@ begin
       Log.LogWarn('AppImage found no system CA bundle or hashed certificate directory. ' +
         'Install ca-certificates or set SSL_CERT_FILE to a trusted CA bundle.', 'Remote relay');
     FNativeRelay.Start(Url, GetEnvironmentVariable('USCE_RAW_AUDIO_LIBRARY'), USCE_VERSION,
-      PhoneAudio.SupportsCaptureTimestamps, PhoneAudio.SupportsPhoneThreshold);
+      PhoneAudio.SupportsCaptureTimestamps, PhoneAudio.SupportsPhoneThreshold,
+      PhoneAudio.SupportsOwnerChecks and (GetEnvironmentVariable('USCE_AUDIO_DETECTOR') <> 'amdf') and
+        (StrToIntDef(GetEnvironmentVariable('USCE_AUDIO_WINDOW'), CaptureWindowSamples) <> 1024),
+      PhoneAudio.Enabled);
     Log.LogStatus('In-process relay enabled', 'Remote relay');
     PreviousEnd := GetTickCount64;
     while not Terminated do
@@ -1271,6 +1327,9 @@ begin
     HandlePlayerAssigned(Obj)
   else if (MessageType = 'settings.update') then
     HandleSettingsUpdate(Obj)
+  else if (MessageType = 'audio.pitch.debug') then
+    FOwner.SetPitchDebug(JsonGetInt(Obj, 'slot', 0) - 1,
+      UTF8String(JsonGetString(Obj, 'playerId', '')), JsonGetBool(Obj, 'enabled', false))
   else if (MessageType = 'audio.calibration.request') then
   begin
     if not PhoneAudio.Enabled or not PhoneAudio.Calibration.Queue(
@@ -1591,6 +1650,8 @@ begin
     Frame.RmsDb := -120;
     Frame.Confidence := 0;
     Frame.Voiced := false;
+    Frame.CamdfV1 := false;
+    Frame.ShortCents := 0;
 
     if (Frames.Items[I].JSONType = jtObject) then
     begin
@@ -1615,6 +1676,12 @@ begin
       Frame.RmsDb := JsonArrayGetInt(FrameArr, 2, 0) / 10;
       Frame.Confidence := JsonArrayGetInt(FrameArr, 3, 255) / 255;
       Frame.Voiced := JsonArrayGetInt(FrameArr, 4, 1) <> 0;
+      Frame.CamdfV1 := (FrameArr.Count >= 6) and JsonGetBool(Obj, 'camdfV1', false);
+      if Frame.CamdfV1 then
+      begin
+        if not Frame.Voiced then Frame.F0Cents := 0;
+        Frame.ShortCents := JsonArrayGetInt(FrameArr, 5, 0);
+      end;
     end
     else
       Continue;

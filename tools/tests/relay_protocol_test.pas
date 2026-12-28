@@ -639,6 +639,21 @@ begin
     for I := Before to Probe.Sent.Count - 1 do
       Assert(TJSONObject(Probe.Sent.Items[I]).Get('type', '') <> 'continuous.handoff',
         'Started songs must not replay an obsolete confirmation request');
+    Relay('{"type":"audio.pitch.debug","slot":2,"playerId":"replacement","enabled":true}');
+    Assert(Probe.Last.Get('type', '') = 'audio.pitch.debug');
+    Assert(Probe.Last.Get('enabled', false) and (Probe.Last.Get('playerId', '') = 'replacement'));
+    Before := Probe.Sent.Count;
+    Game('{"type":"audio.pitch.result","slot":2,"playerId":"replacement","hash":4294967295,"timed":true}');
+    Assert(Probe.Sent.Count = Before + 1);
+    Snapshot := Probe.Sent.Objects[Before];
+    Assert((Snapshot.Get('type', '') = 'audio.pitch.result') and Snapshot.Get('timed', false));
+    Assert(Snapshot.Get('hash', Int64(0)) = 4294967295);
+    Assert(Snapshot.Get('playerId', '') = 'replacement');
+    Before := Probe.Sent.Count;
+    Relay('{"type":"room.resumed","roomId":"room","displayCode":"TEST"}');
+    for I := Before to Probe.Sent.Count - 1 do
+      Assert(Probe.Sent.Objects[I].Get('type', '') <> 'audio.pitch.result',
+        'Private pitch comparisons must never be replayed');
     CheckLargeRoom;
   finally Adapter.Free; Probe.Free; end;
   WriteLn('Native relay protocol: profile/slot merge, controls, clocks, state authority, privacy and ended-song replay passed');
