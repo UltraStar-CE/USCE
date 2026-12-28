@@ -61,13 +61,31 @@ do not close it automatically because a PR exists or was merged.
 ## Working with upstream
 
 USCE derives from [UltraStar Deluxe](https://github.com/UltraStar-Deluxe/USDX),
-which builds on UltraStar by corvus5. Thank you to their contributors. Preserve
-authorship when porting changes, link the source commit, and document adaptations.
+which builds on UltraStar by corvus5. Preserve copyright, license and change
+notices. Credit the people who wrote the work.
 
-Link the original PRs and issues using fully qualified references, for example
-`UltraStar-Deluxe/USDX#1460`, and credit their authors with GitHub mentions.
-This includes upstream maintainers. Keep the original PR description as a quote;
-references inside it should point to the original repository. Record USCE
-adaptations in separate commits and link the corresponding USCE PRs in our tracker.
+- Prefer the original Git commit, including its ID, parents, author,
+  committer, timestamps and message. Integrate it through Git ancestry and
+  put any USCE adjustments in the immediately following integration or
+  patch commit, under the person who made them. The original does not need
+  to build on its own. Test the combined result. Keep both commits when landing.
+- Check which ancestors this would bring in. If the original would restore
+  discarded history or mark unrelated work as merged, explain that in the PR.
+  A direct `git cherry-pick -x` can preserve the patch and author in that case,
+  but creates a new ID and committer. Keep local adjustments separate.
+- For a rewrite or a new implementation of an idea, credit the source by
+  name and link in the description. Use the actual implementer as Git author.
+  Reserve new `Co-authored-by` trailers for people who worked on the commit
+  and agreed to that credit. Keep existing credits on imported commits.
+- When crediting upstream work, use names or handles in inline code.
+  Do not ping upstream maintainers for attribution. A commit alone does
+  not establish participation in USCE. For relevant questions or reviews,
+  feel free to mention `@dgruss`, `@Tycorc` or anyone who has personally
+  opened, commented on or reviewed an issue or PR in this repository.
+- Avoid backlinks on upstream issues and PRs. Use
+  [GitHub's redirect domain](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/autolinked-references-and-urls#avoiding-backlinks-to-linked-references),
+  for example `[USDX 1536](https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1536)`.
+  Keep ordinary USCE links. Summarize imported text without copying active
+  mentions or ticket references. Leave original Git objects untouched.
 
 For conduct concerns, read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
