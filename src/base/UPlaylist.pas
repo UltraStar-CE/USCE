@@ -360,35 +360,39 @@ begin
     Exit;
 
   // open file for rewriting
-  TextStream := nil;
   try
     TextStream := TMemTextFileStream.Create(PlaylistFile, fmCreate);
-    // Write version (not nessecary but helpful)
-    TextStream.WriteLine('######################################');
-    TextStream.WriteLine('#UltraStar Community Edition Playlist Format v1.0');
-    TextStream.WriteLine(Format('#Playlist %s with %d Songs.',
-                         [ Playlists[Index].Name, Length(Playlists[Index].Items) ]));
-    TextStream.WriteLine('######################################');
+    try
+      // Write version (not nessecary but helpful)
+      TextStream.WriteLine('######################################');
+      TextStream.WriteLine('#UltraStar Community Edition Playlist Format v1.0');
+      TextStream.WriteLine(Format('#Playlist %s with %d Songs.',
+                           [ Playlists[Index].Name, Length(Playlists[Index].Items) ]));
+      TextStream.WriteLine('######################################');
 
-    // Write name information
-    TextStream.WriteLine('#Name: ' + Playlists[Index].Name);
-    // Write playlist order information
-    if Playlists[Index].FixedOrder then
-      TextStream.WriteLine('#FixedOrder: On')
-    else
-      TextStream.WriteLine('#FixedOrder: Off');
+      // Write name information
+      TextStream.WriteLine('#Name: ' + Playlists[Index].Name);
+      // Write playlist order information
+      if Playlists[Index].FixedOrder then
+        TextStream.WriteLine('#FixedOrder: On')
+      else
+        TextStream.WriteLine('#FixedOrder: Off');
 
-    // Write song information
-    TextStream.WriteLine('#Songs:');
+      // Write song information
+      TextStream.WriteLine('#Songs:');
 
-    for I := 0 to high(Playlists[Index].Items) do
-    begin
-      TextStream.WriteLine(Playlists[Index].Items[I].Artist + ' : ' + Playlists[Index].Items[I].Title);
+      for I := 0 to high(Playlists[Index].Items) do
+      begin
+        TextStream.WriteLine(Playlists[Index].Items[I].Artist + ' : ' + Playlists[Index].Items[I].Title);
+      end;
+    finally
+      // This memory stream opens and writes the file when freed.
+      TextStream.Free;
     end;
   except
     Log.LogError('Could not write Playlistfile "' + Playlists[Index].Name + '"');
+    Exit;
   end;
-  TextStream.Free;
   Playlists[Index].LastRead := FileAge(PlaylistFile.ToNative);
 end;
 
@@ -558,7 +562,7 @@ end;
 //----------
 function TPlayListManager.AddPlaylist(const Name: UTF8String): cardinal;
 var
-  I: Integer;
+  I, StemLimit: Integer;
   Filename: IPath;
 begin
   Result := Length(Playlists);
@@ -578,13 +582,17 @@ begin
   SetLength(Playlists[Result].Items, 0);
 
   // Check exactly the leaf name SavePlayList will write. Keep Name for #Name.
-  I := 1;
-  Filename := Path(PlaylistFileStem(Name) + '.upl');
-  while PlaylistPath.Append(Filename).Exists do
-  begin
+  StemLimit := MaxPlaylistStemBytes;
+  {$IFDEF MSWINDOWS}
+  // Allow for MAX_PATH, the terminating NUL, .upl and a device-name prefix.
+  I := 260 - 1 - 4 - 1 - Length(PlaylistPath.GetAbsolutePath.AppendPathDelim.ToWide);
+  if I < StemLimit then StemLimit := I;
+  {$ENDIF}
+  I := 0;
+  repeat
     Inc(I);
-    Filename := Path(PlaylistFileStem(Name + IntToStr(I)) + '.upl');
-  end;
+    Filename := Path(PlaylistFileStem(Name, I, StemLimit) + '.upl');
+  until not PlaylistPath.Append(Filename).Exists;
   Playlists[Result].Filename := Filename;
 
   //Save new Playlist

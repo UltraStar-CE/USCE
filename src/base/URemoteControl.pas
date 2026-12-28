@@ -69,7 +69,7 @@ uses UPlaylistName;
 function IsValidRemotePlaylistName(const Name: UTF8String): boolean;
 begin
   Result := false;
-  if (Trim(string(Name)) = '') or (Length(Name) > 200) then Exit;
+  if (Trim(string(Name)) = '') or (Length(Name) > MaxPlaylistStemBytes) then Exit;
   if Name[Length(Name)] in [' ', '.'] then Exit;
   Result := PlaylistFileStem(Name) = Name;
 end;
