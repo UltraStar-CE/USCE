@@ -650,6 +650,7 @@ begin
     end;
     CatSongs.ResetVisibleIndexCache;
   end;
+  Result := ScreenSong.LimitJokerSongs(Result);
 end;
 
 procedure TScreenSongJumpto.SetVisible(Value: boolean);

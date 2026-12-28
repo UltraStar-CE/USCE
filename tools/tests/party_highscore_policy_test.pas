@@ -2,11 +2,43 @@ program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, IniFiles, UPath, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
+  SysUtils, IniFiles, UPath, UDataBase, ULog, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
   if not Value then raise Exception.Create(Message_);
+end;
+
+procedure CheckJokerHistory;
+var
+  DB: TDataBaseSystem;
+  Chart: TSong;
+  FileName: string;
+begin
+  Log := TLog.Create;
+  DB := TDataBaseSystem.Create;
+  Chart := TSong.Create;
+  FileName := GetTempFileName(GetTempDir, 'jkr');
+  try
+    Chart.Artist := 'A''s';
+    Chart.Title := 'B';
+    Check(not DB.HasNoSoloScore(Chart, ['Jo']), 'Missing database is not proof of no score');
+    DB.Init(Path(UTF8String(FileName)));
+    Check(DB.HasNoSoloScore(Chart, ['Jo']), 'New singer skips free');
+    Check(not DB.HasNoSoloScore(Chart, [' ']), 'Unknown singer cannot claim a free skip');
+    DB.AddScore(Chart, 0, 2, 3, 'Jo', 6000);
+    Check(DB.HasNoSoloScore(Chart, ['Jo']), 'A group score is not a singer score');
+    DB.AddScore(Chart, 1, 2, 2, 'Jo', 3000);
+    Check(not DB.HasNoSoloScore(Chart, ['Kim', ' JO ']), 'Match an active singer on any part');
+    Check(DB.HasNoSoloScore(Chart, ['Kim']), 'Ignore inactive teammates');
+    Chart.Title := 'C';
+    Check(DB.HasNoSoloScore(Chart, ['Jo']), 'Different song by the same artist');
+  finally
+    DB.Free;
+    Chart.Free;
+    FreeAndNil(Log);
+    DeleteFile(FileName);
+  end;
 end;
 
 procedure CheckPartyDefaults;
@@ -63,12 +95,20 @@ end;
 
 procedure CheckVoicePool;
 var
-  Chart: TSong;
+  Chart, Match: TSong;
+  Draw: TPartySongPool;
+  Reason: UTF8String;
 begin
   PlaylistMan := TPlaylistManager(TPlaylistManager.NewInstance);
   CatSongs := TCatSongs.Create;
   Chart := TSong.Create;
+  Match := TSong.Create;
+  Draw := TPartySongPool.Create;
+  Party := TPartyGame.Create;
   try
+    Check(not MedleyReplaced([Chart, Match], [Match, Chart]), 'Shuffling a medley costs no joker');
+    Check(not MedleyReplaced([Chart, Match], [Chart, Match]), 'Repeating a medley costs no joker');
+    Check(MedleyReplaced([Chart], [Match]), 'Drawing a new song costs a joker');
     Chart.Path := Path(UTF8String(ExtractFilePath(ParamStr(0))));
     Chart.Audio := Path(UTF8String(ExtractFileName(ParamStr(0))));
     SetLength(CatSongs.Song, 1);
@@ -77,10 +117,33 @@ begin
     Check(not PartyPoolHasVoices(2), 'Solo-only pool cannot supply two voices');
     Chart.VoiceCount := 2;
     Check(PartyPoolHasVoices(2), 'Playable duet in pool');
+    Chart.VoiceCount := 1;
+    CatSongs.CatNumShow := -1;
+    Chart.Visible := false;
+    LimitPartySongChoice;
+    Check(Chart.Visible, 'Empty joker search shows songs even with category tabs');
+    SetLength(CatSongs.Song, 2);
+    CatSongs.Song[1] := Match;
+    Match.VoiceCount := 1;
+    Match.Visible := true;
+    Chart.Visible := false;
+    LimitPartySongChoice;
+    Check(not Chart.Visible and Match.Visible, 'Only the search result is visible in the picker');
+    LimitPartySongChoice(false);
+    Check(Draw.Pick(smPartyClassic, false, Reason, Match) = 0,
+      'After confirming a joker, the next draw includes nonmatching songs');
+    Chart.isDuet := true;
+    LimitPartySongChoice(false);
+    Check(not Chart.Visible, 'Clearing the joker search must keep voice restrictions');
+    Chart.isDuet := false;
+    Chart.VoiceCount := 2;
     Chart.Audio := nil;
     Check(not PartyPoolHasVoices(2), 'Missing audio cannot supply two voices');
   finally
+    FreeAndNil(Party);
     CatSongs.Song := nil;
+    Draw.Free;
+    Match.Free;
     Chart.Free;
     FreeAndNil(CatSongs);
     FreeAndNil(PlaylistMan);
@@ -643,6 +706,21 @@ begin
   CheckStockPresets;
   Language := TLanguage(TLanguage.NewInstance);
   try
+    Party := TPartyGame.Create;
+    try
+      Ini.PartyJokers := -1;
+      Party.AddTeam('Minimum');
+      Check(Party.Teams[0].JokersLeft = 0, 'No negative joker balance');
+      Ini.PartyJokers := 8;
+      Party.AddTeam('Maximum');
+      Check(Party.Teams[1].JokersLeft = 5, 'At most five jokers');
+      Ini.PartyJokers := 3;
+      Party.AddTeam('Custom');
+      Check(Party.Teams[2].JokersLeft = 3, 'Respect configured joker count');
+    finally
+      FreeAndNil(Party);
+    end;
+    CheckJokerHistory;
     CheckPartyDefaults;
     CheckVoicePool;
     CheckRandomChoir;
