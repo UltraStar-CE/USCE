@@ -283,6 +283,8 @@ begin
       if SawFast and SawSlow then Break;
     end;
     Check(SawFast and SawSlow, 'decoded playback exercises both tempo directions');
+    Check(Player.Open(Path(ParamStr(1)), nil, nil, nil, true, 0, 0), 'PCM opens without a sung window');
+    Check(not Player.TempoPlan.Active, 'no sung window leaves a normal performance');
     Check(Player.Open(Path(ParamStr(1)), nil, nil, nil, true, 0, 12), 'clipped PCM opens');
     Plan := Player.TempoPlan;
     Check(not Plan.Active, 'explicit finish prevents a change from extending past a clip');

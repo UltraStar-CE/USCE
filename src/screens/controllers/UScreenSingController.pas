@@ -1216,6 +1216,8 @@ begin
     (FPartySpeedRound or KeyChange) and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
     TempoFirst, TempoLast, KeyChange);
   LyricsState.Tempo := AudioPlayback.TempoPlan;
+  // Only an actual playback change restricts a normal performance's highscore.
+  if not LyricsState.Tempo.Active then FPartySpeedRound := false;
   if KeyChange and (LyricsState.Tempo.KeyEnd > 0) then
   begin
     // Keep a reference to the original line array even if a different
