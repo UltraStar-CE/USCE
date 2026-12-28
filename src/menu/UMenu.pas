@@ -224,9 +224,14 @@ type
 
 TOptionsMenu = class(TMenu)
   protected
+    AllowGrid: boolean;
+    FirstColumnStart, SecondColumnStart: integer;
+    GridDetail: TText;
     YNextWidget: integer; // Y coordinate of the next settings widget in the menu
     Description: AnsiString;
     WhereAmI:    AnsiString;
+    procedure FitOptions(Count: integer; var MenuHeight, ViewHeight: integer; out Compact: boolean);
+    function AddSubmenu(const Caption: UTF8String): integer;
     procedure Load;
     procedure LoadWidgets; virtual; abstract;
     procedure LoadLegend; virtual;
@@ -2208,7 +2213,8 @@ end;
 
 procedure TOptionsMenu.Load;
 var
-  MenuHeight: integer;
+  MenuHeight, ViewHeight: integer;
+  Compact: boolean;
   ThemeText: TThemeText;
   ThemeButtonBack: TThemeButton;
 begin
@@ -2225,6 +2231,9 @@ begin
   WhereAmI := '';
 
   // Load widgets from the subclass
+  AllowGrid := false;
+  FirstColumnStart := -1;
+  SecondColumnStart := -1;
   YNextWidget := Theme.OptionsSub.Area.Y;
   ScrollArea.X := Theme.OptionsSub.Area.X;
   ScrollArea.Y := Theme.OptionsSub.Area.Y;
@@ -2232,20 +2241,17 @@ begin
   ScrollArea.H := 0;
   LoadWidgets;
 
-  // Initialize scrolling if neesssary
-  if (Length(Widgets) > 0) then
+  Compact := false;
+  ViewHeight := Theme.OptionsSub.Area.H;
+  if Length(Widgets) > 0 then
   begin
     MenuHeight := Round(Widgets[High(Widgets)].Y + Widgets[High(Widgets)].H - Widgets[0].Y);
-    with ScrollArea do
-      begin
-        X := Theme.OptionsSub.Area.X;
-        Y := Theme.OptionsSub.Area.Y;
-        W := Theme.OptionsSub.Area.W;
-        H := Min(MenuHeight, Theme.OptionsSub.Area.H);
-      end;
-
-    // Initialize scrolling if the height of all widgets exceeds the defined area
-    if (MenuHeight > Theme.OptionsSub.Area.H) then
+    if AllowGrid and (MenuHeight > ViewHeight) then
+    begin
+      FitOptions(Length(Widgets), MenuHeight, ViewHeight, Compact);
+    end;
+    ScrollArea.H := Min(MenuHeight, ViewHeight);
+    if MenuHeight > ViewHeight then
     begin
       Scrollable := True;
       InitScrollBar;
@@ -2253,14 +2259,227 @@ begin
   end;
 
   ThemeButtonBack := Theme.OptionsSub.ButtonBack;
+  if AllowGrid and (Theme.OptionsSub.RegularBackWidth > 0) then
+    ThemeButtonBack.W := Min(ThemeButtonBack.W, Theme.OptionsSub.RegularBackWidth);
+  if AllowGrid then ThemeButtonBack.SelectW := ThemeButtonBack.W;
   ThemeButtonBack.Y := Round(ScrollArea.Y + ScrollArea.H + Theme.OptionsSub.ButtonBackVSpacing);
+  GridDetail := nil;
+  if Compact then
+  begin
+    ThemeButtonBack := Theme.OptionsSub.GridButtonBack;
+    ThemeButtonBack.Y := Round(ScrollArea.Y + ScrollArea.H) + Theme.OptionsSub.GridBackGap;
+    ThemeText := Theme.OptionsSub.GridDetailText;
+    ThemeText.Size := Theme.OptionsSub.GridTextSize;
+    ThemeText.X := ThemeButtonBack.X + ThemeButtonBack.W + Theme.OptionsSub.GridGap;
+    ThemeText.Y := ThemeButtonBack.Y + (ThemeButtonBack.H - ThemeText.Size) div 2;
+    ThemeText.Align := 0;
+    ThemeText.Text := '';
+    ThemeText.W := 0;
+    ThemeText.H := 0;
+    if ScrollArea.X + ScrollArea.W - ThemeText.X > 200 then
+    begin
+      AddText(ThemeText);
+      GridDetail := Text[High(Text)];
+      GridDetail.SingleLineWidth := ScrollArea.X + ScrollArea.W - ThemeText.X;
+    end;
+  end;
   AddButton(ThemeButtonBack);
   if Length(ThemeButtonBack.Text) = 0 then
     AddButtonText(20, 3, Theme.Options.Description[OPTIONS_DESC_INDEX_BACK])
   else
     Button[High(Button)].Text[0].Text := Theme.Options.Description[OPTIONS_DESC_INDEX_BACK];
   Interaction := 0;
+  if not IsSelectable(0) then InteractNext;
+end;
 
+// Use the measured list, including any optional rows. Never shrink a page that
+// already fits. A heading spans the grid, a submenu occupies one normal cell.
+procedure TOptionsMenu.FitOptions(Count: integer; var MenuHeight, ViewHeight: integer; out Compact: boolean);
+var
+  Row, Column: array of integer;
+  I, Rows, Col, FirstRow, CellWidth, RowH, Gap, FontSize, X, Y: integer;
+  Headings, SectionGap: integer;
+  Section: array of integer;
+  Slide: TSelectSlide;
+  Btn: TButton;
+begin
+  Compact := false;
+  with Theme.OptionsSub do
+  begin
+    if (GridColumns < 2) or (GridGap < 0) or (GridGap > 100) then Exit;
+    CellWidth := (SelectS.W + SelectS.SkipX + SelectS.SBGW - GridGap) div 2;
+    if CellWidth < 200 then Exit;
+    SetLength(Row, Count);
+    SetLength(Column, Count);
+    Rows := 0;
+    Col := 0;
+    for I := 0 to Count - 1 do
+    begin
+      if I = FirstColumnStart then Break;
+      // Dynamic pages can return to a single column when controls disappear.
+      if (MenuHeight <= ViewHeight) or
+         ((Widgets[I] is TSelectSlide) and TSelectSlide(Widgets[I]).FullWidth) or
+         ((Widgets[I] is TButton) and not Assigned(TButton(Widgets[I]).SubmenuArrow)) then
+      begin
+        if Col > 0 then Inc(Rows);
+        Col := 0;
+        Column[I] := -1;
+        Row[I] := Rows;
+        Inc(Rows);
+      end
+      else
+      begin
+        Column[I] := Col;
+        Row[I] := Rows;
+        Col := 1 - Col;
+        if Col = 0 then Inc(Rows);
+      end;
+    end;
+    if Col > 0 then Inc(Rows);
+
+    // Separate lists flow down their respective columns after any paired rows.
+    // The creation order remains the keyboard navigation order.
+    if (FirstColumnStart >= 0) and (SecondColumnStart >= FirstColumnStart) then
+    begin
+      FirstRow := Rows;
+      for I := FirstColumnStart to Count - 1 do
+      begin
+        Column[I] := Ord(I >= SecondColumnStart);
+        if Column[I] = 0 then Row[I] := FirstRow + I - FirstColumnStart
+        else Row[I] := FirstRow + I - SecondColumnStart;
+        Rows := Max(Rows, Row[I] + 1);
+      end;
+    end;
+
+    RowH := SelectS.H;
+    Gap := WidgetVSpacing;
+    FontSize := SelectS.TextSize;
+    if Rows * (RowH + Gap) - Gap > ViewHeight then
+    begin
+      if (GridY < 0) or (GridHeight < GridRowHeight) or (GridHeight > 600) or
+         (GridY > 600 - GridHeight) or (GridRowHeight < 16) or
+         (GridTextSize < 12) or (GridTextSize > GridRowHeight) or
+         (GridRowGap < 0) or (GridRowGap > 40) then Exit;
+      Compact := true;
+      // Some themes provide a taller grid area. Keep regular rows if they
+      // fit there, reducing spacing before reducing the type size.
+      if Rows * RowH + (Rows - 1) * GridRowGap <= GridHeight then
+        Gap := Min(Gap, (GridHeight - Rows * RowH) div Max(1, Rows - 1))
+      else
+      begin
+        RowH := GridRowHeight;
+        Gap := Min(GridRowGap, Max(1, (GridHeight - Rows * RowH) div Max(1, Rows - 1)));
+        FontSize := GridTextSize;
+      end;
+      ViewHeight := GridHeight;
+      ScrollArea.Y := GridY;
+    end;
+    MenuHeight := Rows * (RowH + Gap) - Gap;
+    // Spend spare height between groups before increasing space within a group.
+    SetLength(Section, Count);
+    Headings := 0;
+    for I := 1 to Count - 1 do
+    begin
+      if I <> SecondColumnStart then Section[I] := Section[I - 1];
+      if (Widgets[I] is TButton) and not TButton(Widgets[I]).Selectable then
+        Inc(Section[I]);
+      Headings := Max(Headings, Section[I]);
+    end;
+    SectionGap := Max(0, Min(GridSectionGap, (ViewHeight - MenuHeight) div Max(1, Headings)));
+    Inc(MenuHeight, SectionGap * Headings);
+    for I := 0 to Count - 1 do
+    begin
+      X := SelectS.X + Max(0, Column[I]) * (CellWidth + GridGap);
+      Y := Round(ScrollArea.Y) + Row[I] * (RowH + Gap) + Section[I] * SectionGap;
+      Widgets[I].YInit := Y;
+      if Widgets[I] is TSelectSlide then
+      begin
+        Slide := TSelectSlide(Widgets[I]);
+        Slide.GridSize := FontSize;
+        if Column[I] < 0 then
+        begin
+          Slide.SkipX := SelectS.SkipX;
+          Slide.SBGW := SelectS.SBGW;
+          Slide.Texture.W := SelectS.W;
+        end
+        else
+        begin
+          Slide.SkipX := GridSkipX;
+          Slide.SBGW := Round(CellWidth * GridValuePercent / 100);
+          Slide.Texture.W := CellWidth - Slide.SBGW - Slide.SkipX;
+        end;
+        Slide.Tex_SelectS_ArrowL.W := Slide.Tex_SelectS_ArrowL.W * RowH / Max(1, Slide.Texture.H);
+        Slide.Tex_SelectS_ArrowL.H := Slide.Tex_SelectS_ArrowL.H * RowH / Max(1, Slide.Texture.H);
+        Slide.Tex_SelectS_ArrowR.W := Slide.Tex_SelectS_ArrowL.W;
+        Slide.Tex_SelectS_ArrowR.H := Slide.Tex_SelectS_ArrowL.H;
+        Slide.Texture.H := RowH;
+        Slide.TextureSBG.H := RowH;
+        Slide.OneItemOnly := true;
+        Slide.X := X;
+        Slide.Y := Y;
+        if Column[I] >= 0 then Slide.Text.X := X + GridPadding;
+        if Length(Slide.TextOpt) = 1 then
+        begin
+          Slide.TextOpt[0].X := Slide.TextureSBG.X + Slide.TextureSBG.W / 2;
+          Slide.FitGridText;
+        end
+        else
+        begin
+          Slide.GenLines;
+          Slide.SelectedOption := Slide.SelectOptInt;
+        end;
+      end
+      else if Widgets[I] is TButton then
+      begin
+        Btn := TButton(Widgets[I]);
+        Btn.H := RowH;
+        if Column[I] >= 0 then Btn.W := CellWidth
+        else Btn.W := SelectS.W + SelectS.SkipX + SelectS.SBGW;
+        if not Btn.Selectable then
+        begin
+          Btn.DeselectInt := Btn.DeselectInt * GridHeaderIntensity;
+          Btn.Texture.Int := Btn.DeselectInt;
+          Btn.DeSelectTexture.Int := Btn.DeselectInt;
+        end;
+        Btn.DeSelectTexture.W := Btn.W;
+        Btn.DeSelectTexture.H := Btn.H;
+        if Length(Btn.Text) > 0 then
+        begin
+          Btn.Text[0].Size := FontSize;
+          Btn.TextOffset[0].Y := (RowH - FontSize) div 2;
+          if Btn.Selectable and (Btn.Text[0].Align = 1) then Btn.TextOffset[0].X := Round(Btn.W / 2)
+          else if Btn.Selectable then Btn.TextOffset[0].X := GridPadding
+          else
+          begin
+            Btn.Text[0].Style := 1;
+            Btn.Text[0].Align := 0;
+            Btn.TextOffset[0].X := GridPadding;
+          end;
+        end;
+        Btn.X := X;
+        Btn.Y := Y;
+      end;
+    end;
+  end;
+end;
+
+function TOptionsMenu.AddSubmenu(const Caption: UTF8String): integer;
+var Btn: TButton;
+begin
+  Result := AddButton(Caption);
+  Btn := Button[Result];
+  if Length(Btn.Text) > 0 then
+  begin
+    Btn.Text[0].Align := 0;
+    Btn.TextOffset[0].X := Theme.OptionsSub.GridSubmenuInset;
+    Btn.Text[0].X := Btn.X + Theme.OptionsSub.GridSubmenuInset;
+  end;
+  if Assigned(UGraphic.Tex_SelectS_ArrowR) then
+  begin
+    Btn.SubmenuArrow := UGraphic.Tex_SelectS_ArrowR.Clone;
+    if Theme.OptionsSub.SelectS.ArrowW > 0 then Btn.SubmenuArrow.W := Theme.OptionsSub.SelectS.ArrowW;
+    if Theme.OptionsSub.SelectS.ArrowH > 0 then Btn.SubmenuArrow.H := Theme.OptionsSub.SelectS.ArrowH;
+  end;
 end;
 
 function TOptionsMenu.AddSelectSlide(const Text: UTF8String; var Data: integer; const Values: array of UTF8String): integer;
@@ -2287,6 +2506,7 @@ var
   NumWidgets: integer;
 begin
   But := Theme.OptionsSub.Button;
+  But.Text := Copy(But.Text);
   But.Y := YNextWidget;
   if (Length(But.Text) > 0) then
     But.Text[0].Text := Language.Translate(Text);
@@ -2309,7 +2529,21 @@ end;
 function TOptionsMenu.DrawFG;
 var
   J: integer;
+  Detail: UTF8String;
+  Slide: TSelectSlide;
 begin
+  if Assigned(GridDetail) then
+  begin
+    Detail := '';
+    if (SelInteraction >= 0) and (SelInteraction < Length(Interactions)) and
+       (Interactions[SelInteraction].Typ = iSelectS) then
+    begin
+      Slide := SelectsS[Interactions[SelInteraction].Num];
+      if (Slide.SelectOptInt >= 0) and (Slide.SelectOptInt < Length(Slide.TextOptT)) then
+        Detail := Slide.Text.Text + '  -  ' + Slide.TextOptT[Slide.SelectOptInt];
+    end;
+    if GridDetail.Text <> Detail then GridDetail.Text := Detail;
+  end;
   for J := 0 to High(Statics) do
     Statics[J].Draw;
   for J := 0 to High(Text) do
