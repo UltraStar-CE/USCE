@@ -178,24 +178,21 @@ test('a provider-cancelled run needs both recorded Mac evidence and valid siblin
   assert.deepEqual(f.retried, [{...repo, run_id: run.id}]);
 });
 
-test('capacity retries back off and respect the 30-day and 50-rerun GitHub limits', () => {
-  for (const [attempt, delay] of [[1, 30], [2, 60], [3, 120], [7, 1440], [50, 1440]]) {
-    const r = {...run, run_attempt: attempt, run_started_at: ago(delay + 20), created_at: ago(delay + 100)};
-    assert.equal(dueAt({...r, updated_at: ago(delay)}, now), now);
-    assert.equal(dueAt({...r, updated_at: ago(delay - 1)}, now), undefined);
+test('scheduled retries stay 30 minutes apart even after repeated capacity misses', () => {
+  for (const attempt of [1, 2, 3, 14, 50]) {
+    const r = {...run, run_attempt: attempt, run_started_at: ago(30), updated_at: ago(15)};
+    assert.equal(dueAt(r, now - 1), undefined);
+    assert.equal(dueAt(r, now), now);
   }
+});
+
+test('reject invalid runs and respect the 30-day and 50-rerun GitHub limits', () => {
   for (const patch of [{created_at: ago(30 * 1440)}, {run_attempt: 51}, {run_attempt: 0},
     {status: 'in_progress'}, {conclusion: 'timed_out'}, {conclusion: 'success'}, {updated_at: null},
     {run_started_at: null}, {run_started_at: 'invalid'}, {created_at: 'invalid'}, {run_started_at: ago(60)},
     {run_started_at: ago(191)}, {updated_at: ago(-1)}]) {
     assert.equal(dueAt({...run, ...patch}, now), undefined);
   }
-});
-
-test('a 17-minute allocation failure waits until 50 minutes after this attempt started', () => {
-  const r = {...run, run_attempt: 1, created_at: ago(50), run_started_at: ago(50), updated_at: ago(33)};
-  assert.equal(dueAt(r, now - 1), undefined);
-  assert.equal(dueAt(r, now), now);
 });
 
 test('leave queued and running builds alone even after a day', async () => {
