@@ -37,6 +37,7 @@ type
     FReady: boolean;
     procedure MediaRequest(Message: TJSONObject);
     procedure CancelMedia(const Id: string);
+    procedure FailMedia(Id: string);
     function NowUs: int64;
     function Send(Message: TJSONObject): boolean;
     procedure Deliver(Message: TJSONObject);
@@ -381,6 +382,15 @@ begin
  if Transfer.CoverRunning then FCancelledCovers.Add(Transfer)
  else Transfer.Free;
 end;
+procedure TRemoteRelayProtocol.FailMedia(Id: string);
+var Error: TJSONObject;
+begin
+ // Keep the ID by value when removing it from FTransfers. The native peer
+ // releases its own slot on this terminal reply, even under backpressure.
+ CancelMedia(Id);
+ Error := TJSONObject.Create(['type', 'song.preview.error', 'requestId', Id, 'reason', 'media_read_failed']);
+ try Send(Error); finally Error.Free; end;
+end;
 procedure TRemoteRelayProtocol.MediaRequest(Message: TJSONObject);
 var Id, Path, Mime, Ext: string; First, Last: int64; Value: TJSONData;
     IsCover: boolean;
@@ -488,12 +498,7 @@ begin
   if Direct or Message.Get('creditEnabled', false) then
     Transfer.RequireCredit(NowUs, Direct and (GameAudio or (Message.Get('purpose', '') = 'song-preview')));
   FTransfers.AddObject(Id, Transfer);
-  if EvictId <> '' then
-  begin
-    CancelMedia(EvictId);
-    Error := TJSONObject.Create(['type', 'song.preview.error', 'requestId', EvictId, 'reason', 'media_read_failed']);
-    try Send(Error); finally Error.Free; end;
-  end;
+  if EvictId <> '' then FailMedia(EvictId);
  except
   // Do not expose local filenames from filesystem exception messages.
   Error := TJSONObject.Create(['type', 'song.preview.error', 'requestId', Id, 'reason', 'media_unavailable']);
@@ -501,7 +506,7 @@ begin
  end;
 end;
 procedure TRemoteRelayProtocol.TickMedia;
-var Transfer: TRemoteMediaTransfer; Id: string; Error, Pending: TJSONObject;
+var Transfer: TRemoteMediaTransfer; Id: string; Pending: TJSONObject;
     I: integer;
 begin
  for I := FCancelledCovers.Count - 1 downto 0 do
@@ -517,9 +522,7 @@ begin
   if Transfer.Done then CancelMedia(Id)
   else FTransfers.Move(0, FTransfers.Count - 1);
  except
-  CancelMedia(Id);
-  Error := TJSONObject.Create(['type', 'song.preview.error', 'requestId', Id, 'reason', 'media_read_failed']);
-  try Send(Error); finally Error.Free; end;
+  FailMedia(Id);
  end;
 end;
 
@@ -741,7 +744,7 @@ begin
         (Message.Get('songId', -1) <> FPlayingSongId))) then
       for I := FTransfers.Count - 1 downto 0 do
         if TRemoteMediaTransfer(FTransfers.Objects[I]).GameAudio then
-          CancelMedia(FTransfers[I]);
+          FailMedia(FTransfers[I]);
     if Kind = 'song.started' then
     begin
       FPlayingSongId := Message.Get('songId', -1);

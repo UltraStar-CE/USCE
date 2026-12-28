@@ -231,6 +231,24 @@ var
   Bytes: RawByteString;
   First, I, J: integer;
 
+  procedure CheckTerminals(Seq, Offset: integer);
+  var K: integer; Reply: TJSONObject; Pending: TStringList;
+  begin
+    Pending := TStringList.Create;
+    try
+      for K := Offset to Probe.Sent.Count - 1 do
+      begin
+        Reply := Probe.Sent.Objects[K];
+        if Reply.Get('type', '') = 'song.preview.error' then
+          Pending.Add(Reply.Get('requestId', ''));
+      end;
+      Assert(Pending.Count = 16, 'Native live slots not released');
+      for K := 1 to 16 do
+        Assert(Pending.IndexOf('peer:' + IntToStr((K+3) div 4) +
+          ':live' + IntToStr(Seq) + '-' + IntToStr(K)) >= 0, 'Wrong native live slot released');
+    finally Pending.Free; end;
+  end;
+
   procedure Request(Seq, Song: integer; const Source, Expected: string);
   begin
     Relay('{"type":"song.preview.request","purpose":"game-audio","requestId":"live","songId":' +
@@ -288,9 +306,11 @@ begin
     // Live audio can pause indefinitely, but only for the current song.
     for J := 23 to 25 do
     begin
+      First := Probe.Sent.Count;
       Start := TJSONObject.Create(['type', 'song.started', 'songId', 7, 'songSeq', J,
         'audioPath', MediaPath]);
       try Assert(Adapter.FromGame(Start)); finally Start.Free; end;
+      if J = 24 then CheckTerminals(J-1, First);
       First := Probe.Sent.Count;
       for I := 1 to 16 do
         Relay('{"type":"song.preview.request","purpose":"game-audio","audioSource":"audio",' +
@@ -300,6 +320,7 @@ begin
       if J = 23 then Continue;
       if J = 24 then Game('{"type":"audio.stop"}')
       else Game('{"type":"song.ended","songSeq":' + IntToStr(J) + '}');
+      CheckTerminals(J, First);
       First := Probe.Sent.Count;
       Relay('{"type":"song.preview.request","purpose":"song-list","requestId":"peer:5:list"}');
       Assert(Probe.Sent.Count = First, 'Stopped song held live slots');
