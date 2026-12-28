@@ -39,6 +39,21 @@ begin
       for I := 0 to High(Items) do
         if Items[I].SongID <> I then raise Exception.Create('Changed song identity');
     end;
+    for I := 0 to High(CatSongs.Song) do CatSongs.Song[I].Free;
+    SetLength(CatSongs.Song, 0);
+    PlaylistMan.LoadPlayLists;
+    PlaylistMan.SavePlayList(0);
+    AddSong('Björk', 'Two: reprise');
+    AddSong('A:B', 'One');
+    AddSong('#Band', 'Two');
+    AddSong('Ж:Z', 'Encore : live');
+    PlaylistMan.LoadPlayLists;
+    with PlaylistMan.Playlists[0] do
+    begin
+      if Length(Items) <> 4 then raise Exception.Create('Song count after offline save');
+      for I := 0 to High(Items) do
+        if Items[I].SongID <> I then raise Exception.Create('Changed song identity after offline save');
+    end;
     AddSong('Björk', 'Two : reprise');
     AssignFile(Legacy, PlaylistPath.Append(PlaylistMan.Playlists[0].Filename).ToNative);
     Rewrite(Legacy);
