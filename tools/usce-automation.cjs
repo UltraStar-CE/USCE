@@ -1,4 +1,5 @@
 'use strict';
+const {quietReferences} = require('./source-references.cjs');
 const {upstreamCutoff} = require('./upstream-age.cjs');
 
 // This module runs only from the trusted default branch, never a PR checkout.
@@ -11,7 +12,7 @@ const SHA = /^[a-f0-9]{40}$/;
 const bounded = (x, max = 24000) => String(x || '').slice(0, max);
 function upstreamAuthorCredit(input) {
   return typeof input.authorLogin === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(input.authorLogin)
-    ? '@' + input.authorLogin : bounded(input.author?.name || 'see the linked source commit', 200);
+    ? '`' + input.authorLogin + '`' : quietReferences(bounded(input.author?.name || 'see the linked source commit', 200));
 }
 const repoParts = repo => { const [owner, name] = repo.split('/'); return {owner, repo: name}; };
 
@@ -51,6 +52,7 @@ async function openDraft(github, context, base, branch, files, title, body, {reo
     return prior;
   }
   validateCandidateProse(title + '\n' + body);
+  body = quietReferences(body);
   const now = await github.rest.git.getRef({...repo, ref: 'heads/' + base.branch});
   if (now.data.object.sha !== base.sha) throw Error('Default branch changed; rerun against its new head');
   // Refuse replacement of symlinks, submodules, directories, or executable files.
@@ -272,7 +274,7 @@ async function publish({github, context, core}, taskText, resultText) {
     const r = await github.rest.pulls.get({...context.repo, pull_number: task.number});
     if (r.data.state !== 'open' || r.data.head.sha !== task.head) throw Error('PR changed; discard stale review');
     await github.rest.pulls.createReview({...context.repo, pull_number: task.number, commit_id: task.head,
-      event: 'COMMENT', body: 'Automated advisory review for ' + task.head + '\n\n' + result.summary + validation +
+      event: 'COMMENT', body: 'Automated advisory review for ' + task.head + '\n\n' + quietReferences(result.summary + validation) +
         '\n\nThis is not a human approval.'});
     return;
   }
@@ -299,7 +301,7 @@ async function publish({github, context, core}, taskText, resultText) {
   const branch = 'automation/candidate-' + identity + (task.kind === 'issue' ? '-' + task.base.sha.slice(0, 8) : '');
   const body = 'AI-generated proposal for human review.\n\n' + result.summary + validation +
     (task.kind === 'issue' ? '\n\nRelated issue #' + task.number + '. Reporter confirmation is pending a test build or testing instructions.' :
-      '\n\nAdapted from ' + task.input.source + '. Upstream author: ' + upstreamAuthorCredit(task.input) + '. We retain original authorship and credit in adaptation commits; omitted changes and compatibility adjustments are recorded during review.') +
+      '\n\nAdapted from ' + task.input.source + '. Upstream author: ' + upstreamAuthorCredit(task.input) + '. The credit identifies the source patch only. Record USCE adaptations separately under their actual authors.') +
     '\n\nThe agent has not executed this candidate. Tests and provenance still need human verification.';
   const pr = await openDraft(github, context, task.base, branch, result.files, 'Candidate for ' + identity, body);
   core.notice('Candidate PR: ' + pr.html_url);

@@ -7,6 +7,7 @@ interface
 uses UMedleySelection, USong;
 
 type
+  TPartyMedleySongs = array of TSong;
   TPartySongPool = class
   private
     FSelectedMedley: TMedleySongIndices;
@@ -19,7 +20,7 @@ type
     procedure ClearSelection;
     function Prepare(Mode: TSingMode): UTF8String;
     function Pick(Mode: TSingMode; AllCategories: boolean; out ErrorReason: UTF8String; Previous: TSong = nil): integer;
-    function HasMedley: boolean;
+    function MedleySongs: TPartyMedleySongs;
     function PreparePlayback(var Mode: TSingMode): boolean;
   end;
 
@@ -27,7 +28,9 @@ function PartySongEligible(Mode: TSingMode; Song: TSong): boolean;
 
 function PartyPoolHasVoices(VoiceCount: integer): boolean;
 
-procedure LimitPartySongChoice;
+function MedleyReplaced(const Previous, Current: array of TSong): boolean;
+
+procedure LimitPartySongChoice(KeepSearch: boolean = true);
 
 implementation
 
@@ -41,7 +44,7 @@ begin
 end;
 
 // Intersect search results with the round's category, playlist and voice limits.
-procedure LimitPartySongChoice;
+procedure LimitPartySongChoice(KeepSearch: boolean);
 var
   Allowed: array of boolean;
   I: integer;
@@ -52,7 +55,7 @@ begin
   for I := 0 to High(Allowed) do
     // With tabs enabled an empty query normally exposes only category tiles.
     CatSongs.Song[I].Visible := Allowed[I] and
-      ((CatSongs.CatNumShow = -1) or CatSongs.Song[I].Visible);
+      (not KeepSearch or (CatSongs.CatNumShow = -1) or CatSongs.Song[I].Visible);
   CatSongs.CatNumShow := -2;
   CatSongs.ResetVisibleIndexCache;
 end;
@@ -160,9 +163,29 @@ begin
   FSelectedMedley := nil;
 end;
 
-function TPartySongPool.HasMedley: boolean;
+function TPartySongPool.MedleySongs: TPartyMedleySongs;
+var
+  I: integer;
 begin
-  Result := Length(FSelectedMedley) > 0;
+  Result := nil;
+  SetLength(Result, Length(FSelectedMedley));
+  for I := 0 to High(FSelectedMedley) do
+    Result[I] := CatSongs.Song[FSelectedMedley[I]];
+end;
+
+// A draw contains distinct songs. Shuffling the same set costs no joker.
+function MedleyReplaced(const Previous, Current: array of TSong): boolean;
+var
+  Song: TSong;
+  I: integer;
+begin
+  for Song in Current do
+  begin
+    I := 0;
+    while (I < Length(Previous)) and (Previous[I] <> Song) do Inc(I);
+    if I = Length(Previous) then Exit(true);
+  end;
+  Result := false;
 end;
 
 function TPartySongPool.Pick(Mode: TSingMode; AllCategories: boolean; out ErrorReason: UTF8String; Previous: TSong): integer;

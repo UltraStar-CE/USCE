@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "ready": true,
-  "trigger": "upstream-bugfix",
-  "date": "2026-12-19",
+  "trigger": "manual",
+  "date": "2026-12-27",
   "upstream": {
     "tag": "v2026.12.1",
     "sha": "3482db347fbaac51cb4273b2d796892b2e6bc22b"
@@ -15,6 +15,6 @@
   },
   "themes": {
     "repository": "UltraStar-CE/Themes",
-    "sha": "796cb2aed57354b1731fae3004ac9b7546af0760"
+    "sha": "cf309dd6f2002c1bbd618348906c1eb257fba9bc"
   }
 }

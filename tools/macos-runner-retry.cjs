@@ -111,8 +111,8 @@ function dueAt(run, now, completed) {
         run.event === 'pull_request' && run.conclusion === 'failure') return updated;
     return;
   }
-  const delay = Math.min(30 * minute * 2 ** (run.run_attempt - 1), day);
-  const due = Math.max(started + 50 * minute, updated + delay);
+  // A capacity miss typically consumes half of the 30-minute schedule already.
+  const due = started + 30 * minute;
   if (due <= now) return due;
 }
 
@@ -137,7 +137,8 @@ async function recoverMacCapacity({github, context, core, now = Date.now}) {
     const mainTime = dueAt(main, now());
     if (mainTime !== undefined) due.push({run: main, time: mainTime});
   }
-  due.sort((a, b) => a.time - b.time || a.run.id - b.run.id);
+  due.sort((a, b) => a.time - b.time ||
+    Date.parse(a.run.updated_at) - Date.parse(b.run.updated_at) || a.run.id - b.run.id);
 
   let retries = 0;
   for (const {pr, run} of due) {

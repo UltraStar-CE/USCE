@@ -82,7 +82,7 @@ File section: `[Game]`. Most settings are under **Options → Game**.
 | `Sorting` | `Edition`, `Genre`, `Language`, `Folder`, `Title`, `Artist`, `Artist2`, `Year`, `Year Reversed`, `Decade`; `Artist` | Organizes the collection. Some choices depend on song metadata. |
 | `ShowScores` | `Off`, `When exists`, `On`; `On` | Whether scores appear in the song browser. |
 | `AVDelay` | Integer milliseconds; `0` | Audio/video timing compensation. Adjust in small steps using a familiar song. |
-| `MicDelay` | Integer milliseconds, normally nonnegative; `140` | Compensates for microphone input delay when matching notes. |
+| `MicDelay` | Integer milliseconds, normally nonnegative; `140` | Default microphone delay for a driver without a saved value. A saved `[Record.<driver>]` delay takes precedence. |
 | `Debug` | `Off`, `On`; `Off` | Additional diagnostic logging. |
 | `ShowWebScore` | Installed website definition name; first available | Website score source when definitions are installed. Prefer the score screen's selection. |
 
@@ -136,13 +136,33 @@ numbers. `Off` is accepted as a legacy volume value for zero.
 
 ## Microphones
 
-Prefer **Options → Record** for device and channel assignments. Mic boost and
-Threshold are on the Record page too. All are stored in `[Record]`.
+Use **Options → Record** to choose an input driver and assign microphone
+channels. Each driver keeps its own assignments and delay. Mic boost and
+threshold apply to every driver.
+
+On Windows, starting PortAudio can initialize installed ASIO drivers even
+when you choose PortAudio WASAPI. Choose SDL to avoid that scan.
+PortAudio can open only one ASIO interface at a time. Assign all ASIO
+microphones to channels on that interface, or choose WASAPI or SDL to use
+multiple interfaces. WASAPI retries an interrupted stream on the original
+endpoint once a second. If Windows assigns a new endpoint, rescan devices.
+
+If USCE exits while starting a PortAudio driver, it skips PortAudio on
+subsequent starts and rescans. Select a working driver in Options > Record
+to clear the guard.
 
 | Key in `[Record]` | Values; default | What it does |
 | --- | --- | --- |
+| `AudioInput` | `SDL` on new installs, or a supported driver such as `PortAudio.ASIO` | Preferred driver. After a temporary fallback, a rescan retries it. |
+| `ConfigVersion` | `2` | USCE copies older assignments from `[Record]` into driver sections and keeps the original keys. Leave this value unchanged. |
 | `MicBoost` | `Off`, `+6dB`, `+12dB`, `+18dB`; `Off` | Amplifies microphone input. Check the system input level first. |
 | `Threshold` | `5%`, `10%`, `15%`, `20%`, `25%`, `30%`, `40%`, `60%`; `10%` | Minimum level for pitch detection. Lower values pick up quieter singing and more background noise. |
+
+For example, SDL stores device settings in `[Record.SDL]`.
+
+| Key in `[Record.<driver>]` | Values; default | What it does |
+| --- | --- | --- |
+| `MicDelay` | Milliseconds, defaults to `[Game]` MicDelay | Compensates for input delay when matching notes. |
 | `DeviceName[n]` | Exact device name; no saved devices initially | Identifies device `n`. Let the Record menu write the name. |
 | `Input[n]` | Device-specific integer; `0` | Selected input for device `n`. Available inputs depend on the audio backend. |
 | `Latency[n]` | Milliseconds, or `-1` for automatic; `-1` | Requested device latency where supported by the backend. |
@@ -295,6 +315,19 @@ files. Do not paste their sections into `config.ini`.
 Party uses native modes. The game ignores legacy `.usdx` files and the
 `plugins` folder. Existing plugin files stay on disk during upgrades and
 uninstall.
+
+The `[Party]` section controls jokers independently of score saving.
+
+| Key | Values and default | Effect |
+| --- | --- | --- |
+| `Jokers` | `0` to `5`, default `5` | Starting balance per team. |
+| `JokerChoice` | `Random` (default), `Choose` | Draw a replacement or let the team pick a song from the round's pool. |
+| `JokerCost` | `Always` (default), `Scored` | Charge one joker per replacement, or only when a current singer has a saved solo score for the song being skipped. |
+
+With `Scored`, the game checks the current singers by name. When none has a
+saved score, skips are unlimited even at zero jokers. New names and disabled
+score saving can therefore make many songs free to skip. Medleys always use
+random draws and cost one joker only when the set of songs changes.
 
 `[Party] Reactions` enables phone reactions during singing (off by default).
 `[PartyRandomOptions]` stores the accepted random round settings by option key.
