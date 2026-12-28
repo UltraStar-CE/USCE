@@ -1,4 +1,4 @@
-"""Check Syncer port discovery and search without accessing a user's Syncer."""
+"""Check Syncer port and folder discovery and search without accessing a user's Syncer."""
 import os
 from pathlib import Path
 import shutil
@@ -17,12 +17,18 @@ class SyncerTests(unittest.TestCase):
         source = (base / 'USyncerWeb.pas').read_text(encoding='utf-8')
         songs = (base / 'USongs.pas').read_text(encoding='utf-8')
         probe = '''program Probe; {$mode Delphi}{$H+}
-uses SysUtils, StrUtils, Classes{$IFDEF LINUX}, IniFiles{$ENDIF};
+{$IFDEF DARWIN}{$linkframework CoreFoundation}{$ENDIF}
+uses SysUtils, StrUtils, Classes{$IFDEF LINUX}, IniFiles{$ENDIF}
+  {$IFDEF DARWIN}, MacTypes, CFBase, CFString, CFPreferences{$ENDIF};
 type
 ''' + songs[songs.index('  TSongFilter ='):songs.index('  TSongFilterMask =')] + '''
 const Prefix = '2026-12-01 [INFO] [webserver.py:381, MainThread] ';
       Start = Prefix + 'Webserver is now running on http://127.0.0.1:';
 var FRows: TSongFilterRows;
+{$IFDEF DARWIN}
+    Domain: UTF8String;
+    App, Key, Folder: CFStringRef;
+{$ENDIF}
 ''' + source[source.index('function LoggedPort'):source.index('function ConfiguredSyncerPort')] + \
             (source[source.index('function ConfiguredSyncerPort'):source.index('function TResponseBuffer.Write')]
              if sys.platform.startswith('linux') else '') + \
@@ -40,6 +46,20 @@ begin
   if RunningSyncerPort <> StrToInt(ParamStr(1)) then Halt(6);
   {$IFDEF LINUX}
   if ConfiguredSyncerPort <> 50123 then Halt(7);
+  if LinuxSyncerSetting('General', 'song_dir') <> ParamStr(2) then Halt(8);
+  {$ENDIF}
+  {$IFDEF DARWIN}
+  Domain := 'org.ultrastar-ce.test.' + ExtractFileName(ParamStr(2));
+  App := CFStringCreateWithCString(nil, PAnsiChar(Domain), kCFStringEncodingUTF8);
+  Key := CFStringCreateWithCString(nil, 'song_dir', kCFStringEncodingUTF8);
+  Folder := CFStringCreateWithCString(nil, PAnsiChar(ParamStr(2)), kCFStringEncodingUTF8);
+  CFPreferencesSetAppValue(Key, Folder, App);
+  if MacSyncerFolder(Domain) <> ParamStr(2) then Halt(8);
+  CFPreferencesSetAppValue(Key, nil, App);
+  if MacSyncerFolder(Domain) <> '' then Halt(9);
+  CFRelease(Folder);
+  CFRelease(Key);
+  CFRelease(App);
   {$ENDIF}
 end.
 '''
@@ -50,6 +70,8 @@ end.
             exe = path / ('probe.exe' if os.name == 'nt' else 'probe')
             env = dict(os.environ, HOME=temp, LOCALAPPDATA=temp)
             env.pop('XDG_DATA_HOME', None)
+            folder = path / 'Songs, Café' / path.name
+            folder.mkdir(parents=True)
             if os.name == 'nt':
                 root = path / 'bohning'
             elif sys.platform == 'darwin':
@@ -59,7 +81,7 @@ end.
                 env['XDG_CONFIG_HOME'] = str(path / 'config')
                 config = path / 'config/bohning/usdb_syncer.conf'
                 config.parent.mkdir(parents=True)
-                config.write_text('[webserver]\nport=50123\n', encoding='utf-8')
+                config.write_text(f'[General]\nsong_dir="{folder}"\n[webserver]\nport=50123\n', encoding='utf-8')
 
             def check(data_dir):
                 log = data_dir / 'usdb_syncer/usdb_syncer.log'
@@ -67,12 +89,14 @@ end.
                 prefix = '[INFO] [webserver.py:381, MainThread] Webserver '
                 log.write_text('x' * 2100000 + '\n' + prefix +
                                'is now running on http://192.168.0.50:56443\n', encoding='utf-8')
-                subprocess.run([str(exe), '56443'], env=env, cwd=path, check=True, timeout=10)
+                subprocess.run([str(exe), '56443', str(folder)], env=env, cwd=path, check=True, timeout=10)
                 with log.open('a', encoding='utf-8') as stream:
                     stream.write(prefix + 'was stopped.\n')
-                subprocess.run([str(exe), '0'], env=env, cwd=path, check=True, timeout=10)
+                subprocess.run([str(exe), '0', str(folder)], env=env, cwd=path, check=True, timeout=10)
 
             check(root)
             if sys.platform.startswith('linux'):
                 env['XDG_DATA_HOME'] = str(path / 'xdg')
+                del env['XDG_CONFIG_HOME']
+                (path / 'config').rename(path / '.config')
                 check(path / 'xdg')

@@ -44,13 +44,14 @@ uses
   sdl2;
 
 type
+  TSyncerFolderReason = (sfEnable, sfManual, sfDownload);
   TScreenOptionsAdvanced = class(TOptionsMenu)
     private
       PartyPage, RandomPage: boolean;
       RandomMenu: TScreenOptionsAdvanced;
       PartyButton, JokerCountSlide: integer;
       SyncerPortButton, SyncerFolderButton: integer;
-      SyncerFolder: IPath;
+      SyncerFolder, DeclinedSyncerFolder: IPath;
       Schema: TPartyModeOptions;
       Settings, Indices, Slides: TPartyOptionValues;
       ShowInSetup: array of boolean;
@@ -60,6 +61,7 @@ type
       procedure UpdatePartyValue;
     public
       procedure UpdateSyncerPort;
+      procedure OfferSyncerFolder(Reason: TSyncerFolderReason);
       constructor Create; override;
       constructor CreateParty(ForRandomRounds: boolean = false);
       destructor Destroy; override;
@@ -76,13 +78,13 @@ const
 implementation
 
 uses
-  UGraphic, URenderer, UScale, Math,
+  UGraphic, URenderer, UScale, Math, UMenuList, UText,
   UParty, UPartyConfiguredRules,
   UHelp,
   ULanguage,
   ULog,
   UUnicodeUtils,
-  SysUtils, USyncerWeb, USongs;
+  SysUtils, USyncerWeb, USongs, UFilesystem, ULibraryLockdown;
 
 type
   InteractionID = (
@@ -98,13 +100,59 @@ type
   );
 
 procedure SyncerFolderConfirmed(Value: boolean; Data: Pointer);
-var Folder: IPath;
+var
+  Options: TScreenOptionsAdvanced;
+  Folder: IPath;
 begin
-  Folder := ScreenOptionsAdvanced.SyncerFolder;
-  ScreenOptionsAdvanced.SyncerFolder := nil;
-  if not Value or not Assigned(Folder) then Exit;
-  if Folder.IsDirectory and Ini.AddSongDirectory(Folder) then
-    Songs.RequestRefresh(Folder);
+  Options := TScreenOptionsAdvanced(Data);
+  Folder := Options.SyncerFolder;
+  Options.SyncerFolder := nil;
+  if not Value then
+  begin
+    Options.DeclinedSyncerFolder := Folder;
+    Exit;
+  end;
+  if LibraryLockdown.Active then Exit;
+  if Ini.AddSongDirectory(Folder) and not Songs.RequestRefresh(Folder) then
+    Songs.LoadSongList;
+end;
+
+procedure TScreenOptionsAdvanced.OfferSyncerFolder(Reason: TSyncerFolderReason);
+var
+  Folder: IPath;
+  DisplayPath: UTF8String;
+  N: integer;
+begin
+  if LibraryLockdown.Active then Exit;
+  Folder := TSyncerClient.SongFolder;
+  if not Folder.IsSet then
+  begin
+    if Reason = sfManual then ScreenPopupInfo.ShowPopup(Language.Translate('SYNCER_FOLDER_UNKNOWN'));
+    Exit;
+  end;
+  if Ini.HasSongDirectory(Folder) then
+  begin
+    if Reason = sfManual then ScreenPopupInfo.ShowPopup(Language.Translate('SYNCER_FOLDER_INCLUDED'));
+    Exit;
+  end;
+  // Respect a refusal for this folder while still noticing a new download location.
+  if (Reason = sfDownload) and Assigned(DeclinedSyncerFolder) and
+     Folder.Equals(DeclinedSyncerFolder, not FileSystem.IsCaseSensitive) then Exit;
+  SyncerFolder := Folder;
+  // The popup wraps at spaces and treats a backslash followed by n as a line break.
+  DisplayPath := StringReplace(Folder.ToUTF8, PathDelim, '/', [rfReplaceAll]);
+  with ScreenPopupCheck.Text[0] do
+  begin
+    N := LengthUTF8(DisplayPath);
+    while (W > 0) and (N > 1) and
+      (MeasureTextMaxLineWidth(DisplayPath, ResolveThemeFont(FontFile, Font), Style, Size) > W) do
+    begin
+      N := Min(N - 1, 100);
+      DisplayPath := '...' + UTF8Copy(DisplayPath, LengthUTF8(DisplayPath) - N + 1);
+    end;
+  end;
+  ScreenPopupCheck.ShowPopup(Format(Language.Translate('SYNCER_CONFIRM_FOLDER'), [DisplayPath]),
+    @SyncerFolderConfirmed, Self);
 end;
 
 procedure TScreenOptionsAdvanced.UpdateSyncerPort;
@@ -129,6 +177,7 @@ begin
 end;
 
 function TScreenOptionsAdvanced.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
+var WasEnabled: boolean;
 begin
   Result := true;
   if (PressedDown) then
@@ -177,12 +226,7 @@ begin
             end;
             if not PartyPage and (Interactions[SelInteraction].Num = SyncerFolderButton) then
             begin
-              SyncerFolder := TSyncerClient.SongFolder;
-              if SyncerFolder.IsDirectory then
-                ScreenPopupCheck.ShowPopup(Format(Language.Translate('SYNCER_CONFIRM_FOLDER'), [SyncerFolder.ToUTF8]),
-                  @SyncerFolderConfirmed, nil)
-              else
-                ScreenPopupInfo.ShowPopup(Language.Translate('SYNCER_FOLDER_UNKNOWN'));
+              OfferSyncerFolder(sfManual);
               Exit;
             end;
             if not PartyPage and (Interactions[SelInteraction].Num = PartyButton) then
@@ -200,23 +244,15 @@ begin
         InteractNext;
       SDLK_UP :
         InteractPrev;
-      SDLK_RIGHT:
+      SDLK_LEFT, SDLK_RIGHT:
+        if Interactions[SelInteraction].Typ = iSelectS then
         begin
-          if Interactions[SelInteraction].Typ = iSelectS then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractInc;
-            if RandomPage then UpdatePartyValue;
-          end;
-        end;
-      SDLK_LEFT:
-        begin
-          if Interactions[SelInteraction].Typ = iSelectS then
-          begin
-            AudioPlayback.PlaySound(SoundLib.Option);
-            InteractDec;
-            if RandomPage then UpdatePartyValue;
-          end;
+          WasEnabled := Ini.ExternalSongSearch <> 0;
+          AudioPlayback.PlaySound(SoundLib.Option);
+          if PressedKey = SDLK_RIGHT then InteractInc else InteractDec;
+          if RandomPage then UpdatePartyValue;
+          if not PartyPage and not WasEnabled and (Ini.ExternalSongSearch <> 0) then
+            OfferSyncerFolder(sfEnable);
         end;
     end;
   end;

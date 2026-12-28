@@ -42,7 +42,8 @@ implementation
 
 uses SysUtils, StrUtils, UFilterTerms, UUnicodeUtils, Sockets, FPHTTPClient, fpjson, jsonparser, UFilesystem, UIni, ULibraryLockdown
   {$IFDEF WINDOWS}, Registry, Windows{$ENDIF}
-  {$IFDEF LINUX}, IniFiles{$ENDIF};
+  {$IFDEF LINUX}, IniFiles{$ENDIF}
+  {$IFDEF DARWIN}, MacTypes, CFBase, CFString, CFPreferences{$ENDIF};
 
 type
   TResponseBuffer = class(TMemoryStream)
@@ -106,14 +107,64 @@ begin
   end;
 end;
 
-function ConfiguredSyncerPort: integer;
-{$IFDEF WINDOWS}
-var Settings: TRegistry;
-{$ENDIF}
 {$IFDEF LINUX}
+function LinuxSyncerSetting(const Section, Key: string): UTF8String;
 var
   Config: string;
   Settings: TMemIniFile;
+begin
+  Result := '';
+  Config := GetEnvironmentVariable('XDG_CONFIG_HOME');
+  if Config = '' then
+  begin
+    Config := GetEnvironmentVariable('HOME');
+    if Config = '' then Exit;
+    Config := IncludeTrailingPathDelimiter(Config) + '.config';
+  end;
+  Config := IncludeTrailingPathDelimiter(Config) + 'bohning/usdb_syncer.conf';
+  if not FileExists(Config) then Exit;
+  Settings := TMemIniFile.Create(Config, [ifoStripQuotes]);
+  try
+    Result := Settings.ReadString(Section, Key, '');
+  finally
+    Settings.Free;
+  end;
+end;
+{$ENDIF}
+
+{$IFDEF DARWIN}
+// Qt stores native macOS settings in the reverse-domain application preferences.
+function MacSyncerFolder(const Domain: UTF8String): UTF8String;
+var
+  App, Key: CFStringRef;
+  Value: CFPropertyListRef;
+  Buffer: array[0..4095] of AnsiChar;
+begin
+  Result := '';
+  App := CFStringCreateWithCString(nil, PAnsiChar(Domain), kCFStringEncodingUTF8);
+  Key := CFStringCreateWithCString(nil, 'song_dir', kCFStringEncodingUTF8);
+  try
+    if (App = nil) or (Key = nil) then Exit;
+    CFPreferencesAppSynchronize(App); // Syncer can change its folder while USCE is running.
+    Value := CFPreferencesCopyAppValue(Key, App);
+    if Value = nil then Exit;
+    try
+      if (CFGetTypeID(Value) = CFStringGetTypeID) and
+         CFStringGetCString(CFStringRef(Value), @Buffer[0], SizeOf(Buffer), kCFStringEncodingUTF8) then
+        Result := PAnsiChar(@Buffer[0]);
+    finally
+      CFRelease(Value);
+    end;
+  finally
+    if Key <> nil then CFRelease(Key);
+    if App <> nil then CFRelease(App);
+  end;
+end;
+{$ENDIF}
+
+function ConfiguredSyncerPort: integer;
+{$IFDEF WINDOWS}
+var Settings: TRegistry;
 {$ENDIF}
 begin
   Result := 0;
@@ -133,21 +184,7 @@ begin
     end;
     {$ENDIF}
     {$IFDEF LINUX}
-    Config := GetEnvironmentVariable('XDG_CONFIG_HOME');
-    if Config = '' then
-    begin
-      Config := GetEnvironmentVariable('HOME');
-      if Config = '' then Exit;
-      Config := IncludeTrailingPathDelimiter(Config) + '.config';
-    end;
-    Config := IncludeTrailingPathDelimiter(Config) + 'bohning/usdb_syncer.conf';
-    if not FileExists(Config) then Exit;
-    Settings := TMemIniFile.Create(Config);
-    try
-      Result := StrToIntDef(Settings.ReadString('webserver', 'port', ''), 0);
-    finally
-      Settings.Free;
-    end;
+    Result := StrToIntDef(LinuxSyncerSetting('webserver', 'port'), 0);
     {$ENDIF}
   except
     Result := 0;
@@ -408,16 +445,29 @@ var Settings: TRegistry;
 {$ENDIF}
 begin
   Result := PATH_NONE;
-  {$IFDEF WINDOWS}
-  Settings := TRegistry.Create(KEY_READ);
   try
-    Settings.RootKey := HKEY_CURRENT_USER;
-    if Settings.OpenKeyReadOnly('Software\bohning\usdb_syncer') and Settings.ValueExists('song_dir') then
-      Result := Path(UnicodeString(Settings.ReadString('song_dir')));
-  finally
-    Settings.Free;
+    {$IFDEF WINDOWS}
+    Settings := TRegistry.Create(KEY_READ);
+    try
+      Settings.RootKey := HKEY_CURRENT_USER;
+      if Settings.OpenKeyReadOnly('Software\bohning\usdb_syncer') and Settings.ValueExists('song_dir') then
+        Result := Path(UnicodeString(Settings.ReadString('song_dir')));
+    finally
+      Settings.Free;
+    end;
+    {$ENDIF}
+    {$IFDEF LINUX}
+    Result := Path(LinuxSyncerSetting('General', 'song_dir'));
+    {$ENDIF}
+    {$IFDEF DARWIN}
+    Result := Path(MacSyncerFolder('com.bohning.usdb_syncer'));
+    {$ENDIF}
+    if not Result.IsSet or not Result.IsAbsolute or not Result.IsDirectory then
+      Result := PATH_NONE;
+  except
+    // Syncer may be absent or have inaccessible settings.
+    Result := PATH_NONE;
   end;
-  {$ENDIF}
 end;
 
 class function TSyncerClient.ChartID(const Folder, Chart: IPath): Int64;
