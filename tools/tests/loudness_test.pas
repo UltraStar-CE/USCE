@@ -132,11 +132,20 @@ end;
 
 var
   Player: IAudioPlayback;
+  {$IFDEF UNIX}Stamp: TAudioFileStamp;{$ENDIF}
   Backing: IPath;
   I: integer;
 begin
   TestBoost;
   TestMeter;
+  {$IFDEF UNIX}
+  if ParamStr(1) = '--stamp' then
+  begin
+    Check(not GetAudioFileStamp(Path(ParamStr(2)), Stamp), 'wildcard matched another file');
+    Check(GetAudioFileStamp(Path(ParamStr(3)), Stamp) and (Stamp.Size = 7), 'literal name missed');
+    Halt(0);
+  end;
+  {$ENDIF}
   if ParamCount < 2 then Halt(0);
   Check(SDL_Init(0) = 0, 'SDL init');
   Platform.Init;

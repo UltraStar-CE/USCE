@@ -44,12 +44,20 @@ function GetAudioFileStamp(const Name: IPath; out Info: TAudioFileStamp): boolea
 
 implementation
 
-uses SQLite3, UFilesystem, Math;
+uses SQLite3, {$IFDEF UNIX}BaseUnix{$ELSE}UFilesystem{$ENDIF}, Math;
 
 function GetAudioFileStamp(const Name: IPath; out Info: TAudioFileStamp): boolean;
 var
-  Search: TSytemSearchRec;
+  {$IFDEF UNIX}Details: Stat;{$ELSE}Search: TSytemSearchRec;{$ENDIF}
 begin
+  {$IFDEF UNIX}
+  // FindFirst treats literal '?' and '*' in Unix filenames as patterns.
+  Result := fpStat(Name.ToNative, Details) = 0;
+  if not Result then Exit;
+  Info.Size := Details.st_size;
+  Info.Modified := Details.st_mtime;
+  Result := (Info.Size > 0) and fpS_ISREG(Details.st_mode);
+  {$ELSE}
   Result := FileSystem.FindFirst(Name, faAnyFile, Search) = 0;
   if not Result then Exit;
   try
@@ -59,6 +67,7 @@ begin
   finally
     FileSystem.FindClose(Search);
   end;
+  {$ENDIF}
 end;
 
 // Only the worker accesses this optional, disposable database. A read-only
