@@ -44,7 +44,7 @@ end;
 procedure CheckPausedCredit;
 var First: integer;
 begin
-  Relay('{"type":"song.preview.request","songId":7,"requestId":"peer:8:radio","purpose":"game-audio"}');
+  Relay('{"type":"song.preview.request","songId":7,"requestId":"peer:8:radio","purpose":"game-audio","audioSource":"audio","songSeq":22}');
   Relay('{"type":"song.preview.request","songId":7,"requestId":"peer:8:sample","purpose":"song-preview"}');
   Relay('{"type":"song.preview.request","songId":7,"requestId":"relay","purpose":"game-audio","creditEnabled":true}');
   Relay('{"type":"song.preview.request","requestId":"peer:8:page","purpose":"song-list","limit":10}');
@@ -70,10 +70,15 @@ begin
 end;
 
 procedure CheckMediaCapacity;
-var J, First: integer;
+var J, K, First: integer;
   procedure Request(const Id, Purpose: string);
   begin
     Relay('{"type":"song.preview.request","songId":7,"requestId":"' + Id + '","purpose":"' + Purpose + '"}');
+  end;
+  procedure Live(const Id, Source: string);
+  begin
+    Relay('{"type":"song.preview.request","songId":7,"songSeq":22,"requestId":"' + Id +
+      '","purpose":"game-audio","audioSource":"' + Source + '"}');
   end;
   procedure Cancel(const Id: string);
   begin
@@ -95,11 +100,13 @@ begin
   Request('peer:2:blocked', 'song-preview');
   Request('relayBlocked', 'song-preview');
   Assert(Probe.Sent.Count = First + 2);
-  Request('audio', 'game-audio');
-  Request('instrumental', 'game-audio');
-  Request('peer:1:audio', 'game-audio');
-  Request('peer:1:instrumental', 'game-audio');
-  Assert(Probe.Sent.Count = First + 2);
+  Request('peer:2:no-source', 'game-audio');
+  Assert(Probe.Sent.Count = First + 3, 'Unverified audio used a reserved slot');
+  Live('audio', 'audio');
+  Live('instrumental', 'instrumental');
+  Live('peer:1:audio', 'audio');
+  Live('peer:1:instrumental', 'instrumental');
+  Assert(Probe.Sent.Count = First + 3);
   for J := 1 to 2 do
   begin
     Cancel('peer:1:' + IntToStr(J));
@@ -112,6 +119,36 @@ begin
   Cancel('instrumental');
   Cancel('peer:1:audio');
   Cancel('peer:1:instrumental');
+
+  Request('peer:2:legacy', 'game-audio');
+  Adapter.TickMedia;
+  Inc(ClockUs, 45000000);
+  Adapter.TickMedia;
+  Assert(Probe.Sent.Objects[Probe.Sent.Count-1].Get('type', '') = 'song.preview.error',
+    'Unverified audio never expired');
+
+  // Credit-starved previews can wait until a different request needs a slot.
+  for J := 1 to 4 do
+  begin
+    Request('peer:' + IntToStr((J+1) div 2) + ':p' + IntToStr(J), 'song-preview');
+    for K := 1 to J do Adapter.TickMedia;
+    Inc(ClockUs, 1000000);
+  end;
+  Inc(ClockUs, 600000000);
+  First := Probe.Sent.Count;
+  Request('peer:3:page', 'song-list');
+  Assert(Probe.Sent.Count = First + 1);
+  Assert(Probe.Sent.Objects[First].Get('requestId', '') = 'peer:1:p1', 'Expected oldest preview');
+  Assert(Probe.Sent.Objects[First].Get('type', '') = 'song.preview.error');
+  Request('peer:2:page', 'song-list');
+  Assert(Probe.Sent.Count = First + 2);
+  Assert(Probe.Sent.Objects[First+1].Get('requestId', '') = 'peer:2:p3', 'Wrong peer evicted');
+  Cancel('peer:1:p2');
+  Cancel('peer:2:p4');
+  Adapter.TickMedia;
+  Assert(Probe.Sent.Objects[First+2].Get('requestId', '') = 'peer:3:page');
+  Cancel('peer:3:page');
+  Cancel('peer:2:page');
 end;
 
 {$IFDEF UNIX}
@@ -226,6 +263,8 @@ begin
     Assert(Start.Get('mediaStartUs', int64(0)) = 7500000);
     Request(22, 7, 'instrumental', 'backing');
     Request(22, 7, 'audio', 'abcdefghij');
+    CheckPausedCredit;
+    CheckMediaCapacity;
     Request(21, 7, 'instrumental', '');
     Request(22, 8, 'audio', '');
     Request(22, 7, 'unknown', '');
@@ -448,8 +487,6 @@ begin
       Snapshot.Add('library', TJSONArray.Create);
       Snapshot.Arrays['library'].Add(TJSONObject.Create(['songId', 7, 'audioPath', MediaPath]));
       try Assert(Adapter.FromGame(Snapshot)); finally Snapshot.Free; end;
-      CheckPausedCredit;
-      CheckMediaCapacity;
       CheckLiveAudio;
       Relay('{"type":"song.preview.request","requestId":"media","creditEnabled":true,"songId":7,"purpose":"song-preview","rangeStart":2,"rangeEnd":5}');
       Adapter.TickMedia;

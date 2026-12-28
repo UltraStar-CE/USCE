@@ -388,7 +388,8 @@ var Id, Path, Mime, Ext: string; First, Last: int64; Value: TJSONData;
     Direct, GameAudio: boolean;
     Page: TJSONObject;
     I, Active, Background, PeerBackground: integer;
-    PeerPrefix: string;
+    PeerPrefix, EvictId: string;
+    Idle, Longest: int64;
 begin
  Id := Message.Get('requestId', '');
  if (Id = '') or (Length(Id) > 200) then Exit;
@@ -398,7 +399,20 @@ begin
   // Legacy catalogs fetch three covers at a time and cache errors as missing.
   // Leave two additional slots for live audio and instrumental playback.
   Direct := Copy(Id, 1, 5) = 'peer:';
-  GameAudio := Message.Get('purpose', '') = 'game-audio';
+  // Older clients may omit the source. Keep their library fallback, but
+  // reserve live slots and unlimited pauses for the current song only.
+  GameAudio := (Message.Get('purpose', '') = 'game-audio') and (Message.Find('audioSource') <> nil);
+  if GameAudio then
+  begin
+    Path := '';
+    if (FPlayingSeq > 0) and (FPlayingSongId >= 0) and
+       (Message.Get('songSeq', -1) = FPlayingSeq) and (Message.Get('songId', -1) = FPlayingSongId) then
+    begin
+      if Message.Get('audioSource', '') = 'audio' then Path := FPlayingAudio
+      else if Message.Get('audioSource', '') = 'instrumental' then Path := FPlayingInstrumental;
+    end;
+    if Path = '' then raise Exception.Create('media_unavailable');
+  end;
   Active := 0;
   Background := 0;
   PeerBackground := 0;
@@ -415,9 +429,27 @@ begin
           Inc(PeerBackground);
       end;
     end;
-  if (not Direct and ((Active >= 5) or (not GameAudio and (Background >= 3)))) or
-     (Direct and ((Active >= 16) or (not GameAudio and ((Background >= 4) or (PeerBackground >= 2))))) then
+  if not Direct and ((Active >= 5) or (not GameAudio and (Background >= 3))) then
     raise Exception.Create('too_many_active_previews');
+  EvictId := '';
+  if Direct and ((Active >= 16) or (not GameAudio and ((Background >= 4) or (PeerBackground >= 2)))) then
+  begin
+    // Reclaim a paused preview only under pressure. A peer at its own
+    // limit cannot make room by evicting another phone's preview.
+    Longest := 30000000;
+    for I := 0 to FTransfers.Count - 1 do
+      if (Copy(FTransfers[I], 1, 5) = 'peer:') and
+         (GameAudio or (PeerBackground < 2) or (Copy(FTransfers[I], 1, Length(PeerPrefix)) = PeerPrefix)) then
+      begin
+        Idle := TRemoteMediaTransfer(FTransfers.Objects[I]).PreviewIdleUs;
+        if Idle > Longest then
+        begin
+          Longest := Idle;
+          EvictId := FTransfers[I];
+        end;
+      end;
+    if EvictId = '' then raise Exception.Create('too_many_active_previews');
+  end;
   if Direct and (Message.Get('purpose', '') = 'song-list') then
   begin
     // Same sanitized, versioned snapshot and page bounds as the relay API.
@@ -430,17 +462,7 @@ begin
   end
   else
   begin
-    if (Message.Get('purpose', '') = 'game-audio') and (Message.Find('audioSource') <> nil) then
-    begin
-      Path := '';
-      if (FPlayingSeq > 0) and (FPlayingSongId >= 0) and
-         (Message.Get('songSeq', -1) = FPlayingSeq) and (Message.Get('songId', -1) = FPlayingSongId) then
-      begin
-        if Message.Get('audioSource', '') = 'audio' then Path := FPlayingAudio
-        else if Message.Get('audioSource', '') = 'instrumental' then Path := FPlayingInstrumental;
-      end;
-    end
-    else
+    if not GameAudio then
       Path := FMediaSources.Resolve(Message.Get('songId', -1), Message.Get('purpose', 'song-preview'));
     if Path = '' then raise Exception.Create('media_unavailable');
     Ext := LowerCase(ExtractFileExt(Path));
@@ -463,6 +485,12 @@ begin
   if Direct or Message.Get('creditEnabled', false) then
     Transfer.RequireCredit(NowUs, Direct and (GameAudio or (Message.Get('purpose', '') = 'song-preview')));
   FTransfers.AddObject(Id, Transfer);
+  if EvictId <> '' then
+  begin
+    CancelMedia(EvictId);
+    Error := TJSONObject.Create(['type', 'song.preview.error', 'requestId', EvictId, 'reason', 'media_read_failed']);
+    try Send(Error); finally Error.Free; end;
+  end;
  except
   // Do not expose local filenames from filesystem exception messages.
   Error := TJSONObject.Create(['type', 'song.preview.error', 'requestId', Id, 'reason', 'media_unavailable']);

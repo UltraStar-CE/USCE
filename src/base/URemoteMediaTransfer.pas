@@ -37,6 +37,7 @@ type
   procedure RequireCredit(Clock: TMediaClock; AllowCreditPause: boolean);
   procedure Grant(Bytes: Int64);
   function CoverRunning: boolean;
+  function PreviewIdleUs: int64;
   function Peek(StartCover: boolean = true): TJSONObject;
   procedure Accepted;
   function Done: boolean;
@@ -113,6 +114,13 @@ end;
 function TRemoteMediaTransfer.CoverRunning: boolean;
 begin
  Result := Assigned(FCover) and not FCover.Finished;
+end;
+function TRemoteMediaTransfer.PreviewIdleUs: int64;
+begin
+ Result := 0;
+ if not FAllowCreditPause or GameAudio or Assigned(FPending) or (FStage <> 1) then Exit;
+ if (FCredit < 32768) and (FCredit < FReader.Remaining) then
+   Result := FNowUs() - FLastProgressUs;
 end;
 function TRemoteMediaTransfer.Peek(StartCover: boolean): TJSONObject;
 var Chunk: RawByteString;
