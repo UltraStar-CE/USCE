@@ -10,7 +10,7 @@ begin
 end;
 
 var
-  Root, Child, Other: IPath;
+  Root, Child, Other, Hidden, HiddenSongs: IPath;
 begin
   Root := Path(UTF8String(ParamStr(1))).Append('Songs');
   Child := Root.Append('New');
@@ -29,5 +29,33 @@ begin
   CheckRoot(0, Root);
   CheckRoot(1, Other);
   if SongPaths.Count <> 2 then raise Exception.Create('Nested roots left in list');
-  WriteLn('PASS: recursive song paths in both orders, duplicates, siblings and shared prefixes');
+
+  Hidden := Root.Append('.usce');
+  HiddenSongs := Hidden.Append('songs');
+  if not HiddenSongs.CreateDirectory(true) then raise Exception.Create('Create hidden library');
+  {$IFDEF MSWINDOWS}
+  if FileSetAttr(Hidden.ToWide, faHidden) <> 0 then raise Exception.Create('Set hidden attribute');
+  {$ENDIF}
+  SongPaths.Clear;
+  AddSongPath(Root, false);
+  AddSongPath(HiddenSongs, false);
+  CheckRoot(0, Root);
+  CheckRoot(1, HiddenSongs);
+
+  SongPaths.Clear;
+  AddSongPath(Child, false);
+  AddSongPath(HiddenSongs, false);
+  AddSongPath(Root, false);
+  CheckRoot(0, Root);
+  CheckRoot(1, HiddenSongs);
+  AddSongPath(Hidden, false);
+  CheckRoot(1, Hidden);
+  if SongPaths.Count <> 2 then raise Exception.Create('Redundant roots inside hidden directory');
+
+  SongPaths.Clear;
+  AddSongPath(HiddenSongs, false);
+  AddSongPath(Root, false);
+  CheckRoot(0, HiddenSongs);
+  CheckRoot(1, Root);
+  WriteLn('PASS: recursive song paths, hidden roots, duplicates, siblings and shared prefixes');
 end.

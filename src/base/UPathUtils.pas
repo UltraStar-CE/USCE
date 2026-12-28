@@ -71,6 +71,27 @@ uses
   UCommandLine,
   ULog;
 
+// CollectDirectories uses FileFind('*', faDirectory), which skips hidden
+// directories. Only entries below the explicit scan root must be visible.
+function SongScanReaches(const Root, Child: IPath): boolean;
+var
+  Current: IPath;
+begin
+  Result := false;
+  if not Child.IsChildOf(Root, false) then Exit;
+  Current := Child;
+  while Length(Current.ToUTF8) > Length(Root.ToUTF8) do
+  begin
+    {$IFDEF MSWINDOWS}
+    if (FileGetAttr(Current.RemovePathDelim.ToWide) and (faHidden or faSysFile)) <> 0 then Exit;
+    {$ELSE}
+    if StartsStr('.', Current.RemovePathDelim.GetName.ToUTF8) then Exit;
+    {$ENDIF}
+    Current := Current.GetParent;
+  end;
+  Result := true;
+end;
+
 procedure AddSpecialPath(var PathList: IInterfaceList; const Path: IPath;
   CreateMissing: boolean; Recursive: boolean = false);
 var
@@ -109,12 +130,12 @@ begin
 
     if Recursive then
     begin
-      // One song root covers all descendants. Keep the earliest slot
+      // One song root covers visible descendants. Keep the earliest slot
       // and remove other directories the same scan will now visit.
-      if PathAbs.IsChildOf(OldPathAbs, false) then Exit;
-      if not OldPathAbs.IsChildOf(PathAbs, false) then Continue;
+      if SongScanReaches(OldPathAbs, PathAbs) then Exit;
+      if not SongScanReaches(PathAbs, OldPathAbs) then Continue;
       for Other := PathList.Count - 1 downto Index + 1 do
-        if (PathList[Other] as IPath).IsChildOf(PathAbs, false) then
+        if SongScanReaches(PathAbs, PathList[Other] as IPath) then
           PathList.Delete(Other);
     end
     else
