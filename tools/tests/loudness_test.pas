@@ -4,11 +4,48 @@ program loudness_test;
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, Math, SysUtils, SDL2,
   UIni, UMusic, UPath, UPathUtils, UPlatform, UAudioDecoder_FFmpeg,
-  UAudioPlayback_SDL, UPreviewDiskSnapshot, ULoudness;
+  UAudioPlayback_SDL, UAudioPlayback_SoftMixer, UPreviewDiskSnapshot, ULoudness, ULoudnessWorker;
 
 procedure Check(Condition: boolean; const Message: string);
 begin
   if not Condition then raise Exception.Create(Message);
+end;
+
+type
+  TTestMixer = class(TAudioPlayback_SoftMixer);
+
+procedure TestBoost;
+var
+  Mixer: TTestMixer;
+  Src, Dst: array[0..3] of LongInt;
+  FloatSrc, FloatDst: array[0..1] of Single;
+begin
+  // Exercise native output formats even when the SDL disk driver uses S16.
+  Mixer := TTestMixer(TTestMixer.NewInstance);
+  Mixer.FormatInfo := TAudioFormatInfo.Create(2, 48000, asfS32);
+  try
+    Src[0] := 500;
+    Src[1] := -500;
+    Src[2] := High(LongInt);
+    Src[3] := Low(LongInt);
+    Dst[0] := 100;
+    Dst[1] := -100;
+    Dst[2] := 10;
+    Dst[3] := -10;
+    Mixer.MixBuffers(@Dst, @Src, SizeOf(Src), 1.5);
+    Check((Dst[0] = 850) and (Dst[1] = -850) and
+      (Dst[2] = High(LongInt)) and (Dst[3] = Low(LongInt)), 'S32 boost and saturation');
+    Mixer.FormatInfo.Format := asfFloat;
+    FloatSrc[0] := 0.25;
+    FloatSrc[1] := -0.75;
+    FloatDst[0] := 0.25;
+    FloatDst[1] := 0;
+    Mixer.MixBuffers(@FloatDst, @FloatSrc, SizeOf(FloatSrc), 1.5);
+    Check((FloatDst[0] = 0.625) and (FloatDst[1] = -1), 'float boost and saturation');
+  finally
+    Mixer.FormatInfo.Free;
+    Mixer.FreeInstance;
+  end;
 end;
 
 procedure TestMeter;
@@ -67,7 +104,12 @@ var
   Media: TBytes;
   Snapshot: IAudioFileSource;
   FileStream: TFileStream;
+  Info: TAudioFileStamp;
 begin
+  if SnapshotFile <> '' then
+    Check(GetAudioFileStamp(Path(SnapshotFile), Info), 'snapshot stamp')
+  else
+    Check(GetAudioFileStamp(Path(Name), Info), 'original stamp');
   if SnapshotFile <> '' then
     FileStream := TFileStream.Create(SnapshotFile, fmOpenRead or fmShareDenyNone)
   else
@@ -85,7 +127,7 @@ begin
     Snapshot.GetStream.Position := 0;
     Media := nil;
   end;
-  Check(Player.Open(Path(Name), nil, Media, Snapshot), 'preview opens');
+  Check(Player.Open(Path(Name), nil, Media, Snapshot, false, 0, 0, false, Info.Modified), 'preview opens');
 end;
 
 var
@@ -93,6 +135,7 @@ var
   Backing: IPath;
   I: integer;
 begin
+  TestBoost;
   TestMeter;
   if ParamCount < 3 then Halt(0);
   Check(SDL_Init(0) = 0, 'SDL init');

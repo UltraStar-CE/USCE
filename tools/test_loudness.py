@@ -103,6 +103,17 @@ def test(out):
     tone(song, 4096, 0)
     os.utime(song, (song.stat().st_atime, song.stat().st_mtime + 10))
     assert abs(play(2, preview=True)(2.4) - target) < 95
+    # A same-size replacement between snapshot loading and analysis must
+    # neither borrow the replacement's cache entry nor save stale readings.
+    old = out / 'old.wav'
+    tone(old, 8192, 0)
+    os.utime(old, (old.stat().st_atime, song.stat().st_mtime - 20))
+    assert abs(play(2, song, preview=True, snapshot=old)(2.4) - 8192) < 20
+    replacement = out / 'replacement.wav'
+    tone(replacement, 4096, 0)
+    assert abs(play(2, replacement, preview=True, snapshot=old, disk=True)(2.4) - 8192) < 20
+    with closing(sqlite3.connect(cache)) as db:
+        assert not db.execute('select 1 from loudness_v1 where path=?', (str(replacement),)).fetchone()
     # The cache is optional. Playback should still normalize if it cannot be opened.
     cache.rename(out / 'previous.db')
     cache.mkdir()
@@ -113,6 +124,7 @@ def test(out):
     # The original is no longer decodable. Only the snapshot can be used.
     original = out / 'unreadable.wav'
     original.write_bytes(bytes(song.stat().st_size))
+    os.utime(original, ns=(song.stat().st_atime_ns, song.stat().st_mtime_ns))
     for disk in (False, True):
         peak = play(2, original, preview=True, snapshot=song, disk=disk)
         assert abs(peak(2.4) - target) < 95

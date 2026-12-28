@@ -9,6 +9,10 @@ interface
 uses Classes, SysUtils, UMusic, UPath, ULoudness;
 
 type
+  TAudioFileStamp = record
+    Size, Modified: Int64;
+  end;
+
   // Only the most recently opened song is interesting. The worker never
   // shares a decoder cursor with playback or reopens the preview's original file.
   TLoudnessWorker = class(TThread)
@@ -20,6 +24,7 @@ type
     FPending: IPath;
     FMedia: TBytes;
     FSnapshot: IAudioFileSource;
+    FPreviewModified: Int64;
     FGain: ITrackGain;
     FAnalyzeAfter: QWord;
     FGeneration: longint;
@@ -32,19 +37,16 @@ type
     constructor Create(const Decoder: IAudioDecoder; const CachePath: UTF8String);
     destructor Destroy; override;
     procedure Schedule(const Name: IPath; const Gain: ITrackGain;
-      const Media: TBytes = nil; const Snapshot: IAudioFileSource = nil);
+      const Media: TBytes = nil; const Snapshot: IAudioFileSource = nil; PreviewModified: Int64 = -1);
   end;
+
+function GetAudioFileStamp(const Name: IPath; out Info: TAudioFileStamp): boolean;
 
 implementation
 
 uses SQLite3, UFilesystem, Math;
 
-type
-  TFileStamp = record
-    Size, Modified: int64;
-  end;
-
-function Stamp(const Name: IPath; out Info: TFileStamp): boolean;
+function GetAudioFileStamp(const Name: IPath; out Info: TAudioFileStamp): boolean;
 var
   Search: TSytemSearchRec;
 begin
@@ -80,7 +82,7 @@ begin
   Result := nil;
 end;
 
-function CacheEntry(DB: TSQLiteDB; const Name: UTF8String; const Info: TFileStamp;
+function CacheEntry(DB: TSQLiteDB; const Name: UTF8String; const Info: TAudioFileStamp;
   var Value: TLoudness; Store: boolean): boolean;
 const
   Query: array[boolean] of PAnsiChar = (
@@ -134,7 +136,7 @@ begin
 end;
 
 procedure TLoudnessWorker.Schedule(const Name: IPath; const Gain: ITrackGain;
-  const Media: TBytes; const Snapshot: IAudioFileSource);
+  const Media: TBytes; const Snapshot: IAudioFileSource; PreviewModified: Int64);
 const
   PreviewDelayMs = 250;
 begin
@@ -145,6 +147,7 @@ begin
     FGain := Gain;
     FMedia := Media;
     FSnapshot := Snapshot;
+    FPreviewModified := PreviewModified;
     FAnalyzeAfter := 0;
     if (Media <> nil) or (Snapshot <> nil) then FAnalyzeAfter := GetTickCount64 + PreviewDelayMs;
   finally
@@ -227,7 +230,8 @@ var
   Snapshot: IAudioFileSource;
   Gain: ITrackGain;
   Key: UTF8String;
-  Info, After: TFileStamp;
+  Info, After: TAudioFileStamp;
+  PreviewModified: Int64;
   Generation: longint;
   AnalyzeAfter, NowMs: QWord;
   Value: TLoudness;
@@ -243,6 +247,7 @@ begin
         Name := FPending;
         Media := FMedia;
         Snapshot := FSnapshot;
+        PreviewModified := FPreviewModified;
         FMedia := nil;
         FSnapshot := nil;
         Gain := FGain;
@@ -261,8 +266,11 @@ begin
       try
         Name := Name.GetAbsolutePath;
         Key := Name.ToUTF8;
-        if not Stamp(Name, Info) then Continue;
-        // An external editor may have replaced the file since preview loading.
+        if not GetAudioFileStamp(Name, Info) then Continue;
+        // Never look up or store an old preview under a replacement file's
+        // cache key, even if an editor kept the file size unchanged.
+        if ((Media <> nil) or (Snapshot <> nil)) and
+           ((PreviewModified = -1) or (Info.Modified <> PreviewModified)) then Continue;
         if (Media <> nil) and (Length(Media) <> Info.Size) then Continue;
         if (Snapshot <> nil) and (Snapshot.GetSize <> Info.Size) then Continue;
         if not CacheEntry(DB, Key, Info, Value, false) then
@@ -276,7 +284,7 @@ begin
             RTLEventWaitFor(FWake, LongInt(AnalyzeAfter - NowMs));
           end;
           if not Current(Generation) or not Analyze(Name, Media, Snapshot, Generation, Value) then Continue;
-          if not Current(Generation) or not Stamp(Name, After) or (After.Size <> Info.Size) or
+          if not Current(Generation) or not GetAudioFileStamp(Name, After) or (After.Size <> Info.Size) or
              (After.Modified <> Info.Modified) then Continue;
           CacheEntry(DB, Key, Info, Value, true);
         end;

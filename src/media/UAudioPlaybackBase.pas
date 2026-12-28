@@ -49,7 +49,7 @@ type
     private
       FLoudness: TLoudnessWorker;
       FPreview: boolean;
-      procedure ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource);
+      procedure ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource; PreviewModified: Int64);
     protected
 
       OutputDeviceList: TAudioOutputDeviceList;
@@ -76,7 +76,7 @@ type
       function GetName: string; virtual; abstract;
       function GetFileName: string;
 
-      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean; // true if succeed
+      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean; // true if succeed
       function TempoPlan: TPartyTempo;
       procedure Close;
 
@@ -212,7 +212,7 @@ begin
     KaraokeMusicStream.Volume := InstrumentalVolume;
 end;
 
-function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean;
+function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean;
 var
   NewStream: TAudioPlaybackStream;
   PreviousTempo: TPartyTempo;
@@ -257,14 +257,14 @@ begin
       begin
         // Keep both mixes on the same clock if the second stream cannot stretch.
         FreeAndNil(MusicStream);
-        Exit(Open(Filename, FilenameKaraoke, Media, Source));
+        Exit(Open(Filename, FilenameKaraoke, Media, Source, false, 0, 0, false, PreviewModified));
       end;
     end
     else
       KaraokeMusicStream := OpenStream(FilenameKaraoke);
   end;
 
-  ConfigureGain(Filename, Media, Source);
+  ConfigureGain(Filename, Media, Source, PreviewModified);
 
   FOverallVolume := Ini.AudioVolume / 100;
   FVocalsShare := Ini.VocalsVolume / 100;
@@ -282,7 +282,7 @@ begin
   Result := true;
 end;
 
-procedure TAudioPlaybackBase.ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource);
+procedure TAudioPlaybackBase.ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource; PreviewModified: Int64);
 var
   Source: TAudioSourceStream;
   Gain: ITrackGain;
@@ -309,7 +309,7 @@ begin
       FLoudness := TLoudnessWorker.Create(IAudioDecoder(AudioDecoders[0]),
         Platform.GetGameUserPath.Append('Loudness.db').ToUTF8);
     end;
-    FLoudness.Schedule(Filename, Gain, Media, Snapshot);
+    FLoudness.Schedule(Filename, Gain, Media, Snapshot, PreviewModified);
   end;
   MusicStream.TrackGain := Gain;
   if Assigned(KaraokeMusicStream) then KaraokeMusicStream.TrackGain := Gain;

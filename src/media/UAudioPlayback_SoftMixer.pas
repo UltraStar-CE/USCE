@@ -1156,6 +1156,7 @@ procedure TAudioPlayback_SoftMixer.MixBuffers(DstBuffer, SrcBuffer: PByteArray; 
 var
   SampleIndex: cardinal;
   SampleInt: Int64;
+  Gain32: Double;
   SampleFlt: single;
 begin
   SampleIndex := 0;
@@ -1176,6 +1177,21 @@ begin
         PSmallInt(@DstBuffer[SampleIndex])^ := SampleInt;
         // increase index by one sample
         Inc(SampleIndex, SizeOf(SmallInt));
+      end;
+    end;
+    asfS32:
+    begin
+      Gain32 := Volume;
+      while (SampleIndex < Size) do
+      begin
+        SampleInt := PLongInt(@DstBuffer[SampleIndex])^ +
+                     Round(PLongInt(@SrcBuffer[SampleIndex])^ * Gain32);
+        if SampleInt > High(LongInt) then
+          SampleInt := High(LongInt)
+        else if SampleInt < Low(LongInt) then
+          SampleInt := Low(LongInt);
+        PLongInt(@DstBuffer[SampleIndex])^ := SampleInt;
+        Inc(SampleIndex, SizeOf(LongInt));
       end;
     end;
     asfFloat:
