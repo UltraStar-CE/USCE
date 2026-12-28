@@ -366,9 +366,6 @@ const
   { minimal amount of players for party mode }
   Party_Players_Min = 1;
 
-  { amount of jokers each team gets at the beginning of the game }
-  Party_Count_Jokers = 5;
-
   { to indicate that element (mode) should set randomly in ARounds array }
   Party_Round_Random = -1;
   Party_Formation_Mode = 'RandomTargetTeam';
@@ -1034,7 +1031,10 @@ begin
     Teams[Result].Name := Name;
     if Assigned(Ini) then Teams[Result].ColorIndex := Ini.TeamColor[Result];
     Teams[Result].Score := 0;
-    Teams[Result].JokersLeft := Party_Count_Jokers;
+    if Assigned(Ini) then
+      Teams[Result].JokersLeft := EnsureRange(Ini.PartyJokers, 0, MaxPartyJokers)
+    else
+      Teams[Result].JokersLeft := MaxPartyJokers;
     Teams[Result].NextPlayer := -1;
   end;
 end;
