@@ -83,6 +83,8 @@ type
       fToneCandidates: array[0..MaxToneCandidates-1] of TToneCandidate;
       fToneCandidateCount: integer;
       PhoneGates: array of Byte;
+      FPhoneOwner: UTF8String;
+      FPhoneSamples: integer;
 
       function AnalysisDecimation: integer;
       procedure CopyAnalysisWindow(var Window: array of smallint; EndIndex, Count, Factor: integer);
@@ -92,7 +94,10 @@ type
       procedure BoostBuffer(Buffer: PByteArray; Size: integer);
       function AnalysisPhoneGate(Count: integer): LongInt;
       procedure ProcessNewBuffer(Buffer: PByteArray; BufferSize: integer; AllowRecording: boolean = true;
-        AllowBoost: boolean = true; CaptureEndUs: int64 = 0; Gates: PByte = nil);
+        AllowBoost: boolean = true; CaptureEndUs: int64 = 0; Gates: PByte = nil;
+        const PhoneOwner: UTF8String = '');
+      procedure ReportPhonePitch(const Samples: array of SmallInt; Count, Gate, PlayerIndex, Beat: integer;
+        MeasurePhone, Timed: boolean; const Owner: UTF8String);
 
       procedure StartCapture(Format: TAudioFormatInfo);
       procedure StopCapture();
@@ -142,16 +147,18 @@ type
       // use to analyze sound from buffers to get new pitch
       function LocalAnalysisRate: double;
       procedure AnalyzeBuffer; overload;
-      procedure AnalyzeBuffer(MeasurePhone: boolean); overload;
-      procedure AnalyzeBuffer(out WindowCenterUs: int64; MeasurePhone: boolean = false); overload;
+      procedure AnalyzeBuffer(MeasurePhone: boolean; PlayerIndex: integer = -1; Beat: integer = -1); overload;
+      procedure AnalyzeBuffer(out WindowCenterUs: int64; MeasurePhone: boolean = false;
+        PlayerIndex: integer = -1; Beat: integer = -1); overload;
       function AnalyzeLocalWindow(CenterUs: int64; Count: integer; out WaitUntilUs: int64): boolean;
       function HasLocalCapture: boolean;
       function AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer = 0;
-        MeasurePhone: boolean = false): boolean;
+        MeasurePhone: boolean = false; Beat: integer = -1): boolean;
       function AnalyzeOwnedChoirWindow(PlayerIndex: integer; const ExpectedOwner: UTF8String;
         CenterHostUs: Int64; out Rms, PitchClass: integer): boolean;
       // Experimental native phone input, mono S16 at 48 kHz. Main thread only.
-      procedure SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte = nil);
+      procedure SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte = nil;
+        const Owner: UTF8String = '');
       procedure LockAnalysisBuffer();
       procedure UnlockAnalysisBuffer();
 
@@ -287,6 +294,7 @@ type
 implementation
 
 uses
+  fpjson,
   UGraphic,
   ULanguage,
   ULog,
@@ -347,7 +355,7 @@ var Samples: array[0..9599] of smallint;
     Count, I: integer;
     Generation: LongWord;
     Capture: TCaptureBuffer;
-    Message, Owner, ExpectedOwner: UTF8String;
+    Message, Owner, ExpectedOwner, CheckedOwner: UTF8String;
     NowUs: int64;
     NeedsAnalysis: boolean;
 begin
@@ -357,7 +365,17 @@ begin
     Capture := AudioInputProcessor.Sound[I];
     ExpectedOwner := '';
     if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(I);
-    Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0], ExpectedOwner);
+    CheckedOwner := ExpectedOwner;
+    if (CheckedOwner = '') and PhoneAudio.SupportsOwnerChecks then
+      CheckedOwner := RemoteBridgeIPC.PitchDebugOwner(I);
+    Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0], CheckedOwner);
+    if (Count < 0) and (CheckedOwner <> ExpectedOwner) then
+    begin
+      // An assignment changed during polling. Preserve normal input, but
+      // do not attribute any samples from the unbound read to a phone.
+      CheckedOwner := '';
+      Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0]);
+    end;
     if Assigned(Party) and Party.LocalTeamSingerSlot(I) then Continue;
     Owner := RemoteInputProcessor.AssignedPlayerId(I);
     if (ExpectedOwner <> '') and ((Owner <> ExpectedOwner) or (Count < 0)) then
@@ -373,7 +391,7 @@ begin
       if (Capture.PhoneCaptureGeneration <> 0) and (Generation <> 0) and
         (Capture.PhoneCaptureGeneration <> Generation) then
         Capture.Clear;
-      Capture.SubmitPhonePcm(@Samples[0], Count, @Gates[0]);
+      Capture.SubmitPhonePcm(@Samples[0], Count, @Gates[0], CheckedOwner);
       Capture.PhoneCaptureGeneration := Generation;
       PhoneInputLastSamples[I] := GetTickCount64;
       PhoneInputWasLive[I] := true;
@@ -543,6 +561,8 @@ begin
   FLocalCaptureEndUs := 0;
   FLocalBlockUs := 0;
   FLocalSamples := 0;
+  FPhoneOwner := '';
+  FPhoneSamples := 0;
   SetLength(PhoneGates, 0);
   FillChar(AnalysisBuffer[0], Length(AnalysisBuffer) * SizeOf(SmallInt), 0);
   UnlockAnalysisBuffer();
@@ -550,7 +570,7 @@ begin
 end;
 
 procedure TCaptureBuffer.ProcessNewBuffer(Buffer: PByteArray; BufferSize: integer; AllowRecording: boolean;
-  AllowBoost: boolean; CaptureEndUs: int64; Gates: PByte);
+  AllowBoost: boolean; CaptureEndUs: int64; Gates: PByte; const PhoneOwner: UTF8String);
 var
   BlockUs, ExpectedEndUs: int64;
   BufferOffset, HistorySize, PreviousSize: integer;
@@ -606,6 +626,11 @@ begin
     // copy new samples to analysis buffer
     Move(Buffer[BufferOffset], AnalysisBuffer[Length(AnalysisBuffer)-SampleCount],
          SampleCount * SizeOf(SmallInt));
+    // The live FIFO can still contain a previous source at a slot change.
+    // Only report windows made entirely of one phone's samples.
+    if (PhoneOwner = '') or (FPhoneOwner <> PhoneOwner) then FPhoneSamples := 0;
+    FPhoneOwner := PhoneOwner;
+    if PhoneOwner <> '' then FPhoneSamples := Min(CaptureWindowSamples, FPhoneSamples + SampleCount);
     if Gates = nil then
       SetLength(PhoneGates, 0)
     else
@@ -659,10 +684,10 @@ begin
   AnalyzeBuffer(false);
 end;
 
-procedure TCaptureBuffer.AnalyzeBuffer(MeasurePhone: boolean);
+procedure TCaptureBuffer.AnalyzeBuffer(MeasurePhone: boolean; PlayerIndex, Beat: integer);
 var Unused: int64;
 begin
-  AnalyzeBuffer(Unused, MeasurePhone);
+  AnalyzeBuffer(Unused, MeasurePhone, PlayerIndex, Beat);
 end;
 
 function TCaptureBuffer.AnalysisPhoneGate(Count: integer): LongInt;
@@ -720,14 +745,17 @@ begin
   end;
 end;
 
-procedure TCaptureBuffer.AnalyzeBuffer(out WindowCenterUs: int64; MeasurePhone: boolean);
+procedure TCaptureBuffer.AnalyzeBuffer(out WindowCenterUs: int64; MeasurePhone: boolean;
+  PlayerIndex, Beat: integer);
 var
   Window: array[0..CaptureWindowSamples-1] of smallint;
   Factor, Count, Gain: integer;
   Gate: LongInt;
   Rate: double;
+  Owner: UTF8String;
 begin
   WindowCenterUs := 0;
+  Owner := '';
   if (AnalysisBufferSize <> 512) and (AnalysisBufferSize <> 1024) and
     (AnalysisBufferSize <> 2048) and (AnalysisBufferSize <> CaptureWindowSamples) then
     AnalysisBufferSize := CaptureWindowSamples;
@@ -746,11 +774,14 @@ begin
         WindowCenterUs := FLocalCaptureEndUs - Round(Count * 500000.0 / Rate);
       CopyAnalysisWindow(Window, Length(AnalysisBuffer), Count, Factor);
       Gate := AnalysisPhoneGate(Count * Factor);
+      if (Beat >= 0) and (FPhoneSamples >= Count) and (FLocalCaptureEndUs = 0) and
+         (Rate = PhonePcmSampleRate) and (Factor = 1) then Owner := FPhoneOwner;
     end;
   finally
     UnlockAnalysisBuffer;
   end;
   AnalyzeSamples(Window, Count, Rate, Gain, Gate, MeasurePhone);
+  if Owner <> '' then ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat, MeasurePhone, false, Owner);
 end;
 
 function TCaptureBuffer.AnalyzeLocalWindow(CenterUs: int64; Count: integer; out WaitUntilUs: int64): boolean;
@@ -842,17 +873,51 @@ begin
   LastAnalysisMicroseconds := (SDL_GetPerformanceCounter - StartedCounter) * 1000000.0 / SDL_GetPerformanceFrequency;
 end;
 
+procedure TCaptureBuffer.ReportPhonePitch(const Samples: array of SmallInt; Count, Gate, PlayerIndex, Beat: integer;
+  MeasurePhone, Timed: boolean; const Owner: UTF8String);
+var I, Peak: integer;
+    Sample, Hash, Tail: QWord;
+    Data: TJSONObject;
+begin
+  if (PitchAlgorithm <> PDA_CAMDF) or ((Count <> 2048) and (Count <> 4096)) or
+     (Owner = '') or (RemoteBridgeIPC.PitchDebugOwner(PlayerIndex) <> Owner) then Exit;
+  // Match the exact S16 window on the phone without sending samples back.
+  Hash := 0;
+  Tail := 0;
+  Peak := 0;
+  for I := Length(Samples) - Count to High(Samples) do
+  begin
+    Sample := integer(Samples[I]) and $ffff;
+    Hash := (Hash * 31 + Sample) and $ffffffff;
+    Tail := (Tail * 65599 + Sample) and $ffffffff;
+    Peak := Max(Peak, Abs(integer(Samples[I])));
+  end;
+  Data := TJSONObject.Create(['count', Count, 'gate', Gate,
+    'threshold', IThresholdVals[Ini.ThresholdIndex], 'measureBoost', MeasurePhone,
+    'valid', ToneValid, 'toneAbs', ToneAbs, 'recoverableTone', PhoneRecoverableTone,
+    'aboveHalf', PhoneAboveHalfMeter, 'peak', Peak, 'hash', Int64(Hash), 'tail', Int64(Tail),
+    'beat', Beat, 'timed', Timed]);
+  try
+    RemoteBridgeIPC.SendPitchResult(PlayerIndex, Owner, Data);
+  finally Data.Free; end;
+end;
+
 function TCaptureBuffer.AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer;
-  MeasurePhone: boolean): boolean;
+  MeasurePhone: boolean; Beat: integer): boolean;
 var Window: array[0..4095] of SmallInt;
     Count: integer;
     Gate: LongInt;
-    ExpectedOwner: UTF8String;
+    ExpectedOwner, DebugOwner: UTF8String;
     function ReadWindow: boolean;
+    var EndUs: Int64;
     begin
-      Result := PhoneAudio.ReadCaptureWindow(PlayerIndex,
-        CenterHostUs + Round(Count * 500000.0 / PhonePcmSampleRate),
+      EndUs := CenterHostUs + Round(Count * 500000.0 / PhonePcmSampleRate);
+      if (DebugOwner <> '') and (ExpectedOwner = '') then
+        if PhoneAudio.ReadCaptureWindow(PlayerIndex, EndUs,
+          @Window[Length(Window) - Count], Count, Gate, DebugOwner) then Exit(true);
+      Result := PhoneAudio.ReadCaptureWindow(PlayerIndex, EndUs,
         @Window[Length(Window) - Count], Count, Gate, ExpectedOwner);
+      if Result and (ExpectedOwner <> DebugOwner) then DebugOwner := '';
     end;
 begin
   Result := false;
@@ -863,6 +928,9 @@ begin
   Count := WindowSamples;
   if Count = 0 then Count := AnalysisBufferSize;
   if (Count < 1) or (Count > Length(Window)) then Exit;
+  DebugOwner := '';
+  if (Beat >= 0) and PhoneAudio.SupportsOwnerChecks then
+    DebugOwner := RemoteBridgeIPC.PitchDebugOwner(PlayerIndex);
   if not ReadWindow then
   begin
     // Use a shorter contiguous window when the usual window crosses a hole.
@@ -871,6 +939,7 @@ begin
     if not ReadWindow then Exit;
   end;
   AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate, MeasurePhone);
+  if DebugOwner <> '' then ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat, MeasurePhone, true, DebugOwner);
   Result := true;
 end;
 
@@ -902,7 +971,7 @@ begin
   Result := true;
 end;
 
-procedure TCaptureBuffer.SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte);
+procedure TCaptureBuffer.SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte; const Owner: UTF8String);
 begin
   if (Count < 0) or (Count > 9600) or ((Count > 0) and (Samples = nil)) then Exit;
   if (fAudioFormat = nil) or (fAudioFormat.SampleRate <> 48000) or
@@ -917,7 +986,7 @@ begin
   // physical-microphone boost, which can severely clip phone PCM.
   // No voice passthrough: avoid playing a delayed phone mic through speakers.
   FreeAndNil(fVoiceStream);
-  if Count > 0 then ProcessNewBuffer(PByteArray(Samples), Count * SizeOf(smallint), false, false, 0, Gates);
+  if Count > 0 then ProcessNewBuffer(PByteArray(Samples), Count * SizeOf(smallint), false, false, 0, Gates, Owner);
 end;
 
 function TCaptureBuffer.ArrayIndexOfMinimum(const AValues: array of real): Integer;

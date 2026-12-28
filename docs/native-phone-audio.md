@@ -96,3 +96,35 @@ uses the matching capture window as soon as it arrives and waits briefly for lat
 packets. Apply uses the measured offset with the current slot and companion trims
 as its reference. Later trim changes adjust that offset. An unmeasured phone or a
 companion without capture timestamps can still use the live PCM path.
+
+## Comparing phone pitch with the game
+
+After configuring a development checkout, run
+`python3 tools/test_phone_pitch_parity.py ../usrelay/public/usce-pitch.mjs`
+with the path to the matching companion checkout. Add `--pcm file.s16le` for a
+local 48 kHz mono signed 16-bit little-endian fixture of up to 30 seconds.
+The benchmark sends identical samples to the Pascal capture buffer and the
+browser detector. It requires exact agreement on absolute semitone, validity,
+recoverable pitch class, half-level flag and peak. It also checks the two
+decisions produced by the phone's 480-sample packet path for known gates.
+
+For live input, use an updated game and relay with the default detector.
+Open `/ROOM?view=full&pitchDebug=1` with the actual room code, claim a mic,
+start it and sing. The microphone page counts matching and differing windows,
+windows it could not locate, and gaps in result sequence numbers. No results
+means no comparison. Try both a calibrated and an uncalibrated phone.
+Reload without the flag to turn comparison off. Only results for the opted-in
+microphone are returned. The game continues scoring the original PCM.
+
+Timed scoring centres an analysis window on the beat, keeping it inside the
+note where possible. Short notes and missing packets can reduce 4096 samples
+to 2048. Recovery can move the centre by 10 or 20 ms either way. Timed gating
+uses complete packets. The uncalibrated FIFO includes partial packets.
+The live comparison searches recent input using two rolling checksums.
+A missing window, including one altered by loss concealment, is inconclusive.
+
+If the relay is working but native audio initialization failed, the game
+accepts phone CAMDF results at 10 ms intervals. It uses the nearest centre
+and chooses the length for the note. Exact detector agreement on shared
+samples does not guarantee identical scores when the clocks, chosen samples
+or available packets differ. A missing relay library also prevents connection.

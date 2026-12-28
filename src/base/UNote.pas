@@ -1478,7 +1478,7 @@ begin
           RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
           not IsUnpitchedNote(CurrentNoteType);
         WindowRate := 0;
-        if ScoreWhenReady then WindowRate := PhonePcmSampleRate
+        if ScoreWhenReady or IsRemotePlayer then WindowRate := PhonePcmSampleRate
         else if UseLocalClock and Assigned(CurrentSound.AudioFormat) then
           WindowRate := CurrentSound.LocalAnalysisRate;
         if (WindowRate > 0) and Assigned(CurrentLineFragment) and
@@ -1490,7 +1490,7 @@ begin
         if EarlyReady then
         begin
           UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterForBeat(ActualBeat),
-            WindowSamples, MeasurePhoneBoost);
+            WindowSamples, MeasurePhoneBoost, ActualBeat);
           if not UsedTimedWindow then
           begin
             // Keep the cursor on the first pending beat. A later frame
@@ -1546,7 +1546,9 @@ begin
             Continue;
 
           SongTimeUs := Round(GetTimeFromBeat(ActualBeat) * 1000000);
-          if not RemoteInputProcessor.TryConsumeToneForBeat(PlayerIndex, ActualBeat, SongTimeUs, RemoteTone) then
+          if not RemoteInputProcessor.TryConsumeToneForBeat(PlayerIndex, ActualBeat, SongTimeUs, RemoteTone,
+            Round(LyricsState.Tempo.ToSong(NotePlaybackCenterUs(ActualBeat) / 1000000) * 1000000),
+            WindowSamples = CaptureWindowSamples div 2) then
           begin
             // Clear an older take once as playback reaches this beat. A late
             // sample can still replace the miss during the existing retry window.
@@ -1566,14 +1568,14 @@ begin
             // add the acoustic offset in the shared clock.
             CaptureCenterHostUs := CaptureCenterForBeat(ActualBeat);
             UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterHostUs, WindowSamples,
-              MeasurePhoneBoost);
+              MeasurePhoneBoost, ActualBeat);
             if not UsedTimedWindow then
               for CaptureShiftUs in CaptureRecoveryShiftsUs do
               begin
                 // At the deadline, prefer nearby contiguous capture over
                 // the unrelated audio currently at the head of the FIFO.
                 UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex,
-                  CaptureCenterHostUs + CaptureShiftUs, WindowSamples, MeasurePhoneBoost);
+                  CaptureCenterHostUs + CaptureShiftUs, WindowSamples, MeasurePhoneBoost, ActualBeat);
                 if UsedTimedWindow then Break;
               end;
           end;
@@ -1581,6 +1583,8 @@ begin
           begin
             if UseLocalClock or (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) then
               CurrentSound.ToneValid := false
+            else if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) then
+              CurrentSound.AnalyzeBuffer(MeasurePhoneBoost, PlayerIndex, ActualBeat)
             else
               CurrentSound.AnalyzeBuffer(MeasurePhoneBoost);
           end;

@@ -21,7 +21,7 @@ type
     FViewsPolicy: LongInt;
     FViewsDirty: boolean;
     FCaptureTimestamps: boolean;
-    FPhoneThreshold: boolean;
+    FPhoneThreshold, FPitchDebug, FRawPcm: boolean;
     procedure Hello;
     procedure Handle(Message: TJSONObject);
     procedure Heartbeat;
@@ -30,7 +30,7 @@ type
     constructor Create;
     destructor Destroy; override;
     procedure Start(const Url, LibraryPath, GameVersion: string; CaptureTimestamps: boolean = false;
-      PhoneThreshold: boolean = false);
+      PhoneThreshold: boolean = false; PitchDebug: boolean = false; RawPcm: boolean = true);
     procedure Stop;
     procedure SetCompanionViews(Policy: LongInt);
     procedure Reconnect;
@@ -83,7 +83,7 @@ begin
 end;
 
 procedure TRemoteRelaySession.Start(const Url, LibraryPath, GameVersion: string; CaptureTimestamps,
-  PhoneThreshold: boolean);
+  PhoneThreshold, PitchDebug, RawPcm: boolean);
 begin
   Stop;
   FUrl := NormalizeRelayHostUrl(Url);
@@ -91,6 +91,8 @@ begin
   FGameVersion := GameVersion;
   FCaptureTimestamps := CaptureTimestamps;
   FPhoneThreshold := PhoneThreshold;
+  FPitchDebug := PitchDebug;
+  FRawPcm := RawPcm;
   FRunning := true;
   FRetryAt := 0;
 end;
@@ -161,12 +163,19 @@ begin
     'bridgeVersion', 'usce-native', 'maxPlayers', MaxPhoneMicSlots]);
   try
     Capabilities := TJSONArray.Create(['remoteControl', 'clockSync',
-      'p2pDataChannel', 'rawPcmV1', 'audioCalibrationV1', 'managedCompanionRolesV1', 'wideMicSlotsV1']);
+      'managedCompanionRolesV1', 'wideMicSlotsV1']);
     Message.Add('capabilities', Capabilities);
     Capabilities.Add('mediaCreditV1');
     if FSocket.MediaEnabled then Capabilities.Add('peerMediaV1');
-    if FCaptureTimestamps then Capabilities.Add('captureTimestampsV1');
-    if FPhoneThreshold then Capabilities.Add('phoneThresholdV1');
+    if FRawPcm then
+    begin
+      Capabilities.Add('p2pDataChannel');
+      Capabilities.Add('rawPcmV1');
+      Capabilities.Add('audioCalibrationV1');
+      if FCaptureTimestamps then Capabilities.Add('captureTimestampsV1');
+      if FPhoneThreshold then Capabilities.Add('phoneThresholdV1');
+      if FPitchDebug then Capabilities.Add('pitchDebugV1');
+    end;
     Message.Add('companionViews', CompanionViewsJson(FViewsPolicy));
     if (FViewsPolicy shr 3) = Ord(cvCatalog) then Message.Add('webApp', 'catalog');
     if FRoomId <> '' then
