@@ -48,6 +48,7 @@ type
       procedure LoadPath(const CoversPath: IPath);
       procedure Add(Sorting: TSortingType; const Name: UTF8String; const Filename: IPath); //Add a Cover
       function  CoverExists(Sorting: TSortingType; const Name: UTF8String): boolean; //Returns True when a cover with the given Name exists
+      function  DefaultCover(const FileName: UTF8String): IPath;
       function  GetCover(Sorting: TSortingType; const Name: UTF8String): IPath; //Returns the Filename of a Cover
   end;
 
@@ -180,7 +181,6 @@ function TCatCovers.GetCover(Sorting: TSortingType; const Name: UTF8String): IPa
 var
   I: Integer;
   UpperName: UTF8String;
-  NoCoverPath: IPath;
 begin
   Result := PATH_NONE;
   UpperName := UTF8Uppercase(Name);
@@ -194,25 +194,25 @@ begin
     end;
   end;
 
-  //No Cover
-  if (Result.IsUnset) then
-  begin
-    NoCoverPath := UThemes.ResolveThemeAsset(Path('NoCover.jpg'));
-    if NoCoverPath.IsUnset then
-      NoCoverPath := UThemes.ResolveThemeAsset(Path('covers').Append('NoCover.jpg'));
-    if (NoCoverPath.IsFile) then
-      Exit(NoCoverPath);
+  // Folder cards without explicit artwork use a shared texture and a live initial.
+  if Result.IsUnset and not (Sorting in [sFolder, sArtist, sTitle]) then
+    Result := DefaultCover('NoCover.jpg');
+end;
 
-    for I := 0 to CoverPaths.Count-1 do
-    begin
-      NoCoverPath := (CoverPaths[I] as IPath).Append('NoCover.jpg');
-      if (NoCoverPath.IsFile) then
-      begin
-        Result := NoCoverPath;
-        Break;
-      end;
-    end;
+function TCatCovers.DefaultCover(const FileName: UTF8String): IPath;
+var
+  I: integer;
+begin
+  Result := UThemes.ResolveThemeAsset(Path(FileName));
+  if Result.IsUnset then
+    Result := UThemes.ResolveThemeAsset(Path('covers').Append(FileName));
+  if Result.IsFile then Exit;
+  for I := 0 to CoverPaths.Count-1 do
+  begin
+    Result := (CoverPaths[I] as IPath).Append(FileName);
+    if Result.IsFile then Exit;
   end;
+  Result := PATH_NONE;
 end;
 
 end.

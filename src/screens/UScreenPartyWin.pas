@@ -206,8 +206,8 @@ end;
 procedure TScreenPartyWin.ShowTeamPage;
 var
   Standings: TPartyTeams;
-  TieCaption, PageCaption: UTF8String;
-  Row, Rank: integer;
+  Caption: UTF8String;
+  Row, Rank, Streak: integer;
   Ranking: AParty_TeamRanking;
 
   procedure ShowRow(RowIndex, ScoreText, NameText, TeamStatic, Background: integer);
@@ -243,16 +243,20 @@ begin
 
   //Set Winnertext
   Text[TextWinner].Text := Format(Language.Translate('PARTY_SCORE_WINS'), [Party.GetWinnerString(-1)]);
-  TieCaption := Party.GetTieCaption(Ranking);
-  if WinnerCaption >= 0 then
+  Caption := Party.GetTieCaption(Ranking);
+  if (Caption <> '') and (WinnerCaption < 0) then
   begin
-    if TieCaption = '' then
-      Text[WinnerCaption].Text := Language.Translate('PARTY_WIN_DESC')
-    else
-      Text[WinnerCaption].Text := TieCaption;
+    Text[TextWinner].Text := Caption;
+    Caption := '';
   end
-  else if TieCaption <> '' then
-    Text[TextWinner].Text := TieCaption;
+  else if (Caption = '') and (Length(Ranking) > 1) then
+  begin
+    Streak := Party.BestWinStreak(Standings[Ranking[0].Team].FormationId);
+    if Streak >= 2 then
+      Caption := Format(Language.Translate('PARTY_WIN_STREAK'), [Streak])
+    else if WinnerCaption >= 0 then
+      Caption := Language.Translate('PARTY_WIN_DESC');
+  end;
   if Length(Standings) = 1 then
   begin
     Text[TextWinner].Text := Language.Translate('PARTY_SOLO_SESSION_COMPLETE');
@@ -262,13 +266,15 @@ begin
   ShowRow(0, TextScoreTeam1, TextNameTeam1, StaticTeam1, StaticTeam1BG);
   ShowRow(1, TextScoreTeam2, TextNameTeam2, StaticTeam2, StaticTeam2BG);
   ShowRow(2, TextScoreTeam3, TextNameTeam3, StaticTeam3, StaticTeam3BG);
-  PageCaption := '';
   if Length(Standings) > 3 then
-    PageCaption := Format('< %d/%d >', [FirstTeam div 3 + 1, (Length(Standings) + 2) div 3]);
+  begin
+    if Caption <> '' then Caption := Caption + '   ';
+    Caption := Caption + Format('< %d/%d >', [FirstTeam div 3 + 1, (Length(Standings) + 2) div 3]);
+  end;
   if WinnerCaption < 0 then
-    Text[PageHint].Text := PageCaption
-  else if PageCaption <> '' then
-    Text[WinnerCaption].Text := Text[WinnerCaption].Text + '   ' + PageCaption;
+    Text[PageHint].Text := Caption
+  else
+    Text[WinnerCaption].Text := Caption;
 
 end;
 
