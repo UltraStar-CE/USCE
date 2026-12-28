@@ -129,7 +129,7 @@ type
       function GetPosition: real; override;
       procedure GetFrame(Time: Extended; NominalRate: double = 1); override;
       function Finished: boolean; override;
-      function HasFrame: boolean; override;
+      function HasFrameAtPosition: boolean; override;
       procedure Draw; override;
   end;
 
@@ -1251,11 +1251,11 @@ begin
   RenderFrame;
 end;
 
-function TVideo_MPV.HasFrame: boolean;
+function TVideo_MPV.HasFrameAtPosition: boolean;
 begin
   { Keep the old texture drawable for ordinary seeks, but don't report it
     as a frame at the new position. PLAYBACK_RESTART schedules its redraw. }
-  Result := inherited HasFrame and not fSeekWanted and not fSeekPending and
+  Result := HasFrame and not fSeekWanted and not fSeekPending and
     not fSeeking and not fRenderPending and not fFailed;
 end;
 

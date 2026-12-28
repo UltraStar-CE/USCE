@@ -805,7 +805,7 @@ begin
   // that texture can be minutes old, so leave the background visible instead.
   if FWaitForResumedFrame and not fShowVisualization then
   begin
-    if not fCurrentVideo.HasFrame then Exit;
+    if not fCurrentVideo.HasFrameAtPosition then Exit;
     FWaitForResumedFrame := false;
   end;
   fCurrentVideo.Draw;

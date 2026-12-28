@@ -154,6 +154,7 @@ type
       procedure GetFrame(Time: Extended; NominalRate: double = 1);
       function Finished: boolean;
       function HasFrame: boolean;
+      function HasFrameAtPosition: boolean;
       procedure Draw();
   end;
 
@@ -537,6 +538,11 @@ end;
 function TVideo_ProjectM.HasFrame: boolean;
 begin
   Result := true;
+end;
+
+function TVideo_ProjectM.HasFrameAtPosition: boolean;
+begin
+  Result := HasFrame;
 end;
 
 function TVideo_ProjectM.Finished: boolean;
