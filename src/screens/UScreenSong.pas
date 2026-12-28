@@ -77,6 +77,7 @@ type
     FileName: IPath;
     Data: TBytes;
     DiskSnapshot: IAudioFileSource;
+    AudioModified: Int64;
     Discard, TooLarge: boolean;
     constructor Create(const Source: IPath; UseDiskSnapshot: boolean);
     procedure Cancel;
@@ -137,7 +138,7 @@ type
 
       function HasSelection: boolean;
       procedure SchedulePreview(SelectionSettled: boolean = false);
-      procedure StartMusicPreview(const Media: TBytes = nil; const DiskSnapshot: IAudioFileSource = nil);
+      procedure StartMusicPreview(const Media: TBytes = nil; const DiskSnapshot: IAudioFileSource = nil; AudioModified: Int64 = -1);
       procedure StartVideoPreview(const Media: TBytes = nil);
       procedure FinishPreviewLoad(var Load: TPreviewMediaLoad; IsVideo: boolean);
       function GetSongButtonMouseOverArea(ButtonIndex: integer): TMouseOverRect;
@@ -380,6 +381,7 @@ implementation
 
 uses
   UPreviewDiskSnapshot,
+  ULoudnessWorker,
   URemoteSongLibrary,
   UInputSource,
   UJoystick,
@@ -4627,12 +4629,16 @@ end;
 procedure TPreviewMediaLoad.ReadSnapshot;
 var
   Input: TBinaryFileStream;
+  Info: TAudioFileStamp;
   Size, Offset: Int64;
   Count: integer;
   Snapshot: IAudioFileSource;
   Buffer: TBytes;
 begin
   try
+    AudioModified := -1;
+    if AllowDiskSnapshot and GetAudioFileStamp(FileName, Info) then
+      AudioModified := Info.Modified;
     Input := TBinaryFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
     try
       Size := Input.Size;
@@ -4703,7 +4709,7 @@ begin
         StartVideoPreview(Completed.Data);
     end
     else if (Completed.Data <> nil) or (Completed.DiskSnapshot <> nil) then
-      StartMusicPreview(Completed.Data, Completed.DiskSnapshot)
+      StartMusicPreview(Completed.Data, Completed.DiskSnapshot, Completed.AudioModified)
     else if Completed.TooLarge then
       Log.LogError('Could not create disk snapshot for audio preview: ' +
         Completed.FileName.ToNative, 'TScreenSong.FinishPreviewLoad');
@@ -4745,7 +4751,7 @@ begin
     PreviewSettledTime := SDL_GetTicks;
 end;
 
-procedure TScreenSong.StartMusicPreview(const Media: TBytes; const DiskSnapshot: IAudioFileSource);
+procedure TScreenSong.StartMusicPreview(const Media: TBytes; const DiskSnapshot: IAudioFileSource; AudioModified: Int64);
 var
   Song: TSong;
   PreviewPos, PreviousPosition: real;
@@ -4780,7 +4786,8 @@ begin
   if (PreviewOpened = Interaction) and not AudioPlayback.Finished then
     PreviousPosition := AudioPlayback.Position;
   PlayMidi := false;
-  if AudioPlayback.Open(Song.Path.Append(Song.Audio), nil, Media, DiskSnapshot) then
+  if AudioPlayback.Open(Song.Path.Append(Song.Audio), nil, Media, DiskSnapshot,
+      false, 0, 0, false, AudioModified) then
   begin
     PreviewOpened := Interaction;
     PreviewEndReloaded := false;

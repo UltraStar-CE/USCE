@@ -147,12 +147,20 @@ begin
     Exit;
   end;
 
-  if(ConvertAudioFormatFromSDL(ObtainedAudioSpec.format, Format) = false) then
+  if not ConvertAudioFormatFromSDL(ObtainedAudioSpec.format, Format) or
+     not (Format in [asfS16, asfS32, asfFloat]) then
   begin
-    Log.LogStatus('Unknown audio format', 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
+    // Keep native S16/S32/float devices. For other formats let SDL convert
+    // the mixer's S16 samples, still accepting the device's rate and channels.
     SDL_CloseAudioDevice(DeviceID);
-    DeviceID := 0;
-    Exit;
+    DeviceID := SDL_OpenAudioDevice(nil, 0, @DesiredAudioSpec, @ObtainedAudioSpec,
+      SDL_AUDIO_ALLOW_ANY_CHANGE and not SDL_AUDIO_ALLOW_FORMAT_CHANGE);
+    if DeviceID = 0 then
+    begin
+      Log.LogStatus('SDL_OpenAudioDevice: ' + SDL_GetError(), 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
+      Exit;
+    end;
+    Format := asfS16;
   end;
   DeviceSpec := ObtainedAudioSpec;
   DeviceSpec.callback := @SDLAudioCallback;
