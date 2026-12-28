@@ -811,9 +811,11 @@ begin
       if (Result >= 0) and (fHWTransferFormat = HW_TRANSFER_UNTESTED) then
       begin
         // Inspect the device's default download before requesting 8-bit YUV.
-        // Only Main10 4:2:0 should be reduced in precision.
+        // CUDA copies bytes without converting P010 to NV12 and can report
+        // success with truncated rows. Keep its native format and let
+        // ConvertYUVFrame reduce the bit depth on the decode worker.
         fHWTransferFormat := -1;
-        if IsMain10(fSoftwareFrame^.format) then
+        if IsMain10(fSoftwareFrame^.format) and (fHWPixFmt <> av_get_pix_fmt('cuda')) then
           fHWTransferFormat := PIX_FMT_NV12;
       end;
     end
@@ -1367,6 +1369,13 @@ begin
         sws_getCoefficients(SwsColorSpace), SrcRange,
         sws_getCoefficients(DstColorSpace), DstRange,
         0, 1 shl 16, 1 shl 16) >= 0;
+  {$IF LIBSWSCALE_VERSION_MAJOR = 5}
+  // FFmpeg 4 can reject even identical matrix and range settings for
+  // YUV to YUV. Only the bit depth changes here. The shader still uses
+  // the original frame tags, and ConvertYUVFrame checks sws_scale itself.
+  if fSwsYUV then
+    Result := true;
+  {$ENDIF}
   fSwsColorsValid := Result;
   if not Result then
     Log.LogError('Failed to set colorspace details', 'TVideoPlayback_ffmpeg.UpdateColorspace')
