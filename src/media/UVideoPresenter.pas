@@ -74,7 +74,7 @@ type
     function GetPosition: real; virtual; abstract;
     procedure GetFrame(Time: Extended; NominalRate: double = 1); virtual; abstract;
     function Finished: boolean; virtual; abstract;
-    function HasFrame: boolean;
+    function HasFrame: boolean; virtual;
 
     procedure SetScreen(Screen: integer);
     function GetScreen(): integer;

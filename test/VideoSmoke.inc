@@ -193,6 +193,24 @@ begin
   CheckVideoColors(0,Where+' after waiting for the first frame');
 end;
 
+procedure CheckFirstFrameAfterSeek(const Video: IVideo; Position: double; Phase: integer);
+var Started: cardinal;
+begin
+  Require(not Video.HasFrame, 'libmpv reported the previous frame at the new position');
+  Started:=SDL_GetTicks;
+  repeat
+    RenderVideo(Video,Position);
+    if Video.HasFrame then
+    begin
+      CheckVideoColors(Phase,'libmpv first available frame after seek');
+      Exit;
+    end;
+    SDL_PumpEvents;
+    SDL_Delay(10);
+  until SDL_GetTicks-Started>=3000;
+  Require(false,'libmpv did not publish the new frame after seek');
+end;
+
 procedure TestVideo(const ProviderName: string);
 var Provider: IVideoPlayback; Video: IVideo;
 begin
@@ -211,11 +229,13 @@ begin
   CheckVideoColors(1,ProviderName+' pause');
   if ProviderName='FFmpeg_Video' then Video.Pause;
   Video.SetPosition(2.2);
+  if ProviderName='MPV_Video' then CheckFirstFrameAfterSeek(Video,2.2,2);
   PumpVideo(Video,2.2,500,false);
   CheckVideoColors(2,ProviderName+' seek');
   Video.Play;
   Video.SetLoop(true);
   Video.SetPosition(3.2);
+  if ProviderName='MPV_Video' then CheckFirstFrameAfterSeek(Video,3.2,3);
   PumpVideo(Video,3.2,250,false);
   CheckVideoColors(3,ProviderName+' seek before loop');
   PumpVideo(Video,3.2,1300,true);
