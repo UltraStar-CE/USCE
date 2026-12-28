@@ -1178,6 +1178,15 @@ var
     if (Right.SongID >= 0) and (Right.SongID <= High(CatSongs.Song)) then
       RightSong := CatSongs.Song[Right.SongID];
 
+    // Missing entries still have an artist and title, but no library
+    // metadata. Keep them together after songs with known sort keys.
+    if (Order in [psoEdition, psoGenre, psoLanguage]) and
+       (Assigned(LeftSong) <> Assigned(RightSong)) then
+    begin
+      if Assigned(LeftSong) then Exit(-1);
+      Exit(1);
+    end;
+
     case Order of
       psoArtist:
         Result := UTF8CompareText(Left.Artist, Right.Artist);

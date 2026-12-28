@@ -7,6 +7,7 @@ uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
 var
   Snapshot: TJSONObject;
   I: integer;
+  Order: TPlaylistSortOrder;
 
 procedure Check(OK: boolean; const Msg: string);
 begin
@@ -82,6 +83,27 @@ begin
     PlaylistMan.SavePlayList(0);
     PlaylistMan.LoadPlayLists;
     Check(Length(PlaylistMan.Playlists[0].Items) = 3, 'Entire library offline');
+
+    AddSong('Two: reprise');
+    AddSong('Three');
+    PlaylistMan.ReindexAllPlaylists;
+    CatSongs.Song[0].Genre := 'Rock';
+    CatSongs.Song[1].Genre := 'Jazz';
+    CatSongs.Song[0].Edition := 'A';
+    CatSongs.Song[1].Edition := 'B';
+    CatSongs.Song[0].Language := 'French';
+    CatSongs.Song[1].Language := 'English';
+    for Order in [psoEdition, psoGenre, psoLanguage] do
+    begin
+      PlaylistMan.SortPlaylist(Order, 0);
+      PlaylistMan.LoadPlayLists;
+      with PlaylistMan.Playlists[0] do
+      begin
+        Check((Length(Items) = 3) and (Items[2].Title = 'One') and
+          (Items[2].SongID = -1), 'Sort keeps offline songs last');
+        Check(Items[0].SongID = Ord(Order <> psoEdition), 'Sort compares available songs by field');
+      end;
+    end;
   finally
     FreeAndNil(PlaylistMan);
     for I := 0 to High(CatSongs.Song) do CatSongs.Song[I].Free;
