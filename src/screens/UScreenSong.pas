@@ -5190,8 +5190,13 @@ var
   Target: integer;
   AllCategories: boolean;
   ErrorReason: UTF8String;
+  PreviousMedley: TPartyMedleySongs;
 begin
   Result := false;
+  // Reloading a playlist or category below can change song indices.
+  PreviousMedley := nil;
+  if Previous <> nil then
+    PreviousMedley := FPartySongPool.MedleySongs;
   AllCategories := (PlayListMan.Mode = smAll) and (Ini.TabsAtStartup = 1);
   case PlayListMan.Mode of
     smCategory:
@@ -5224,7 +5229,10 @@ begin
   FixSelected2;
   AudioPlayback.PlaySound(SoundLib.Change);
   SetScroll;
-  Result := (Previous <> CatSongs.Song[Target]) or FPartySongPool.HasMedley;
+  if Length(PreviousMedley) > 0 then
+    Result := MedleyReplaced(PreviousMedley, FPartySongPool.MedleySongs)
+  else
+    Result := Previous <> CatSongs.Song[Target];
 end;
 
 function TScreenSong.PermitCategory(ID: integer): boolean;

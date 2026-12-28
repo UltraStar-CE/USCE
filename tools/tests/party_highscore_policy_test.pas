@@ -106,6 +106,9 @@ begin
   Draw := TPartySongPool.Create;
   Party := TPartyGame.Create;
   try
+    Check(not MedleyReplaced([Chart, Match], [Match, Chart]), 'Shuffling a medley costs no joker');
+    Check(not MedleyReplaced([Chart, Match], [Chart, Match]), 'Repeating a medley costs no joker');
+    Check(MedleyReplaced([Chart], [Match]), 'Drawing a new song costs a joker');
     Chart.Path := Path(UTF8String(ExtractFilePath(ParamStr(0))));
     Chart.Audio := Path(UTF8String(ExtractFileName(ParamStr(0))));
     SetLength(CatSongs.Song, 1);
