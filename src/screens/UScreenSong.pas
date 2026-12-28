@@ -5566,6 +5566,7 @@ begin
     end;
     JokerSnapshot := '';
     JokerOriginal := nil;
+    SetStatics;
     ScreenSongJumpto.ResetFilters;
     // Restore the pool for later draws without reordering the selected song.
     LimitPartySongChoice(false);
@@ -5699,6 +5700,7 @@ begin
   BrowseJokerSongs;
   JokerSnapshot := '';
   JokerOriginal := nil;
+  SetStatics;
   SetTextInput(false);
   if Ini.PartyPopup = 1 then ScreenSongMenu.MenuShow(SM_Party_Main);
 end;
@@ -5746,6 +5748,7 @@ begin
       JokerCostsToken := not FreeSkip and (SDL_ModState <> KMOD_LALT);
       ScreenSongMenu.Visible := false;
       BrowseJokerSongs;
+      SetStatics;
       BuildJokerFooter;
       SetTextInput(ModernKeyboard);
       Exit(true);
