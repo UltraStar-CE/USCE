@@ -5351,17 +5351,19 @@ var
   RightEdge, Bottom: single;
   I: integer;
 
-  procedure Reserve(Item: TTexture);
-  var X, Y, W, H: single;
+  procedure ReserveRect(X, Y, W, H: single; ScaleMode: TLayoutScaleMode);
   begin
-    if Item = nil then Exit;
-    X := Item.X; Y := Item.Y; W := Item.W; H := Item.H;
-    ResolveLayoutRect(X, Y, W, H, Item.ScaleMode);
+    ResolveLayoutRect(X, Y, W, H, ScaleMode);
     if (W <= 0) or (H <= 0) or (Y + H <= Slot.Y) or (Y >= Bottom + Gap) or
        (X >= RightEdge) or (X + W <= Slot.X) then Exit;
     // Keep the title above a second row (e.g. jokers) and before adjacent controls.
     if Y >= Slot.Y + Slot.Size / 2 then Bottom := Min(Bottom, Y - Gap)
     else if X > Slot.X then RightEdge := Min(RightEdge, X - Gap);
+  end;
+
+  procedure Reserve(Item: TTexture);
+  begin
+    if Item <> nil then ReserveRect(Item.X, Item.Y, Item.W, Item.H, Item.ScaleMode);
   end;
 
 begin
@@ -5374,6 +5376,8 @@ begin
   if (Slot.W <= 0) and (Slot.Align = 0) and (Slot.X < RenderW / 2) then
     RightEdge := RenderW * 0.75;
   Bottom := Slot.Y + Slot.Size;
+  if ModernKeyboard then
+    with Theme.Song.SearchPanel do ReserveRect(X, Y, W, H, ScaleMode);
   for I := 0 to High(Theme.Song.Statics) do Reserve(Statics[I].Texture);
   for I := StaticTeam1Joker1 to StaticTeam3Joker5 do
     if Statics[I].Visible then Reserve(Statics[I].Texture);
