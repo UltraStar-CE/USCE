@@ -432,14 +432,17 @@ begin
   if not Direct and ((Active >= 5) or (not GameAudio and (Background >= 3))) then
     raise Exception.Create('too_many_active_previews');
   EvictId := '';
-  if Direct and ((Active >= 16) or (not GameAudio and ((Background >= 4) or (PeerBackground >= 2)))) then
+  // Buffered previews can be playing even when no credit arrives. A catalog
+  // request at the peer limit can fall back without interrupting playback.
+  if Direct and not GameAudio and (PeerBackground >= 2) then
+    raise Exception.Create('too_many_active_previews');
+  if Direct and ((Active >= 16) or (not GameAudio and (Background >= 4))) then
   begin
-    // Reclaim a paused preview only under pressure. A peer at its own
-    // limit cannot make room by evicting another phone's preview.
+    // At the shared limit, never displace this phone's preview for catalog work.
     Longest := 30000000;
     for I := 0 to FTransfers.Count - 1 do
       if (Copy(FTransfers[I], 1, 5) = 'peer:') and
-         (GameAudio or (PeerBackground < 2) or (Copy(FTransfers[I], 1, Length(PeerPrefix)) = PeerPrefix)) then
+         (GameAudio or (Copy(FTransfers[I], 1, Length(PeerPrefix)) <> PeerPrefix)) then
       begin
         Idle := TRemoteMediaTransfer(FTransfers.Objects[I]).PreviewIdleUs;
         if Idle > Longest then
@@ -652,6 +655,7 @@ var Kind: string;
     PublicMessage, ApiState: TJSONObject;
     FieldName: string;
     Media: int64;
+    I: integer;
     Previous, LibraryData: TJSONData;
 begin
   Kind := Message.Get('type', '');
@@ -730,6 +734,14 @@ begin
     end;
     if (Kind = 'song.started') or ((Kind = 'continuous.state') and not Message.Get('active', false)) then
       RemoveField(FCache, 'continuous.handoff');
+    // Live audio is scoped to the playing song. Catalog and preview requests
+    // belong to the phone and must survive the transition.
+    if (Kind = 'song.ended') or (Kind = 'audio.stop') or
+       ((Kind = 'song.started') and ((Message.Get('songSeq', -1) <> FPlayingSeq) or
+        (Message.Get('songId', -1) <> FPlayingSongId))) then
+      for I := FTransfers.Count - 1 downto 0 do
+        if TRemoteMediaTransfer(FTransfers.Objects[I]).GameAudio then
+          CancelMedia(FTransfers[I]);
     if Kind = 'song.started' then
     begin
       FPlayingSongId := Message.Get('songId', -1);

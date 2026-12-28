@@ -142,13 +142,28 @@ begin
   Assert(Probe.Sent.Objects[First].Get('type', '') = 'song.preview.error');
   Request('peer:2:page', 'song-list');
   Assert(Probe.Sent.Count = First + 2);
-  Assert(Probe.Sent.Objects[First+1].Get('requestId', '') = 'peer:2:p3', 'Wrong peer evicted');
+  Assert(Probe.Sent.Objects[First+1].Get('requestId', '') = 'peer:2:page', 'Catalog interrupted own playback');
   Cancel('peer:1:p2');
+  Cancel('peer:2:p3');
   Cancel('peer:2:p4');
   Adapter.TickMedia;
   Assert(Probe.Sent.Objects[First+2].Get('requestId', '') = 'peer:3:page');
   Cancel('peer:3:page');
-  Cancel('peer:2:page');
+
+  // Buffered playback can spend more than 30 seconds without credit.
+  Request('peer:1:playing', 'song-preview');
+  Adapter.TickMedia;
+  Inc(ClockUs, 31000000);
+  Request('peer:1:a', 'song-list');
+  Request('peer:1:b', 'song-list');
+  Assert(Probe.Sent.Objects[Probe.Sent.Count-1].Get('requestId', '') = 'peer:1:b');
+  Assert(Probe.Sent.Objects[Probe.Sent.Count-1].Get('type', '') = 'song.preview.error');
+  Cancel('peer:1:a');
+  Relay('{"type":"song.preview.credit","requestId":"peer:1:playing","bytes":32768}');
+  Adapter.TickMedia;
+  Assert(Probe.Sent.Objects[Probe.Sent.Count-1].Get('type', '') = 'song.preview.chunk',
+    'Buffered preview could not resume');
+  Cancel('peer:1:playing');
 end;
 
 {$IFDEF UNIX}
@@ -214,7 +229,7 @@ var
   Start: TJSONObject;
   Stream: TFileStream;
   Bytes: RawByteString;
-  First, J: integer;
+  First, I, J: integer;
 
   procedure Request(Seq, Song: integer; const Source, Expected: string);
   begin
@@ -270,6 +285,26 @@ begin
     Request(22, 7, 'unknown', '');
     Game('{"type":"song.ended","songSeq":22}');
     Request(22, 7, 'audio', '');
+    // Live audio can pause indefinitely, but only for the current song.
+    for J := 23 to 25 do
+    begin
+      Start := TJSONObject.Create(['type', 'song.started', 'songId', 7, 'songSeq', J,
+        'audioPath', MediaPath]);
+      try Assert(Adapter.FromGame(Start)); finally Start.Free; end;
+      First := Probe.Sent.Count;
+      for I := 1 to 16 do
+        Relay('{"type":"song.preview.request","purpose":"game-audio","audioSource":"audio",' +
+          '"songId":7,"songSeq":' + IntToStr(J) + ',"requestId":"peer:' + IntToStr((I+3) div 4) +
+          ':live' + IntToStr(J) + '-' + IntToStr(I) + '"}');
+      Assert(Probe.Sent.Count = First, 'Previous song held live slots');
+      if J = 23 then Continue;
+      if J = 24 then Game('{"type":"audio.stop"}')
+      else Game('{"type":"song.ended","songSeq":' + IntToStr(J) + '}');
+      First := Probe.Sent.Count;
+      Relay('{"type":"song.preview.request","purpose":"song-list","requestId":"peer:5:list"}');
+      Assert(Probe.Sent.Count = First, 'Stopped song held live slots');
+      Relay('{"type":"song.preview.cancel","requestId":"peer:5:list"}');
+    end;
   finally DeleteFile(Instrumental); end;
 end;
 
