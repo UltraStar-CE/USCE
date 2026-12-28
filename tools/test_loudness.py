@@ -43,6 +43,12 @@ def test(out):
     env.update(SDL_AUDIODRIVER='disk', SDL_DISKAUDIOFILE=str(capture))
     exe = out / ('loudness_test.exe' if os.name == 'nt' else 'loudness_test')
     song, backing = out / "singer's mix.wav", out / 'karaoke.wav'
+    if os.name == 'posix':
+        (out / 'Song1x.wav').write_bytes(b'decoy')
+        literal = out / 'Song2?*.wav'
+        literal.write_bytes(b'literal')
+        for missing in ('Song1?.wav', 'Song1*.wav'):
+            subprocess.run([exe, '--stamp', out / missing, literal], env=env, check=True)
     tone(song, 8192, 0)
     tone(backing, 4096, 1)
     cache = out / 'Loudness.db'
