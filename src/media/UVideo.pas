@@ -1478,12 +1478,10 @@ begin
     begin
 
       errnum := avcodec_send_packet(fCodecContext, AVPacket);
-      // A damaged packet can fail even with a working decoder. Retry in
-      // software only after three consecutive rejected video packets.
+      // Count rejections until a frame is decoded. An accepted AV1 packet
+      // can reference a previous picture without producing any output.
       if (errnum < 0) and (errnum <> AVERROR(EAGAIN)) and (fSoftwareCodec <> nil) then
-        Inc(SendErrors)
-      else
-        SendErrors := 0;
+        Inc(SendErrors);
       if SendErrors >= 3 then
       begin
         Log.LogError('Hardware video packet decode failed: ' + FFmpegCore.GetErrorString(errnum),
