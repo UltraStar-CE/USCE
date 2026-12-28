@@ -204,7 +204,8 @@ begin
     'Bronkoknorb, Christoph, diogotcorreia, douardda, DoubleDee73, Kapouy, letscodehu, luto, ' +
     'Marcus Haehnel, mawiak, mobacon, philocalyst, qamil95, raulmt, samcarton, seigneurfuo, ' +
     'skerit, sresjure, taligentx, Travisrowe, Tycho Schottdorf, profoX, d0ccrazy, ' +
-    'elBandito07, flokuep, hawkear,\nUltraStar Deluxe World Party MOD team';
+    'elBandito07, flokuep, hawkear,\n' +
+    Format(Language.Translate('ABOUT_PROJECT_TEAM'), ['UltraStar Deluxe World Party MOD']);
 
   // Assign text to the about text control. Some code paths set Text[0],
   // some store the index in TextOverview — update both to be safe.
