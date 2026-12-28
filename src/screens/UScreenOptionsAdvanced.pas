@@ -455,6 +455,7 @@ begin
     WeightOptions[Weight] := IntToStr(Weight) + '%';
 
   AddSection('SING_OPTIONS_ADVANCED_SCORING');
+  AddSelectSlide('SING_OPTIONS_ADVANCED_SHOW_RAP_SCORE', Ini.ShowRapScore, ITabsTranslated);
   for NoteType := Low(TNoteType) to High(TNoteType) do
   begin
     Weight := StandardScoreFactor[NoteType];

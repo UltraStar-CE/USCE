@@ -243,6 +243,7 @@ type
     Name:         IPath;
     Typ:          TTextureType;
     Color:        cardinal;
+    Lighten:      boolean;
     Texture:      TTexture; // Full-size texture
   end;
 
@@ -250,7 +251,7 @@ type
     private
       Texture: array of TTextureEntry;
     public
-      function FindTexture(const Name: IPath; Typ: TTextureType; Color: cardinal): integer;
+      function FindTexture(const Name: IPath; Typ: TTextureType; Color: cardinal; Lighten: boolean = false): integer;
 
       destructor Destroy; override;
   end;
@@ -314,8 +315,8 @@ type
 
       // Texture loading functions
       function GetTexture(const Name: IPath; Typ: TTextureType): TTexture; overload;
-      function GetTexture(const Name: IPath; Typ: TTextureType; Col: LongWord): TTexture; overload;
-      function LoadTexture(const Identifier: IPath; Typ: TTextureType; Col: LongWord): TTexture; overload;
+      function GetTexture(const Name: IPath; Typ: TTextureType; Col: LongWord; Lighten: boolean = false): TTexture; overload;
+      function LoadTexture(const Identifier: IPath; Typ: TTextureType; Col: LongWord; Lighten: boolean = false): TTexture; overload;
       function LoadTexture(const Identifier: IPath): TTexture; overload;
       function LoadGlyph(Data: PByte; W, H: integer): TTexture; overload; virtual; abstract;
 
@@ -479,10 +480,11 @@ begin
   Result := LoadTexture(Identifier, TEXTURE_TYPE_PLAIN, 0);
 end;
 
-function TRenderer.LoadTexture(const Identifier: IPath; Typ: TTextureType; Col: LongWord): TTexture;
+function TRenderer.LoadTexture(const Identifier: IPath; Typ: TTextureType; Col: LongWord; Lighten: boolean): TTexture;
 var
   TexSurface: PSDL_Surface;
-  newWidth, newHeight: integer;
+  newWidth, newHeight, I: integer;
+  Pixel: PByte;
   ScaleBy: real;
 begin
   // load texture data into memory
@@ -526,6 +528,19 @@ begin
     ColorizeImage(TexSurface, Col);
 
   SDL_LockSurface(TexSurface); // unlocked by SDL_FreeSurface
+  // ColorizeImage changes only hue. Mix with white to lighten the artwork
+  // while preserving its alpha mask, shading and rounded edges.
+  if Lighten and (Typ = TEXTURE_TYPE_COLORIZED) and (TexSurface^.format^.BytesPerPixel = 4) then
+  begin
+    Pixel := TexSurface^.pixels;
+    for I := 1 to TexSurface^.w * TexSurface^.h do
+    begin
+      Pixel[0] := (255 + Pixel[0]) div 2;
+      Pixel[1] := (255 + Pixel[1]) div 2;
+      Pixel[2] := (255 + Pixel[2]) div 2;
+      Inc(Pixel, 4);
+    end;
+  end;
   Result := LoadTexture(TexSurface^.pixels, TexSurface^.w, TexSurface^.h, Identifier, Typ, true);
   SDL_FreeSurface(TexSurface);
 end;
@@ -535,7 +550,7 @@ begin
   Result := GetTexture(Name, Typ, 0);
 end;
 
-function TRenderer.GetTexture(const Name: IPath; Typ: TTextureType; Col: LongWord): TTexture;
+function TRenderer.GetTexture(const Name: IPath; Typ: TTextureType; Col: LongWord; Lighten: boolean): TTexture;
 var
   TextureIndex: integer;
 begin
@@ -546,7 +561,7 @@ begin
   end;
 
   // find texture entry in database
-  TextureIndex := TextureDatabase.FindTexture(Name, Typ, Col);
+  TextureIndex := TextureDatabase.FindTexture(Name, Typ, Col, Lighten);
   if (TextureIndex = -1) then
   begin
     // create texture entry in database
@@ -556,6 +571,7 @@ begin
     TextureDatabase.Texture[TextureIndex].Name  := Name;
     TextureDatabase.Texture[TextureIndex].Typ   := Typ;
     TextureDatabase.Texture[TextureIndex].Color := Col;
+    TextureDatabase.Texture[TextureIndex].Lighten := Lighten;
 
     // inform database that no textures have been loaded into memory
     TextureDatabase.Texture[TextureIndex].Texture      := nil;
@@ -563,7 +579,7 @@ begin
 
   // load full texture
   if (TextureDatabase.Texture[TextureIndex].Texture = nil) then
-    TextureDatabase.Texture[TextureIndex].Texture := LoadTexture(Name, Typ, Col);
+    TextureDatabase.Texture[TextureIndex].Texture := LoadTexture(Name, Typ, Col, Lighten);
 
   // use texture
   Result := TextureDatabase.Texture[TextureIndex].Texture.Clone;
@@ -834,7 +850,7 @@ begin
   inherited;
 end;
 
-function TTextureDatabase.FindTexture(const Name: IPath; Typ: TTextureType; Color: cardinal): integer;
+function TTextureDatabase.FindTexture(const Name: IPath; Typ: TTextureType; Color: cardinal; Lighten: boolean): integer;
 var
   TextureIndex: integer;
   CurrentTexture: PTextureEntry;
@@ -848,7 +864,7 @@ begin
     begin
       // colorized textures must match in their color too
       if (CurrentTexture.Typ <> TEXTURE_TYPE_COLORIZED) or
-         (CurrentTexture.Color = Color) then
+         ((CurrentTexture.Color = Color) and (CurrentTexture.Lighten = Lighten)) then
       begin
         Result := TextureIndex;
         Break;

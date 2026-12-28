@@ -78,6 +78,7 @@ type
 
       GridSize: integer;
       FullWidth: boolean;
+      ArrowAreaPercent: single;
       //Arrows on/off
       showArrows: boolean;      //default is false
 
@@ -140,6 +141,7 @@ type
       function GetY(): single; override;
       function GetW(): single; override;
       function GetH(): single; override;
+      procedure PositionArrows;
       procedure SetSBGW(SBGWidth: single);
       function GetSBGW(): single;
 
@@ -572,17 +574,37 @@ begin
   Fit(Text, LabelWidth);
   ValueWidth := TextureSBG.W - Theme.OptionsSub.GridPadding;
   if showArrows then
-    ValueWidth := ValueWidth - 2 * Max(Tex_SelectS_ArrowL.W, Tex_SelectS_ArrowR.W);
+    ValueWidth := ValueWidth - 2 * Max(TextureSBG.W * ArrowAreaPercent / 100,
+      Max(Tex_SelectS_ArrowL.W, Tex_SelectS_ArrowR.W));
   if Length(TextOpt) = 1 then Fit(TextOpt[0], ValueWidth);
+end;
+
+procedure TSelectSlide.PositionArrows;
+var
+  PanelWidth: single;
+
+  function Inset(ArrowWidth: single): single;
+  begin
+    // Narrow panels may push only transparent padding outside the field.
+    Result := Max((PanelWidth - ArrowWidth) / 2, -Theme.ArrowPadding * ArrowWidth);
+  end;
+begin
+  // Center each texture independently. Without end panels keep edge alignment.
+  PanelWidth := TextureSBG.W * ArrowAreaPercent / 100;
+  Tex_SelectS_ArrowL.X := TextureSBG.X;
+  Tex_SelectS_ArrowR.X := TextureSBG.X + TextureSBG.W - Tex_SelectS_ArrowR.W;
+  if PanelWidth > 0 then
+  begin
+    Tex_SelectS_ArrowL.X := Tex_SelectS_ArrowL.X + Inset(Tex_SelectS_ArrowL.W);
+    Tex_SelectS_ArrowR.X := Tex_SelectS_ArrowR.X - Inset(Tex_SelectS_ArrowR.W);
+  end;
 end;
 
 procedure TSelectSlide.SetX(PosX: single);
 begin
   Texture.X := PosX;
-  self.Tex_SelectS_ArrowL.X := PosX + Texture.W + SkipX;
-  self.Tex_SelectS_ArrowR.X := PosX + Texture.W + SkipX + SBGW - self.Tex_SelectS_ArrowR.W;
-
   TextureSBG.X := PosX + Texture.W + SkipX;
+  PositionArrows;
   Text.X := PosX + 20;
   self.PosX := PosX;
 end;
@@ -625,6 +647,7 @@ end;
 procedure TSelectSlide.SetSBGW(SBGWidth: single);
 begin
   TextureSBG.W := SBGWidth;
+  PositionArrows;
 end;
 
 function TSelectSlide.GetSBGW(): single;
@@ -854,8 +877,8 @@ begin
     ToggleVisibility;
     Exit(maNone);
   end;
-  // use left sides to inc or dec selection by click
-  AreaW := self.Tex_SelectS_ArrowL.W;
+  // Keep the existing hit target if the shaded panel is narrower.
+  AreaW := Max(Tex_SelectS_ArrowL.W, TextureSBG.W * ArrowAreaPercent / 100);
 
   if ClickSelectsPosition and (Length(TextOptT) > 0) and (TextureSBG.W > 0) then
   begin
