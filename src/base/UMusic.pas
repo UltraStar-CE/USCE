@@ -46,6 +46,8 @@ uses
 type
   IAudioFileSource = interface
     function GetStream: TStream;
+    function ReadAt(Offset: Int64; var Buffer; Count: Longint): Longint;
+    function GetSize: Int64;
   end;
 
   TAudioInputScanMode = (

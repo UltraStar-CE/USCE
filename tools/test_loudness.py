@@ -47,19 +47,25 @@ def test(out):
     tone(backing, 4096, 1)
     cache = out / 'Loudness.db'
 
-    def play(mode, path=song, pair=False, preview=False):
+    def play(mode, path=song, pair=False, preview=False, snapshot=None, disk=False):
         args = [exe, path, str(mode), ROOT / 'game/sounds']
         if pair:
             args.append(backing)
         if preview:
-            args.append('--preview')
+            args.append('--disk-preview' if disk else '--preview')
+            if snapshot:
+                args.append(snapshot)
         subprocess.run(args, cwd=out, env=env, check=True, timeout=20)
         frames = list(struct.iter_unpack('=hh', capture.read_bytes()))
         start = next(i for i, samples in enumerate(frames) if abs(samples[0]) > 50)
 
         def peak(seconds, channel=0):
             pos = start + round(seconds * RATE)
-            return max(abs(frame[channel]) for frame in frames[pos:pos + RATE // 10])
+            samples = [frame[channel] for frame in frames[pos:pos + RATE // 10]]
+            # The 1 kHz sine changes smoothly even when peaks saturate.
+            # A signed 16-bit wrap introduces a step of about 64,000.
+            assert max(abs(a - b) for a, b in zip(samples, samples[1:])) < 12000
+            return max(map(abs, samples))
         return peak
 
     for mode in (0, 1):
@@ -74,6 +80,11 @@ def test(out):
             print('tag', gain, measured(0), measured(2.4), 'cache', cache.exists(), flush=True)
             assert abs(measured(2.4) - expected) < 70
             assert not cache.exists()
+        hot = out / 'hot.wav'
+        tone(hot, 29000, 0)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', hot, '-metadata',
+                        'REPLAYGAIN_TRACK_GAIN=+3 dB', tagged], check=True)
+        assert play(2, tagged)(2.4) == 32768
     p = play(2, pair=True)
     with closing(sqlite3.connect(cache)) as db:
         rows = db.execute('select path, lufs, peak from loudness_v1').fetchall()
@@ -96,6 +107,15 @@ def test(out):
     cache.rename(out / 'previous.db')
     cache.mkdir()
     assert abs(play(2)(2.4) - target) < 95
+    # A quiet vocal track can boost an already loud backing track past full scale.
+    tone(backing, 29000, 1)
+    assert play(2, pair=True)(3.9, 1) == 32768
+    # The original is no longer decodable. Only the snapshot can be used.
+    original = out / 'unreadable.wav'
+    original.write_bytes(bytes(song.stat().st_size))
+    for disk in (False, True):
+        peak = play(2, original, preview=True, snapshot=song, disk=disk)
+        assert abs(peak(2.4) - target) < 95
     print('Loudness, cache reuse, invalidation, unavailable cache, gain ramp and K mix passed')
 
 

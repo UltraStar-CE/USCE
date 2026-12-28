@@ -12,6 +12,10 @@ on:
       - "Makefile.in"
       - "src/Makefile.in"
       - "src/media/**"
+      - "src/base/ULoudness.pas"
+      - "src/base/UMusic.pas"
+      - "tools/test_loudness.py"
+      - "tools/tests/loudness_test.pas"
       - "src/base/UGraphic*.pas"
       - "src/base/URenderer*.pas"
       - "src/lib/ffmpeg-*/**"
@@ -57,9 +61,10 @@ jobs:
           ./configure --enable-debug --without-opencv --${{ matrix.mpv }}-mpv
       - name: Build
         run: make
-      - name: Check song completion, lockdown and Party board rendering
+      - name: Check loudness, song completion, lockdown and Party board rendering
         if: matrix.mpv == 'without'
         run: |
+          python3 tools/test_loudness.py
           python3 tools/test_song_completion.py
           python3 tools/tests/party_board_draw.py
       - name: Test rendering and video playback

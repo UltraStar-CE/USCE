@@ -148,8 +148,9 @@ audio file with one of a different size or modification time triggers a new
 measurement. You can delete this cache with the game closed. USCE leaves
 your audio files untouched.
 
-New and existing profiles start on **Automatic**, regardless of the previous
-`ReplayGain` setting. Choose **Tags only** or **Off** in **Settings → Sound**
+New and existing profiles start on **Automatic** so songs without loudness
+tags also get a consistent volume. The old `ReplayGain` setting controlled
+tag playback only. Choose **Tags only** or **Off** in **Settings → Sound**
 to change it. USCE remembers your choice and leaves the old key intact for
 older versions.
 

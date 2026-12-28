@@ -10,7 +10,7 @@ uses Classes, SysUtils, UMusic, UPath, ULoudness;
 
 type
   // Only the most recently opened song is interesting. The worker never
-  // touches a live playback stream or borrows the preview's file handle.
+  // shares a decoder cursor with playback or reopens the preview's original file.
   TLoudnessWorker = class(TThread)
   private
     FLock: TRTLCriticalSection;
@@ -18,17 +18,21 @@ type
     FDecoder: IAudioDecoder;
     FCachePath: UTF8String;
     FPending: IPath;
+    FMedia: TBytes;
+    FSnapshot: IAudioFileSource;
     FGain: ITrackGain;
     FAnalyzeAfter: QWord;
     FGeneration: longint;
     function Current(Generation: longint): boolean;
-    function Analyze(const Name: IPath; Generation: longint; out Value: TLoudness): boolean;
+    function Analyze(const Name: IPath; const Media: TBytes; const Snapshot: IAudioFileSource;
+      Generation: longint; out Value: TLoudness): boolean;
   protected
     procedure Execute; override;
   public
     constructor Create(const Decoder: IAudioDecoder; const CachePath: UTF8String);
     destructor Destroy; override;
-    procedure Schedule(const Name: IPath; const Gain: ITrackGain; Preview: boolean = false);
+    procedure Schedule(const Name: IPath; const Gain: ITrackGain;
+      const Media: TBytes = nil; const Snapshot: IAudioFileSource = nil);
   end;
 
 implementation
@@ -129,7 +133,8 @@ begin
   inherited;
 end;
 
-procedure TLoudnessWorker.Schedule(const Name: IPath; const Gain: ITrackGain; Preview: boolean);
+procedure TLoudnessWorker.Schedule(const Name: IPath; const Gain: ITrackGain;
+  const Media: TBytes; const Snapshot: IAudioFileSource);
 const
   PreviewDelayMs = 250;
 begin
@@ -138,8 +143,10 @@ begin
     InterlockedIncrement(FGeneration);
     FPending := Name;
     FGain := Gain;
+    FMedia := Media;
+    FSnapshot := Snapshot;
     FAnalyzeAfter := 0;
-    if Preview then FAnalyzeAfter := GetTickCount64 + PreviewDelayMs;
+    if (Media <> nil) or (Snapshot <> nil) then FAnalyzeAfter := GetTickCount64 + PreviewDelayMs;
   finally
     LeaveCriticalSection(FLock);
   end;
@@ -151,7 +158,8 @@ begin
   Result := not Terminated and (InterlockedCompareExchange(FGeneration, 0, 0) = Generation);
 end;
 
-function TLoudnessWorker.Analyze(const Name: IPath; Generation: longint; out Value: TLoudness): boolean;
+function TLoudnessWorker.Analyze(const Name: IPath; const Media: TBytes; const Snapshot: IAudioFileSource;
+  Generation: longint; out Value: TLoudness): boolean;
 var
   Stream: TAudioDecodeStream;
   Format: TAudioFormatInfo;
@@ -161,7 +169,7 @@ var
   Sample: double;
 begin
   Result := false;
-  Stream := FDecoder.Open(Name);
+  Stream := FDecoder.Open(Name, Media, Snapshot);
   if Stream = nil then Exit;
   try
     Format := Stream.GetAudioFormatInfo;
@@ -215,6 +223,8 @@ procedure TLoudnessWorker.Execute;
 var
   DB: TSQLiteDB;
   Name: IPath;
+  Media: TBytes;
+  Snapshot: IAudioFileSource;
   Gain: ITrackGain;
   Key: UTF8String;
   Info, After: TFileStamp;
@@ -231,6 +241,10 @@ begin
       EnterCriticalSection(FLock);
       try
         Name := FPending;
+        Media := FMedia;
+        Snapshot := FSnapshot;
+        FMedia := nil;
+        FSnapshot := nil;
         Gain := FGain;
         Generation := FGeneration;
         AnalyzeAfter := FAnalyzeAfter;
@@ -248,6 +262,9 @@ begin
         Name := Name.GetAbsolutePath;
         Key := Name.ToUTF8;
         if not Stamp(Name, Info) then Continue;
+        // An external editor may have replaced the file since preview loading.
+        if (Media <> nil) and (Length(Media) <> Info.Size) then Continue;
+        if (Snapshot <> nil) and (Snapshot.GetSize <> Info.Size) then Continue;
         if not CacheEntry(DB, Key, Info, Value, false) then
         begin
           // Delay only uncached previews. A replacement or stop wakes us
@@ -258,7 +275,7 @@ begin
             if NowMs >= AnalyzeAfter then Break;
             RTLEventWaitFor(FWake, LongInt(AnalyzeAfter - NowMs));
           end;
-          if not Current(Generation) or not Analyze(Name, Generation, Value) then Continue;
+          if not Current(Generation) or not Analyze(Name, Media, Snapshot, Generation, Value) then Continue;
           if not Current(Generation) or not Stamp(Name, After) or (After.Size <> Info.Size) or
              (After.Modified <> Info.Modified) then Continue;
           CacheEntry(DB, Key, Info, Value, true);
