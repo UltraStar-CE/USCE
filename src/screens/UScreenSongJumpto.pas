@@ -145,7 +145,7 @@ implementation
 
 uses UFilesystem, UJoystick, ULyricSearch, USongFeatures, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
   UHelp, UIni, ULanguage, ULog, UMain, UParty, URenderer, UPlaylist,
-  UScreenSong, UUnicodeUtils, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
+  UScreenOptionsAdvanced, UScreenSong, UUnicodeUtils, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
 
 const ID = 'ID_016';
 
@@ -413,6 +413,11 @@ end;
 procedure TScreenSongJumpto.UpdateSyncerSearch;
 var Request: TSyncerClient; I: integer; Song: TSong; Existing: TList;
 begin
+  if ModalPopupOpen then
+  begin
+    if fSyncerLibraryDeadline <> 0 then fSyncerLibraryDeadline := GetTickCount64 + 30000;
+    Exit;
+  end;
   if Assigned(fSyncerRequest) and fSyncerRequest.Finished then
   begin
     Request := fSyncerRequest;
@@ -447,6 +452,7 @@ begin
         begin
           fSyncerLibraryDeadline := GetTickCount64 + 30000;
           fSyncerMessage := Language.Translate('SYNCER_WAITING_FOR_LIBRARY');
+          ScreenOptionsAdvanced.OfferSyncerFolder(sfDownload);
           // Already synchronized songs do not necessarily trigger a file event.
           Existing := TList.Create;
           try

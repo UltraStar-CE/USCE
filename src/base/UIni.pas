@@ -346,6 +346,7 @@ type
       procedure SaveHighScoreScreenSettings;
       procedure SaveWebcamSettings();
       procedure SaveNumberOfPlayers;
+      function HasSongDirectory(const Folder: IPath): boolean;
       function AddSongDirectory(const Folder: IPath): boolean;
       procedure SaveStatDetailCount;
       procedure SaveStatPeriod;
@@ -3039,22 +3040,32 @@ begin
   end;
 end;
 
+function TIni.HasSongDirectory(const Folder: IPath): boolean;
+var
+  I: integer;
+  Root, Existing: IPath;
+begin
+  Result := false;
+  if not Assigned(SongPaths) then Exit;
+  Root := Folder.GetAbsolutePath.RemovePathDelim;
+  for I := 0 to SongPaths.Count - 1 do
+  begin
+    Existing := (SongPaths[I] as IPath).GetAbsolutePath.RemovePathDelim;
+    if Root.Equals(Existing, not FileSystem.IsCaseSensitive) or Root.IsChildOf(Existing, false) then
+      Exit(true);
+  end;
+end;
+
 function TIni.AddSongDirectory(const Folder: IPath): boolean;
 var
   IniFile: TIniFile;
   Key: string;
   I: integer;
-  Root, Existing: IPath;
+  Root: IPath;
 begin
   Result := false;
-  if not Folder.IsDirectory then Exit;
+  if not Folder.IsDirectory or HasSongDirectory(Folder) then Exit;
   Root := Folder.GetAbsolutePath.RemovePathDelim;
-  if Assigned(SongPaths) then
-    for I := 0 to SongPaths.Count - 1 do
-    begin
-      Existing := (SongPaths[I] as IPath).GetAbsolutePath.RemovePathDelim;
-      if Root.Equals(Existing, not FileSystem.IsCaseSensitive) or Root.IsChildOf(Existing, false) then Exit;
-    end;
   AddSongPath(Root, false);
   for I := 0 to SongPaths.Count - 1 do
     if (SongPaths[I] as IPath).RemovePathDelim.Equals(Root, not FileSystem.IsCaseSensitive) then
