@@ -304,7 +304,7 @@ begin
   AddSelectSlide('SING_OPTIONS_SOUND_CLICK_ASSIST', Ini.ClickAssist, IClickAssistTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_MUSICAUTOGAIN', Ini.ReplayGain, IReplayGainTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_ENDED_SONG', Ini.EndedSongAction, IEndedSongActionTranslated);
-  SelectsS[High(SelectsS)].FullWidth := true;
+  SelectsS[High(SelectsS)].FullWidth := Odd(Length(SelectsS));
   SyncVolumeSlidersFromIni;
 end;
 
