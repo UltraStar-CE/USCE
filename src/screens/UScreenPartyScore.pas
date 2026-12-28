@@ -330,6 +330,7 @@ begin
     Caption := Language.Translate('PARTY_AUDIENCE_UNAVAILABLE');
   if Voting and not AudienceOpen then
   begin
+    SealAudienceVote;
     Party.FinishAudienceChoice;
     Voting := false;
     ShowTeamPage;

@@ -41,6 +41,7 @@ function AudienceRoundKind: TPartyAudienceKind;
 function OpenAudience(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
   DurationMs: integer): boolean;
 procedure CloseAudience;
+procedure SealAudienceVote;
 procedure ReceiveAudience(Message: TJSONObject);
 function AudienceOpen: boolean;
 function AudienceCount(Index: integer): integer;
@@ -180,7 +181,9 @@ begin
   Packet := TJSONObject.Create(['type', 'party.audience.state', 'phase', 'open',
     'kind', KindName[Kind], 'id', CurrentId, 'durationMs', DurationMs]);
   try
-    if Kind = pakVote then Packet.Add('medals', true);
+    // With two teams a single gold pick gives each ballot the same weight.
+    // Older relays already understand a first-choice vote.
+    if Kind = pakVote then Packet.Add('medals', Length(Targets) > 2);
     TargetList := TJSONArray.Create;
     Packet.Add('targets', TargetList);
     for LabelText in Targets do TargetList.Add(LabelText);
@@ -217,6 +220,12 @@ begin
   ExpiresAt := 0;
 end;
 
+procedure SealAudienceVote;
+begin
+  // Keep the tally used for scoring if a final packet arrives after a disconnect.
+  if CurrentKind = pakVote then ExpiresAt := 0;
+end;
+
 procedure ReceiveAudience(Message: TJSONObject);
 var
   Values: TAudienceCounts;
@@ -232,7 +241,7 @@ var
 begin
   if (CurrentId = '') or (Message.Get('id', '') <> CurrentId) or
      (Message.Get('kind', '') <> KindName[CurrentKind]) then Exit;
-  if ReceivedFinal then Exit;
+  if ReceivedFinal or ((CurrentKind = pakVote) and (ExpiresAt = 0)) then Exit;
   if not ReadAudienceCounts(Message, Length(Counts), Values) then Exit;
   if (CurrentKind in [pakReaction, pakCheer]) and (Message.Find('bursts') is TJSONArray) then
     CaptureCheerBursts(Message.Arrays['bursts'], Length(Counts), GetTickCount64, CheerBursts);
@@ -307,11 +316,20 @@ begin
   else Exit;
   if AudienceOpen then
   begin
-    if CurrentKind = pakVote then Exit(Language.Translate('PARTY_AUDIENCE_VOTE_OPEN') +
-      ' ' + IntToStr(Max(Int64(0), Int64(ExpiresAt) - Int64(GetTickCount64) + 499) div 1000) + 's');
+    if CurrentKind = pakVote then
+    begin
+      if Length(Labels) = 2 then Title := Language.Translate('PARTY_AUDIENCE_GOLD_OPEN')
+      else Title := Language.Translate('PARTY_AUDIENCE_VOTE_OPEN');
+      Exit(Title + ' ' + IntToStr(Max(Int64(0), Int64(ExpiresAt) - Int64(GetTickCount64) + 499) div 1000) + 's');
+    end;
     Exit(Language.Translate('PARTY_AUDIENCE_TAP_OPEN'));
   end;
-  if not ReceivedFinal then Exit(Language.Translate('PARTY_AUDIENCE_UNAVAILABLE'));
+  if not ReceivedFinal then
+  begin
+    if (CurrentKind <> pakVote) or (AudienceMedalMax = 0) then
+      Exit(Language.Translate('PARTY_AUDIENCE_UNAVAILABLE'));
+    Title := Language.Translate('PARTY_AUDIENCE_PARTIAL');
+  end;
   Maximum := 0;
   Winners := '';
   Tied := false;

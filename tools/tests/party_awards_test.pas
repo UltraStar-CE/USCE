@@ -16,6 +16,10 @@ begin
   Assert(A.Total = 10000);
   A := CombineAudienceChoice(8000, 2500, 0, 0, true);
   Assert(A.Total = 6500);
+  // Two teams use a single gold pick. No silver dilutes the winning margin.
+  A := CombineAudienceChoice(8000, 2500, 1, 1, true);
+  B := CombineAudienceChoice(8000, 2500, 0, 1, true);
+  Assert((A.Medals = 3333) and (B.Medals = 0) and (A.Total - B.Total = 3333));
   A := CombineAudienceChoice(8000, 0, 3, 3, false);
   B := CombineAudienceChoice(9000, 0, 2, 3, false);
   Assert((A.Total = 9000) and (B.Total < A.Total));
