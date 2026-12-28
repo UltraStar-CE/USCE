@@ -329,6 +329,7 @@ var
   I: integer;
   Caption: UTF8String;
 begin
+  AllowGrid := true;
   SelectWindowMode := AddSelectSlide('SING_OPTIONS_GRAPHICS_FULLSCREEN', Ini.Fullscreen, IFullScreenTranslated);
   SelectResolution := AddSelectSlide('SING_OPTIONS_GRAPHICS_RESOLUTION', Ini.Resolution, IResolution);
   AddButton('SING_OPTIONS_DISPLAY_DETECT');
@@ -336,6 +337,7 @@ begin
   for I := 0 to High(DisplaySliders) do
   begin
     DisplaySliders[I] := AddSelectSlide('SING_OPTIONS_DISPLAY', DisplaySelections[I], ['']);
+    SelectsS[DisplaySliders[I]].FullWidth := true;
     Caption := Format(Language.Translate('SING_OPTIONS_DISPLAY'), [I + 1]);
     if DisplayNames[I] <> '' then Caption := Caption + ' - ' + DisplayNames[I];
     SelectsS[DisplaySliders[I]].Text.Text := Caption;
