@@ -284,33 +284,18 @@ end;
 
 procedure TAudioPlaybackBase.ConfigureGain(const Filename: IPath);
 var
-  Source: TAudioSourceStream;
   Gain: ITrackGain;
 begin
-  if Ini.ReplayGain = 0 then Exit;
-  if Ini.ReplayGain = 1 then
+  if not Assigned(FLoudness) then
   begin
-    MusicStream.ReplayGainEnabled := true;
-    if Assigned(KaraokeMusicStream) then KaraokeMusicStream.ReplayGainEnabled := true;
-    Exit;
+    if AudioDecoders.Count = 0 then Exit;
+    FLoudness := TLoudnessWorker.Create(IAudioDecoder(AudioDecoders[0]),
+      Platform.GetGameUserPath.Append('Loudness.db').ToUTF8);
   end;
 
-  // One correction for the song, independent of the current K mix. Only
-  // music opened here participates, never effects or microphone streams.
-  Source := MusicStream.GetSourceStream;
+  // Share one correction across the K mix. Effects and microphones bypass it.
   Gain := TTrackGain.Create;
-  if Source.HasReplayGain then
-    Gain.Publish(Min(Source.GetReplayGain, 1.995262315))
-  else
-  begin
-    if not Assigned(FLoudness) then
-    begin
-      if AudioDecoders.Count = 0 then Exit;
-      FLoudness := TLoudnessWorker.Create(IAudioDecoder(AudioDecoders[0]),
-        Platform.GetGameUserPath.Append('Loudness.db').ToUTF8);
-    end;
-    FLoudness.Schedule(Filename, Gain, FPreview);
-  end;
+  FLoudness.Schedule(Filename, Gain, FPreview);
   MusicStream.TrackGain := Gain;
   if Assigned(KaraokeMusicStream) then KaraokeMusicStream.TrackGain := Gain;
 end;

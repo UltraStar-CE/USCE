@@ -5,7 +5,7 @@ program party_tempo_test;
 {$ENDIF}
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Math, SysUtils, SDL2, UIni, UMusic, UPath,
-  UPathUtils, UAudioDecoder_FFmpeg, UAudioPlayback_SDL, UPartyTempo, UPartyTempoStream;
+  UPathUtils, UPlatform, UAudioDecoder_FFmpeg, UAudioPlayback_SDL, UPartyTempo, UPartyTempoStream;
 
 const
   SourceLength = 30;
@@ -212,6 +212,9 @@ var
 
 begin
   Check(SDL_Init(0) = 0, 'SDL init');
+    Platform.Init;
+    Check(Platform.GetGameUserPath.GetAbsolutePath.RemovePathDelim.Equals(
+      Path(ExtractFilePath(ParamStr(0))).GetAbsolutePath.RemovePathDelim), 'test requires isolated portable profile');
   Ini := TIni(TIni.NewInstance);
   Ini.AudioVolume := 100;
   SoundPath := Path(ExtractFilePath(ParamStr(1)));

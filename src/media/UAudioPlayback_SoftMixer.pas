@@ -320,9 +320,10 @@ begin
     begin
       // mix stream-data with mixer-buffer
       // Note: use Self.appVolume instead of Self.Volume to prevent recursive locking
-      Gain := Stream.ReplayGainAdjustment;
       if Assigned(Stream.TrackGain) then
-        Gain := Stream.TrackGain.ForBuffer(BufferNumber, BufferSize / Engine.FormatInfo.BytesPerSec);
+        Gain := Stream.TrackGain.ForBuffer(BufferNumber, BufferSize / Engine.FormatInfo.BytesPerSec)
+      else
+        Gain := 1.0;
       Engine.MixBuffers(Buffer, MixerBuffer, Size, AppVolume * Stream.Volume * Gain);
     end;
   end;
@@ -407,8 +408,6 @@ begin
   SourceBufferSize := SOURCE_BUFFER_FRAMES * SourceStream.GetAudioFormatInfo().FrameSize;
   GetMem(SourceBuffer, SourceBufferSize);
   fVolume := 1.0;
-
-  inherited;
   Result := true;
 end;
 

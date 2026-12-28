@@ -40,8 +40,6 @@ type
     class function Supports(Format: TAudioFormatInfo): boolean; static;
     constructor Create(Source: TAudioSourceStream; const Plan: TPartyTempo);
     destructor Destroy; override;
-    function GetReplayGain: single; override;
-    function HasReplayGain: boolean; override;
     function GetAudioFormatInfo: TAudioFormatInfo; override;
     function ReadData(Buffer: PByte; BufferSize: integer): integer; override;
     procedure Close; override;
@@ -86,16 +84,6 @@ end;
 procedure TPartyTempoStream.Close;
 begin
   FreeAndNil(FSource);
-end;
-
-function TPartyTempoStream.HasReplayGain: boolean;
-begin
-  Result := FSource.HasReplayGain;
-end;
-
-function TPartyTempoStream.GetReplayGain: single;
-begin
-  Result := FSource.GetReplayGain;
 end;
 
 function TPartyTempoStream.GetAudioFormatInfo: TAudioFormatInfo;

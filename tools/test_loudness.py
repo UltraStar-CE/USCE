@@ -47,8 +47,8 @@ def test(out):
     tone(backing, 4096, 1)
     cache = out / 'Loudness.db'
 
-    def play(mode, path=song, pair=False, preview=False):
-        args = [exe, path, str(mode), ROOT / 'game/sounds']
+    def play(path=song, pair=False, preview=False):
+        args = [exe, path, ROOT / 'game/sounds']
         if pair:
             args.append(backing)
         if preview:
@@ -62,19 +62,7 @@ def test(out):
             return max(abs(frame[channel]) for frame in frames[pos:pos + RATE // 10])
         return peak
 
-    for mode in (0, 1):
-        assert abs(play(mode)(2) - 8192) < 20
-        assert not cache.exists()
-    if shutil.which('ffmpeg'):
-        for gain, expected in (('-6.02 dB', 4096), ('0 dB', 8192)):
-            tagged = out / 'tagged.flac'
-            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', song, '-metadata',
-                            'REPLAYGAIN_TRACK_GAIN=' + gain, tagged], check=True)
-            measured = play(2, tagged)
-            print('tag', gain, measured(0), measured(2.4), 'cache', cache.exists(), flush=True)
-            assert abs(measured(2.4) - expected) < 70
-            assert not cache.exists()
-    p = play(2, pair=True)
+    p = play(pair=True)
     with closing(sqlite3.connect(cache)) as db:
         rows = db.execute('select path, lufs, peak from loudness_v1').fetchall()
     print('measurements', rows, 'output', [(p(t), p(t, 1)) for t in (0, 0.8, 2.4, 3.25, 3.9, 4.55)])
@@ -84,18 +72,29 @@ def test(out):
     assert p(0) > p(0.6) > p(2.4)
     for t, left, right in ((2.4, 1, 0), (3.25, 0.5, 0.25), (3.9, 0, 0.5), (4.55, 1, 0)):
         assert abs(p(t) - target * left) < 95 and abs(p(t, 1) - target * right) < 95
+    # Tags must neither bypass measurement nor apply a second correction.
+    if shutil.which('ffmpeg'):
+        for tag, gain in [('REPLAYGAIN_TRACK_GAIN', '-12 dB'), ('R128_TRACK_GAIN', '-4096')]:
+            tagged = out / (tag + '.flac')
+            subprocess.run(['ffmpeg', '-v', 'error', '-i', song, '-metadata',
+                            f'{tag}={gain}', tagged], check=True)
+            assert abs(play(tagged)(2.4) - target) < 95
+            with closing(sqlite3.connect(cache)) as db:
+                row = db.execute('select lufs from loudness_v1 where path=?', (str(tagged),)).fetchone()
+            assert row and abs(row[0] - rows[0][1]) < 0.1
+            print('Ignored', tag, 'and cached measured loudness', row[0])
     # A different cached reading proves a second process used the database.
     with closing(sqlite3.connect(cache)) as db:
         db.execute('update loudness_v1 set lufs=-12')
         db.commit()
-    assert abs(play(2, preview=True)(2.4) - 4106) < 95
+    assert abs(play(preview=True)(2.4) - 4106) < 95
     tone(song, 4096, 0)
     os.utime(song, (song.stat().st_atime, song.stat().st_mtime + 10))
-    assert abs(play(2, preview=True)(2.4) - target) < 95
+    assert abs(play(preview=True)(2.4) - target) < 95
     # The cache is optional. Playback should still normalize if it cannot be opened.
     cache.rename(out / 'previous.db')
     cache.mkdir()
-    assert abs(play(2)(2.4) - target) < 95
+    assert abs(play()(2.4) - target) < 95
     print('Loudness, cache reuse, invalidation, unavailable cache, gain ramp and K mix passed')
 
 
