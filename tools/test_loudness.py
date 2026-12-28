@@ -47,19 +47,25 @@ def test(out):
     tone(backing, 4096, 1)
     cache = out / 'Loudness.db'
 
-    def play(path=song, pair=False, preview=False):
+    def play(path=song, pair=False, preview=False, snapshot=None, disk=False):
         args = [exe, path, ROOT / 'game/sounds']
         if pair:
             args.append(backing)
         if preview:
-            args.append('--preview')
+            args.append('--disk-preview' if disk else '--preview')
+            if snapshot:
+                args.append(snapshot)
         subprocess.run(args, cwd=out, env=env, check=True, timeout=20)
         frames = list(struct.iter_unpack('=hh', capture.read_bytes()))
         start = next(i for i, samples in enumerate(frames) if abs(samples[0]) > 50)
 
         def peak(seconds, channel=0):
             pos = start + round(seconds * RATE)
-            return max(abs(frame[channel]) for frame in frames[pos:pos + RATE // 10])
+            samples = [frame[channel] for frame in frames[pos:pos + RATE // 10]]
+            # The 1 kHz sine changes smoothly even when peaks saturate.
+            # A signed 16-bit wrap introduces a step of about 64,000.
+            assert max(abs(a - b) for a, b in zip(samples, samples[1:])) < 12000
+            return max(map(abs, samples))
         return peak
 
     p = play(pair=True)
@@ -83,6 +89,15 @@ def test(out):
                 row = db.execute('select lufs from loudness_v1 where path=?', (str(tagged),)).fetchone()
             assert row and abs(row[0] - rows[0][1]) < 0.1
             print('Ignored', tag, 'and cached measured loudness', row[0])
+        # The meter supports mono and stereo only. A 5.1 track must still
+        # play without a tag-based correction or a bogus cache entry.
+        surround = out / 'surround.flac'
+        subprocess.run(['ffmpeg', '-v', 'error', '-i', song, '-ac', '6', '-metadata',
+                        'REPLAYGAIN_TRACK_GAIN=-12 dB', surround], check=True)
+        measured = play(surround)
+        assert abs(measured(2.4) - measured(0.5)) < 20
+        with closing(sqlite3.connect(cache)) as db:
+            assert not db.execute('select 1 from loudness_v1 where path=?', (str(surround),)).fetchone()
     # A different cached reading proves a second process used the database.
     with closing(sqlite3.connect(cache)) as db:
         db.execute('update loudness_v1 set lufs=-12')
@@ -95,6 +110,15 @@ def test(out):
     cache.rename(out / 'previous.db')
     cache.mkdir()
     assert abs(play()(2.4) - target) < 95
+    # A quiet vocal track can boost an already loud backing track past full scale.
+    tone(backing, 29000, 1)
+    assert play(pair=True)(3.9, 1) == 32768
+    # The original is no longer decodable. Only the snapshot can be used.
+    original = out / 'unreadable.wav'
+    original.write_bytes(bytes(song.stat().st_size))
+    for disk in (False, True):
+        peak = play(original, preview=True, snapshot=song, disk=disk)
+        assert abs(peak(2.4) - target) < 95
     print('Loudness, cache reuse, invalidation, unavailable cache, gain ramp and K mix passed')
 
 

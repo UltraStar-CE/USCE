@@ -271,6 +271,13 @@ end;
 
 procedure TAudioPlayback_SDL.MixBuffers(dst, src: PByteArray; size: Cardinal; volume: Single);
 begin
+  // SDL only accepts attenuation. For boosted tracks it narrows the scaled
+  // sample before clipping, which can turn a positive peak negative.
+  if volume > 1 then
+  begin
+    inherited MixBuffers(dst, src, size, volume);
+    Exit;
+  end;
   // SDL_MixAudio only knows the format of SDL_OpenAudio's device 1
   SDL_MixAudioFormat(PUInt8(dst), PUInt8(src), DeviceSpec.format, size, Round(volume * SDL_MIX_MAXVOLUME));
 end;

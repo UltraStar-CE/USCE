@@ -123,6 +123,7 @@ type
   TAudioFileSourceStream = class(TStream)
   private
     FSource: IAudioFileSource;
+    FPosition: Int64;
   public
     constructor Create(const Source: IAudioFileSource);
     function Read(var Buffer; Count: Longint): Longint; override;
@@ -140,12 +141,20 @@ end;
 
 function TAudioFileSourceStream.Read(var Buffer; Count: Longint): Longint;
 begin
-  Result := FSource.GetStream.Read(Buffer, Count);
+  Result := FSource.ReadAt(FPosition, Buffer, Count);
+  if Result > 0 then Inc(FPosition, Result);
 end;
 
 function TAudioFileSourceStream.Seek(const Offset: Int64; Origin: TSeekOrigin): Int64;
 begin
-  Result := FSource.GetStream.Seek(Offset, Origin);
+  case Origin of
+    soBeginning: Result := Offset;
+    soCurrent: Result := FPosition + Offset;
+    soEnd: Result := FSource.GetSize + Offset;
+    else Exit(-1);
+  end;
+  if Result < 0 then Exit(-1);
+  FPosition := Result;
 end;
 
 function AV_VERSION_INT(a, b, c: cardinal): cuint;

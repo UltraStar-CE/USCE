@@ -49,7 +49,7 @@ type
     private
       FLoudness: TLoudnessWorker;
       FPreview: boolean;
-      procedure ConfigureGain(const Filename: IPath);
+      procedure ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource);
     protected
 
       OutputDeviceList: TAudioOutputDeviceList;
@@ -264,7 +264,7 @@ begin
       KaraokeMusicStream := OpenStream(FilenameKaraoke);
   end;
 
-  ConfigureGain(Filename);
+  ConfigureGain(Filename, Media, Source);
 
   FOverallVolume := Ini.AudioVolume / 100;
   FVocalsShare := Ini.VocalsVolume / 100;
@@ -282,7 +282,7 @@ begin
   Result := true;
 end;
 
-procedure TAudioPlaybackBase.ConfigureGain(const Filename: IPath);
+procedure TAudioPlaybackBase.ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource);
 var
   Gain: ITrackGain;
 begin
@@ -295,7 +295,7 @@ begin
 
   // Share one correction across the K mix. Effects and microphones bypass it.
   Gain := TTrackGain.Create;
-  FLoudness.Schedule(Filename, Gain, FPreview);
+  FLoudness.Schedule(Filename, Gain, Media, Snapshot);
   MusicStream.TrackGain := Gain;
   if Assigned(KaraokeMusicStream) then KaraokeMusicStream.TrackGain := Gain;
 end;

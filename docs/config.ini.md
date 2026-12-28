@@ -148,6 +148,12 @@ audio file with one of a different size or modification time triggers a new
 measurement. You can delete this cache with the game closed. USCE leaves
 your audio files untouched.
 
+Automatic leveling is always on, so tagged and untagged songs use the same
+volume target without a separate setup step. USCE ignores ReplayGain and R128
+tags and leaves older `ReplayGain` and `VolumeNormalization` settings intact.
+If the decoder supplies more than two channels (for example 5.1), or if a
+measurement fails, playback continues without a volume correction.
+
 ## Microphones
 
 Use **Options → Record** to choose an input driver and assign microphone

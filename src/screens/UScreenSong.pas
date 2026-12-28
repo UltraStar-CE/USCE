@@ -379,11 +379,7 @@ implementation
 
 
 uses
-  {$IFDEF MSWINDOWS}
-  Windows,
-  {$ELSE}
-  BaseUnix,
-  {$ENDIF}
+  UPreviewDiskSnapshot,
   URemoteSongLibrary,
   UInputSource,
   UJoystick,
@@ -4598,52 +4594,6 @@ begin
     if ListMinLine > 0 then
       ListMinLine := ListMinLine - 1;
   end;
-end;
-
-type
-  TPreviewDiskSnapshot = class(TInterfacedObject, IAudioFileSource)
-  private
-    FHandle: THandle;
-    FStream: THandleStream;
-  public
-    constructor Create;
-    destructor Destroy; override;
-    function GetStream: TStream;
-  end;
-
-constructor TPreviewDiskSnapshot.Create;
-var
-  ID: TGUID;
-  TempPath: IPath;
-begin
-  inherited Create;
-  FHandle := THandle(-1);
-  if CreateGUID(ID) <> 0 then
-    raise EFCreateError.Create('Could not name temporary preview file');
-  TempPath := Path(IncludeTrailingPathDelimiter(GetTempDir) + 'usce-preview-' + GUIDToString(ID));
-  {$IFDEF MSWINDOWS}
-  FHandle := CreateFileW(PWideChar(TempPath.ToWide), GENERIC_READ or GENERIC_WRITE,
-    0, nil, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY or FILE_FLAG_DELETE_ON_CLOSE, 0);
-  {$ELSE}
-  FHandle := fpOpen(TempPath.ToNative, O_RDWR or O_CREAT or O_EXCL, &600);
-  if (FHandle <> THandle(-1)) and (fpUnlink(TempPath.ToNative) <> 0) then
-    raise EFCreateError.Create('Could not unlink temporary preview file');
-  {$ENDIF}
-  if FHandle = THandle(-1) then
-    raise EFCreateError.Create('Could not create temporary preview file');
-  FStream := THandleStream.Create(FHandle);
-end;
-
-destructor TPreviewDiskSnapshot.Destroy;
-begin
-  FStream.Free;
-  if FHandle <> THandle(-1) then FileClose(FHandle);
-  inherited;
-end;
-
-function TPreviewDiskSnapshot.GetStream: TStream;
-begin
-  Result := FStream;
 end;
 
 constructor TPreviewMediaLoad.Create(const Source: IPath; UseDiskSnapshot: boolean);

@@ -4,7 +4,7 @@ program loudness_test;
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, Math, SysUtils, SDL2,
   UIni, UMusic, UPath, UPathUtils, UPlatform, UAudioDecoder_FFmpeg,
-  UAudioPlayback_SDL, ULoudness;
+  UAudioPlayback_SDL, UPreviewDiskSnapshot, ULoudness;
 
 procedure Check(Condition: boolean; const Message: string);
 begin
@@ -61,19 +61,31 @@ begin
   Check(Abs(First - 0.5) < 0.00001, 'settled gain');
 end;
 
-procedure OpenPreview(const Player: IAudioPlayback; const Name: string);
+procedure OpenPreview(const Player: IAudioPlayback; const Name: string;
+  const SnapshotFile: string = ''; Disk: boolean = false);
 var
   Media: TBytes;
+  Snapshot: IAudioFileSource;
   FileStream: TFileStream;
 begin
-  FileStream := TFileStream.Create(Name, fmOpenRead or fmShareDenyNone);
+  if SnapshotFile <> '' then
+    FileStream := TFileStream.Create(SnapshotFile, fmOpenRead or fmShareDenyNone)
+  else
+    FileStream := TFileStream.Create(Name, fmOpenRead or fmShareDenyNone);
   try
     SetLength(Media, FileStream.Size);
     FileStream.ReadBuffer(Media[0], Length(Media));
   finally
     FileStream.Free;
   end;
-  Check(Player.Open(Path(Name), nil, Media), 'preview opens');
+  if Disk then
+  begin
+    Snapshot := TPreviewDiskSnapshot.Create;
+    Snapshot.GetStream.WriteBuffer(Media[0], Length(Media));
+    Snapshot.GetStream.Position := 0;
+    Media := nil;
+  end;
+  Check(Player.Open(Path(Name), nil, Media, Snapshot), 'preview opens');
 end;
 
 var
@@ -95,8 +107,8 @@ begin
   Player := AudioPlayback;
   try
     Check(Assigned(Player) and (Player.GetName = 'SDL_Playback'), 'SDL playback');
-    if ParamStr(3) = '--preview' then
-      OpenPreview(Player, ParamStr(1))
+    if (ParamStr(3) = '--preview') or (ParamStr(3) = '--disk-preview') then
+      OpenPreview(Player, ParamStr(1), ParamStr(4), ParamStr(3) = '--disk-preview')
     else
     begin
       if ParamCount >= 3 then

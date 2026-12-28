@@ -1154,7 +1154,7 @@ end;
 procedure TAudioPlayback_SoftMixer.MixBuffers(DstBuffer, SrcBuffer: PByteArray; Size: cardinal; Volume: single);
 var
   SampleIndex: cardinal;
-  SampleInt: integer;
+  SampleInt: Int64;
   SampleFlt: single;
 begin
   SampleIndex := 0;
