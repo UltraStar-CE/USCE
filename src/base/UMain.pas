@@ -637,6 +637,9 @@ begin
         else
           Exit;
       end;
+    rccSongJoker:
+      Exit((Display.CurrentScreen = @ScreenSong) and
+        ScreenSong.RemoteJoker(ArgsIndex, ArgsItemIndex, ArgsText));
     rccSongRandom:
       begin
         Result := (Display.CurrentScreen = @ScreenSong);

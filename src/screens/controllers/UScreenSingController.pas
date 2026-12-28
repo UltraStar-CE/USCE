@@ -301,6 +301,7 @@ const
 implementation
 
 uses
+  UJoystick,
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
@@ -357,6 +358,9 @@ begin
 
     SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
+
+    // Controller X uses a non-printing key. A keyboard refresh must not reset scores.
+    if ControllerKeyInput and (PressedKey = SDLK_AC_REFRESH) then PressedKey := SDLK_R;
 
     // check normal keys
     case PressedKey of
@@ -2656,6 +2660,10 @@ begin
     end;
   end;
 
+  if Ini.ShowRapScore = 1 then
+    for I := 0 to PlayersPlay - 1 do
+      Player[I].CollectUnpitchedScore(ScreenSong.Mode = smMedley);
+
   // Keep the chart and medley boundaries available after stopping the lyric clock.
   FPartyReachedChartEnd := (Party.bPartyGame or (ScreenSong.Mode = smPartyTournament)) and
     (CurrentSong.Finish > 0) and PerformanceComplete;
@@ -2727,6 +2735,13 @@ begin
         begin
           for I := 0 to num - 1 do
           begin
+            with PlaylistMedley.Stats[len].Player[I].Unpitched do
+            begin
+              HasRap := HasRap or PlaylistMedley.Stats[J].Player[I].Unpitched.HasRap;
+              HasFreestyle := HasFreestyle or PlaylistMedley.Stats[J].Player[I].Unpitched.HasFreestyle;
+              Regular := Regular + PlaylistMedley.Stats[J].Player[I].Unpitched.Regular / len;
+              Golden := Golden + PlaylistMedley.Stats[J].Player[I].Unpitched.Golden / len;
+            end;
             PlaylistMedley.Stats[len].Player[I].Score :=
               PlaylistMedley.Stats[len].Player[I].Score +
               PlaylistMedley.Stats[J].Player[I].Score;
