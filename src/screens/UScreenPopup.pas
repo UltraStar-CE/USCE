@@ -2585,6 +2585,15 @@ var
   tline:    integer;
   countline:integer;
 
+  procedure SplitHelpWords(const Value: string; Words: TStringList);
+  begin
+    // An apostrophe in a word like "jusqu'à" must not quote the rest of the line.
+    Words.StrictDelimiter := true;
+    Words.Delimiter := ' ';
+    Words.QuoteChar := #0;
+    Words.DelimitedText := Value;
+  end;
+
   procedure AddLine(l, i, fX, fY, tX, tY: integer);
   begin
     TextsGFX[l].lines[i].fX := fX;
@@ -2686,7 +2695,7 @@ begin
   SetFontSize(Size);
   SL:=TStringList.Create;
   try
-    ExtractStrings([' '], [], PChar(msg.Description), SL);
+    SplitHelpWords(msg.Description, SL);
     if SL.Count>0 then
     begin
       NewLine(round(fieldh/4), 3);
@@ -2782,7 +2791,7 @@ begin
 
       SL:=TStringList.Create;
       try
-        ExtractStrings([' '], [], PChar(msg.Subs[K].text[J]), SL);
+        SplitHelpWords(msg.Subs[K].text[J], SL);
 
         NewText(Rect.left + 5, TextsGFX[line].Y + 2);
         tempStr := '';
@@ -2908,7 +2917,7 @@ begin
       //key-description
       SL:=TStringList.Create;
       try
-        ExtractStrings([' '], [], PChar(msg.Sections[K].KeyDescription[J]), SL);
+        SplitHelpWords(msg.Sections[K].KeyDescription[J], SL);
         line := line - countline + 1;
         tline := Length(TextsGFX[line].texts) -1;
 
