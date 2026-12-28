@@ -114,7 +114,7 @@ type
 
 implementation
 
-uses UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
+uses UJoystick, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
   UHelp, UIni, ULanguage, ULog, UMain, UParty, URenderer, UPlaylist,
   UScreenSong, UUnicodeUtils, UPath, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
 
@@ -477,7 +477,8 @@ var S: integer;
 begin
   Result := true;
   if not PressedDown then Exit;
-  if (PressedKey = SDLK_SPACE) and (ShortcutModState and KMOD_CTRL <> 0) then
+  if (ControllerKeyInput and (PressedKey = SDLK_AC_SEARCH)) or
+     ((PressedKey = SDLK_SPACE) and (ShortcutModState and KMOD_CTRL <> 0)) then
   begin
     FlushChanges;
     UpdateSuggestions;
