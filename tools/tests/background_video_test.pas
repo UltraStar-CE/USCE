@@ -99,9 +99,21 @@ begin
       AwaitColor(1.2, 1);
       Screen.DrawDisplayRole(drVideo);
       Check(Draws = 2, 'new frame missing after returning to video');
+      // A paused camera/video toggle needs one fresh frame, then holds it.
+      V.Pause;
+      Screen.ResumeVideoAt(0.2);
+      Screen.DrawDisplayRole(drVideo);
+      Check(Draws = 2, 'old texture drawn during paused return');
+      AwaitColor(0.2, 0);
+      Screen.DrawDisplayRole(drVideo);
+      Check(Draws = 3, 'missing paused return frame');
+      BeforePause := Updates;
+      V.GetFrame(1.2); SDL_Delay(20); V.GetFrame(1.2);
+      Check(Updates = BeforePause, 'paused return kept advancing');
+      V.Pause;
       V.Position := 2.2;
       Screen.DrawDisplayRole(drVideo);
-      Check(Draws = 3, 'ordinary seek should still hold its last frame');
+      Check(Draws = 4, 'ordinary seek should still hold its last frame');
     finally
       Screen.fCurrentVideo := nil;
       Screen.FreeInstance;

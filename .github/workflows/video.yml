@@ -22,6 +22,8 @@ on:
       - "src/lib/mpv/**"
       - "src/menu/UMenuBackground*.pas"
       - "test/Video*"
+      - "tools/test_background_video.py"
+      - "tools/tests/background_video_test.pas"
       - "test/run-video-smoke.py"
 
 permissions:
@@ -61,6 +63,9 @@ jobs:
           ./configure --enable-debug --without-opencv --${{ matrix.mpv }}-mpv
       - name: Build
         run: make
+      - name: Test FFmpeg background video and paused returns
+        if: matrix.mpv == 'without'
+        run: python3 tools/test_background_video.py
       - name: Check loudness, song completion, lockdown and Party board rendering
         if: matrix.mpv == 'without'
         run: |

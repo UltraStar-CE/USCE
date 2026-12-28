@@ -1187,7 +1187,9 @@ begin
   if not fOpened then
     Exit;
 
-  if fPaused then
+  // A seek while paused invalidates the texture. Upload its replacement
+  // once so returning from the camera can display the paused position.
+  if fPaused and fFrameTexValid then
     Exit;
 
   if (fDecodeThread = nil) then
