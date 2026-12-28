@@ -79932,527 +79932,101 @@
     {
       "repository": "Gacek56/USDX",
       "branch": "all-mods-included",
-      "head": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
+      "head": "58d4fa3af03e0ccae7f95c660012ec2af1f1b605",
       "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
-      "comparisonBase": "99f3311b4820283bd35908191c245dba382a6fdc",
-      "comparisonKind": "outside-usce",
-      "ahead": 55,
-      "behind": 1177,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/99f3311b4820283bd35908191c245dba382a6fdc...ac9c903e7453abfd713ab2dd6ac43dede861b40d",
+      "comparisonBase": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 4,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/ac9c903e7453abfd713ab2dd6ac43dede861b40d...58d4fa3af03e0ccae7f95c660012ec2af1f1b605",
       "novelCommits": [
         {
-          "sha": "4a00b4db5e617a71791c848e16799c38afdc13c0",
-          "title": "Update main.yml",
-          "author": "Gacek56",
-          "authoredAt": "2026-12-25T17:20:42Z"
-        },
-        {
-          "sha": "793f24a9daddcb11b84abdddb6d556555f8eccba",
-          "title": "Update main.yml",
-          "author": "Gacek56",
-          "authoredAt": "2026-12-25T17:31:32Z"
-        },
-        {
-          "sha": "6218f0f2291eaed2e14901a44dac8cee24a60689",
-          "title": "Add song folder preselection (config option SongFolder)",
+          "sha": "2709ed4f766aab5a9307c50ecb70faf81a22c90f",
+          "title": "Add -onlysongpath parameter to load only the songs of one folder",
           "author": "claude",
-          "authoredAt": "2026-12-25T18:21:13Z"
+          "authoredAt": "2026-12-27T20:53:47Z"
         },
         {
-          "sha": "e6c98ef9ab0e61d7fd0d30116782323517f1e8d0",
-          "title": "Add song folder selection screen in front of sing, party and jukebox",
+          "sha": "4bbe3fe3249a5aab9e6b3fe7b781920c8d23eaff",
+          "title": "Name the builds after the branch and its version [skip ci]",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:07:36Z"
+          "authoredAt": "2026-12-27T21:05:39Z"
         },
         {
-          "sha": "01ec5906454ab7164a04bbf84ef2f56c68aa8262",
-          "title": "Add game option to turn the song folder selection on or off",
+          "sha": "a547bf12fc9fcb2046dd5151a934ac3eda5bf3dd",
+          "title": "Merge branch 'only-song-path' into all-mods-included",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:35:47Z"
+          "authoredAt": "2026-12-27T21:21:21Z"
         },
         {
-          "sha": "de2aeb6a9f87be2b5f05b46997f5d7d592ba7af4",
-          "title": "Build for macOS and Linux again",
+          "sha": "58d4fa3af03e0ccae7f95c660012ec2af1f1b605",
+          "title": "Skip the song folder selection with -onlysongpath, describe the parameter [skip ci]",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:59:41Z"
-        },
-        {
-          "sha": "93ae9e348cc733cc6a0c1ce124df62ee03b2236e",
-          "title": "Add file encoding tool",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:03:47Z"
-        },
-        {
-          "sha": "1ce0420cee8c147484d18b03fe6f03811c44c7b9",
-          "title": "Remove daily scheduled build [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:14:30Z"
-        },
-        {
-          "sha": "b792da050735d8206351cdc4d4a806dd15f9f57c",
-          "title": "Disable macOS builds [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:21:44Z"
-        },
-        {
-          "sha": "11b1352d8233b94a02dee4b870672a5c074cf099",
-          "title": "File encoding tool: fix backup of the opened score database on Windows",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:30:57Z"
-        },
-        {
-          "sha": "f9cda2fc07b4beab7e33ffd60061772848a9399f",
-          "title": "File encoding tool: select files to restore, copy all .txt files, remove useless fields",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:13:28Z"
-        },
-        {
-          "sha": "d8375cd5891e786e34c41564497e8762b6db73a0",
-          "title": "Merge remote-tracking branch 'origin/master' into file-encoding-tool",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:32:14Z"
-        },
-        {
-          "sha": "1eda3b2bf585575ef952539798069bfd0daa59c2",
-          "title": "File encoding tool: move copy and field buttons to the options",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:33:12Z"
-        },
-        {
-          "sha": "125a87b9631f751498588b13aefc04bb529a0379",
-          "title": "Add covers for the Polish letters",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:45:11Z"
-        },
-        {
-          "sha": "95200246949e0d297f32fc3c8399e670b9bb8aaf",
-          "title": "Merge branch 'file-encoding-tool' into Polish_letters",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:45:12Z"
-        },
-        {
-          "sha": "ab1ffa8b16a360770a0d455b8302adc8a8c80baa",
-          "title": "Describe the branches of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:06:50Z"
-        },
-        {
-          "sha": "af8c52d562698aabf77675e175be2df0608313a0",
-          "title": "Describe the branches of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:06:52Z"
-        },
-        {
-          "sha": "7e513b786dd4a88fdc4b4c7a2f9b020ef7d7cdf5",
-          "title": "Describe version, installation and configuration of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:11:30Z"
-        },
-        {
-          "sha": "30c9f5be005d90f187710dc6b34116c8a52fb441",
-          "title": "Describe version, installation and configuration of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:11:33Z"
-        },
-        {
-          "sha": "f739f6f64ae5d24d6a9378eb298bfafe3817d2ed",
-          "title": "Shorten the description to the changes of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:07:02Z"
-        },
-        {
-          "sha": "549f540530856450d7aca1045580795d7e634bb2",
-          "title": "Shorten the description to the changes of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:07:04Z"
-        },
-        {
-          "sha": "64e7aba16747ada87eed7e54c09c429de03a860a",
-          "title": "Merge branch 'all-changes'",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:11:58Z"
-        },
-        {
-          "sha": "e9198305a9dad80274dbea3b9bb0282389412e2d",
-          "title": "Rename the complete version to all-mods-included [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:12:11Z"
-        },
-        {
-          "sha": "4084d4555e4803a94ce2d71095202f3ef17ddc73",
-          "title": "Build and publish each branch as release [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:06:12Z"
-        },
-        {
-          "sha": "732eee177777ebc420f1cc7cf80a9a398ba6c1ab",
-          "title": "Use ASCII file names for the covers of the Polish letters",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:11:06Z"
-        },
-        {
-          "sha": "295db6911378c700a5e8ac3199c84060f695924d",
-          "title": "Check the content of the installer before publishing [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:11:07Z"
-        },
-        {
-          "sha": "2c002be47f0da72c7232b2045433c4a4403932b1",
-          "title": "Compare the installer with the portable version [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:15:12Z"
-        },
-        {
-          "sha": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
-          "title": "Link to the releases [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:19:29Z"
+          "authoredAt": "2026-12-27T21:27:27Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
-      "ignoredUpstreamCommitCount": 27,
+      "ignoredUpstreamCommitCount": 0,
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "4a00b4db5e617a71791c848e16799c38afdc13c0",
-          "title": "Update main.yml",
-          "author": "Gacek56",
-          "authoredAt": "2026-12-25T17:20:42Z"
-        },
-        {
-          "sha": "793f24a9daddcb11b84abdddb6d556555f8eccba",
-          "title": "Update main.yml",
-          "author": "Gacek56",
-          "authoredAt": "2026-12-25T17:31:32Z"
-        },
-        {
-          "sha": "6218f0f2291eaed2e14901a44dac8cee24a60689",
-          "title": "Add song folder preselection (config option SongFolder)",
+          "sha": "2709ed4f766aab5a9307c50ecb70faf81a22c90f",
+          "title": "Add -onlysongpath parameter to load only the songs of one folder",
           "author": "claude",
-          "authoredAt": "2026-12-25T18:21:13Z"
+          "authoredAt": "2026-12-27T20:53:47Z"
         },
         {
-          "sha": "e6c98ef9ab0e61d7fd0d30116782323517f1e8d0",
-          "title": "Add song folder selection screen in front of sing, party and jukebox",
+          "sha": "4bbe3fe3249a5aab9e6b3fe7b781920c8d23eaff",
+          "title": "Name the builds after the branch and its version [skip ci]",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:07:36Z"
+          "authoredAt": "2026-12-27T21:05:39Z"
         },
         {
-          "sha": "01ec5906454ab7164a04bbf84ef2f56c68aa8262",
-          "title": "Add game option to turn the song folder selection on or off",
+          "sha": "a547bf12fc9fcb2046dd5151a934ac3eda5bf3dd",
+          "title": "Merge branch 'only-song-path' into all-mods-included",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:35:47Z"
+          "authoredAt": "2026-12-27T21:21:21Z"
         },
         {
-          "sha": "de2aeb6a9f87be2b5f05b46997f5d7d592ba7af4",
-          "title": "Build for macOS and Linux again",
+          "sha": "58d4fa3af03e0ccae7f95c660012ec2af1f1b605",
+          "title": "Skip the song folder selection with -onlysongpath, describe the parameter [skip ci]",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:59:41Z"
-        },
-        {
-          "sha": "93ae9e348cc733cc6a0c1ce124df62ee03b2236e",
-          "title": "Add file encoding tool",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:03:47Z"
-        },
-        {
-          "sha": "1ce0420cee8c147484d18b03fe6f03811c44c7b9",
-          "title": "Remove daily scheduled build [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:14:30Z"
-        },
-        {
-          "sha": "b792da050735d8206351cdc4d4a806dd15f9f57c",
-          "title": "Disable macOS builds [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:21:44Z"
-        },
-        {
-          "sha": "11b1352d8233b94a02dee4b870672a5c074cf099",
-          "title": "File encoding tool: fix backup of the opened score database on Windows",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:30:57Z"
-        },
-        {
-          "sha": "f9cda2fc07b4beab7e33ffd60061772848a9399f",
-          "title": "File encoding tool: select files to restore, copy all .txt files, remove useless fields",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:13:28Z"
-        },
-        {
-          "sha": "d8375cd5891e786e34c41564497e8762b6db73a0",
-          "title": "Merge remote-tracking branch 'origin/master' into file-encoding-tool",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:32:14Z"
-        },
-        {
-          "sha": "1eda3b2bf585575ef952539798069bfd0daa59c2",
-          "title": "File encoding tool: move copy and field buttons to the options",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:33:12Z"
-        },
-        {
-          "sha": "125a87b9631f751498588b13aefc04bb529a0379",
-          "title": "Add covers for the Polish letters",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:45:11Z"
-        },
-        {
-          "sha": "95200246949e0d297f32fc3c8399e670b9bb8aaf",
-          "title": "Merge branch 'file-encoding-tool' into Polish_letters",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:45:12Z"
-        },
-        {
-          "sha": "ab1ffa8b16a360770a0d455b8302adc8a8c80baa",
-          "title": "Describe the branches of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:06:50Z"
-        },
-        {
-          "sha": "af8c52d562698aabf77675e175be2df0608313a0",
-          "title": "Describe the branches of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:06:52Z"
-        },
-        {
-          "sha": "7e513b786dd4a88fdc4b4c7a2f9b020ef7d7cdf5",
-          "title": "Describe version, installation and configuration of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:11:30Z"
-        },
-        {
-          "sha": "30c9f5be005d90f187710dc6b34116c8a52fb441",
-          "title": "Describe version, installation and configuration of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:11:33Z"
-        },
-        {
-          "sha": "f739f6f64ae5d24d6a9378eb298bfafe3817d2ed",
-          "title": "Shorten the description to the changes of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:07:02Z"
-        },
-        {
-          "sha": "549f540530856450d7aca1045580795d7e634bb2",
-          "title": "Shorten the description to the changes of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:07:04Z"
-        },
-        {
-          "sha": "64e7aba16747ada87eed7e54c09c429de03a860a",
-          "title": "Merge branch 'all-changes'",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:11:58Z"
-        },
-        {
-          "sha": "e9198305a9dad80274dbea3b9bb0282389412e2d",
-          "title": "Rename the complete version to all-mods-included [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:12:11Z"
-        },
-        {
-          "sha": "4084d4555e4803a94ce2d71095202f3ef17ddc73",
-          "title": "Build and publish each branch as release [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:06:12Z"
-        },
-        {
-          "sha": "732eee177777ebc420f1cc7cf80a9a398ba6c1ab",
-          "title": "Use ASCII file names for the covers of the Polish letters",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:11:06Z"
-        },
-        {
-          "sha": "295db6911378c700a5e8ac3199c84060f695924d",
-          "title": "Check the content of the installer before publishing [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:11:07Z"
-        },
-        {
-          "sha": "2c002be47f0da72c7232b2045433c4a4403932b1",
-          "title": "Compare the installer with the portable version [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:15:12Z"
-        },
-        {
-          "sha": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
-          "title": "Link to the releases [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:19:29Z"
+          "authoredAt": "2026-12-27T21:27:27Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "4a00b4db5e617a71791c848e16799c38afdc13c0",
-          "title": "Update main.yml",
-          "author": "Gacek56",
-          "authoredAt": "2026-12-25T17:20:42Z"
-        },
-        {
-          "sha": "793f24a9daddcb11b84abdddb6d556555f8eccba",
-          "title": "Update main.yml",
-          "author": "Gacek56",
-          "authoredAt": "2026-12-25T17:31:32Z"
-        },
-        {
-          "sha": "6218f0f2291eaed2e14901a44dac8cee24a60689",
-          "title": "Add song folder preselection (config option SongFolder)",
+          "sha": "2709ed4f766aab5a9307c50ecb70faf81a22c90f",
+          "title": "Add -onlysongpath parameter to load only the songs of one folder",
           "author": "claude",
-          "authoredAt": "2026-12-25T18:21:13Z"
+          "authoredAt": "2026-12-27T20:53:47Z"
         },
         {
-          "sha": "e6c98ef9ab0e61d7fd0d30116782323517f1e8d0",
-          "title": "Add song folder selection screen in front of sing, party and jukebox",
+          "sha": "4bbe3fe3249a5aab9e6b3fe7b781920c8d23eaff",
+          "title": "Name the builds after the branch and its version [skip ci]",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:07:36Z"
+          "authoredAt": "2026-12-27T21:05:39Z"
         },
         {
-          "sha": "01ec5906454ab7164a04bbf84ef2f56c68aa8262",
-          "title": "Add game option to turn the song folder selection on or off",
+          "sha": "a547bf12fc9fcb2046dd5151a934ac3eda5bf3dd",
+          "title": "Merge branch 'only-song-path' into all-mods-included",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:35:47Z"
+          "authoredAt": "2026-12-27T21:21:21Z"
         },
         {
-          "sha": "de2aeb6a9f87be2b5f05b46997f5d7d592ba7af4",
-          "title": "Build for macOS and Linux again",
+          "sha": "58d4fa3af03e0ccae7f95c660012ec2af1f1b605",
+          "title": "Skip the song folder selection with -onlysongpath, describe the parameter [skip ci]",
           "author": "claude",
-          "authoredAt": "2026-12-25T19:59:41Z"
-        },
-        {
-          "sha": "93ae9e348cc733cc6a0c1ce124df62ee03b2236e",
-          "title": "Add file encoding tool",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:03:47Z"
-        },
-        {
-          "sha": "1ce0420cee8c147484d18b03fe6f03811c44c7b9",
-          "title": "Remove daily scheduled build [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:14:30Z"
-        },
-        {
-          "sha": "b792da050735d8206351cdc4d4a806dd15f9f57c",
-          "title": "Disable macOS builds [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:21:44Z"
-        },
-        {
-          "sha": "11b1352d8233b94a02dee4b870672a5c074cf099",
-          "title": "File encoding tool: fix backup of the opened score database on Windows",
-          "author": "claude",
-          "authoredAt": "2026-12-25T21:30:57Z"
-        },
-        {
-          "sha": "f9cda2fc07b4beab7e33ffd60061772848a9399f",
-          "title": "File encoding tool: select files to restore, copy all .txt files, remove useless fields",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:13:28Z"
-        },
-        {
-          "sha": "d8375cd5891e786e34c41564497e8762b6db73a0",
-          "title": "Merge remote-tracking branch 'origin/master' into file-encoding-tool",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:32:14Z"
-        },
-        {
-          "sha": "1eda3b2bf585575ef952539798069bfd0daa59c2",
-          "title": "File encoding tool: move copy and field buttons to the options",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:33:12Z"
-        },
-        {
-          "sha": "125a87b9631f751498588b13aefc04bb529a0379",
-          "title": "Add covers for the Polish letters",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:45:11Z"
-        },
-        {
-          "sha": "95200246949e0d297f32fc3c8399e670b9bb8aaf",
-          "title": "Merge branch 'file-encoding-tool' into Polish_letters",
-          "author": "claude",
-          "authoredAt": "2026-12-25T22:45:12Z"
-        },
-        {
-          "sha": "ab1ffa8b16a360770a0d455b8302adc8a8c80baa",
-          "title": "Describe the branches of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:06:50Z"
-        },
-        {
-          "sha": "af8c52d562698aabf77675e175be2df0608313a0",
-          "title": "Describe the branches of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:06:52Z"
-        },
-        {
-          "sha": "7e513b786dd4a88fdc4b4c7a2f9b020ef7d7cdf5",
-          "title": "Describe version, installation and configuration of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:11:30Z"
-        },
-        {
-          "sha": "30c9f5be005d90f187710dc6b34116c8a52fb441",
-          "title": "Describe version, installation and configuration of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-25T23:11:33Z"
-        },
-        {
-          "sha": "f739f6f64ae5d24d6a9378eb298bfafe3817d2ed",
-          "title": "Shorten the description to the changes of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:07:02Z"
-        },
-        {
-          "sha": "549f540530856450d7aca1045580795d7e634bb2",
-          "title": "Shorten the description to the changes of this fork [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:07:04Z"
-        },
-        {
-          "sha": "64e7aba16747ada87eed7e54c09c429de03a860a",
-          "title": "Merge branch 'all-changes'",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:11:58Z"
-        },
-        {
-          "sha": "e9198305a9dad80274dbea3b9bb0282389412e2d",
-          "title": "Rename the complete version to all-mods-included [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T00:12:11Z"
-        },
-        {
-          "sha": "4084d4555e4803a94ce2d71095202f3ef17ddc73",
-          "title": "Build and publish each branch as release [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:06:12Z"
-        },
-        {
-          "sha": "732eee177777ebc420f1cc7cf80a9a398ba6c1ab",
-          "title": "Use ASCII file names for the covers of the Polish letters",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:11:06Z"
-        },
-        {
-          "sha": "295db6911378c700a5e8ac3199c84060f695924d",
-          "title": "Check the content of the installer before publishing [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:11:07Z"
-        },
-        {
-          "sha": "2c002be47f0da72c7232b2045433c4a4403932b1",
-          "title": "Compare the installer with the portable version [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:15:12Z"
-        },
-        {
-          "sha": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
-          "title": "Link to the releases [skip ci]",
-          "author": "claude",
-          "authoredAt": "2026-12-26T01:19:29Z"
+          "authoredAt": "2026-12-27T21:27:27Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
+      "previousAssessment": {
         "decision": "assessed",
         "reason": "The combined branch repeats the folder picker, encoding tool and Polish covers assessed separately here. Its README, platform toggles, installer comparison and per-branch release uploads describe and package that fork. No separate runtime fix in the merges.",
         "usceReferences": [
@@ -80462,7 +80036,193 @@
         "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
         "assessedAt": "2026-12-26",
         "reviewedCommitCount": 28
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
+          "commits": [
+            {
+              "sha": "4a00b4db5e617a71791c848e16799c38afdc13c0",
+              "title": "Update main.yml",
+              "author": "Gacek56",
+              "authoredAt": "2026-12-25T17:20:42Z"
+            },
+            {
+              "sha": "793f24a9daddcb11b84abdddb6d556555f8eccba",
+              "title": "Update main.yml",
+              "author": "Gacek56",
+              "authoredAt": "2026-12-25T17:31:32Z"
+            },
+            {
+              "sha": "6218f0f2291eaed2e14901a44dac8cee24a60689",
+              "title": "Add song folder preselection (config option SongFolder)",
+              "author": "claude",
+              "authoredAt": "2026-12-25T18:21:13Z"
+            },
+            {
+              "sha": "e6c98ef9ab0e61d7fd0d30116782323517f1e8d0",
+              "title": "Add song folder selection screen in front of sing, party and jukebox",
+              "author": "claude",
+              "authoredAt": "2026-12-25T19:07:36Z"
+            },
+            {
+              "sha": "01ec5906454ab7164a04bbf84ef2f56c68aa8262",
+              "title": "Add game option to turn the song folder selection on or off",
+              "author": "claude",
+              "authoredAt": "2026-12-25T19:35:47Z"
+            },
+            {
+              "sha": "de2aeb6a9f87be2b5f05b46997f5d7d592ba7af4",
+              "title": "Build for macOS and Linux again",
+              "author": "claude",
+              "authoredAt": "2026-12-25T19:59:41Z"
+            },
+            {
+              "sha": "93ae9e348cc733cc6a0c1ce124df62ee03b2236e",
+              "title": "Add file encoding tool",
+              "author": "claude",
+              "authoredAt": "2026-12-25T21:03:47Z"
+            },
+            {
+              "sha": "1ce0420cee8c147484d18b03fe6f03811c44c7b9",
+              "title": "Remove daily scheduled build [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-25T21:14:30Z"
+            },
+            {
+              "sha": "b792da050735d8206351cdc4d4a806dd15f9f57c",
+              "title": "Disable macOS builds [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-25T21:21:44Z"
+            },
+            {
+              "sha": "11b1352d8233b94a02dee4b870672a5c074cf099",
+              "title": "File encoding tool: fix backup of the opened score database on Windows",
+              "author": "claude",
+              "authoredAt": "2026-12-25T21:30:57Z"
+            },
+            {
+              "sha": "f9cda2fc07b4beab7e33ffd60061772848a9399f",
+              "title": "File encoding tool: select files to restore, copy all .txt files, remove useless fields",
+              "author": "claude",
+              "authoredAt": "2026-12-25T22:13:28Z"
+            },
+            {
+              "sha": "d8375cd5891e786e34c41564497e8762b6db73a0",
+              "title": "Merge remote-tracking branch 'origin/master' into file-encoding-tool",
+              "author": "claude",
+              "authoredAt": "2026-12-25T22:32:14Z"
+            },
+            {
+              "sha": "1eda3b2bf585575ef952539798069bfd0daa59c2",
+              "title": "File encoding tool: move copy and field buttons to the options",
+              "author": "claude",
+              "authoredAt": "2026-12-25T22:33:12Z"
+            },
+            {
+              "sha": "125a87b9631f751498588b13aefc04bb529a0379",
+              "title": "Add covers for the Polish letters",
+              "author": "claude",
+              "authoredAt": "2026-12-25T22:45:11Z"
+            },
+            {
+              "sha": "95200246949e0d297f32fc3c8399e670b9bb8aaf",
+              "title": "Merge branch 'file-encoding-tool' into Polish_letters",
+              "author": "claude",
+              "authoredAt": "2026-12-25T22:45:12Z"
+            },
+            {
+              "sha": "ab1ffa8b16a360770a0d455b8302adc8a8c80baa",
+              "title": "Describe the branches of this fork [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-25T23:06:50Z"
+            },
+            {
+              "sha": "af8c52d562698aabf77675e175be2df0608313a0",
+              "title": "Describe the branches of this fork [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-25T23:06:52Z"
+            },
+            {
+              "sha": "7e513b786dd4a88fdc4b4c7a2f9b020ef7d7cdf5",
+              "title": "Describe version, installation and configuration of this fork [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-25T23:11:30Z"
+            },
+            {
+              "sha": "30c9f5be005d90f187710dc6b34116c8a52fb441",
+              "title": "Describe version, installation and configuration of this fork [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-25T23:11:33Z"
+            },
+            {
+              "sha": "f739f6f64ae5d24d6a9378eb298bfafe3817d2ed",
+              "title": "Shorten the description to the changes of this fork [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T00:07:02Z"
+            },
+            {
+              "sha": "549f540530856450d7aca1045580795d7e634bb2",
+              "title": "Shorten the description to the changes of this fork [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T00:07:04Z"
+            },
+            {
+              "sha": "64e7aba16747ada87eed7e54c09c429de03a860a",
+              "title": "Merge branch 'all-changes'",
+              "author": "claude",
+              "authoredAt": "2026-12-26T00:11:58Z"
+            },
+            {
+              "sha": "e9198305a9dad80274dbea3b9bb0282389412e2d",
+              "title": "Rename the complete version to all-mods-included [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T00:12:11Z"
+            },
+            {
+              "sha": "4084d4555e4803a94ce2d71095202f3ef17ddc73",
+              "title": "Build and publish each branch as release [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T01:06:12Z"
+            },
+            {
+              "sha": "732eee177777ebc420f1cc7cf80a9a398ba6c1ab",
+              "title": "Use ASCII file names for the covers of the Polish letters",
+              "author": "claude",
+              "authoredAt": "2026-12-26T01:11:06Z"
+            },
+            {
+              "sha": "295db6911378c700a5e8ac3199c84060f695924d",
+              "title": "Check the content of the installer before publishing [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T01:11:07Z"
+            },
+            {
+              "sha": "2c002be47f0da72c7232b2045433c4a4403932b1",
+              "title": "Compare the installer with the portable version [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T01:15:12Z"
+            },
+            {
+              "sha": "ac9c903e7453abfd713ab2dd6ac43dede861b40d",
+              "title": "Link to the releases [skip ci]",
+              "author": "claude",
+              "authoredAt": "2026-12-26T01:19:29Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "reason": "The combined branch repeats the folder picker, encoding tool and Polish covers assessed separately here. Its README, platform toggles, installer comparison and per-branch release uploads describe and package that fork. No separate runtime fix in the merges.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/653",
+              "https://github.com/UltraStar-CE/USCE/issues/652"
+            ],
+            "assessedAgainst": "48ca253e7d86a7c4c81ddca0797d4f72e660fb53",
+            "assessedAt": "2026-12-26",
+            "reviewedCommitCount": 28
+          }
+        }
+      ]
     },
     {
       "repository": "Gacek56/USDX",
@@ -84115,6 +83875,835 @@
         "assessedAgainst": "0abc11698d795c238c96f7c45bb89d83c394a44c",
         "assessedAt": "2026-12-27",
         "reviewedCommitCount": 5
+      }
+    },
+    {
+      "repository": "Gacek56/USDX",
+      "branch": "pr-file-encoding-tool",
+      "head": "fa78be0afe562ba2860795dbf252078848970931",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1270,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...fa78be0afe562ba2860795dbf252078848970931",
+      "novelCommits": [
+        {
+          "sha": "fa78be0afe562ba2860795dbf252078848970931",
+          "title": "Add file encoding tool",
+          "author": "claude",
+          "authoredAt": "2026-12-25T22:55:33Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "fa78be0afe562ba2860795dbf252078848970931",
+          "title": "Add file encoding tool",
+          "author": "claude",
+          "authoredAt": "2026-12-25T22:55:33Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "fa78be0afe562ba2860795dbf252078848970931",
+          "title": "Add file encoding tool",
+          "author": "claude",
+          "authoredAt": "2026-12-25T22:55:33Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "Gacek56/USDX",
+      "branch": "pr-polish-letters",
+      "head": "3fbd32974e22b4528a4fb4db2d6728c1a1d20620",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1270,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...3fbd32974e22b4528a4fb4db2d6728c1a1d20620",
+      "novelCommits": [
+        {
+          "sha": "3fbd32974e22b4528a4fb4db2d6728c1a1d20620",
+          "title": "Add covers for the Polish letters",
+          "author": "claude",
+          "authoredAt": "2026-12-27T21:38:55Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "3fbd32974e22b4528a4fb4db2d6728c1a1d20620",
+          "title": "Add covers for the Polish letters",
+          "author": "claude",
+          "authoredAt": "2026-12-27T21:38:55Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "3fbd32974e22b4528a4fb4db2d6728c1a1d20620",
+          "title": "Add covers for the Polish letters",
+          "author": "claude",
+          "authoredAt": "2026-12-27T21:38:55Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "guidop182/USDX",
+      "branch": "claude/artistas-en-el-celu",
+      "head": "d8d91a3f7efc8851102f86da2452a0f0f597b534",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 12,
+      "behind": 1437,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...d8d91a3f7efc8851102f86da2452a0f0f597b534",
+      "novelCommits": [
+        {
+          "sha": "7775cf5e510d1c1fdbe1a112ef78fee631de03de",
+          "title": "Sumar el servidor de karaoke y sus páginas",
+          "author": "claude",
+          "authoredAt": "2026-12-27T15:49:30Z"
+        },
+        {
+          "sha": "a65c2dc45e8df80be227a13a0d37459ab25e080a",
+          "title": "Merge pull request #1 from guidop182/claude/project-thread-542qoo",
+          "author": "guidop182",
+          "authoredAt": "2026-12-27T16:37:36Z"
+        },
+        {
+          "sha": "2af3ee03f6cf544409f1ae9eadb6e78a46889d5d",
+          "title": "Ver temas por artista en la página del celu",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:15:08Z"
+        },
+        {
+          "sha": "d8d91a3f7efc8851102f86da2452a0f0f597b534",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:16:13Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 8,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "6bdbb2143682b3dd062bff34e591b3de5dafa39b",
+          "title": "Modo karaoke: pantallas",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:23:29Z"
+        },
+        {
+          "sha": "f8a7f3b8b29671c6f553e918c687916e92685a3f",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:24:04Z"
+        },
+        {
+          "sha": "af47a0284e51baf068d3faae10b6f03514e90cd3",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:24:37Z"
+        },
+        {
+          "sha": "56f7f554f5b41bf621ad640a5ec71bb596ddddde",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:25:19Z"
+        },
+        {
+          "sha": "dbd976ac681df34f9c7d3fbcab361efcfbd32bc4",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:48:41Z"
+        },
+        {
+          "sha": "322f9b6bc6c8b72a645ab5fe7640adb0bb423a59",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:07:33Z"
+        },
+        {
+          "sha": "209d141584153a2d7f8974b24a50e3a5c1c9d519",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:08:09Z"
+        },
+        {
+          "sha": "df188c42d5c7b398e43733fe1385e3bf5df52427",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:21:55Z"
+        },
+        {
+          "sha": "7775cf5e510d1c1fdbe1a112ef78fee631de03de",
+          "title": "Sumar el servidor de karaoke y sus páginas",
+          "author": "claude",
+          "authoredAt": "2026-12-27T15:49:30Z"
+        },
+        {
+          "sha": "a65c2dc45e8df80be227a13a0d37459ab25e080a",
+          "title": "Merge pull request #1 from guidop182/claude/project-thread-542qoo",
+          "author": "guidop182",
+          "authoredAt": "2026-12-27T16:37:36Z"
+        },
+        {
+          "sha": "2af3ee03f6cf544409f1ae9eadb6e78a46889d5d",
+          "title": "Ver temas por artista en la página del celu",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:15:08Z"
+        },
+        {
+          "sha": "d8d91a3f7efc8851102f86da2452a0f0f597b534",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:16:13Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "7775cf5e510d1c1fdbe1a112ef78fee631de03de",
+          "title": "Sumar el servidor de karaoke y sus páginas",
+          "author": "claude",
+          "authoredAt": "2026-12-27T15:49:30Z"
+        },
+        {
+          "sha": "a65c2dc45e8df80be227a13a0d37459ab25e080a",
+          "title": "Merge pull request #1 from guidop182/claude/project-thread-542qoo",
+          "author": "guidop182",
+          "authoredAt": "2026-12-27T16:37:36Z"
+        },
+        {
+          "sha": "2af3ee03f6cf544409f1ae9eadb6e78a46889d5d",
+          "title": "Ver temas por artista en la página del celu",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:15:08Z"
+        },
+        {
+          "sha": "d8d91a3f7efc8851102f86da2452a0f0f597b534",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:16:13Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "guidop182/USDX",
+      "branch": "claude/project-thread-542qoo",
+      "head": "d1c94122fd207b8d6c15942fc27829b729767090",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 14,
+      "behind": 1437,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...d1c94122fd207b8d6c15942fc27829b729767090",
+      "novelCommits": [
+        {
+          "sha": "b224b0e8523ebb942a5469fbd2f2601651b76282",
+          "title": "Agregar Iniciar USDX.bat para abrir todo junto y sin parpadeo",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:39:13Z"
+        },
+        {
+          "sha": "71574d56502da4eaa5c698e4aea112b88b1d0404",
+          "title": "Incluir el servidor en la versión portable de Windows",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:46:52Z"
+        },
+        {
+          "sha": "ecef3e90da4b1b7931ec18197c2417b5a3998626",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:47:54Z"
+        },
+        {
+          "sha": "d1c94122fd207b8d6c15942fc27829b729767090",
+          "title": "Iniciar USDX: evitar que la barra de tareas tape el juego al abrir",
+          "author": "claude",
+          "authoredAt": "2026-12-27T18:15:19Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 10,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "6bdbb2143682b3dd062bff34e591b3de5dafa39b",
+          "title": "Modo karaoke: pantallas",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:23:29Z"
+        },
+        {
+          "sha": "f8a7f3b8b29671c6f553e918c687916e92685a3f",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:24:04Z"
+        },
+        {
+          "sha": "af47a0284e51baf068d3faae10b6f03514e90cd3",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:24:37Z"
+        },
+        {
+          "sha": "56f7f554f5b41bf621ad640a5ec71bb596ddddde",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:25:19Z"
+        },
+        {
+          "sha": "dbd976ac681df34f9c7d3fbcab361efcfbd32bc4",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:48:41Z"
+        },
+        {
+          "sha": "322f9b6bc6c8b72a645ab5fe7640adb0bb423a59",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:07:33Z"
+        },
+        {
+          "sha": "209d141584153a2d7f8974b24a50e3a5c1c9d519",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:08:09Z"
+        },
+        {
+          "sha": "df188c42d5c7b398e43733fe1385e3bf5df52427",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:21:55Z"
+        },
+        {
+          "sha": "7775cf5e510d1c1fdbe1a112ef78fee631de03de",
+          "title": "Sumar el servidor de karaoke y sus páginas",
+          "author": "claude",
+          "authoredAt": "2026-12-27T15:49:30Z"
+        },
+        {
+          "sha": "a65c2dc45e8df80be227a13a0d37459ab25e080a",
+          "title": "Merge pull request #1 from guidop182/claude/project-thread-542qoo",
+          "author": "guidop182",
+          "authoredAt": "2026-12-27T16:37:36Z"
+        },
+        {
+          "sha": "b224b0e8523ebb942a5469fbd2f2601651b76282",
+          "title": "Agregar Iniciar USDX.bat para abrir todo junto y sin parpadeo",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:39:13Z"
+        },
+        {
+          "sha": "71574d56502da4eaa5c698e4aea112b88b1d0404",
+          "title": "Incluir el servidor en la versión portable de Windows",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:46:52Z"
+        },
+        {
+          "sha": "ecef3e90da4b1b7931ec18197c2417b5a3998626",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:47:54Z"
+        },
+        {
+          "sha": "d1c94122fd207b8d6c15942fc27829b729767090",
+          "title": "Iniciar USDX: evitar que la barra de tareas tape el juego al abrir",
+          "author": "claude",
+          "authoredAt": "2026-12-27T18:15:19Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "b224b0e8523ebb942a5469fbd2f2601651b76282",
+          "title": "Agregar Iniciar USDX.bat para abrir todo junto y sin parpadeo",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:39:13Z"
+        },
+        {
+          "sha": "71574d56502da4eaa5c698e4aea112b88b1d0404",
+          "title": "Incluir el servidor en la versión portable de Windows",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:46:52Z"
+        },
+        {
+          "sha": "ecef3e90da4b1b7931ec18197c2417b5a3998626",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T16:47:54Z"
+        },
+        {
+          "sha": "d1c94122fd207b8d6c15942fc27829b729767090",
+          "title": "Iniciar USDX: evitar que la barra de tareas tape el juego al abrir",
+          "author": "claude",
+          "authoredAt": "2026-12-27T18:15:19Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "guidop182/USDX",
+      "branch": "claude/qr-wifi-separado",
+      "head": "c63d037edc7ca7121237ac7c32d9e511909dfa76",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 13,
+      "behind": 1437,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...c63d037edc7ca7121237ac7c32d9e511909dfa76",
+      "novelCommits": [
+        {
+          "sha": "23061eaa313be8915c07594be2240c330727548c",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:17:42Z"
+        },
+        {
+          "sha": "c0c4a2828bed7e7361978ed6a4a29292abb70433",
+          "title": "TV: separar el QR del Wi-Fi del QR para anotarse",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:17:42Z"
+        },
+        {
+          "sha": "c63d037edc7ca7121237ac7c32d9e511909dfa76",
+          "title": "TV: con el karaoke abierto, mostrar el Wi-Fi cada 2 minutos",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:27:34Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 10,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "6bdbb2143682b3dd062bff34e591b3de5dafa39b",
+          "title": "Modo karaoke: pantallas",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:23:29Z"
+        },
+        {
+          "sha": "f8a7f3b8b29671c6f553e918c687916e92685a3f",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:24:04Z"
+        },
+        {
+          "sha": "af47a0284e51baf068d3faae10b6f03514e90cd3",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:24:37Z"
+        },
+        {
+          "sha": "56f7f554f5b41bf621ad640a5ec71bb596ddddde",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:25:19Z"
+        },
+        {
+          "sha": "dbd976ac681df34f9c7d3fbcab361efcfbd32bc4",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-30T02:48:41Z"
+        },
+        {
+          "sha": "322f9b6bc6c8b72a645ab5fe7640adb0bb423a59",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:07:33Z"
+        },
+        {
+          "sha": "209d141584153a2d7f8974b24a50e3a5c1c9d519",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:08:09Z"
+        },
+        {
+          "sha": "df188c42d5c7b398e43733fe1385e3bf5df52427",
+          "title": "Add files via upload",
+          "author": "guidop182",
+          "authoredAt": "2026-10-31T01:21:55Z"
+        },
+        {
+          "sha": "7775cf5e510d1c1fdbe1a112ef78fee631de03de",
+          "title": "Sumar el servidor de karaoke y sus páginas",
+          "author": "claude",
+          "authoredAt": "2026-12-27T15:49:30Z"
+        },
+        {
+          "sha": "a65c2dc45e8df80be227a13a0d37459ab25e080a",
+          "title": "Merge pull request #1 from guidop182/claude/project-thread-542qoo",
+          "author": "guidop182",
+          "authoredAt": "2026-12-27T16:37:36Z"
+        },
+        {
+          "sha": "23061eaa313be8915c07594be2240c330727548c",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:17:42Z"
+        },
+        {
+          "sha": "c0c4a2828bed7e7361978ed6a4a29292abb70433",
+          "title": "TV: separar el QR del Wi-Fi del QR para anotarse",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:17:42Z"
+        },
+        {
+          "sha": "c63d037edc7ca7121237ac7c32d9e511909dfa76",
+          "title": "TV: con el karaoke abierto, mostrar el Wi-Fi cada 2 minutos",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:27:34Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "23061eaa313be8915c07594be2240c330727548c",
+          "title": "Compilación de Windows: quitar un paquete que MSYS2 ya no ofrece",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:17:42Z"
+        },
+        {
+          "sha": "c0c4a2828bed7e7361978ed6a4a29292abb70433",
+          "title": "TV: separar el QR del Wi-Fi del QR para anotarse",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:17:42Z"
+        },
+        {
+          "sha": "c63d037edc7ca7121237ac7c32d9e511909dfa76",
+          "title": "TV: con el karaoke abierto, mostrar el Wi-Fi cada 2 minutos",
+          "author": "claude",
+          "authoredAt": "2026-12-27T19:27:34Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "StupidHobbit/USDX",
+      "branch": "feat/video-decode-thread",
+      "head": "6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 13,
+      "behind": 1270,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+      "novelCommits": [
+        {
+          "sha": "3e776ceea25a3b9e2e08792e9272f964331762db",
+          "title": "feat(#556): video decoding in GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-09T22:47:00Z"
+        },
+        {
+          "sha": "e0adbaf632918f782d6a4c85e2db026f95c803bd",
+          "title": "feat(video): convert video frames from YUV to RGB on the GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T00:04:31Z"
+        },
+        {
+          "sha": "ddc8b3967f468d1293d2896b665feafe4679e55f",
+          "title": "fix(video): use the video's colour space and range on the GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T00:39:22Z"
+        },
+        {
+          "sha": "a575c0d3941589848d578d0a6b436114201f7164",
+          "title": "build: enable VA-API and NVDEC in the FFmpeg builds",
+          "author": "basisbit",
+          "authoredAt": "2026-12-25T23:00:59Z"
+        },
+        {
+          "sha": "e5aebe510e950de2611d755f7bcccc4e40145b93",
+          "title": "refactor(video): require the YUV shader and clean up the YUV code",
+          "author": "basisbit",
+          "authoredAt": "2026-12-25T23:02:26Z"
+        },
+        {
+          "sha": "b8534faecc29b1b24bcf725a0ab9a88b0d409558",
+          "title": "refactor(video): split GetFrame into FFmpeg and texture upload parts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "8f802177784275f6b764dfb483d41bdaa10819c2",
+          "title": "refactor(video): move FFmpeg decoding into its own unit",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "4e379a956c534933992d245fe37b0db7e6183b19",
+          "title": "refactor(video): move the hardware frame download into UVideoHWDecode",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "ba8ad1b85400737eef189d6aef68e5792410d143",
+          "title": "feat(video): decode videos in a background thread",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "a750d7c866d612e234590533da0b8a508871751d",
+          "title": "refactor(video): fix outdated SetPosition comments and drop an unused unit",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "e942c93222bce1ee971d69c1e8ec9e7b1affcf34",
+          "title": "fix(video): wait for the first frame and fix review findings in the decoder",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "d664de1122b5314cee5a7cb5605d9b33a3e87bd8",
+          "title": "fix(video): keep the cover until the preview video has its first frame",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T18:21:42Z"
+        },
+        {
+          "sha": "6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+          "title": "feat(video): log when the decoder rejects many packets in a row",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T19:35:28Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "3e776ceea25a3b9e2e08792e9272f964331762db",
+          "title": "feat(#556): video decoding in GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-09T22:47:00Z"
+        },
+        {
+          "sha": "e0adbaf632918f782d6a4c85e2db026f95c803bd",
+          "title": "feat(video): convert video frames from YUV to RGB on the GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T00:04:31Z"
+        },
+        {
+          "sha": "ddc8b3967f468d1293d2896b665feafe4679e55f",
+          "title": "fix(video): use the video's colour space and range on the GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T00:39:22Z"
+        },
+        {
+          "sha": "a575c0d3941589848d578d0a6b436114201f7164",
+          "title": "build: enable VA-API and NVDEC in the FFmpeg builds",
+          "author": "basisbit",
+          "authoredAt": "2026-12-25T23:00:59Z"
+        },
+        {
+          "sha": "e5aebe510e950de2611d755f7bcccc4e40145b93",
+          "title": "refactor(video): require the YUV shader and clean up the YUV code",
+          "author": "basisbit",
+          "authoredAt": "2026-12-25T23:02:26Z"
+        },
+        {
+          "sha": "b8534faecc29b1b24bcf725a0ab9a88b0d409558",
+          "title": "refactor(video): split GetFrame into FFmpeg and texture upload parts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "8f802177784275f6b764dfb483d41bdaa10819c2",
+          "title": "refactor(video): move FFmpeg decoding into its own unit",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "4e379a956c534933992d245fe37b0db7e6183b19",
+          "title": "refactor(video): move the hardware frame download into UVideoHWDecode",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "ba8ad1b85400737eef189d6aef68e5792410d143",
+          "title": "feat(video): decode videos in a background thread",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "a750d7c866d612e234590533da0b8a508871751d",
+          "title": "refactor(video): fix outdated SetPosition comments and drop an unused unit",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "e942c93222bce1ee971d69c1e8ec9e7b1affcf34",
+          "title": "fix(video): wait for the first frame and fix review findings in the decoder",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "d664de1122b5314cee5a7cb5605d9b33a3e87bd8",
+          "title": "fix(video): keep the cover until the preview video has its first frame",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T18:21:42Z"
+        },
+        {
+          "sha": "6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+          "title": "feat(video): log when the decoder rejects many packets in a row",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T19:35:28Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "3e776ceea25a3b9e2e08792e9272f964331762db",
+          "title": "feat(#556): video decoding in GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-09T22:47:00Z"
+        },
+        {
+          "sha": "e0adbaf632918f782d6a4c85e2db026f95c803bd",
+          "title": "feat(video): convert video frames from YUV to RGB on the GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T00:04:31Z"
+        },
+        {
+          "sha": "ddc8b3967f468d1293d2896b665feafe4679e55f",
+          "title": "fix(video): use the video's colour space and range on the GPU",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T00:39:22Z"
+        },
+        {
+          "sha": "a575c0d3941589848d578d0a6b436114201f7164",
+          "title": "build: enable VA-API and NVDEC in the FFmpeg builds",
+          "author": "basisbit",
+          "authoredAt": "2026-12-25T23:00:59Z"
+        },
+        {
+          "sha": "e5aebe510e950de2611d755f7bcccc4e40145b93",
+          "title": "refactor(video): require the YUV shader and clean up the YUV code",
+          "author": "basisbit",
+          "authoredAt": "2026-12-25T23:02:26Z"
+        },
+        {
+          "sha": "b8534faecc29b1b24bcf725a0ab9a88b0d409558",
+          "title": "refactor(video): split GetFrame into FFmpeg and texture upload parts",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "8f802177784275f6b764dfb483d41bdaa10819c2",
+          "title": "refactor(video): move FFmpeg decoding into its own unit",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "4e379a956c534933992d245fe37b0db7e6183b19",
+          "title": "refactor(video): move the hardware frame download into UVideoHWDecode",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "ba8ad1b85400737eef189d6aef68e5792410d143",
+          "title": "feat(video): decode videos in a background thread",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "a750d7c866d612e234590533da0b8a508871751d",
+          "title": "refactor(video): fix outdated SetPosition comments and drop an unused unit",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "e942c93222bce1ee971d69c1e8ec9e7b1affcf34",
+          "title": "fix(video): wait for the first frame and fix review findings in the decoder",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T14:08:22Z"
+        },
+        {
+          "sha": "d664de1122b5314cee5a7cb5605d9b33a3e87bd8",
+          "title": "fix(video): keep the cover until the preview video has its first frame",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T18:21:42Z"
+        },
+        {
+          "sha": "6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+          "title": "feat(video): log when the decoder rejects many packets in a row",
+          "author": "basisbit",
+          "authoredAt": "2026-12-10T19:35:28Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "StupidHobbit/USDX",
+      "branch": "fix/1547-relative-song-path",
+      "head": "e02823edb0bcc6dc1bdefa285359a91040fbc388",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "64868f8dd3928b47b5320deec639fb971f94f28c",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1274,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/64868f8dd3928b47b5320deec639fb971f94f28c...e02823edb0bcc6dc1bdefa285359a91040fbc388",
+      "novelCommits": [
+        {
+          "sha": "e02823edb0bcc6dc1bdefa285359a91040fbc388",
+          "title": "fix(#1547): resolve relative paths on the command line from the start directory",
+          "author": "basisbit",
+          "authoredAt": "2026-12-23T19:06:19Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "e02823edb0bcc6dc1bdefa285359a91040fbc388",
+          "title": "fix(#1547): resolve relative paths on the command line from the start directory",
+          "author": "basisbit",
+          "authoredAt": "2026-12-23T19:06:19Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "e02823edb0bcc6dc1bdefa285359a91040fbc388",
+          "title": "fix(#1547): resolve relative paths on the command line from the start directory",
+          "author": "basisbit",
+          "authoredAt": "2026-12-23T19:06:19Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
       }
     }
   ],
