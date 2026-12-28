@@ -37,12 +37,24 @@ thumbnails, previews and game audio. The relay handles signaling and room
 controls. If direct delivery fails, the browser can resume an HTTP range
 through the relay. This transport is independent of microphone input.
 
+Every phone admitted to the room, including a Catalog guest without a
+microphone slot, can negotiate a media channel. ICE candidates can reveal
+the game's LAN address and, when STUN is used, its public IP address to
+that phone. Share room access only with people you trust.
+
 Deploy [usrelay #54](https://github.com/UltraStar-CE/usrelay/pull/54) first
 for retryable overload responses. Older catalogs fetch three covers at once
 and treat relay errors as missing images. The game accepts three background
 relay transfers plus two live audio transfers. Direct requests have their
 own budget of four per phone and sixteen across the game, including at most
-four background transfers in total to bound concurrent thumbnail decoding.
+two background transfers per phone and four across the game. This leaves
+room for a second phone to browse while the first is loading previews.
+
+Direct game audio and song previews wait for browser credit as long as
+the channel stays open. A full playback buffer can pause requests for more
+than 30 seconds. Cancellation or disconnect frees the transfer. Blocked
+sends, relay transfers using credit, covers and catalog pages still time out
+after 30 seconds without progress.
 
 ## Building
 

@@ -4,6 +4,7 @@ unit URemoteMediaTransfer;
 interface
 uses Classes, SysUtils, fpjson, base64, URemoteMediaStream;
 type
+ TMediaClock = function: int64 of object;
  TCoverWorker = class(TThread)
  private
   FPath: string;
@@ -23,8 +24,9 @@ type
   FPending: TJSONObject;
   FRequestId: string;
   FStage, FCredit: integer;
-  FLimited: boolean;
-  FLastProgress: QWord;
+  FLimited, FAllowCreditPause: boolean;
+  FNowUs: TMediaClock;
+  FLastProgressUs: int64;
   procedure PrepareMeta(const ContentType: string; Partial: boolean);
  public
   GameAudio: boolean;
@@ -32,7 +34,7 @@ type
   constructor Create(const RequestId, ResolvedPath, ContentType: string;
     RangeStart: int64 = 0; RangeEnd: int64 = -1; IsCover: boolean = false);
   destructor Destroy; override;
-  procedure RequireCredit;
+  procedure RequireCredit(Clock: TMediaClock; AllowCreditPause: boolean);
   procedure Grant(Bytes: Int64);
   function CoverRunning: boolean;
   function Peek(StartCover: boolean = true): TJSONObject;
@@ -96,10 +98,12 @@ destructor TRemoteMediaTransfer.Destroy;
 begin FCover.Free; FPending.Free; FReader.Free; inherited; end;
 function TRemoteMediaTransfer.Done: boolean;
 begin Result := FStage = 3; end;
-procedure TRemoteMediaTransfer.RequireCredit;
+procedure TRemoteMediaTransfer.RequireCredit(Clock: TMediaClock; AllowCreditPause: boolean);
 begin
  FLimited := true;
- FLastProgress := GetTickCount64;
+ FNowUs := Clock;
+ FAllowCreditPause := AllowCreditPause;
+ FLastProgressUs := FNowUs();
 end;
 procedure TRemoteMediaTransfer.Grant(Bytes: Int64);
 begin
@@ -114,7 +118,10 @@ function TRemoteMediaTransfer.Peek(StartCover: boolean): TJSONObject;
 var Chunk: RawByteString;
 begin
  if Done then Exit(nil);
- if FLimited and (GetTickCount64 - FLastProgress > 30000) then
+ // A browser can stop reading audio for minutes while its buffer drains.
+ // Keep the timeout for blocked sends, relay requests and non-audio data.
+ if FLimited and (not FAllowCreditPause or Assigned(FPending)) and
+    (FNowUs() - FLastProgressUs > 30000000) then
   raise Exception.Create('media_credit_timeout');
  if FCoverPath <> '' then
  begin
@@ -140,6 +147,7 @@ begin
     Exit(nil);
    Chunk := FReader.ReadChunk;
    if FLimited then Dec(FCredit, Length(Chunk));
+   if FAllowCreditPause then FLastProgressUs := FNowUs();
    FPending := TJSONObject.Create(['type', 'song.preview.chunk', 'requestId', FRequestId,
      'data', EncodeStringBase64(Chunk)]);
   end
@@ -154,7 +162,7 @@ end;
 procedure TRemoteMediaTransfer.Accepted;
 begin
  if FPending = nil then Exit;
- FLastProgress := GetTickCount64;
+ if FLimited then FLastProgressUs := FNowUs();
  FreeAndNil(FPending);
  if FStage = 0 then FStage := 1
  else if FStage = 2 then FStage := 3;

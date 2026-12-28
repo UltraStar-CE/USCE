@@ -74,10 +74,12 @@ static void testMediaPeerChanges() {
 
   // Skip disconnected and timed-out peers and wrap to the waiting phone.
   auto d = media.peers.at("d");
-  d->active.clear();
   d->closed = true;
   auto e = media.peers["e"] = std::make_shared<MediaPeer>();
   e->created -= std::chrono::seconds(16);
+  cancel = Json::parse(media.poll());
+  assert(cancel.at("type") == "song.preview.cancel" && cancel.at("requestId") == "peer:d:x");
+  assert(d->active.empty());
   assert(Json::parse(media.poll()).at("requestId") == "peer:a:x");
   assert(!media.peers.count("d") && !media.peers.count("e"));
   assert(media.poll().empty());

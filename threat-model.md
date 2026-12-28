@@ -20,6 +20,13 @@ requests without delaying other phones. Serve only public catalog fields,
 re-encoded thumbnails and game-resolved audio. Never accept a path from
 a phone or send local filenames in errors.
 
+Room admission also allows Catalog guests without microphone slots to
+negotiate direct media. ICE signaling can disclose the game's LAN address
+and STUN-derived public address to any such guest. Treat the room code as
+an invitation to exchange network addresses. Direct audio may hold a slot
+while the browser buffer drains, so enforce per-peer and global limits and
+cancel outstanding requests when the peer disconnects.
+
 ## Song format and local components
 
 Song TXT files use a defined format for metadata, timing, pitches and lyrics.

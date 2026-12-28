@@ -387,7 +387,8 @@ var Id, Path, Mime, Ext: string; First, Last: int64; Value: TJSONData;
     Transfer: TRemoteMediaTransfer; Error: TJSONObject;
     Direct, GameAudio: boolean;
     Page: TJSONObject;
-    I, Active, Background: integer;
+    I, Active, Background, PeerBackground: integer;
+    PeerPrefix: string;
 begin
  Id := Message.Get('requestId', '');
  if (Id = '') or (Length(Id) > 200) then Exit;
@@ -400,14 +401,22 @@ begin
   GameAudio := Message.Get('purpose', '') = 'game-audio';
   Active := 0;
   Background := 0;
+  PeerBackground := 0;
+  // The native channel assigns "peer:<serial>:" before the browser's id.
+  if Direct then PeerPrefix := Copy(Id, 1, Pos(':', Id, 6));
   for I := 0 to FTransfers.Count - 1 do
     if (Copy(FTransfers[I], 1, 5) = 'peer:') = Direct then
     begin
       Inc(Active);
-      if not TRemoteMediaTransfer(FTransfers.Objects[I]).GameAudio then Inc(Background);
+      if not TRemoteMediaTransfer(FTransfers.Objects[I]).GameAudio then
+      begin
+        Inc(Background);
+        if Direct and (Copy(FTransfers[I], 1, Length(PeerPrefix)) = PeerPrefix) then
+          Inc(PeerBackground);
+      end;
     end;
   if (not Direct and ((Active >= 5) or (not GameAudio and (Background >= 3)))) or
-     (Direct and ((Active >= 16) or (not GameAudio and (Background >= 4)))) then
+     (Direct and ((Active >= 16) or (not GameAudio and ((Background >= 4) or (PeerBackground >= 2))))) then
     raise Exception.Create('too_many_active_previews');
   if Direct and (Message.Get('purpose', '') = 'song-list') then
   begin
@@ -451,7 +460,8 @@ begin
     Transfer := TRemoteMediaTransfer.Create(Id, Path, Mime, First, Last, IsCover);
   end;
   Transfer.GameAudio := GameAudio;
-  if Direct or Message.Get('creditEnabled', false) then Transfer.RequireCredit;
+  if Direct or Message.Get('creditEnabled', false) then
+    Transfer.RequireCredit(NowUs, Direct and (GameAudio or (Message.Get('purpose', '') = 'song-preview')));
   FTransfers.AddObject(Id, Transfer);
  except
   // Do not expose local filenames from filesystem exception messages.

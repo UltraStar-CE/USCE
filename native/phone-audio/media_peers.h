@@ -100,7 +100,8 @@ struct MediaPeers {
       if (auto p = weak.lock()) { std::lock_guard<std::mutex> guard(p->mutex); p->closed = true; }
     };
     peer->pc->onStateChange([close](rtc::PeerConnection::State s) {
-      if (s == rtc::PeerConnection::State::Failed || s == rtc::PeerConnection::State::Closed) close();
+      if (s == rtc::PeerConnection::State::Failed || s == rtc::PeerConnection::State::Closed ||
+          s == rtc::PeerConnection::State::Disconnected) close();
     });
     peer->pc->onDataChannel([weak,close](std::shared_ptr<rtc::DataChannel> dc) {
       auto p = weak.lock();

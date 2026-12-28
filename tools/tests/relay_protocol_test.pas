@@ -21,8 +21,9 @@ procedure TProbe.Receive(Message: TJSONObject);
 begin Received.Add(Message.Clone); end;
 function TProbe.Last: TJSONObject;
 begin Result := TJSONObject(Received.Items[Received.Count-1]); end;
+var ClockUs: int64 = 123456789;
 function TestClock: int64;
-begin Result := 123456789; end;
+begin Result := ClockUs; end;
 var Adapter: TRemoteRelayProtocol;
     Probe: TProbe;
     Data: TJSONData;
@@ -40,6 +41,34 @@ begin
   try Assert(Adapter.FromGame(TJSONObject(Data))); finally Data.Free; end;
 end;
 
+procedure CheckPausedCredit;
+var First: integer;
+begin
+  Relay('{"type":"song.preview.request","songId":7,"requestId":"peer:8:radio","purpose":"game-audio"}');
+  Relay('{"type":"song.preview.request","songId":7,"requestId":"peer:8:sample","purpose":"song-preview"}');
+  Relay('{"type":"song.preview.request","songId":7,"requestId":"relay","purpose":"game-audio","creditEnabled":true}');
+  Relay('{"type":"song.preview.request","requestId":"peer:8:page","purpose":"song-list","limit":10}');
+  for First := 1 to 4 do Adapter.TickMedia;
+  First := Probe.Sent.Count;
+  Inc(ClockUs, 45000000);
+  Adapter.TickMedia;
+  Adapter.TickMedia;
+  Assert(Probe.Sent.Count = First, 'Buffered direct audio must wait without sending or failing');
+  Adapter.TickMedia;
+  Adapter.TickMedia;
+  Assert(Probe.Sent.Count = First + 2);
+  Assert(Probe.Sent.Objects[First].Get('type', '') = 'song.preview.error');
+  Assert(Probe.Sent.Objects[First].Get('requestId', '') = 'relay');
+  Assert(Probe.Sent.Objects[First+1].Get('type', '') = 'song.preview.error');
+  Assert(Probe.Sent.Objects[First+1].Get('requestId', '') = 'peer:8:page');
+  Relay('{"type":"song.preview.cancel","requestId":"peer:8:sample"}');
+  Relay('{"type":"song.preview.credit","requestId":"peer:8:radio","bytes":10}');
+  Adapter.TickMedia;
+  Assert(DecodeStringBase64(Probe.Sent.Objects[First+2].Get('data', '')) = 'abcdefghij');
+  Adapter.TickMedia;
+  Assert(Probe.Sent.Objects[First+3].Get('type', '') = 'song.preview.end');
+end;
+
 procedure CheckMediaCapacity;
 var J, First: integer;
   procedure Request(const Id, Purpose: string);
@@ -52,25 +81,37 @@ var J, First: integer;
   end;
 begin
   First := Probe.Sent.Count;
-  for J := 1 to 4 do Request('peer:' + IntToStr(J), 'song-preview');
+  for J := 1 to 2 do Request('peer:1:' + IntToStr(J), 'song-preview');
+  Request('peer:1:blocked', 'song-list');
+  Assert(Probe.Sent.Count = First + 1);
+  Assert(Probe.Sent.Objects[First].Get('type', '') = 'song.preview.error');
+  Inc(First);
+  // Similar serials must still get separate quotas.
+  for J := 1 to 2 do Request('peer:10:' + IntToStr(J), 'song-preview');
   Request('relay1', 'song-preview');
   Request('relay2', 'song-preview');
   Request('relay3', 'song-preview');
   Assert(Probe.Sent.Count = First);
-  Request('peer:blocked', 'song-preview');
+  Request('peer:2:blocked', 'song-preview');
   Request('relayBlocked', 'song-preview');
   Assert(Probe.Sent.Count = First + 2);
   Request('audio', 'game-audio');
   Request('instrumental', 'game-audio');
-  Request('peer:audio', 'game-audio');
+  Request('peer:1:audio', 'game-audio');
+  Request('peer:1:instrumental', 'game-audio');
   Assert(Probe.Sent.Count = First + 2);
-  for J := 1 to 4 do Cancel('peer:' + IntToStr(J));
+  for J := 1 to 2 do
+  begin
+    Cancel('peer:1:' + IntToStr(J));
+    Cancel('peer:10:' + IntToStr(J));
+  end;
   Cancel('relay1');
   Cancel('relay2');
   Cancel('relay3');
   Cancel('audio');
   Cancel('instrumental');
-  Cancel('peer:audio');
+  Cancel('peer:1:audio');
+  Cancel('peer:1:instrumental');
 end;
 
 {$IFDEF UNIX}
@@ -407,6 +448,7 @@ begin
       Snapshot.Add('library', TJSONArray.Create);
       Snapshot.Arrays['library'].Add(TJSONObject.Create(['songId', 7, 'audioPath', MediaPath]));
       try Assert(Adapter.FromGame(Snapshot)); finally Snapshot.Free; end;
+      CheckPausedCredit;
       CheckMediaCapacity;
       CheckLiveAudio;
       Relay('{"type":"song.preview.request","requestId":"media","creditEnabled":true,"songId":7,"purpose":"song-preview","rangeStart":2,"rangeEnd":5}');
