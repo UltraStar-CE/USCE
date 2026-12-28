@@ -196,11 +196,13 @@ end;
 procedure CheckFirstFrameAfterSeek(const Video: IVideo; Position: double; Phase: integer);
 var Started: cardinal;
 begin
-  Require(not Video.HasFrame, 'libmpv reported the previous frame at the new position');
+  Require(Video.HasFrame, 'libmpv discarded the preview during a seek');
+  Require(not Video.HasFrameAtPosition, 'libmpv reported the previous frame at the new position');
   Started:=SDL_GetTicks;
   repeat
     RenderVideo(Video,Position);
-    if Video.HasFrame then
+    Require(Video.HasFrame, 'libmpv hid the preview while seeking');
+    if Video.HasFrameAtPosition then
     begin
       CheckVideoColors(Phase,'libmpv first available frame after seek');
       Exit;

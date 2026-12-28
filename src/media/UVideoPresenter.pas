@@ -74,7 +74,8 @@ type
     function GetPosition: real; virtual; abstract;
     procedure GetFrame(Time: Extended; NominalRate: double = 1); virtual; abstract;
     function Finished: boolean; virtual; abstract;
-    function HasFrame: boolean; virtual;
+    function HasFrame: boolean;
+    function HasFrameAtPosition: boolean; virtual;
 
     procedure SetScreen(Screen: integer);
     function GetScreen(): integer;
@@ -414,6 +415,11 @@ end;
 function TVideoPresenter.HasFrame: boolean;
 begin
   Result := fFrameTexValid;
+end;
+
+function TVideoPresenter.HasFrameAtPosition: boolean;
+begin
+  Result := HasFrame;
 end;
 
 end.

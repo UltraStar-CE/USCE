@@ -450,6 +450,8 @@ type
       procedure GetFrame(Time: Extended; NominalRate: double = 1);
       function Finished: boolean;
       function HasFrame: boolean;
+      // Unlike HasFrame, exclude a retained picture while a seek is pending.
+      function HasFrameAtPosition: boolean;
       procedure Draw();
 
 

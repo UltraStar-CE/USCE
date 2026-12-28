@@ -167,6 +167,7 @@ type
       procedure GetFrame(Time: Extended; NominalRate: double = 1);
       function Finished: boolean;
       function HasFrame: boolean;
+      function HasFrameAtPosition: boolean;
       procedure Draw();
 
       property Screen: integer read GetScreen;
@@ -582,6 +583,11 @@ end;
 function TVideo_Dummy.HasFrame: boolean;
 begin
   Result := false;
+end;
+
+function TVideo_Dummy.HasFrameAtPosition: boolean;
+begin
+  Result := HasFrame;
 end;
 
 function TVideo_Dummy.Finished: boolean;
