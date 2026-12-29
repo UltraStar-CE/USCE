@@ -877,7 +877,7 @@ type
     Songsfound:       UTF8String;
     NoSongsfound:     UTF8String;
     CatText:          UTF8String;
-    IType:            array [0..12] of UTF8String;
+    IType:            array [0..14] of UTF8String;
     constructor Create;
     destructor Destroy; override;
   end;
@@ -2824,6 +2824,8 @@ begin
       SongJumpto.IType[10] := Language.Translate('SONG_JUMPTO_TYPE11');
       SongJumpto.IType[11] := Language.Translate('SONG_JUMPTO_TYPE_FOLDER');
       SongJumpto.IType[12] := Language.Translate('SING_OPTIONS_LYRICS');
+      SongJumpto.IType[13] := Language.Translate('SONG_JUMPTO_TYPE_VOICES');
+      SongJumpto.IType[14] := Language.Translate('SONG_JUMPTO_TYPE_FEATURES');
       SongJumpto.SongsFound := Language.Translate('SONG_JUMPTO_SONGSFOUND');
       SongJumpto.NoSongsFound := Language.Translate('SONG_JUMPTO_NOSONGSFOUND');
       SongJumpto.CatText := Language.Translate('SONG_JUMPTO_CATTEXT');
