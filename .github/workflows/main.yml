@@ -54,6 +54,9 @@ concurrency:
 jobs:
   scope:
     name: Select PR checks
+    permissions:
+      contents: read
+      actions: read
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
@@ -73,11 +76,24 @@ jobs:
             // The merge checkout fetched both parents, including heads from forks.
             // Load the classifier and its path rules only from the event's base.
             require('node:child_process').execFileSync('git', ['checkout', '--quiet', '--detach', base.sha]);
-            const {pullRequestFiles, requiredWorkflows} = require('./tools/usce-ci.cjs');
+            const {pullRequestFiles, requiredWorkflows, previousPlatformBuild} = require('./tools/usce-ci.cjs');
             const files = pullRequestFiles(base.sha, head.sha);
             const required = requiredWorkflows(files);
             core.setOutput('lint', files.some(file => !file.startsWith('doc/')));
-            core.setOutput('platforms', required.includes('main.yml'));
+            let platforms = required.includes('main.yml');
+            // The base of this change does not yet have the lookup helper.
+            if (platforms && previousPlatformBuild && process.env.GITHUB_RUN_ATTEMPT === '1') {
+              try {
+                const previous = await previousPlatformBuild(github, context);
+                if (previous) {
+                  core.notice('Identical merge already built on all platforms in run ' + previous);
+                  platforms = false;
+                }
+              } catch {
+                core.warning('Could not verify an earlier build. Running all selected checks.');
+              }
+            }
+            core.setOutput('platforms', platforms);
             core.setOutput('automation', required.includes('usce-automation-check.yml'));
 
   lint:

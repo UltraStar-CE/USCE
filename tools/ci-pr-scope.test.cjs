@@ -23,8 +23,11 @@ test('PR scope ignores newer target changes and the checked-out test merge', () 
       const context = {payload: {pull_request: {base: {sha: process.argv[1]}, head: {sha: process.argv[2]}}}};
       const outputs = {};
       const core = {setOutput(name, value) { outputs[name] = value; }};
-      ${classify}
-      console.log(JSON.stringify(outputs));`;
+      const github = {};
+      (async () => {
+        ${classify}
+        console.log(JSON.stringify(outputs));
+      })();`;
     return JSON.parse(execFileSync(process.execPath, ['-e', script, base, head], {cwd, encoding: 'utf8'}));
   }
   try {

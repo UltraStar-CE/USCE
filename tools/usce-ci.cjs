@@ -49,4 +49,36 @@ function pullRequestFiles(base, head, cwd) {
     options).split('\0').filter(Boolean);
 }
 
-module.exports = {selected, requiredWorkflows, pullRequestFiles, workflowJob};
+// Runs for a PR head are serialized. A second event can arrive even when
+// the previous run already validated the identical synthetic merge commit.
+async function previousPlatformBuild(github, context) {
+  const {repo, sha, runId, payload: {pull_request: pr}} = context;
+  if (!/^[0-9a-f]{40}$/.test(sha) || !pr.number || !pr.head.sha || !pr.base.sha) return;
+  const actions = github.rest.actions;
+  const runs = await github.paginate(actions.listWorkflowRuns, {
+    ...repo, workflow_id: 'main.yml', event: 'pull_request', head_sha: pr.head.sha, per_page: 100,
+  });
+  const path = `${repo.owner}/${repo.repo}/.github/workflows/platform-builds.yml@${sha}`;
+  for (const run of runs) {
+    if (run.id === runId || run.event !== 'pull_request' || run.path !== '.github/workflows/main.yml' ||
+        run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== pr.head.sha ||
+        !run.pull_requests?.some(p => p.number === pr.number && p.head.sha === pr.head.sha &&
+          p.base.sha === pr.base.sha && p.base.ref === pr.base.ref) ||
+        !run.referenced_workflows?.some(w => w.path === path && w.sha === sha &&
+          w.ref === `refs/pull/${pr.number}/merge`)) continue;
+    // A capacity notice can make a workflow look successful. Require an
+    // actual native build and the final gate, never a skipped duplicate.
+    const jobs = await github.paginate(actions.listJobsForWorkflowRun, {
+      ...repo, run_id: run.id, filter: 'latest', per_page: 100,
+    });
+    const required = ['Check trailing whitespace', 'Platforms / Resolve build source',
+      'Platforms / Build for Windows', 'Platforms / Build for MacOS (ARM)',
+      'Platforms / Build for Linux', 'Platforms / Build for Linux (ARM64)'];
+    if (required.every(name => {
+      const job = workflowJob(jobs, name);
+      return job?.name === name && job.status === 'completed' && job.conclusion === 'success';
+    })) return run.id;
+  }
+}
+
+module.exports = {previousPlatformBuild, selected, requiredWorkflows, pullRequestFiles, workflowJob};
