@@ -34,7 +34,7 @@ interface
 {$I switches.inc}
 
 uses
-  UDisplay,
+  UDisplay, UPath,
   UFiles,
   UIni,
   UMenu, UMenuSelectSlide,
@@ -49,6 +49,8 @@ type
       PartyPage, RandomPage: boolean;
       RandomMenu: TScreenOptionsAdvanced;
       PartyButton, JokerCountSlide: integer;
+      SyncerPortButton, SyncerFolderButton: integer;
+      SyncerFolder: IPath;
       Schema: TPartyModeOptions;
       Settings, Indices, Slides: TPartyOptionValues;
       ShowInSetup: array of boolean;
@@ -57,6 +59,7 @@ type
       procedure SaveAndReturn;
       procedure UpdatePartyValue;
     public
+      procedure UpdateSyncerPort;
       constructor Create; override;
       constructor CreateParty(ForRandomRounds: boolean = false);
       destructor Destroy; override;
@@ -79,7 +82,7 @@ uses
   ULanguage,
   ULog,
   UUnicodeUtils,
-  SysUtils;
+  SysUtils, USyncerWeb, USongs;
 
 type
   InteractionID = (
@@ -93,6 +96,37 @@ type
     iTopScoresSlide,
     iBackButton
   );
+
+procedure SyncerFolderConfirmed(Value: boolean; Data: Pointer);
+var Folder: IPath;
+begin
+  Folder := ScreenOptionsAdvanced.SyncerFolder;
+  ScreenOptionsAdvanced.SyncerFolder := nil;
+  if not Value or not Assigned(Folder) then Exit;
+  if Folder.IsDirectory and Ini.AddSongDirectory(Folder) then
+    Songs.RequestRefresh(Folder);
+end;
+
+procedure TScreenOptionsAdvanced.UpdateSyncerPort;
+var Value: UTF8String;
+begin
+  if Ini.SyncerPort = 0 then Value := 'Auto' else Value := IntToStr(Ini.SyncerPort);
+  Button[SyncerPortButton].Text[0].Text := Language.Translate('SYNCER_PORT') + ' - ' + Value;
+end;
+
+procedure SyncerPortEntered(Value: boolean; Data: Pointer);
+var Port: integer;
+begin
+  if not Value or (Trim(ScreenPopupInsertUser.Username) = '') then Exit;
+  Port := StrToIntDef(Trim(ScreenPopupInsertUser.Username), -1);
+  if (Port < 0) or (Port > 65535) then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('SYNCER_INVALID_PORT'));
+    Exit;
+  end;
+  Ini.SyncerPort := Port;
+  ScreenOptionsAdvanced.UpdateSyncerPort;
+end;
 
 function TScreenOptionsAdvanced.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 begin
@@ -133,6 +167,24 @@ begin
         begin
           if Interactions[SelInteraction].Typ = iButton then
           begin
+            if not PartyPage and (Interactions[SelInteraction].Num = SyncerPortButton) then
+            begin
+              ScreenPopupInsertUser.ShowTextPrompt(
+                Language.Translate('SYNCER_CURRENT_PORT'),
+                'SYNCER_PORT_HINT', Language.Translate('FILTER_PRESET_SAVE'),
+                @SyncerPortEntered, nil, '', 'SYNCER_PORT');
+              Exit;
+            end;
+            if not PartyPage and (Interactions[SelInteraction].Num = SyncerFolderButton) then
+            begin
+              SyncerFolder := TSyncerClient.SongFolder;
+              if SyncerFolder.IsDirectory then
+                ScreenPopupCheck.ShowPopup(Format(Language.Translate('SYNCER_CONFIRM_FOLDER'), [SyncerFolder.ToUTF8]),
+                  @SyncerFolderConfirmed, nil)
+              else
+                ScreenPopupInfo.ShowPopup(Language.Translate('SYNCER_FOLDER_UNKNOWN'));
+              Exit;
+            end;
             if not PartyPage and (Interactions[SelInteraction].Num = PartyButton) then
             begin
               FreeAndNil(ScreenOptionsParty);
@@ -453,6 +505,13 @@ begin
   DefaultSuffix := ' (' + Language.Translate('OPTION_VALUE_DEFAULT') + ')';
   for Weight := Low(WeightOptions) to High(WeightOptions) do
     WeightOptions[Weight] := IntToStr(Weight) + '%';
+
+  AddSection('SYNCER_SECTION');
+  AddSelectSlide('EXTERNAL_SONG_SEARCH', Ini.ExternalSongSearch,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
+  SyncerPortButton := AddButton('SYNCER_PORT');
+  UpdateSyncerPort;
+  SyncerFolderButton := AddButton('SYNCER_ADD_FOLDER');
 
   AddSection('SING_OPTIONS_ADVANCED_SCORING');
   AddSelectSlide('SING_OPTIONS_ADVANCED_SHOW_RAP_SCORE', Ini.ShowRapScore, ITabsTranslated);

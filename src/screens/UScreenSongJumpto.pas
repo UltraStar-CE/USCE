@@ -30,7 +30,7 @@ unit UScreenSongJumpto;
 
 interface
 
-uses UFilterPresets, UMenu, USongs, USong, UThemes, UShortcutKeys, sdl2, SysUtils, Classes, UMenuButton;
+uses UPath, UFilterPresets, UMenu, USongs, USong, UThemes, UShortcutKeys, sdl2, SysUtils, Classes, UMenuButton, USyncerWeb;
 
 const
   FILTER_SLOTS = 3;
@@ -56,6 +56,16 @@ type
     fValues, fValueKeys: TStringList;
     fValueCache: array[TSongFilter] of TSuggestionCache;
     fMatches: array of integer;
+    fSyncerFooter: TMenu;
+    fSyncerIndex, fSyncerFirst: integer;
+    fSyncerResults: TSyncerSongs;
+    fSyncerRequest: TSyncerClient;
+    fSyncerMode, fSyncerPinned, fSyncerDismissed: boolean;
+    fSyncerCharts: TPathDynArray;
+    fSyncerSong: TSyncerSong;
+    fSyncerDownloadID: Int64;
+    fSyncerMessage: UTF8String;
+    fSyncerLibraryDeadline: QWord;
     fSuggestionContext, fSuggestionQuery: UTF8String;
     fSuggestionFocus, fPending: boolean;
     fChangedTick: cardinal;
@@ -72,6 +82,12 @@ type
     fSlotKinds: array[0..FILTER_SLOTS-1] of integer;
     fInputs, fCategories: array[0..FILTER_SLOTS-1] of integer;
     fActions: array[0..3] of integer;
+    procedure ChooseSyncerSong;
+    function CanSearchSyncer: boolean;
+    procedure StartSyncerSearch;
+    procedure UpdateSyncerSearch;
+    procedure CloseSyncerSearch;
+    procedure StartSyncerDownload;
     function GetTypingQuery: UTF8String;
     procedure OpenPresets;
     procedure SavePreset;
@@ -83,6 +99,7 @@ type
     function SuggestionPrefix: UTF8String;
     procedure SetVisible(Value: boolean);
     procedure SetTextFound(Count: cardinal; SelectedSong: TSong);
+    procedure SelectSyncerChart(const Chart: IPath);
     function FilterSummary: UTF8String;
     procedure RefreshRows;
     procedure Changed;
@@ -92,6 +109,14 @@ type
     procedure MoveFocus(Direction: integer);
   public
     procedure UpdateFilter;
+    procedure ToggleSyncer;
+    function SyncerKey(Key: cardinal; Repeated: boolean): boolean;
+    procedure SyncerClick(MouseButton, X, Y: integer);
+    procedure DrawSyncerResults;
+    function ShowingSyncer: boolean;
+    function OfferSyncer: boolean;
+    property SyncerMessage: UTF8String read fSyncerMessage;
+    procedure LeaveSongScreen;
     procedure FlushChanges;
     procedure LibraryChanged(PreviousCategory: integer);
     function ApplyFilter: cardinal;
@@ -110,15 +135,17 @@ type
     function ActiveLyricQuery(const Folded: UTF8String): UTF8String;
     property TypingQuery: UTF8String read GetTypingQuery;
     function Draw: boolean; override;
+    function WaitingForSyncerSong: boolean;
+    procedure SyncerLibraryUpdated(Reloaded: TList);
     property Visible: boolean read fVisible write SetVisible;
 
   end;
 
 implementation
 
-uses UJoystick, ULyricSearch, USongFeatures, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
+uses UFilesystem, UJoystick, ULyricSearch, USongFeatures, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
   UHelp, UIni, ULanguage, ULog, UMain, UParty, URenderer, UPlaylist,
-  UScreenSong, UUnicodeUtils, UPath, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
+  UScreenSong, UUnicodeUtils, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
 
 const ID = 'ID_016';
 
@@ -171,6 +198,9 @@ var Kind: TSongFilter;
 begin
   for Kind := Low(TSongFilter) to High(TSongFilter) do
   begin fValueCache[Kind].Values.Free; fValueCache[Kind].Keys.Free; end;
+  if Assigned(fSyncerRequest) then fSyncerRequest.Terminate;
+  fSyncerRequest.Free;
+  fSyncerFooter.Free;
   fSuggestions.Free;
   fLockIcons.Free;
   fFooter.Free;
@@ -210,6 +240,9 @@ begin
     end;
     fRows[fTypingRow].Kind := fltAll;
   end;
+  CloseSyncerSearch;
+  fSyncerDismissed := false;
+  if Query = '' then fSyncerPinned := false;
   fRows[fTypingRow].Query := Query;
   if Query = '' then
   begin
@@ -225,6 +258,228 @@ begin
   fLastPlayed := ScreenSong.Interaction;
   fPending := true;
   fChangedTick := SDL_GetTicks;
+end;
+
+function TScreenSongJumpto.CanSearchSyncer: boolean;
+var Row: TSongFilterRow;
+begin
+  Result := false;
+  if not TSyncerClient.Enabled or (ScreenSong.Mode <> smNormal) or
+     ScreenSong.MakeMedley or ScreenSong.CoverFull or ScreenSongMenu.Visible or
+     fPlaylistSearch or (CatSongs.CatNumShow = -3) then Exit;
+  for Row in fRows do
+    if Trim(Row.Query) <> '' then
+    begin
+      // Never silently drop a restriction that Syncer cannot evaluate.
+      if Row.Kind in [fltTags, fltAge, fltProblem, fltFolder] then Exit(false);
+      Result := true;
+    end;
+end;
+
+function TScreenSongJumpto.OfferSyncer: boolean;
+begin
+  Result := not fSyncerMode and CanSearchSyncer;
+end;
+
+procedure TScreenSongJumpto.LeaveSongScreen;
+begin
+  if fSyncerMode or fSyncerPinned then Visible := false;
+end;
+
+procedure TScreenSongJumpto.ToggleSyncer;
+begin
+  FlushChanges;
+  if ShowingSyncer or fSyncerPinned then
+  begin
+    CloseSyncerSearch;
+    fSyncerPinned := false;
+    fSyncerDismissed := true;
+    Exit;
+  end;
+  if not CanSearchSyncer then Exit;
+  if (fTypingRow < 0) and not fVisible then Visible := true;
+  fSyncerPinned := true;
+  fSyncerDismissed := false;
+  if fVisible and (fFocus >= Length(fRows)) then fFocus := High(fRows);
+  StartSyncerSearch;
+end;
+
+function TScreenSongJumpto.ShowingSyncer: boolean;
+begin
+  // A failed automatic lookup must not interrupt typing or cover local controls.
+  Result := (fSyncerPinned and CanSearchSyncer) or (Length(fSyncerResults) > 0);
+end;
+
+procedure TScreenSongJumpto.StartSyncerSearch;
+begin
+  FlushChanges;
+  if not CanSearchSyncer or Assigned(fSyncerRequest) then Exit;
+  fSyncerRequest := TSyncerClient.Create(soSearch, fRows);
+  fSyncerMode := true;
+  fSyncerMessage := Language.Translate('SYNCER_SEARCHING');
+  fSyncerIndex := 0;
+  fSyncerFirst := 0;
+  fSuggestionFocus := false;
+end;
+
+procedure TScreenSongJumpto.CloseSyncerSearch;
+begin
+  if not fSyncerMode then Exit;
+  fSyncerMode := false;
+  fSyncerDownloadID := 0;
+  fSyncerLibraryDeadline := 0;
+  fSyncerResults := nil;
+  fSyncerMessage := '';
+  fSyncerCharts := nil;
+  if Assigned(fSyncerRequest) then fSyncerRequest.Terminate;
+  fSuggestionFocus := false;
+  fSuggestionContext := #1;
+end;
+
+procedure SyncerDownloadConfirmed(Value: boolean; Data: Pointer);
+begin
+  if Value then ScreenSongJumpto.StartSyncerDownload;
+end;
+
+procedure TScreenSongJumpto.ChooseSyncerSong;
+begin
+  if (fSyncerDownloadID <> 0) or (fSyncerIndex >= Length(fSyncerResults)) then Exit;
+  fSyncerSong := fSyncerResults[fSyncerIndex];
+  ScreenPopupCheck.ShowPopup(Format(Language.Translate('SYNCER_CONFIRM_DOWNLOAD'),
+    [fSyncerSong.Artist, fSyncerSong.Title]), @SyncerDownloadConfirmed, nil);
+end;
+
+procedure TScreenSongJumpto.StartSyncerDownload;
+begin
+  if not fSyncerMode or (fSyncerDownloadID <> 0) or Assigned(fSyncerRequest) or
+    not TSyncerClient.Enabled or (fSyncerSong.ID = 0) then Exit;
+  fSyncerDownloadID := fSyncerSong.ID;
+  fSyncerRequest := TSyncerClient.Create(soDownload, nil, fSyncerDownloadID);
+  fSyncerMessage := Language.Translate('SYNCER_DOWNLOADING');
+end;
+
+function TScreenSongJumpto.WaitingForSyncerSong: boolean;
+begin
+  Result := (fSyncerDownloadID > 0) and TSyncerClient.Enabled;
+end;
+
+procedure TScreenSongJumpto.SyncerLibraryUpdated(Reloaded: TList);
+var I, N: integer; Song: TSong;
+begin
+  if not WaitingForSyncerSong then Exit;
+  // The next refresh may retire these objects. Hand only paths to the worker.
+  N := Length(fSyncerCharts);
+  SetLength(fSyncerCharts, N + Reloaded.Count);
+  for I := 0 to Reloaded.Count - 1 do
+  begin
+    Song := TSong(Reloaded[I]);
+    fSyncerCharts[N + I] := Song.Path.Append(Song.FileName);
+  end;
+end;
+
+procedure TScreenSongJumpto.SelectSyncerChart(const Chart: IPath);
+var I, J: integer; Song: TSong; Folder, Name: IPath;
+begin
+  Folder := Chart.GetPath;
+  Name := Chart.GetName;
+  for J := 0 to High(CatSongs.Song) do
+  begin
+    Song := CatSongs.Song[J];
+    if Song.Main or not Song.FileName.Equals(Name, not FileSystem.IsCaseSensitive) or
+       not Song.Path.AppendPathDelim.Equals(Folder.AppendPathDelim, not FileSystem.IsCaseSensitive) then Continue;
+    if not Song.Visible then
+    begin
+      ResetFilters;
+      if Ini.FolderDisplay > 0 then SetFolderFilter(Song.FolderPath)
+      else SetSearchText('');
+      FlushChanges;
+      if not Song.Visible then SetSearchText(Song.Title);
+      FlushChanges;
+    end;
+    // Applying a folder filter can rebuild and reorder the category list.
+    for I := 0 to High(CatSongs.Song) do
+      if (CatSongs.Song[I] = Song) and Song.Visible then
+      begin
+        ScreenSong.SkipTo(CatSongs.VisibleIndex(I), I, CatSongs.VisibleSongs);
+        ScreenSong.FixSelected;
+        ScreenSong.SetScrollRefresh;
+        Visible := false;
+        Exit;
+      end;
+    Exit;
+  end;
+end;
+
+procedure TScreenSongJumpto.UpdateSyncerSearch;
+var Request: TSyncerClient; I: integer; Song: TSong; Existing: TList;
+begin
+  if Assigned(fSyncerRequest) and fSyncerRequest.Finished then
+  begin
+    Request := fSyncerRequest;
+    fSyncerRequest := nil;
+    Request.WaitFor;
+    try
+      // A newer query can be waiting while the cancelled request winds down.
+      if fSyncerMode then
+      begin
+        if Request.Operation = soLocate then
+        begin
+          if Request.Succeeded then SelectSyncerChart(Request.Chart);
+        end
+        else if not Request.Succeeded then
+        begin
+          fSyncerDownloadID := 0;
+          fSyncerCharts := nil;
+          if Request.PortRequired then fSyncerMessage := Language.Translate('SYNCER_PORT_REQUIRED')
+          else if Request.ResponseCode = 403 then fSyncerMessage := Language.Translate('SYNCER_DOWNLOAD_DISABLED')
+          else if Request.Operation = soSearch then
+            fSyncerMessage := Language.Translate('SYNCER_CONNECTION_FAILED')
+          else if Request.StatusUnknown then fSyncerMessage := Language.Translate('SYNCER_STILL_PENDING')
+          else fSyncerMessage := Language.Translate('SYNCER_REQUEST_FAILED');
+        end
+        else if Request.Operation = soSearch then
+        begin
+          fSyncerResults := Request.Songs;
+          if Length(fSyncerResults) = 0 then fSyncerMessage := Language.Translate('SYNCER_NO_MATCHES')
+          else fSyncerMessage := '';
+        end
+        else
+        begin
+          fSyncerLibraryDeadline := GetTickCount64 + 30000;
+          fSyncerMessage := Language.Translate('SYNCER_WAITING_FOR_LIBRARY');
+          // Already synchronized songs do not necessarily trigger a file event.
+          Existing := TList.Create;
+          try
+            for I := 0 to High(CatSongs.Song) do
+            begin
+              Song := CatSongs.Song[I];
+              if not Song.Main and (Song.Title = fSyncerSong.Title) and
+                 (Song.Artist = fSyncerSong.Artist) then Existing.Add(Song);
+            end;
+            SyncerLibraryUpdated(Existing);
+          finally
+            Existing.Free;
+          end;
+        end;
+      end;
+    finally
+      Request.Free;
+    end;
+  end;
+  if WaitingForSyncerSong and (fSyncerLibraryDeadline <> 0) and not Assigned(fSyncerRequest) then
+  begin
+    if Length(fSyncerCharts) > 0 then
+    begin
+      fSyncerRequest := TSyncerClient.Create(soLocate, nil, fSyncerDownloadID, fSyncerCharts);
+      fSyncerCharts := nil;
+    end
+    else if GetTickCount64 >= fSyncerLibraryDeadline then
+    begin
+      fSyncerLibraryDeadline := 0;
+      fSyncerDownloadID := 0;
+      fSyncerMessage := Language.Translate('SYNCER_CHECK_FOLDER');
+    end;
+  end;
 end;
 
 function TScreenSongJumpto.FilterSummary: UTF8String;
@@ -302,6 +557,8 @@ end;
 
 procedure TScreenSongJumpto.Changed;
 begin
+  CloseSyncerSearch;
+  fSyncerDismissed := false;
   fPending := true;
   fChangedTick := SDL_GetTicks;
   fSuggestionFocus := false;
@@ -311,6 +568,14 @@ end;
 procedure TScreenSongJumpto.UpdateFilter;
 begin
   if fPending and (SDL_GetTicks - fChangedTick >= SEARCH_DEBOUNCE_MS) then FlushChanges;
+  if fSyncerPinned and not CanSearchSyncer then fSyncerPinned := false;
+  if fSyncerMode and (not CanSearchSyncer or (not fVisible and (fTypingRow < 0)) or
+     (not fSyncerPinned and (fVisSongs > 0) and (fSyncerDownloadID = 0))) then
+    CloseSyncerSearch;
+  if Assigned(fSyncerRequest) or WaitingForSyncerSong then UpdateSyncerSearch;
+  if not fPending and not fSyncerMode and not fSyncerDismissed and not Assigned(fSyncerRequest) and
+     (fSyncerPinned or (fVisSongs = 0)) and (fVisible or (fTypingRow >= 0)) and
+     (SDL_GetTicks - fChangedTick >= 500) and CanSearchSyncer then StartSyncerSearch;
 end;
 
 procedure TScreenSongJumpto.FlushChanges;
@@ -460,7 +725,7 @@ begin
     0: begin fPresetPage := 0; OpenPresets; end;
     1: begin SetLength(fRows, 1); fRows[0].Query := ''; fRows[0].Kind := fltAll;
          fFocus := 0; fFirst := 0; Changed; end;
-    2: Visible := false;
+    2: ToggleSyncer;
     3: begin FlushChanges; ToggleLibraryLockdown; fSuggestionContext := #1; end;
   end;
 end;
@@ -468,9 +733,32 @@ end;
 procedure TScreenSongJumpto.MoveFocus(Direction: integer);
 begin
   fFocus := (fFocus + Direction + Length(fRows) + 4) mod (Length(fRows) + 4);
-  if fFocus = Length(fRows) + 2 then Inc(fFocus, Direction);
-  if fFocus = Length(fRows) + 2 then Inc(fFocus, Direction);
+  if (fFocus = Length(fRows) + 2) and not CanSearchSyncer then Inc(fFocus, Direction);
   RefreshRows;
+end;
+
+function TScreenSongJumpto.SyncerKey(Key: cardinal; Repeated: boolean): boolean;
+begin
+  Result := true;
+  if (Key = SDLK_F6) and (ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT) = 0) then
+  begin
+    if not Repeated then ToggleSyncer;
+    Exit;
+  end;
+  if not ShowingSyncer then Exit(false);
+  if (Key <> SDLK_ESCAPE) and (Length(fSyncerResults) = 0) then
+    Exit((Key = SDLK_RETURN) or (Key = SDLK_UP) or (Key = SDLK_DOWN));
+  if (fSyncerDownloadID <> 0) and ((Key = SDLK_UP) or (Key = SDLK_DOWN) or
+     (Key = SDLK_HOME) or (Key = SDLK_END)) then Exit;
+  case Key of
+    SDLK_ESCAPE: if not Repeated then ToggleSyncer;
+    SDLK_HOME: fSyncerIndex := 0;
+    SDLK_END: fSyncerIndex := High(fSyncerResults);
+    SDLK_UP: fSyncerIndex := Max(0, fSyncerIndex - 1);
+    SDLK_DOWN: fSyncerIndex := Min(Max(0, High(fSyncerResults)), fSyncerIndex + 1);
+    SDLK_RETURN: if not Repeated then ChooseSyncerSong;
+    else Result := false;
+  end;
 end;
 
 function TScreenSongJumpto.ParseInput(PressedKey: cardinal; CharCode: UCS4Char;
@@ -479,6 +767,11 @@ var S: integer;
 begin
   Result := true;
   if not PressedDown then Exit;
+  if SyncerKey(PressedKey, Repeated) then Exit;
+  if ShowingSyncer and ((PressedKey = SDLK_TAB) or (PressedKey = SDLK_AC_SEARCH) or
+     (ShortcutModState and (KMOD_CTRL or KMOD_ALT) <> 0) or
+     (PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) or (PressedKey = SDLK_INSERT)) then
+    ToggleSyncer;
   if (ControllerKeyInput and (PressedKey = SDLK_AC_SEARCH)) or
      ((PressedKey = SDLK_SPACE) and (ShortcutModState and KMOD_CTRL <> 0)) then
   begin
@@ -558,6 +851,33 @@ begin
   end;
 end;
 
+const
+  SyncerPageSize = 6;
+  SyncerLeft = 0.05;
+  SyncerTop = 0.17;
+  SyncerRowHeight = 0.115;
+
+procedure TScreenSongJumpto.SyncerClick(MouseButton, X, Y: integer);
+var Row: integer;
+begin
+  if (MouseButton = SDL_BUTTON_RIGHT) or ((MouseButton = SDL_BUTTON_LEFT) and
+     (Y >= RenderH * 0.9) and (X < RenderW * 0.3)) then
+  begin ToggleSyncer; Exit; end;
+  if (fSyncerDownloadID <> 0) or (Length(fSyncerResults) = 0) then Exit;
+  case MouseButton of
+    SDL_BUTTON_WHEELUP: SyncerKey(SDLK_UP, false);
+    SDL_BUTTON_WHEELDOWN: SyncerKey(SDLK_DOWN, false);
+    SDL_BUTTON_LEFT:
+      begin
+        Row := Floor((Y / RenderH - SyncerTop) / SyncerRowHeight);
+        if (Row < 0) or (Row >= SyncerPageSize) or (X < RenderW * SyncerLeft) or
+           (X >= RenderW * (1 - SyncerLeft)) or (Row + fSyncerFirst > High(fSyncerResults)) then Exit;
+        fSyncerIndex := Row + fSyncerFirst;
+        ChooseSyncerSong;
+      end;
+  end;
+end;
+
 function TScreenSongJumpto.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 var S, R, I: integer; LX, LY: real; Area: TMouseOverRect;
   function Inside(B: integer): boolean;
@@ -595,6 +915,13 @@ begin
   // UScreenSong already converts mouse input to theme coordinates.
   LX := X;
   LY := Y;
+  if CanSearchSyncer then
+  begin
+    Area := Text[0].GetMouseOverArea;
+    if (LX >= Area.X) and (LX <= Area.X + Area.W) and
+       (LY >= Area.Y) and (LY <= Area.Y + Area.H) then
+    begin ToggleSyncer; Exit; end;
+  end;
   for S := 0 to FILTER_SLOTS - 1 do
   begin
     R := fFirst + S;
@@ -627,7 +954,7 @@ begin
   SetLength(fMatches, 0);
   fSuggestionContext := #1;
   if HadPending or (PreviousCategory = -2) or ((PreviousCategory = -3) and fPlaylistSearch) then
-    ApplyFilter;
+    fVisSongs := ApplyFilter;
 end;
 
 function TScreenSongJumpto.ActiveLyricQuery(const Folded: UTF8String): UTF8String;
@@ -685,7 +1012,13 @@ end;
 
 procedure TScreenSongJumpto.SetVisible(Value: boolean);
 begin
-  if not Value then FlushChanges;
+  if not Value then
+  begin
+    CloseSyncerSearch;
+    fSyncerPinned := false;
+    fSyncerDismissed := true;
+    FlushChanges;
+  end;
   if not fVisible and Value then OnShow;
   SetTextInput(Value or ((Ini.SongKeyboard = 0) and ScreenSong.FreeListMode));
   fVisible := Value;
@@ -694,6 +1027,9 @@ end;
 procedure TScreenSongJumpto.ResetFilters;
 begin
   fLyricQueries := nil;
+  CloseSyncerSearch;
+  fSyncerPinned := false;
+  fSyncerDismissed := false;
   fPending := false;
   fTypingRow := -1;
   fFolderReturn := '';
@@ -773,7 +1109,8 @@ begin
     ResetFilters;
     fPlaylistSearch := (CatSongs.CatNumShow = -3) and (PlaylistMan.CurPlayList <> -1);
     fPlaylist := PlaylistMan.CurPlayList;
-    Text[0].Text := Format(Theme.SongJumpto.SongsFound, [CatSongs.VisibleSongs]);
+    fVisSongs := CatSongs.VisibleSongs;
+    Text[0].Text := Format(Theme.SongJumpto.SongsFound, [fVisSongs]);
   end;
 
   fFocus := High(fRows); fFirst := 0;
@@ -818,12 +1155,24 @@ var I: integer; X, Y, W, H, Z: real;
 begin
   UpdateFilter;
   UpdateSuggestions;
+  if not fVisible then Exit(true);
   if fLockShortcutPending and (ShortcutModState and KMOD_ALT = 0) then
   begin
     fLockShortcutPending := false;
     FlushChanges;
     ToggleLibraryLockdown;
     fSuggestionContext := #1;
+  end;
+  if TSyncerClient.Enabled then
+  begin
+    if fVisSongs = 0 then Text[0].Text := Theme.SongJumpto.NoSongsFound
+    else Text[0].Text := Format(Theme.SongJumpto.SongsFound, [fVisSongs]);
+    if CanSearchSyncer then
+    begin
+      if fSyncerMode then Text[0].Text := fSyncerMessage
+      else Text[0].Text := Text[0].Text + '   ' + Language.Translate('EXTERNAL_SONG_SEARCH_HINT');
+      if fFocus = Length(fRows) + 2 then Text[0].Text := '> ' + Text[0].Text;
+    end;
   end;
   Renderer.ClearFrameBuffer(CLEAR_DEPTH);
   Result := inherited Draw;
@@ -1051,6 +1400,103 @@ begin
     SuggestionPrefix + fValues[fMatches[fSuggestionIndex]], fRows[fFocus].Kind in [fltYear, fltVoices], fRows[fFocus].Kind = fltFolder);
   Changed;
   FlushChanges;
+end;
+
+procedure TScreenSongJumpto.DrawSyncerResults;
+var
+  I, N, Rows: integer;
+  RowY, Right, Width, Left, ListWidth, RowH: single;
+  LabelText: UMenuText.TText;
+  Hint: TThemeText;
+
+  procedure Caption(const Value: UTF8String; X, Y, W, Size: single; Bold: boolean = false;
+    Align: integer = 0);
+  begin
+    LabelText.X := X;
+    LabelText.Y := Y;
+    LabelText.Style := Ord(Bold);
+    LabelText.Size := Size;
+    LabelText.Align := Align;
+    LabelText.SingleLineWidth := W;
+    LabelText.Text := Value;
+    LabelText.Draw;
+  end;
+
+begin
+  if not Assigned(fSyncerFooter) then
+  begin
+    fSyncerFooter := TMenu.Create;
+    for I := 0 to High(Theme.Song.ModernFooter) do
+    begin
+      Hint := Theme.Song.ModernFooter[I];
+      case I of
+        0: Hint.Text := '**[F6]**   ' + Language.Translate('SYNCER_LOCAL');
+        1, 2: ;
+        3: Hint.Text := '**[Esc]**   ' + Language.Translate('SING_LEGEND_ESC');
+        else Continue;
+      end;
+      fSyncerFooter.AddKeyHint(Hint);
+    end;
+  end;
+  fSyncerFooter.DrawFG;
+  Left := RenderW * SyncerLeft;
+  Right := RenderW - Left;
+  ListWidth := Right - Left;
+  RowH := RenderH * SyncerRowHeight;
+  Rows := Min(SyncerPageSize, Length(fSyncerResults));
+  if Rows > 0 then
+    fSyncerFirst := EnsureRange(fSyncerFirst, Max(0, fSyncerIndex - Rows + 1), fSyncerIndex);
+  LabelText := UMenuText.TText.Create;
+  try
+    LabelText.Font := Theme.Song.SearchText.Font;
+    LabelText.Z := 0.98;
+    LabelText.ColR := Theme.Song.SearchText.ColR;
+    LabelText.ColG := Theme.Song.SearchText.ColG;
+    LabelText.ColB := Theme.Song.SearchText.ColB;
+    Caption(Language.Translate('SYNCER_SECTION'), Left, 15, RenderW * 0.35, 32, true);
+    if Length(fSyncerResults) > 0 then
+      Caption(Format('%d / %d', [fSyncerIndex + 1, Length(fSyncerResults)]), Right, RenderH * SyncerTop - 30, 120, 21, false, 2);
+    if fSyncerMessage <> '' then
+      Caption(fSyncerMessage, Left, RenderH * SyncerTop - 30, ListWidth - 125, 22)
+    else if fVisSongs = 0 then
+      Caption(Language.Translate('SYNCER_NO_LOCAL'), Left, RenderH * SyncerTop - 30, ListWidth - 125, 21);
+    for I := 0 to Rows - 1 do
+    begin
+      N := fSyncerFirst + I;
+      RowY := RenderH * SyncerTop + I * RowH;
+      with Theme.Song.SearchPanel do
+        Renderer.DrawQuad(Left, RowY, 0.5, ListWidth, RowH - 2, ColR, ColG, ColB, Alpha * 0.77);
+      Width := ListWidth - 216;
+      if N = fSyncerIndex then
+      begin
+        with Theme.SongJumpto.FocusColor do
+        begin
+          Renderer.DrawQuad(Left, RowY, 0.51, ListWidth, RowH - 2, R, G, B, 0.35);
+          Renderer.DrawQuad(Left, RowY, 0.52, 4, RowH - 2, R, G, B, 1);
+        end;
+        if fSyncerDownloadID = 0 then
+        begin
+          LabelText.InlineMarkup := true;
+          LabelText.KeyHintRowHeight := 26;
+          Caption('**[Enter]**   ' + Language.Translate('SYNCER_DOWNLOAD'), Right - 18, RowY + 20, 175, 22, false, 2);
+          LabelText.InlineMarkup := false;
+          LabelText.KeyHintRowHeight := 0;
+        end;
+      end;
+      if (fSyncerResults[N].Language <> '') or (fSyncerResults[N].Creator <> '') then
+      begin
+        Width := Width - 120;
+        LabelText.Alpha := 0.85;
+        Caption(fSyncerResults[N].Language, Left + Width + 35, RowY + 8, 118, 20);
+        Caption(fSyncerResults[N].Creator, Left + Width + 35, RowY + 34, 118, 19);
+        LabelText.Alpha := 1;
+      end;
+      Caption(fSyncerResults[N].Artist, Left + 16, RowY + 4, Width, 25, true);
+      Caption(fSyncerResults[N].Title, Left + 16, RowY + 33, Width, 22);
+    end;
+  finally
+    LabelText.Free;
+  end;
 end;
 
 procedure TScreenSongJumpto.DrawSuggestions;

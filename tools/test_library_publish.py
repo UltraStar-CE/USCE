@@ -53,7 +53,7 @@ type
     FeatureSongCount: integer;
     procedure CountFeatures;
     function RefreshReady: boolean;
-    function PublishRefresh(out Retired: TList): boolean;
+    function PublishRefresh(out Retired: TList; Reloaded: TList = nil): boolean;
   end;
 var Live: integer = 0;
 constructor TPath.Create(const N: string); begin S := N; end;
@@ -74,7 +74,7 @@ function TSongs.RefreshReady: boolean; begin Result := fRefresh <> nil; end;
 ''' + count_features + method + covers_method + catalog_methods + r'''
 procedure Check(B: boolean; const M: string); begin if not B then raise Exception.Create(M); end;
 procedure Release(L: TList); var I: integer; begin for I := 0 to L.Count - 1 do TObject(L[I]).Free; L.Free; end;
-var S: TSongs; Old, Incomplete, Outside, Deleted, Replacement, Added, Linked: TSong; Retired: TList; Cat: TCatSongs;
+var S: TSongs; Old, Incomplete, Outside, Deleted, Replacement, Added, Linked: TSong; Retired, Reloaded: TList; Cat: TCatSongs;
 begin
   Cat := TCatSongs.Create;
   Check((Cat.VisibleSongs = 0) and (Cat.VisibleIndex(-1) = -1), 'empty catalog indexed a missing song');
@@ -95,7 +95,11 @@ begin
   S.fRefresh.Seen.Add('scope/incomplete');
   S.fRefresh.Seen.Add('scope/writing'); S.fRefresh.Seen.Add('scope/bad');
   S.fRefresh.Failed.Add('scope/bad');
-  Check(S.PublishRefresh(Retired), 'publish failed');
+  Reloaded := TList.Create;
+  Check(S.PublishRefresh(Retired, Reloaded), 'publish failed');
+  Check((Reloaded.Count = 2) and (Reloaded.IndexOf(Replacement) >= 0) and
+    (Reloaded.IndexOf(Added) >= 0), 'refresh must expose only new and replacement headers');
+  Reloaded.Free;
   Check((S.FeatureCounts[sfVideo] = 2) and (S.FeatureCounts[sfMedley] = 1), 'feature counts after addition');
   Check(S.FeatureSongCount = 5, 'feature snapshot total after addition');
   Check((S.SongList.Count = 5) and (Retired.Count = 2), 'wrong counts');
