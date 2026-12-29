@@ -86,6 +86,7 @@ type
     // Roster snapshots rebuild FPlayers, even when a microphone has not moved.
     FPitchDebugOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
     FPrepared: array[0..MaxPhoneMicSlots-1, 0..63] of TPreparedPitch;
+    FPreparedNext: array[0..MaxPhoneMicSlots-1] of integer;
     FPitchSession: array[0..MaxPhoneMicSlots-1] of Int64;
     FPitchQueue: array[0..MaxPhoneMicSlots-1] of TPitchQueue;
     FPitchDebugSeq: array[0..MaxPhoneMicSlots-1] of Int64;
@@ -472,32 +473,47 @@ begin
     Reply.ReceivedAt := GetTickCount64;
     if FConnected and (FPitchDebugOwners[Index] = Owner) and
        (RemoteInputProcessor.AssignedPlayerId(Index) = Owner) then
-      FPrepared[Index, Reply.Beat and 63] := Reply;
+    begin
+      // Rechecks of the same beat and snapped previews can both be in
+      // flight. Keep each decision until the bounded history turns over.
+      FPrepared[Index, FPreparedNext[Index]] := Reply;
+      FPreparedNext[Index] := (FPreparedNext[Index] + 1) mod Length(FPrepared[Index]);
+    end;
   finally LeaveCriticalSection(FStatusLock); end;
 end;
 
 function TRemoteBridgeIPC.PitchMatches(PlayerIndex: integer; Data: TJSONObject; out Session: Int64; out ReceivedAt: QWord): boolean;
 var Prepared: TPreparedPitch;
-    Beat: integer;
+    Beat, I, Count: integer;
+    EndSample, Epoch: Int64;
     Owner: UTF8String;
 begin
   Session := -1;
   ReceivedAt := 0;
   Beat := Data.Get('beat', -1);
+  Count := Data.Get('count', 0);
+  EndSample := JsonGetInt64(Data, 'endSample', -1);
+  Epoch := JsonGetInt64(Data, 'captureEpoch', -1);
   Owner := UTF8String(Data.Get('playerId', ''));
   if TryEnterCriticalSection(FStatusLock) = 0 then Exit(false);
   try
     if not FConnected or (FPitchDebugOwners[PlayerIndex] <> Owner) or
        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> Owner) then Exit(false);
     Session := FPitchSession[PlayerIndex];
-    Prepared := FPrepared[PlayerIndex, Beat and 63];
+    Prepared := Default(TPreparedPitch);
+    for I := Low(FPrepared[PlayerIndex]) to High(FPrepared[PlayerIndex]) do
+      if (FPrepared[PlayerIndex, I].Beat = Beat) and
+         (FPrepared[PlayerIndex, I].EndSample = EndSample) and
+         (FPrepared[PlayerIndex, I].Epoch = Epoch) and
+         (FPrepared[PlayerIndex, I].Count = Count) and
+         ((Prepared.ReceivedAt = 0) or (FPrepared[PlayerIndex, I].ReceivedAt < Prepared.ReceivedAt)) then
+        Prepared := FPrepared[PlayerIndex, I];
   finally LeaveCriticalSection(FStatusLock); end;
   ReceivedAt := Prepared.ReceivedAt;
   Result := (Prepared.TargetEndUs > 0) and (Prepared.Beat = Beat) and
-    (Prepared.Count = Data.Get('count', 0)) and
+    (Prepared.Count = Count) and
     (Abs(Prepared.TargetEndUs - JsonGetInt64(Data, 'targetEndUs', 0)) <= 20000) and
-    (Prepared.Epoch = JsonGetInt64(Data, 'captureEpoch', -1)) and
-    (Prepared.EndSample = JsonGetInt64(Data, 'endSample', -1)) and
+    (Prepared.Epoch = Epoch) and (Prepared.EndSample = EndSample) and
     (Prepared.Hash = JsonGetInt64(Data, 'hash', -1)) and
     (Prepared.Tail = JsonGetInt64(Data, 'tail', -1)) and
     (Prepared.Gate = Data.Get('gate', -1)) and (Prepared.Peak = Data.Get('peak', -1)) and
