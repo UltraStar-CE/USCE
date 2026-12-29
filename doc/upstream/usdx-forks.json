@@ -84817,9 +84817,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "tracked",
+        "reason": "Issue #699 tracks optional pitch names and octaves. Start with practice, reuse localized editor names and skip short bars. Check dense duets on older laptops and Raspberry Pi before enabling the overlay by default.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/issues/699"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/RobinL/USDX/commit/f273a6da83d70fa7342fc2644a8c334fbfbc7c32",
+        "delta": []
       }
     },
     {
@@ -84860,9 +84867,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "already-covered",
+        "reason": "The main workflow already defaults to contents: read. USCE scopes additional permissions to the jobs that use them and keeps the checks on candidate code separate.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/neuronacrea/USDX/commit/f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
+        "delta": []
       }
     },
     {
@@ -84903,9 +84915,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "not-applicable",
+        "reason": "USCE removed the Lua plugin system in #494. Party rules are native, so there is no Lua plugin loader to sandbox.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/494"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/neuronacrea/USDX/commit/4d504e85ba6f10e491d529f6276ff4bdb12f14f1",
+        "delta": []
       }
     },
     {
@@ -84946,9 +84965,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "The same inconsistent duet markers are handled before track indexing in #694.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/694"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/neuronacrea/USDX/commit/cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+        "delta": []
       }
     },
     {
@@ -84989,9 +85015,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
+        "decision": "not-adopted",
+        "reason": "A folder-only rule could silently drop shared backing tracks and artwork in trusted local libraries. Keep the existing song format and path behavior described in threat-model.md.",
         "usceReferences": [],
-        "reason": ""
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/neuronacrea/USDX/commit/37e7016f2f1d8d06bba9c16a8244c5c22291ae02",
+        "delta": []
       }
     },
     {
@@ -85050,9 +85081,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "existing-proposal",
+        "reason": "PR #695 adapts hardened runtime signing and removal of absolute search paths. Makefile.in already installs LICENSE through install-all into Contents/Resources.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/695"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 2,
+        "source": "https://redirect.github.com/neuronacrea/USDX/commit/769ba39bac63064f7f81fcf66cee4a57164bb00f",
+        "delta": []
       }
     },
     {
@@ -85093,9 +85131,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "reason": "Same license placement as the second hardened-runtime commit. USCE installs LICENSE into INSTALL_DATADIR and sets that directory to Contents/Resources for the macOS bundle.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/695"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/neuronacrea/USDX/commit/781f576b6c7895cc4c58821ed9e6810fa9742428",
+        "delta": []
       }
     },
     {
@@ -85190,9 +85235,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "reason": "Keep album display out of the default Roulette layout until there is space in the theme. Folder display and filtering already cover root and nested folders. Sing has five-second seeks with score handling. Party tempo changes have their own timing and audio tests. Avoid adding hold-to-speed-up to scored play without synchronizing video, lyrics and phone playback.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/593"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 4,
+        "source": "https://redirect.github.com/luftdieb/USDX/commit/8135387f55f6b0551e256413e1d209df3dcc49a1",
+        "delta": []
       }
     },
     {
@@ -85233,9 +85285,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "reason": "The two German About labels already use the correct UltraStar Community Edition name. Applying the patch would restore the Deluxe name.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/579"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/Supergecki/USDX/commit/20373f610d50cbebf496d926529c855c2035559c",
+        "delta": []
       }
     },
     {
@@ -85276,9 +85335,17 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "reason": "USCE has a native Tic Tac Toe board with its own party rules and shared random challenge settings.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/544",
+          "https://github.com/UltraStar-CE/USCE/pull/596"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/akdezgas/USDX/commit/e1f02c023662602fe1affff9d2bad9013416c83d",
+        "delta": []
       }
     },
     {
@@ -85319,9 +85386,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "already-covered",
+        "reason": "PR #653 already draws category initials over a shared cover, including characters outside A-Z.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/653"
+        ],
+        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+        "assessedAt": "2026-12-29",
+        "reviewedCommitCount": 1,
+        "source": "https://redirect.github.com/Gacek56/USDX/commit/686b10ce72b140311046f815479bc383c68e1eee",
+        "delta": []
       }
     }
   ],
