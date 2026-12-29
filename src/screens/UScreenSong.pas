@@ -196,6 +196,7 @@ type
       TextMaxScoreLocal:    integer;
       TextMediaScoreLocal:  integer;
       TextScoreUserLocal:   integer;
+      RankName, RankPoints: array[0..4] of integer;
 
       //Help system
       ID:              string;
@@ -410,7 +411,7 @@ uses
   URemoteBridgeIPC,
   UScreenSongMenu,
   USkins,
-  UFont, UText, UUnicodeUtils, UFolderFilter,
+  UFont, UText, UMenuList, UUnicodeUtils, UFolderFilter,
   Math;
 
 function GetSongPlayerColor(PlayerIndex: integer): TRGB;
@@ -2191,6 +2192,7 @@ var
   I, Num, Padding: integer;
   Icon: TSongIcon;
   ArtistBottom, RowBottom: integer;
+  NameCell, PointsCell: TThemeText;
   StaticY: real;
 
   function AddListText(const Template: TThemeText; RowPadding, Bottom: integer): integer;
@@ -2240,6 +2242,26 @@ begin
   TextMaxScoreLocal   := AddText(Theme.Song.TextMaxScoreLocal);
   TextMediaScoreLocal := AddText(Theme.Song.TextMediaScoreLocal);
   TextScoreUserLocal  := AddText(Theme.Song.TextScoreUserLocal);
+
+  // Anchor the list to the existing label and value columns. Grow upward
+  // from the average so the last row clears the cover and footer.
+  NameCell := Theme.Song.TextMaxScore;
+  PointsCell := Theme.Song.TextMaxScoreLocal;
+  NameCell.Text := '';
+  NameCell.Align := 0;
+  NameCell.W := 0;
+  PointsCell.Align := 2;
+  PointsCell.X := Min(790, PointsCell.X + 2 * PointsCell.Size);
+  PointsCell.W := 0;
+  for I := Low(RankName) to High(RankName) do
+  begin
+    NameCell.Y := Theme.Song.TextMediaScore.Y - I * NameCell.Size;
+    PointsCell.Y := NameCell.Y;
+    RankName[I] := AddText(NameCell);
+    RankPoints[I] := AddText(PointsCell);
+    Text[RankName[I]].Visible := false;
+    Text[RankPoints[I]].Visible := false;
+  end;
 
   //Party Mode
   StaticTeam1Joker1 := AddStatic(Theme.Song.StaticTeam1Joker1);
@@ -6295,7 +6317,9 @@ begin
 end;
 
 procedure TScreenSong.SongScore;
-var Difficulty: integer;
+var
+  Difficulty, Count, I, Row, NameWidth: integer;
+  Ranking: TSongRanking;
   procedure setVisible(elements: array of integer; visible: boolean);
   var
     J: integer;
@@ -6314,10 +6338,23 @@ var Difficulty: integer;
 begin
   Difficulty := EnsureRange(Ini.Difficulty, 0, 2);
   if Length(Player) > 0 then Difficulty := Player[0].Level;
-  if not HasSelection then
+  Count := SongRankingSize[Ini.ShowScores];
+  for I := Low(RankName) to High(RankName) do
+    hide([RankName[I], RankPoints[I]]);
+  if not HasSelection or (Count > 0) then
   begin
     hide([TextScore, TextMaxScore, TextMediaScore, TextScoreUser,
       TextMaxScore2, TextMediaScore2, TextScoreUserLocal, TextMaxScoreLocal, TextMediaScoreLocal]);
+    if not HasSelection or (Mode <> smNormal) or CatSongs.Song[Interaction].Main then Exit;
+    Ranking := DataBase.ReadSongRanking(CatSongs.Song[Interaction], Difficulty, Count);
+    NameWidth := Theme.Song.TextMaxScoreLocal.X - Theme.Song.TextMaxScore.X - 12;
+    for I := 0 to High(Ranking) do
+    begin
+      Row := Count - I - 1;
+      SetResultSongTitle(Text[RankName[Row]], IntToStr(I+1) + '.  ' + Ranking[I].Name, NameWidth);
+      Text[RankPoints[Row]].Text := IntToStr(Ranking[I].Score);
+      show([RankName[Row], RankPoints[Row]]);
+    end;
     Exit;
   end;
 

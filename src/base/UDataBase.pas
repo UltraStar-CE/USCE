@@ -47,6 +47,8 @@ uses
 //DataBaseSystem - Class including all DB methods
 //--------------------
 type
+  TSongRanking = array of TScore;
+
   TStatType = (
     stBestScores,   // Best scores
     stBestSingers,  // Best singers
@@ -181,6 +183,7 @@ type
       procedure Init(const Filename: IPath);
       procedure ConvertFrom101To110();
       procedure ReadScore(Song: TSong; Count: integer = 5);
+      function ReadSongRanking(Song: TSong; Level, Count: integer): TSongRanking;
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
       function GetPlayerNames: TPlayerNameList;
@@ -677,6 +680,52 @@ end;
 (**
  * Read Scores into SongArray
  *)
+// Song selection only needs the first few rows for the current difficulty.
+// Keep the full highscore screen's per-player and voice grouping.
+function TDataBaseSystem.ReadSongRanking(Song: TSong; Level, Count: integer): TSongRanking;
+var
+  Rows: TSQLiteUniTable;
+  Grouping, Points: string;
+  I: integer;
+begin
+  Result := nil;
+  if not Assigned(ScoreDB) or (Count <= 0) then Exit;
+  Points := '[Score]';
+  Grouping := '';
+  if Ini.TopScores = 1 then
+  begin
+    Points := 'MAX([Score])';
+    Grouping := ' GROUP BY [Player], [TrackMask]';
+  end;
+  try
+    Rows := ScoreDB.GetUniTable(
+      'SELECT [Player], ' + Points + ' AS [Points] FROM [' + cUS_Scores + '] ' +
+      'WHERE [SongID] = (SELECT [ID] FROM [' + cUS_Songs + '] ' +
+      'WHERE [Artist] = ? AND [Title] = ? LIMIT 1) ' +
+      'AND [Difficulty] = ? AND [TrackCount] = ?' + Grouping +
+      ' ORDER BY [Points] DESC, [TrackMask] ASC, rowid ASC LIMIT ?',
+      [Song.Artist, Song.Title, Level, GetScoreTrackCount(Song), Count]);
+    try
+      while not Rows.EOF do
+      begin
+        I := Length(Result);
+        SetLength(Result, I+1);
+        Result[I].Name := Rows.FieldByName['Player'];
+        Result[I].Score := Rows.FieldAsInteger(Rows.FieldIndex['Points']);
+        Rows.Next;
+      end;
+    finally
+      Rows.Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      Result := nil;
+      Log.LogError(E.Message, 'TDataBaseSystem.ReadSongRanking');
+    end;
+  end;
+end;
+
 procedure TDataBaseSystem.ReadScore(Song: TSong; Count: integer);
 var
   TableData:  TSQLiteUniTable;
