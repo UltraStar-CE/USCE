@@ -216,7 +216,6 @@ File /r /x .git /x .gitignore ..\game\avatars
 
 File .\dependencies\dll\*.dll
 
-;File ..\ChangeLog.txt
 ;File ..\ChangeLog.GERMAN.txt
 File ..\README.md
 File ..\ASSETS.md

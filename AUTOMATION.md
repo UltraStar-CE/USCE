@@ -43,12 +43,16 @@ deferral. An assessment checkpoint records what was reviewed; it does not imply
 that every change was adopted. Changes that depend on earlier work are reviewed
 in order, with compatibility adjustments recorded in the PR.
 
-Automated proposals credit upstream contributors and maintainers by name or
-with their GitHub handles in inline code. Keep source links and original
-authorship. Avoid notifying mentions for upstream attribution. Upstream issues and PRs use fully qualified references such as
-`UltraStar-Deluxe/USDX#1460` so they point to the correct repository. The tracker
-links both the source proposal and its USCE counterpart. Release notes retain
-relevant source references and attribution alongside links to the USCE changes.
+Follow [Working with upstream](CONTRIBUTING.md#working-with-upstream) for
+source credit. Published reports, candidate descriptions and release notes
+use plain names and `redirect.github.com` links for external sources. Keep
+original URLs and source text in machine-readable checkpoints for comparison.
+Use normal links between USCE projects. Mention USCE issue and PR
+participants for relevant questions. Do not relay mentions from imported
+text or infer participation from a Git author field. A generated file
+proposal is not a copy of the original Git object. When landing a port,
+prefer the original commit and a separate USCE adjustment immediately
+after it, as described in CONTRIBUTING.md.
 
 The same daily assessment also monitors the upstream USDX and Themes issue
 trackers, even when there are no new commits. Only reports created on or after

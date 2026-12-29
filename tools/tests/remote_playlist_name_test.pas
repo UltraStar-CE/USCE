@@ -3,6 +3,10 @@ program remote_playlist_name_test;
 uses URemoteControl;
 var Command: TRemoteControlCommand;
 begin
+ Assert(TryParseRemoteControlCommand('song.joker', Command));
+ Assert(Command = rccSongJoker);
+ Assert(RemoteControlCommandToString(Command) = 'song.joker');
+ Assert(IsSongRemoteControlCommand(Command));
  Assert(TryParseRemoteControlCommand('playlist.toggleFixedOrder', Command));
  Assert(Command = rccPlaylistToggleFixedOrder);
  Assert(RemoteControlCommandToString(Command) = 'playlist.toggleFixedOrder');

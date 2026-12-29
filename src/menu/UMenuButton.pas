@@ -78,6 +78,7 @@ type
       TextOffset:                array of TTextOffset;
       Texture:                   TTexture; // Button Screen position and size
 
+      SubmenuArrow: TTexture;
       BackgroundAlpha:           single;
       DeselectAlpha: single;
       HasDeselectAlpha: boolean;
@@ -325,7 +326,7 @@ begin
   FocusWidth := Max(0, Width);
   if FocusWidth = 0 then Exit;
   FocusInset := Inset;
-  FocusRadius := Max(0, Radius);
+  FocusRadius := Radius;
   FocusAlpha := EnsureRange(Alpha, 0.0, 1.0);
   FocusDuration := Max(0, Duration);
   FocusProgress := Ord(SelectBool);
@@ -353,7 +354,7 @@ end;
 
 procedure TButton.DrawFocus;
 var Right, Bottom, ShortSide, FadeX, FadeY, FadeW, FadeH: single;
-    InsetX, InsetY, UnitW, UnitH, PixelScale: single;
+    InsetX, InsetY, UnitW, UnitH, PixelScale, FillRadius: single;
 begin
   if FocusTexture = nil then Exit;
   UpdateFocus;
@@ -363,6 +364,8 @@ begin
   FocusTexture.W := Texture.W;
   FocusTexture.H := Texture.H;
   ResolveLayoutRect(FocusTexture.X, FocusTexture.Y, FocusTexture.W, FocusTexture.H, Texture.ScaleMode);
+  FillRadius := Texture.CornerRadius * Min(FocusTexture.W * GetLayoutScaleX,
+    FocusTexture.H * GetLayoutScaleY);
   Right := FocusTexture.X + FocusTexture.W;
   Bottom := FocusTexture.Y + FocusTexture.H;
   if Fade and (FadeTex <> nil) then
@@ -389,7 +392,10 @@ begin
   if ShortSide <= 0 then Exit;
   FocusTexture.Z := Texture.Z;
   FocusTexture.ScaleMode := lsStretch;
-  FocusTexture.CornerRadius := Min(0.5, FocusRadius * PixelScale / ShortSide);
+  if (FocusRadius < 0) and (FillRadius > 0) then
+    FocusTexture.CornerRadius := EnsureRange((FillRadius - FocusInset * PixelScale) / ShortSide, 0.0, 0.5)
+  else
+    FocusTexture.CornerRadius := EnsureRange(FocusRadius * PixelScale / ShortSide, 0.0, 0.5);
   FocusTexture.OutlineWidth := Min(0.5, FocusWidth * PixelScale / ShortSide);
   FocusTexture.Alpha := FocusAlpha * FocusProgress * Texture.Alpha;
   Renderer.DrawTexture(FocusTexture);
@@ -588,6 +594,12 @@ begin
       Renderer.DrawTexture(FadeTex);
 
     DrawFocus;
+    if Assigned(SubmenuArrow) then
+    begin
+      SubmenuArrow.X := Texture.X + Texture.W - SubmenuArrow.W - Theme.OptionsSub.GridArrowInset;
+      SubmenuArrow.Y := Texture.Y + (Texture.H - SubmenuArrow.H) / 2;
+      Renderer.DrawTexture(SubmenuArrow);
+    end;
     for T := 0 to High(Text) do
     begin
       Text[T].NameSuggestionWidth := W - 8;
@@ -659,6 +671,7 @@ end;
 
 destructor TButton.Destroy;
 begin
+  SubmenuArrow.Free;
   FocusTexture.Free;
   Texture.Free;
   DeSelectTexture.Free;

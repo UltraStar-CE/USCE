@@ -5,7 +5,7 @@ program party_tempo_test;
 {$ENDIF}
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Math, SysUtils, SDL2, UIni, UMusic, UPath,
-  UPathUtils, UAudioDecoder_FFmpeg, UAudioPlayback_SDL, UPartyTempo, UPartyTempoStream;
+  UPathUtils, UAudioDecoder_FFmpeg, UAudioPlayback_SDL, UPartyCheer, UPartyTempo, UPartyTempoStream;
 
 const
   SourceLength = 30;
@@ -283,6 +283,8 @@ begin
       if SawFast and SawSlow then Break;
     end;
     Check(SawFast and SawSlow, 'decoded playback exercises both tempo directions');
+    Check(Player.Open(Path(ParamStr(1)), nil, nil, nil, true, 0, 0), 'PCM opens without a sung window');
+    Check(not Player.TempoPlan.Active, 'no sung window leaves a normal performance');
     Check(Player.Open(Path(ParamStr(1)), nil, nil, nil, true, 0, 12), 'clipped PCM opens');
     Plan := Player.TempoPlan;
     Check(not Plan.Active, 'explicit finish prevents a change from extending past a clip');
@@ -300,11 +302,62 @@ begin
   end;
 end;
 
+procedure TestSungWindows;
+var
+  Notes: TPartyCheerSpans;
+  Chart: TPartyCheerScore;
+  First, Last: real;
+  Plan: TPartyTempo;
+  I: integer;
+begin
+  SetLength(Notes, 1);
+  Notes[0].First := 30;
+  Notes[0].Last := 38.6;
+  First := 0;
+  Last := 90;
+  Check(not SelectPartyTempoWindow(Notes, First, Last),
+    'reject a passage that covers only the slower variation');
+
+  SetLength(Notes, 4);
+  Notes[0].First := 1;
+  Notes[0].Last := 2;
+  Notes[1].First := 39;
+  Notes[1].Last := 39.5;
+  Notes[2] := Notes[1]; // A second singer does not fill the gap.
+  Notes[3].First := 51;
+  Notes[3].Last := 52;
+  First := 0;
+  Last := 90;
+  Check(not SelectPartyTempoWindow(Notes, First, Last), 'skip long breaks and isolated notes');
+  Chart.Start(Notes, First, Last, 1);
+  Check(not SungTempoWindow(Chart, 39, 52), 'skip key phrase spanning a long rest');
+
+  Notes[1].First := 39.23;
+  Notes[1].Last := 44;
+  Notes[3].First := 46;
+  Chart.Start(Notes, First, Last, 1);
+  Check(SungTempoWindow(Chart, 39, 52), 'allow key phrase with breathing room');
+  Last := 54;
+  Check(not SelectPartyTempoWindow(Notes, First, Last), 'respect shortened round end');
+  Notes[2] := Notes[1];
+  for I := 1 to 20 do
+  begin
+    First := 0;
+    Last := 90;
+    Check(SelectPartyTempoWindow(Notes, First, Last), 'find sung section after instrumental');
+    Plan := PlanPartyTempo(First, Last, Random, Odd(I));
+    Check(Plan.Active and (Abs(Plan.Start - 39.23) < 0.00001), 'anchor both directions to sung onset');
+    Plan := PlanPartyTempo(First, 55, 0, Odd(I));
+    Check(not Plan.Active, 'shorter decoder cannot move variation into the break');
+  end;
+end;
+
 var
   Short: TPartyTempo;
 begin
   if ParamCount < 3 then
   begin
+    TestSungWindows;
     Short := PlanPartyTempo(0, 20, 0, true);
     Check(not Short.Active, 'Short songs do not schedule a variation');
     TestRate(true, 48000, 2, true);

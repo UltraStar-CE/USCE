@@ -62,7 +62,6 @@ type
 
       procedure Leave;
       procedure ReloadCurrentScreen;
-      procedure ReloadAllScreens;
       procedure ReloadSongMenu;
       procedure UpdateCalculatedSelectSlides(Init: boolean);
 
@@ -253,6 +252,10 @@ procedure TScreenOptionsGame.OnShow;
 begin
   inherited;
 
+  // Record can switch to a backend with a different microphone delay.
+  CalculateSelectSlide(true, @GetMicDelayOptText, Ini.MicDelay, MicDelayOptInt, IMicDelay);
+  UpdateSelectSlideOptions(MicDelaySelectNum, IMicDelay, MicDelayOptInt);
+
   // save current settings in order to determine if a refresh is required
   old_Language := Ini.Language;
   old_SongMenu := Ini.SongMenu;
@@ -272,39 +275,33 @@ begin
   Ini.AgeCountry := AgeCountries[AgeCountryIndex];
   Ini.Tabs := Ord(Ini.FolderDisplay > 0);
   Ini.Save;
-  ReloadAllScreens;
-  ReloadSongMenu;
+  if old_Language <> Ini.Language then
+  begin
+    Ini.TabsAtStartup := Ini.Tabs;
+    UGraphic.UnloadScreens;
+    Theme.LoadTheme(Ini.Theme, Ini.Color);
+    UGraphic.LoadScreens(Log.Title);
+  end
+  else
+    ReloadSongMenu;
 
-  AudioPlayback.PlaySound(SoundLib.Back);
-  FadeTo(@ScreenOptions);
+  ScreenOptionsGame.FadeTo(@ScreenOptions, SoundLib.Back);
 end;
 
 procedure TScreenOptionsGame.ReloadCurrentScreen;
 begin
   Ini.AgeCountry := AgeCountries[AgeCountryIndex];
-  ScreenOptionsGame.Free;
   Ini.TranslateOptionValues;
   Theme.LoadTheme(Ini.Theme, Ini.Color);
   ScreenOptionsGame := TScreenOptionsGame.Create;
-end;
-
-procedure TScreenOptionsGame.ReloadAllScreens;
-begin
-  // Reload all screens after language changed
-  if (old_Language <> Ini.Language) then
-  begin
-    UGraphic.UnloadScreens;
-
-    Theme.LoadTheme(Ini.Theme, Ini.Color);
-    UGraphic.LoadScreens(Log.Title);
-
-    old_Language := Ini.Language;
-    old_SongMenu := Ini.SongMenu;
-    old_Sorting  := Ini.Sorting;
-    old_Tabs     := Ini.Tabs;
-    old_FolderFiltering := Ini.FolderFiltering;
-    old_FolderDisplay := Ini.FolderDisplay;
-  end;
+  // Keep the settings from when the menu opened across language previews.
+  ScreenOptionsGame.old_Language := old_Language;
+  ScreenOptionsGame.old_SongMenu := old_SongMenu;
+  ScreenOptionsGame.old_Sorting := old_Sorting;
+  ScreenOptionsGame.old_Tabs := old_Tabs;
+  ScreenOptionsGame.old_FolderFiltering := old_FolderFiltering;
+  ScreenOptionsGame.old_FolderDisplay := old_FolderDisplay;
+  Free;
 end;
 
 procedure TScreenOptionsGame.ReloadSongMenu;
@@ -345,6 +342,7 @@ begin
   finally
     Codes.Free;
   end;
+  AllowGrid := true;
   // when editing this, also update the InteractionID enum declaration
   AddSelectSlide('SING_OPTIONS_GAME_LANGUAGE', Ini.Language, ILanguageTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_SONGMENU', Ini.SongMenu, ISongMenuTranslated);
