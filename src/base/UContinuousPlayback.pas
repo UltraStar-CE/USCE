@@ -33,6 +33,7 @@ type
     procedure Start(const Selection: TPlaybackSongs; FirstSong: integer;
       InOrder, RepeatSelection, WithPlayers: boolean);
     procedure ReplaceUpcoming(const Selection: TPlaybackSongs);
+    function CanPrioritizeUpcoming: boolean;
     procedure PrioritizeUpcoming(const Votes: array of integer);
     function NextSong(out Song: integer): boolean;
     function PreviousSong(out Song: integer): boolean;
@@ -120,10 +121,15 @@ begin
   Played[0] := true;
 end;
 
+function TContinuousPlayback.CanPrioritizeUpcoming: boolean;
+begin
+  Result := not Ordered and (Position + 1 < High(Songs));
+end;
+
 procedure TContinuousPlayback.PrioritizeUpcoming(const Votes: array of integer);
 var I, Best, BestVotes, Song: integer;
 begin
-  if Ordered then Exit;
+  if not CanPrioritizeUpcoming then Exit;
   Best := -1;
   BestVotes := 0;
   for I := Position + 1 to High(Songs) do

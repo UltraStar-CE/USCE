@@ -15,13 +15,17 @@ begin
   try
     Session.Start([0, 1, 2], 0, true, false, false);
     Next(0);
+    Expect(not Session.CanPrioritizeUpcoming, 'Ordered playlists never need votes');
     Session.PrioritizeUpcoming([0, 0, 5]);
     Next(1);
     for I := 1 to 20 do
     begin
       Session.Start([0, 1, 2], 0, false, true, false);
       Next(0);
-      Expect(Session.NextSong(Song) and Session.NextSong(Song), 'First pass');
+      Expect(Session.CanPrioritizeUpcoming, 'Two choices need votes');
+      Expect(Session.NextSong(Song), 'Second song');
+      Expect(not Session.CanPrioritizeUpcoming, 'Only one song left');
+      Expect(Session.NextSong(Song), 'First pass');
       Expect(Session.NextSong(Song), 'Repeat');
       Session.PrioritizeUpcoming([1, 2, 3]);
       if Song = 2 then Next(1) else Next(2);

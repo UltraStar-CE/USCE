@@ -305,7 +305,10 @@ procedure TScreenSongJumpto.UpdateLikesFilter;
 var Active, ChangedMatches: boolean;
 begin
   Active := LikesFilterActive and (Display.CurrentScreen = @ScreenSong) and (Display.NextScreen = nil);
-  if not Active then SuspendLikesFilter;
+  if not Active then SuspendLikesFilter
+  // Keep the selection stable until the action using it has finished.
+  else if (Display.NextScreenWithCheck <> nil) or ScreenSong.MakeMedley or
+    ScreenSongMenu.Visible or ModalPopupOpen then Exit;
   if Assigned(fLikesRequest) and fLikesRequest.Finished then
   begin
     fLikesRequest.WaitFor;

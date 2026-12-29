@@ -15,7 +15,7 @@ type
   TSyncerOperation = (soSearch, soDownload, soLocate, soLikes);
   TSyncerChart = record
     Folder, Filename: IPath;
-    NameKey: UTF8String;
+    Artist, Title: UTF8String;
   end;
   TSyncerCharts = array of TSyncerChart;
 
@@ -661,7 +661,9 @@ end;
 
 function ChartNameKey(const Artist, Title: UTF8String): UTF8String;
 begin
+  // Syncer replaces straight apostrophes with U+2019 when writing the chart.
   Result := UTF8LowerCase(Trim(Artist)) + #1 + UTF8LowerCase(Trim(Title));
+  Result := StringReplace(Result, #$E2#$80#$99, #39, [rfReplaceAll]);
 end;
 
 class function TSyncerClient.BeginLikes: TSyncerClient;
@@ -675,7 +677,8 @@ begin
     Song := TSong(USongs.Songs.SongList[I]);
     Charts[I].Folder := Song.Path;
     Charts[I].Filename := Song.FileName;
-    Charts[I].NameKey := ChartNameKey(Song.Artist, Song.Title);
+    Charts[I].Artist := Song.Artist;
+    Charts[I].Title := Song.Title;
   end;
   Result := TSyncerClient.Create(soLikes, nil, 0, nil, Charts);
 end;
@@ -749,7 +752,7 @@ begin
     for I := 0 to High(FLocal) do
     begin
       if Terminated then Exit;
-      Charts.AddObject(FLocal[I].NameKey, TObject(PtrInt(I)));
+      Charts.AddObject(ChartNameKey(FLocal[I].Artist, FLocal[I].Title), TObject(PtrInt(I)));
     end;
     Charts.Sorted := true;
     URL := 'http://' + FAddress;

@@ -19,9 +19,8 @@ type
     PreviousRequested: boolean;
     StageChanged, SkipResults: boolean;
     LikesRequest: TSyncerClient;
-    LikesAdvanceDeadline: QWord;
-    LikesDiscarded, StartedFirstSong: boolean;
-    function UpdateNextSongRanking: boolean;
+    LikesDiscarded: boolean;
+    procedure ApplyNextSongRanking;
     procedure CancelNextSongRanking;
     procedure StartSelectedSong;
     procedure SaveProfile;
@@ -239,7 +238,6 @@ var Selection: TPlaybackSongs; I, SongIndex: integer; Ordered: boolean;
 begin
   RemoteOwned := false;
   ResultsOnly := false;
-  StartedFirstSong := false;
   CancelNextSongRanking;
   SyncProfile;
   Ordered := (CatSongs.CatNumShow = -3) and (PlaylistMan.CurPlaylist >= 0) and
@@ -391,31 +389,19 @@ begin
   LikesRequest.Terminate;
 end;
 
-function TScreenContinuousPlayback.UpdateNextSongRanking: boolean;
+procedure TScreenContinuousPlayback.ApplyNextSongRanking;
 var I: integer; Votes: array of integer;
 begin
-  Result := true;
-  if not StartedFirstSong or RemoteOwned or (Ini.SyncerContinuousLikes = 0) or
-    not TSyncerClient.Enabled then Exit;
-  if not Assigned(LikesRequest) then
-  begin
-    LikesDiscarded := false;
-    LikesRequest := TSyncerClient.BeginLikes;
-    LikesAdvanceDeadline := GetTickCount64 + 3000;
-  end;
-  if not Assigned(LikesRequest) or LikesDiscarded then Exit;
+  if not Assigned(LikesRequest) then Exit;
+  // A skip or slow server must never hold playback in psAdvance.
   if not LikesRequest.Finished then
   begin
-    if GetTickCount64 >= LikesAdvanceDeadline then
-    begin
-      CancelNextSongRanking;
-      Exit;
-    end;
-    StageChanged := true;
-    Exit(false);
+    CancelNextSongRanking;
+    Exit;
   end;
   LikesRequest.WaitFor;
-  if not LikesDiscarded and LikesRequest.Succeeded then
+  if not LikesDiscarded and LikesRequest.Succeeded and TSyncerClient.Enabled and
+    (Ini.SyncerContinuousLikes <> 0) and not RemoteOwned then
   begin
     SetLength(Votes, Length(CatSongs.Song));
     for I := 0 to High(Votes) do Votes[I] := TSyncerClient.LikesForSong(LikesRequest.Likes, CatSongs.Song[I]);
@@ -428,13 +414,13 @@ procedure TScreenContinuousPlayback.Advance;
 var SongIndex, Skipped, I: integer; Message: UTF8String;
     Handoff: TJSONObject; Singers: TJSONArray;
 begin
+  if not PreviousRequested then ApplyNextSongRanking;
   if PreviousRequested then
   begin
     CancelNextSongRanking;
     PreviousRequested := false;
     Session.PreviousSong(SongIndex);
   end
-  else if not UpdateNextSongRanking then Exit
   else if not Session.NextSong(SongIndex) then
   begin
     Skipped := Session.Skipped;
@@ -448,7 +434,6 @@ begin
     ScreenPopupInfo.ShowPopup(Message);
     Exit;
   end;
-  StartedFirstSong := true;
   CatSongs.Selected := SongIndex;
   ScreenSong.Interaction := SongIndex;
   SkipResults := false;
@@ -622,6 +607,17 @@ begin
     ScreenPopupError.Visible or ScreenPopupInfo.Visible or ScreenPopupCheck.Visible or
     ScreenPopupSendScore.Visible or not Display.CurrentScreen^.ShowFinish or
     ((Display.CurrentScreen = @ScreenName) and ScreenName.DelayMeasurementOpen);
+  // Start once near the end of playback. Keep the completed result until Advance.
+  if not Suspended and not ResultsOnly and not RemoteOwned and
+    (Ini.SyncerContinuousLikes <> 0) and not Assigned(LikesRequest) and
+    Session.CanPrioritizeUpcoming and TSyncerClient.Enabled and
+    (((Session.Stage = psSong) and (Display.CurrentScreen = @ScreenSing) and
+      (LyricsState.TotalTime > 0) and (LyricsState.TotalTime - LyricsState.GetCurrentTime <= 4)) or
+     (Session.Stage in [psResults, psHighScores])) then
+  begin
+    LikesDiscarded := false;
+    LikesRequest := TSyncerClient.BeginLikes;
+  end;
   if Session.Tick(SDL_GetTicks, Suspended) then StageChanged := true;
   if StageChanged and not Suspended then ChangeStage;
 end;
