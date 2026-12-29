@@ -4,37 +4,46 @@ unit USongIcons;
 
 interface
 
-uses USongFeatures, URenderer, USong, UThemes;
+uses USongFeatures, URenderer, USong, UThemes, UMenuText;
 
 type
-  TSongIconTextures = array[TSongIcon] of TTexture;
+  TSongSymbol = (ssDuet, ssMulti, ssMany, ssVideo);
+  TSongIconTextures = array[TSongSymbol] of TTexture;
 
   TSongIconRow = record
     Icons: TSongFeatures;
-    Voices: integer;
-    Alpha: single;
-    procedure Update(Item: TSong; Opacity: single);
-    function LeftEdge: real;
+    LeftEdge, YearX: real;
+    procedure Update(Item: TSong; Opacity: single; Number: TText = nil);
     procedure Draw(const Textures: TSongIconTextures; Offset: integer);
   private
-    function VoiceLabelWidth: real;
-    procedure Layout(out X, Y, W, H: real);
+    Voices: integer;
+    Alpha, Y, W, H: real;
+    Labels: array[sfRap..sfMedley] of UTF8String;
+    function Width(Icon: TSongIcon): real;
   end;
 
-function CreateSongIcon(Kind: TSongIcon): TTexture;
+function CreateSongIcon(Kind: TSongSymbol): TTexture;
 
 implementation
 
-uses Math, SysUtils, UScale, UIni, USongs, UFont, UText;
+uses Math, SysUtils, UScale, UIni, USongs, UText, ULanguage;
 
-// Rasterize a common 24-unit silhouette once per screen. The same mask is
-// tinted by the theme and mipmapped for small song-list rows.
-function CreateSongIcon(Kind: TSongIcon): TTexture;
+// Leave space above the crossing for a one- or two-digit voice count.
+const SymbolWidths: array[TSongSymbol] of integer = (26, 34, 43, 24);
+
+function VoiceSymbol(Count: integer): TSongSymbol;
+begin
+  if Count < 3 then Result := ssDuet
+  else if Count < 10 then Result := ssMulti
+  else Result := ssMany;
+end;
+
+function CreateSongIcon(Kind: TSongSymbol): TTexture;
 const Size = 96;
 var
   Pixels: array[0..Size * Size * 4 - 1] of byte;
   I, J: integer;
-  X, Y, D: double;
+  X, Y, D, Span: double;
 
   function Line(A, B, C, E, Radius: double): double;
   var T: double;
@@ -45,90 +54,92 @@ var
     Result := Hypot(X - A - T*C, Y - B - T*E) - Radius;
   end;
 
-  function Mic(CX, CY: double): double;
+  function Mic(CX: double): double;
   var Head: double;
   begin
-    Head := Hypot(X - CX, Y - CY);
-    Result := Min(Head - 4.1, Max(5.3 - Head, Line(CX-2, CY+4, CX-6, CY+12, 1.65)));
+    Head := Hypot(X-CX, Y-7);
+    Result := Min(Head-4.45, Max(6-Head, Line(CX, 7, -CX*0.69, 22, 1.65)));
   end;
 
 begin
   FillChar(Pixels, SizeOf(Pixels), 255);
+  Span := SymbolWidths[Kind];
   for J := 0 to Size - 1 do
     for I := 0 to Size - 1 do
     begin
-      X := (I + 0.5) * 24 / Size;
+      X := (I + 0.5) * Span / Size - Span/2;
       Y := (J + 0.5) * 24 / Size;
-      case Kind of
-        sfVoices: D := Min(Mic(9, 6), Mic(19, 6));
-        sfVideo:
-          begin
-            D := Hypot(Max(0.0, Abs(X-8.5)-5), Max(0.0, Abs(Y-12)-5)) - 2;
-            D := Min(D, Max(Max(17.5-X, X-23), Abs(Y-12) - (X-14)*0.72));
-          end;
-        sfRap:
-          begin
-            D := Min(Mic(11, 8), Line(18, 8, 22, 8, 1.2));
-            D := Min(D, Min(Line(17, 4, 20, 2, 1.1), Line(17, 12, 20, 14, 1.1)));
-          end;
-        sfInstrumental:
-          begin
-            D := Min(Line(8.5, 6, 8.5, 18, 1.35), Line(20, 4, 20, 16, 1.35));
-            D := Min(D, Max(Max(7.15-X, X-21.35), Abs(Y - 7 + X*0.18)-2.4));
-            D := Min(D, Min(Hypot((X-5.8)*0.84, Y-18.5), Hypot((X-17.3)*0.84, Y-16.5))-3.5);
-          end;
-        sfMedley:
-          begin
-            // Brackets mark the start and end of the waveform excerpt.
-            D := Min(Line(2, 4, 2, 20, 1.25), Line(22, 4, 22, 20, 1.25));
-            D := Min(D, Max(Abs(Abs(X-12)-8.5)-2.5, Abs(Abs(Y-12)-8)-1.25));
-            D := Min(D, Line(7, 10, 7, 14, 1.45));
-            D := Min(D, Line(12, 6, 12, 18, 1.45));
-            D := Min(D, Line(17, 9, 17, 15, 1.45));
-          end;
-      end;
+      if Kind = ssVideo then
+      begin
+        D := Hypot(Max(0.0, Abs(X)-8), Max(0.0, Abs(Y-12)-5)) - 3.5;
+        D := Max(D, Min(X+3.5, (5.5-X)*0.58 - Abs(Y-12)));
+      end
+      else
+        D := Min(Mic(Span/2-5), Mic(5-Span/2));
       Pixels[(J*Size + I)*4 + 3] := Round(255 * EnsureRange(0.5 - D*Size/24, 0.0, 1.0));
     end;
   Result := Renderer.CreateTexture(PChar(@Pixels[0]), nil, Size, Size, TEXTURE_TYPE_TRANSPARENT);
 end;
 
-procedure TSongIconRow.Update(Item: TSong; Opacity: single);
+function TSongIconRow.Width(Icon: TSongIcon): real;
+begin
+  case Icon of
+    sfVoices: Result := W * SymbolWidths[VoiceSymbol(Voices)] / 24;
+    sfVideo: Result := W;
+    sfRap: Result := W * 1.55;
+    sfInstrumental: Result := W * 2;
+    sfMedley: Result := W * 2.6;
+  end;
+end;
+
+const Gap = 0.25;
+
+procedure TSongIconRow.Update(Item: TSong; Opacity: single; Number: TText);
+var
+  Icon: TSongIcon;
+  Total, Limit, Factor: real;
 begin
   Icons := [];
-  if Item.Main then Exit;
+  YearX := Theme.Song.TextYear.X;
+  if Item.Main or (Theme.Song.VideoIcon.W <= 0) or (Theme.Song.VideoIcon.H <= 0) then Exit;
   Icons := Item.Features * VisibleSongIcons(Ini.SongIcons, Songs.FeatureCounts, Songs.SongList.Count);
+  if Icons = [] then Exit;
   Voices := Item.VoiceCount;
-  Alpha := Opacity;
-end;
-
-function TSongIconRow.VoiceLabelWidth: real;
-begin
-  Result := 0;
-  if (sfVoices in Icons) and (Voices > 2) then
-    Result := 0.55 + 0.5 * Ord(Voices >= 10);
-end;
-
-// Keep the existing theme anchor. List rows grow left from the right edge,
-// selected-song cards grow right up to the year.
-procedure TSongIconRow.Layout(out X, Y, W, H: real);
-var
-  Anchor: TThemeStatic;
-  Units, Limit, Factor: real;
-  Feature: TSongFeature;
-begin
-  Anchor := Theme.Song.VideoIcon;
-  X := Anchor.X; Y := Anchor.Y; W := Anchor.W; H := Anchor.H;
-  ResolveLayoutRect(X, Y, W, H, lsUniform);
-  Units := VoiceLabelWidth;
-  for Feature in Icons do Units := Units + 1.18;
-  if TSongMenuMode(Ini.SongMenu) = smList then
-    X := X + W - Units*W
-  else if (Units > 0) and (W > 0) then
-  begin
-    Limit := Theme.Song.TextYear.X - X - Theme.Song.TextYear.Size;
-    if (Limit > W) and (Abs(Theme.Song.TextYear.Y - Y) < H) then
+  Alpha := Opacity * Theme.Song.VideoIcon.Alpha;
+  LeftEdge := Theme.Song.VideoIcon.X;
+  Y := Theme.Song.VideoIcon.Y;
+  W := Theme.Song.VideoIcon.W;
+  H := Theme.Song.VideoIcon.H;
+  ResolveLayoutRect(LeftEdge, Y, W, H, lsUniform);
+  Total := -W * Gap;
+  for Icon := Low(TSongIcon) to High(TSongIcon) do
+    if Icon in Icons then
     begin
-      Factor := Min(1.0, Limit / (Units * W));
+      Total := Total + Width(Icon) + W * Gap;
+      case Icon of
+        sfRap, sfMedley: Labels[Icon] := SongFeatureName(Icon);
+        sfInstrumental: Labels[Icon] := Language.Translate('SONG_ICON_INSTRUMENTAL');
+      end;
+    end;
+
+  if TSongMenuMode(Ini.SongMenu) = smList then
+    LeftEdge := LeftEdge + W - Total
+  else if (YearX > LeftEdge) and (Abs(Theme.Song.TextYear.Y - Y) < H) then
+  begin
+    // On a song card keep the year centered until the labels need more room.
+    if (Number <> nil) and (Theme.Song.TextYear.Align = 1) and
+       (Number.X > YearX) and (Number.Align = 2) then
+    begin
+      SetFont(Number.Font, Number.Style);
+      SetFontSize(Number.Size);
+      Limit := Number.X - TextWidth(Number.Text) - Theme.Song.TextYear.Size - 4;
+      ResetFont;
+      YearX := Max(YearX, Min(Limit, LeftEdge + Total + Theme.Song.TextYear.Size));
+    end;
+    Limit := YearX - LeftEdge - Theme.Song.TextYear.Size;
+    if (Limit > 0) and (Total > Limit) then
+    begin
+      Factor := Limit / Total;
       Y := Y + H * (1-Factor)/2;
       W := W * Factor;
       H := H * Factor;
@@ -136,54 +147,50 @@ begin
   end;
 end;
 
-function TSongIconRow.LeftEdge: real;
-var Y, W, H: real;
-begin
-  Layout(Result, Y, W, H);
-end;
-
 procedure TSongIconRow.Draw(const Textures: TSongIconTextures; Offset: integer);
 var
-  Feature: TSongFeature;
-  X, Y, W, H: real;
+  Icon: TSongIcon;
+  Left, Top, Size: real;
   Tex: TTexture;
-  LabelText: UTF8String;
-  Bounds: TBoundsDbl;
 begin
-  if Icons = [] then Exit;
-  Layout(X, Y, W, H);
-  if (W <= 0) or (H <= 0) then Exit;
-  Y := Y + Offset;
-  for Feature in Icons do
-  begin
-    Tex := Textures[Feature];
-    if Tex = nil then Continue;
-    Tex.X := X; Tex.Y := Y; Tex.W := W; Tex.H := H;
-    Tex.Z := Theme.Song.VideoIcon.Z;
-    Tex.ColR := Theme.Song.VideoIcon.ColR;
-    Tex.ColG := Theme.Song.VideoIcon.ColG;
-    Tex.ColB := Theme.Song.VideoIcon.ColB;
-    Tex.Alpha := Alpha * Theme.Song.VideoIcon.Alpha;
-    Renderer.DrawTexture(Tex);
-    X := X + W*1.18;
-    if (Feature = sfVoices) and (Voices > 2) then
+  if (Icons = []) or (W <= 0) or (H <= 0) then Exit;
+  Left := LeftEdge;
+  Top := Y + Offset;
+  SetFont(Theme.Song.TextArtist.Font, ftBold);
+  SetFontItalic(false);
+  with Theme.Song.VideoIcon do SetFontColor(ColR, ColG, ColB, Self.Alpha);
+  for Icon := Low(TSongIcon) to High(TSongIcon) do
+    if Icon in Icons then
     begin
-      LabelText := IntToStr(Voices);
-      SetFontFamily(Theme.Song.TextArtist.Font);
-      SetFontStyle(ftBold);
-      SetFontSize(H*0.88);
-      SetFontColor(Tex.ColR, Tex.ColG, Tex.ColB, Tex.Alpha);
-      SetFontZ(Tex.Z);
-      SetFontItalic(false);
-      SetFontReflection(false, 0);
-      Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(LabelText, false);
-      SetFontPos(X-W*0.12, Y+H/2 - Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.Ascender +
-        (Bounds.Top + Bounds.Bottom)/2);
-      PrintText(LabelText);
-      X := X + W * VoiceLabelWidth;
-      ResetFont;
+      Size := Width(Icon);
+      if Icon in [sfVoices, sfVideo] then
+      begin
+        if Icon = sfVoices then Tex := Textures[VoiceSymbol(Voices)]
+        else Tex := Textures[ssVideo];
+        if Tex <> nil then
+        begin
+          Tex.X := Left; Tex.Y := Top; Tex.W := Size; Tex.H := H;
+          Tex.Z := Theme.Song.VideoIcon.Z;
+          Tex.ColR := Theme.Song.VideoIcon.ColR;
+          Tex.ColG := Theme.Song.VideoIcon.ColG;
+          Tex.ColB := Theme.Song.VideoIcon.ColB;
+          Tex.Alpha := Alpha;
+          Renderer.DrawTexture(Tex);
+        end;
+        if (Icon = sfVoices) and (Voices > 2) then
+          DrawKeyLabel(IntToStr(Voices), Left+W*0.32, Top-H*0.205, Theme.Song.VideoIcon.Z,
+            Size-W*0.64, H*0.75, H*0.78, false, 0);
+      end
+      else
+      begin
+        with Theme.Song.VideoIcon do
+          Renderer.DrawRoundedOutline(Left, Top+Self.H*0.1, Z,
+            Size, Self.H*0.8, ColR, ColG, ColB, Self.Alpha, 0.22, 0.065, false, 0);
+        DrawKeyLabel(Labels[Icon], Left, Top+H*0.1, Theme.Song.VideoIcon.Z, Size, H*0.8, H*0.78, false, 0);
+      end;
+      Left := Left + Size + W * Gap;
     end;
-  end;
+  ResetFont;
 end;
 
 end.
