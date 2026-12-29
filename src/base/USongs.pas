@@ -159,7 +159,7 @@ type
     function VisibleIndex(Index: integer): integer;         // returns visible song index (skips invisible)
 
     function SetFilter(FilterStr: UTF8String; Filter: TSongFilter): cardinal;
-    function SetFilters(const Rows: TSongFilterRows; LikesActive: boolean): cardinal;
+    function SetFilters(const Rows: TSongFilterRows; LikesActive: boolean = false): cardinal;
     function FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
   end;
 

@@ -61,6 +61,7 @@ type
     fSyncerResults: TSyncerSongs;
     fLikesRequest: TSyncerClient;
     fLikedCharts: TStringList;
+    fLikesRevision: cardinal;
     fLikesNextRefresh: QWord;
     fLikesCancelled: boolean;
     fSyncerRequest: TSyncerClient;
@@ -218,6 +219,12 @@ begin
   inherited;
 end;
 
+// The likes filter has a value even though it has no text field.
+function HasFilterValue(const Row: TSongFilterRow): boolean;
+begin
+  Result := (Row.Kind = fltSyncerLikes) or (Trim(Row.Query) <> '');
+end;
+
 function TScreenSongJumpto.GetTypingQuery: UTF8String;
 begin
   Result := '';
@@ -244,7 +251,7 @@ begin
   begin
     if Query = '' then Exit;
     fTypingRow := High(fRows);
-    if (fTypingRow < 0) or (Trim(fRows[fTypingRow].Query) <> '') then
+    if (fTypingRow < 0) or HasFilterValue(fRows[fTypingRow]) then
     begin
       fTypingRow := Length(fRows);
       SetLength(fRows, fTypingRow + 1);
@@ -314,6 +321,7 @@ begin
           fLikedCharts.Sorted := true;
         end;
         fLikedCharts.Assign(fLikesRequest.Likes);
+        Inc(fLikesRevision);
         fPending := true;
         fSuggestionContext := #1;
         FlushChanges;
@@ -569,7 +577,7 @@ var R: integer;
 begin
   Result := '';
   for R := 0 to High(fRows) do
-    if (Trim(fRows[R].Query) <> '') or (fRows[R].Kind = fltSyncerLikes) then
+    if HasFilterValue(fRows[R]) then
     begin
       if Result <> '' then Result := Result + ' / ';
       Result := Result + Theme.SongJumpto.IType[Ord(fRows[R].Kind)];
@@ -677,7 +685,7 @@ end;
 procedure TScreenSongJumpto.AddRow;
 begin
   // Reuse an empty trailing row rather than adding a series of empty rows.
-  if Trim(fRows[High(fRows)].Query) <> '' then SetLength(fRows, Length(fRows) + 1);
+  if HasFilterValue(fRows[High(fRows)]) then SetLength(fRows, Length(fRows) + 1);
   fFocus := High(fRows);
   RefreshRows;
 end;
@@ -685,7 +693,11 @@ end;
 procedure TScreenSongJumpto.RemoveRow(Index: integer);
 var R: integer;
 begin
-  if Length(fRows) = 1 then fRows[0].Query := ''
+  if Length(fRows) = 1 then
+  begin
+    if fRows[0].Kind = fltSyncerLikes then fRows[0].Kind := fltAll;
+    fRows[0].Query := '';
+  end
   else
   begin
     for R := Index to High(fRows) - 1 do fRows[R] := fRows[R + 1];
@@ -914,8 +926,7 @@ begin
     SDLK_DOWN:
       if not Repeated then
       begin
-        if (fFocus = High(fRows)) and
-           ((Trim(fRows[fFocus].Query) <> '') or (fRows[fFocus].Kind = fltSyncerLikes)) then AddRow
+        if (fFocus = High(fRows)) and HasFilterValue(fRows[fFocus]) then AddRow
         else MoveFocus(1);
       end;
     SDLK_UP: MoveFocus(-1);
@@ -1259,7 +1270,7 @@ begin
     if Assigned(fLikesRequest) then Text[0].Text := Language.Translate('SYNCER_SEARCHING')
     else Text[0].Text := Language.Translate('SYNCER_CONNECTION_FAILED');
   end
-  else   if TSyncerClient.Enabled then
+  else if TSyncerClient.Enabled then
   begin
     if fVisSongs = 0 then Text[0].Text := Theme.SongJumpto.NoSongsFound
     else Text[0].Text := Format(Theme.SongJumpto.SongsFound, [fVisSongs]);
@@ -1363,6 +1374,7 @@ begin
   end;
   Context := IntToStr(Ord(Kind)) + ':' + Region + ':' +
     IntToStr(Ord(LibraryLockdown.Active)) + ':' + IntToStr(Length(CatSongs.Song));
+  if LikesFilterActive then Context := Context + '|likes:' + IntToStr(fLikesRevision);
   for I := 0 to High(fRows) do
     if (I <> fFocus) and (Trim(fRows[I].Query) <> '') then Context := Context + '|' + IntToStr(Ord(fRows[I].Kind)) +
       ':' + IntToStr(Length(fRows[I].Query)) + ':' + fRows[I].Query;
