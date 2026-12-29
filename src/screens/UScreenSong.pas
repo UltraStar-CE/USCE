@@ -135,6 +135,7 @@ type
       LastRemoteStateVisibleSongs: integer;
       LastRemoteStateTick: cardinal;
       ModernFooter, JokerFooter: TMenu;
+      HasSyncerHint: boolean;
       FolderCover: TTexture;
       LastLyrics, LastPhrase, LyricCaption: UTF8String;
       function SuppressTransitionPreview(Song: TSong): boolean;
@@ -396,6 +397,7 @@ uses
   UPreviewDiskSnapshot,
   ULoudnessWorker,
   URemoteSongLibrary,
+  USyncerWeb,
   UInputSource,
   UResultReplay,
   UJoystick,
@@ -945,11 +947,15 @@ begin
         SDLK_AUDIOPLAY: if MakeMedley then PressedKey := SDLK_RETURN else PressedKey := SDLK_s;
       end;
 
+    if TSyncerClient.Enabled and not CoverFull and not MakeMedley and
+       ScreenSongJumpto.SyncerKey(PressedKey, Repeated) then Exit;
+
     // Ctrl+F is shared by both modes; Ctrl+Shift+F retains custom medley.
     if (SDL_ModState and KMOD_CTRL <> 0) and (SDL_ModState and KMOD_ALT = 0) and
        (PressedKey = SDLK_f) and (SDL_ModState and KMOD_SHIFT = 0) then
     begin
-      if (Songs.SongList.Count > 0) and FreeListMode then ScreenSongJumpto.Visible := true;
+      if ScreenSongJumpto.ShowingSyncer then ScreenSongJumpto.ToggleSyncer;
+      if ((Songs.SongList.Count > 0) or TSyncerClient.Enabled) and FreeListMode then ScreenSongJumpto.Visible := true;
       Exit;
     end;
     if ModernKeyboard and not ControllerKeyInput then
@@ -959,7 +965,7 @@ begin
          ((SDL_ModState and (KMOD_CTRL or KMOD_ALT) = 0) or
           ((SDL_ModState and KMOD_CTRL <> 0) and (SDL_ModState and KMOD_ALT <> 0))) then
       begin
-        if Songs.SongList.Count > 0 then
+        if (Songs.SongList.Count > 0) or TSyncerClient.Enabled then
           ScreenSongJumpto.SetTypingQuery(ScreenSongJumpto.TypingQuery + UCS4ToUTF8String(CharCode));
         Exit;
       end;
@@ -986,6 +992,8 @@ begin
         // Existing command logic sees only its original Shift modifier.
         SDL_ModState := SDL_ModState and not KMOD_CTRL;
     end;
+
+    if ScreenSongJumpto.ShowingSyncer then Exit;
 
     // Commands and navigation act on the complete typed query, without waiting.
     ScreenSongJumpto.FlushChanges;
@@ -1253,7 +1261,7 @@ begin
 
       SDLK_J: //Show Jumpto Menu
         begin
-          if (Songs.SongList.Count > 0) and (FreeListMode) then
+          if ((Songs.SongList.Count > 0) or TSyncerClient.Enabled) and FreeListMode then
           begin
             ScreenSongJumpto.Visible := true;
           end;
@@ -1847,9 +1855,23 @@ begin
   X := Round((X / ScreenW) * RenderW);
   Y := Round((Y / ScreenH) * RenderH);
 
+  if not ScreenSongMenu.Visible and not CoverFull and ScreenSongJumpto.ShowingSyncer then
+  begin
+    if BtnDown then ScreenSongJumpto.SyncerClick(MouseButton, X, Y);
+    Exit(true);
+  end;
+
   if ModernKeyboard and not CoverFull and not ScreenSongMenu.Visible and
      not ScreenSongJumpto.Visible and BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
   begin
+    if HasSyncerHint then
+    begin
+      FieldX := Theme.Song.ModernFooter[1].X;
+      FieldY := Theme.Song.ModernFooter[1].Y;
+      if (X >= FieldX) and (X < FieldX + Theme.Song.ModernFooter[1].W) and
+         (Y >= FieldY) and (Y < FieldY + Theme.Song.ModernFooter[1].H) then
+      begin ScreenSongJumpto.ToggleSyncer; Exit(true); end;
+    end;
     FieldX := Theme.Song.SearchPanel.X; FieldY := Theme.Song.SearchPanel.Y;
     FieldW := Theme.Song.SearchPanel.W; FieldH := Theme.Song.SearchPanel.H;
     ResolveLayoutRect(FieldX, FieldY, FieldW, FieldH, Theme.Song.SearchPanel.ScaleMode);
@@ -3518,6 +3540,8 @@ var
   PlaylistReloaded, PlaylistReapplied: Boolean;
 begin
   SetTextInput(ModernKeyboard);
+  if (Songs.SongList.Count = 0) and TSyncerClient.Enabled then
+    ScreenSongJumpto.SetSearchText('');
   SyncDuetSingerTheme;
 
   isScrolling := true;
@@ -3579,6 +3603,7 @@ end;
 
 procedure TScreenSong.OnHide;
 begin
+  ScreenSongJumpto.LeaveSongScreen;
   JokerOriginal := nil;
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
   StopTextInput;
@@ -3825,7 +3850,8 @@ var
     Result := '...' + UTF8Copy(Query, Count - Chars + 1, Chars);
   end;
 begin
-  if not ModernKeyboard or CoverFull or ScreenSongJumpto.Visible or ScreenSongMenu.Visible then Exit;
+  if CoverFull or ScreenSongMenu.Visible or
+     ((not ModernKeyboard or ScreenSongJumpto.Visible) and not ScreenSongJumpto.ShowingSyncer) then Exit;
   Panel := Theme.Song.SearchPanel;
   X := Panel.X; Y := Panel.Y; W := Panel.W; H := Panel.H;
   ResolveLayoutRect(X, Y, W, H, Panel.ScaleMode);
@@ -3834,7 +3860,10 @@ begin
   Query := ScreenSongJumpto.TypingQuery;
   if Query <> '' then Query := Language.Translate('SONG_TYPING_SEARCH') + ': ' + Query
   else if CatSongs.CatNumShow = -2 then Query := ScreenSongJumpto.SearchSummary;
-  if Query = '' then Query := Language.Translate('SONG_TYPING_SEARCH_HINT');
+  if Query = '' then Query := Language.Translate('SONG_TYPING_SEARCH_HINT')
+  else if TSyncerClient.Enabled and not ScreenSongJumpto.ShowingSyncer and
+          (ScreenSongJumpto.SyncerMessage <> '') then
+    Query := Query + '   ' + ScreenSongJumpto.SyncerMessage;
   Query := StringReplace(StringReplace(Query, #13, ' ', [rfReplaceAll]), #10, ' ', [rfReplaceAll]);
   TX := Theme.Song.SearchText.X; TY := Theme.Song.SearchText.Y;
   TW := Theme.Song.SearchText.W; TH := Theme.Song.SearchText.H;
@@ -4285,11 +4314,17 @@ begin
 
   DrawBG;
 
-  // StaticsList
-  for I := 0 to High(StaticsList) do
+  if not CoverFull and not ScreenSongMenu.Visible and ScreenSongJumpto.ShowingSyncer then
   begin
-    StaticsList[I].Draw;
+    // Keep the theme's footer bars, without local song or preview controls.
+    for I := 0 to High(Statics) do
+      if (Statics[I].Texture.Y >= RenderH * 0.9) and
+         (Statics[I].Texture.W >= RenderW * 0.25) then Statics[I].Draw;
+    DrawSearchField;
+    ScreenSongJumpto.DrawSyncerResults;
+    Exit(true);
   end;
+  for I := 0 to High(StaticsList) do StaticsList[I].Draw;
 
   // Medley Playlist
   if Length(PlaylistMedley.Song) > Theme.Song.TextMedleyMax then
@@ -4488,7 +4523,17 @@ begin
   if not ScreenSongJumpto.Visible and not CoverFull then
   begin
     if Assigned(JokerOriginal) then JokerFooter.DrawFG
-    else if ModernKeyboard then ModernFooter.DrawFG;
+    else if ModernKeyboard then
+    begin
+      if (Length(ModernFooter.Text) > 1) and (HasSyncerHint <> ScreenSongJumpto.OfferSyncer) then
+      begin
+        HasSyncerHint := not HasSyncerHint;
+        if HasSyncerHint then
+          ModernFooter.Text[1].Text := '**[F6]**   Syncer'
+        else ModernFooter.Text[1].Text := Theme.Song.ModernFooter[1].Text;
+      end;
+      ModernFooter.DrawFG;
+    end;
   end;
   DrawExtensions;
 
@@ -5928,6 +5973,7 @@ var
   OldCategory, P, Item, I, Index, NewIndex: integer;
   OldPosition, OldListTop, GridOffset, Candidate: integer;
   PlaylistPaths, NewIds, VisiblePaths: TStringList;
+  Reloaded: TList;
   Song: TSong;
   EmptyMainMenu, ReloadPreview, ResumeVideoPreview: boolean;
   SavedVideo: IVideo;
@@ -5975,7 +6021,8 @@ begin
      MakeMedley or ScreenSongMenu.Visible or
      ScreenPopupError.Visible or ScreenPopupCheck.Visible or
      ScreenPopupHelp.Visible or ScreenPopupInfo.Visible or
-     ScreenSongJumpto.Visible or ScreenContinuousPlayback.Session.Active or
+     (ScreenSongJumpto.Visible and not ScreenSongJumpto.WaitingForSyncerSong) or
+     ScreenContinuousPlayback.Session.Active or
      not Songs.RefreshReady then Exit;
   SelectedPath := '';
   SavedPreviewEnd := PreviewEnd;
@@ -6000,6 +6047,8 @@ begin
   PlaylistPaths := TStringList.Create;
   NewIds := TStringList.Create;
   VisiblePaths := TStringList.Create;
+  Reloaded := nil;
+  if ScreenSongJumpto.WaitingForSyncerSong then Reloaded := TList.Create;
   try
     for I := 0 to High(CatSongs.Song) do
       if CatSongs.Song[I].Visible then VisiblePaths.Add(SelectionKey(CatSongs.Song[I]));
@@ -6011,7 +6060,7 @@ begin
           PlaylistPaths.Add(TLibraryRefresh.Key(CatSongs.Song[I].Path.Append(CatSongs.Song[I].FileName)))
         else PlaylistPaths.Add('');
       end;
-    if not Songs.PublishRefresh(Retired) then
+    if not Songs.PublishRefresh(Retired, Reloaded) then
     begin
       WriteMessage(Language.Translate('LIBRARY_REFRESH_FAILED'));
       Exit;
@@ -6165,6 +6214,7 @@ begin
         Text[TextYear].Text := '';
         SongScore;
       end;
+      if Assigned(Reloaded) then ScreenSongJumpto.SyncerLibraryUpdated(Reloaded);
       if Songs.LastRefreshMembershipChanged then
         WriteMessage(Language.Translate('LIBRARY_REFRESH_FINISHED'));
     finally
@@ -6173,6 +6223,7 @@ begin
       Retired.Free;
     end;
   finally
+    Reloaded.Free;
     NewIds.Free;
     PlaylistPaths.Free;
     VisiblePaths.Free;
