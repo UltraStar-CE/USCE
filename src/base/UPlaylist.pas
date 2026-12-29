@@ -45,6 +45,7 @@ type
   TPlaylistItem = record
     Artist: UTF8String;
     Title:  UTF8String;
+    UnresolvedLine: UTF8String;
     SongID: Integer;
   end;
 
@@ -69,6 +70,7 @@ type
     private
       SongOrderDirty: Boolean;
       function  FindSongIndexByNames(const Artist, Title: UTF8String): Integer;
+      procedure ResolveItem(var Item: TPlaylistItem);
       function  PlaylistContainsSongID(const iPlaylist: Cardinal; const SongID: Integer): Boolean;
       procedure MoveSongIndex(const OldIndex, NewIndex: Integer);
       procedure ApplyPlaylistOrder(Index: Cardinal);
@@ -246,10 +248,12 @@ function TPlayListManager.LoadPlayList(Index: Cardinal; const Filename: IPath): 
 var
   TextStream: TTextFileStream;
   Line: UTF8String;
-  PosDelimiter: Integer;
+  PosDelimiter, FirstColon: Integer;
   Len: Integer;
   FilenameAbs: IPath;
+  InSongList, Header: boolean;
 begin
+  InSongList := false;
   //Load File
   try
     FilenameAbs := PlaylistPath.Append(Filename);
@@ -274,11 +278,29 @@ begin
   begin
     if (Length(Line) > 0) then
     begin
-      PosDelimiter := UTF8Pos(':', Line);
-      if (PosDelimiter <> 0) then
+      if SameText(Trim(Line), '#Songs:') then
       begin
-        //Comment or Name String
-        if (Line[1] = '#') then
+        InSongList := true;
+        Continue;
+      end;
+
+      // SavePlayList writes "Artist : Title". In the song section an artist
+      // may start with # or contain a colon. Keep compact legacy entries too.
+      FirstColon := UTF8Pos(':', Line);
+      Header := Line[1] = '#';
+      PosDelimiter := 0;
+      if InSongList then
+        PosDelimiter := UTF8Pos(' : ', Line);
+      if PosDelimiter > 0 then
+      begin
+        Inc(PosDelimiter);
+        Header := false;
+      end
+      else
+        PosDelimiter := FirstColon;
+      if PosDelimiter <> 0 then
+      begin
+        if Header then
         begin
           //Found Name Value
           if (Uppercase(Trim(copy(Line, 2, PosDelimiter - 2))) = 'NAME') then
@@ -302,8 +324,12 @@ begin
           begin
             Artist := Trim(Copy(Line, 1, PosDelimiter - 1));
             Title := Trim(Copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter));
-            SongID := FindSongIndexByNames(Artist, Title);
+            // Either the artist contains a colon or a compact legacy entry
+            // contains " : " in its title. Retain the line until a match.
+            if (FirstColon < PosDelimiter) and (Line[1] <> '#') then
+              UnresolvedLine := Line;
           end;
+          ResolveItem(PlayLists[Index].Items[Len]);
         end;
       end;
     end;
@@ -383,7 +409,11 @@ begin
 
       for I := 0 to high(Playlists[Index].Items) do
       begin
-        TextStream.WriteLine(Playlists[Index].Items[I].Artist + ' : ' + Playlists[Index].Items[I].Title);
+        with Playlists[Index].Items[I] do
+          if UnresolvedLine <> '' then
+            TextStream.WriteLine(UnresolvedLine)
+          else
+            TextStream.WriteLine(Artist + ' : ' + Title);
       end;
     finally
       // This memory stream opens and writes the file when freed.
@@ -1134,20 +1164,36 @@ begin
     end;
 end;
 
+procedure TPlayListManager.ResolveItem(var Item: TPlaylistItem);
+var
+  FirstColon: Integer;
+  LegacyArtist, LegacyTitle: UTF8String;
+begin
+  Item.SongID := FindSongIndexByNames(Item.Artist, Item.Title);
+  if Item.UnresolvedLine = '' then Exit;
+  if Item.SongID < 0 then
+  begin
+    FirstColon := UTF8Pos(':', Item.UnresolvedLine);
+    LegacyArtist := Trim(Copy(Item.UnresolvedLine, 1, FirstColon - 1));
+    LegacyTitle := Trim(Copy(Item.UnresolvedLine, FirstColon + 1, MaxInt));
+    Item.SongID := FindSongIndexByNames(LegacyArtist, LegacyTitle);
+    if Item.SongID < 0 then Exit;
+    Item.Artist := LegacyArtist;
+    Item.Title := LegacyTitle;
+  end;
+  Item.UnresolvedLine := '';
+end;
+
 procedure TPlayListManager.ReindexAllPlaylists;
 var
-  P, I, NewIndex: Integer;
+  P, I: Integer;
 begin
   // The caller has rebuilt the catalog in its normal order.
   SongOrderDirty := False;
   for P := 0 to High(Playlists) do
   begin
     for I := 0 to High(Playlists[P].Items) do
-    begin
-      NewIndex := FindSongIndexByNames(Playlists[P].Items[I].Artist,
-                                       Playlists[P].Items[I].Title);
-      Playlists[P].Items[I].SongID := NewIndex;
-    end;
+      ResolveItem(Playlists[P].Items[I]);
   end;
 end;
 
