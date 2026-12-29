@@ -48,6 +48,7 @@ uses
   UMusic,
   UPartyTeamOutcome,
   UPartyAudience,
+  UPartyCheer,
   UPartyLineCheckpoints,
   UPartyMicHandoff,
   UPartyHandoffPresenter,
@@ -94,7 +95,7 @@ type
     StartNote:              TPos;
     fCountIn: boolean;
     PlaybackSeeked: boolean;
-    fStartTime, fFirstNote: real;
+    fStartTime, fFirstNote, FLoadedAudioEnd: real;
     fScoringSeekStartBeat: integer;
     PartyLineCheckpoints: TPartyLineCheckpoints;
     FHidePerformanceLyrics, FHidePerformanceNotes: boolean;
@@ -1133,10 +1134,11 @@ function TScreenSingController.FindKeyLine(var First, Last: real): integer;
 var
   I, J: integer;
   A, B: real;
-  Pitched: boolean;
+  Pitched: TPartyCheerScore;
 begin
   Result := -1;
   if Length(CurrentSong.Tracks) <> 1 then Exit;
+  Pitched.Start(SingingNoteSpans(true), First, Last, 1);
   with CurrentSong.Tracks[0] do
     for I := 1 to System.High(Lines) - 1 do
     begin
@@ -1145,14 +1147,12 @@ begin
       B := GetTimeFromBeat(Lines[I].Notes[System.High(Lines[I].Notes)].EndBeat);
       if (A < First + PartyTempoWarning) or (B > Last - 1) or
         (B - A < 3) or (B - A > 15) then Continue;
-      Pitched := false;
+      if not SungTempoWindow(Pitched, A, B) then Continue;
       for J := 0 to System.High(Lines[I].Notes) do
         with Lines[I].Notes[J] do
         begin
           if (Tone > System.High(integer) - 2) or (DisplayTone > System.High(integer) - 2) then Exit;
-          Pitched := Pitched or not IsUnpitchedNote(NoteType);
         end;
-      if not Pitched then Continue;
       First := A;
       Last := B;
       Exit(I);
@@ -1201,10 +1201,11 @@ begin
   KaraokePath := nil;
   if Assigned(CurrentSong.Karaoke) and (CurrentSong.Karaoke <> PATH_NONE) then
     KaraokePath := CurrentSong.Path.Append(CurrentSong.Karaoke);
-  TempoLast := AudioPlayback.Length;
-  if CurrentSong.Finish > 0 then TempoLast := CurrentSong.Finish / 1000;
+  TempoLast := FLoadedAudioEnd;
+  if (CurrentSong.Finish > 0) and ((TempoLast <= 0) or (CurrentSong.Finish / 1000 < TempoLast)) then
+    TempoLast := CurrentSong.Finish / 1000;
   RestoreKey;
-  TempoFirst := Max(fFirstNote, fStartTime);
+  TempoFirst := Max(CurrentSong.Start, Max(fFirstNote, fStartTime));
   KeyChange := Party.bPartyGame and (ScreenSong.Mode in [smPartyClassic, smPartyFree]) and
     Party.CurrentModeOption('key_change', KeyOption) and (KeyOption = 1);
   if FPartySpeedRound or KeyChange then TempoLast := Party.SpeedChangeWindowEnd(CurrentSong.Start, TempoLast);
@@ -1213,10 +1214,14 @@ begin
     FKeyLine := FindKeyLine(TempoFirst, TempoLast);
     KeyChange := FKeyLine >= 0;
   end;
+  if FPartySpeedRound and not KeyChange and (ScreenSong.Mode in [smPartyClassic, smPartyFree]) then
+    if not SelectPartyTempoWindow(SingingNoteSpans, TempoFirst, TempoLast) then TempoLast := 0;
   AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), KaraokePath, nil, nil,
     (FPartySpeedRound or KeyChange) and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
     TempoFirst, TempoLast, KeyChange);
   LyricsState.Tempo := AudioPlayback.TempoPlan;
+  // Only an actual playback change restricts a normal performance's highscore.
+  if not LyricsState.Tempo.Active then FPartySpeedRound := false;
   if KeyChange and (LyricsState.Tempo.KeyEnd > 0) then
   begin
     // Keep a reference to the original line array even if a different
@@ -1494,6 +1499,8 @@ begin
   if Assigned(AudioPlayback) then
     AudioEnd := AudioPlayback.Length; // unfortunately only works when the song is already playing
 
+  // Keep the decoder length across the screen transition. Analyse may update #END.
+  FLoadedAudioEnd := AudioEnd;
   if (CurrentSong.Finish > 0) and (CurrentSong.Finish / 1000 < AudioEnd) then
     AudioEnd := CurrentSong.Finish / 1000;
 
