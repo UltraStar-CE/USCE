@@ -59,6 +59,16 @@ On Linux or macOS, use an absolute path such as `/home/alex/Music/Karaoke` or
 as `~` or `$HOME`. USCE searches subfolders too. These entries add to the standard
 song folders; they do not move your collection.
 
+To use a different library for one session, pass `-songpath` once per folder.
+
+```sh
+usce -songpath "Party songs" -songpath "Duets"
+```
+
+USCE searches only those folders and their subfolders. Relative paths start
+in the directory where you launched USCE. Launch without `-songpath` to use
+your usual folders again. Your saved `SongDir` entries stay unchanged.
+
 On macOS, the standard music folder is `~/Music/UltraStar Community Edition`.
 An existing `~/Music/UltraStar Deluxe` folder remains discoverable if the new
 folder does not exist. Portable installations also search their `songs` folder.

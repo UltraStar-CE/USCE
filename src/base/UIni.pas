@@ -1707,6 +1707,10 @@ var
   PathStrings: TStringList;
   I:           integer;
 begin
+  // Command-line folders replace the saved library for this run only.
+  if Length(Params.SongFolders) > 0 then
+    Exit;
+
   PathStrings := TStringList.Create;
   IniFile.ReadSection('Directories', PathStrings);
 
