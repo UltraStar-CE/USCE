@@ -2,6 +2,7 @@
 #include "pcm_queue.h"
 #include "capture_history.h"
 #include "game_clock.h"
+#include "pitch_link.h"
 #include <rtc/rtc.hpp>
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -41,6 +42,8 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
   std::shared_ptr<rtc::WebSocket> socket;
   std::shared_ptr<rtc::PeerConnection> peer;
   std::shared_ptr<rtc::DataChannel> channel;
+  std::shared_ptr<rtc::DataChannel> pitchChannel;
+  PitchLink pitch;
   std::string ice, code, player, error, state = "connecting";
   std::string owner;
   bool assignmentKnown = false;
@@ -96,10 +99,12 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
     // Main thread only. Never hold mutex while native callbacks are drained.
     ++generation;
     if (peer) { peer->resetCallbacks(); peer->close(); peer.reset(); }
-    std::shared_ptr<rtc::DataChannel> old;
+    std::shared_ptr<rtc::DataChannel> old, oldPitch;
     {
       std::lock_guard<std::mutex> lock(mutex);
       old.swap(channel);
+      oldPitch.swap(pitchChannel);
+      if (!preserveCapture) pitch.select(-1);
       outgoing.clear();
       lastDirectPacket = {}; lastDirectAck = {};
       // ICE can retry while the same mic is still streaming over the relay.
@@ -111,6 +116,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
       if (lastRelayPacket == Clock::time_point{}) state = "waiting for phone";
     }
     if (old) { old->resetCallbacks(); old->close(); }
+    if (oldPitch) { oldPitch->resetCallbacks(); oldPitch->close(); }
   }
   bool pushLivePcm(const uint8_t *bytes, size_t size, CaptureUpdate update, uint8_t gate, uint32_t epoch) {
     if (update == CaptureUpdate::superseded) return false;
@@ -173,6 +179,23 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
       }
     });
     peer->onDataChannel([weak, gen](std::shared_ptr<rtc::DataChannel> dc) {
+      if (dc->label() == "usce-pitch-v1") {
+        if (auto self = weak.lock()) {
+          std::lock_guard<std::mutex> lock(self->mutex);
+          if (self->stopped || self->generation != gen || self->pitchChannel) return;
+          self->pitchChannel = dc;
+        }
+        dc->onMessage([weak, gen](rtc::message_variant payload) {
+          const auto text = std::get_if<std::string>(&payload);
+          if (!text || text->size() > 1024) return;
+          if (auto self = weak.lock()) {
+            std::lock_guard<std::mutex> lock(self->mutex);
+            if (self->stopped || self->generation != gen) return;
+            try { self->pitch.accept(Json::parse(*text)); } catch (...) {}
+          }
+        });
+        return;
+      }
       if (dc->label() != "usce-pcm-v1") { dc->close(); return; }
       if (auto self = weak.lock()) {
         {
@@ -472,6 +495,51 @@ int32_t usce_pa_signal(void *p, const char *text) {
     if (!message.is_object()) return -1;
     return (*static_cast<Handle *>(p))->enqueue(std::move(message)) ? 0 : -1;
   } catch (...) { return -1; }
+}
+// Called on the same game thread as pollPcm and roster changes.
+int32_t usce_pa_pitch_send(void *p, int64_t session, const char *text) {
+  if (!p || !text) return 0;
+  auto &self = **static_cast<Handle *>(p);
+  int64_t id = 0;
+  try {
+    auto msg = Json::parse(text);
+    std::shared_ptr<rtc::DataChannel> ch;
+    {
+      std::lock_guard<std::mutex> lock(self.mutex);
+      ch = self.pitchChannel;
+      if (!ch || self.stopped || self.owner.empty() || self.owner != self.player ||
+          msg.at("playerId") != self.owner || !self.gameClock.ready ||
+          Clock::now() - self.lastDirectPacket > std::chrono::milliseconds(250) ||
+          !ch->isOpen() || ch->bufferedAmount() > 16384) return 0;
+      self.pitch.select(session);
+      if (msg.at("type") != "audio.pitch.window" && msg.at("type") != "audio.pitch.result") return 0;
+      if (!self.pitch.prepare(msg, self.gameClock.nowUs())) return 0;
+      id = msg.at("requestId").get<int64_t>();
+      if (id > 0) msg.erase("requestId");
+    }
+    // libdatachannel returns false for a queued send, not a failed send.
+    ch->send(msg.dump());
+    return 1;
+  } catch (...) {
+    std::lock_guard<std::mutex> lock(self.mutex);
+    if (id) self.pitch.cancel(id);
+    return 0;
+  }
+}
+int32_t usce_pa_pitch_event(void *p, int64_t session, char *buffer, int32_t capacity) {
+  if (!p || !buffer || capacity <= 0) return 0;
+  try {
+    auto &self = **static_cast<Handle *>(p);
+    std::lock_guard<std::mutex> lock(self.mutex);
+    self.pitch.select(session);
+    if (!self.gameClock.ready) return 0;
+    auto msg = self.pitch.poll(self.gameClock.nowUs(), self.pitchChannel && self.pitchChannel->isOpen());
+    if (msg.is_null() || msg.at("playerId") != self.owner) return 0;
+    const auto text = msg.dump();
+    if (text.size() >= size_t(capacity)) return 0;
+    std::memcpy(buffer, text.c_str(), text.size()+1);
+    return int32_t(text.size());
+  } catch (...) { return 0; }
 }
 int32_t usce_pa_event(void *p, char *buffer, int32_t capacity) {
   if (!p || !buffer || capacity <= 0) return -1;

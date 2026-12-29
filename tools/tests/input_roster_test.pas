@@ -28,17 +28,17 @@ begin
     raise Exception.Create('Assigned phone delay is unavailable');
   ExpectCount(1);
   RemoteInputProcessor.ClearPlayerSlot(0);
-  RemoteInputProcessor.AssignPlayerSlot(1, 'one', 'controller', 2, 31);
+  RemoteInputProcessor.AssignPlayerSlot(1, 'one', 'controller', 2, 31, 'saved-mic');
   RemoteInputProcessor.SetPlayerDelayMs(1, -7);
   if (RemoteInputProcessor.AssignedMicDelayMs(0) <> 0) or
     (RemoteInputProcessor.AssignedMicDelayMs(1) <> -7) or
     (Ini.SlotDelay[0] <> 24) or (Ini.SlotDelay[1] <> -18) then
     raise Exception.Create('Moving or adjusting a phone changed a slot delay');
   ExpectCount(2);
-  RemoteInputProcessor.ClearFrames;
-  ExpectCount(2); // A transport loss cannot erase singers or live scores.
-  if RemoteInputProcessor.AssignedPlayerId(1) <> 'one' then
-    raise Exception.Create('Temporary transport loss changed the singer identity');
+  RemoteInputProcessor.AssignPlayerSlot(1, 'one', 'controller', 2, -7);
+  ExpectCount(2);
+  if RemoteInputProcessor.AssignedPlayerId(1, true) <> 'saved-mic' then
+    raise Exception.Create('Roster refresh changed the microphone calibration identity');
   Ini.SelectInputBackendConfig('SDL');
   SetLength(Ini.InputDeviceConfig, 1);
   SetLength(Ini.InputDeviceConfig[0].ChannelToPlayerMap, 1);

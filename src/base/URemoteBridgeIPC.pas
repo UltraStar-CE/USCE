@@ -98,6 +98,8 @@ type
     FPartyMicRequestStatus: TPartyMicRequestStatus;
     function PitchMatches(PlayerIndex: integer; Data: TJSONObject; out Session: Int64; out ReceivedAt: QWord): boolean;
     procedure FinishPitchQueues(Discard: boolean);
+    procedure PollPitchLink(Index: integer);
+    function DeliverPitch(Index: integer; Data: TJSONObject): boolean;
     procedure AcceptPreparedPitch(Data: TJSONObject);
     procedure SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled: boolean);
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
@@ -208,9 +210,6 @@ type
     procedure HandleSettingsUpdate(Obj: TJSONObject);
     procedure HandlePlayerDisconnected(Obj: TJSONObject);
     procedure HandlePlayerLeft(Obj: TJSONObject);
-    procedure HandleSongStarted(Obj: TJSONObject);
-    procedure HandlePitchBatch(Obj: TJSONObject);
-    procedure HandlePitchBeats(Obj: TJSONObject);
     procedure HandleControlCommand(Obj: TJSONObject);
     procedure SendAck(const PlayerId: UTF8String; CommandId: integer;
       Accepted: boolean; const Reason: UTF8String; GameStateSeq: integer);
@@ -234,8 +233,6 @@ type
 
 var
   singleton_RemoteBridgeIPC: TRemoteBridgeIPC = nil;
-  remotePitchLogCounter: integer = 0;
-  remotePitchRejectLogCounter: integer = 0;
 
 function NativeRelayRequested: boolean;
 begin
@@ -530,6 +527,51 @@ begin
     (FPitchQueue[PlayerIndex].Used > 0);
 end;
 
+function TRemoteBridgeIPC.DeliverPitch(Index: integer; Data: TJSONObject): boolean;
+var Session: Int64;
+    Text: UTF8String;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected or (FPitchDebugOwners[Index] <> UTF8String(Data.Get('playerId', ''))) then Exit(false);
+    Session := FPitchSession[Index];
+  finally LeaveCriticalSection(FStatusLock); end;
+  Text := UTF8String(Data.AsJSON);
+  Result := PhoneAudio.SendPitch(Index, Session, Text) or
+    TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, true);
+end;
+
+procedure TRemoteBridgeIPC.PollPitchLink(Index: integer);
+var I: integer;
+    Text: UTF8String;
+    Session: Int64;
+    Data: TJSONObject;
+begin
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected or (FPitchDebugOwners[Index] = '') then Exit;
+    Session := FPitchSession[Index];
+  finally LeaveCriticalSection(FStatusLock); end;
+  for I := 1 to 64 do
+  begin
+    Text := PhoneAudio.PitchEvent(Index, Session);
+    if Text = '' then Break;
+    Data := TJSONObject(GetJSON(string(Text)));
+    try
+      if Data.Get('slot', 0) <> Index + 1 then Continue;
+      EnterCriticalSection(FStatusLock);
+      try
+        if (Session <> FPitchSession[Index]) or
+           (FPitchDebugOwners[Index] <> UTF8String(Data.Get('playerId', ''))) then Exit;
+      finally LeaveCriticalSection(FStatusLock); end;
+      if Data.Get('type', '') = 'audio.pitch.prepared' then AcceptPreparedPitch(Data)
+      else if (Data.Get('type', '') = 'audio.pitch.window') or
+              (Data.Get('type', '') = 'audio.pitch.result') then
+        TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, true);
+    finally Data.Free; end;
+  end;
+end;
+
 procedure TRemoteBridgeIPC.FlushPitchResults(PlayerIndex: integer; FinalizeLine, Discard: boolean);
 var Session: Int64;
     Match: boolean;
@@ -538,6 +580,7 @@ var Session: Int64;
     Data: TJSONObject;
 begin
   if (PlayerIndex < 0) or (PlayerIndex > High(FPitchQueue)) then Exit;
+  if not Discard and (FThread <> nil) then PollPitchLink(PlayerIndex);
   with FPitchQueue[PlayerIndex] do
     while Used > 0 do
     begin
@@ -565,7 +608,7 @@ begin
           end;
           // A burst of rechecks may briefly fill the diagnostic queue.
           // Retry in order next frame, without extending line completion.
-          if not TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true) and
+          if not DeliverPitch(PlayerIndex, Data) and
              not FinalizeLine and not Expired then Exit;
         end;
       end;
@@ -630,7 +673,7 @@ begin
       end;
     end;
   end;
-  Result := TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true);
+  Result := DeliverPitch(PlayerIndex, Data);
 end;
 
 procedure TRemoteBridgeIPC.SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
@@ -1007,7 +1050,6 @@ procedure TRemoteBridgeIPC.SendSongStarted(SongSeq: integer; SongId: integer; Me
   DurationUs: int64; const Title, Artist: UTF8String);
 begin
   FinishPitchQueues(true);
-  RemoteInputProcessor.SetSongSeq(SongSeq);
   if (FThread <> nil) and (FThread is TRemoteBridgeIPCThread) then
     TRemoteBridgeIPCThread(FThread).SendSongStarted(SongSeq, SongId, MediaStartUs, DurationUs, Title, Artist);
 end;
@@ -1565,12 +1607,6 @@ begin
     HandlePlayerDisconnected(Obj)
   else if (MessageType = 'player.left') then
     HandlePlayerLeft(Obj)
-  else if (MessageType = 'song.started') then
-    HandleSongStarted(Obj)
-  else if (MessageType = 'pitch.batch') then
-    HandlePitchBatch(Obj)
-  else if (MessageType = 'pitch.beats') then
-    HandlePitchBeats(Obj)
   else if (MessageType = 'party.formation.state') or (MessageType = 'party.formation.ready') or
     (MessageType = 'party.formation.ack') or (MessageType = 'party.formation.request') then
   begin
@@ -1596,9 +1632,6 @@ begin
   else if (MessageType = 'bridge.disconnected') then
   begin
     FOwner.ClearRoomStatus;
-    // A transport interruption does not unassign singers or erase live scores.
-    // A new room/player snapshot still clears actual departed assignments.
-    RemoteInputProcessor.ClearFrames;
   end;
 end;
 
@@ -1806,206 +1839,6 @@ end;
 procedure TRemoteBridgeIPCThread.HandlePlayerLeft(Obj: TJSONObject);
 begin
   FOwner.RemovePlayer(UTF8String(JsonGetString(Obj, 'playerId', '')));
-end;
-
-procedure TRemoteBridgeIPCThread.HandleSongStarted(Obj: TJSONObject);
-begin
-  RemoteInputProcessor.SetSongSeq(JsonGetInt(Obj, 'songSeq', 0));
-end;
-
-procedure TRemoteBridgeIPCThread.HandlePitchBatch(Obj: TJSONObject);
-var
-  Frames: TJSONArray;
-  FrameObj: TJSONObject;
-  FrameArr: TJSONArray;
-  Frame: TRemotePitchFrame;
-  I: integer;
-  Slot: integer;
-  PlayerIndex: integer;
-  Added: integer;
-  BatchSongSeq: integer;
-  BaseSongTimeUs: int64;
-  FrameDurUs: int64;
-begin
-  Slot := JsonGetInt(Obj, 'slot', 0);
-  if (Slot <= 0) then
-    Slot := JsonGetInt(Obj, 'playerSlot', 0);
-  if (Slot <= 0) then
-  begin
-    Inc(remotePitchRejectLogCounter);
-    if (remotePitchRejectLogCounter <= 5) or ((remotePitchRejectLogCounter mod 50) = 0) then
-      Log.LogWarn('pitch.batch rejected: missing slot', 'Remote Pitch');
-    Exit;
-  end;
-
-  PlayerIndex := SlotToPlayerIndex(Slot);
-  Frames := JsonFindArray(Obj, 'frames');
-  if (Frames = nil) then
-  begin
-    Inc(remotePitchRejectLogCounter);
-    if (remotePitchRejectLogCounter <= 5) or ((remotePitchRejectLogCounter mod 50) = 0) then
-      Log.LogWarn('pitch.batch rejected: missing frames array slot=' + IntToStr(Slot), 'Remote Pitch');
-    Exit;
-  end;
-
-  Added := 0;
-  BatchSongSeq := JsonGetInt(Obj, 'songSeq', 0);
-  BaseSongTimeUs := JsonGetInt64(Obj, 'baseSongTimeUs', -1);
-  FrameDurUs := JsonGetInt64(Obj, 'frameDurUs', 0);
-  for I := 0 to Frames.Count - 1 do
-  begin
-    Frame.SongSeq := BatchSongSeq;
-    Frame.SongTimeUs := -1;
-    Frame.DurUs := FrameDurUs;
-    Frame.F0Hz := 0;
-    Frame.F0Cents := 0;
-    Frame.RmsDb := -120;
-    Frame.Confidence := 0;
-    Frame.Voiced := false;
-    Frame.CamdfV1 := false;
-    Frame.ShortCents := 0;
-
-    if (Frames.Items[I].JSONType = jtObject) then
-    begin
-      FrameObj := TJSONObject(Frames.Items[I]);
-      Frame.SongTimeUs := JsonGetInt64(FrameObj, 'songTimeUs', -1);
-      Frame.DurUs := JsonGetInt64(FrameObj, 'durUs', FrameDurUs);
-      Frame.F0Hz := JsonGetFloat(FrameObj, 'f0Hz', 0);
-      Frame.F0Cents := JsonGetInt(FrameObj, 'f0Cents', 0);
-      Frame.RmsDb := JsonGetFloat(FrameObj, 'rmsDb', -120);
-      Frame.Confidence := JsonGetFloat(FrameObj, 'confidence', 0);
-      Frame.Voiced := JsonGetBool(FrameObj, 'voiced', false);
-    end
-    else if (Frames.Items[I].JSONType = jtArray) then
-    begin
-      FrameArr := TJSONArray(Frames.Items[I]);
-      if (FrameArr.Count < 2) then
-        Continue;
-      Frame.SongTimeUs := JsonArrayGetInt64(FrameArr, 0, -1);
-      if (BaseSongTimeUs >= 0) and (Frame.SongTimeUs >= 0) then
-        Frame.SongTimeUs := BaseSongTimeUs + Frame.SongTimeUs;
-      Frame.F0Cents := JsonArrayGetInt(FrameArr, 1, 0);
-      Frame.RmsDb := JsonArrayGetInt(FrameArr, 2, 0) / 10;
-      Frame.Confidence := JsonArrayGetInt(FrameArr, 3, 255) / 255;
-      Frame.Voiced := JsonArrayGetInt(FrameArr, 4, 1) <> 0;
-      Frame.CamdfV1 := (FrameArr.Count >= 6) and JsonGetBool(Obj, 'camdfV1', false);
-      if Frame.CamdfV1 then
-      begin
-        if not Frame.Voiced then Frame.F0Cents := 0;
-        Frame.ShortCents := JsonArrayGetInt(FrameArr, 5, 0);
-      end;
-    end
-    else
-      Continue;
-
-    if (Frame.SongTimeUs >= 0) then
-    begin
-      RemoteInputProcessor.AddPitchFrame(PlayerIndex, Frame);
-      Inc(Added);
-    end;
-  end;
-
-  if (Added > 0) then
-  begin
-    Inc(remotePitchLogCounter);
-  end
-  else
-  begin
-    Inc(remotePitchRejectLogCounter);
-    if (remotePitchRejectLogCounter <= 5) or ((remotePitchRejectLogCounter mod 50) = 0) then
-      Log.LogWarn(
-        'pitch.batch decoded zero frames slot=' + IntToStr(Slot) +
-        ' playerIndex=' + IntToStr(PlayerIndex) +
-        ' songSeq=' + IntToStr(BatchSongSeq) +
-        ' rawFrames=' + IntToStr(Frames.Count),
-        'Remote Pitch'
-      );
-  end;
-
-  if (Added > 0) and ((remotePitchLogCounter = 1) or ((remotePitchLogCounter mod 25) = 0)) then
-    Log.LogStatus(
-      'pitch.batch slot=' + IntToStr(Slot) +
-      ' playerIndex=' + IntToStr(PlayerIndex) +
-      ' songSeq=' + IntToStr(JsonGetInt(Obj, 'songSeq', 0)) +
-      ' frames=' + IntToStr(Added) +
-      ' totalBatches=' + IntToStr(remotePitchLogCounter),
-      'Remote Pitch'
-    );
-end;
-
-procedure TRemoteBridgeIPCThread.HandlePitchBeats(Obj: TJSONObject);
-var
-  Frames: TJSONArray;
-  FrameArr: TJSONArray;
-  I: integer;
-  Slot: integer;
-  PlayerIndex: integer;
-  Beat: integer;
-  Tone: integer;
-  Added: integer;
-begin
-  Slot := JsonGetInt(Obj, 'slot', 0);
-  if (Slot <= 0) then
-    Slot := JsonGetInt(Obj, 'playerSlot', 0);
-  if (Slot <= 0) then
-  begin
-    Inc(remotePitchRejectLogCounter);
-    if (remotePitchRejectLogCounter <= 5) or ((remotePitchRejectLogCounter mod 50) = 0) then
-      Log.LogWarn('pitch.beats rejected: missing slot', 'Remote Pitch');
-    Exit;
-  end;
-
-  Frames := JsonFindArray(Obj, 'frames');
-  if (Frames = nil) then
-  begin
-    Inc(remotePitchRejectLogCounter);
-    if (remotePitchRejectLogCounter <= 5) or ((remotePitchRejectLogCounter mod 50) = 0) then
-      Log.LogWarn('pitch.beats rejected: missing frames array slot=' + IntToStr(Slot), 'Remote Pitch');
-    Exit;
-  end;
-
-  PlayerIndex := SlotToPlayerIndex(Slot);
-  Added := 0;
-  for I := 0 to Frames.Count - 1 do
-  begin
-    if (Frames.Items[I].JSONType <> jtArray) then
-      Continue;
-
-    FrameArr := TJSONArray(Frames.Items[I]);
-    if (FrameArr.Count < 2) then
-      Continue;
-
-    Beat := JsonArrayGetInt(FrameArr, 0, -1);
-    Tone := JsonArrayGetInt(FrameArr, 1, REMOTE_TONE_UNVOICED);
-    if (Beat < 0) then
-      Continue;
-
-    RemoteInputProcessor.AddBeatTone(PlayerIndex, Beat, Tone);
-    Inc(Added);
-  end;
-
-  if (Added > 0) then
-    Inc(remotePitchLogCounter)
-  else
-  begin
-    Inc(remotePitchRejectLogCounter);
-    if (remotePitchRejectLogCounter <= 5) or ((remotePitchRejectLogCounter mod 50) = 0) then
-      Log.LogWarn(
-        'pitch.beats decoded zero frames slot=' + IntToStr(Slot) +
-        ' playerIndex=' + IntToStr(PlayerIndex) +
-        ' rawFrames=' + IntToStr(Frames.Count),
-        'Remote Pitch'
-      );
-  end;
-
-  if (Added > 0) and ((remotePitchLogCounter = 1) or ((remotePitchLogCounter mod 25) = 0)) then
-    Log.LogStatus(
-      'pitch.beats slot=' + IntToStr(Slot) +
-      ' playerIndex=' + IntToStr(PlayerIndex) +
-      ' frames=' + IntToStr(Added) +
-      ' totalBatches=' + IntToStr(remotePitchLogCounter),
-      'Remote Pitch'
-    );
 end;
 
 procedure TRemoteBridgeIPCThread.HandleControlCommand(Obj: TJSONObject);

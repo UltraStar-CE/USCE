@@ -2,6 +2,7 @@
 #include "capture_history.h"
 #include "game_clock.h"
 #include "phone_audio.h"
+#include "pitch_link.h"
 #include <cassert>
 #include <iostream>
 #include <string>
@@ -28,7 +29,46 @@ static std::vector<uint8_t> packet(uint32_t sequence) {
   for (int i = 0; i < 480; ++i) { p[20+i*2] = 0; p[21+i*2] = 64; }
   return p;
 }
+static void pitchTransport() {
+  using Json = nlohmann::json;
+  PitchLink link;
+  link.select(1);
+  Json plan = {{"type","audio.pitch.window"},{"beat",14},{"slot",2},
+    {"playerId","owner"},{"targetEndUs",300000},{"count",4096}};
+  assert(link.prepare(plan, 100000));
+  assert(plan.at("requestId") < 0);
+  Json reply = {{"type","audio.pitch.prepared"},{"beat",14},{"targetEndUs",300000},
+    {"requestId",plan.at("requestId")},{"valid",true},{"aboveHalf",true},
+    {"gate",3},{"toneAbs",33},{"recoverableTone",9},{"peak",30000},{"hash",123},
+    {"tail",999},{"captureEpoch",7},{"endSample",4096},{"playerId","other"},{"slot",1}};
+  reply["beat"] = 15;
+  link.accept(reply);
+  assert(link.poll(399999,true).is_null());
+  reply["beat"] = 14;
+  link.accept(reply);
+  link.accept(reply);
+  auto answer = link.poll(399999,true);
+  assert(answer.at("playerId") == "owner" && answer.at("slot") == 2);
+  assert(link.poll(400000,true).is_null());
+  assert(link.prepare(plan,100000));
+  link.accept(reply); // stale ID
+  assert(link.poll(399999,true).is_null());
+  auto retry = link.poll(400000,true);
+  assert(!retry.contains("requestId") && retry.at("targetEndUs") == 300000);
+  Json result = {{"type","audio.pitch.result"},{"seq",42}};
+  assert(link.prepare(result,500000));
+  link.accept({{"type","audio.pitch.ack"},{"seq",42}});
+  assert(link.poll(500001,false).is_null());
+  assert(link.prepare(result,600000));
+  assert(link.poll(600001,false).at("seq") == 42);
+  for (int i=0; i<64; ++i) assert(link.prepare(plan,700000));
+  assert(!link.prepare(plan,700000));
+  link.select(2);
+  assert(link.poll(800000,false).is_null());
+}
+
 int main() {
+  pitchTransport();
   GameClockAnchor anchor;
   const auto epoch = GameClockAnchor::Clock::time_point{};
   assert(!anchor.ready);
