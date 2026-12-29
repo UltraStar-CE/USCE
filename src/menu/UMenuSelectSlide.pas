@@ -50,11 +50,12 @@ type
       FocusOption: integer;
       VisibilityFlag: ^boolean;
       VisibilityIcons: TVisibilityIcons;
-      procedure DrawVisibility;
+      procedure DrawLabelIcon;
 
       function AdjustOptionTextToFit(OptText: UTF8String): UTF8String;
     public
       // objects
+      LabelIcon: TTexture; // optional, owned by this slide
       Text:             TText; // Main text describing option
       TextOpt:          array of TText; // 3 texts in the position of possible options
       TextOptT:         array of UTF8String; // array of names for possible options
@@ -196,7 +197,7 @@ uses
   SysUtils,
   UGraphic,
   ULog,
-  UMenu, UThemes;
+  UMenu, UThemes, UScale;
 
 // ------------ Select
 constructor TSelectSlide.Create(PosX, PosY, W, H, SkipX, SBGW, ColR, ColG, ColB, Int, DColR, DColG, DColB, DInt,
@@ -351,6 +352,7 @@ destructor TSelectSlide.Destroy;
 var
   I: integer;
 begin
+  LabelIcon.Free;
   text.Free;
   Texture.Free;
   DeSelectTexture.Free;
@@ -570,7 +572,7 @@ var
   end;
 begin
   LabelWidth := Texture.X + Texture.W - Text.X - Theme.OptionsSub.GridPadding;
-  if Assigned(VisibilityFlag) then LabelWidth := LabelWidth - 1.4 * Texture.H;
+  if Assigned(VisibilityFlag) or Assigned(LabelIcon) then LabelWidth := LabelWidth - 1.4 * Texture.H;
   Fit(Text, LabelWidth);
   ValueWidth := TextureSBG.W - Theme.OptionsSub.GridPadding;
   if showArrows then
@@ -705,20 +707,22 @@ begin
   if Assigned(VisibilityFlag) then VisibilityFlag^ := not VisibilityFlag^;
 end;
 
-procedure TSelectSlide.DrawVisibility;
+procedure TSelectSlide.DrawLabelIcon;
 var Icon: TTexture;
 begin
-  Icon := VisibilityIcons[VisibilityFlag^];
+  if Assigned(VisibilityFlag) then Icon := VisibilityIcons[VisibilityFlag^]
+  else Icon := LabelIcon;
   if Icon = nil then Exit;
   Icon.W := Texture.H * 0.88;
   Icon.H := Icon.W;
   Icon.X := Texture.X + Texture.W - Texture.H * 0.75 - Icon.W / 2;
   Icon.Y := Texture.Y + (Texture.H - Icon.H) / 2;
+  if Assigned(LabelIcon) then ResolveLayoutRect(Icon.X, Icon.Y, Icon.W, Icon.H, lsUniform);
   Icon.Z := Texture.Z;
   Icon.ColR := Text.ColR;
   Icon.ColG := Text.ColG;
   Icon.ColB := Text.ColB;
-  if (GridSize > 0) and not VisibilityFlag^ and not SelectBool then Icon.Alpha := Theme.OptionsSub.GridHiddenAlpha
+  if Assigned(VisibilityFlag) and (GridSize > 0) and not VisibilityFlag^ and not SelectBool then Icon.Alpha := Theme.OptionsSub.GridHiddenAlpha
   else Icon.Alpha := 1;
   Renderer.DrawTexture(Icon);
 end;
@@ -762,7 +766,7 @@ begin
     end;
 
     Text.DrawEmphasized(SelectBool and Theme.BoldSelection);
-    if Assigned(VisibilityFlag) then DrawVisibility;
+    if Assigned(VisibilityFlag) or Assigned(LabelIcon) then DrawLabelIcon;
 
     for SO := Low(TextOpt) to High(TextOpt) do
       TextOpt[SO].DrawEmphasized(SelectBool and Theme.BoldSelection and (SO = FocusOption));
