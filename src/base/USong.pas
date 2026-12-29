@@ -231,7 +231,7 @@ type
 
 
     constructor Create(); overload;
-    constructor Create(const aFileName : IPath); overload;
+    constructor Create(const aFileName: IPath; const LibraryRoot: IPath = nil); overload;
     destructor  Destroy; override;
     function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
@@ -476,7 +476,10 @@ begin
   end;
 end;
 
-constructor TSong.Create(const aFileName: IPath);
+constructor TSong.Create(const aFileName: IPath; const LibraryRoot: IPath);
+var
+  RelativeDir: UTF8String;
+  Sep: integer;
 begin
   inherited Create();
 
@@ -489,24 +492,25 @@ begin
 
   Self.Path     := aFileName.GetPath;
   Self.FileName := aFileName.GetName;
-  Self.Folder   := GetFolderCategory(aFileName);
-  Self.FolderPath := GetFolderPath;
   Self.FormatVersion := TVersion.Create();
 
-  (*
-  if (aFileName.IsFile) then
+  if LibraryRoot = nil then
   begin
-    if ReadTXTHeader(aFileName) then
-    begin
-      LoadSong();
-    end
-    else
-    begin
-      Log.LogSongError('Error Loading SongHeader, abort Song Loading');
-      Exit;
-    end;
+    // A standalone filename can be relative or outside all configured roots.
+    Folder := GetFolderCategory(aFileName);
+    FolderPath := GetFolderPath;
+    Exit;
   end;
-  *)
+
+  // Discovery appends entries to an absolute root with a trailing delimiter.
+  // Both folder fields follow from the same suffix, without expanding paths.
+  RelativeDir := Copy(Path.ToUTF8, Length(LibraryRoot.ToUTF8) + 1, MaxInt);
+  FolderPath := NormalizeFolderPath(RelativeDir);
+  Sep := Pos(PathDelim, RelativeDir);
+  if Sep = 0 then
+    Folder := LibraryRoot.RemovePathDelim.ToUTF8
+  else
+    Folder := Copy(RelativeDir, 1, Sep - 1);
 end;
 
 destructor TSong.Destroy;
