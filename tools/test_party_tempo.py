@@ -15,7 +15,9 @@ from song_test_units import unit_flags
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_RATE = 44100  # SDL playback's requested stereo S16 output format
-CHORD = (((330, 6500), (550, 4000)), ((440, 12000), (660, 5000)))
+# Keep the chord near -18 LUFS so a gain ramp doesn't move the accent
+# thresholds while this test measures tempo and pitch.
+CHORD = (((330, 3900), (550, 2400)), ((440, 7200), (660, 3000)))
 
 
 def chord_second():
@@ -40,10 +42,10 @@ def verify_capture(path, tempo):
     above = False
     for start in range(active[0], active[-1] - hop, hop):
         mean_amplitude = sum(abs(frame[1]) for frame in frames[start:start + hop]) / hop
-        if not above and mean_amplitude > 4000:
+        if not above and mean_amplitude > 2400:
             beats.append(start)
             above = True
-        elif mean_amplitude < 3100:
+        elif mean_amplitude < 1860:
             above = False
     if len(beats) < 4:
         raise AssertionError(f'{tempo:.2f}x: SDL capture is missing chord accents')
@@ -90,6 +92,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='usce-party-tempo-') as tmp:
         out = Path(tmp)
+        (out / 'languages').mkdir()
         library = str(args.library_dir.resolve())
         source = ROOT / 'src'
         second = chord_second()
@@ -109,12 +112,12 @@ def main():
         env['SDL_AUDIODRIVER'] = 'dummy'
         exe = out / ('party_tempo_test.exe' if os.name == 'nt' else 'party_tempo_test')
         playback = [str(exe), str(out / 'long.wav'), str(out / 'short.wav')]
-        subprocess.run(playback, env=env, timeout=30, check=True)
+        subprocess.run(playback, cwd=out, env=env, timeout=30, check=True)
         env['SDL_AUDIODRIVER'] = 'disk'
         for tempo in (115, 85):
             capture = out / f'capture-{tempo}.raw'
             env['SDL_DISKAUDIOFILE'] = str(capture)
-            subprocess.run([*playback, str(tempo)], env=env, timeout=30, check=True)
+            subprocess.run([*playback, str(tempo)], cwd=out, env=env, timeout=30, check=True)
             verify_capture(capture, tempo / 100)
 
 

@@ -116,7 +116,6 @@ type
     iSynthToneSlide,
     iClickSoundSlide,
     iClickAssistSlide,
-    iReplayGainSlide,
     iEndedSongActionSlide,
     iBackButton
   );
@@ -302,7 +301,6 @@ begin
   AddSelectSlide('SING_OPTIONS_SOUND_SYNTH_TONE', Ini.SynthTone, ISynthToneTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_CLICK_SOUND', Ini.ClickSound, IClickSoundTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_CLICK_ASSIST', Ini.ClickAssist, IClickAssistTranslated);
-  AddSelectSlide('SING_OPTIONS_SOUND_MUSICAUTOGAIN', Ini.ReplayGain, IReplayGainTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_ENDED_SONG', Ini.EndedSongAction, IEndedSongActionTranslated);
   SelectsS[High(SelectsS)].FullWidth := Odd(Length(SelectsS));
   SyncVolumeSlidersFromIni;

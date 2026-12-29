@@ -146,37 +146,36 @@ begin
     Halt(0);
   end;
   {$ENDIF}
-  if ParamCount < 3 then Halt(0);
+  if ParamCount < 2 then Halt(0);
   Check(SDL_Init(0) = 0, 'SDL init');
   Platform.Init;
-  SoundPath := Path(ParamStr(3));
+  SoundPath := Path(ParamStr(2));
   Check(Platform.GetGameUserPath.GetAbsolutePath.RemovePathDelim.Equals(
     Path(ExtractFilePath(ParamStr(0))).GetAbsolutePath.RemovePathDelim), 'test requires isolated portable profile');
   Ini := TIni(TIni.NewInstance);
   Ini.AudioVolume := 100;
   Ini.VocalsVolume := 100;
-  Ini.ReplayGain := StrToInt(ParamStr(2));
   InitializeSound;
   Player := AudioPlayback;
   try
     Check(Assigned(Player) and (Player.GetName = 'SDL_Playback'), 'SDL playback');
-    if (ParamStr(4) = '--preview') or (ParamStr(4) = '--disk-preview') then
-      OpenPreview(Player, ParamStr(1), ParamStr(5), ParamStr(4) = '--disk-preview')
+    if (ParamStr(3) = '--preview') or (ParamStr(3) = '--disk-preview') then
+      OpenPreview(Player, ParamStr(1), ParamStr(4), ParamStr(3) = '--disk-preview')
     else
     begin
-      if ParamCount >= 4 then
+      if ParamCount >= 3 then
       begin
-        Backing := Path(ParamStr(4));
+        Backing := Path(ParamStr(3));
         // Simulate scrolling, then a pause with no new preview to open.
         // A stopped preview must not be cached or change the next song.
         for I := 1 to 4 do
         begin
-          OpenPreview(Player, ParamStr(4));
+          OpenPreview(Player, ParamStr(3));
           SDL_Delay(25);
           Player.Stop;
         end;
         SDL_Delay(500);
-        OpenPreview(Player, ParamStr(4));
+        OpenPreview(Player, ParamStr(3));
         SDL_Delay(25);
       end;
       Check(Player.Open(Path(ParamStr(1)), Backing), 'audio opens');
