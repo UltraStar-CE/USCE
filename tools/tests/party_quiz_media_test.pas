@@ -151,8 +151,19 @@ begin
       Check(Rules.ClueFor(15000) = 'instrumental', 'Backing at 15 seconds');
       Check(Rules.ClueFor(30000) = 'full', 'Full song at 30 seconds');
       Check(Rules.ClueFor(60000) = '', 'Close at 60 seconds');
-      CheckGuess('spectator', 'Beyonce', 'TNT', 1000, '');
+      CheckGuess('spectator', 'Not eligible', 'Nope', 1000, '');
+      Check((Rules.LastMisses[qfArtist] = '') and (Rules.LastMisses[qfTitle] = ''), 'Ignore spectators');
+      CheckGuess('phone1', 'TNT', 'Beyonce', 1200, '');
+      Check((Rules.LastMisses[qfArtist] = '') and (Rules.LastMisses[qfTitle] = ''), 'Hide swapped answers');
+      CheckGuess('phone1', ' Other band ', 'My guess', 1400, '');
+      Check((Rules.LastMisses[qfArtist] = 'Other band') and (Rules.LastMisses[qfTitle] = 'My guess'),
+        'Both incorrect fields can be shown');
+      CheckGuess('phone1', 'Late', 'Late', 60000, '');
+      Check((Rules.LastMisses[qfArtist] = '') and (Rules.LastMisses[qfTitle] = ''), 'Drop late submissions');
       CheckGuess('phone1', 'wrong', 't n t', 14999, 'title');
+      Check((Rules.LastMisses[qfArtist] = 'wrong') and (Rules.LastMisses[qfTitle] = ''), 'Hide accepted fields');
+      CheckGuess('phone1', '', 'Locked', 15000, '');
+      Check((Rules.LastMisses[qfArtist] = '') and (Rules.LastMisses[qfTitle] = ''), 'Ignore blank and locked fields');
       Check(Rules.TeamScore(0) = 3751, 'Show the first accepted phone answer in the live team score');
       CheckGuess('phone2', '', 'TNT', 14999, 'title');
       CheckGuess('phone1', '', 'TNT', 15000, '');
@@ -175,7 +186,8 @@ begin
       Check(Rules.Start('AC/DC', 'T.N.T.', Fields, Participants, false), 'Start a fresh question');
       Check(Rules.Scores(2, Points) and (Points[0] = 0) and (Points[1] = 0), 'Reset question scores');
       Check(Rules.ClueFor(29999) = 'melody', 'No backing phase without a track');
-      CheckGuess('phone1', 'AC DC', 'TNT', 29000, 'artist');
+      CheckGuess('phone1', 'AC DC', 'Not requested', 29000, 'artist');
+      Check(Rules.LastMisses[qfTitle] = '', 'Ignore unrequested fields');
       Check(Rules.Scores(2, Points) and (Points[0] = 5167) and (Points[1] = 0),
         'A single requested field is worth the full time-based score');
       Check(not Rules.Start('?!', '', Fields, Participants, false), 'Reject unmatchable answer');
@@ -188,6 +200,7 @@ begin
 end;
 
 begin
+  SetMultiByteConversionCodePage(CP_UTF8);
   SetLength(Tracks[0].Lines, 1);
   SetLength(Tracks[0].Lines[0].Notes, 2);
   Tracks[0].Lines[0].Notes[0].NoteType := ntFreestyle;

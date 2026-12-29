@@ -18,6 +18,7 @@ type
   TQuizParticipants = array of TQuizParticipant;
   TQuizField = (qfArtist, qfTitle);
   TQuizFieldSet = set of TQuizField;
+  TQuizMisses = array[TQuizField] of UTF8String;
   TQuizHintLetter = record
     First, Count, RevealStep: integer;
   end;
@@ -36,6 +37,7 @@ type
     FLocked: array of TQuizFieldSet;
     FAwards: array of array[TQuizField] of integer;
     FPointsPerField: integer;
+    FMisses: TQuizMisses;
     procedure PrepareHints(const Artist, Title: UTF8String);
   public
     function Start(const Artist, Title: UTF8String; const Fields: TQuizFields;
@@ -44,6 +46,7 @@ type
     function HintFor(ElapsedMs: integer): UTF8String;
     function AnswerFor(const Field: UTF8String): UTF8String;
     function Guess(const PlayerId, Artist, Title: UTF8String; ElapsedMs: integer): TQuizFields;
+    property LastMisses: TQuizMisses read FMisses;
     function TeamScore(Team: integer): integer;
     function Scores(TeamCount: integer; out Points: TQuizTeamPoints): boolean;
   end;
@@ -264,6 +267,7 @@ var
 begin
   Result := false;
   FStarted := false;
+  FMisses := Default(TQuizMisses);
   DisplayTitle := QuizTitle(Title);
   FOriginalTitleKey := QuizAnswerKey(Title);
   FAnswers[qfArtist] := '';
@@ -314,10 +318,15 @@ var
   begin
     if (FAnswers[Kind] = '') or (Kind in FLocked[I]) then Exit;
     Key := QuizAnswerKey(Guess);
-    if Key <> FAnswers[Kind] then
+    if (Key <> FAnswers[Kind]) and not ((Kind = qfTitle) and
+       ((Key = FOriginalTitleKey) or (QuizAnswerKey(QuizTitle(Guess)) = FAnswers[Kind]))) then
     begin
-      if Kind <> qfTitle then Exit;
-      if (Key <> FOriginalTitleKey) and (QuizAnswerKey(QuizTitle(Guess)) <> FAnswers[Kind]) then Exit;
+      // Only submitted, unlocked misses are public. Avoid showing a correct
+      // answer entered in the other box.
+      if (Key <> '') and (Key <> FAnswers[qfArtist]) and (Key <> FAnswers[qfTitle]) and
+         (Key <> FOriginalTitleKey) then
+        FMisses[Kind] := Trim(Guess);
+      Exit;
     end;
     Include(FLocked[I], Kind);
     FAwards[Team][Kind] := Max(FAwards[Team][Kind], Award);
@@ -326,6 +335,7 @@ var
   end;
 begin
   Result := nil;
+  FMisses := Default(TQuizMisses);
   if not FStarted or (ElapsedMs < 0) or (ElapsedMs >= QuizGuessWindowMs) then Exit;
   Award := ((QuizGuessWindowMs - ElapsedMs) * FPointsPerField + QuizGuessWindowMs - 1) div QuizGuessWindowMs;
   for I := High(FPlayers) downto 0 do
