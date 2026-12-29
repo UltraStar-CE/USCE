@@ -4,6 +4,9 @@ unit UFilterTerms;
 
 interface
 
+function NextFilterTerm(const Query: UTF8String; SpaceSeparates: boolean; var First: integer;
+  out Term: UTF8String): boolean;
+
 // Inputs have already been case-folded and transliterated by the song library.
 function MatchesFilterTerms(const Value, Query: UTF8String; ExactYears: boolean): boolean;
 
@@ -46,28 +49,33 @@ begin
     end;
 end;
 
-function MatchesFilterTerms(const Value, Query: UTF8String; ExactYears: boolean): boolean;
-var I, First, Year: integer; Term: UTF8String; HaveTerm, Match: boolean;
+function NextFilterTerm(const Query: UTF8String; SpaceSeparates: boolean; var First: integer;
+  out Term: UTF8String): boolean;
+var I: integer;
 begin
-  if Trim(Query) = '' then Exit(true);
-  Result := false;
-  HaveTerm := false;
-  First := 1;
-  for I := 1 to Length(Query) + 1 do
+  for I := First to Length(Query) + 1 do
     if (I > Length(Query)) or (Query[I] in [',', ';']) or
-       (ExactYears and (Query[I] = ' ')) then
+       (SpaceSeparates and (Query[I] = ' ')) then
     begin
       Term := Trim(Copy(Query, First, I - First));
       First := I + 1;
-      if Term = '' then Continue;
-      HaveTerm := true;
-      if ExactYears then
-        Match := TryStrToInt(Term, Year) and (Year > 0) and (IntToStr(Year) = Value)
-      else
-        Match := MatchesWords(Value, Term);
-      Result := Result or Match;
+      if Term <> '' then Exit(true);
     end;
-  if not HaveTerm then Result := false;
+  Result := false;
+end;
+
+function MatchesFilterTerms(const Value, Query: UTF8String; ExactYears: boolean): boolean;
+var First, Year: integer; Term: UTF8String;
+begin
+  if Trim(Query) = '' then Exit(true);
+  First := 1;
+  while NextFilterTerm(Query, ExactYears, First, Term) do
+    if ExactYears then
+    begin
+      if TryStrToInt(Term, Year) and (Year > 0) and (IntToStr(Year) = Value) then Exit(true);
+    end
+    else if MatchesWords(Value, Term) then Exit(true);
+  Result := false;
 end;
 
 end.
