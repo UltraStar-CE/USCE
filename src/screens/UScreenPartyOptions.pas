@@ -343,6 +343,9 @@ begin
   PlaylistMan.Mode := smAll;
   PlaylistMan.CurPlayList := -1;
   Level := Ini.Difficulty;
+  SelectsS[SelectHighscores].Visible := Ini.PartyCanEdit('individual_highscores');
+  SelectsS[SelectReactions].Visible := Ini.PartyCanEdit('audience_reactions');
+  SelectsS[SelectHighscores].SelectedOption := Ini.PartyHighscores;
   ReactionChoice := Ini.PartyReactions;
   UpdateSelectSlideOptions(SelectReactions,
     [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')], ReactionChoice);
