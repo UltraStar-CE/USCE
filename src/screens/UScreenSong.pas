@@ -2189,7 +2189,7 @@ end;
 constructor TScreenSong.Create;
 var
   I, Num, Padding: integer;
-  Icon: TSongSymbol;
+  Icon: TSongIcon;
   ArtistBottom, RowBottom: integer;
   StaticY: real;
 
@@ -2227,7 +2227,7 @@ begin
   TextCat := AddText(Theme.Song.TextCat);
   StaticCat :=  AddStatic(Theme.Song.StaticCat);
 
-  for Icon := Low(TSongSymbol) to High(TSongSymbol) do
+  for Icon := Low(TSongIcon) to High(TSongIcon) do
     IconTextures[Icon] := CreateSongIcon(Icon);
 
   //Show Scores
@@ -3571,9 +3571,9 @@ begin
 end;
 
 destructor TScreenSong.Destroy;
-var Icon: TSongSymbol;
+var Icon: TSongIcon;
 begin
-  for Icon := Low(TSongSymbol) to High(TSongSymbol) do IconTextures[Icon].Free;
+  for Icon := Low(TSongIcon) to High(TSongIcon) do IconTextures[Icon].Free;
   FPartySongPool.Free;
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
   if Assigned(VideoPreviewLoad) then VideoPreviewLoad.Cancel;

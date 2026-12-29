@@ -80,7 +80,7 @@ const
 implementation
 
 uses
-  UConfig, USongFeatures,
+  UConfig, USongFeatures, USongIcons,
   UGraphic,
   UHelp,
   ULanguage,
@@ -354,9 +354,12 @@ begin
   UpdateCalculatedSelectSlides(true);
   AddSection('SONG_ICONS');
   for Icon := Low(TSongIcon) to High(TSongIcon) do
+  begin
     AddSelectSlide('SONG_FEATURE_' + FeatureKeys[Icon], Ini.SongIcons[Icon],
       [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_AUTO'),
        Language.Translate('OPTION_VALUE_ALWAYS')]);
+    SelectsS[High(SelectsS)].LabelIcon := CreateSongIcon(Icon);
+  end;
 end;
 
 end.
