@@ -84,11 +84,15 @@ type
   end;
 
   TSongs = class
+  private type
+    TSongFile = record
+      Name, Root: IPath;
+      Header: TSong;
+      Processed: boolean;
+    end;
+    TSongFiles = array of TSongFile;
   private
     fProcessing:         boolean;
-    fDiscoveringDirectories: boolean;
-    fDiscoveryDirCount:  integer;
-    fDiscoveryDirsScanned: integer;
     fTotalSongsToLoad:   integer;
     fSongsLoaded:        integer;
     fFailedSongFiles: TStringList;
@@ -101,10 +105,9 @@ type
     function GetFailedSongCount: integer;
     procedure PollLibraryChanges;
     function RequestRefreshPaths(const Roots: TPathDynArray): boolean;
-    function CollectSongFiles: TPathDynArray;
+    function CollectSongFiles: TSongFiles;
     procedure int_LoadSongList;
-    procedure LoadSongFromFile(const FilePath: IPath);
-    procedure UpdateDiscoveryProgress(SongsFound: integer; Force: boolean = false);
+    procedure LoadHeaders(const Files: TSongFiles);
     procedure UpdateSongLoadingProgress(Force: boolean = false);
   public
     SongList: TList;            // array of songs
@@ -122,7 +125,6 @@ type
     function RefreshReady: boolean;
     // Caller releases retired headers after dropping old UI/media references.
     function PublishRefresh(out Retired: TList): boolean;
-  procedure FindFilesByExtension(const Dir: IPath; const Ext: IPath; Recursive: Boolean; var Files: TPathDynArray);
     procedure Sort(Order: TSortingType);
     property  Processing: boolean read fProcessing;
     property FailedSongCount: integer read GetFailedSongCount;
@@ -195,48 +197,6 @@ begin
   LastLoadingEventPumpTicks := NowTicks;
 end;
 
-function CollectDirectories(const StartDir: IPath; Recursive: Boolean; Owner: TSongs = nil): TPathDynArray;
-var
-  Iter: IFileIterator;
-  FileInfo: TFileInfo;
-  FileName: IPath;
-  SubDirs: TPathDynArray;
-  SubDirCount, SubDirIdx: Integer;
-begin
-  SetLength(Result, 1);
-  Result[0] := StartDir;
-  if Assigned(Owner) then
-  begin
-    Inc(Owner.fDiscoveryDirCount);
-    Owner.UpdateDiscoveryProgress(0);
-    PumpLoadingEvents;
-  end;
-  if not Recursive then
-    Exit;
-
-  Iter := FileSystem.FileFind(StartDir.Append('*'), faDirectory);
-  while Iter.HasNext do
-  begin
-    FileInfo := Iter.Next;
-    FileName := FileInfo.Name;
-    if ((FileInfo.Attr and faDirectory) <> 0) and
-       (not FileName.Equals('.')) and
-       (not FileName.Equals('..')) and
-       (not FileName.Equals('')) then
-    begin
-      Log.LogDebug('Recursing: ' + StartDir.Append(FileName).ToWide, 'TSongs.FindFilesByExtension');
-      SubDirs := CollectDirectories(StartDir.Append(FileName), true, Owner);
-      SubDirCount := Length(SubDirs);
-      if SubDirCount > 0 then
-      begin
-        SetLength(Result, Length(Result) + SubDirCount);
-        for SubDirIdx := 0 to SubDirCount - 1 do
-          Result[High(Result) - SubDirCount + 1 + SubDirIdx] := SubDirs[SubDirIdx];
-      end;
-    end;
-  end;
-end;
-
 constructor TSongs.Create();
 begin
   inherited Create;
@@ -269,7 +229,7 @@ end;
 procedure TSongs.int_LoadSongList;
 var
   I: integer;
-  SongFiles: TPathDynArray;
+  SongFiles: TSongFiles;
 begin
   if LibraryLockdown.Active then
   begin
@@ -282,9 +242,6 @@ begin
 
     Log.LogStatus('Searching For Songs', 'SongList');
 
-    fDiscoveringDirectories := false;
-    fDiscoveryDirCount := 0;
-    fDiscoveryDirsScanned := 0;
     fSongsLoaded := 0;
     fFailedSongFiles.Clear;
     fTotalSongsToLoad := 0;
@@ -298,16 +255,11 @@ begin
     SongFiles := CollectSongFiles;
 
     fTotalSongsToLoad := Length(SongFiles);
-    UpdateDiscoveryProgress(fTotalSongsToLoad, true);
+    if Assigned(ScreenLoading) then
+      ScreenLoading.SetDiscoveryProgress(1, 1, fTotalSongsToLoad);
     UpdateSongLoadingProgress(true);
 
-    for I := 0 to High(SongFiles) do
-    begin
-      LoadSongFromFile(SongFiles[I]);
-      Inc(fSongsLoaded);
-      UpdateSongLoadingProgress;
-      PumpLoadingEvents;
-    end;
+    LoadHeaders(SongFiles);
 
     if fTotalSongsToLoad > 0 then
       UpdateSongLoadingProgress(true);
@@ -325,6 +277,7 @@ begin
     end;
 
   finally
+    for I := 0 to High(SongFiles) do SongFiles[I].Header.Free;
     SetLength(SongFiles, 0);
     Log.LogStatus('Search Complete', 'SongList');
 
@@ -519,157 +472,187 @@ begin
   LoadSongList;
 end;
 
-procedure TSongs.FindFilesByExtension(const Dir: IPath; const Ext: IPath; Recursive: Boolean; var Files: TPathDynArray);
+function TSongs.CollectSongFiles: TSongFiles;
 var
-  DirList: TPathDynArray;
-  DirIndex: Integer;
-  Iter: IFileIterator;
-  FileInfo: TFileInfo;
-  FileName: IPath;
-  FileCount: Integer;
-begin
-  if Recursive then
-    DirList := CollectDirectories(Dir, true, Self)
-  else
-  begin
-    SetLength(DirList, 1);
-    DirList[0] := Dir;
-  end;
+  I, Count, Dirs, Percent, NextStep: integer;
+  Root: IPath;
 
-  FileCount := 0;
-  SetLength(Files, 128);
-  for DirIndex := 0 to High(DirList) do
+  procedure Scan(const Dir: IPath);
+  var
+    Iter: IFileIterator;
+    Entry: TFileInfo;
+    SubDirs: TPathDynArray;
+    N, J: integer;
+    Name: UTF8String;
   begin
-    Iter := FileSystem.FileFind(DirList[DirIndex].Append('*.txt'), 0);
+    Inc(Dirs);
+    if Assigned(ScreenLoading) then
+    begin
+      if (Percent < 99) and (Dirs >= NextStep) then
+      begin
+        Inc(Percent);
+        Inc(NextStep, 5 * (Percent + 1));
+      end;
+      ScreenLoading.SetDiscoveryProgress(Percent, 100, Count);
+    end;
+    PumpLoadingEvents;
+    N := 0;
+    SubDirs := nil;
+    Iter := FileSystem.FileFind(Dir.Append('*'), faDirectory);
     while Iter.HasNext do
     begin
-      FileInfo := Iter.Next;
-      FileName := FileInfo.Name;
-      if ((FileInfo.Attr and faDirectory) = 0) and Ext.Equals(FileName.GetExtension(), true) then
+      Entry := Iter.Next;
+      Name := Entry.Name.ToUTF8;
+      if (Entry.Attr and faDirectory) <> 0 then
       begin
-        Log.LogDebug('Found file ' + DirList[DirIndex].Append(FileName).ToWide, 'TSongs.FindFilesByExtension');
-        if (Length(Files) <= FileCount) then
-        begin
-          SetLength(Files, Length(Files)*2);
-        end;
-        Files[FileCount] := DirList[DirIndex].Append(FileName);
-        FileCount := FileCount + 1;
+        if (Name = '.') or (Name = '..') or (Name = '') then Continue;
+        if N = Length(SubDirs) then SetLength(SubDirs, 2 * N + 8);
+        SubDirs[N] := Dir.Append(Entry.Name);
+        Inc(N);
+      end
+      {$IFDEF MSWINDOWS}
+      else if AnsiEndsText('.txt', Name) then
+      {$ELSE}
+      else if EndsStr('.txt', Name) then
+      {$ENDIF}
+      begin
+        if Count = Length(Result) then SetLength(Result, 2 * Count + 128);
+        Result[Count].Name := Dir.Append(Entry.Name);
+        Result[Count].Root := Root;
+        Inc(Count);
         PumpLoadingEvents;
       end;
     end;
+    Iter := nil;
+    // Keep parent files first and walk children in their original order.
+    for J := 0 to N - 1 do Scan(SubDirs[J]);
   end;
-  SetLength(Files, FileCount);
-end;
 
-function TSongs.CollectSongFiles: TPathDynArray;
-var
-  DirIndex, FileIndex, AppendIndex, AdditionalCount, ScanIndex: integer;
-  DirList: TPathDynArray;
-  AllDirs: TPathDynArray;
-  DirFiles: TPathDynArray;
-  Extension: IPath;
-  DirPath: IPath;
 begin
-  SetLength(Result, 0);
-  SetLength(AllDirs, 0);
-
-  // -song: load only the given file instead of scanning the song folders
+  Result := nil;
   if Params.Song.IsSet then
   begin
     SetLength(Result, 1);
-    Result[0] := Params.Song;
+    Result[0].Name := Params.Song;
     Exit;
   end;
+  if SongPaths = nil then Exit;
 
-  if SongPaths = nil then
-    Exit;
-
-  Extension := Path('.txt');
-  fDiscoveringDirectories := true;
-  UpdateDiscoveryProgress(0, true);
-
-  for DirIndex := 0 to SongPaths.Count - 1 do
+  Count := 0;
+  Dirs := 0;
+  Percent := 0;
+  NextStep := 5;
+  for I := 0 to SongPaths.Count - 1 do
   begin
-    DirPath := SongPaths[DirIndex] as IPath;
-    Log.LogDebug('Searching directory ' + DirPath.ToWide + ' for txt files', 'TSongs.CollectSongFiles');
-    DirList := CollectDirectories(DirPath, true, Self);
-    AdditionalCount := Length(DirList);
-    if AdditionalCount > 0 then
-    begin
-      AppendIndex := Length(AllDirs);
-      SetLength(AllDirs, AppendIndex + AdditionalCount);
-      for FileIndex := 0 to AdditionalCount - 1 do
-        AllDirs[AppendIndex + FileIndex] := DirList[FileIndex];
-    end;
+    Root := SongPaths[I] as IPath;
+    Scan(Root);
+  end;
+  SetLength(Result, Count);
+end;
+
+type
+  THeaderWorker = class(TThread)
+    Files: TSongs.TSongFiles;
+    First, Stride, Completed: integer;
+    procedure Execute; override;
   end;
 
-  fDiscoveringDirectories := false;
-  fDiscoveryDirCount := Length(AllDirs);
-  fDiscoveryDirsScanned := 0;
-  UpdateDiscoveryProgress(0, true);
-
-  for ScanIndex := 0 to High(AllDirs) do
-  begin
-    SetLength(DirFiles, 0);
-    FindFilesByExtension(AllDirs[ScanIndex], Extension, false, DirFiles);
-    AdditionalCount := Length(DirFiles);
-    if AdditionalCount > 0 then
-    begin
-      AppendIndex := Length(Result);
-      SetLength(Result, AppendIndex + AdditionalCount);
-      for FileIndex := 0 to AdditionalCount - 1 do
-        Result[AppendIndex + FileIndex] := DirFiles[FileIndex];
-    end;
-
-    Inc(fDiscoveryDirsScanned);
-    UpdateDiscoveryProgress(Length(Result));
-    PumpLoadingEvents;
-    SetLength(DirFiles, 0);
+procedure ReadSongFile(var Item: TSongs.TSongFile; CheckNotes: boolean);
+begin
+  Item.Header := TSong.Create(Item.Name, Item.Root);
+  try
+    if not Item.Header.Analyse(false, false, false, 0, CheckNotes) then
+      FreeAndNil(Item.Header);
+    Item.Processed := true;
+  except
+    FreeAndNil(Item.Header);
+    raise;
   end;
 end;
 
-procedure TSongs.LoadSongFromFile(const FilePath: IPath);
-var
-  Song: TSong;
+procedure THeaderWorker.Execute;
+var I: integer;
 begin
-  Song := TSong.Create(FilePath);
-
-  if Song.Analyse(false, false, false, 0, Params.CheckSongs) then
-    SongList.Add(Song)
-  else
+  I := First;
+  while (I < Length(Files)) and not Terminated do
   begin
-    fFailedSongFiles.Add(TLibraryRefresh.Key(FilePath));
-    Log.LogError('AnalyseFile failed for "' + FilePath.ToNative + '".');
-    FreeAndNil(Song);
+    ReadSongFile(Files[I], false);
+    InterlockedIncrement(Completed);
+    Inc(I, Stride);
   end;
 end;
 
-procedure TSongs.UpdateDiscoveryProgress(SongsFound: integer; Force: boolean = false);
+procedure TSongs.LoadHeaders(const Files: TSongFiles);
+const
+  MaxWorkers = 8;
 var
-  Percent: integer;
-  FilesNeeded: integer;
+  Workers: array of THeaderWorker;
+  I, N: integer;
+  Busy: boolean;
 begin
-  if not Assigned(ScreenLoading) then
-    Exit;
-
-  if fDiscoveringDirectories then
+  // Full validation sets CurrentSong and builds playback tracks. Keep it serial.
+  N := SDL_GetCPUCount;
+  if N > MaxWorkers then N := MaxWorkers;
+  if (N > 1) and (Length(Files) >= 256) and not Params.CheckSongs then
   begin
-    FilesNeeded := 0;
-    Percent := 0;
-    while (Percent < 99) and (fDiscoveryDirCount >= FilesNeeded + 5 * (Percent + 1)) do
-    begin
-      Inc(Percent);
-      Inc(FilesNeeded, 5 * Percent);
+    SetLength(Workers, N);
+    try
+      for I := 0 to N - 1 do
+      begin
+        try
+          Workers[I] := THeaderWorker.Create(true);
+        except
+          on E: EThread do
+          begin
+            Log.LogWarn(E.Message, 'TSongs.LoadHeaders');
+            Break; // The main thread will read any remaining files.
+          end;
+        end;
+        Workers[I].Files := Files;
+        Workers[I].First := I;
+        Workers[I].Stride := N;
+        Workers[I].Start;
+      end;
+      repeat
+        Busy := false;
+        fSongsLoaded := 0;
+        for I := 0 to N - 1 do
+        begin
+          if Workers[I] = nil then Break;
+          if not Workers[I].Finished then Busy := true;
+          Inc(fSongsLoaded, InterlockedCompareExchange(Workers[I].Completed, 0, 0));
+        end;
+        UpdateSongLoadingProgress;
+        PumpLoadingEvents;
+        if Busy then Sleep(10);
+      until not Busy;
+    finally
+      for I := 0 to High(Workers) do Workers[I].Free;
     end;
-    ScreenLoading.SetDiscoveryProgress(Percent, 200, SongsFound);
-  end
-  else if fDiscoveryDirCount > 0 then
-    ScreenLoading.SetDiscoveryProgress(fDiscoveryDirCount + fDiscoveryDirsScanned, fDiscoveryDirCount * 2, SongsFound)
-  else
-    ScreenLoading.SetDiscoveryProgress(0, 100, SongsFound);
+  end;
 
-  if Force then
-    ScreenLoading.RefreshProgress(true);
+  // Commit in discovery order. Also handle the serial case and any entries
+  // left unprocessed if a worker stopped early.
+  for I := 0 to High(Files) do
+  begin
+    if not Files[I].Processed then
+    begin
+      ReadSongFile(Files[I], Params.CheckSongs);
+      Inc(fSongsLoaded);
+      UpdateSongLoadingProgress;
+      PumpLoadingEvents;
+    end;
+    if Files[I].Header <> nil then
+    begin
+      SongList.Add(Files[I].Header);
+      Files[I].Header := nil;
+    end
+    else
+    begin
+      fFailedSongFiles.Add(TLibraryRefresh.Key(Files[I].Name));
+      Log.LogError('AnalyseFile failed for "' + Files[I].Name.ToNative + '".');
+    end;
+  end;
 end;
 
 procedure TSongs.UpdateSongLoadingProgress(Force: boolean = false);
