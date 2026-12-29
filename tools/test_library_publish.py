@@ -12,12 +12,13 @@ class LibraryPublishTests(unittest.TestCase):
         if not fpc:
             self.skipTest('Free Pascal is not installed')
         source = (Path(__file__).resolve().parents[1] / 'src/base/USongs.pas').read_text(encoding='utf-8')
+        count_features = source[source.index('procedure TSongs.CountFeatures;'):source.index('procedure TSongs.PollLibraryChanges;')]
         method = 'function TSongs.PublishRefresh' + source.split('function TSongs.PublishRefresh', 1)[1].split('procedure TSongs.ReplayDeferredReload;', 1)[0]
         refresh = (Path(__file__).resolve().parents[1] / 'src/base/ULibraryRefresh.pas').read_text(encoding='utf-8')
         covers_method = 'function TLibraryRefresh.Covers' + refresh.split('function TLibraryRefresh.Covers', 1)[1].split('procedure TLibraryRefresh.ReadSong', 1)[0]
         catalog_methods = 'function TCatSongs.VisibleSongs' + source.split('function TCatSongs.VisibleSongs', 1)[1].split('function TCatSongs.FilterMask', 1)[0]
         harness = r'''program Probe; {$mode Delphi}
-uses SysUtils, Classes;
+uses SysUtils, Classes, USongFeatures;
 type
   IPath = interface function Append(const N: IPath): IPath; function Name: string; function IsChildOf(const Parent: IPath; Direct: boolean): boolean; end;
   TPath = class(TInterfacedObject, IPath)
@@ -27,6 +28,7 @@ type
   end;
   TSong = class
     Path, FileName: IPath;
+    Features: TSongFeatures;
     Visible: boolean; VisibleIndex: integer;
     constructor Create(const N: string); destructor Destroy; override;
   end;
@@ -47,6 +49,8 @@ type
     LastRefreshMembershipChanged: boolean;
     fFailedSongFiles: TStringList;
     SongList: TList; fRefresh: TLibraryRefresh; fProcessing: boolean;
+    FeatureCounts: TFeatureCounts;
+    procedure CountFeatures;
     function RefreshReady: boolean;
     function PublishRefresh(out Retired: TList): boolean;
   end;
@@ -66,7 +70,7 @@ class function TLibraryRefresh.Key(const N: IPath): string; begin Result := N.Na
 function Path(const N: UTF8String): IPath; begin Result := TPath.Create(N); end;
 procedure TLibraryRefresh.WaitFor; begin end;
 function TSongs.RefreshReady: boolean; begin Result := fRefresh <> nil; end;
-''' + method + covers_method + catalog_methods + r'''
+''' + count_features + method + covers_method + catalog_methods + r'''
 procedure Check(B: boolean; const M: string); begin if not B then raise Exception.Create(M); end;
 procedure Release(L: TList); var I: integer; begin for I := 0 to L.Count - 1 do TObject(L[I]).Free; L.Free; end;
 var S: TSongs; Old, Incomplete, Outside, Deleted, Replacement, Added, Linked: TSong; Retired: TList; Cat: TCatSongs;
@@ -85,11 +89,13 @@ begin
   SetLength(S.fRefresh.Roots, 1); S.fRefresh.Roots[0] := TPath.Create('scope');
   SetLength(S.fRefresh.Skipped, 1); S.fRefresh.Skipped[0] := TPath.Create('scope/link');
   Replacement := TSong.Create('scope/old'); Added := TSong.Create('scope/new');
+  Added.Features := [sfVideo, sfMedley]; Outside.Features := [sfVideo];
   S.fRefresh.Entries.AddObject('scope/old', Replacement); S.fRefresh.Entries.AddObject('scope/new', Added);
   S.fRefresh.Seen.Add('scope/incomplete');
   S.fRefresh.Seen.Add('scope/writing'); S.fRefresh.Seen.Add('scope/bad');
   S.fRefresh.Failed.Add('scope/bad');
   Check(S.PublishRefresh(Retired), 'publish failed');
+  Check((S.FeatureCounts[sfVideo] = 2) and (S.FeatureCounts[sfMedley] = 1), 'feature counts after addition');
   Check((S.SongList.Count = 5) and (Retired.Count = 2), 'wrong counts');
   Check((S.SongList.IndexOf(Replacement) >= 0) and (S.SongList.IndexOf(Added) >= 0), 'new objects not transferred');
   Check((S.SongList.IndexOf(Incomplete) >= 0) and (S.SongList.IndexOf(Outside) >= 0), 'valid old object lost');
@@ -104,8 +110,10 @@ begin
   Old := TSong(S.SongList[0]);
   S.fRefresh := TLibraryRefresh.Create;
   Replacement := TSong.Create(Old.FileName.Name);
+  Replacement.Features := [sfRap];
   S.fRefresh.Entries.AddObject(Old.Path.Append(Old.FileName).Name, Replacement);
   Check(S.PublishRefresh(Retired), 'existing-song update failed');
+  Check((S.FeatureCounts[sfRap] = 1) and (S.FeatureCounts[sfVideo] = 2), 'feature counts after edit');
   Check(not S.LastRefreshMembershipChanged, 'existing-song update triggered notification');
   Check(S.SongList.IndexOf(Replacement) >= 0, 'updated song was not published');
   Release(Retired);
@@ -114,6 +122,7 @@ begin
   SetLength(S.fRefresh.Roots, 1); S.fRefresh.Roots[0] := TPath.Create('outside');
   S.fRefresh.Entries.AddObject('outside/new', TSong.Create('outside/new'));
   Check(S.PublishRefresh(Retired), 'same-count replacement failed');
+  Check(S.FeatureCounts[sfVideo] = 1, 'removed song still counted');
   Check(S.LastRefreshMembershipChanged and (S.SongList.Count = 5), 'same-count membership change missed');
   Release(Retired);
   S.fRefresh := TLibraryRefresh.Create; S.fRefresh.Failure := 'unplugged root';
@@ -127,7 +136,9 @@ end.
         with tempfile.TemporaryDirectory() as temp:
             d = Path(temp)
             (d / 'probe.pas').write_text(harness, encoding='utf-8')
-            result = subprocess.run([fpc, '-Mdelphi', '-Ciro', '-gl', '-FE' + str(d), str(d / 'probe.pas')], capture_output=True, text=True)
+            units = Path(__file__).resolve().parents[1] / 'src/base'
+            result = subprocess.run([fpc, '-Mdelphi', '-Ciro', '-gl', '-Fu' + str(units), '-FU' + str(d),
+                                     '-FE' + str(d), str(d / 'probe.pas')], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             result = subprocess.run([str(d / ('probe.exe' if os.name == 'nt' else 'probe'))], capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
