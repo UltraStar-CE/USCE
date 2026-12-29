@@ -206,6 +206,7 @@ uses
   URingBuffer       in 'base\URingBuffer.pas',
   USingScores       in 'base\USingScores.pas',
   UPathUtils        in 'base\UPathUtils.pas',
+  USongFeatures     in 'base\USongFeatures.pas',
   UVoiceParts       in 'base\UVoiceParts.pas',
   UVoiceAssignments in 'base\UVoiceAssignments.pas',
   UNote             in 'base\UNote.pas',

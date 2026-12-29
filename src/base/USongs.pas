@@ -50,7 +50,7 @@ uses
   UCommon,
   UPath,
   UPlaylist,
-  USong,
+  USong, USongFeatures,
   UIni,
   UCatCovers, ULibraryRefresh, ULibraryWatch;
 
@@ -68,7 +68,9 @@ type
     fltAge,
     fltProblem,
     fltFolder,
-    fltLyrics
+    fltLyrics,
+    fltVoices,
+    fltFeatures
   );
 
   TSongFilterRow = record
@@ -157,6 +159,8 @@ type
     function FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
   end;
 
+function SongFeatureName(Feature: TSongFeature): UTF8String;
+
 var
   Songs:    TSongs;    // all songs
   CatSongs: TCatSongs; // categorized songs
@@ -177,6 +181,18 @@ uses
   UNote,
   UFilesystem,
   UUnicodeUtils;
+
+const
+  FeatureNames: array[TSongFeature] of UTF8String =
+    ('Multiple voices', 'Video', 'Rap', 'Instrumental', 'Freestyle', 'Golden notes', 'Medley');
+  FeatureKeys: array[TSongFeature] of string =
+    ('VOICES', 'VIDEO', 'RAP', 'INSTRUMENTAL', 'FREESTYLE', 'GOLDEN', 'MEDLEY');
+
+function SongFeatureName(Feature: TSongFeature): UTF8String;
+begin
+  if Assigned(Language) then Result := Language.Translate('SONG_FEATURE_' + FeatureKeys[Feature])
+  else Result := FeatureNames[Feature];
+end;
 
 var
   LastLoadingEventPumpTicks: cardinal = 0;
@@ -1122,6 +1138,9 @@ var
   TmpString: UTF8String;
   WordArray: array of UTF8String;
   FilterCopy, Phrase: UTF8String;
+  Voices: TVoiceCounts;
+  Feature: TSongFeature;
+  Wanted: TSongFeatures;
   AgeParts: TStringList;
   AgeQuery, AgeRegion: string;
   RegionSeparator: integer;
@@ -1166,6 +1185,15 @@ begin
   if Filter in [fltAll, fltLyrics] then Phrase := LyricQuery(FilterStr, Filter = fltLyrics);
   FilterStr := Trim(LowerCase(TransliterateToASCII(FilterStr)));
   FilterCopy := FilterStr;
+  if Filter = fltVoices then Voices := ParseVoiceCounts(FilterCopy);
+  if Filter = fltFeatures then
+  begin
+    Wanted := [];
+    for Feature := Low(TSongFeature) to High(TSongFeature) do
+      if MatchesFilterTerms(LowerCase(TransliterateToASCII(SongFeatureName(Feature))), FilterCopy, false) or
+         MatchesFilterTerms(LowerCase(FeatureNames[Feature]), FilterCopy, false) then
+        Include(Wanted, Feature);
+  end;
   if (Filter = fltAge) and (FilterCopy <> '') then
   begin
     AgeParts := TStringList.Create;
@@ -1240,6 +1268,13 @@ begin
       end;
 
       case Filter of
+        fltVoices, fltFeatures:
+          begin
+            if Filter = fltVoices then Song[I].Visible := Song[I].VoiceCount in Voices
+            else Song[I].Visible := Song[I].Features * Wanted <> [];
+            if Song[I].Visible then Inc(Result);
+            Continue;
+          end;
         fltLyrics:
           begin
             Song[I].Visible := (Phrase <> '') and (Pos(Phrase, Song[I].LyricsIndex.Folded) > 0);

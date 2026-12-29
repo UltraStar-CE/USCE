@@ -33,7 +33,7 @@ interface
 {$I switches.inc}
 
 uses
-  UVoiceParts,
+  UVoiceParts, USongFeatures,
   {$IFDEF MSWINDOWS}
     Windows,
   {$ELSE}
@@ -204,8 +204,6 @@ type
     VoiceCount: integer;
     DuetNames:  array of UTF8String; // duet singers name
 
-    hasRap: boolean;
-
     CustomTags: array of TCustomHeaderTag;
 
     Score:      array[0..2] of array of TScore;
@@ -237,6 +235,7 @@ type
     function    LoadSong(DuetChange: boolean; MakeCurrent: boolean = true): boolean;
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
+    function    Features: TSongFeatures;
     function    TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
     function    TryMedleyClipEnd(const Range: TMedley; MaxSeconds: integer; out ClipEndBeat: integer): boolean;
     procedure   SetMedleyMode();
@@ -806,11 +805,6 @@ begin
         end
         else if (Param0 in [':', '*', 'F', 'R', 'G']) then
         begin
-          // sets the rap icon if the song has rap notes
-          if(Param0 in ['R', 'G']) then
-          begin
-            Self.hasRap := true;
-          end;
           // read notes
           Param1 := ParseLyricIntParam(CurLine, LinePos);
           Param2 := ParseLyricIntParam(CurLine, LinePos);
@@ -2074,6 +2068,16 @@ begin
   Range.FadeOut_time := DEFAULT_FADE_OUT_TIME;
 end;
 
+function TSong.Features: TSongFeatures;
+begin
+  Result := LyricsIndex.NoteFeatures;
+  if VoiceCount > 1 then Include(Result, sfVoices);
+  if Video.IsSet then Include(Result, sfVideo);
+  if Karaoke.IsSet then Include(Result, sfInstrumental);
+  // Calculated excerpts only exist after loading notes. Keep search stable.
+  if Medley.Source = msTag then Include(Result, sfMedley);
+end;
+
 function TSong.TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
   function Playable(var Candidate: TMedley): boolean;
   var
@@ -2244,6 +2248,7 @@ begin
   SetLength(CustomTags, 0);
 
   //Required Information
+  Karaoke  := PATH_NONE;
   Audio    := PATH_NONE;
   Vocals   := PATH_NONE;
   BPM := 0;

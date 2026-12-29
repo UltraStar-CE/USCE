@@ -116,7 +116,7 @@ type
 
 implementation
 
-uses UJoystick, ULyricSearch, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
+uses UJoystick, ULyricSearch, USongFeatures, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
   UHelp, UIni, ULanguage, ULog, UMain, UParty, URenderer, UPlaylist,
   UScreenSong, UUnicodeUtils, UPath, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
 
@@ -887,6 +887,8 @@ var Context, Query, Value, Region, Key, Term: UTF8String;
   I, J, K, Age: integer; Song: TSong;
   Seen, Parts, Ranked, Ordered: TStringList; Lookup: TFPHashList; Mask: TSongFilterMask;
   Kind: TSongFilter;
+  Feature: TSongFeature;
+  FeatureCounts: array[TSongFeature] of integer;
   procedure AddValue(const Raw: UTF8String);
   var V, Folded: UTF8String; N: integer;
   begin
@@ -940,6 +942,7 @@ begin
     Ranked := TStringList.Create;
     Ordered := TStringList.Create;
     try
+      FillChar(FeatureCounts, SizeOf(FeatureCounts), 0);
       Mask := CatSongs.FilterMask(fRows, fFocus);
       for I := 0 to High(CatSongs.Song) do
       begin
@@ -958,6 +961,12 @@ begin
           fltYear: if Song.Year > 0 then Value := IntToStr(Song.Year);
           fltCreator: Value := Song.Creator;
           fltTags: Value := Song.Tags;
+          fltVoices: Value := IntToStr(Song.VoiceCount);
+          fltFeatures:
+            begin
+              for Feature in Song.Features do Inc(FeatureCounts[Feature]);
+              Continue;
+            end;
           fltProblem: if GetSongProblems.IsFlagged(Song.Path.Append(Song.FileName)) then
             Value := 'yes' else Value := 'no';
           fltFolder:
@@ -985,6 +994,10 @@ begin
         end
         else AddValue(Value);
       end;
+      if Kind = fltFeatures then
+        for Feature := Low(TSongFeature) to High(TSongFeature) do
+          if FeatureCounts[Feature] > 0 then
+            fValues.AddObject(SongFeatureName(Feature), TObject(PtrInt(FeatureCounts[Feature])));
       for I := 0 to fValues.Count - 1 do
         Ranked.AddObject(Format('%.10d', [MaxInt - PtrInt(fValues.Objects[I])]) + ':' +
           LowerCase(TransliterateToASCII(fValues[I])) + ':' + fValues[I], TObject(PtrInt(I)));
@@ -1010,7 +1023,7 @@ begin
   SetLength(fMatches, 0);
   fSuggestionFirst := 0;
   fSuggestionIndex := 0;
-  Query := Copy(Query, FilterTermStart(Query, Kind = fltYear, Kind = fltFolder), MaxInt);
+  Query := Copy(Query, FilterTermStart(Query, Kind in [fltYear, fltVoices], Kind = fltFolder), MaxInt);
   if Kind = fltAge then Delete(Query, 1, Length(SuggestionPrefix));
   Query := LowerCase(TransliterateToASCII(Trim(Query)));
   SetLength(fMatches, fValues.Count);
@@ -1035,7 +1048,7 @@ begin
   if (fFocus >= Length(fRows)) or (fSuggestionIndex < 0) or
     (fSuggestionIndex >= Length(fMatches)) then Exit;
   fRows[fFocus].Query := CompleteFilterTerm(fRows[fFocus].Query,
-    SuggestionPrefix + fValues[fMatches[fSuggestionIndex]], fRows[fFocus].Kind = fltYear, fRows[fFocus].Kind = fltFolder);
+    SuggestionPrefix + fValues[fMatches[fSuggestionIndex]], fRows[fFocus].Kind in [fltYear, fltVoices], fRows[fFocus].Kind = fltFolder);
   Changed;
   FlushChanges;
 end;

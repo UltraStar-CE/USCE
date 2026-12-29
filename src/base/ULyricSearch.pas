@@ -3,11 +3,12 @@ unit ULyricSearch;
 {$mode Delphi}{$H+}
 interface
 
-uses Classes, UTextEncoding;
+uses Classes, UTextEncoding, USongFeatures;
 
 type
   TLyricIndex = record
     Text, Folded: UTF8String;
+    NoteFeatures: TSongFeatures;
     procedure Load(Stream: TStream; Encoding: UTextEncoding.TEncoding);
     function Excerpt(const Query: UTF8String; Context: integer): UTF8String;
   end;
@@ -80,6 +81,7 @@ var
 begin
   Text := '';
   Folded := '';
+  NoteFeatures := [];
   if (Stream.Size = 0) or (Stream.Size > High(integer)) then Exit;
   N := Stream.Size;
   SetLength(Source, N);
@@ -115,6 +117,12 @@ begin
       '-': Parts[Voice].Space := true;
       ':', '*', 'F', 'R', 'G':
         begin
+          case Source[I] of
+            'R': Include(NoteFeatures, sfRap);
+            'G': NoteFeatures := NoteFeatures + [sfRap, sfGolden];
+            '*': Include(NoteFeatures, sfGolden);
+            'F': Include(NoteFeatures, sfFreestyle);
+          end;
           Inc(I);
           // Skip beat, duration and pitch, then exactly one delimiter.
           for J := 1 to 3 do
