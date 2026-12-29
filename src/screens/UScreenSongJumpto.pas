@@ -888,7 +888,7 @@ var Context, Query, Value, Region, Key, Term: UTF8String;
   Seen, Parts, Ranked, Ordered: TStringList; Lookup: TFPHashList; Mask: TSongFilterMask;
   Kind: TSongFilter;
   Feature: TSongFeature;
-  FeatureCounts: array[TSongFeature] of integer;
+  FeatureCounts: TFeatureCounts;
   procedure AddValue(const Raw: UTF8String);
   var V, Folded: UTF8String; N: integer;
   begin

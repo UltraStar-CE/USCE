@@ -106,6 +106,7 @@ type
     fWatchRoots: string;
     fOwnerThread: cardinal; // SDL_ThreadID returns a Uint32, not a native thread handle.
     function GetFailedSongCount: integer;
+    procedure CountFeatures;
     procedure PollLibraryChanges;
     function RequestRefreshPaths(const Roots: TPathDynArray): boolean;
     function CollectSongFiles: TSongFiles;
@@ -115,6 +116,7 @@ type
   public
     SongList: TList;            // array of songs
 
+    FeatureCounts: TFeatureCounts;
     LastRefreshMembershipChanged: boolean;
     Selected: integer;        // selected song index
     constructor Create();
@@ -185,9 +187,7 @@ uses
 
 const
   FeatureNames: array[TSongFeature] of UTF8String =
-    ('Multiple voices', 'Video', 'Rap', 'Instrumental', 'Freestyle', 'Golden notes', 'Medley');
-  FeatureKeys: array[TSongFeature] of string =
-    ('VOICES', 'VIDEO', 'RAP', 'INSTRUMENTAL', 'FREESTYLE', 'GOLDEN', 'MEDLEY');
+    ('Multiple voices', 'Video', 'Rap', 'Instrumental', 'Medley', 'Freestyle', 'Golden notes');
 
 function SongFeatureName(Feature: TSongFeature): UTF8String;
 begin
@@ -308,6 +308,7 @@ begin
     UpdateSongLoadingProgress(true);
 
     LoadHeaders(SongFiles);
+    CountFeatures;
 
     if fTotalSongsToLoad > 0 then
       UpdateSongLoadingProgress(true);
@@ -350,6 +351,15 @@ begin
     fReloadAfterLockdown := true
   else if not RequestRefresh then
     fRefreshAgain := true;
+end;
+
+// Only count published library snapshots, never a filtered song list.
+procedure TSongs.CountFeatures;
+var I: integer; Feature: TSongFeature;
+begin
+  FillChar(FeatureCounts, SizeOf(FeatureCounts), 0);
+  for I := 0 to SongList.Count - 1 do
+    for Feature in TSong(SongList[I]).Features do Inc(FeatureCounts[Feature]);
 end;
 
 procedure TSongs.PollLibraryChanges;
@@ -504,6 +514,7 @@ begin
     end;
     SongList.Free;
     SongList := NewList;
+    CountFeatures;
     Result := true;
   finally
     FreeAndNil(fRefresh);

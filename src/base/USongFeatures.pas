@@ -6,15 +6,33 @@ interface
 uses UVoiceParts;
 
 type
-  TSongFeature = (sfVoices, sfVideo, sfRap, sfInstrumental, sfFreestyle, sfGolden, sfMedley);
+  TSongFeature = (sfVoices, sfVideo, sfRap, sfInstrumental, sfMedley, sfFreestyle, sfGolden);
   TSongFeatures = set of TSongFeature;
+  TSongIcon = sfVoices..sfMedley;
+  TSongIconModes = array[TSongIcon] of integer;
+  TFeatureCounts = array[TSongFeature] of integer;
   TVoiceCounts = set of 1..SupportedSongVoices;
 
+const
+  FeatureKeys: array[TSongFeature] of string =
+    ('VOICES', 'VIDEO', 'RAP', 'INSTRUMENTAL', 'MEDLEY', 'FREESTYLE', 'GOLDEN');
+  IconModes: array[0..2] of UTF8String = ('Off', 'Auto', 'Always');
+
+function VisibleSongIcons(const Modes: TSongIconModes; const Counts: TFeatureCounts; Total: integer): TSongFeatures;
 function ParseVoiceCounts(const Query: UTF8String): TVoiceCounts;
 
 implementation
 
 uses SysUtils;
+
+function VisibleSongIcons(const Modes: TSongIconModes; const Counts: TFeatureCounts; Total: integer): TSongFeatures;
+var Icon: TSongIcon;
+begin
+  Result := [];
+  for Icon := Low(TSongIcon) to High(TSongIcon) do
+    if (Modes[Icon] = 2) or ((Modes[Icon] = 1) and (Int64(Counts[Icon]) * 10 <= Int64(Total) * 9)) then
+      Include(Result, Icon);
+end;
 
 function ParseVoiceCounts(const Query: UTF8String): TVoiceCounts;
 var

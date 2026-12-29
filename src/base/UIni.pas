@@ -37,7 +37,7 @@ interface
 
 uses
   Math,
-  URecentNames,
+  URecentNames, USongFeatures,
   UCompanionViews,
   UDisplayRoles,
   UContinuousPlayback,
@@ -185,6 +185,7 @@ type
       PlaybackProfiles: TPlaybackProfiles;
       Language:       integer;
       SongMenu:       integer;
+      SongIcons: TSongIconModes;
       FolderFiltering, FolderDisplay: integer;
       Tabs:           integer;
       TabsAtStartup:  integer; // Tabs at Startup fix
@@ -2014,6 +2015,7 @@ end;
 
 procedure TIni.Load();
 var
+  Icon: TSongIcon;
   IniFile: TMemIniFile;
   I:       integer;
   NoteType: TNoteType;
@@ -2119,6 +2121,8 @@ begin
 
   // Tabs
   Tabs := ReadArrayIndex(ITabs, IniFile, 'Game', 'Tabs', 0);
+  for Icon := Low(TSongIcon) to High(TSongIcon) do
+    SongIcons[Icon] := ReadArrayIndex(IconModes, IniFile, 'SongIcons', FeatureKeys[Icon], 1);
   FolderFiltering := ReadArrayIndex(IFolderModes, IniFile, 'Game', 'FolderFiltering', 2);
   FolderDisplay := ReadArrayIndex(IFolderModes, IniFile, 'Game', 'FolderDisplay', Tabs);
   Tabs := Ord(FolderDisplay > 0);
@@ -2409,6 +2413,7 @@ end;
 
 procedure TIni.Save;
 var
+  Icon: TSongIcon;
   I: integer;
   IniFile: TIniFile;
   NoteType: TNoteType;
@@ -2427,6 +2432,8 @@ begin
     IniFile.WriteString('Game', 'Language', ILanguage[Language]);
 
     // Tabs
+    for Icon := Low(TSongIcon) to High(TSongIcon) do
+      IniFile.WriteString('SongIcons', FeatureKeys[Icon], IconModes[SongIcons[Icon]]);
     IniFile.WriteString('Game', 'FolderFiltering', IFolderModes[FolderFiltering]);
     IniFile.WriteString('Game', 'FolderDisplay', IFolderModes[FolderDisplay]);
 

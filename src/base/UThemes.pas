@@ -447,9 +447,6 @@ type
     //Video Icon Mod
     VideoIcon:        TThemeStatic;
 
-    //Duet Icon
-    DuetIcon:         TThemeStatic;
-
     //Show Cat in TopLeft Mod
     TextCat:          TThemeText;
     StaticCat:        TThemeStatic;
@@ -5427,9 +5424,6 @@ begin
 
   //Video Icon Mod
   ThemeLoadStatic(Song.VideoIcon, 'Song' + prefix + 'VideoIcon');
-
-  //Duet Icon
-  ThemeLoadStatic(Song.DuetIcon, 'Song' + prefix + 'DuetIcon');
 
   //Show Cat in TopLeft Mod
   ThemeLoadStatic(Song.StaticCat, 'Song' + prefix + 'StaticCat');

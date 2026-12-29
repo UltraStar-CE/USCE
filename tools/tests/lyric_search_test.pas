@@ -20,9 +20,17 @@ begin
   finally S.Free; end;
 end;
 
-var LibraryList: TCatSongs; A, B: TSong; Rows: TSongFilterRows;
+var Counts: TFeatureCounts; Modes: TSongIconModes;
+  LibraryList: TCatSongs; A, B: TSong; Rows: TSongFilterRows;
 begin
   SetMultiByteConversionCodePage(CP_UTF8);
+  Modes[sfVideo] := 1;
+  Counts[sfVideo] := 9;
+  Check(VisibleSongIcons(Modes, Counts, 10) = [sfVideo], '90 percent is still visible');
+  Counts[sfVideo] := 10;
+  Check(VisibleSongIcons(Modes, Counts, 10) = [], 'above 90 percent hidden');
+  Modes[sfVideo] := 2;
+  Check(VisibleSongIcons(Modes, Counts, 10) = [sfVideo], 'always overrides auto');
   LibraryList := TCatSongs.Create;
   A := TSong.Create;
   B := TSong.Create;
