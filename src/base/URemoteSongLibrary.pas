@@ -9,7 +9,7 @@ function RemoteSongLibraryJson: string;
 function RemotePlaylistFieldsJson: string;
 procedure SelectRemoteAudio(const Item: TSong; var AudioPath: IPath; var AudioSource: UTF8String);
 implementation
-uses Classes, SysUtils, Math, sha1, UIni, USongs, UPlaylist, URemoteBridgeIPC;
+uses Classes, SysUtils, Math, sha1, UIni, USongs, UPlaylist, URemoteBridgeIPC, URemoteCover;
 function BoolJson(Value: boolean): string;
 begin
   if Value then Result := 'true' else Result := 'false';
@@ -56,7 +56,8 @@ begin
   Result := '';
   if not Assigned(Item) or not Assigned(Item.Cover) or Item.Cover.IsUnset then Exit;
   CoverPath := Item.Path.Append(Item.Cover);
-  if CoverPath.IsFile then Result := CoverPath.ToUTF8;
+  Result := CoverPath.ToUTF8;
+  if not CoverFileAvailable(Result) then Result := '';
 end;
 
 function RemoteSongToJson(const SongIndex: integer): string;
@@ -146,17 +147,20 @@ begin
     PlaylistsJson := PlaylistsJson +
       '{"index":' + IntToStr(PlaylistIndex) +
       ',"name":"' + RemoteJsonEscape(PlaylistMan.Playlists[PlaylistIndex].Name) + '"' +
-      ',"size":' + IntToStr(Length(PlaylistMan.Playlists[PlaylistIndex].Items)) +
       ',"current":' + BoolJson(PlaylistIndex = PlaylistMan.CurPlaylist) +
       ',"fixedOrder":' + BoolJson(PlaylistMan.Playlists[PlaylistIndex].FixedOrder) +
       ',"items":[';
+    Sent := 0;
     for ItemIndex := 0 to High(PlaylistMan.Playlists[PlaylistIndex].Items) do
     begin
-      if ItemIndex > 0 then PlaylistsJson := PlaylistsJson + ',';
-      PlaylistsJson := PlaylistsJson + '{"itemIndex":' + IntToStr(ItemIndex) +
-        ',"songId":' + IntToStr(PlaylistMan.Playlists[PlaylistIndex].Items[ItemIndex].SongID) + '}';
+      PlaylistSongId := PlaylistMan.Playlists[PlaylistIndex].Items[ItemIndex].SongID;
+      if PlaylistSongId < 0 then Continue;
+      if Sent > 0 then PlaylistsJson := PlaylistsJson + ',';
+      PlaylistsJson := PlaylistsJson + '{"itemIndex":' + IntToStr(Sent) +
+        ',"songId":' + IntToStr(PlaylistSongId) + '}';
+      Inc(Sent);
     end;
-    PlaylistsJson := PlaylistsJson + ']}';
+    PlaylistsJson := PlaylistsJson + '],"size":' + IntToStr(Sent) + '}';
   end;
   PlaylistsJson := PlaylistsJson + ']';
 
@@ -167,16 +171,16 @@ begin
     Sent := 0;
     for PlaylistItemIndex := 0 to High(PlaylistMan.Playlists[CurrentPlaylist].Items) do
     begin
+      PlaylistSongId := PlaylistMan.Playlists[CurrentPlaylist].Items[PlaylistItemIndex].SongID;
+      if PlaylistSongId < 0 then Continue;
       if Sent > 0 then
         PlaylistItemsJson := PlaylistItemsJson + ',';
       PlaylistItemsJson := PlaylistItemsJson +
-        '{"itemIndex":' + IntToStr(PlaylistItemIndex) +
-        ',"songId":' + IntToStr(PlaylistMan.Playlists[CurrentPlaylist].Items[PlaylistItemIndex].SongID) +
+        '{"itemIndex":' + IntToStr(Sent) +
+        ',"songId":' + IntToStr(PlaylistSongId) +
         ',"artist":"' + RemoteJsonEscape(PlaylistMan.Playlists[CurrentPlaylist].Items[PlaylistItemIndex].Artist) + '"' +
         ',"title":"' + RemoteJsonEscape(PlaylistMan.Playlists[CurrentPlaylist].Items[PlaylistItemIndex].Title) + '"';
-      PlaylistSongId := PlaylistMan.Playlists[CurrentPlaylist].Items[PlaylistItemIndex].SongID;
-      if (PlaylistSongId >= 0) and
-         (PlaylistSongId <= High(CatSongs.Song)) and
+      if (PlaylistSongId <= High(CatSongs.Song)) and
          Assigned(CatSongs.Song[PlaylistSongId]) then
       begin
         SelectRemoteAudio(CatSongs.Song[PlaylistSongId], PlaylistAudioPath, PlaylistAudioSource);

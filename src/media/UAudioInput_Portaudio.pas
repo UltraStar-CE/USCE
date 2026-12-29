@@ -50,10 +50,16 @@ uses
   MacOSAll,
 {$ENDIF}
   ctypes,
+{$IF Defined(MSWINDOWS)}
+  Windows,
+{$ELSEIF Defined(UNIX) and not Defined(DARWIN)}
+  dl,
+{$IFEND}
   UAudioCore_Portaudio,
   UUnicodeUtils,
   UTextEncoding,
   UIni,
+  ULanguage,
   ULog,
   UMain,
   URecord;
@@ -62,9 +68,14 @@ type
   TAudioInput_Portaudio = class(TAudioInputBase)
     private
       AudioCore: TAudioCore_Portaudio;
+      Initialized: boolean;
+      HostApiType: TPaHostApiTypeId; // selected by SelectBackend()
       function EnumDevices(): boolean;
     public
       function GetName: string; override;
+      function GetBackendIds(): TAudioInputBackendIds; override;
+      function SelectBackend(const Id: UTF8String): boolean; override;
+      function BackendKnownUnavailable(const Id: UTF8String; out Reason: UTF8String): boolean; override;
       function InitializeRecord(ScanMode: TAudioInputScanMode): boolean; override;
       function FinalizeRecord: boolean; override;
   end;
@@ -73,20 +84,24 @@ type
     private
       RecordStream: PPaStream;
       PaDeviceIndex:  TPaDeviceIndex;
+{$IFDEF MSWINDOWS}
+      IsWasapi: boolean;
+{$ENDIF}
+      CaptureWanted: boolean;
+      NextRetry: System.QWord;
 {$IF Defined(LINUX) or Defined(DARWIN)}
       CaptureIdentity, CaptureModel: UTF8String;
       ActiveIdentity, ActiveAttachment: UTF8String;
       CapturePCM, ActivePCM: integer;
       ActiveIndex: TPaDeviceIndex;
-      CaptureWanted: boolean;
-      NextRetry: QWord;
       function CaptureAvailable(Index: TPaDeviceIndex; const Identity, Attachment: UTF8String;
         PCM: integer; Verified: boolean): boolean;
       function Reopen(): boolean;
-      procedure CheckCapture(Now: System.QWord); override;
 {$ENDIF}
       function StartDevice(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
       function Open(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
+    protected
+      procedure CheckCapture(Now: System.QWord); override;
     public
       function Close(): boolean;
       function Start(): boolean; override;
@@ -115,6 +130,41 @@ begin
   else
     Result := DecodeStringUTF8(Str, encLocale);  
 end;
+
+{$IF Defined(MSWINDOWS)}
+type
+  TPaAsio_GetInputChannelName = function(device: TPaDeviceIndex; channelIndex: cint;
+      channelName: PPAnsiChar): TPaError; cdecl;
+
+// Fills Device.ChannelName with the names the ASIO driver gives its inputs.
+// ASIO shows a whole driver as one device (ASIO4ALL even merges several
+// sound cards), so the names are the only way to tell the channels apart.
+// PortAudio reads them in Pa_Initialize, so this does not call the driver.
+// Looked up at runtime: only PortAudio builds with ASIO export the function.
+procedure ReadAsioChannelNames(Device: TAudioInputDevice; PaDeviceIndex: TPaDeviceIndex);
+var
+  GetInputChannelName: TPaAsio_GetInputChannelName;
+  Lib: HMODULE;
+  ChannelIndex: integer;
+  Name: PAnsiChar;
+begin
+  Lib := GetModuleHandle(PChar(LibName));
+  if (Lib = 0) then
+    Exit;
+  GetInputChannelName := TPaAsio_GetInputChannelName(GetProcAddress(Lib, 'PaAsio_GetInputChannelName'));
+  if not Assigned(GetInputChannelName) then
+    Exit;
+
+  SetLength(Device.ChannelName, Device.AudioFormat.Channels);
+  for ChannelIndex := 0 to High(Device.ChannelName) do
+  begin
+    Name := nil;
+    if (GetInputChannelName(PaDeviceIndex, ChannelIndex, @Name) = paNoError) and (Name <> nil) then
+      Device.ChannelName[ChannelIndex] := Trim(ConvertPaStringToUTF8(Name));
+    Log.LogStatus('Channel ' + Device.ChannelLabel(ChannelIndex), 'Portaudio.EnumDevices');
+  end;
+end;
+{$IFEND}
 
 
 { TPortaudioInputDevice }
@@ -307,7 +357,8 @@ begin
     hostApiSpecificStreamInfo := nil;
   end;
 
-  Log.LogStatus('Open ' + deviceInfo^.name, 'Portaudio');
+  if not CaptureWanted then
+    Log.LogStatus('Open ' + deviceInfo^.name, 'Portaudio');
 
   // open input stream
   Error := Pa_OpenStream(RecordStream, @inputParams, nil,
@@ -317,7 +368,9 @@ begin
   if (Error <> paNoError) then
   begin
     RecordStream := nil;
-    Log.LogError('Error opening stream: ' + Pa_GetErrorText(Error), 'TPortaudioInputDevice.Open');
+    LastError := Pa_GetErrorText(Error);
+    if not CaptureWanted then
+      Log.LogError('Error opening stream: ' + LastError, 'TPortaudioInputDevice.Open');
     Exit;
   end;
 
@@ -356,11 +409,15 @@ begin
   if (RecordStream <> nil) then
     Stop();
 
-{$IF Defined(LINUX) or Defined(DARWIN)}
-  CaptureWanted := true;
-  NextRetry := GetTickCount64 + 1000;
-{$ENDIF}
+  CaptureWanted := false;
   Result := StartDevice(PaDeviceIndex, false);
+  NextRetry := GetTickCount64 + 1000;
+{$IFDEF MSWINDOWS}
+  // ASIO drivers may block when opened and only support one active interface.
+  CaptureWanted := IsWasapi;
+{$ELSE}
+  CaptureWanted := true;
+{$ENDIF}
 end;
 
 function TPortaudioInputDevice.StartDevice(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
@@ -374,7 +431,9 @@ begin
   Error := Pa_StartStream(RecordStream);
   if (Error <> paNoError) then
   begin
-    Log.LogError('Error starting stream: ' + Pa_GetErrorText(Error), 'TPortaudioInputDevice.Start');
+    LastError := Pa_GetErrorText(Error);
+    if not CaptureWanted then
+      Log.LogError('Error starting stream: ' + LastError, 'TPortaudioInputDevice.Start');
     Close();
     RecordStream := nil;
     Exit;
@@ -387,9 +446,7 @@ function TPortaudioInputDevice.Stop(): boolean;
 var
   Error: TPaError;
 begin
-{$IF Defined(LINUX) or Defined(DARWIN)}
   CaptureWanted := false;
-{$ENDIF}
   Result := false;
 
   if (RecordStream = nil) then
@@ -487,10 +544,14 @@ begin
     end;
   end;
 end;
+{$ENDIF}
 
 procedure TPortaudioInputDevice.CheckCapture(Now: System.QWord);
 begin
   if not CaptureWanted then Exit;
+{$IFDEF MSWINDOWS}
+  if Now < NextRetry then Exit;
+{$ENDIF}
   if RecordStream <> nil then
   begin
     if (Pa_IsStreamActive(RecordStream) = 1)
@@ -509,10 +570,14 @@ begin
   end;
   if Now < NextRetry then Exit;
   NextRetry := Now + 1000;
+{$IF Defined(LINUX) or Defined(DARWIN)}
   if Reopen() then
+{$ELSE}
+  // Keep the original WASAPI endpoint. A same-name device may be another singer's.
+  if StartDevice(PaDeviceIndex, false) then
+{$ENDIF}
     Log.LogStatus('Input reopened: "' + Name + '"', 'PortAudio');
 end;
-{$ENDIF}
 
 
 { TAudioInput_Portaudio }
@@ -549,11 +614,13 @@ const
 begin
   Result := false;
 
-  // choose the best available Audio-API
-  paApiIndex := AudioCore.GetPreferredApiIndex();
-  if (paApiIndex = -1) then
+  // use exactly the host API the user selected, never silently another one
+  paApiIndex := Pa_HostApiTypeIdToHostApiIndex(HostApiType);
+  if (paApiIndex < 0) then
   begin
-    Log.LogError('No working Audio-API found', 'TAudioInput_Portaudio.EnumDevices');
+    LastError := Language.Translate('AUDIO_INPUT_ERROR_HOSTAPI_MISSING');
+    Log.LogError('PortAudio host API ' + IntToStr(HostApiType) +
+        ' is not available in this PortAudio library', 'TAudioInput_Portaudio.EnumDevices');
     Exit;
   end;
 
@@ -579,6 +646,15 @@ begin
     if CompareStr(paDeviceInfo^.name, 'vdownmix') = 0 then
     begin
       Log.LogWarn('Skipping vdownmix device because of alsa-plugins Github issue 13', 'Portaudio.EnumDevices');
+      continue;
+    end;
+
+    // Pa_Initialize has already probed installed ASIO drivers, even for
+    // WASAPI. Excluding ASIO4ALL here prevents opening a recording stream
+    // that would take over the sound card and silence playback.
+    if (HostApiType = paASIO) and (Pos('ASIO4ALL', UpperCase(string(paDeviceInfo^.name))) = 1) then
+    begin
+      Log.LogWarn('Skipping "' + paDeviceInfo^.name + '", it blocks the sound output while recording. Use WASAPI instead', 'Portaudio.EnumDevices');
       continue;
     end;
 
@@ -667,6 +743,12 @@ begin
     paDevice.CaptureIdentity := VerifiedCaptureIdentity(stream, paDeviceInfo,
       paDevice.CaptureSerial, paDevice.CaptureModel, Attachment, paDevice.CapturePCM);
 {$ENDIF}
+{$IF Defined(MSWINDOWS)}
+    paDevice.IsWasapi := HostApiType = paWASAPI;
+    if (HostApiType = paASIO) then
+      ReadAsioChannelNames(paDevice, paDeviceIndex);
+{$IFEND}
+
     // close test-stream
     Pa_CloseStream(stream);
 
@@ -681,14 +763,119 @@ begin
   Result := true;
 end;
 
+{$IF Defined(MSWINDOWS) or (Defined(UNIX) and not Defined(DARWIN))}
+{**
+ * True if the loaded PortAudio library contains a host API. Each host API
+ * exports its own Pa<Api>_* functions, so this needs no Pa_Initialize (which
+ * would load every ASIO driver). E.g. the AppImage's PortAudio has no JACK.
+ * If the library cannot be inspected, the host API is assumed to be there.
+ *}
+function HostApiInLibrary(const Symbol: AnsiString): boolean;
+{$IF Defined(MSWINDOWS)}
+var
+  Lib: HMODULE;
+begin
+  Lib := GetModuleHandle(PChar(LibName));
+  Result := (Lib = 0) or (GetProcAddress(Lib, 'Pa_Initialize') = nil) or
+      (GetProcAddress(Lib, PAnsiChar(Symbol)) <> nil);
+end;
+{$ELSE}
+var
+  Lib: Pointer;
+begin
+  // the program's handle also finds the symbols of its libraries
+  Lib := dlopen(nil, RTLD_LAZY);
+  if (Lib = nil) then
+  begin
+    Result := true;
+    Exit;
+  end;
+  Result := (dlsym(Lib, 'Pa_Initialize') = nil) or (dlsym(Lib, PAnsiChar(Symbol)) <> nil);
+  dlclose(Lib);
+end;
+{$IFEND}
+
+procedure AddIfInLibrary(var Ids: TAudioInputBackendIds; const Id: UTF8String; const Symbol: AnsiString);
+begin
+  if HostApiInLibrary(Symbol) then
+  begin
+    SetLength(Ids, Length(Ids)+1);
+    Ids[High(Ids)] := Id;
+  end
+  else
+    Log.LogStatus('PortAudio library has no ' + Id + ', not offered', 'PortAudio');
+end;
+{$IFEND}
+
+function TAudioInput_Portaudio.GetBackendIds(): TAudioInputBackendIds;
+begin
+  // Listing choices only checks exports. Starting any PortAudio backend
+  // initializes all host APIs in the library, including ASIO on Windows.
+  Result := nil;
+{$IF Defined(MSWINDOWS)}
+  AddIfInLibrary(Result, AUDIO_INPUT_PORTAUDIO_WASAPI, 'PaWasapi_GetFramesPerHostBuffer');
+  AddIfInLibrary(Result, AUDIO_INPUT_PORTAUDIO_ASIO, 'PaAsio_ShowControlPanel');
+{$ELSEIF Defined(DARWIN)}
+  SetLength(Result, 1);
+  Result[0] := AUDIO_INPUT_PORTAUDIO_COREAUDIO;
+{$ELSEIF Defined(UNIX)}
+  AddIfInLibrary(Result, AUDIO_INPUT_PORTAUDIO_ALSA, 'PaAlsa_EnableRealtimeScheduling');
+  AddIfInLibrary(Result, AUDIO_INPUT_PORTAUDIO_JACK, 'PaJack_SetClientName');
+{$IFEND}
+end;
+
+function HostApiTypeOf(const Id: UTF8String; out HostApi: TPaHostApiTypeId): boolean;
+begin
+  Result := true;
+  if (Id = AUDIO_INPUT_PORTAUDIO_WASAPI) then
+    HostApi := paWASAPI
+  else if (Id = AUDIO_INPUT_PORTAUDIO_ASIO) then
+    HostApi := paASIO
+  else if (Id = AUDIO_INPUT_PORTAUDIO_ALSA) then
+    HostApi := paALSA
+  else if (Id = AUDIO_INPUT_PORTAUDIO_JACK) then
+    HostApi := paJACK
+  else if (Id = AUDIO_INPUT_PORTAUDIO_COREAUDIO) then
+    HostApi := paCoreAudio
+  else
+    Result := false;
+end;
+
+function TAudioInput_Portaudio.SelectBackend(const Id: UTF8String): boolean;
+begin
+  Result := HostApiTypeOf(Id, HostApiType);
+end;
+
+function TAudioInput_Portaudio.BackendKnownUnavailable(const Id: UTF8String; out Reason: UTF8String): boolean;
+var
+  HostApi: TPaHostApiTypeId;
+begin
+  Reason := '';
+  Result := false;
+  // Only while PortAudio runs (for another host API) its host API list is
+  // known. Starting PortAudio just to check would e.g. load every ASIO driver.
+  if not Initialized or not HostApiTypeOf(Id, HostApi) then
+    Exit;
+  if (Pa_HostApiTypeIdToHostApiIndex(HostApi) < 0) then
+  begin
+    Reason := Language.Translate('AUDIO_INPUT_ERROR_HOSTAPI_MISSING');
+    Result := true;
+  end;
+end;
+
 function TAudioInput_Portaudio.InitializeRecord(ScanMode: TAudioInputScanMode): boolean;
 begin
   Result := false;
+  LastError := '';
   AudioCore := TAudioCore_Portaudio.GetInstance();
 
   // initialize portaudio
   if (not AudioCore.Initialize()) then
-     Exit;
+  begin
+    LastError := AudioCore.LastErrorText;
+    Exit;
+  end;
+  Initialized := true;
   PrepareDeviceScan(ScanMode);
   Result := EnumDevices();
 end;
@@ -696,8 +883,10 @@ end;
 function TAudioInput_Portaudio.FinalizeRecord: boolean;
 begin
   CaptureStop;
-  if assigned(AudioCore) then
+  // FinalizeMedia finalizes every input module, also ones never initialized
+  if Initialized and assigned(AudioCore) then
      AudioCore.Terminate();
+  Initialized := false;
   Result := inherited FinalizeRecord();
 end;
 

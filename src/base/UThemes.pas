@@ -224,7 +224,7 @@ type
     FadeTexPos: integer;
 
     Alpha: real;
-    FocusWidth, FocusInset, FocusRadius: real;
+    FocusWidth, FocusInset, FocusRadius, CornerRadius: real;
     FocusColR, FocusColG, FocusColB, FocusAlpha: real;
     FocusDuration: integer;
 
@@ -258,6 +258,7 @@ type
     TextSize: integer;
     ArrowW: integer;
     ArrowH: integer;
+    ArrowAreaPercent: single;
 
     showArrows:boolean;
     oneItemOnly:boolean;
@@ -707,6 +708,13 @@ type
   TThemeOptionsSub = class(TThemeBasic)
     Area:               TThemePosition;
     WidgetVSpacing:     integer;
+    GridColumns, GridY, GridHeight, GridGap, GridRowHeight, GridRowGap: integer;
+    GridTextSize, GridSectionGap, GridMinSize, GridPadding, GridSkipX: integer;
+    GridValuePercent, GridBackGap, GridArrowInset, GridSubmenuInset: integer;
+    GridHeaderIntensity, GridHiddenAlpha: real;
+    GridButtonBack: TThemeButton;
+    GridDetailText: TThemeText;
+    SetupLegendOffset, SetupLegendGap, RegularBackWidth: integer;
     ScrollBar:          TThemeScrollBar;
     SelectS:            TThemeSelectSlide;
     Button:             TThemeButton;
@@ -753,6 +761,7 @@ type
       SlideGenre:          TThemeSelectSlide;
       SlideYear:           TThemeSelectSlide;
       SlideCreator:        TThemeSelectSlide;
+      CompactMedia:        boolean;
       SlideMP3:            TThemeSelectSlide;
       SlideCover:          TThemeSelectSlide;
       SlideBackground:     TThemeSelectSlide;
@@ -1235,6 +1244,7 @@ type
     SongJumpto:       TThemeSongJumpTo;
     DuplicateSongs: TThemeDuplicateSongs;
     BoldSelection: boolean;
+    ArrowPadding: single;
     SongProblemIndicator: TThemeStatic;
     //Party Screens:
     PartyNewRound:    TThemePartyNewRound;
@@ -2153,6 +2163,8 @@ begin
     OpenFile(ThemeNum);
     LoadKeycapFooter;
     BoldSelection := ReadBool(GetSectionList('Selection'), 'Bold', false);
+    ArrowPadding := EnsureRange(ReadFloat(GetSectionList('Selection'),
+      'ArrowPaddingPercent', 0), 0.0, 50.0) / 100;
     DefaultButtonAlpha := 0.9;
     for I := High(BaseThemeInis) downto Low(BaseThemeInis) do
       DefaultButtonAlpha := StrToFloatDef(
@@ -2671,6 +2683,7 @@ begin
       ThemeLoadSelectSlide(EditSub.SlideGenre, 'EditSubGenre');
       ThemeLoadSelectSlide(EditSub.SlideYear, 'EditSubYear');
       ThemeLoadSelectSlide(EditSub.SlideCreator, 'EditSubCreator');
+      EditSub.CompactMedia := ReadBool(GetSectionList('EditSubMP3'), 'CompactMedia', false);
       ThemeLoadSelectSlide(EditSub.SlideMP3, 'EditSubMP3');
       ThemeLoadSelectSlide(EditSub.SlideCover, 'EditSubSlideCover');
       ThemeLoadSelectSlide(EditSub.SlideBackground, 'EditSubSlideBackground');
@@ -3586,11 +3599,36 @@ end;
 
 procedure TTheme.ThemeLoadOptionsSub;
 var
+  Grid: TThemeSectionList;
   IniFile: TMemIniFile;
 begin
   ThemeLoadBasic(OptionsSub, 'OptionsSub');
   ThemeLoadPosition(OptionsSub.Area, 'OptionsSubArea');
   IniFile := ResolveThemeFile('OptionsSubArea');
+  Grid := GetSectionList('OptionsSubGrid');
+  with OptionsSub do
+  begin
+    SetupLegendOffset := ReadInteger(Grid, 'SetupLegendOffset', 100);
+    SetupLegendGap := ReadInteger(Grid, 'SetupLegendGap', 8);
+    RegularBackWidth := ReadInteger(Grid, 'RegularBackWidth', 0);
+    GridColumns := ReadInteger(Grid, 'Columns', 1);
+    GridY := ReadInteger(Grid, 'Y', Area.Y);
+    GridHeight := ReadInteger(Grid, 'H', Area.H);
+    GridGap := ReadInteger(Grid, 'ColumnGap', 14);
+    GridRowHeight := ReadInteger(Grid, 'RowHeight', 24);
+    GridRowGap := ReadInteger(Grid, 'RowGap', 3);
+    GridTextSize := ReadInteger(Grid, 'TextSize', 20);
+    GridSectionGap := ReadInteger(Grid, 'SectionGap', 0);
+    GridMinSize := EnsureRange(ReadInteger(Grid, 'MinTextSize', 14), 10, 40);
+    GridPadding := EnsureRange(ReadInteger(Grid, 'Padding', 7), 0, 30);
+    GridSkipX := EnsureRange(ReadInteger(Grid, 'SkipX', 5), 0, 30);
+    GridValuePercent := EnsureRange(ReadInteger(Grid, 'ValuePercent', 41), 25, 70);
+    GridBackGap := EnsureRange(ReadInteger(Grid, 'BackGap', 7), 0, 40);
+    GridArrowInset := EnsureRange(ReadInteger(Grid, 'ArrowInset', 5), 0, 40);
+    GridSubmenuInset := EnsureRange(ReadInteger(Grid, 'SubmenuInset', 20), 0, 50);
+    GridHeaderIntensity := EnsureRange(ReadFloat(Grid, 'HeaderIntensity', 1), 0.0, 1.0);
+    GridHiddenAlpha := EnsureRange(ReadFloat(Grid, 'HiddenEyeAlpha', 1), 0.0, 1.0);
+  end;
   OptionsSub.WidgetVSpacing := IniFile.ReadInteger('OptionsSubArea', 'WidgetVSpacing', 1);
   OptionsSub.ButtonBackVSpacing := IniFile.ReadInteger('OptionsSubArea', 'ButtonBackVSpacing', 1);
   IniFile := ResolveThemeFile('OptionsSubScrollBar');
@@ -3606,6 +3644,14 @@ begin
   ThemeLoadtext(OptionsSub.TextWhereAmI, 'OptionsSubTextWhereAmI');
   ThemeLoadButton(OptionsSub.Button, 'OptionsSubButton');
   ThemeLoadButton(OptionsSub.ButtonBack, 'OptionsSubButtonExit');
+  if Length(GetSectionList('OptionsSubGridDetail')) > 0 then
+    ThemeLoadText(OptionsSub.GridDetailText, 'OptionsSubGridDetail')
+  else
+    OptionsSub.GridDetailText := OptionsSub.TextDescription;
+  if Length(GetSectionList('OptionsSubGridButtonExit')) > 0 then
+    ThemeLoadButton(OptionsSub.GridButtonBack, 'OptionsSubGridButtonExit')
+  else
+    OptionsSub.GridButtonBack := OptionsSub.ButtonBack;
   ThemeLoadStatics(OptionsSub.LegendStatic, 'OptionsSubLegendStatic');
   ThemeLoadTexts(OptionsSub.LegendText, 'OptionsSubLegendText');
 end;
@@ -4018,6 +4064,7 @@ var
   SectionList: TThemeSectionList;
 begin
   ThemeButton.FocusWidth := 0;
+  ThemeButton.CornerRadius := 0;
   if SectionExists(Name, Enabled) and (not Enabled) then
   begin
     SetLength(ThemeButton.Text, 0);
@@ -4098,7 +4145,9 @@ begin
 
   ThemeButton.FocusWidth := Max(0, ReadFloat(SectionList, 'FocusWidth', 0));
   ThemeButton.FocusInset := ReadFloat(SectionList, 'FocusInset', 0);
-  ThemeButton.FocusRadius := Max(0, ReadFloat(SectionList, 'FocusRadius', 0));
+  ThemeButton.CornerRadius := EnsureRange(ReadFloat(SectionList, 'CornerRadius', 0), 0.0, 0.5);
+  // A missing outline radius follows the fill. Explicit zero keeps square corners.
+  ThemeButton.FocusRadius := ReadFloat(SectionList, 'FocusRadius', -1);
   ThemeButton.FocusDuration := EnsureRange(ReadInteger(SectionList, 'FocusDuration', 0), 0, 2000);
   ThemeButton.FocusAlpha := EnsureRange(ReadFloat(SectionList, 'FocusAlpha', 1), 0.0, 1.0);
   ThemeButton.FocusColR := ThemeButton.ColR;
@@ -4171,6 +4220,8 @@ begin
   ThemeSelectS.TextSize := ReadInteger(SectionList, 'TextSize', 30);
   ThemeSelectS.ArrowW := ReadInteger(SectionList, 'ArrowW', 0);
   ThemeSelectS.ArrowH := ReadInteger(SectionList, 'ArrowH', 0);
+  ThemeSelectS.ArrowAreaPercent := EnsureRange(ReadFloat(SectionList, 'ArrowAreaPercent',
+    ReadFloat(GetSectionList('SelectArrowAreaPercent'), ThemeSelectS.TexSBG, 0)), 0.0, 50.0);
 
   ThemeSelectS.SkipX := ReadInteger(SectionList, 'SkipX', 0);
 

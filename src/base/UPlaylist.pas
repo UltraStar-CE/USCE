@@ -45,6 +45,7 @@ type
   TPlaylistItem = record
     Artist: UTF8String;
     Title:  UTF8String;
+    UnresolvedLine: UTF8String;
     SongID: Integer;
   end;
 
@@ -69,6 +70,7 @@ type
     private
       SongOrderDirty: Boolean;
       function  FindSongIndexByNames(const Artist, Title: UTF8String): Integer;
+      procedure ResolveItem(var Item: TPlaylistItem);
       function  PlaylistContainsSongID(const iPlaylist: Cardinal; const SongID: Integer): Boolean;
       procedure MoveSongIndex(const OldIndex, NewIndex: Integer);
       procedure ApplyPlaylistOrder(Index: Cardinal);
@@ -107,6 +109,8 @@ type
       procedure   MoveItem(const iItem, iNewItem: Cardinal; const iPlaylist: Integer = -1; const RefreshDisplay: boolean = true); overload;
 
       procedure   GetNames(var PLNames: array of UTF8String);
+      function    AvailableItemIndex(PlaylistIndex, Position: Integer): Integer;
+      function    NextAvailableSong(SongID: Integer): Integer;
       function    GetIndexbySongID(const SongID: Cardinal; const iPlaylist: Integer = -1): Integer;
     end;
 
@@ -128,6 +132,7 @@ uses
   UMain,
   UFilesystem,
   UFolderFilter,
+  UPlaylistName,
   UGraphic,
   UThemes,
   UUnicodeUtils;
@@ -240,29 +245,15 @@ end;
 //----------
 function TPlayListManager.LoadPlayList(Index: Cardinal; const Filename: IPath): Boolean;
 
-  function FindSong(Artist, Title: UTF8String): Integer;
-  var I: Integer;
-  begin
-    Result := -1;
-
-    For I := low(CatSongs.Song) to high(CatSongs.Song) do
-    begin
-      if (CatSongs.Song[I].Title = Title) and (CatSongs.Song[I].Artist = Artist) then
-      begin
-        Result := I;
-        Break;
-      end;
-    end;
-  end;
-
 var
   TextStream: TTextFileStream;
   Line: UTF8String;
-  PosDelimiter: Integer;
-  SongID: Integer;
+  PosDelimiter, FirstColon: Integer;
   Len: Integer;
   FilenameAbs: IPath;
+  InSongList, Header: boolean;
 begin
+  InSongList := false;
   //Load File
   try
     FilenameAbs := PlaylistPath.Append(Filename);
@@ -287,11 +278,29 @@ begin
   begin
     if (Length(Line) > 0) then
     begin
-      PosDelimiter := UTF8Pos(':', Line);
-      if (PosDelimiter <> 0) then
+      if SameText(Trim(Line), '#Songs:') then
       begin
-        //Comment or Name String
-        if (Line[1] = '#') then
+        InSongList := true;
+        Continue;
+      end;
+
+      // SavePlayList writes "Artist : Title". In the song section an artist
+      // may start with # or contain a colon. Keep compact legacy entries too.
+      FirstColon := UTF8Pos(':', Line);
+      Header := Line[1] = '#';
+      PosDelimiter := 0;
+      if InSongList then
+        PosDelimiter := UTF8Pos(' : ', Line);
+      if PosDelimiter > 0 then
+      begin
+        Inc(PosDelimiter);
+        Header := false;
+      end
+      else
+        PosDelimiter := FirstColon;
+      if PosDelimiter <> 0 then
+      begin
+        if Header then
         begin
           //Found Name Value
           if (Uppercase(Trim(copy(Line, 2, PosDelimiter - 2))) = 'NAME') then
@@ -307,18 +316,20 @@ begin
         //Song Entry
         else
         begin
-          SongID := FindSong(Trim(copy(Line, 1, PosDelimiter - 1)), Trim(copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter)));
-          if (SongID <> -1) then
+          // Keep the entry in file order even if its drive is offline.
+          // ReindexAllPlaylists resolves SongID = -1 when the song returns.
+          Len := Length(PlayLists[Index].Items);
+          SetLength(PlayLists[Index].Items, Len + 1);
+          with PlayLists[Index].Items[Len] do
           begin
-            Len := Length(PlayLists[Index].Items);
-            SetLength(PlayLists[Index].Items, Len + 1);
-
-            PlayLists[Index].Items[Len].SongID := SongID;
-
-            PlayLists[Index].Items[Len].Artist := Trim(copy(Line, 1, PosDelimiter - 1));
-            PlayLists[Index].Items[Len].Title  := Trim(copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter));
-          end
-          else Log.LogError('Could not find Song in Playlist: ' + PlayLists[Index].Filename.ToNative + ', ' + Line);
+            Artist := Trim(Copy(Line, 1, PosDelimiter - 1));
+            Title := Trim(Copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter));
+            // Either the artist contains a colon or a compact legacy entry
+            // contains " : " in its title. Retain the line until a match.
+            if (FirstColon < PosDelimiter) and (Line[1] <> '#') then
+              UnresolvedLine := Line;
+          end;
+          ResolveItem(PlayLists[Index].Items[Len]);
         end;
       end;
     end;
@@ -375,35 +386,43 @@ begin
     Exit;
 
   // open file for rewriting
-  TextStream := nil;
   try
     TextStream := TMemTextFileStream.Create(PlaylistFile, fmCreate);
-    // Write version (not nessecary but helpful)
-    TextStream.WriteLine('######################################');
-    TextStream.WriteLine('#UltraStar Community Edition Playlist Format v1.0');
-    TextStream.WriteLine(Format('#Playlist %s with %d Songs.',
-                         [ Playlists[Index].Name, Length(Playlists[Index].Items) ]));
-    TextStream.WriteLine('######################################');
+    try
+      // Write version (not nessecary but helpful)
+      TextStream.WriteLine('######################################');
+      TextStream.WriteLine('#UltraStar Community Edition Playlist Format v1.0');
+      TextStream.WriteLine(Format('#Playlist %s with %d Songs.',
+                           [ Playlists[Index].Name, Length(Playlists[Index].Items) ]));
+      TextStream.WriteLine('######################################');
 
-    // Write name information
-    TextStream.WriteLine('#Name: ' + Playlists[Index].Name);
-    // Write playlist order information
-    if Playlists[Index].FixedOrder then
-      TextStream.WriteLine('#FixedOrder: On')
-    else
-      TextStream.WriteLine('#FixedOrder: Off');
+      // Write name information
+      TextStream.WriteLine('#Name: ' + Playlists[Index].Name);
+      // Write playlist order information
+      if Playlists[Index].FixedOrder then
+        TextStream.WriteLine('#FixedOrder: On')
+      else
+        TextStream.WriteLine('#FixedOrder: Off');
 
-    // Write song information
-    TextStream.WriteLine('#Songs:');
+      // Write song information
+      TextStream.WriteLine('#Songs:');
 
-    for I := 0 to high(Playlists[Index].Items) do
-    begin
-      TextStream.WriteLine(Playlists[Index].Items[I].Artist + ' : ' + Playlists[Index].Items[I].Title);
+      for I := 0 to high(Playlists[Index].Items) do
+      begin
+        with Playlists[Index].Items[I] do
+          if UnresolvedLine <> '' then
+            TextStream.WriteLine(UnresolvedLine)
+          else
+            TextStream.WriteLine(Artist + ' : ' + Title);
+      end;
+    finally
+      // This memory stream opens and writes the file when freed.
+      TextStream.Free;
     end;
   except
     Log.LogError('Could not write Playlistfile "' + Playlists[Index].Name + '"');
+    Exit;
   end;
-  TextStream.Free;
   Playlists[Index].LastRead := FileAge(PlaylistFile.ToNative);
 end;
 
@@ -439,9 +458,7 @@ begin
   begin
     SongIdx := PlayLists[Index].Items[I].SongID;
     if (SongIdx >= 0) and (SongIdx <= High(CatSongs.Song)) then
-      CatSongs.Song[SongIdx].Visible := True
-    else
-      Log.LogError('Playlist entry has invalid SongID after reordering: ' + Playlists[Index].Items[I].Artist + ' - ' + Playlists[Index].Items[I].Title);
+      CatSongs.Song[SongIdx].Visible := True;
   end;
 
   CatSongs.ResetVisibleIndexCache;
@@ -575,8 +592,8 @@ end;
 //----------
 function TPlayListManager.AddPlaylist(const Name: UTF8String): cardinal;
 var
-  I: Integer;
-  PlaylistFile: IPath;
+  I, StemLimit: Integer;
+  Filename: IPath;
 begin
   Result := Length(Playlists);
   SetLength(Playlists, Result + 1);
@@ -594,14 +611,19 @@ begin
   // clear playlist items
   SetLength(Playlists[Result].Items, 0);
 
-  I := 1;
-  PlaylistFile := PlaylistPath.Append(Name + '.upl');
-  while (PlaylistFile.Exists) do
-  begin
+  // Check exactly the leaf name SavePlayList will write. Keep Name for #Name.
+  StemLimit := MaxPlaylistStemBytes;
+  {$IFDEF MSWINDOWS}
+  // Allow for MAX_PATH, the terminating NUL, .upl and a device-name prefix.
+  I := 260 - 1 - 4 - 1 - Length(PlaylistPath.GetAbsolutePath.AppendPathDelim.ToWide);
+  if I < StemLimit then StemLimit := I;
+  {$ENDIF}
+  I := 0;
+  repeat
     Inc(I);
-    PlaylistFile := PlaylistPath.Append(Name + InttoStr(I) + '.upl');
-  end;
-  Playlists[Result].Filename := PlaylistFile.GetName;
+    Filename := Path(PlaylistFileStem(Name, I, StemLimit) + '.upl');
+  until not PlaylistPath.Append(Filename).Exists;
+  Playlists[Result].Filename := Filename;
 
   //Save new Playlist
   SavePlayList(Result);
@@ -1010,6 +1032,38 @@ begin
     PLNames[I] := Playlists[I].Name;
 end;
 
+// Remote playlist positions count only playable rows.
+function TPlaylistManager.AvailableItemIndex(PlaylistIndex, Position: Integer): Integer;
+var
+  I: Integer;
+begin
+  Result := -1;
+  if (PlaylistIndex < 0) or (PlaylistIndex > High(Playlists)) or (Position < 0) then Exit;
+  for I := 0 to High(Playlists[PlaylistIndex].Items) do
+  begin
+    if Playlists[PlaylistIndex].Items[I].SongID < 0 then Continue;
+    if Position = 0 then Exit(I);
+    Dec(Position);
+  end;
+end;
+
+function TPlaylistManager.NextAvailableSong(SongID: Integer): Integer;
+var
+  Start, I: Integer;
+begin
+  Result := -1;
+  if (SongID < 0) or (CurPlaylist < 0) or (CurPlaylist > High(Playlists)) then Exit;
+  Start := GetIndexbySongID(SongID);
+  if Start < 0 then Exit;
+  I := Start;
+  repeat
+    I := (I + 1) mod Length(Playlists[CurPlaylist].Items);
+    Result := Playlists[CurPlaylist].Items[I].SongID;
+    if (Result >= 0) and (Result <= High(CatSongs.Song)) then Exit;
+  until I = Start;
+  Result := -1;
+end;
+
 //----------
 //GetIndexbySongID - Returns Index in the specified Playlist of the given Song
 //----------
@@ -1110,22 +1164,36 @@ begin
     end;
 end;
 
+procedure TPlayListManager.ResolveItem(var Item: TPlaylistItem);
+var
+  FirstColon: Integer;
+  LegacyArtist, LegacyTitle: UTF8String;
+begin
+  Item.SongID := FindSongIndexByNames(Item.Artist, Item.Title);
+  if Item.UnresolvedLine = '' then Exit;
+  if Item.SongID < 0 then
+  begin
+    FirstColon := UTF8Pos(':', Item.UnresolvedLine);
+    LegacyArtist := Trim(Copy(Item.UnresolvedLine, 1, FirstColon - 1));
+    LegacyTitle := Trim(Copy(Item.UnresolvedLine, FirstColon + 1, MaxInt));
+    Item.SongID := FindSongIndexByNames(LegacyArtist, LegacyTitle);
+    if Item.SongID < 0 then Exit;
+    Item.Artist := LegacyArtist;
+    Item.Title := LegacyTitle;
+  end;
+  Item.UnresolvedLine := '';
+end;
+
 procedure TPlayListManager.ReindexAllPlaylists;
 var
-  P, I, NewIndex: Integer;
+  P, I: Integer;
 begin
   // The caller has rebuilt the catalog in its normal order.
   SongOrderDirty := False;
   for P := 0 to High(Playlists) do
   begin
     for I := 0 to High(Playlists[P].Items) do
-    begin
-      NewIndex := FindSongIndexByNames(Playlists[P].Items[I].Artist,
-                                       Playlists[P].Items[I].Title);
-      if NewIndex = -1 then
-        Log.LogError('Could not reindex playlist entry: ' + Playlists[P].Items[I].Artist + ' - ' + Playlists[P].Items[I].Title);
-      Playlists[P].Items[I].SongID := NewIndex;
-    end;
+      ResolveItem(Playlists[P].Items[I]);
   end;
 end;
 
@@ -1165,6 +1233,15 @@ var
       LeftSong := CatSongs.Song[Left.SongID];
     if (Right.SongID >= 0) and (Right.SongID <= High(CatSongs.Song)) then
       RightSong := CatSongs.Song[Right.SongID];
+
+    // Missing entries still have an artist and title, but no library
+    // metadata. Keep them together after songs with known sort keys.
+    if (Order in [psoEdition, psoGenre, psoLanguage]) and
+       (Assigned(LeftSong) <> Assigned(RightSong)) then
+    begin
+      if Assigned(LeftSong) then Exit(-1);
+      Exit(1);
+    end;
 
     case Order of
       psoArtist:

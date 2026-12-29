@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {validateFiles, validateResult, openDraft, upstreamDelta, unrecordedDelta, prepare, publish, trackUpstream, upstreamAuthorCredit} = require('./usce-automation.cjs');
 
-test('upstream credit mentions verified logins, including maintainers, without guessing from names', () => {
-  assert.equal(upstreamAuthorCredit({authorLogin: 'complexlogic', author: {name: 'Different Name'}}), '@complexlogic');
-  assert.equal(upstreamAuthorCredit({authorLogin: 'contributor-name'}), '@contributor-name');
+test('upstream credit identifies the source without notifying contributors', () => {
+  assert.equal(upstreamAuthorCredit({authorLogin: 'complexlogic', author: {name: 'Different Name'}}), '`complexlogic`');
+  assert.equal(upstreamAuthorCredit({authorLogin: 'contributor-name'}), '`contributor-name`');
   assert.equal(upstreamAuthorCredit({author: {name: 'Source Author'}}), 'Source Author');
   assert.equal(upstreamAuthorCredit({authorLogin: 'invalid login', author: {name: 'Source Author'}}), 'Source Author');
 });
@@ -207,11 +207,12 @@ test('upstream candidate proposals name the source author and retain the credit 
     createRef: async () => ({}),
   }}};
   const task = {kind: 'upstream', base: {branch: 'main', sha: 'base', tree: 'tree'},
-    input: {sha: 'a'.repeat(40), source: 'https://github.com/upstream/commit/a', author: {name: 'Source Author'}}};
+    input: {sha: 'a'.repeat(40), source: 'https://github.com/upstream/repo/commit/a', author: {name: 'Source Author'}}};
   await publish({github, context: {repo: {owner: 'o', repo: 'USCE'}}, core: {notice: () => {}}},
     JSON.stringify(task), JSON.stringify({summary: 'Adapt song loading', validation: 'Not run', files: [{path: 'doc/a.md', content: 'change'}]}));
   assert.match(proposal.body, /Upstream author: Source Author/);
-  assert.match(proposal.body, /retain original authorship and credit in adaptation commits/);
+  assert.match(proposal.body, /Record USCE adaptations separately/);
+  assert.ok(proposal.body.includes('https://redirect.github.com/upstream/repo/commit/a'));
   task.input.author.name = 'Fixes #123';
   proposal = undefined;
   await assert.rejects(publish({github, context: {repo: {owner: 'o', repo: 'USCE'}}, core: {notice: () => {}}},

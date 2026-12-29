@@ -1,0 +1,36 @@
+name: Warm macOS build caches
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - dists/macos/tasks.sh
+      - dists/macos/*.patch
+      - dists/macos/make_fpc.sh
+      - .github/actions/mac-toolchain/action.yml
+      - .github/workflows/warm-mac.yml
+      - .github/workflows/platform-builds.yml
+permissions:
+  contents: read
+jobs:
+  warm:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        # The normal main build already populates macos-15 on push.
+        runner: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-15","macos-26","xcode-27"]' || '["macos-26","xcode-27"]') }}
+    runs-on: ${{ matrix.runner }}
+    concurrency:
+      group: warm-mac-${{ matrix.runner }}
+      cancel-in-progress: false
+    env:
+      DEPLOYMENT_TARGET_ARM64: '11.0'
+      DEPLOYMENT_TARGET_X86_64: '10.15'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/mac-toolchain
+        with:
+          arch: arm64

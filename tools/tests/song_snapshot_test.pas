@@ -8,6 +8,9 @@ begin
   try
     for I := 0 to 104 do Songs.Add(TJSONObject.Create(['songId', I,
       'title', 'Test', 'audioPath', 'private.wav']));
+    Songs.Objects[0].Add('coverPath', '/private/image.jpg');
+    Songs.Objects[1].Add('coverPath', '');
+    Songs.Objects[2].Add('coverPath', '/private/other.dat');
     Snapshot.Replace(Songs);
     OriginalId := Snapshot.Id;
     Assert(Snapshot.Count = 105);
@@ -15,6 +18,11 @@ begin
     try
       Assert(Page.Count = 100);
       Assert(Pos('private.wav', Page.AsJSON) = 0);
+      Assert(Pos('private/', Page.AsJSON) = 0);
+      Assert(Page.Objects[0].Get('coverAvailable', false));
+      Assert(not Page.Objects[1].Get('coverAvailable', false));
+      Assert(not Page.Objects[2].Get('coverAvailable', false));
+      Assert(Songs.Objects[0].Get('coverPath', '') = '/private/image.jpg');
       Assert(TJSONObject(Songs.Items[0]).Get('audioPath', '') = 'private.wav');
     finally Page.Free; end;
     Page := Snapshot.Chunk(100, 100);

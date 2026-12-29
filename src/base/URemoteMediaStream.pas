@@ -7,11 +7,12 @@ uses Classes, SysUtils;
 type
  TRemoteMediaStream = class
  private
-  FStream: THandleStream;
+  FStream: TStream;
   FHandle: THandle;
   FRemaining, FStart, FTotal: int64;
  public
-  constructor Create(const ResolvedPath: string; RangeStart: int64 = 0; RangeEnd: int64 = -1);
+  constructor Create(const ResolvedPath: string; RangeStart: int64 = 0; RangeEnd: int64 = -1; IsCover: boolean = false);
+  constructor CreatePage(const Data: RawByteString);
   destructor Destroy; override;
   function ReadChunk: RawByteString;
   property Remaining: int64 read FRemaining;
@@ -19,8 +20,9 @@ type
   property Total: int64 read FTotal;
  end;
 implementation
-{$IFDEF MSWINDOWS}uses Windows;{$ENDIF}
-constructor TRemoteMediaStream.Create(const ResolvedPath: string; RangeStart, RangeEnd: int64);
+uses URemoteCover{$IFDEF MSWINDOWS}, Windows{$ENDIF};
+constructor TRemoteMediaStream.Create(const ResolvedPath: string; RangeStart, RangeEnd: int64; IsCover: boolean);
+var Thumb: TMemoryStream;
 begin
  inherited Create;
  FHandle := THandle(-1);
@@ -34,6 +36,14 @@ begin
  {$ENDIF}
  if FHandle = THandle(-1) then raise EFOpenError.Create('cannot_open_media');
  FStream := THandleStream.Create(FHandle);
+ if IsCover then
+ begin
+  Thumb := CoverThumbnail(FStream, ResolvedPath);
+  FStream.Free;
+  FStream := Thumb;
+  FileClose(FHandle);
+  FHandle := THandle(-1);
+ end;
  FTotal := FStream.Size;
  if (RangeStart > FTotal) or ((RangeStart = FTotal) and (FTotal <> 0)) then
   raise ERangeError.Create('invalid_media_range');
@@ -43,6 +53,16 @@ begin
  FStart := RangeStart;
  FRemaining := RangeEnd - RangeStart + 1;
  FStream.Position := RangeStart;
+end;
+constructor TRemoteMediaStream.CreatePage(const Data: RawByteString);
+begin
+ inherited Create;
+ FHandle := THandle(-1);
+ FStream := TMemoryStream.Create;
+ FTotal := Length(Data);
+ FRemaining := FTotal;
+ if FTotal > 0 then FStream.WriteBuffer(Data[1], Length(Data));
+ FStream.Position := 0;
 end;
 destructor TRemoteMediaStream.Destroy;
 begin

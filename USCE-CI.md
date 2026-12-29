@@ -46,10 +46,26 @@ still waits for a successful native build.
 
 As a fallback, a scheduled workflow checks open PRs and the latest code build on `main`
 twice an hour. It leaves queued and running builds alone. After a confirmed
-allocation failure, the next scheduled attempt can start at least 50 minutes after the
-previous attempt started and at least 30 minutes after GitHub reported the
-failure. The second delay doubles on later attempts, up to 24 hours.
+allocation failure, a run is eligible once 30 minutes have elapsed since the
+attempt started. Each scheduled pass retries up to three eligible builds,
+oldest first. The delay stays the same on later attempts.
 A documentation-only update to `main` keeps the preceding code build eligible.
+
+On changes to the Mac toolchain scripts or workflows, the normal `main`
+build populates the macOS 15 cache. **Warm macOS build caches** runs the
+same ARM library and compiler steps on macOS 26 and Xcode 27. Run it
+manually on `main` to fill missing caches for all three runners. Each host
+version has its own compiled caches. Libraries are saved before FPC builds
+and both caches survive later packaging failures. PR caches remain local
+to their PR. Protected candidate builds use no shared caches.
+
+On a compiled dependency cache miss, the Mac build checks the source
+archives against their pinned SHA-256 digests and caches the downloads before
+compilation. The archives can be reused across Mac runner versions and CPU
+targets. If GitHub fails or sends incorrect data, the build can fetch OpenCV
+from Fossies and PortAudio from Debian. Each source has a pinned SHA-256.
+When updating either dependency, verify the mirror matches the new source
+tree or remove the mirror and its digest together.
 
 New validation runs queue separately or wait in the workflow's pending queue.
 They leave running jobs and earlier queued jobs in place.
@@ -64,7 +80,7 @@ revision. Candidate build jobs run separately from publication, without shared
 dependency caches or repository write access. Missing or ambiguous results do
 not count as passing checks. A human reviews the results before merging.
 
-Dispatch `candidate-validation.yml` at the protected `ci-validation-v5` tag
+Dispatch `candidate-validation.yml` at the protected `ci-validation-v6` tag
 and supply the candidate revision as its `ref` input. Both the build workflow
 and status publisher come from the tag. Before starting any builds the resolver
 checks those files against the default branch. For example, an older Windows

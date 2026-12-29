@@ -81,15 +81,15 @@
 {$IFEND}
 
 // audio config
+// SDL capture is always available. Keep native PortAudio playback on macOS.
+// PortAudio is an additional input the user can select (Options > Record).
+{$DEFINE UseSDLPlayback}
+{$DEFINE UseSDLInput}
 {$IF Defined(HavePortaudio)}
   {$IFDEF DARWIN}
     {$DEFINE UsePortaudioPlayback}
   {$ENDIF}
-  {$DEFINE UseSDLPlayback}
   {$DEFINE UsePortaudioInput}
-{$ELSE}
-  {$DEFINE UseSDLPlayback}
-  {$DEFINE UseSDLInput}
 {$IFEND}
 
 // ffmpeg config

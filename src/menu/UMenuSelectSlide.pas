@@ -42,11 +42,15 @@ uses
   URenderer;
 
 type
+  TVisibilityIcons = array[boolean] of TTexture;
   PSelectSlide = ^TSelectSlide;
   TSelectSlide = class(IMenuWidget)
     private
       SelectBool:       boolean;
       FocusOption: integer;
+      VisibilityFlag: ^boolean;
+      VisibilityIcons: TVisibilityIcons;
+      procedure DrawVisibility;
 
       function AdjustOptionTextToFit(OptText: UTF8String): UTF8String;
     public
@@ -72,6 +76,9 @@ type
       //For automatically Setting LineCount
       Lines: integer;
 
+      GridSize: integer;
+      FullWidth: boolean;
+      ArrowAreaPercent: single;
       //Arrows on/off
       showArrows: boolean;      //default is false
 
@@ -134,6 +141,7 @@ type
       function GetY(): single; override;
       function GetW(): single; override;
       function GetH(): single; override;
+      procedure PositionArrows;
       procedure SetSBGW(SBGWidth: single);
       function GetSBGW(): single;
 
@@ -165,10 +173,13 @@ type
       destructor Destroy; override;
 
       //Automatically Generate Lines (Texts)
+      procedure FitGridText;
       procedure genLines;
       procedure genLinesPositionY(TextOption: TText);
 
       function GetMouseOverArea: TMouseOverRect;
+      procedure BindVisibility(var Flag: boolean; const Icons: TVisibilityIcons);
+      procedure ToggleVisibility;
       function OnClick(X, Y: single): TMouseClickAction;
   end;
 
@@ -535,15 +546,65 @@ begin
       end;
     end;
   end;
+  if GridSize > 0 then FitGridText;
+end;
+
+procedure TSelectSlide.FitGridText;
+var
+  LabelWidth, ValueWidth: single;
+  procedure Fit(Item: TText; Limit: single);
+  var Size: integer;
+  begin
+    Item.SingleLineWidth := Max(1, Limit);
+    Size := GridSize;
+    SetFontFamily(0);
+    SetFontStyle(ftBold);
+    SetFontSize(Size);
+    while (Size > Min(GridSize, Theme.OptionsSub.GridMinSize)) and (TextWidth(Item.Text) > Limit) do
+    begin
+      Dec(Size);
+      SetFontSize(Size);
+    end;
+    Item.Size := Size;
+    Item.Y := Texture.Y + (Texture.H - Size) / 2;
+  end;
+begin
+  LabelWidth := Texture.X + Texture.W - Text.X - Theme.OptionsSub.GridPadding;
+  if Assigned(VisibilityFlag) then LabelWidth := LabelWidth - 1.4 * Texture.H;
+  Fit(Text, LabelWidth);
+  ValueWidth := TextureSBG.W - Theme.OptionsSub.GridPadding;
+  if showArrows then
+    ValueWidth := ValueWidth - 2 * Max(TextureSBG.W * ArrowAreaPercent / 100,
+      Max(Tex_SelectS_ArrowL.W, Tex_SelectS_ArrowR.W));
+  if Length(TextOpt) = 1 then Fit(TextOpt[0], ValueWidth);
+end;
+
+procedure TSelectSlide.PositionArrows;
+var
+  PanelWidth: single;
+
+  function Inset(ArrowWidth: single): single;
+  begin
+    // Narrow panels may push only transparent padding outside the field.
+    Result := Max((PanelWidth - ArrowWidth) / 2, -Theme.ArrowPadding * ArrowWidth);
+  end;
+begin
+  // Center each texture independently. Without end panels keep edge alignment.
+  PanelWidth := TextureSBG.W * ArrowAreaPercent / 100;
+  Tex_SelectS_ArrowL.X := TextureSBG.X;
+  Tex_SelectS_ArrowR.X := TextureSBG.X + TextureSBG.W - Tex_SelectS_ArrowR.W;
+  if PanelWidth > 0 then
+  begin
+    Tex_SelectS_ArrowL.X := Tex_SelectS_ArrowL.X + Inset(Tex_SelectS_ArrowL.W);
+    Tex_SelectS_ArrowR.X := Tex_SelectS_ArrowR.X - Inset(Tex_SelectS_ArrowR.W);
+  end;
 end;
 
 procedure TSelectSlide.SetX(PosX: single);
 begin
   Texture.X := PosX;
-  self.Tex_SelectS_ArrowL.X := PosX + Texture.W + SkipX;
-  self.Tex_SelectS_ArrowR.X := PosX + Texture.W + SkipX + SBGW - self.Tex_SelectS_ArrowR.W;
-
   TextureSBG.X := PosX + Texture.W + SkipX;
+  PositionArrows;
   Text.X := PosX + 20;
   self.PosX := PosX;
 end;
@@ -586,6 +647,7 @@ end;
 procedure TSelectSlide.SetSBGW(SBGWidth: single);
 begin
   TextureSBG.W := SBGWidth;
+  PositionArrows;
 end;
 
 function TSelectSlide.GetSBGW(): single;
@@ -603,6 +665,7 @@ begin
   
   if (TextureSBG.W > 0) then
   begin
+    if GridSize > 0 then Exit;
     if (showArrows) then
       MaxLen := TextureSBG.W - MinSideSpacing * 2
     else
@@ -626,6 +689,38 @@ begin
     if TextWidth(Result) > MaxLen then
       Result := '';
   end;
+end;
+
+// Like PData, the flag belongs to the screen and may be shared by linked rows.
+procedure TSelectSlide.BindVisibility(var Flag: boolean; const Icons: TVisibilityIcons);
+begin
+  VisibilityIcons := Icons;
+  VisibilityFlag := @Flag;
+  if GridSize > 0 then FitGridText
+  else Text.SingleLineWidth := Max(1, Texture.X + Texture.W - Text.X - 1.6 * Texture.H);
+end;
+
+procedure TSelectSlide.ToggleVisibility;
+begin
+  if Assigned(VisibilityFlag) then VisibilityFlag^ := not VisibilityFlag^;
+end;
+
+procedure TSelectSlide.DrawVisibility;
+var Icon: TTexture;
+begin
+  Icon := VisibilityIcons[VisibilityFlag^];
+  if Icon = nil then Exit;
+  Icon.W := Texture.H * 0.88;
+  Icon.H := Icon.W;
+  Icon.X := Texture.X + Texture.W - Texture.H * 0.75 - Icon.W / 2;
+  Icon.Y := Texture.Y + (Texture.H - Icon.H) / 2;
+  Icon.Z := Texture.Z;
+  Icon.ColR := Text.ColR;
+  Icon.ColG := Text.ColG;
+  Icon.ColB := Text.ColB;
+  if (GridSize > 0) and not VisibilityFlag^ and not SelectBool then Icon.Alpha := Theme.OptionsSub.GridHiddenAlpha
+  else Icon.Alpha := 1;
+  Renderer.DrawTexture(Icon);
 end;
 
 procedure TSelectSlide.Draw;
@@ -667,6 +762,7 @@ begin
     end;
 
     Text.DrawEmphasized(SelectBool and Theme.BoldSelection);
+    if Assigned(VisibilityFlag) then DrawVisibility;
 
     for SO := Low(TextOpt) to High(TextOpt) do
       TextOpt[SO].DrawEmphasized(SelectBool and Theme.BoldSelection and (SO = FocusOption));
@@ -681,17 +777,12 @@ begin
   SetFontFamily(0);
   SetFontStyle(ftRegular{Text.Style});
   SetFontSize(Text.Size);
-  maxlength := 0;
-
-  for I := Low(TextOptT) to High(TextOptT) do
+  if not OneItemOnly then
   begin
-    if (TextWidth(TextOptT[I]) > maxlength) then
-      maxlength := TextWidth(TextOptT[I]);
-  end;
+    maxlength := 0;
+    for I := Low(TextOptT) to High(TextOptT) do
+      maxlength := Max(maxlength, TextWidth(TextOptT[I]));
 
-
-  if (oneItemOnly = false) then
-  begin
     //show all items
     Lines := floor((TextureSBG.W - MinSideSpacing * 2) / (maxlength + MinItemSpacing));
     if (Lines > Length(TextOptT)) then
@@ -749,7 +840,7 @@ end;
 
 procedure TSelectSlide.genLinesPositionY(TextOption: TText);
 begin
-  TextOption.Y := TextureSBG.Y + (TextureSBG.H - Text.Size) / 2;
+  TextOption.Y := TextureSBG.Y + (TextureSBG.H - TextOption.Size) / 2;
 end;
 
 
@@ -780,8 +871,14 @@ function TSelectSlide.OnClick(X, Y: single): TMouseClickAction;
 begin
   // default: press return on click 
   Result := maReturn;
-  // use left sides to inc or dec selection by click
-  AreaW := self.Tex_SelectS_ArrowL.W;
+  if Assigned(VisibilityFlag) and (X >= Texture.X + Texture.W - 1.5 * Texture.H) and
+     (X <= Texture.X + Texture.W) and (Y >= Texture.Y) and (Y <= Texture.Y + Texture.H) then
+  begin
+    ToggleVisibility;
+    Exit(maNone);
+  end;
+  // Keep the existing hit target if the shaded panel is narrower.
+  AreaW := Max(Tex_SelectS_ArrowL.W, TextureSBG.W * ArrowAreaPercent / 100);
 
   if ClickSelectsPosition and (Length(TextOptT) > 0) and (TextureSBG.W > 0) then
   begin
