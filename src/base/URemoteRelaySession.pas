@@ -174,7 +174,11 @@ begin
       Capabilities.Add('audioCalibrationV1');
       if FCaptureTimestamps then Capabilities.Add('captureTimestampsV1');
       if FPhoneThreshold then Capabilities.Add('phoneThresholdV1');
-      if FPitchDebug then Capabilities.Add('pitchDebugV1');
+      if FPitchDebug then
+      begin
+        Capabilities.Add('pitchDebugV1');
+        Capabilities.Add('pitchRecoveryV1');
+      end;
     end;
     Message.Add('companionViews', CompanionViewsJson(FViewsPolicy));
     if (FViewsPolicy shr 3) = Ord(cvCatalog) then Message.Add('webApp', 'catalog');

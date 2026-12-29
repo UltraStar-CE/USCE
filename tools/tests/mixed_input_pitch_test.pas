@@ -284,11 +284,11 @@ begin
           'A complete window must be scored without an extra wait');
         Phone.PhoneTiming.Start('phone', 140, 160);
         Phone.PhoneTiming.Epoch := 1;
-        Check(Phone.ReadPhoneTrace(1, StartUs + 75000, 4096, TracePitch) and
+        Check(Phone.ReadPhoneTrace(1, 4, StartUs + 75000, 4096, false, TracePitch) and
           (TracePitch = PhonePitch) and (Phone.PhoneTiming.Phrases = 0),
           'A live read must agree with the scoring window without contributing calibration');
         Phone.PhoneTiming.Epoch := 2;
-        Check(not Phone.ReadPhoneTrace(1, StartUs + 75000, 4096, TracePitch),
+        Check(not Phone.ReadPhoneTrace(1, 4, StartUs + 75000, 4096, false, TracePitch),
           'The trace must not show samples from another capture epoch');
         Phone.PhoneTiming.Epoch := 1;
         Check(not Phone.AnalyzePhoneWindow(1, StartUs + 81000, 4096, false, 4, StartUs + 800000),

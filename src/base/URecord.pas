@@ -88,6 +88,7 @@ type
       FPhoneOwner: UTF8String;
       FPhoneSamples: integer;
       FPhoneCursor: TPhoneCursor;
+      FPhonePeak: integer;
       FPartialBeat: integer;
       FPartialSinceUs: Int64;
       FTimingProbe: TCaptureBuffer;
@@ -151,6 +152,8 @@ type
       PhonePriorKey: string;
       PitchAlgorithm: TPDAType;
       procedure ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
+      function RecoverPhoneWindow(PlayerIndex, Beat: integer; CenterUs, FrameUs: Int64;
+        Count: integer; MeasureBoost: boolean; Preview: boolean = false): boolean;
 
       // methods
       constructor Create;
@@ -167,7 +170,8 @@ type
         PlayerIndex: integer = -1; Beat: integer = -1); overload;
       function AnalyzeLocalWindow(CenterUs: int64; Count: integer; out WaitUntilUs: int64): boolean;
       function HasLocalCapture: boolean;
-      function ReadPhoneTrace(PlayerIndex: integer; CenterUs: int64; Count: integer; out Pitch: integer): boolean;
+      function ReadPhoneTrace(PlayerIndex, Beat: integer; CenterUs: int64; Count: integer;
+        MeasureBoost: boolean; out Pitch: integer): boolean;
       function NeedsPhonePreview(PlayerIndex, Beat: integer): boolean;
       procedure PreviewPhoneWindow(PlayerIndex, Beat: integer; CenterHostUs: Int64; Count: integer; MeasurePhone: boolean);
       function AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer = 0;
@@ -382,6 +386,8 @@ var Samples: array[0..9599] of smallint;
     Message, Owner, ExpectedOwner, CheckedOwner: UTF8String;
     NowUs: int64;
     NeedsAnalysis: boolean;
+    Decision: TPreparedPitch;
+    MeterEnd: Int64;
 begin
   if not PhoneAudio.Enabled then Exit;
   for I := 0 to High(AudioInputProcessor.Sound) do
@@ -402,6 +408,24 @@ begin
     end;
     if Assigned(Party) and Party.LocalTeamSingerSlot(I) then Continue;
     Owner := RemoteInputProcessor.AssignedPlayerId(I);
+    if RemoteBridgeIPC.CanRecoverPitch(I, Owner, true) and
+       ((ExpectedOwner = '') or (ExpectedOwner = Owner)) then
+    begin
+      // Polling the native transport also services calibration and ICE.
+      // Never feed an old audio FIFO into a pitch-only assignment.
+      Count := 0;
+      RemoteBridgeIPC.FlushPitchResults(I);
+      MeterEnd := (Int64(GetTickCount64) div 40 + 1) * 40000;
+      RemoteBridgeIPC.RecoverPitch(I, -129 - ((MeterEnd div 40000) mod 64),
+        4096, Owner, 0, MeterEnd, false, Decision);
+      if RemoteBridgeIPC.RecentPitch(I, Owner, Decision) then
+      begin
+        Capture.FPhonePeak := Decision.Peak;
+        Capture.LastInputTicks := Decision.ReceivedAt;
+        PhoneInputLastSamples[I] := Decision.ReceivedAt;
+        PhoneInputWasLive[I] := true;
+      end;
+    end;
     if (ExpectedOwner <> '') and ((Owner <> ExpectedOwner) or (Count < 0)) then
     begin
       Capture.Clear;
@@ -414,7 +438,7 @@ begin
     begin
       if (Capture.PhoneCaptureGeneration <> 0) and (Generation <> 0) and
         (Capture.PhoneCaptureGeneration <> Generation) then
-        Capture.Clear;
+        Capture.ResetAnalysis;
       Capture.SubmitPhonePcm(@Samples[0], Count, @Gates[0], CheckedOwner);
       Capture.PhoneCaptureGeneration := Generation;
       Capture.FPhoneCursor := Cursor;
@@ -423,7 +447,9 @@ begin
     end
     else if PhoneInputWasLive[I] and (GetTickCount64 - PhoneInputLastSamples[I] > 250) then
     begin
-      Capture.Clear;
+      // The live FIFO expires before timestamped scoring. A transport gap
+      // does not change the singer, capture clock or acoustic delay.
+      Capture.ResetAnalysis;
       PhoneInputWasLive[I] := false;
     end;
     NowUs := int64(GetTickCount64) * 1000;
@@ -599,6 +625,7 @@ begin
   FLocalSamples := 0;
   FPhoneOwner := '';
   FPhoneSamples := 0;
+  FPhonePeak := 0;
   SetLength(PhoneGates, 0);
   FillChar(AnalysisBuffer[0], Length(AnalysisBuffer) * SizeOf(SmallInt), 0);
   UnlockAnalysisBuffer();
@@ -957,6 +984,8 @@ end;
 
 procedure TCaptureBuffer.ReviewOpeningBeats(PlayerIndex: integer);
 var
+  Decision: TPreparedPitch;
+  Pitch: integer;
   I, Distance: integer;
   Window: array[0..4095] of SmallInt;
   Cursor: TPhoneCursor;
@@ -971,16 +1000,28 @@ begin
       begin
         if Reviewed or (Count < 1) or (Count > Length(Window)) then Continue;
         EndUs := CenterUs + ShiftMs * 1000 + Round(Count * 500000.0 / PhonePcmSampleRate);
-        if not PhoneAudio.ReadCaptureWindow(PlayerIndex, EndUs,
-          @Window[Length(Window)-Count], Count, Gate, Owner, @Cursor) or
-          (Cursor.Epoch <> Epoch) then Continue;
-        FTimingProbe.AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate);
-        Distance := Abs((FTimingProbe.Tone - Target) mod 12);
-        if not FTimingProbe.ToneValid or (Min(Distance, 12-Distance) > Tolerance) then Points := 0;
+        Pitch := -1;
+        if RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, Owner, true) then
+        begin
+          if not RemoteBridgeIPC.RecoverPitch(PlayerIndex, Beat, Count, Owner, Epoch,
+            EndUs, false, Decision) then Continue;
+          if Decision.Valid then Pitch := Decision.Tone mod 12;
+        end
+        else
+        begin
+          if not PhoneAudio.ReadCaptureWindow(PlayerIndex, EndUs,
+            @Window[Length(Window)-Count], Count, Gate, Owner, @Cursor) or
+            (Cursor.Epoch <> Epoch) then Continue;
+          if FTimingProbe = nil then FTimingProbe := TCaptureBuffer.Create;
+          FTimingProbe.AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate);
+          if FTimingProbe.ToneValid then Pitch := FTimingProbe.Tone;
+          FTimingProbe.ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat,
+            false, true, Owner, Cursor, EndUs, true);
+        end;
+        Distance := Abs((Pitch - Target) mod 12);
+        if (Pitch < 0) or (Min(Distance, 12-Distance) > Tolerance) then Points := 0;
         Reviewed := true;
         Inc(ReviewedBeats);
-        FTimingProbe.ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat,
-          false, true, Owner, Cursor, EndUs, true);
       end;
 end;
 
@@ -995,21 +1036,66 @@ var
   Cursor: TPhoneCursor;
   CenterUs: int64;
   Pitch, Attempt: integer;
+  Primary: boolean;
+  Decision: TPreparedPitch;
+  function PhoneProbe(TimeUs: Int64): boolean;
+  begin
+    Result := RemoteBridgeIPC.RecoverPitch(PlayerIndex, -1 - ((TimeUs div StepUs) mod 128),
+      Length(Window), PhoneTiming.Owner, 0, TimeUs + HalfUs, false, Decision);
+  end;
 begin
   // Bounded catch-up on the timestamp history. Neither poll the FIFO nor
   // overwrite the scoring detector while waiting for an upcoming beat.
   with PhoneTiming do
   begin
     if (Owner = '') or (FrameUs <= 0) then Exit;
+    Primary := RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, Owner, true);
+    if Primary and RemoteBridgeIPC.RecentPitch(PlayerIndex, Owner, Decision) then
+    begin
+      if (Epoch <> 0) and (Epoch <> Decision.Epoch) then
+      begin
+        PhoneTiming := Default(TPhoneTiming);
+        Exit;
+      end;
+      Epoch := Decision.Epoch;
+      LastGoodUs := FrameUs;
+    end;
     if (NextProbeUs = 0) or (FrameUs - NextProbeUs > CaptureWaitUs + 3 * StepUs) then
       // Sample at the same playback positions regardless of which render
       // frame first saw the mic. Centre probes between timing-bin edges.
       NextProbeUs := OriginUs + ((FrameUs - OriginUs - 180000) div StepUs) * StepUs +
         TimingStep * 500;
+    if Primary then
+      for Attempt := 0 to 5 do
+        if NeedsPitch((NextProbeUs + Attempt*StepUs - OriginUs) div 1000 - BaseMs) then
+          PhoneProbe(NextProbeUs + Attempt*StepUs);
     for Attempt := 1 to 3 do
     begin
       CenterUs := NextProbeUs;
       if CenterUs + HalfUs > FrameUs then Break;
+      if Primary then
+      begin
+        if not NeedsPitch((CenterUs - OriginUs) div 1000 - BaseMs) then
+        begin
+          Observe((CenterUs - OriginUs) div 1000 - BaseMs, -1);
+          Inc(NextProbeUs, StepUs);
+          Continue;
+        end;
+        if not PhoneProbe(CenterUs) then
+        begin
+          if FrameUs - CenterUs < 300000 then Break;
+          Inc(NextProbeUs, StepUs);
+          Continue;
+        end;
+        Inc(NextProbeUs, StepUs);
+        if (Epoch <> 0) and (Epoch <> Decision.Epoch) then Continue;
+        Epoch := Decision.Epoch;
+        LastGoodUs := FrameUs;
+        Pitch := -1;
+        if Decision.Valid then Pitch := Decision.Tone mod 12;
+        Observe((CenterUs - OriginUs) div 1000 - BaseMs, Pitch);
+        Continue;
+      end;
       if not PhoneAudio.ReadCaptureWindow(PlayerIndex, CenterUs + HalfUs,
         @Window[0], Length(Window), Gate, Owner, @Cursor) or (Cursor.Epoch = 0) or
         (Cursor.Flags <> 0) then
@@ -1041,20 +1127,31 @@ begin
     // the frame when the first estimate locks. Retry only unread windows.
     if (Confidence >= 85) and (ShiftMs <> 0) and (Pending > ReviewedBeats) then
       ReviewOpeningBeats(PlayerIndex);
-    if Ready and (FrameUs - LastGoodUs > CaptureWaitUs) then PhoneTiming := Default(TPhoneTiming);
+    if Ready and (FrameUs - LastGoodUs > PhoneRecoveryDeadlineMs * 1000) then
+      PhoneTiming := Default(TPhoneTiming);
   end;
 end;
 
 // A display-only read must not consume FIFO samples, change the scoring
 // detector, send a second comparison or contribute calibration evidence.
-function TCaptureBuffer.ReadPhoneTrace(PlayerIndex: integer; CenterUs: int64; Count: integer; out Pitch: integer): boolean;
+function TCaptureBuffer.ReadPhoneTrace(PlayerIndex, Beat: integer; CenterUs: int64; Count: integer;
+  MeasureBoost: boolean; out Pitch: integer): boolean;
 var
+  Decision: TPreparedPitch;
   Window: array[0..CaptureWindowSamples-1] of SmallInt;
   Cursor: TPhoneCursor;
   Gate: LongInt;
 begin
   Result := false;
   Pitch := -1;
+  if RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, PhoneTiming.Owner, true) then
+  begin
+    Result := PhoneTiming.Ready and RemoteBridgeIPC.RecoverPitch(PlayerIndex, Beat, Count,
+      PhoneTiming.Owner, PhoneTiming.Epoch, CenterUs + Round(Count * 500000.0 / PhonePcmSampleRate),
+      MeasureBoost, Decision);
+    if Result and Decision.Valid then Pitch := Decision.Tone mod 12;
+    Exit;
+  end;
   if not PhoneTiming.Ready or (Count < 1) or (Count > Length(Window)) or
      not PhoneAudio.ReadCaptureWindow(PlayerIndex, CenterUs + Round(Count * 500000.0 / PhonePcmSampleRate),
        @Window[Length(Window)-Count], Count, Gate, PhoneTiming.Owner, @Cursor) or
@@ -1087,6 +1184,32 @@ begin
     if not RemoteBridgeIPC.SendPitchResult(PlayerIndex, FPreviewOwner, Data, true) then
       FPreviewOwner := '';
   finally Data.Free; end;
+end;
+
+function TCaptureBuffer.RecoverPhoneWindow(PlayerIndex, Beat: integer; CenterUs, FrameUs: Int64;
+  Count: integer; MeasureBoost, Preview: boolean): boolean;
+var
+  EndUs: Int64;
+  Decision: TPreparedPitch;
+begin
+  Result := false;
+  if not PhoneTiming.Ready or
+     ((Count <> 2048) and (Count <> 4096)) then Exit;
+  EndUs := CenterUs + Round(Count * 500000.0 / PhonePcmSampleRate);
+  // Only comparison sessions wait for the reference PCM.
+  if ((FrameUs < EndUs + 100000) and not RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, PhoneTiming.Owner, true)) or
+     not RemoteBridgeIPC.RecoverPitch(PlayerIndex, Beat, Count, PhoneTiming.Owner,
+       PhoneTiming.Epoch, EndUs, MeasureBoost, Decision) or Preview then Exit;
+  ResetToneDiagnostics;
+  ToneValid := Decision.Valid;
+  ToneAbs := Decision.Tone;
+  Tone := ToneAbs mod 12;
+  RawToneValid := ToneValid;
+  RawToneAbs := ToneAbs;
+  RawTone := Tone;
+  PhoneRecoverableTone := Decision.Recoverable;
+  PhoneAboveHalfMeter := Decision.AboveHalf;
+  Result := true;
 end;
 
 function TCaptureBuffer.AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer;
@@ -1123,6 +1246,7 @@ begin
   begin
     if (ExpectedOwner <> '') and (ExpectedOwner <> PhoneTiming.Owner) then Exit;
     ExpectedOwner := PhoneTiming.Owner;
+    if RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, ExpectedOwner, true) then Exit;
   end;
   if (ExpectedOwner <> '') and
      (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) then Exit;
@@ -1172,10 +1296,21 @@ var
   Sample: SmallInt;
   Energy: Int64;
   Gate: LongInt;
+  Decision: TPreparedPitch;
 begin
   Result := false;
   Rms := 0;
   PitchClass := -1;
+  if RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, ExpectedOwner, true) then
+  begin
+    Result := RemoteBridgeIPC.RecentPitch(PlayerIndex, ExpectedOwner, Decision, CenterHostUs + 42667);
+    if Result then
+    begin
+      Rms := Decision.Rms;
+      if Rms >= 96 then PitchClass := Decision.ChoirTone;
+    end;
+    Exit;
+  end;
   if (ExpectedOwner = '') or (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) or
      not PhoneAudio.ReadCaptureWindow(PlayerIndex,
        CenterHostUs + Round(Length(Window) * 500000.0 / PhonePcmSampleRate),
@@ -1460,6 +1595,11 @@ var
   Sample, MaxVolume: integer;
 begin
   Clipped := false;
+  if FPhonePeak > 0 then
+  begin
+    Clipped := FPhonePeak >= High(SmallInt);
+    Exit(FPhonePeak / 32768.0);
+  end;
   MaxVolume := 0;
   LockAnalysisBuffer();
   try

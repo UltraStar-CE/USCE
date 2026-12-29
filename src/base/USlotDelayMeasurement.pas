@@ -36,7 +36,7 @@ type
 
 implementation
 
-uses SysUtils, UNote, URecord, URemoteInput, UPhoneAudio;
+uses SysUtils, UNote, URecord, URemoteInput, UPhoneAudio, URemoteBridgeIPC;
 
 const
   LeadInUs = 250000;
@@ -137,6 +137,7 @@ var Slot: integer;
     PlaybackPosition: double;
     Capture: TCaptureBuffer;
     CaptureFit: TAudioCalibrationResult;
+    Decision: TPreparedPitch;
     Retry: boolean;
 begin
   if not Assigned(FOutput) then Exit;
@@ -185,6 +186,19 @@ begin
         Continue;
       end;
       Capture := AudioInputProcessor.Sound[Slot];
+      if RemoteBridgeIPC.CanRecoverPitch(Slot, FOwners[Slot], true) then
+      begin
+        // Use the actual centre of the nearest meter window. Repeated reads
+        // of the same timestamp are ignored by the calibration fit.
+        if Assigned(FCaptureFits[Slot]) and (PlaybackOriginUs <> 0) and
+           RemoteBridgeIPC.RecentPitch(Slot, FOwners[Slot], Decision, CaptureUs + 42667) then
+        begin
+          ObservationUs := FStartUs + ClockUs - CaptureReadbackUs - PlaybackOriginUs - LeadInUs +
+            (Decision.TargetEndUs - 42667 - CaptureUs);
+          FCaptureFits[Slot].Observe(ObservationUs, Decision.Tone, Decision.Valid);
+        end;
+        Continue;
+      end;
       if NowUs < EndUs + 300000 then
       begin
         Capture.AnalyzeBuffer(WindowCenterUs);

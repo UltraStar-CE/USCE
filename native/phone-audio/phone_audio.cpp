@@ -52,6 +52,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
   Clock::time_point previousPoll{};
   double maxPollIntervalMs = 0;
   Clock::time_point lastDirectPacket{}, lastDirectAck{}, lastRelayPacket{};
+  Clock::time_point lastDirectPitch{};
   uint32_t directSequence = 0;
   std::atomic<bool> stopped{false};
   std::atomic<uint64_t> generation{0};
@@ -106,7 +107,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
       oldPitch.swap(pitchChannel);
       if (!preserveCapture) pitch.select(-1);
       outgoing.clear();
-      lastDirectPacket = {}; lastDirectAck = {};
+      lastDirectPacket = {}; lastDirectAck = {}; lastDirectPitch = {};
       // ICE can retry while the same mic is still streaming over the relay.
       // Only a verified slot owner may carry samples across peer attempts.
       if (!preserveCapture || owner.empty()) {
@@ -509,7 +510,7 @@ int32_t usce_pa_pitch_send(void *p, int64_t session, const char *text) {
       ch = self.pitchChannel;
       if (!ch || self.stopped || self.owner.empty() || self.owner != self.player ||
           msg.at("playerId") != self.owner || !self.gameClock.ready ||
-          Clock::now() - self.lastDirectPacket > std::chrono::milliseconds(250) ||
+          (!msg.contains("recovery") && Clock::now() - self.lastDirectPacket > std::chrono::milliseconds(250)) ||
           !ch->isOpen() || ch->bufferedAmount() > 16384) return 0;
       self.pitch.select(session);
       if (msg.at("type") != "audio.pitch.window" && msg.at("type") != "audio.pitch.result") return 0;
@@ -535,6 +536,8 @@ int32_t usce_pa_pitch_event(void *p, int64_t session, char *buffer, int32_t capa
     if (!self.gameClock.ready) return 0;
     auto msg = self.pitch.poll(self.gameClock.nowUs(), self.pitchChannel && self.pitchChannel->isOpen());
     if (msg.is_null() || msg.at("playerId") != self.owner) return 0;
+    if (msg.at("type") == "audio.pitch.prepared" && msg.contains("recovery"))
+      self.lastDirectPitch = Clock::now();
     const auto text = msg.dump();
     if (text.size() >= size_t(capacity)) return 0;
     std::memcpy(buffer, text.c_str(), text.size()+1);
@@ -686,7 +689,9 @@ int32_t usce_pa_status(void *p, char *buffer, int32_t capacity) {
     const auto age = q.last == Clock::time_point{} ? -1 : std::chrono::duration_cast<std::chrono::milliseconds>(now - q.last).count();
     const bool recentDirect = self->lastDirectPacket != Clock::time_point{} && now - self->lastDirectPacket < std::chrono::milliseconds(250);
     const bool recentRelay = self->lastRelayPacket != Clock::time_point{} && now - self->lastRelayPacket < std::chrono::milliseconds(250);
-    const char *route = age < 0 || age >= 250 ? "inactive" :
+    const bool livePitch = self->lastDirectPitch != Clock::time_point{} &&
+      now - self->lastDirectPitch < std::chrono::milliseconds(250);
+    const char *route = livePitch && directPath ? "direct" : age < 0 || age >= 250 ? "inactive" :
       recentDirect && directPath && !recentRelay ? "direct" : "server";
     auto status = Json({{"code", self->code}, {"state", self->state}, {"error", self->error},
       {"audioRoute", route}, {"droppedEvents", self->droppedEvents},

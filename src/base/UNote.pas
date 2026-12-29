@@ -199,6 +199,7 @@ const
   // Maximum late arrival relative to the calibrated beat, never a fixed
   // shift of the samples used for scoring or the live pitch display.
   PhoneCaptureDeadlineMarginMs = 1000;
+  PhoneRecoveryDeadlineMs = 2000;
   RelativeMidiPitchOffset = 60;
 
 procedure Sing(Screen: TScreenSingController);
@@ -1189,6 +1190,8 @@ var
       TimingWaitMs := WaitMs;
       if Ready then CaptureOffsetMs := BaseMs + ShiftMs;
       PlayerDelayMs := Max(PlayerDelayMs, CaptureOffsetMs + PhoneCaptureDeadlineMarginMs - Ini.MicDelay);
+      if Ready and RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, Owner) then
+        PlayerDelayMs := Max(PlayerDelayMs, CaptureOffsetMs + PhoneRecoveryDeadlineMs - Ini.MicDelay);
     end;
   end;
 
@@ -1288,6 +1291,9 @@ var
     end;
 
     WindowSamples := CurrentSound.AnalysisBufferSize;
+    if ScoreWhenReady and (WindowSamples < 2048) and
+       RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, CurrentSound.PhoneTiming.Owner, true) then
+      WindowSamples := 2048;
     MeasurePhoneBoost := PhoneAudio.SupportsPhoneThreshold and
       RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
       not IsUnpitchedNote(CurrentNoteType);
@@ -1377,7 +1383,8 @@ var
         SelectBeatWindow(Beat, true);
         if Assigned(CurrentLineFragment) or ((Ini.PitchTrace <> 0) and Player[PlayerIndex].HasLastSungTone) then
         begin
-          if not CurrentSound.ReadPhoneTrace(PlayerIndex, CaptureCenterForBeat(Beat), WindowSamples, Pitch) then
+          if not CurrentSound.ReadPhoneTrace(PlayerIndex, Beat, CaptureCenterForBeat(Beat),
+            WindowSamples, MeasurePhoneBoost, Pitch) then
           begin
             if Beat = Last then Break;
             LastBeat := Beat;
@@ -1497,7 +1504,17 @@ begin
         // estimate or a seek can supersede this speculative window.
         PreviewBeat := Max(FirstBeatToAnalyze, Floor(LyricsState.MidBeat - 0.5 -
           DelayInBeats(CaptureOffsetMs - 180, false)) + 1);
-        if (PreviewBeat <= LastPracticeBeat) and CurrentSound.NeedsPhonePreview(PlayerIndex, PreviewBeat) then
+        if RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, CurrentSound.PhoneTiming.Owner, true) then
+        begin
+          for PreviewBeat := Max(FirstBeatToAnalyze, Floor(Player[PlayerIndex].DrawBeat)-1)
+            to Min(LastPracticeBeat, Floor(Player[PlayerIndex].DrawBeat)+3) do
+          begin
+            SelectBeatWindow(PreviewBeat);
+            CurrentSound.RecoverPhoneWindow(PlayerIndex, PreviewBeat, CaptureCenterForBeat(PreviewBeat),
+              LyricsState.FrameHostUs, WindowSamples, MeasurePhoneBoost, true);
+          end;
+        end
+        else if (PreviewBeat <= LastPracticeBeat) and CurrentSound.NeedsPhonePreview(PlayerIndex, PreviewBeat) then
         begin
           SelectBeatWindow(PreviewBeat);
           CurrentSound.PreviewPhoneWindow(PlayerIndex, PreviewBeat, CaptureCenterForBeat(PreviewBeat),
@@ -1549,7 +1566,20 @@ begin
           UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterForBeat(ActualBeat),
             WindowSamples, MeasurePhoneBoost, ActualBeat, LyricsState.FrameHostUs);
           if not UsedTimedWindow then
+            UsedTimedWindow := CurrentSound.RecoverPhoneWindow(PlayerIndex, ActualBeat,
+              CaptureCenterForBeat(ActualBeat), LyricsState.FrameHostUs, WindowSamples, MeasurePhoneBoost);
+          if not UsedTimedWindow then
           begin
+            // Pipeline the backlog so catching up costs one round trip,
+            // not a full network round trip for each beat in the gap.
+            if (LyricsState.FrameHostUs - CaptureCenterForBeat(ActualBeat) > 100000) and
+               RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, CurrentSound.PhoneTiming.Owner) then
+              for PreviewBeat := ActualBeat + 1 to Min(PlayerCurBeat, ActualBeat + 31) do
+              begin
+                SelectBeatWindow(PreviewBeat);
+                CurrentSound.RecoverPhoneWindow(PlayerIndex, PreviewBeat,
+                  CaptureCenterForBeat(PreviewBeat), LyricsState.FrameHostUs, WindowSamples, MeasurePhoneBoost, true);
+              end;
             // Keep the cursor on the first pending beat. A later frame
             // retries it or reaches the existing scoring deadline.
             PlayerCurBeat := ActualBeat - 1;
@@ -1607,6 +1637,9 @@ begin
           CaptureCenterHostUs := CaptureCenterForBeat(ActualBeat);
           UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterHostUs, WindowSamples,
             MeasurePhoneBoost, ActualBeat);
+          if not UsedTimedWindow then
+            UsedTimedWindow := CurrentSound.RecoverPhoneWindow(PlayerIndex, ActualBeat, CaptureCenterHostUs,
+              LyricsState.FrameHostUs, WindowSamples, MeasurePhoneBoost);
           if not UsedTimedWindow then
             for CaptureShiftUs in CaptureRecoveryShiftsUs do
             begin

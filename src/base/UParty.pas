@@ -2351,6 +2351,7 @@ var
   Owners: TPartyMicOwners;
   Owner: TPartyMicOwner;
   Member: TParty_PlayerInfo;
+  Decision: TPreparedPitch;
   Active: boolean;
   TeamIndex, MemberIndex, Singer, Count, SingingSlots, MicSlotLimit: integer;
   NowUs: Int64;
@@ -2377,7 +2378,8 @@ begin
            (Owner.Slot > SingingSlots) and (Owner.Slot <= MicSlotLimit) and
            (RemoteInputProcessor.AssignedPlayerId(Owner.Slot - 1) = Owner.PlayerId) then
         begin
-          if RequireRecentAudio and not PhoneAudio.ReadCaptureWindow(Owner.Slot - 1,
+          if RequireRecentAudio and not RemoteBridgeIPC.RecentPitch(Owner.Slot - 1, Owner.PlayerId, Decision)
+            and not PhoneAudio.ReadCaptureWindow(Owner.Slot - 1,
             NowUs - 250000, @Samples[0], Length(Samples), Gate, Owner.PlayerId) then Continue;
           Count := Length(Result);
           SetLength(Result, Count + 1);
