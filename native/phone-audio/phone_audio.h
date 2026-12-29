@@ -36,6 +36,15 @@ USCE_PA int32_t usce_pa_poll_owner(void *context, const char *expected_id, int16
     int32_t capacity, uint32_t *generation, uint8_t *gates);
 USCE_PA int32_t usce_pa_capture_window_owner(void *context, const char *expected_id,
     int64_t target_end_us, int16_t *samples, uint32_t count, int32_t *gate);
+// Optional owner-checked diagnostics. Read the cursor under the same lock as
+// the samples. End is exclusive (wire sample counter, modulo 2^32).
+typedef struct usce_pa_cursor {
+  uint32_t end_sample, epoch, flags; // FIFO: missing packets, newest bit 0. Timed: snapped to packet end.
+} usce_pa_cursor;
+USCE_PA int32_t usce_pa_poll_cursor(void *context, const char *expected_id, int16_t *samples,
+    int32_t capacity, uint32_t *generation, uint8_t *gates, usce_pa_cursor *cursor);
+USCE_PA int32_t usce_pa_window_cursor(void *context, const char *expected_id,
+    int64_t target_end_us, int16_t *samples, uint32_t count, int32_t *gate, usce_pa_cursor *cursor);
 // Separate digital test input. These samples must never enter singing/scoring.
 USCE_PA int32_t usce_pa_poll_calibration(void *context, int16_t *samples, int32_t capacity);
 USCE_PA int32_t usce_pa_status(void *context, char *json, int32_t capacity);

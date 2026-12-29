@@ -1215,7 +1215,6 @@ var
   CurrentPlayer:       PPlayer;
   LastPlayerNote:      PPlayerNote;
   Line:                PLine;
-  SentenceIndex:       integer;
   SentenceMin:         integer;
   SentenceMax:         integer;
   SentenceDetected:    integer; // sentence of detected note
@@ -1253,6 +1252,7 @@ var
   RemoteTone:          TRemoteToneSample;
   EndLineIndex, SentenceEnd: integer;
   LastPracticeBeat: integer;
+  PreviewBeat: integer;
 
   procedure ReplaceCurrentBeatScore(Points: real);
   begin
@@ -1261,6 +1261,69 @@ var
       CurrentNoteType in [ntGolden, ntRapGolden]) and
       CurrentPlayer.SentenceFinalized[CP][SentenceDetected] then
       Screen.OnSentenceEnd(CP, SentenceDetected, PlayerIndex, false);
+  end;
+
+  // Window previews and scoring must agree on overlaps, medleys, tempo and short notes.
+  procedure SelectBeatWindow(Beat: integer);
+  var SentenceIndex, LineFragmentIndex: integer;
+  begin
+    // check for an active note at the current time defined in the lyrics
+    NoteAvailable := false;
+    SentenceDetected := SentenceMin;
+    for SentenceIndex := SentenceMin to SentenceMax do
+    begin
+      Line := @CurrentSong.Tracks[CP].Lines[SentenceIndex];
+      for LineFragmentIndex := 0 to Line.HighNote do
+      begin
+        CurrentLineFragment := @Line.Notes[LineFragmentIndex];
+        // check if line is active
+        if ((CurrentLineFragment.StartBeat <= Beat) and
+          (CurrentLineFragment.StartBeat + CurrentLineFragment.Duration-1 >= Beat)) and
+          not CurrentLineFragment.ScoreExcluded and
+          (ScoreFactor[CurrentLineFragment.NoteType] > 0) and
+          ((ScreenSong.Mode <> smMedley) or
+           ((CurrentLineFragment.StartBeat >= CurrentSong.Medley.StartBeat) and
+            (CurrentLineFragment.StartBeat < CurrentSong.Medley.EndBeat))) and
+          (CurrentLineFragment.Duration > 0) then
+        begin
+          SentenceDetected := SentenceIndex;
+          NoteAvailable := true;
+          Break;
+        end;
+      end;
+    end;
+
+    Line := nil;
+    CurrentLineFragment := nil;
+    CurrentNoteType := ntNormal;
+
+    if NoteAvailable then
+    begin
+      Line := @CurrentSong.Tracks[CP].Lines[SentenceDetected];
+      for LineFragmentIndex := 0 to Line.HighNote do
+      begin
+        if (Line.Notes[LineFragmentIndex].StartBeat <= Beat) and
+           (Line.Notes[LineFragmentIndex].StartBeat + Line.Notes[LineFragmentIndex].Duration > Beat) then
+        begin
+          CurrentLineFragment := @Line.Notes[LineFragmentIndex];
+          CurrentNoteType := CurrentLineFragment.NoteType;
+          Break;
+        end;
+      end;
+    end;
+
+    WindowSamples := CurrentSound.AnalysisBufferSize;
+    MeasurePhoneBoost := PhoneAudio.SupportsPhoneThreshold and
+      RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
+      not IsUnpitchedNote(CurrentNoteType);
+    WindowRate := 0;
+    if ScoreWhenReady or IsRemotePlayer then WindowRate := PhonePcmSampleRate
+    else if UseLocalClock and Assigned(CurrentSound.AudioFormat) then
+      WindowRate := CurrentSound.LocalAnalysisRate;
+    if (WindowRate > 0) and Assigned(CurrentLineFragment) and
+       (CurrentLineFragment.Duration * 60.0 / CurrentSong.BPM < WindowSamples / WindowRate) then
+      // A full window would combine samples from this note and its neighbors.
+      WindowSamples := Min(WindowSamples, CaptureWindowSamples div 2);
   end;
 
   function NotePlaybackCenterUs(Beat: integer): int64;
@@ -1410,40 +1473,20 @@ begin
       CurrentSound := AudioInputProcessor.Sound[PlayerIndex];
       UseLocalClock := (ScoringPlaybackOriginUs <> 0) and not IsRemotePlayer and not SlotAbsent and
         (CaptureOffsetMs = UnavailablePhoneCaptureOffset) and CurrentSound.HasLocalCapture;
+      // Preview one upcoming window for the opt-in phone comparison. Never
+      // advance the scoring cursor or freeze a predicted playback timestamp.
+      PreviewBeat := Max(FirstBeatToAnalyze, PlayerCurBeat + 1);
+      if ScoreWhenReady and not Screen.ScoringTailActive and
+         (PreviewBeat <= LastPracticeBeat) and CurrentSound.NeedsPhonePreview(PlayerIndex, PreviewBeat) then
+      begin
+        SelectBeatWindow(PreviewBeat);
+        CurrentSound.PreviewPhoneWindow(PlayerIndex, PreviewBeat, CaptureCenterForBeat(PreviewBeat),
+          WindowSamples, MeasurePhoneBoost);
+      end;
       for ActualBeat := FirstBeatToAnalyze to PlayerCurBeat do
 
       begin
-        // check for an active note at the current time defined in the lyrics
-        NoteAvailable := false;
-        SentenceDetected := SentenceMin;
-        for SentenceIndex := SentenceMin to SentenceMax do
-        begin
-          Line := @CurrentSong.Tracks[CP].Lines[SentenceIndex];
-          for LineFragmentIndex := 0 to Line.HighNote do
-          begin
-            CurrentLineFragment := @Line.Notes[LineFragmentIndex];
-            // check if line is active
-            if ((CurrentLineFragment.StartBeat <= ActualBeat) and
-              (CurrentLineFragment.StartBeat + CurrentLineFragment.Duration-1 >= ActualBeat)) and
-              not CurrentLineFragment.ScoreExcluded and
-              (ScoreFactor[CurrentLineFragment.NoteType] > 0) and
-              ((ScreenSong.Mode <> smMedley) or
-               ((CurrentLineFragment.StartBeat >= CurrentSong.Medley.StartBeat) and
-                (CurrentLineFragment.StartBeat < CurrentSong.Medley.EndBeat))) and
-              (CurrentLineFragment.Duration > 0) then
-            begin
-              SentenceDetected := SentenceIndex;
-              NoteAvailable := true;
-              Break;
-            end;
-          end;
-          // TODO: break here, if NoteAvailable is true? We would then use the first instead
-          // of the last note matching the current beat if notes overlap. But notes
-          // should not overlap at all.
-          //if (NoteAvailable) then
-          //  Break;
-        end;
-
+        SelectBeatWindow(ActualBeat);
         CurrentPlayer := @Player[PlayerIndex];
 
         // at the beginning of the song there is no previous note
@@ -1454,37 +1497,6 @@ begin
         CanUpdatePlayerNote := (LastPlayerNote = nil) or
           (ActualBeat >= LastPlayerNote.Start + LastPlayerNote.Duration);
 
-        Line := nil;
-        CurrentLineFragment := nil;
-        CurrentNoteType := ntNormal;
-
-        if NoteAvailable then
-        begin
-          Line := @CurrentSong.Tracks[CP].Lines[SentenceDetected];
-          for LineFragmentIndex := 0 to Line.HighNote do
-          begin
-            if (Line.Notes[LineFragmentIndex].StartBeat <= ActualBeat) and
-               (Line.Notes[LineFragmentIndex].StartBeat + Line.Notes[LineFragmentIndex].Duration > ActualBeat) then
-            begin
-              CurrentLineFragment := @Line.Notes[LineFragmentIndex];
-              CurrentNoteType := CurrentLineFragment.NoteType;
-              Break;
-            end;
-          end;
-        end;
-
-        WindowSamples := CurrentSound.AnalysisBufferSize;
-        MeasurePhoneBoost := PhoneAudio.SupportsPhoneThreshold and
-          RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
-          not IsUnpitchedNote(CurrentNoteType);
-        WindowRate := 0;
-        if ScoreWhenReady or IsRemotePlayer then WindowRate := PhonePcmSampleRate
-        else if UseLocalClock and Assigned(CurrentSound.AudioFormat) then
-          WindowRate := CurrentSound.LocalAnalysisRate;
-        if (WindowRate > 0) and Assigned(CurrentLineFragment) and
-           (CurrentLineFragment.Duration * 60.0 / CurrentSong.BPM < WindowSamples / WindowRate) then
-          // A full window would combine samples from this note and its neighbors.
-          WindowSamples := Min(WindowSamples, CaptureWindowSamples div 2);
         UsedTimedWindow := false;
         EarlyReady := ScoreWhenReady and (ActualBeat > DeadlineBeat);
         if EarlyReady then

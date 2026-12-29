@@ -21,6 +21,7 @@ public:
   uint32_t sequence = 0;
   uint32_t endSampleCounter = 0, readEndSampleCounter = 0;
   uint32_t captureGeneration = 1;
+  uint32_t missingPackets = 0;
   Clock::time_point last{};
   float peak = 0;
   double maxPacketIntervalMs = 0, maxQueuedMs = 0;
@@ -34,7 +35,7 @@ public:
   void reset() {
     if (haveSequence) advanceCaptureGeneration();
     samples.clear(); haveSequence = false; peak = 0; last = {};
-    endSampleCounter = readEndSampleCounter = 0;
+    endSampleCounter = readEndSampleCounter = missingPackets = 0;
   }
   bool push(const uint8_t *data, size_t size, Clock::time_point now = Clock::now(), uint8_t gate = 0) {
     if (!validPacket(data, size, marker)) { ++rejected; return false; }
@@ -47,6 +48,8 @@ public:
     if (haveSequence) {
       const int32_t delta = static_cast<int32_t>(seq - sequence);
       if (delta <= 0) { ++duplicates; return false; }
+      // Bit zero is the newest packet. Preserve inserted silence in FIFO comparisons.
+      missingPackets = delta > 11 ? 0 : (missingPackets << delta) | ((1u << delta) - 2);
       if (delta > 1) {
         gaps += uint32_t(delta - 1);
         // Preserve short gaps as silence. Large gaps restart the live window.
