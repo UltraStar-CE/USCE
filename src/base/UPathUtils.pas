@@ -60,6 +60,7 @@ var
 function FindPath(out PathResult: IPath; const RequestedPath: IPath; NeedsWritePermission: boolean): boolean;
 function FindPaths(out PathList: IInterfaceList; const Prefixes: IInterfaceList; Suffix: string): boolean;
 
+function SongScanReaches(const Root, Child: IPath): boolean;
 procedure InitializePaths;
 procedure AddSongPath(const Path: IPath; CreateMissing: boolean = true);
 function SongFolderRoot(Index: integer): IPath;
