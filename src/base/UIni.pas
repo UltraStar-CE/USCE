@@ -420,7 +420,7 @@ const
   ISynthTone: array[0..5] of UTF8String = ('Organ', 'Triangle', 'Piano', 'Sine', 'Square', 'Sawtooth');
   IClickAssist:      array[0..3] of UTF8String  = ('Off', 'On', 'Synth', 'SynthAndClicks');
   ISavePlayback:     array[0..1] of UTF8String  = ('Off', 'On');
-  IReplayGain:       array[0..1] of UTF8String  = ('Off', 'On');
+  IReplayGain:       array[0..2] of UTF8String  = ('Off', 'TagsOnly', 'Automatic');
 
   IThreshold:        array[0..7] of UTF8String  = ('5%', '10%', '15%', '20%', '25%', '30%', '40%', '60%');
   IThresholdVals:    array[0..7] of single      = (0.05, 0.10, 0.15,  0.20,  0.25,  0.30,  0.40,  0.60);
@@ -557,7 +557,7 @@ var
   IClickSoundTranslated: array[0..1] of UTF8String = ('Drumstick', 'Hi-hat');
   ISynthToneTranslated: array[0..5] of UTF8String = ('Organ', 'Triangle', 'Piano', 'Sine', 'Square', 'Sawtooth');
   IClickAssistTranslated:      array[0..3] of UTF8String  = ('Off', 'On', 'Synth', 'SynthAndClicks');
-  IReplayGainTranslated:       array[0..1] of UTF8String  = ('Off', 'On');
+  IReplayGainTranslated:       array[0..2] of UTF8String  = ('Off', 'Tags only', 'Automatic');
 
   ISavePlaybackTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -982,7 +982,8 @@ begin
 
 
   IReplayGainTranslated[0]            := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  IReplayGainTranslated[1]            := ULanguage.Language.Translate('OPTION_VALUE_ON');
+  IReplayGainTranslated[1]            := ULanguage.Language.Translate('OPTION_VALUE_TAGS_ONLY');
+  IReplayGainTranslated[2]            := ULanguage.Language.Translate('OPTION_VALUE_AUTO');
 
   ISavePlaybackTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISavePlaybackTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -2262,8 +2263,9 @@ begin
   PreviewVolume := ReadVolumePercent('Sound', 'PreviewVolume', 30);
   BackgroundMusicVolume := ReadVolumePercent('Sound', 'BackgroundMusicVolume', 40);
 
-  // ReplayGain
-  ReplayGain := ReadArrayIndex(IReplayGain, IniFile, 'Sound', 'ReplayGain', 0);
+  // Older builds saved ReplayGain=Off even when nobody changed it.
+  // Start all profiles on Automatic and honor subsequent choices here.
+  ReplayGain := ReadArrayIndex(IReplayGain, IniFile, 'Sound', 'VolumeNormalization', 2, true);
 
   EndedSongAction := ReadArrayIndex(IEndedSongAction, IniFile, 'Sound', 'EndedSongAction', 0);
 
@@ -2516,8 +2518,7 @@ begin
 
     IniFile.DeleteKey('Sound', 'BeatClick');
 
-    // ReplayGain
-    IniFile.WriteString('Sound', 'ReplayGain', IReplayGain[ReplayGain]);
+    IniFile.WriteString('Sound', 'VolumeNormalization', IReplayGain[ReplayGain]);
 
     // AudioOutputBufferSize
     IniFile.WriteString('Sound', 'AudioOutputBufferSize', IAudioOutputBufferSize[AudioOutputBufferSizeIndex]);

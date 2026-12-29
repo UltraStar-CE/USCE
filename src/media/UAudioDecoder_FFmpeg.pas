@@ -450,14 +450,13 @@ begin
     SampleFormat
   );
   fBytesPerSample := av_get_bytes_per_sample(PackedSampleFormat) * NumChannels;
-  if (Ini.ReplayGain = 1) then
+  if (Ini.ReplayGain <> 0) then
     ParseReplayGain();
   fPacketQueue := TPacketQueue.Create();
 
   // finally start the decode thread
   fParseThread := SDL_CreateThread(@ParseThreadMain, nil, Self);
-
-  Result := true;
+  Result := fParseThread <> nil;
 end;
 
 procedure TFFmpegDecodeStream.Close();

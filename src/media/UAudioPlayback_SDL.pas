@@ -147,12 +147,20 @@ begin
     Exit;
   end;
 
-  if(ConvertAudioFormatFromSDL(ObtainedAudioSpec.format, Format) = false) then
+  if not ConvertAudioFormatFromSDL(ObtainedAudioSpec.format, Format) or
+     not (Format in [asfS16, asfS32, asfFloat]) then
   begin
-    Log.LogStatus('Unknown audio format', 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
+    // Keep native S16/S32/float devices. For other formats let SDL convert
+    // the mixer's S16 samples, still accepting the device's rate and channels.
     SDL_CloseAudioDevice(DeviceID);
-    DeviceID := 0;
-    Exit;
+    DeviceID := SDL_OpenAudioDevice(nil, 0, @DesiredAudioSpec, @ObtainedAudioSpec,
+      SDL_AUDIO_ALLOW_ANY_CHANGE and not SDL_AUDIO_ALLOW_FORMAT_CHANGE);
+    if DeviceID = 0 then
+    begin
+      Log.LogStatus('SDL_OpenAudioDevice: ' + SDL_GetError(), 'TAudioPlayback_SDL.InitializeAudioPlaybackEngine');
+      Exit;
+    end;
+    Format := asfS16;
   end;
   DeviceSpec := ObtainedAudioSpec;
   DeviceSpec.callback := @SDLAudioCallback;
@@ -271,6 +279,13 @@ end;
 
 procedure TAudioPlayback_SDL.MixBuffers(dst, src: PByteArray; size: Cardinal; volume: Single);
 begin
+  // SDL only accepts attenuation. For boosted tracks it narrows the scaled
+  // sample before clipping, which can turn a positive peak negative.
+  if volume > 1 then
+  begin
+    inherited MixBuffers(dst, src, size, volume);
+    Exit;
+  end;
   // SDL_MixAudio only knows the format of SDL_OpenAudio's device 1
   SDL_MixAudioFormat(PUInt8(dst), PUInt8(src), DeviceSpec.format, size, Round(volume * SDL_MIX_MAXVOLUME));
 end;

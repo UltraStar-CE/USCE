@@ -114,6 +114,7 @@ type
       Engine: TAudioPlayback_SoftMixer;
 
       ActiveStreams: TList;
+      BufferNumber: QWord;
       MixerBuffer: PByteArray;
       InternalLock: PSDL_Mutex;
 
@@ -286,6 +287,7 @@ var
   Size: integer;
   Stream: TGenericPlaybackStream;
   NeedsPacking: boolean;
+  Gain: single;
 begin
   Result := BufferSize;
 
@@ -300,6 +302,7 @@ begin
   Lock();
 
   NeedsPacking := false;
+  Inc(BufferNumber);
 
   // mix streams to one stream
   for i := 0 to ActiveStreams.Count-1 do
@@ -317,7 +320,10 @@ begin
     begin
       // mix stream-data with mixer-buffer
       // Note: use Self.appVolume instead of Self.Volume to prevent recursive locking
-      Engine.MixBuffers(Buffer, MixerBuffer, Size, AppVolume * Stream.Volume * Stream.ReplayGainAdjustment);
+      Gain := Stream.ReplayGainAdjustment;
+      if Assigned(Stream.TrackGain) then
+        Gain := Stream.TrackGain.ForBuffer(BufferNumber, BufferSize / Engine.FormatInfo.BytesPerSec);
+      Engine.MixBuffers(Buffer, MixerBuffer, Size, AppVolume * Stream.Volume * Gain);
     end;
   end;
 
@@ -1149,7 +1155,8 @@ end;
 procedure TAudioPlayback_SoftMixer.MixBuffers(DstBuffer, SrcBuffer: PByteArray; Size: cardinal; Volume: single);
 var
   SampleIndex: cardinal;
-  SampleInt: integer;
+  SampleInt: Int64;
+  Gain32: Double;
   SampleFlt: single;
 begin
   SampleIndex := 0;
@@ -1170,6 +1177,21 @@ begin
         PSmallInt(@DstBuffer[SampleIndex])^ := SampleInt;
         // increase index by one sample
         Inc(SampleIndex, SizeOf(SmallInt));
+      end;
+    end;
+    asfS32:
+    begin
+      Gain32 := Volume;
+      while (SampleIndex < Size) do
+      begin
+        SampleInt := PLongInt(@DstBuffer[SampleIndex])^ +
+                     Round(PLongInt(@SrcBuffer[SampleIndex])^ * Gain32);
+        if SampleInt > High(LongInt) then
+          SampleInt := High(LongInt)
+        else if SampleInt < Low(LongInt) then
+          SampleInt := Low(LongInt);
+        PLongInt(@DstBuffer[SampleIndex])^ := SampleInt;
+        Inc(SampleIndex, SizeOf(LongInt));
       end;
     end;
     asfFloat:

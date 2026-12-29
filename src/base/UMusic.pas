@@ -39,12 +39,15 @@ uses
   UTime,
   UBeatTimer,
   UPartyTempo,
+  ULoudness,
   UPath,
   UWebcam;
 
 type
   IAudioFileSource = interface
     function GetStream: TStream;
+    function ReadAt(Offset: Int64; var Buffer; Count: Longint): Longint;
+    function GetSize: Int64;
   end;
 
   TAudioInputScanMode = (
@@ -296,6 +299,7 @@ type
   TAudioSourceStream = class(TAudioProcessingStream)
     private
       RG: single;
+      RGValid: boolean;
 
     protected
       function IsEOF(): boolean;            virtual; abstract;
@@ -308,6 +312,7 @@ type
       constructor Create();
       function ReadData(Buffer: PByte; BufferSize: integer): integer; virtual; abstract;
       function GetReplayGain(): single; virtual;
+      function HasReplayGain: boolean; virtual;
 
       property EOF: boolean read IsEOF;
       property Error: boolean read IsError;
@@ -343,6 +348,7 @@ type
       function Synchronize(BufferSize: integer; FormatInfo: TAudioFormatInfo): integer;
       procedure FillBufferWithFrame(Buffer: PByteArray; BufferSize: integer; Frame: PByteArray; FrameSize: integer);
     public
+      TrackGain: ITrackGain;
       constructor Create();
 
       (**
@@ -517,7 +523,7 @@ type
       function  Length: real;
       function  GetFileName: string;
 
-      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false): boolean; // true if succeed
+      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean; // true if succeed
       function TempoPlan: TPartyTempo;
       procedure Close;
 
@@ -1824,7 +1830,12 @@ var
   PeakVal: single;
   PeakValDb: single;
   GainTagTokens: TStringDynArray;
+  TagFormat: TFormatSettings;
 begin
+    // File metadata uses a decimal point even on decimal-comma systems.
+    TagFormat := DefaultFormatSettings;
+    TagFormat.DecimalSeparator := '.';
+    TagFormat.ThousandSeparator := #0;
     GainTagTokens := SplitString(GainTag, 0); //Split string by space to remove 'dB'
     if (System.Length(GainTagTokens) > 0) then
     begin
@@ -1836,12 +1847,12 @@ begin
         // case anyways
         if (GainStr.StartsWith('+')) then
           GainStr := GainStr.Substring(1);
-        GainValDb := StrToFloat(GainStr);
+        GainValDb := StrToFloat(GainStr, TagFormat);
 
         // If the file has a replaygain peak tag, use it for clipping protection
         if (not PeakTag.IsEmpty()) then
         begin
-          PeakVal := StrToFloat(PeakTag);
+          PeakVal := StrToFloat(PeakTag, TagFormat);
           if (PeakVal > 0.0) then
           begin
             PeakValDb := 20.0 * log10(PeakVal);
@@ -1849,7 +1860,9 @@ begin
           end;
         end;
 
+        if not (Abs(GainValDb) <= 100) then Exit;
         RG := power(10.0, (GainValDb / 20.0));
+        RGValid := true;
         Log.LogInfo('Using ReplayGain adjustment: ' + FormatFloat('0.00', GainValDb)
                     + ' dB (' + FormatFloat('0.000', RG) + ')', 'TAudioSourceStream.SetReplayGain');
       except
@@ -1877,12 +1890,19 @@ begin
     // than non-Opus files we apply the gain directly. So we add a 5 dB preamp value to
     // the R128 tag to ensure that Opus files will play back at the same volume as non-Opus files
     GainValDb := (StrToFloat(R128Tag) / 256.0) + 5.0;
+    if not (Abs(GainValDb) <= 100) then Exit;
     RG := power(10.0, (GainValDb / 20.0));
+    RGValid := true;
     Log.LogInfo('Using ReplayGain adjustment: ' + FormatFloat('0.00', GainValDb)
                 + ' dB (' + FormatFloat('0.000', RG) + ')', 'TAudioSourceStream.SetReplayGainR128');
   except
     Log.LogError('Failed to parse R128 tag');
   end;
+end;
+
+function TAudioSourceStream.HasReplayGain: boolean;
+begin
+  Result := RGValid;
 end;
 
 function TAudioSourceStream.GetReplayGain(): single;

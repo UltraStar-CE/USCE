@@ -125,7 +125,7 @@ File section: `[Sound]`. Most settings are under **Options → Sound**.
 | `BackgroundMusicVolume` | `0`–`100`; `40` | Menu background music volume. |
 | `BackgroundMusic` | `Off`, `On`; `On` | Background music in menus. |
 | `PreviewFading` | `Off`, `1 Sec`, `2 Secs`, `3 Secs`, `4 Secs`, `5 Secs`; `3 Secs` | Fade duration for song previews. |
-| `ReplayGain` | `Off`, `On`; `Off` | Uses available ReplayGain information to reduce loudness differences. |
+| `VolumeNormalization` | `Off`, `TagsOnly`, `Automatic`. Default `Automatic` | `TagsOnly` uses existing loudness tags. `Automatic` also measures untagged mono and stereo audio in the background. |
 | `VoicePassthrough` | `Off`, `On`; `Off` | Plays microphone input through speakers. This can cause feedback; use suitable volume or headphones. |
 | `ClickAssist` | `Off`, `On`, `Synth`, `SynthAndClicks`; `Off` | Note assistance during singing: clicks at note starts, synth notes, or both. `On` retains click assistance. |
 | `AudioOutputBufferSize` | `Auto`, `256`, `512`, `1024`, `2048`, `4096`, `8192`, `16384`, `32768`, `65536`; `Auto` | Output buffer size in samples. Larger buffers can reduce dropouts but add delay. Prefer Auto. |
@@ -133,6 +133,26 @@ File section: `[Sound]`. Most settings are under **Options → Sound**.
 
 Volumes also accept a percent sign, for example `30%`; the game saves whole
 numbers. `Off` is accepted as a legacy volume value for zero.
+
+**Automatic** targets -18 LUFS. USCE starts playback immediately. If a
+measurement finishes during playback, the volume changes gradually, by up
+to 3 dB per second. The vocal and instrumental mixes share one adjustment.
+Quiet passages stay quiet relative to the rest of the song.
+
+During song selection, USCE waits 250 ms after opening an uncached preview
+before measuring it. Skipping the preview cancels the pending work. Singing,
+cached measurements and loudness tags have no such delay.
+
+USCE keeps measurements in `Loudness.db` in the game profile. Replacing an
+audio file with one of a different size or modification time triggers a new
+measurement. You can delete this cache with the game closed. USCE leaves
+your audio files untouched.
+
+New and existing profiles start on **Automatic** so songs without loudness
+tags also get a consistent volume. The old `ReplayGain` setting controlled
+tag playback only. Choose **Tags only** or **Off** in **Settings → Sound**
+to change it. USCE remembers your choice and leaves the old key intact for
+older versions.
 
 ## Microphones
 
