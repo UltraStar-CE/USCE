@@ -388,6 +388,12 @@ begin
   end;
   ActiveIndex := Index;
   ActiveIdentity := Identity;
+  {$IFDEF LINUX}
+  CaptureEndpoint := Identity;
+  {$ELSE}
+  // CoreAudio's live device ID may change across launches.
+  CaptureAttachment := Identity;
+  {$ENDIF}
   ActiveAttachment := Attachment;
   ActivePCM := PCM;
 {$ENDIF}

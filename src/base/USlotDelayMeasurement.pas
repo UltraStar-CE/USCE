@@ -15,6 +15,7 @@ type
     FPlaybackPhase: TPlaybackPhase;
     FLiveFits, FCaptureFits: array[0..IMaxPlayerCount-1] of TAudioCalibration;
     FOwners: array[0..IMaxPlayerCount-1] of UTF8String;
+    FPhysicalKeys: array[0..IMaxPlayerCount-1] of string;
     FLiveResults, FCaptureResults: array[0..IMaxPlayerCount-1] of TAudioCalibrationResult;
     function StartAttempt: boolean;
     function SameInput(Slot: integer): boolean;
@@ -26,7 +27,8 @@ type
     procedure Update;
     function ResultFor(Slot: integer): TAudioCalibrationResult;
     function HasResult: boolean;
-    procedure Apply(CurrentSlots: cardinal);
+    function AllAccepted: boolean;
+    procedure Apply(CurrentSlots: cardinal; RequireAccepted: boolean = false);
     property Attempt: integer read FAttempt;
     property Slots: cardinal read FSlots;
     property Measuring: boolean read IsMeasuring;
@@ -72,7 +74,8 @@ begin
   for Slot := 0 to High(FLiveFits) do
     if (Slots and (cardinal(1) shl Slot)) <> 0 then
     begin
-      FOwners[Slot] := RemoteInputProcessor.AssignedPlayerId(Slot);
+      FPhysicalKeys[Slot] := AudioInputProcessor.PhysicalMicKey(Slot);
+      if FPhysicalKeys[Slot] = '' then FOwners[Slot] := RemoteInputProcessor.AssignedPlayerId(Slot);
       FLiveFits[Slot] := TAudioCalibration.Create;
       if (FOwners[Slot] <> '') and PhoneAudio.SupportsCaptureTimestamps then
       begin
@@ -123,6 +126,8 @@ end;
 
 function TSlotDelayMeasurement.SameInput(Slot: integer): boolean;
 begin
+  if FPhysicalKeys[Slot] <> '' then
+    Exit(FPhysicalKeys[Slot] = AudioInputProcessor.PhysicalMicKey(Slot));
   Result := FOwners[Slot] = RemoteInputProcessor.AssignedPlayerId(Slot);
 end;
 
@@ -215,6 +220,7 @@ begin
   Result := FLiveResults[Slot];
   Result.HasEstimate := Result.HasEstimate and SameInput(Slot);
   Result.Accepted := Result.Accepted and SameInput(Slot);
+  if FPhysicalKeys[Slot] <> '' then Result.HasEstimate := Result.Accepted;
 end;
 
 function TSlotDelayMeasurement.HasResult: boolean;
@@ -226,7 +232,17 @@ begin
   Result := false;
 end;
 
-procedure TSlotDelayMeasurement.Apply(CurrentSlots: cardinal);
+function TSlotDelayMeasurement.AllAccepted: boolean;
+var Slot: integer;
+begin
+  Result := false;
+  for Slot := 0 to High(FLiveResults) do
+    if ((FSlots and (cardinal(1) shl Slot)) <> 0) and
+       not ResultFor(Slot).Accepted then Exit;
+  Result := FSlots <> 0;
+end;
+
+procedure TSlotDelayMeasurement.Apply(CurrentSlots: cardinal; RequireAccepted: boolean);
 var Slot, Baseline: integer;
     ChangedSlots: cardinal;
     PlayerId, CalibrationId: UTF8String;
@@ -237,7 +253,16 @@ begin
   begin
     if (CurrentSlots and (cardinal(1) shl Slot)) = 0 then Continue;
     Measurement := ResultFor(Slot);
-    if not Measurement.HasEstimate then Continue;
+    if not Measurement.HasEstimate or (RequireAccepted and not Measurement.Accepted) then Continue;
+    if FPhysicalKeys[Slot] <> '' then
+    begin
+      if Measurement.Accepted then
+      begin
+        Ini.RememberMicDelay(FPhysicalKeys[Slot], Measurement.DelayMs);
+        AudioInputProcessor.Sound[Slot].PhysicalDelayMs := Measurement.DelayMs;
+      end;
+      Continue;
+    end;
     if CaptureResultFor(Slot).HasEstimate then
     begin
       RemoteInputProcessor.GetAssignedPlayerIds(Slot, PlayerId, CalibrationId);

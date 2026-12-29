@@ -125,6 +125,7 @@ type
 
   TIni = class
     private
+      SessionDelays: array of record Key: string; Delay: integer; end;
       InputBackendConfig: array of TInputBackendConfig; // all backends, see SelectInputBackendConfig
       ActiveInputBackendConfig: UTF8String;            // backend whose devices are in InputDeviceConfig
 
@@ -327,6 +328,8 @@ type
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
       function ReloadNames: boolean;
       procedure SaveDelays(Slots: cardinal);
+      function KnownMicDelay(const Key: string): integer;
+      procedure RememberMicDelay(const Key: string; Delay: integer);
       procedure ReloadDelays;
       procedure SaveLevel;
       procedure SavePlayerColors;
@@ -2750,6 +2753,42 @@ begin
   finally
     IniFile.Free;
   end;
+  TrackPartialWrite(PreviousAge);
+end;
+
+// S keys are attachments that cannot be identified across launches.
+function TIni.KnownMicDelay(const Key: string): integer;
+var I: integer;
+    Config: TMemIniFile;
+begin
+  Result := -1;
+  if Key = '' then Exit;
+  for I := 0 to High(SessionDelays) do
+    if SessionDelays[I].Key = Key then Exit(SessionDelays[I].Delay);
+  if (Key[1] = 'S') or not Assigned(Filename) then Exit;
+  Config := TMemIniFile.Create(Filename.ToNative);
+  try
+    Result := Config.ReadInteger('MicrophoneCalibration', Key, -1);
+    if (Result < 0) or (Result > 500) then Result := -1;
+  finally Config.Free; end;
+end;
+
+procedure TIni.RememberMicDelay(const Key: string; Delay: integer);
+var I, PreviousAge: integer;
+    Config: TIniFile;
+begin
+  if (Key = '') or (Delay < 0) or (Delay > 500) then Exit;
+  I := 0;
+  while (I < Length(SessionDelays)) and (SessionDelays[I].Key <> Key) do Inc(I);
+  if I = Length(SessionDelays) then SetLength(SessionDelays, I+1);
+  SessionDelays[I].Key := Key;
+  SessionDelays[I].Delay := Delay;
+  if (Key[1] = 'S') or not Assigned(Filename) then Exit;
+  PreviousAge := FileAge(Filename.ToNative);
+  Config := TSafeIniFile.Create(Filename.ToNative, 'TIni.RememberMicDelay');
+  try
+    Config.WriteInteger('MicrophoneCalibration', Key, Delay);
+  finally Config.Free; end;
   TrackPartialWrite(PreviousAge);
 end;
 

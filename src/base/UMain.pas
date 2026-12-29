@@ -560,6 +560,8 @@ var
   end;
 begin
   if Assigned(Display.NextScreen) then Exit(false);
+  if (Display.CurrentScreen = @ScreenSing) and Assigned(ScreenName) and
+     ScreenName.DelayMeasurementOpen then Exit(false);
   if ModalPopupOpen then
   begin
     if not IsMenuRemoteControlCommand(Command) then Exit(false);

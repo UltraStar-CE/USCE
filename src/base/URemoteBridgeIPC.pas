@@ -559,7 +559,10 @@ begin
               Data.Add('replyWaitMs', Int64(ReceivedAt - Items[Head].Started));
             end;
           end;
-          TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true);
+          // A burst of rechecks may briefly fill the diagnostic queue.
+          // Retry in order next frame, without extending line completion.
+          if not TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true) and
+             not FinalizeLine and not Expired then Exit;
         end;
       end;
       FreeAndNil(Items[Head].Data);
@@ -610,13 +613,14 @@ begin
           try SendPitchResult(PlayerIndex, Owner, Request, true);
           finally Request.Free; end;
         end;
-        if (Session >= 0) and (not Match or (Used > 0)) then
+        if Session >= 0 then
         begin
           Tail := (Head + Used) mod Length(Items);
           Items[Tail].Data := TJSONObject(Data.Clone);
           Items[Tail].Started := Started;
           Items[Tail].Session := Session;
           Inc(Used);
+          if Match and (Used = 1) then FlushPitchResults(PlayerIndex, false);
           Exit(true);
         end;
       end;
@@ -1206,12 +1210,8 @@ end;
 function TRemoteBridgeIPCThread.SendLine(const Line: string; Diagnostic: boolean): boolean;
 begin
   Result := false;
-  // Never let socket backpressure block the game/render/audio consumer thread.
-  if Diagnostic then
-  begin
-    if TryEnterCriticalSection(FQueueLock) = 0 then Exit;
-  end
-  else EnterCriticalSection(FQueueLock);
+  // Only list operations hold this lock. The transport runs outside it.
+  EnterCriticalSection(FQueueLock);
   try
     if Terminated then Exit;
     // Drop optional comparisons before they can crowd out game state or audio.

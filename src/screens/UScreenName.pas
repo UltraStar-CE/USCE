@@ -132,12 +132,9 @@ type
       function AddDelayButton(const Style: TThemeButton; const Key: UTF8String): integer;
       procedure DrawDelayButton(Index: integer);
       function DelaySlots: cardinal;
-      procedure StartDelayMeasurement;
       procedure ContinueSetup(const AcceptedDuplicate: UTF8String);
       function DuplicatePlayerName: UTF8String;
 
-      procedure CloseDelayMeasurement;
-      procedure DrawDelayMeasurement;
       procedure ApplyDelayMeasurement;
       procedure RefreshMicSelector;
       function ScanMicDevices: boolean;
@@ -192,6 +189,12 @@ type
       function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
       function ActivePlayerCount: integer;
       function DelayMeasurementOpen: boolean;
+      procedure StartDelayMeasurement(RequiredSlots: cardinal = 0);
+      procedure CloseDelayMeasurement;
+      procedure DrawDelayMeasurement;
+      procedure UpdateDelayMeasurement;
+      function DelayClick(X, Y: real): cardinal;
+      function ConfirmRequiredDelays: boolean;
       function LocalPlayerCount: integer;
       procedure RefreshPlayers();
       procedure RefreshProfile();
@@ -603,10 +606,10 @@ begin
   if Assigned(DelayMeasurement) then
   begin
     if BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
-      if InRegion(X, Y, Button[DelayCancelButton].GetMouseOverArea) then
-        CloseDelayMeasurement
-      else if InRegion(X, Y, Button[DelayApplyButton].GetMouseOverArea) then
-        ApplyDelayMeasurement;
+      case DelayClick(X, Y) of
+        SDLK_ESCAPE: CloseDelayMeasurement;
+        SDLK_RETURN: ApplyDelayMeasurement;
+      end;
     Exit;
   end;
   if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and SelectsS[PlayerMic].Visible and
@@ -1984,16 +1987,17 @@ begin
   AudioInputProcessor.ConfiguredPlayerCount(LocalCount, Result);
 end;
 
-procedure TScreenName.StartDelayMeasurement;
+procedure TScreenName.StartDelayMeasurement(RequiredSlots: cardinal);
 var Slots: cardinal;
 begin
-  Slots := DelaySlots;
+  Slots := RequiredSlots;
+  if Slots = 0 then Slots := DelaySlots;
   if Slots = 0 then
   begin
     ScreenPopupError.ShowPopup(Language.Translate('SLOT_DELAY_NO_INPUTS'));
     Exit;
   end;
-  if SelectedPlayerCount = 0 then Exit;
+  if (RequiredSlots = 0) and (SelectedPlayerCount = 0) then Exit;
   if Ini.SfxVolume = 0 then
   begin
     ScreenPopupError.ShowPopup(Language.Translate('SLOT_DELAY_MUTED'));
@@ -2004,12 +2008,12 @@ begin
     ScreenPopupError.ShowPopup(Language.Translate('SLOT_DELAY_LOW_FPS'));
     Exit;
   end;
-  ScreenSong.StopMusicPreview;
+  if RequiredSlots = 0 then ScreenSong.StopMusicPreview;
   DelayPausedBgMusic := Assigned(SoundLib) and Assigned(SoundLib.BGMusic) and
     (SoundLib.BGMusic.Status = ssPlaying);
   if DelayPausedBgMusic then SoundLib.PauseBgMusic;
   DelayMeasurement := TSlotDelayMeasurement.Create;
-  UpdateMicActivity;
+  if RequiredSlots = 0 then UpdateMicActivity;
   if not DelayMeasurement.Start(Slots) then
   begin
     CloseDelayMeasurement;
@@ -2024,6 +2028,29 @@ begin
     (SoundLib.BGMusic.Status = ssPaused) then
     SoundLib.BGMusic.Play;
   DelayPausedBgMusic := false;
+end;
+
+procedure TScreenName.UpdateDelayMeasurement;
+begin
+  DelayMeasurement.Update;
+  DrawDelayMeasurement;
+end;
+
+function TScreenName.DelayClick(X, Y: real): cardinal;
+begin
+  Result := 0;
+  if InRegion(X, Y, Button[DelayCancelButton].GetMouseOverArea) then Exit(SDLK_ESCAPE);
+  if not DelayMeasurement.Measuring and InRegion(X, Y, Button[DelayApplyButton].GetMouseOverArea) then
+    Result := SDLK_RETURN;
+end;
+
+function TScreenName.ConfirmRequiredDelays: boolean;
+begin
+  Result := not DelayMeasurement.Measuring;
+  if not Result then Exit;
+  // Retry only the microphones that are still missing on the next preflight.
+  DelayMeasurement.Apply(DelayMeasurement.Slots, true);
+  CloseDelayMeasurement;
 end;
 
 procedure TScreenName.ApplyDelayMeasurement;
@@ -2118,8 +2145,17 @@ begin
           LabelAt(Caption, X, 110 + 29 * Row, 17);
         Inc(Row);
       end;
-    if DelayMeasurement.HasResult then
+    if (Display.CurrentScreen = @ScreenSing) and not DelayMeasurement.AllAccepted then
+    begin
+      LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 16);
+      Button[DelayApplyButton].Text[0].Text := Language.Translate('SLOT_DELAY_RETRY');
+      DrawDelayButton(DelayApplyButton);
+    end
+    else if DelayMeasurement.HasResult then
+    begin
+      Button[DelayApplyButton].Text[0].Text := Language.Translate('SLOT_DELAY_APPLY');
       DrawDelayButton(DelayApplyButton)
+    end
     else
       LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 16);
   end;
@@ -2755,8 +2791,7 @@ begin
   ScreenContinuousPlayback.Update;
   if Assigned(DelayMeasurement) then
   begin
-    DelayMeasurement.Update;
-    DrawDelayMeasurement;
+    UpdateDelayMeasurement;
     Exit(true);
   end;
   Text[DelayHintText].Visible := (SelectedPlayerCount > 0) and (Theme.Name.DelayHint.Size > 0);
