@@ -46,9 +46,22 @@ type
   TRemoteBridgePlayers = array of TRemoteBridgePlayer;
 
   TPreparedPitch = record
+    ReceivedAt: QWord;
     TargetEndUs, Epoch, EndSample, Hash, Tail: Int64;
     Beat, Count, Gate, Tone, Recoverable, Peak: integer;
     Valid, AboveHalf: boolean;
+  end;
+
+  // Main thread only. Keep the final reference private while the phone
+  // answers independently. Reserve space in the 16-slot map for lookahead.
+  TPendingPitch = record
+    Data: TJSONObject;
+    Started: QWord;
+    Session: Int64;
+  end;
+  TPitchQueue = record
+    Items: array[0..11] of TPendingPitch;
+    Head, Used: integer;
   end;
 
   TRemoteBridgeIPC = class
@@ -73,6 +86,8 @@ type
     // Roster snapshots rebuild FPlayers, even when a microphone has not moved.
     FPitchDebugOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
     FPrepared: array[0..MaxPhoneMicSlots-1, 0..15] of TPreparedPitch;
+    FPitchSession: array[0..MaxPhoneMicSlots-1] of Int64;
+    FPitchQueue: array[0..MaxPhoneMicSlots-1] of TPitchQueue;
     FPitchDebugSeq: array[0..MaxPhoneMicSlots-1] of Int64;
     FLastInputState: string;
     FLastInputTick: QWord;
@@ -80,6 +95,8 @@ type
     FPartyMicRequestNumber: QWord;
     FPartyMicRequestId: UTF8String;
     FPartyMicRequestStatus: TPartyMicRequestStatus;
+    function PitchMatches(PlayerIndex: integer; Data: TJSONObject; out Session: Int64; out ReceivedAt: QWord): boolean;
+    procedure FinishPitchQueues(Discard: boolean);
     procedure AcceptPreparedPitch(Data: TJSONObject);
     procedure SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled: boolean);
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
@@ -113,6 +130,8 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
     function PitchDebugOwner(PlayerIndex: integer): UTF8String;
+    function PitchResultsPending(PlayerIndex: integer): boolean;
+    procedure FlushPitchResults(PlayerIndex: integer; FinalizeLine: boolean = false; Discard: boolean = false);
     function SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject; Preview: boolean = false): boolean;
     function PartyMicOwners(out Owners: TPartyMicOwners): boolean;
     function PhoneMicSlotLimit: integer;
@@ -401,6 +420,7 @@ begin
   if (PlayerIndex < 0) or (PlayerIndex > High(FPitchDebugOwners)) or (Owner = '') then Exit;
   EnterCriticalSection(FStatusLock);
   try
+    Inc(FPitchSession[PlayerIndex]);
     FillChar(FPrepared[PlayerIndex], SizeOf(FPrepared[PlayerIndex]), 0);
     if Enabled then
     begin
@@ -433,7 +453,7 @@ var Index: integer;
 begin
   Index := JsonGetInt(Data, 'slot', 0) - 1;
   Owner := UTF8String(JsonGetString(Data, 'playerId', ''));
-  if (Owner = '') or (PitchDebugOwner(Index) <> Owner) then Exit;
+  if (Owner = '') or (Index < 0) or (Index > High(FPitchDebugOwners)) then Exit;
   Reply.Beat := JsonGetInt(Data, 'beat', -1);
   Reply.Count := JsonGetInt(Data, 'count', 0);
   Reply.TargetEndUs := JsonGetInt64(Data, 'targetEndUs', 0);
@@ -449,42 +469,141 @@ begin
   Reply.AboveHalf := JsonGetBool(Data, 'aboveHalf', false);
   EnterCriticalSection(FStatusLock);
   try
-    if FPitchDebugOwners[Index] = Owner then FPrepared[Index, Reply.Beat and 15] := Reply;
+    Reply.ReceivedAt := GetTickCount64;
+    if FConnected and (FPitchDebugOwners[Index] = Owner) and
+       (RemoteInputProcessor.AssignedPlayerId(Index) = Owner) then
+      FPrepared[Index, Reply.Beat and 15] := Reply;
   finally LeaveCriticalSection(FStatusLock); end;
 end;
 
-function TRemoteBridgeIPC.SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject; Preview: boolean): boolean;
+function TRemoteBridgeIPC.PitchMatches(PlayerIndex: integer; Data: TJSONObject; out Session: Int64; out ReceivedAt: QWord): boolean;
 var Prepared: TPreparedPitch;
     Beat: integer;
+    Owner: UTF8String;
+begin
+  Session := -1;
+  ReceivedAt := 0;
+  Beat := Data.Get('beat', -1);
+  Owner := UTF8String(Data.Get('playerId', ''));
+  if TryEnterCriticalSection(FStatusLock) = 0 then Exit(false);
+  try
+    if not FConnected or (FPitchDebugOwners[PlayerIndex] <> Owner) or
+       (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> Owner) then Exit(false);
+    Session := FPitchSession[PlayerIndex];
+    Prepared := FPrepared[PlayerIndex, Beat and 15];
+  finally LeaveCriticalSection(FStatusLock); end;
+  ReceivedAt := Prepared.ReceivedAt;
+  Result := (Prepared.TargetEndUs > 0) and (Prepared.Beat = Beat) and
+    (Prepared.Count = Data.Get('count', 0)) and
+    (Abs(Prepared.TargetEndUs - JsonGetInt64(Data, 'targetEndUs', 0)) <= 20000) and
+    (Prepared.Epoch = JsonGetInt64(Data, 'captureEpoch', -1)) and
+    (Prepared.EndSample = JsonGetInt64(Data, 'endSample', -1)) and
+    (Prepared.Hash = JsonGetInt64(Data, 'hash', -1)) and
+    (Prepared.Tail = JsonGetInt64(Data, 'tail', -1)) and
+    (Prepared.Gate = Data.Get('gate', -1)) and (Prepared.Peak = Data.Get('peak', -1)) and
+    (Prepared.Tone = Data.Get('toneAbs', -2)) and (Prepared.Valid = Data.Get('valid', false)) and
+    (Prepared.AboveHalf = Data.Get('aboveHalf', false)) and
+    (Prepared.Recoverable = Data.Get('recoverableTone', -2));
+end;
+
+function TRemoteBridgeIPC.PitchResultsPending(PlayerIndex: integer): boolean;
+begin
+  Result := (PlayerIndex >= 0) and (PlayerIndex <= High(FPitchQueue)) and
+    (FPitchQueue[PlayerIndex].Used > 0);
+end;
+
+procedure TRemoteBridgeIPC.FlushPitchResults(PlayerIndex: integer; FinalizeLine, Discard: boolean);
+const MaxWaitMs = 180;
+var Session: Int64;
+    Match: boolean;
+    Elapsed, ReceivedAt: QWord;
+    Data: TJSONObject;
+begin
+  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchQueue)) then Exit;
+  with FPitchQueue[PlayerIndex] do
+    while Used > 0 do
+    begin
+      Data := Items[Head].Data;
+      if not Discard and (FThread <> nil) then
+      begin
+        Match := PitchMatches(PlayerIndex, Data, Session, ReceivedAt);
+        Elapsed := GetTickCount64 - Items[Head].Started;
+        if (Session < 0) and not FinalizeLine and (Elapsed < MaxWaitMs) then Exit;
+        if Session = Items[Head].Session then
+        begin
+          if not Data.Get('preparedMatch', false) then
+          begin
+            if not Match and not FinalizeLine and (Elapsed < MaxWaitMs) then Exit;
+            if Match and (ReceivedAt <= Items[Head].Started + MaxWaitMs) then
+            begin
+              Data.Add('preparedMatch', true);
+              if ReceivedAt < Items[Head].Started then ReceivedAt := Items[Head].Started;
+              Data.Add('replyWaitMs', Int64(ReceivedAt - Items[Head].Started));
+            end;
+          end;
+          TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true);
+        end;
+      end;
+      FreeAndNil(Items[Head].Data);
+      Head := (Head + 1) mod Length(Items);
+      Dec(Used);
+    end;
+end;
+
+procedure TRemoteBridgeIPC.FinishPitchQueues(Discard: boolean);
+var I: integer;
+begin
+  for I := Low(FPitchQueue) to High(FPitchQueue) do FlushPitchResults(I, true, Discard);
+end;
+
+function TRemoteBridgeIPC.SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject; Preview: boolean): boolean;
+var Session: Int64;
+    Match, Timed: boolean;
+    Started, ReceivedAt: QWord;
+    Request: TJSONObject;
+    Tail: integer;
 begin
   if (Owner = '') or (FThread = nil) or (PitchDebugOwner(PlayerIndex) <> Owner) then Exit(false);
+  Data.Add('playerId', string(Owner));
+  Data.Add('slot', PlayerIndex + 1);
   if Preview then Data.Add('type', 'audio.pitch.window')
   else
   begin
-    if Data.Get('timed', false) and (TryEnterCriticalSection(FStatusLock) <> 0) then
+    Timed := Data.Get('timed', false) and (JsonGetInt64(Data, 'captureEpoch', 0) > 0);
+    // Keep references ordered even during catch-up, FIFO recovery and rechecks.
+    with FPitchQueue[PlayerIndex] do
     begin
-      Beat := Data.Get('beat', -1);
-      try
-        Prepared := FPrepared[PlayerIndex, Beat and 15];
-      finally LeaveCriticalSection(FStatusLock); end;
-      if (Prepared.TargetEndUs > 0) and (Prepared.Beat = Beat) and
-         (Prepared.Count = Data.Get('count', 0)) and
-         (Abs(Prepared.TargetEndUs - JsonGetInt64(Data, 'targetEndUs', 0)) <= 20000) and
-         (Prepared.Epoch = JsonGetInt64(Data, 'captureEpoch', -1)) and
-         (Prepared.EndSample = JsonGetInt64(Data, 'endSample', -1)) and
-         (Prepared.Hash = JsonGetInt64(Data, 'hash', -1)) and
-         (Prepared.Tail = JsonGetInt64(Data, 'tail', -1)) and
-         (Prepared.Gate = Data.Get('gate', -1)) and (Prepared.Peak = Data.Get('peak', -1)) and
-         (Prepared.Tone = Data.Get('toneAbs', -2)) and (Prepared.Valid = Data.Get('valid', false)) and
-         (Prepared.AboveHalf = Data.Get('aboveHalf', false)) and
-         (Prepared.Recoverable = Data.Get('recoverableTone', -2)) then Data.Add('preparedMatch', true);
+      FlushPitchResults(PlayerIndex, not Timed or (Used = Length(Items)));
+      Inc(FPitchDebugSeq[PlayerIndex]);
+      Data.Add('type', 'audio.pitch.result');
+      Data.Add('seq', FPitchDebugSeq[PlayerIndex]);
+      if Timed then
+      begin
+        Started := GetTickCount64;
+        Match := PitchMatches(PlayerIndex, Data, Session, ReceivedAt);
+        if Match then Data.Add('preparedMatch', true)
+        else if Session >= 0 then
+        begin
+          // The offset or window size may have changed since lookahead.
+          // Ask only for the final coordinates, never the expected answer.
+          Request := TJSONObject.Create(['beat', Data.Get('beat', -1), 'count', Data.Get('count', 0),
+            'measureBoost', Data.Get('measureBoost', false), 'threshold', Data.Get('threshold', 0.0),
+            'targetEndUs', JsonGetInt64(Data, 'targetEndUs', 0), 'snapped', Data.Get('snapped', false)]);
+          try SendPitchResult(PlayerIndex, Owner, Request, true);
+          finally Request.Free; end;
+        end;
+        if (Session >= 0) and (not Match or (Used > 0)) then
+        begin
+          Tail := (Head + Used) mod Length(Items);
+          Items[Tail].Data := TJSONObject(Data.Clone);
+          Items[Tail].Started := Started;
+          Items[Tail].Session := Session;
+          Inc(Used);
+          Exit(true);
+        end;
+      end;
     end;
-    Inc(FPitchDebugSeq[PlayerIndex]);
-    Data.Add('type', 'audio.pitch.result');
-    Data.Add('seq', FPitchDebugSeq[PlayerIndex]);
   end;
-  Data.Add('playerId', string(Owner));
-  Data.Add('slot', PlayerIndex + 1);
   Result := TRemoteBridgeIPCThread(FThread).SendLine(Data.AsJSON + #10, true);
 end;
 
@@ -504,7 +623,10 @@ begin
       FDisplayCode := DisplayCode;
       FPhoneMicSlotLimit := SlotLimit;
       for I := Low(FPitchDebugOwners) to High(FPitchDebugOwners) do
+      begin
+        Inc(FPitchSession[I]);
         FPitchDebugOwners[I] := '';
+      end;
       FPartyAudienceSupported := false;
       FPartyCheerSupported := false;
       FPartyQuizSupported := false;
@@ -838,6 +960,7 @@ end;
 
 procedure TRemoteBridgeIPC.Stop;
 begin
+  FinishPitchQueues(true);
   if (FThread = nil) then
     Exit;
 
@@ -857,6 +980,7 @@ end;
 procedure TRemoteBridgeIPC.SendSongStarted(SongSeq: integer; SongId: integer; MediaStartUs: int64;
   DurationUs: int64; const Title, Artist: UTF8String);
 begin
+  FinishPitchQueues(true);
   RemoteInputProcessor.SetSongSeq(SongSeq);
   if (FThread <> nil) and (FThread is TRemoteBridgeIPCThread) then
     TRemoteBridgeIPCThread(FThread).SendSongStarted(SongSeq, SongId, MediaStartUs, DurationUs, Title, Artist);
@@ -876,6 +1000,7 @@ end;
 
 procedure TRemoteBridgeIPC.SendSongEnded(SongSeq: integer; MediaStartUs: int64; DurationUs: int64);
 begin
+  FinishPitchQueues(false);
   if (FThread <> nil) and (FThread is TRemoteBridgeIPCThread) then
     TRemoteBridgeIPCThread(FThread).SendSongEnded(SongSeq, MediaStartUs, DurationUs);
 end;

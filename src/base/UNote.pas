@@ -236,6 +236,7 @@ uses
   UPlatform,
   UPlaylist,
   URemoteInput,
+  URemoteBridgeIPC,
   USkins,
   USongs,
   UThemes;
@@ -1313,6 +1314,16 @@ var
     end;
   end;
 
+  function AtLineEnd(Beat: integer): boolean;
+  var I: integer;
+  begin
+    for I := 0 to CurrentSong.Tracks[CP].High do
+      with CurrentSong.Tracks[CP].Lines[I] do
+        if (HighNote >= 0) and (Beat = Notes[HighNote].StartBeat + Notes[HighNote].Duration) then
+          Exit(true);
+    Result := false;
+  end;
+
   procedure FinishOpening(LineIndex: integer);
   var I: integer;
   begin
@@ -1472,6 +1483,8 @@ begin
       DeadlineBeat := 0;
       PlayerDelayMs := ConfiguredPlayerDelayMs(PlayerIndex);
       CurrentSound := AudioInputProcessor.Sound[PlayerIndex];
+      if PhoneAudio.Enabled then
+        RemoteBridgeIPC.FlushPitchResults(PlayerIndex, false, not Player[PlayerIndex].DetectionReady);
       UpdatePhoneTiming;
       ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
       if IsRemotePlayer then
@@ -1573,6 +1586,19 @@ begin
 
         UsedTimedWindow := false;
         EarlyReady := ScoreWhenReady and (ActualBeat > DeadlineBeat);
+        // The end beat is exclusive and can already belong to the next line.
+        // Give outstanding phone comparisons a few frames before crossing it.
+        // Never block the frame loop or extend the player's scoring deadline.
+        if PhoneAudio.Enabled and RemoteBridgeIPC.PitchResultsPending(PlayerIndex) and
+           AtLineEnd(ActualBeat) then
+        begin
+          RemoteBridgeIPC.FlushPitchResults(PlayerIndex, not EarlyReady or Screen.ScoringTailActive);
+          if RemoteBridgeIPC.PitchResultsPending(PlayerIndex) then
+          begin
+            PlayerCurBeat := ActualBeat - 1;
+            Break;
+          end;
+        end;
         if EarlyReady then
         begin
           UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterForBeat(ActualBeat),
