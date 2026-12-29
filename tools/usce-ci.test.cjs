@@ -223,3 +223,45 @@ test('macOS uses the upstream runner, targets and shared compiler cache', () => 
   for (const target of mac.match(/DEPLOYMENT_TARGET_\w+: '[^']+'/g)) assert.ok(warm.includes(target));
   assert.ok(warm.includes('uses: ./.github/actions/mac-toolchain'));
 });
+
+test('reuse only completed platform jobs on this exact PR merge', async () => {
+  const {previousPlatformBuild} = require('./usce-ci.cjs');
+  const repo = {owner: 'UltraStar-CE', repo: 'USCE'};
+  const pr = {number: 658, head: {sha: 'b'.repeat(40)}, base: {ref: 'main', sha: 'c'.repeat(40)}};
+  const ctx = {repo, sha, runId: 222, payload: {pull_request: pr}};
+  const run = {id: 111, status: 'completed', conclusion: 'success', event: 'pull_request',
+    head_sha: pr.head.sha, path: '.github/workflows/main.yml', pull_requests: [pr],
+    referenced_workflows: [{sha, ref: 'refs/pull/658/merge',
+      path: 'UltraStar-CE/USCE/.github/workflows/platform-builds.yml@' + sha}]};
+  const jobs = ['Check trailing whitespace', 'Platforms / Resolve build source',
+    'Platforms / Build for Windows', 'Platforms / Build for MacOS (ARM)',
+    'Platforms / Build for Linux', 'Platforms / Build for Linux (ARM64)']
+    .map(name => ({name, status: 'completed', conclusion: 'success'}));
+  const actions = {listWorkflowRuns: 'runs', listJobsForWorkflowRun: 'jobs'};
+  function lookup(overrides = {}, checks = jobs, event = ctx) {
+    return previousPlatformBuild({rest: {actions}, paginate: async (method, opts) => {
+      if (method === 'runs') {
+        assert.equal(opts.workflow_id, 'main.yml');
+        assert.equal(opts.head_sha, pr.head.sha);
+        return [{...run, ...overrides}];
+      }
+      assert.equal(method, 'jobs');
+      assert.equal(opts.run_id, run.id);
+      return checks;
+    }}, event);
+  }
+  assert.equal(await lookup(), 111);
+  assert.equal(await lookup({}, jobs, {...ctx, sha: 'e'.repeat(40)}), undefined);
+  for (const change of [{id: 222}, {event: 'push'}, {path: 'other'}, {status: 'queued'},
+      {conclusion: 'failure'}, {head_sha: sha}, {pull_requests: []}, {referenced_workflows: []},
+      {pull_requests: [{...pr, number: 659}]}, {pull_requests: [{...pr, base: {...pr.base, sha}}]}]) {
+    assert.equal(await lookup(change), undefined);
+  }
+  for (const job of jobs) {
+    assert.equal(await lookup({}, jobs.filter(j => j !== job)), undefined);
+    assert.equal(await lookup({}, [...jobs, job]), undefined);
+    for (const conclusion of ['skipped', 'failure', 'cancelled']) {
+      assert.equal(await lookup({}, jobs.map(j => j === job ? {...job, conclusion} : j)), undefined);
+    }
+  }
+});
