@@ -24,7 +24,9 @@ type
     FTitle, FDetails, FClock, FHint, FGuessText: integer;
     FTeamRows, FTeamSingers, FTeamScores: array[0..2] of integer;
     FVideoMode, FQuestion, FQuestionCount, FRoundId: integer;
-    FAllowInstrumental, FPhoneQuiz: boolean;
+    FAllowInstrumental, FPhoneQuiz, FPhoneBuzzer: boolean;
+    FPhoneTurn: integer;
+    FBuzzPlayer: UTF8String;
     FAttempted: array of boolean;
     FTeamPage, FBuzzTeam, FBuzzElapsed, FFieldIndex, FTeamsRemaining: integer;
     FGuess: array of UTF8String;
@@ -39,6 +41,8 @@ type
     function CanUseRoom: boolean;
     function ReadPhoneParticipants: boolean;
     procedure UseLocalParticipants;
+    procedure PauseForGuess(NowTick: QWord);
+    procedure ResumePhoneQuiz;
     procedure BeginLocalGuess(Team: integer);
     procedure EndLocalGuess(Submit: boolean);
     procedure UpdateLocalPrompt(Replaying: boolean);
@@ -247,6 +251,7 @@ begin
   Text[FHint].Visible := false;
   Text[FGuessText].Visible := false;
   FPhoneQuiz := false;
+  FPhoneBuzzer := false;
   if not Party.IsPrivateQuiz then
   begin
     Unavailable;
@@ -265,6 +270,8 @@ begin
     if Options[Option].Key = 'songs' then FQuestionCount := EnsureRange(Value, 1, 10)
     else if Options[Option].Key = 'audio' then FAllowInstrumental := Value = 1
     else if Options[Option].Key = 'video' then FVideoMode := EnsureRange(Value, 0, 3)
+    else if Options[Option].Key = 'phone' then
+      FPhoneBuzzer := FPhoneQuiz and (Value = 1) and RemoteBridgeIPC.PartyQuizSupported(true)
     else if Options[Option].Key = 'fields' then
     begin
       if Value <> 2 then
@@ -346,6 +353,9 @@ begin
     FState := pqOpen;
     Exit;
   end;
+  FPhoneTurn := 0;
+  FBuzzPlayer := '';
+  FBuzzElapsed := 0;
   FId := IntToHex(GetTickCount64, 16) + '-' + IntToStr(FQuestion);
   FState := pqOpening;
   FAckDeadline := GetTickCount64 + AckTimeoutMs;
@@ -371,7 +381,16 @@ begin
       Packet.Add('eligiblePlayerIds', Players);
       for Participant in FParticipants do Players.Add(Participant.Id);
     end;
-    if Phase = 'open' then Packet.Add('remainingMs', GuessWindowMs)
+    if Phase = 'open' then
+    begin
+      if FPhoneBuzzer then Packet.Add('turn', FPhoneTurn);
+      if FState = pqTyping then
+      begin
+        Packet.Add('answerPlayerId', FBuzzPlayer);
+        Packet.Add('remainingMs', TypingWindowMs);
+      end
+      else Packet.Add('remainingMs', GuessWindowMs - FBuzzElapsed);
+    end
     else if (Phase = 'reveal') and (FState = pqReveal) then
     begin
       Answer := TJSONObject.Create;
@@ -456,6 +475,7 @@ var
   Participant: TQuizParticipant;
   Allowed: boolean;
   Elapsed: integer;
+  NowTick: QWord;
 
   function Answer(const Key: UTF8String): UTF8String;
   var
@@ -482,31 +502,54 @@ begin
         FState := pqOpen;
       end;
     end
+    else if FPhoneBuzzer and (FState in [pqOpen, pqTyping]) and (Phase = 'open') and
+            not MessageObject.Get('accepted', false) then Unavailable
     else if (FState = pqClosing) and (Phase = 'closed') then
     begin
       if MessageObject.Get('accepted', false) then Reveal else Unavailable;
     end;
     Exit;
   end;
-  if not (FState in [pqOpen, pqClosing]) then Exit;
-
   PlayerId := MessageObject.Get('playerId', '');
   RequestId := MessageObject.Get('requestId', '');
-  Elapsed := MessageObject.Get('elapsedMs', -1);
-  FieldObject := MessageObject.Find('fields');
-  if not (FieldObject is TJSONObject) then Exit;
-  Fields := TJSONObject(FieldObject);
-  if (RequestId = '') or (Length(RequestId) > 128) or not Assigned(Fields) or
-     (Elapsed < 0) or (Elapsed >= GuessWindowMs) then Exit;
+  if (RequestId = '') or (Length(RequestId) > 128) then Exit;
   Allowed := false;
   for Participant in FParticipants do
     if Participant.Id = PlayerId then Allowed := true;
   if not Allowed then Exit;
+  if FPhoneBuzzer then
+  begin
+    // Each pause and resume invalidates packets still in flight from the previous turn.
+    if MessageObject.Get('turn', -1) <> FPhoneTurn then Exit;
+    NowTick := GetTickCount64;
+    if MessageObject.Get('type', '') = 'party.quiz.buzz' then
+    begin
+      if (FState <> pqOpen) or (NowTick - FStartedAt >= GuessWindowMs) then Exit;
+      FBuzzPlayer := PlayerId;
+      PauseForGuess(NowTick);
+      Inc(FPhoneTurn);
+      SendState('open');
+      Exit;
+    end;
+    if (FState <> pqTyping) or (PlayerId <> FBuzzPlayer) or (NowTick >= FTypingDeadline) then Exit;
+    Elapsed := FBuzzElapsed;
+  end
+  else
+  begin
+    if not (FState in [pqOpen, pqClosing]) then Exit;
+    Elapsed := MessageObject.Get('elapsedMs', -1);
+    if (Elapsed < 0) or (Elapsed >= GuessWindowMs) then Exit;
+  end;
+  if MessageObject.Get('type', '') <> 'party.quiz.guess' then Exit;
+  FieldObject := MessageObject.Find('fields');
+  if not (FieldObject is TJSONObject) then Exit;
+  Fields := TJSONObject(FieldObject);
   Artist := '';
   Title := '';
   for Field in FFields do
     if Field = 'artist' then Artist := Answer('artist')
     else if Field = 'title' then Title := Answer('title');
+  if (Artist = '') and (Title = '') then Exit;
   Locked := FRules.Guess(PlayerId, Artist, Title, Elapsed);
   ShowMisses;
   Reply := TJSONObject.Create(['type', 'party.quiz.result', 'quizId', FId,
@@ -519,6 +562,7 @@ begin
   finally
     Reply.Free;
   end;
+  if FPhoneBuzzer then ResumePhoneQuiz;
 end;
 
 procedure TScreenPartyQuiz.FinishRound;
@@ -527,6 +571,24 @@ begin
   CloseQuestion;
   if Party.CompleteQuizRound(FRoundId, FPoints) then FadeTo(@ScreenPartyScore)
   else Unavailable;
+end;
+
+procedure TScreenPartyQuiz.PauseForGuess(NowTick: QWord);
+begin
+  FBuzzElapsed := NowTick - FStartedAt;
+  FTypingDeadline := NowTick + TypingWindowMs;
+  FMedia.PauseClue;
+  FState := pqTyping;
+end;
+
+procedure TScreenPartyQuiz.ResumePhoneQuiz;
+begin
+  FStartedAt := GetTickCount64 - QWord(FBuzzElapsed);
+  FMedia.ResumeClue(FStartedAt, FBuzzElapsed);
+  FState := pqOpen;
+  FBuzzPlayer := '';
+  Inc(FPhoneTurn);
+  SendState('open');
 end;
 
 procedure TScreenPartyQuiz.BeginLocalGuess(Team: integer);
@@ -539,13 +601,10 @@ begin
   FAttempted[Team] := true;
   Dec(FTeamsRemaining);
   FBuzzTeam := Team;
-  FBuzzElapsed := NowTick - FStartedAt;
-  FTypingDeadline := NowTick + TypingWindowMs;
+  PauseForGuess(NowTick);
   FFieldIndex := 0;
   FGuess := nil;
   SetLength(FGuess, Length(FFields));
-  FMedia.PauseClue;
-  FState := pqTyping;
   SetTextInput(true);
 end;
 
@@ -791,7 +850,8 @@ begin
             begin
               Text[FClock].Text := Format(Language.Translate('PARTY_QUIZ_CLOCK'),
                 [(GuessWindowMs - Elapsed + 999) div 1000]);
-              if FPhoneQuiz then Text[FDetails].Text := Language.Translate('PARTY_QUIZ_WAIT')
+              if FPhoneBuzzer then Text[FDetails].Text := Language.Translate('PARTY_QUIZ_PHONE_BUZZ')
+              else if FPhoneQuiz then Text[FDetails].Text := Language.Translate('PARTY_QUIZ_WAIT')
               else UpdateLocalPrompt(Replaying);
               if Length(Party.RoundTeams) > Length(FTeamRows) then
                 Text[FDetails].Text := Text[FDetails].Text + '  ' + Language.Translate('PARTY_QUIZ_MORE_TEAMS');
@@ -802,7 +862,18 @@ begin
         begin
           Elapsed := FBuzzElapsed;
           VideoElapsed := Elapsed;
-          UpdateLocalPrompt(false);
+          if not FPhoneBuzzer then UpdateLocalPrompt(false)
+          else
+          begin
+            NowTick := GetTickCount64;
+            if NowTick >= FTypingDeadline then ResumePhoneQuiz
+            else
+            begin
+              Text[FClock].Text := Format(Language.Translate('PARTY_QUIZ_CLOCK'),
+                [(FTypingDeadline - NowTick + 999) div 1000]);
+              Text[FDetails].Text := Language.Translate('PARTY_QUIZ_PHONE_PAUSED');
+            end;
+          end;
         end;
       pqReveal:
         if GetTickCount64 - FRevealAt >= RevealMs then AdvanceAfterReveal;
@@ -834,7 +905,7 @@ begin
   DrawBG;
   if not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
   begin
-    if ScreenAct = 1 then
+    if (ScreenAct = 1) and (FState <> pqTyping) then
       FMedia.DrawVideo(FVideoMode, VideoElapsed, FState = pqReveal, RenderW, RenderH)
     else
       FMedia.DrawCurrentVideo;
@@ -875,7 +946,7 @@ var
 begin
   Result := true;
   if not PressedDown or Repeated then Exit;
-  if FState = pqTyping then
+  if (FState = pqTyping) and not FPhoneQuiz then
   begin
     if GetTickCount64 >= FTypingDeadline then EndLocalGuess(true)
     else if IsPrintableChar(CharCode) then
