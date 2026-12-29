@@ -54,7 +54,6 @@ begin
       for I := 0 to High(Items) do
         if Items[I].SongID <> I then raise Exception.Create('Changed song identity after offline save');
     end;
-    AddSong('Björk', 'Two : reprise');
     AssignFile(Legacy, PlaylistPath.Append(PlaylistMan.Playlists[0].Filename).ToNative);
     Rewrite(Legacy);
     try
@@ -68,6 +67,15 @@ begin
     finally
       CloseFile(Legacy);
     end;
+    PlaylistMan.LoadPlayLists;
+    if PlaylistMan.Playlists[0].Items[1].SongID <> -1 then
+      raise Exception.Create('Offline legacy song unexpectedly matched');
+    PlaylistMan.SavePlayList(0);
+    AddSong('Björk', 'Two : reprise');
+    PlaylistMan.ReindexAllPlaylists;
+    with PlaylistMan.Playlists[0].Items[1] do
+      if (SongID <> 4) or (Artist <> 'Björk') or (Title <> 'Two : reprise') then
+        raise Exception.Create('Compact legacy song not restored by library refresh');
     PlaylistMan.LoadPlayLists;
     with PlaylistMan.Playlists[0] do
       if (Name <> 'Old : List') or not FixedOrder or (Length(Items) <> 2) or
