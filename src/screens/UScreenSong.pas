@@ -140,6 +140,7 @@ type
       procedure DrawSearchField;
       procedure DrawSongCoverTile(const Song: TSong; const Cover: TTexture);
       procedure LayoutSearchHeader;
+      procedure LayoutPartyHeading(Index: integer);
 
       function HasSelection: boolean;
       function RemoteJokers: string;
@@ -408,7 +409,7 @@ uses
   UMenuButton,
   UMenuStatic,
   UNote,
-  UParty,
+  UParty, UPartyResultPresenter, UScreenPartyNewRound, UMenuText,
   UPlaylist,
   URemoteBridgeIPC,
   UScreenSongMenu,
@@ -3645,6 +3646,7 @@ procedure TScreenSong.OnWindowResized;
 begin
   inherited;
   LayoutSearchHeader;
+  if (Mode = smPartyClassic) and Assigned(Party) and Party.bPartyGame then SetStatics;
 end;
 
 procedure TScreenSong.DrawSongCoverTile(const Song: TSong; const Cover: TTexture);
@@ -5485,6 +5487,63 @@ begin
   end;
 end;
 
+procedure TScreenSong.LayoutPartyHeading(Index: integer);
+const
+  Gap = 6;
+var
+  Heading: TText;
+  Slot: TThemeText;
+  Caption: UTF8String;
+  RightEdge, Bottom: single;
+  I: integer;
+
+  procedure ReserveRect(X, Y, W, H: single; ScaleMode: TLayoutScaleMode);
+  begin
+    ResolveLayoutRect(X, Y, W, H, ScaleMode);
+    if (W <= 0) or (H <= 0) or (Y + H <= Slot.Y) or (Y >= Bottom + Gap) or
+       (X >= RightEdge) or (X + W <= Slot.X) then Exit;
+    // Keep the title above a second row (e.g. jokers) and before adjacent controls.
+    if Y >= Slot.Y + Slot.Size / 2 then Bottom := Min(Bottom, Y - Gap)
+    else if X > Slot.X then RightEdge := Min(RightEdge, X - Gap);
+  end;
+
+  procedure Reserve(Item: TTexture);
+  begin
+    if Item <> nil then ReserveRect(Item.X, Item.Y, Item.W, Item.H, Item.ScaleMode);
+  end;
+
+begin
+  Slot := Theme.Song.TextParty[Index];
+  Heading := Text[TextParty[Index]];
+  Caption := RoundListCaption(Party.CurrentRound);
+  // A theme can supply the exact width. Otherwise leave the right quarter
+  // free for logos baked into the background and the room code.
+  RightEdge := RenderW;
+  if (Slot.W <= 0) and (Slot.Align = 0) and (Slot.X < RenderW / 2) then
+    RightEdge := RenderW * 0.75;
+  Bottom := Slot.Y + Slot.Size;
+  if ModernKeyboard then
+    with Theme.Song.SearchPanel do ReserveRect(X, Y, W, H, ScaleMode);
+  for I := 0 to High(Theme.Song.Statics) do Reserve(Statics[I].Texture);
+  for I := StaticTeam1Joker1 to StaticTeam3Joker5 do
+    if Statics[I].Visible then Reserve(Statics[I].Texture);
+  Heading.SingleLineWidth := PartyColumnTextWidth(Heading, 0, RightEdge);
+  if Slot.W > 0 then Heading.SingleLineWidth := Min(Heading.SingleLineWidth, Slot.W);
+  Heading.Size := Max(1, Floor(Bottom - Slot.Y));
+  SetFontFamily(ResolveThemeFont(Heading.FontFile, Heading.Font));
+  SetFontStyle(Heading.Style);
+  SetFontItalic(false);
+  SetFontSize(Heading.Size);
+  while (Heading.Size > 16) and (TextWidth(Caption) > Heading.SingleLineWidth) do
+  begin
+    Heading.Size := Heading.Size - 1;
+    SetFontSize(Heading.Size);
+  end;
+  Heading.Y := Slot.Y + (Bottom - Slot.Y - Heading.Size) / 2;
+  Heading.Text := Caption;
+  ResetFont;
+end;
+
 procedure TScreenSong.SetStatics;
 var
   I:       integer;
@@ -5497,7 +5556,14 @@ begin
     Statics[StaticParty[I]].Visible := Visible;
 
   for I := 0 to High(TextParty) do
+  begin
     Text[TextParty[I]].Visible := Visible;
+    // The title slot varies between themes and cover layouts. Leave the
+    // joker shortcuts and other themed captions intact.
+    if Visible and Party.bPartyGame and
+       (Theme.Song.TextParty[I].Text = Language.Translate('PARTY_MODE')) then
+      LayoutPartyHeading(I);
+  end;
 
   //Set Visibility of Non Party Statics and Text
   Visible := not Visible;

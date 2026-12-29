@@ -64,8 +64,10 @@ type
     ReactionBadges: array[TReactionKind] of TTexture;
     AudienceText, TempoText, TempoBackground: integer;
     DefaultAvatarTexture: TTexture;
+    procedure PlaceHeader(Left, Width, Top: integer; Scale: real);
     procedure DrawHeaders;
-    procedure DrawCheerBursts;
+    procedure DrawCheerBursts(ModifierVisible: boolean);
+    procedure DrawModifierCue;
     procedure DrawLanePanels;
     procedure DrawGapCountdown;
     procedure DrawPracticeLoop(X, Y, W, H: real);
@@ -125,7 +127,7 @@ uses
   UDraw,
   UGraphic,
   ULanguage,
-  UMenuText,
+  UMenuText, UMenuList,
   UNote,
   URecord,
   UInputSource,
@@ -616,6 +618,15 @@ begin
   inherited;
 end;
 
+procedure TScreenSingView.PlaceHeader(Left, Width, Top: integer; Scale: real);
+begin
+  HeaderTexture.W := Theme.Sing.Header.W * Scale;
+  HeaderTexture.H := Theme.Sing.Header.H * Scale;
+  HeaderTexture.X := GetSingPlayerWidgetX(Theme.Sing.Header.X, Theme.Sing.Header.W,
+    Round(HeaderTexture.W), Left, Width, 0, Scale, Theme.Sing.PlayerWidgetLayout);
+  HeaderTexture.Y := GetSingPlayerWidgetY(Theme.Sing.Header.Y, Top, Scale, Theme.Sing.PlayerWidgetLayout);
+end;
+
 procedure TScreenSingView.DrawHeaders;
 var I, Count, LocalIndex, Left, Width, Top: integer;
   Scale: real;
@@ -631,11 +642,7 @@ begin
     Lane := ThemeSingLaneLayout(Count, LocalIndex, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, LocalIndex, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
-    HeaderTexture.X := GetSingPlayerWidgetX(Theme.Sing.Header.X, Theme.Sing.Header.W,
-      Round(Theme.Sing.Header.W * Scale), Left, Width, 0, Scale, Theme.Sing.PlayerWidgetLayout);
-    HeaderTexture.Y := GetSingPlayerWidgetY(Theme.Sing.Header.Y, Top, Scale, Theme.Sing.PlayerWidgetLayout);
-    HeaderTexture.W := Theme.Sing.Header.W * Scale;
-    HeaderTexture.H := Theme.Sing.Header.H * Scale;
+    PlaceHeader(Left, Width, Top, Scale);
     Renderer.DrawTexture(HeaderTexture);
   end;
 end;
@@ -705,17 +712,67 @@ begin
     TEXTURE_TYPE_TRANSPARENT, true);
 end;
 
-procedure TScreenSingView.DrawCheerBursts;
+procedure TScreenSingView.DrawModifierCue;
+var
+  Background: TTexture;
+  Caption: TText;
+  X, Y, W, H, Z, Half, Lift, CX, CY, Direction, LabelWidth: single;
+  Side: integer;
+begin
+  Background := ScreenSing.Statics[TempoBackground].Texture;
+  X := Background.X;
+  Y := Background.Y;
+  W := Background.W;
+  H := Background.H;
+  Z := Background.Z;
+  ResolveLayoutRect(X, Y, W, H, Background.ScaleMode);
+  if (W < 40) or (H < 8) then Exit;
+  Caption := ScreenSing.Text[TempoText];
+  LabelWidth := MeasureTextMaxLineWidth(Caption.Text, ResolveThemeFont(Caption.FontFile,
+    Caption.Font), Caption.Style, Caption.Size);
+  Half := Min(H * 0.30, W * 0.04);
+  Direction := 1;
+  if (LyricsState.Tempo.KeyEnd > 0) or (LyricsState.Tempo.Rate > 1) then Direction := -1;
+  Lift := 0;
+  if (Ini.EffectSing = 1) and not ScreenSing.Paused then
+    Lift := Half * 0.36 * Sin((SDL_GetTicks mod 700) * (2 * Pi / 700));
+  CY := Y + H / 2 + Direction * Lift;
+  // Respect translated captions and themes with non-centered messages.
+  for Side := 0 to 1 do
+  begin
+    CX := X + Half * 2 + Side * (W - 4 * Half);
+    if Abs(CX - (Caption.X + (1 - Caption.Align) * LabelWidth / 2)) <
+       LabelWidth / 2 + Half * 1.5 then Continue;
+    Renderer.DrawLine(CX - Half, CY - Direction * Half / 2, CX, CY + Direction * Half / 2,
+      Z, 3, Caption.ColR, Caption.ColG, Caption.ColB, Caption.Alpha);
+    Renderer.DrawLine(CX + Half, CY - Direction * Half / 2, CX, CY + Direction * Half / 2,
+      Z, 3, Caption.ColR, Caption.ColG, Caption.ColB, Caption.Alpha);
+  end;
+end;
+
+procedure TScreenSingView.DrawCheerBursts(ModifierVisible: boolean);
 const
   LifetimeMs = 1900;
+  DiameterBase = 46;
+  Pulse = 0.14;
 var
   Target, Slot, Count, Local, Left, Width, Top, Visible: integer;
   NowTick, Tick: QWord;
   Lane: TSingLaneLayout;
   Kind: TReactionKind;
-  Age, Scale, Step, X, Y, Aspect: real;
-  Badge: TTexture;
+  Age, Scale, Step, X, Y, Aspect, Diameter, Radius: real;
+  Badge, Cue: TTexture;
+  CueX, CueY, CueW, CueH, HeaderX, HeaderY, HeaderW, HeaderH, MinY: single;
 begin
+  if ModifierVisible then
+  begin
+    Cue := ScreenSing.Statics[TempoBackground].Texture;
+    CueX := Cue.X;
+    CueY := Cue.Y;
+    CueW := Cue.W;
+    CueH := Cue.H;
+    ResolveLayoutRect(CueX, CueY, CueW, CueH, Cue.ScaleMode);
+  end;
   NowTick := GetTickCount64;
   Count := GetScreenPlayerCount(PlayersPlay, Screens, ScreenAct);
   Aspect := (RenderW / RenderH) * (ScreenH / ScreenW);
@@ -735,20 +792,49 @@ begin
     Lane := ThemeSingLaneLayout(Count, Local, IsCurrentSongDuet);
     GetSingHeaderPlacement(Count, Local, Lane, Theme.Sing.PlayerWidgetLayout,
       Left, Width, Top, Scale, IsCurrentSongDuet or SoloLyricsAtTop);
+    HeaderW := 0;
+    if (HeaderTexture <> nil) and (ScreenSing.Settings.AvatarsVisible or
+       ScreenSing.Settings.ScoresVisible) then
+    begin
+      PlaceHeader(Left, Width, Top, Scale);
+      HeaderW := HeaderTexture.W;
+      HeaderH := HeaderTexture.H;
+      HeaderX := HeaderTexture.X;
+      HeaderY := HeaderTexture.Y;
+      ResolveLayoutRect(HeaderX, HeaderY, HeaderW, HeaderH, HeaderTexture.ScaleMode);
+    end;
     Scale := Min(1.2, Min(Scale, Width / (280 * Aspect)));
-    Step := 37 * Scale * Aspect;
+    Radius := DiameterBase * Scale * (1 + Pulse) / 2;
+    Step := 55 * Scale * Aspect;
     X := Left + Width * 0.54 - (Visible - 1) * Step / 2;
     for Kind := Low(Kind) to High(Kind) do
     begin
       Tick := CheerBursts[Target][Kind];
       if (Tick = 0) or (NowTick - Tick >= LifetimeMs) then Continue;
       Age := (NowTick - Tick) / LifetimeMs;
-      Y := Max(16 * Scale, Top + (20 - 10 * Age) * Scale);
+      Diameter := DiameterBase * Scale;
+      if (Ini.EffectSing = 1) and (Age < 0.18) then
+        Diameter := Diameter * (1 + Pulse * Sin(Pi * Age / 0.18));
+      MinY := Radius;
+      if (HeaderW > 0) and (X + Radius * Aspect > HeaderX) and
+         (X - Radius * Aspect < HeaderX + HeaderW) then
+        MinY := Max(MinY, HeaderY + HeaderH + 2 + Radius);
+      Y := Max(MinY, Top + (22 - 18 * Age) * Scale);
+      // Keep the entire reaction clear of the tempo message during its pulse.
+      if ModifierVisible and (X + Radius * Aspect > CueX) and
+         (X - Radius * Aspect < CueX + CueW) and
+         (Y + Radius > CueY - 2) and (Y - Radius < CueY + CueH + 2) then
+      begin
+        if CueY >= MinY + Radius + 2 then
+          Y := CueY - 2 - Radius
+        else
+          Y := CueY + CueH + 2 + Radius;
+      end;
       if ReactionBadges[Kind] = nil then
         ReactionBadges[Kind] := CreateReactionBadge(Kind);
       Badge := ReactionBadges[Kind];
-      Badge.W := 32 * Scale * Aspect;
-      Badge.H := 32 * Scale;
+      Badge.W := Diameter * Aspect;
+      Badge.H := Diameter;
       Badge.X := X - Badge.W / 2;
       Badge.Y := Y - Badge.H / 2;
       Badge.Alpha := Min(1.0, (1 - Age) * 4);
@@ -1123,12 +1209,13 @@ begin
     ScreenSing.Text[TempoText].Visible := true;
     ScreenSing.Text[TempoText].Text := TempoMessage;
     ScreenSing.Statics[TempoBackground].Draw;
+    DrawModifierCue;
     ScreenSing.Text[TempoText].Draw;
     ScreenSing.Statics[TempoBackground].Visible := false;
     ScreenSing.Text[TempoText].Visible := false;
   end;
 
-  DrawCheerBursts;
+  DrawCheerBursts(TempoMessage <> '');
   ScreenSing.Text[AudienceText].Text := ScreenSing.AudienceCaption;
   if ScreenSing.Text[AudienceText].Text <> '' then ScreenSing.Text[AudienceText].Draw;
 
