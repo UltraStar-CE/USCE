@@ -394,7 +394,8 @@ type
   TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sArtist2, sYear, sYearReversed, sDecade);
 
 const
-  IShowScores:       array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
+  IShowScores:       array[0..4] of UTF8String  = ('Off', 'When exists', 'On', 'Top 3', 'Top 5');
+  SongRankingSize:   array[0..4] of integer = (0, 0, 0, 3, 5);
 
   IDebug:            array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -534,7 +535,7 @@ var
   //ISortingTranslated:          array[0..9] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Decade', 'Playlist');
   ISortingTranslated:          array[0..9] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade');
 
-  IShowScoresTranslated:       array[0..2] of UTF8String  = ('Off', 'WhenExists', 'On');
+  IShowScoresTranslated:       array[0..4] of UTF8String  = ('Off', 'WhenExists', 'On', 'Top 3', 'Top 5');
 
   IDebugTranslated:            array[0..1] of UTF8String  = ('Off', 'On');
   IAVDelay:                    array of UTF8String;
@@ -934,6 +935,8 @@ begin
   IShowScoresTranslated[0]            := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IShowScoresTranslated[1]            := ULanguage.Language.Translate('OPTION_VALUE_WHENEXIST');
   IShowScoresTranslated[2]            := ULanguage.Language.Translate('OPTION_VALUE_ON');
+  IShowScoresTranslated[3] := Format(ULanguage.Language.Translate('SING_HIGH_SCORES_WHEREAMI'), [3]);
+  IShowScoresTranslated[4] := Format(ULanguage.Language.Translate('SING_HIGH_SCORES_WHEREAMI'), [5]);
 
   IDebugTranslated[0]                 := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IDebugTranslated[1]                 := ULanguage.Language.Translate('OPTION_VALUE_ON');
