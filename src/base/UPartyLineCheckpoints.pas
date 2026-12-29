@@ -21,7 +21,7 @@ type
 
 implementation
 
-uses Math, UMusic, UNote, UParty, UPhoneAudio, URemoteInput, USong;
+uses Math, UMusic, UNote, UParty, USong;
 
 procedure TPartyLineCheckpoints.Reset;
 begin
@@ -62,10 +62,6 @@ begin
         Break;
       end;
       I := Player[PlayerIndex].DetectionBeat;
-      if not AtSongEnd and not Party.LocalTeamSingerSlot(PlayerIndex) and
-         RemoteInputProcessor.HasAssignedPlayer(PlayerIndex) and
-         not PhoneAudio.Enabled then
-        Dec(I, REMOTE_INPUT_LATE_BEAT_WINDOW);
       SettledBeat := Min(SettledBeat, I);
       Singers[Count].Player := PlayerIndex + 1;
       Inc(Count);

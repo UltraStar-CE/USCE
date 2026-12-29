@@ -93,19 +93,22 @@ if (rows.length !== frames.length) throw new Error('Incomplete Pascal output');
 
 // Exercise the actual phone packet path too. Place each reference window at
 // the same centre as the last 4096-sample decision in nine 10 ms packets.
-function phoneFrame(samples, gate) {
+function phoneFrame(samples, gate, threshold, measureBoost) {
   const pcm = new Int16Array(9 * 480);
   pcm.set(samples, pcm.length - 2048 - samples.length / 2);
-  const stream = new PitchStream(false);
   let result;
+  const stream = new PitchStream(reply => { result = reply; });
   for (let offset = 0; offset < pcm.length; offset += 480) {
     const packet = new ArrayBuffer(980);
     const header = new DataView(packet);
     [0x31504155, offset / 480, 48000, 480, offset].forEach((v, i) => header.setUint32(i*4, v, true));
     new Int16Array(packet, 20).set(pcm.subarray(offset, offset+480));
-    result = stream.push({packet, gate, clientEndMs:(offset+480)/48, captureEpoch:1});
+    stream.push({packet, gate, captureEndHostUs:Math.round((offset+480)*1000/48), captureEpoch:1});
   }
-  return samples.length === 2048 ? result.shortCents : result.f0Cents;
+  const end = pcm.length - 2048 + samples.length / 2;
+  stream.schedule({beat:1, requestId:-1, count:samples.length, targetEndUs:Math.round(end*1000/48),
+    threshold, measureBoost});
+  return result;
 }
 
 let mismatches = 0, packetChecks = 0;
@@ -127,10 +130,10 @@ for (const length of [2048, 4096]) {
     else if (++mismatches <= 10) console.error({name, length, gate, index, boost, expected, actual});
     // Unknown is a receiver-only state when the sender supplied no gate.
     if (gate !== unknown) {
-      const cents = phoneFrame(samples, gate);
+      const decision = phoneFrame(samples, gate, thresholds[index], boost);
       ++packetChecks;
-      if (cents !== (valid ? 3600 + toneAbs * 100 : 0) && ++mismatches <= 10)
-        console.error({name, length, gate, valid, toneAbs, cents});
+      if (Object.keys(expected).some(key => decision?.[key] !== expected[key]) && ++mismatches <= 10)
+        console.error({name, length, gate, expected, decision});
     }
   });
   console.log(length + ' samples: ' + matches + '/' + count + ' exact, mean detector time (us)' +

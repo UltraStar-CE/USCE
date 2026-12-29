@@ -196,7 +196,6 @@ var
 const
   MAX_SONG_SCORE = 10000;     // max. achievable points per song
   MAX_SONG_LINE_BONUS = 1000; // max. achievable line bonus per song
-  REMOTE_INPUT_LATE_BEAT_WINDOW = 8;
   // Maximum late arrival relative to the calibrated beat, never a fixed
   // shift of the samples used for scoring or the live pitch display.
   PhoneCaptureDeadlineMarginMs = 1000;
@@ -949,22 +948,6 @@ begin
   end;
 end;
 
-function TrackHasRemotePlayer(Track: integer): boolean;
-var
-  PlayerIndex: integer;
-begin
-  Result := false;
-  for PlayerIndex := 0 to PlayersPlay - 1 do
-  begin
-    if ((not CurrentSong.isDuet) or (PlayerIndex mod 2 = Track)) and
-       RemoteSingerAssigned(PlayerIndex) then
-    begin
-      Result := true;
-      Exit;
-    end;
-  end;
-end;
-
 procedure UpdateRemainingScoreBar(CP: integer; Screen: TScreenSingController);
 var
   PlayerIndex: integer;
@@ -995,127 +978,6 @@ begin
     NewNote(CP, Screen);
     UpdateRemainingScoreBar(CP, Screen);
   end;
-end;
-
-procedure RecomputePlayerNotePerfects(CurrentPlayer: PPLayer; Line: PLine);
-var
-  PlayerNoteIndex: integer;
-  LineFragmentIndex: integer;
-begin
-  for PlayerNoteIndex := 0 to CurrentPlayer.HighNote do
-  begin
-    CurrentPlayer.Note[PlayerNoteIndex].Perfect := false;
-    for LineFragmentIndex := 0 to Line.HighNote do
-    begin
-      if (Line.Notes[LineFragmentIndex].StartBeat = CurrentPlayer.Note[PlayerNoteIndex].Start) and
-         (Line.Notes[LineFragmentIndex].Duration = CurrentPlayer.Note[PlayerNoteIndex].Duration) and
-         (Line.Notes[LineFragmentIndex].Tone = CurrentPlayer.Note[PlayerNoteIndex].Tone) then
-      begin
-        CurrentPlayer.Note[PlayerNoteIndex].Perfect := true;
-        Break;
-      end;
-    end;
-  end;
-end;
-
-procedure DeletePlayerNoteAt(CurrentPlayer: PPLayer; NoteIndex: integer);
-var
-  I: integer;
-begin
-  for I := NoteIndex to CurrentPlayer.HighNote - 1 do
-    CurrentPlayer.Note[I] := CurrentPlayer.Note[I + 1];
-  Dec(CurrentPlayer.LengthNote);
-  Dec(CurrentPlayer.HighNote);
-  SetLength(CurrentPlayer.Note, CurrentPlayer.LengthNote);
-end;
-
-function InsertPlayerBeatNote(CurrentPlayer: PPLayer; Beat: integer; Tone: real;
-  Hit: boolean; NoteType: TNoteType): integer;
-var
-  InsertAt: integer;
-  I: integer;
-begin
-  InsertAt := 0;
-  while (InsertAt <= CurrentPlayer.HighNote) and
-        (CurrentPlayer.Note[InsertAt].Start < Beat) do
-    Inc(InsertAt);
-
-  Inc(CurrentPlayer.LengthNote);
-  Inc(CurrentPlayer.HighNote);
-  SetLength(CurrentPlayer.Note, CurrentPlayer.LengthNote);
-  for I := CurrentPlayer.HighNote downto InsertAt + 1 do
-    CurrentPlayer.Note[I] := CurrentPlayer.Note[I - 1];
-
-  CurrentPlayer.Note[InsertAt].Start := Beat;
-  CurrentPlayer.Note[InsertAt].Duration := 1;
-  CurrentPlayer.Note[InsertAt].Tone := Tone;
-  CurrentPlayer.Note[InsertAt].Perfect := false;
-  CurrentPlayer.Note[InsertAt].Hit := Hit;
-  CurrentPlayer.Note[InsertAt].NoteType := NoteType;
-  CurrentPlayer.Note[InsertAt].IsGap := false;
-  Result := InsertAt;
-end;
-
-procedure MergeAdjacentPlayerNotes(CurrentPlayer: PPLayer);
-var
-  I: integer;
-begin
-  I := 0;
-  while I < CurrentPlayer.HighNote do
-  begin
-    if (CurrentPlayer.Note[I].Start + CurrentPlayer.Note[I].Duration = CurrentPlayer.Note[I + 1].Start) and
-       (CurrentPlayer.Note[I].Tone = CurrentPlayer.Note[I + 1].Tone) and
-       (CurrentPlayer.Note[I].Hit = CurrentPlayer.Note[I + 1].Hit) and
-       (CurrentPlayer.Note[I].NoteType = CurrentPlayer.Note[I + 1].NoteType) then
-    begin
-      Inc(CurrentPlayer.Note[I].Duration, CurrentPlayer.Note[I + 1].Duration);
-      DeletePlayerNoteAt(CurrentPlayer, I + 1);
-    end
-    else
-      Inc(I);
-  end;
-end;
-
-procedure UpsertRemotePlayerBeatNote(CurrentPlayer: PPLayer; Line: PLine;
-  Beat, Tone: integer; Hit: boolean; NoteType: TNoteType);
-var
-  I: integer;
-  OldStart: integer;
-  OldEnd: integer;
-  OldNote: TPlayerNote;
-  InsertedIndex: integer;
-begin
-  for I := 0 to CurrentPlayer.HighNote do
-  begin
-    OldStart := CurrentPlayer.Note[I].Start;
-    OldEnd := OldStart + CurrentPlayer.Note[I].Duration;
-    if (Beat < OldStart) or (Beat >= OldEnd) then
-      Continue;
-
-    OldNote := CurrentPlayer.Note[I];
-    if OldNote.Duration = 1 then
-      DeletePlayerNoteAt(CurrentPlayer, I)
-    else if Beat = OldStart then
-    begin
-      Inc(CurrentPlayer.Note[I].Start);
-      Dec(CurrentPlayer.Note[I].Duration);
-    end
-    else if Beat = OldEnd - 1 then
-      Dec(CurrentPlayer.Note[I].Duration)
-    else
-    begin
-      CurrentPlayer.Note[I].Duration := Beat - OldStart;
-      OldNote.Start := Beat + 1;
-      OldNote.Duration := OldEnd - Beat - 1;
-      InsertedIndex := InsertPlayerBeatNote(CurrentPlayer, OldNote.Start, OldNote.Tone, OldNote.Hit, OldNote.NoteType);
-      CurrentPlayer.Note[InsertedIndex].Duration := OldNote.Duration;
-    end;
-    Break;
-  end;
-
-  InsertedIndex := InsertPlayerBeatNote(CurrentPlayer, Beat, Tone, Hit, NoteType);
-  MergeAdjacentPlayerNotes(CurrentPlayer);
-  RecomputePlayerNotePerfects(CurrentPlayer, Line);
 end;
 
 procedure ResetSungPitchReference;
@@ -1242,10 +1104,8 @@ var
   PlayerOldBeat:       integer;
   PlayerCurBeat:       integer;
   FirstBeatToAnalyze:  integer;
-  IsRemotePlayer:      boolean;
   SlotAbsent:          boolean;
   CanUpdatePlayerNote: boolean;
-  SongTimeUs:          int64;
   CaptureCenterHostUs: int64;
   CaptureShiftUs: integer;
   CaptureOffsetMs:    integer;
@@ -1258,7 +1118,6 @@ var
   WindowSamples: integer;
   WindowRate: double;
   LocalPlaybackPosition: double;
-  RemoteTone:          TRemoteToneSample;
   EndLineIndex, SentenceEnd: integer;
   LastPracticeBeat: integer;
   PreviewBeat: integer;
@@ -1433,7 +1292,7 @@ var
       RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
       not IsUnpitchedNote(CurrentNoteType);
     WindowRate := 0;
-    if ScoreWhenReady or IsRemotePlayer then WindowRate := PhonePcmSampleRate
+    if ScoreWhenReady then WindowRate := PhonePcmSampleRate
     else if UseLocalClock and Assigned(CurrentSound.AudioFormat) then
       WindowRate := CurrentSound.LocalAnalysisRate;
     if (WindowRate > 0) and Assigned(CurrentLineFragment) and
@@ -1573,11 +1432,10 @@ begin
     if (not CurrentSong.isDuet) or (Player[PlayerIndex].Track = CP) then
     begin
       Player[PlayerIndex].LocalCaptureWindowPending := false;
-      IsRemotePlayer := RemoteSingerAssigned(PlayerIndex) and
-        not PhoneAudio.Enabled;
-      SlotAbsent := (not IsRemotePlayer) and Screen.UsesSelectedLocalRoster and
-        (PlayerIndex >= ScreenName.LocalPlayerCount) and
-        not RemoteSingerAssigned(PlayerIndex);
+      SlotAbsent := (RemoteSingerAssigned(PlayerIndex) and not PhoneAudio.Enabled) or
+        (Screen.UsesSelectedLocalRoster and
+         (PlayerIndex >= ScreenName.LocalPlayerCount) and
+         not RemoteSingerAssigned(PlayerIndex));
       if Assigned(Party) and (Party.TeamSingerPhoneId(PlayerIndex) <> '') and
          not RemoteSingerAssigned(PlayerIndex) then SlotAbsent := true;
       CaptureOffsetMs := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
@@ -1590,73 +1448,45 @@ begin
         RemoteBridgeIPC.FlushPitchResults(PlayerIndex, false, not Player[PlayerIndex].DetectionReady);
       UpdatePhoneTiming;
       ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
-      if IsRemotePlayer then
-      begin
-        // CurrentBeatD already includes Ini.MicDelay. Remote beat frames are
-        // placed by song beat on the phone, so only delay scoring long enough
-        // for late network frames to arrive, using this player's own trim.
-        PlayerDelayMs := Max(REMOTE_INPUT_MIN_GAME_DELAY_MS,
-          Ini.MicDelay + PlayerDelayMs + REMOTE_INPUT_GAME_DELAY_MARGIN_MS) - Ini.MicDelay;
-      end;
-
-      // delay in beats (Ini.SlotDelay or compensated remote game delay are ms)
       DelayBeats := DelayInBeats(PlayerDelayMs, true);
       if ScoreWhenReady then
         Player[PlayerIndex].DrawBeat := LyricsState.MidBeat - 0.5 - DelayInBeats(CaptureOffsetMs, false)
       else
         Player[PlayerIndex].DrawBeat := LyricsState.MidBeatD - DelayBeats;
-      if IsRemotePlayer then
+      // delay in beats (Ini.SlotDelay is ms)
+      if not Player[PlayerIndex].DetectionReady then
       begin
         Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
-        PlayerCurBeat := Floor(LyricsState.CurrentBeatD - DelayBeats);
-        if Screen.ScoringTailActive then
-          PlayerCurBeat := Min(PlayerCurBeat, Screen.ScoringTailEndBeat);
-        if PlayerCurBeat < 0 then PlayerCurBeat := 0;
-        PlayerCurBeat := Min(PlayerCurBeat, LastPracticeBeat);
-        FirstBeatToAnalyze := Max(0, PlayerCurBeat - REMOTE_INPUT_LATE_BEAT_WINDOW);
-        if Player[PlayerIndex].DetectionReady then
-          PlayerOldBeat := Player[PlayerIndex].DetectionBeat
-        else
-          PlayerOldBeat := FirstBeatToAnalyze - 1;
         Player[PlayerIndex].DetectionReady := true;
-      end
-      else
-      begin
-        // delay in beats (Ini.SlotDelay is ms)
-        if not Player[PlayerIndex].DetectionReady then
-        begin
-          Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
-          Player[PlayerIndex].DetectionReady := true;
-          DelayBeats := DelayInBeats(Player[PlayerIndex].DetectionDelay, true);
-          Player[PlayerIndex].DetectionBeat := Floor(LyricsState.MidBeatD - DelayBeats) - 1;
-          if ScoreWhenReady then
-            Player[PlayerIndex].DetectionBeat := Max(-1, Player[PlayerIndex].DetectionBeat);
-          // The delayed capture cursor can start past the seek point.
-          // Those beats have no new sample, so discard the previous take.
-          ClearUnsampledScoredBeats(Screen, PlayerIndex, CP, Screen.ScoringSeekStartBeat,
-            Min(Player[PlayerIndex].DetectionBeat, LastPracticeBeat));
-        end;
-        if ScoreWhenReady then
-          Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
         DelayBeats := DelayInBeats(Player[PlayerIndex].DetectionDelay, true);
-        PlayerOldBeat := Player[PlayerIndex].DetectionBeat;
-        PlayerCurBeat := Floor(LyricsState.MidBeatD - DelayBeats);
-        DeadlineBeat := PlayerCurBeat;
+        Player[PlayerIndex].DetectionBeat := Floor(LyricsState.MidBeatD - DelayBeats) - 1;
         if ScoreWhenReady then
-          PlayerCurBeat := Max(PlayerCurBeat,
-            Floor(LyricsState.MidBeat - 0.5 - DelayInBeats(CaptureOffsetMs + TimingWaitMs, false)));
-        if Screen.ScoringTailActive then
-          PlayerCurBeat := Min(PlayerCurBeat, Screen.ScoringTailEndBeat);
-        // Timing history can become available or reset during the song.
-        // Never move the scoring cursor behind a beat already processed.
-        if CaptureOffsetMs <> UnavailablePhoneCaptureOffset then
-          PlayerCurBeat := Max(PlayerOldBeat, PlayerCurBeat);
-        PlayerCurBeat := Min(PlayerCurBeat, LastPracticeBeat);
-        FirstBeatToAnalyze := PlayerOldBeat + 1;
+          Player[PlayerIndex].DetectionBeat := Max(-1, Player[PlayerIndex].DetectionBeat);
+        // The delayed capture cursor can start past the seek point.
+        // Those beats have no new sample, so discard the previous take.
+        ClearUnsampledScoredBeats(Screen, PlayerIndex, CP, Screen.ScoringSeekStartBeat,
+          Min(Player[PlayerIndex].DetectionBeat, LastPracticeBeat));
       end;
+      if ScoreWhenReady then
+        Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
+      DelayBeats := DelayInBeats(Player[PlayerIndex].DetectionDelay, true);
+      PlayerOldBeat := Player[PlayerIndex].DetectionBeat;
+      PlayerCurBeat := Floor(LyricsState.MidBeatD - DelayBeats);
+      DeadlineBeat := PlayerCurBeat;
+      if ScoreWhenReady then
+        PlayerCurBeat := Max(PlayerCurBeat,
+          Floor(LyricsState.MidBeat - 0.5 - DelayInBeats(CaptureOffsetMs + TimingWaitMs, false)));
+      if Screen.ScoringTailActive then
+        PlayerCurBeat := Min(PlayerCurBeat, Screen.ScoringTailEndBeat);
+      // Timing history can become available or reset during the song.
+      // Never move the scoring cursor behind a beat already processed.
+      if CaptureOffsetMs <> UnavailablePhoneCaptureOffset then
+        PlayerCurBeat := Max(PlayerOldBeat, PlayerCurBeat);
+      PlayerCurBeat := Min(PlayerCurBeat, LastPracticeBeat);
+      FirstBeatToAnalyze := PlayerOldBeat + 1;
 
       FirstBeatToAnalyze := Max(Screen.ScoringSeekStartBeat, FirstBeatToAnalyze);
-      UseLocalClock := (ScoringPlaybackOriginUs <> 0) and not IsRemotePlayer and not SlotAbsent and
+      UseLocalClock := (ScoringPlaybackOriginUs <> 0) and not SlotAbsent and
         (CaptureOffsetMs = UnavailablePhoneCaptureOffset) and CurrentSound.HasLocalCapture;
       // Schedule on the capture clock even while calibration is holding
       // the scoring cursor. Never charge the phone for that local hold.
@@ -1770,75 +1600,52 @@ begin
         end;
 
         // analyze buffer
-        if IsRemotePlayer then
+        if ScoreWhenReady and not UsedTimedWindow then
         begin
-          if not NoteAvailable then
-            Continue;
-
-          SongTimeUs := Round(GetTimeFromBeat(ActualBeat) * 1000000);
-          if not RemoteInputProcessor.TryConsumeToneForBeat(PlayerIndex, ActualBeat, SongTimeUs, RemoteTone,
-            Round(LyricsState.Tempo.ToSong(NotePlaybackCenterUs(ActualBeat) / 1000000) * 1000000),
-            WindowSamples = CaptureWindowSamples div 2) then
-          begin
-            // Clear an older take once as playback reaches this beat. A late
-            // sample can still replace the miss during the existing retry window.
-            if ActualBeat > PlayerOldBeat then ReplaceCurrentBeatScore(0);
-            Continue;
-          end;
-
-          CurrentSound.ToneValid := RemoteTone.ToneValid;
-          CurrentSound.Tone := RemoteTone.Tone;
-          CurrentSound.ToneAbs := RemoteTone.ToneAbs;
-        end
-        else
-        begin
-          if ScoreWhenReady and not UsedTimedWindow then
-          begin
-            // Translate the scoring beat's midpoint into the host clock, then
-            // add the acoustic offset in the shared clock.
-            CaptureCenterHostUs := CaptureCenterForBeat(ActualBeat);
-            UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterHostUs, WindowSamples,
-              MeasurePhoneBoost, ActualBeat);
-            if not UsedTimedWindow then
-              for CaptureShiftUs in CaptureRecoveryShiftsUs do
-              begin
-                // At the deadline, prefer nearby contiguous capture over
-                // the unrelated audio currently at the head of the FIFO.
-                UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex,
-                  CaptureCenterHostUs + CaptureShiftUs, WindowSamples, MeasurePhoneBoost, ActualBeat);
-                if UsedTimedWindow then Break;
-              end;
-          end;
+          // Translate the scoring beat's midpoint into the host clock, then
+          // add the acoustic offset in the shared clock.
+          CaptureCenterHostUs := CaptureCenterForBeat(ActualBeat);
+          UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterHostUs, WindowSamples,
+            MeasurePhoneBoost, ActualBeat);
           if not UsedTimedWindow then
-          begin
-            if UseLocalClock or (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) then
-              CurrentSound.ToneValid := false
-            else if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) then
-              CurrentSound.AnalyzeBuffer(MeasurePhoneBoost, PlayerIndex, ActualBeat)
-            else
-              CurrentSound.AnalyzeBuffer(MeasurePhoneBoost);
-          end;
-          if (Ini.PitchTrace <> 0) and not NoteAvailable and CurrentSound.ToneValid then
-            AddGapSungNote(PlayerIndex, ActualBeat, CurrentSound.Tone);
-          if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) and
-            (GetEnvironmentVariable('USCE_AUDIO_ALIGNMENT_TRACE') = '1') then
-          begin
-            ActualTone := -100;
-            if CurrentLineFragment <> nil then ActualTone := CurrentLineFragment.Tone;
-            Log.LogStatus('{"slot":' + IntToStr(PlayerIndex+1) +
-              ',"hostUs":' + IntToStr(GetTickCount64 * 1000) +
-              ',"mediaUs":' + IntToStr(Round(LyricsState.FrameTime * 1000000)) +
-              ',"beat":' + IntToStr(ActualBeat) +
-              ',"expectedTone":' + IntToStr(ActualTone) +
-              ',"detectedTone":' + IntToStr(CurrentSound.RawToneAbs) +
-              ',"valid":' + LowerCase(BoolToStr(CurrentSound.ToneValid, true)) +
-              ',"globalDelayMs":' + IntToStr(Ini.MicDelay) +
-              ',"playerDelayMs":' + IntToStr(Player[PlayerIndex].DetectionDelay) +
-              ',"timedWindow":' + LowerCase(BoolToStr(UsedTimedWindow, true)) +
-              ',"judgedOnArrival":' + LowerCase(BoolToStr(EarlyReady, true)) +
-              ',"captureOffsetMs":' + IntToStr(CaptureOffsetMs) +
-              ',"native":' + string(PhoneAudio.Status(PlayerIndex)) + '}', 'Audio alignment');
-          end;
+            for CaptureShiftUs in CaptureRecoveryShiftsUs do
+            begin
+              // At the deadline, prefer nearby contiguous capture over
+              // the unrelated audio currently at the head of the FIFO.
+              UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex,
+                CaptureCenterHostUs + CaptureShiftUs, WindowSamples, MeasurePhoneBoost, ActualBeat);
+              if UsedTimedWindow then Break;
+            end;
+        end;
+        if not UsedTimedWindow then
+        begin
+          if UseLocalClock or (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) then
+            CurrentSound.ToneValid := false
+          else if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) then
+            CurrentSound.AnalyzeBuffer(MeasurePhoneBoost, PlayerIndex, ActualBeat)
+          else
+            CurrentSound.AnalyzeBuffer(MeasurePhoneBoost);
+        end;
+        if (Ini.PitchTrace <> 0) and not NoteAvailable and CurrentSound.ToneValid then
+          AddGapSungNote(PlayerIndex, ActualBeat, CurrentSound.Tone);
+        if PhoneAudio.Enabled and RemoteSingerAssigned(PlayerIndex) and
+          (GetEnvironmentVariable('USCE_AUDIO_ALIGNMENT_TRACE') = '1') then
+        begin
+          ActualTone := -100;
+          if CurrentLineFragment <> nil then ActualTone := CurrentLineFragment.Tone;
+          Log.LogStatus('{"slot":' + IntToStr(PlayerIndex+1) +
+            ',"hostUs":' + IntToStr(GetTickCount64 * 1000) +
+            ',"mediaUs":' + IntToStr(Round(LyricsState.FrameTime * 1000000)) +
+            ',"beat":' + IntToStr(ActualBeat) +
+            ',"expectedTone":' + IntToStr(ActualTone) +
+            ',"detectedTone":' + IntToStr(CurrentSound.RawToneAbs) +
+            ',"valid":' + LowerCase(BoolToStr(CurrentSound.ToneValid, true)) +
+            ',"globalDelayMs":' + IntToStr(Ini.MicDelay) +
+            ',"playerDelayMs":' + IntToStr(Player[PlayerIndex].DetectionDelay) +
+            ',"timedWindow":' + LowerCase(BoolToStr(UsedTimedWindow, true)) +
+            ',"judgedOnArrival":' + LowerCase(BoolToStr(EarlyReady, true)) +
+            ',"captureOffsetMs":' + IntToStr(CaptureOffsetMs) +
+            ',"native":' + string(PhoneAudio.Status(PlayerIndex)) + '}', 'Audio alignment');
         end;
 
 
@@ -1900,11 +1707,7 @@ begin
           // check if we have to add a new note or extend the note's length
           if (SentenceDetected = CurrentSong.Tracks[CP].CurrentLine) then
           begin
-            if IsRemotePlayer then
-              UpsertRemotePlayerBeatNote(CurrentPlayer, Line, ActualBeat,
-                ActualTone, NoteHit, CurrentNoteType)
-            else if CanUpdatePlayerNote then
-
+            if CanUpdatePlayerNote then
             begin
               // we will add a new note
               NewNote := true;
@@ -1976,14 +1779,9 @@ begin
             CurrentNoteType = ntGolden);
         if NoteAvailable then ReplaceCurrentBeatScore(EarnedPoints);
       end; // for ActualBeat
-      if IsRemotePlayer then
-        Player[PlayerIndex].DetectionBeat := PlayerCurBeat
-      else
-      begin
-        UpdatePerfectScorePotential(CP, Max(PlayerOldBeat, Screen.ScoringSeekStartBeat - 1),
-          PlayerCurBeat, Screen, PlayerIndex, true);
-        Player[PlayerIndex].DetectionBeat := Max(PlayerOldBeat, PlayerCurBeat);
-      end;
+      UpdatePerfectScorePotential(CP, Max(PlayerOldBeat, Screen.ScoringSeekStartBeat - 1),
+        PlayerCurBeat, Screen, PlayerIndex, true);
+      Player[PlayerIndex].DetectionBeat := Max(PlayerOldBeat, PlayerCurBeat);
       UpdateLiveTrace;
     end;
   end; // for PlayerIndex

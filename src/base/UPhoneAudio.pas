@@ -41,6 +41,8 @@ type
   TPaSetClock = procedure(Context: pointer; HostTimeUs: int64); cdecl;
   TPaVersion = function: longint; cdecl;
   TPaSignal = function(Context: pointer; Json: PAnsiChar): longint; cdecl;
+  TPaPitchSend = function(Context: pointer; Session: Int64; Json: PAnsiChar): longint; cdecl;
+  TPaPitchEvent = function(Context: pointer; Session: Int64; Buffer: PAnsiChar; Capacity: longint): longint; cdecl;
   TPhoneAudio = class
   private
     FLibrary: TLibHandle;
@@ -65,6 +67,8 @@ type
     FVersion: TPaVersion;
     FSignal: TPaSignal;
     FEvent: TPaStatus;
+    FPitchSend: TPaPitchSend;
+    FPitchEvent: TPaPitchEvent;
     function GetEnabled: boolean;
   public
     constructor Create;
@@ -85,6 +89,8 @@ type
     function PollCalibration(Samples: pointer; Capacity: integer; PlayerIndex: integer): integer;
     function Status(PlayerIndex: integer = 0): UTF8String;
     procedure Signal(const Json: UTF8String);
+    function SendPitch(Index: integer; Session: Int64; const Json: UTF8String): boolean;
+    function PitchEvent(Index: integer; Session: Int64): UTF8String;
     property Enabled: boolean read GetEnabled;
     property LastError: string read FError;
     property Calibration: TAudioCalibrationSessions read FCalibration;
@@ -153,6 +159,8 @@ begin
     FStatus := TPaStatus(GetProcedureAddress(FLibrary, 'usce_pa_status'));
     FSignal := TPaSignal(GetProcedureAddress(FLibrary, 'usce_pa_signal'));
     FEvent := TPaStatus(GetProcedureAddress(FLibrary, 'usce_pa_event'));
+    FPitchSend := TPaPitchSend(GetProcedureAddress(FLibrary, 'usce_pa_pitch_send'));
+    FPitchEvent := TPaPitchEvent(GetProcedureAddress(FLibrary, 'usce_pa_pitch_event'));
     if not (Assigned(FVersion) and Assigned(FCreate) and Assigned(FDestroy) and
       Assigned(FSetClock) and Assigned(FPoll) and Assigned(FPollCalibration) and Assigned(FStatus) and Assigned(FSignal) and Assigned(FEvent)) then
       FError := 'Native phone audio library has an incomplete ABI'
@@ -244,6 +252,23 @@ begin
       RemoteBridgeIPC.SendJsonMessage(string(PAnsiChar(@Buffer[0])));
     end;
   end;
+end;
+
+function TPhoneAudio.SendPitch(Index: integer; Session: Int64; const Json: UTF8String): boolean;
+begin
+  Result := Enabled and Assigned(FPitchSend) and Assigned(FPitchEvent) and
+    (Index >= 0) and (Index <= High(FContexts)) and (FContexts[Index] <> nil) and
+    (FPitchSend(FContexts[Index], Session, PAnsiChar(Json)) = 1);
+end;
+
+function TPhoneAudio.PitchEvent(Index: integer; Session: Int64): UTF8String;
+var Buffer: array[0..2047] of AnsiChar;
+begin
+  Result := '';
+  if Enabled and Assigned(FPitchEvent) and (Index >= 0) and
+     (Index <= High(FContexts)) and (FContexts[Index] <> nil) and
+     (FPitchEvent(FContexts[Index], Session, @Buffer[0], Length(Buffer)) > 0) then
+    Result := UTF8String(PAnsiChar(@Buffer[0]));
 end;
 
 function TPhoneAudio.SupportsCaptureTimestamps: boolean;

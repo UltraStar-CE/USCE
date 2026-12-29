@@ -324,8 +324,6 @@ uses
   URemoteBridgeIPC,
   URemoteRelayProtocol,
   UAudioCalibrationSessions,
-  URemoteInput,
-  UPhoneAudio,
   UInputSource,
   UParty,
   UPathUtils,
@@ -884,7 +882,6 @@ begin
   if DisqualifyScore then
   begin
     PlaybackSeeked := true;
-    RemoteInputProcessor.ClearFrames;
     for I := 0 to High(Player) do
     begin
       Player[I].ScoreLast := Player[I].Score + Player[I].ScoreGolden;
@@ -2122,7 +2119,6 @@ begin
     CurrentSong.Title,
     CurrentSong.Artist
   );
-  RemoteInputProcessor.AcceptingInput := true;
   RemoteBridgeIPC.SendGameState('singing', RemoteSongSeq, 0);
   SendRemoteScoreSheet;
   SendRemoteLyrics;
@@ -2135,7 +2131,6 @@ begin
   Audience.Pause;
   if (RemoteSongSeq > 0) then
   begin
-    RemoteInputProcessor.AcceptingInput := false;
     RemoteBridgeIPC.SendSongPaused(RemoteSongSeq, RemoteMediaStartUs, RemoteSongDurationUs);
     RemoteBridgeIPC.SendGameState('paused', RemoteSongSeq, 0);
   end;
@@ -2145,7 +2140,6 @@ procedure TScreenSingController.AnnounceRemoteSongResumed;
 begin
   if (RemoteSongSeq > 0) then
   begin
-    RemoteInputProcessor.AcceptingInput := true;
     RemoteBridgeIPC.SendSongResumed(RemoteSongSeq, RemoteMediaStartUs, RemoteSongDurationUs);
     RemoteBridgeIPC.SendGameState('singing', RemoteSongSeq, 0);
   end;
@@ -2161,7 +2155,6 @@ begin
   end;
   if (RemoteSongSeq > 0) then
   begin
-    RemoteInputProcessor.AcceptingInput := false;
     SendRemoteScoreSnapshot(true);
     RemoteBridgeIPC.SendSongEnded(RemoteSongSeq, RemoteMediaStartUs, RemoteSongDurationUs);
     RemoteBridgeIPC.SendGameState('song_ended', RemoteSongSeq, 0);

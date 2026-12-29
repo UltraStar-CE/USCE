@@ -3,46 +3,7 @@ program phone_pitch_parity;
 {$mode Delphi}{$H+}
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
-  Classes, SysUtils, UIni, URecord, UPhoneAudio, URemoteInput;
-
-procedure CheckPitchFrames;
-var
-  Player: TRemotePlayerBuffer;
-  Frame: TRemotePitchFrame;
-  Tone: TRemoteToneSample;
-  I: integer;
-begin
-  Player := TRemotePlayerBuffer.Create;
-  try
-    Player.AssignPlayer('phone', 'singer', 1, 0);
-    Frame := Default(TRemotePitchFrame);
-    Frame.CamdfV1 := true;
-    Frame.SongSeq := 1;
-    Frame.DurUs := 10000;
-    Frame.Voiced := true;
-    Frame.ShortCents := 7200;
-    for I := 0 to 4 do
-    begin
-      Frame.SongTimeUs := I * 10000;
-      Frame.F0Cents := 5500;
-      if I = 2 then Frame.F0Cents := 6900;
-      if I = 3 then Frame.F0Cents := 0;
-      Player.AddFrame(Frame);
-    end;
-    if not Player.TryConsumeToneForBeat(1, 1, 0, 0, Tone, 20000, false) or
-       (Tone.ToneAbs <> 33) or (Tone.Tone <> 9) then
-      raise Exception.Create('CAMDF centre replaced by adjacent tones');
-    if Player.TryConsumeToneForBeat(1, 1, 0, 0, Tone, 20000, false) then
-      raise Exception.Create('Duplicate beat');
-    if Player.TryConsumeToneForBeat(1, 2, 0, 0, Tone, 30000, false) or Tone.ToneValid then
-      raise Exception.Create('Silent centre replaced by a voiced neighbour');
-    if not Player.TryConsumeToneForBeat(1, 3, 0, 0, Tone, 30000, true) or
-       (Tone.ToneAbs <> 36) or (Tone.Tone <> 0) then
-      raise Exception.Create('Short window ignored');
-    if Player.TryConsumeToneForBeat(1, 4, 0, 0, Tone, 120000, false) then
-      raise Exception.Create('Stale frame reused');
-  finally Player.Free; end;
-end;
+  Classes, SysUtils, UIni, URecord, UPhoneAudio;
 
 var
   InputPCM: THandleStream;
@@ -55,7 +16,6 @@ var
   Gates: array[0..CaptureWindowSamples-1] of Byte;
   Remaining: LongWord;
 begin
-  CheckPitchFrames;
   InputPCM := THandleStream.Create(StdInputHandle);
   Ini := TIni.Create;
   Capture := TCaptureBuffer.Create;

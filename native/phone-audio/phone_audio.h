@@ -51,6 +51,8 @@ USCE_PA int32_t usce_pa_status(void *context, char *json, int32_t capacity);
 // Optional external signaling: create with "ipc://". Bounded queues, no socket.
 USCE_PA int32_t usce_pa_signal(void *context, const char *json);
 USCE_PA int32_t usce_pa_event(void *context, char *json, int32_t capacity);
+USCE_PA int32_t usce_pa_pitch_send(void *context, int64_t session, const char *json);
+USCE_PA int32_t usce_pa_pitch_event(void *context, int64_t session, char *json, int32_t capacity);
 // Independent text WebSocket for the Pascal relay client. TLS verification is
 // enabled by libdatachannel. No room/game logic runs in native callbacks.
 USCE_PA int32_t usce_media_signal(void *context, const char *text);
