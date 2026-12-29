@@ -174,6 +174,9 @@ int main() {
   assert(usce_pa_poll_owner(boundReceiver, "", out, 9600, nullptr, nullptr) == -1);
   assert(usce_pa_signal(boundReceiver, R"({"type":"player.assigned","slot":1,"playerId":"alice"})") == 0);
   assert(usce_pa_signal(boundReceiver, timedPcm(3, 1980000, "alice").c_str()) == 0);
+  // Closing an ICE attempt must not discard live relay data for this owner.
+  // Assigning Alice started generation 1.
+  assert(usce_pa_signal(boundReceiver, R"({"type":"native.peer_closed","generation":1})") == 0);
   assert(usce_pa_poll_owner(boundReceiver, "bob", out, 9600, nullptr, nullptr) == -1);
   assert(usce_pa_poll_owner(boundReceiver, "alice", out, 9600, nullptr, nullptr) == 480);
   assert(usce_pa_capture_window_owner(boundReceiver, "alice", 1980000, out, 480, nullptr) == 1);

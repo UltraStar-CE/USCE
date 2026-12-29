@@ -92,7 +92,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
     }
     if (socket && socket->isOpen()) socket->send(message.dump());
   }
-  void closePeer() {
+  void closePeer(bool preserveCapture = false) {
     // Main thread only. Never hold mutex while native callbacks are drained.
     ++generation;
     if (peer) { peer->resetCallbacks(); peer->close(); peer.reset(); }
@@ -100,8 +100,15 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
     {
       std::lock_guard<std::mutex> lock(mutex);
       old.swap(channel);
-      outgoing.clear(); pcm.reset(); calibration.reset(); captureHistory.reset();
-      lastDirectPacket = {}; lastRelayPacket = {}; state = "waiting for phone";
+      outgoing.clear();
+      lastDirectPacket = {}; lastDirectAck = {};
+      // ICE can retry while the same mic is still streaming over the relay.
+      // Only a verified slot owner may carry samples across peer attempts.
+      if (!preserveCapture || owner.empty()) {
+        pcm.reset(); calibration.reset(); captureHistory.reset();
+        lastRelayPacket = {};
+      }
+      if (lastRelayPacket == Clock::time_point{}) state = "waiting for phone";
     }
     if (old) { old->resetCallbacks(); old->close(); }
   }
@@ -139,7 +146,7 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
     // Slot and player identity come from the authenticated relay, not audio data.
     if (message.value("slot", 0) != 1) return;
     if (assignmentKnown && (owner.empty() || message.value("playerId", "") != owner)) return;
-    closePeer();
+    closePeer(true);
     player = message.at("playerId").get<std::string>();
     attempt = message.value("attempt", 0);
     rtc::Configuration cfg;
@@ -304,9 +311,9 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
     } else if ((type == "player.left" || type == "player.disconnected") && m.value("playerId", "") == owner) {
       setOwner("");
     } else if ((type == "p2p.close" || type == "player.left" || type == "player.disconnected") && m.value("playerId", "") == player) {
-      closePeer(); player.clear();
+      closePeer(type == "p2p.close"); player.clear();
     } else if (type == "native.peer_closed" && m.value("generation", uint64_t(0)) == generation) {
-      closePeer();
+      closePeer(true);
     } else if (type == "native.closed" || type == "native.error" || type == "bridge.disconnected") {
       closePeer();
       owner.clear(); assignmentKnown = true; player.clear();
