@@ -197,6 +197,7 @@ uses
   UCatCovers        in 'base\UCatCovers.pas',
   UFiles            in 'base\UFiles.pas',
   UGraphicClasses   in 'base\UGraphicClasses.pas',
+  UPlaylistName     in 'base\UPlaylistName.pas',
   UPlaylist         in 'base\UPlaylist.pas',
   UMedleySelection  in 'base\UMedleySelection.pas',
   UCommandLine      in 'base\UCommandLine.pas',
