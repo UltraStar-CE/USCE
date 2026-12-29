@@ -35,7 +35,7 @@ type
     function DecodeFrame: boolean;
   end;
 const EAGAIN = 11; AVERROR_EOF = -100;
-var Scenario, Calls, Reads, Frees, LivePackets, Errors: integer;
+var Scenario, Calls, Reads, Frees, LivePackets, Flushes, Errors: integer;
     Log: TLogger;
 function AVERROR(Value: integer): integer; begin Result := -Value; end;
 procedure TLogger.LogError(const Msg, Context: string);
@@ -48,6 +48,8 @@ begin
     0: Result := 0;
     1: if Calls = 1 then Result := AVERROR(EAGAIN) else Result := 0;
     2: Result := AVERROR_EOF;
+    4, 5: if Calls = 1 then Result := AVERROR(EAGAIN)
+          else if Scenario = 4 then Result := 0 else Result := AVERROR_EOF;
     else Result := -99;
   end;
 end;
@@ -58,9 +60,13 @@ begin
   if P^ <> nil then begin Dispose(P^); P^ := nil; Inc(Frees); Dec(LivePackets); end;
 end;
 function av_read_frame(F: PFormat; P: PAVPacket): integer;
-begin Inc(Reads); Result := 0; end;
-procedure avcodec_send_packet(C: pointer; P: PAVPacket); begin end;
-function avio_feof(P: PAVIOContext): integer; begin Result := 0; end;
+begin
+  Inc(Reads);
+  if Scenario >= 4 then Result := AVERROR_EOF else Result := 0;
+end;
+procedure avcodec_send_packet(C: pointer; P: PAVPacket);
+begin if P = nil then Inc(Flushes); end;
+function avio_feof(P: PAVIOContext): integer; begin Result := Ord(Scenario = 4); end;
 function avio_size(P: PAVIOContext): int64; begin Result := 100; end;
 function TVideo_FFmpeg.DecodeFrame: boolean;
 ''' + loop + r'''
@@ -68,14 +74,23 @@ function TVideo_FFmpeg.DecodeFrame: boolean;
 end;
 procedure Check(Value: boolean; const Msg: string);
 begin if not Value then raise Exception.Create(Msg); end;
-var V: TVideo_FFmpeg;
+var V: TVideo_FFmpeg; FormatContext: TFormat; IOContext: TInt64;
 begin
   Log := TLogger.Create;
-  for Scenario := 0 to 3 do
+  // 4: avio_feof with a delayed frame. 5: demuxer EOF without avio_feof.
+  for Scenario := 0 to 5 do
   begin
-    Calls := 0; Reads := 0; Frees := 0; Errors := 0;
+    Calls := 0; Reads := 0; Frees := 0; Flushes := 0; Errors := 0;
     V := TVideo_FFmpeg.Create;
-    if Scenario < 2 then Check(V.DecodeFrame, 'ordinary frame rejected')
+    if Scenario >= 4 then
+    begin
+      V.fFormatContext := @FormatContext;
+      FormatContext.pb := @IOContext;
+      Check(V.DecodeFrame = (Scenario = 4), 'unexpected flush result');
+      Check((Calls = 2) and (Flushes = 1) and (Errors = 0), 'incorrect drain');
+      Check((Reads = 1) and (Frees = 1), 'EOF packet not released');
+    end
+    else if Scenario < 2 then Check(V.DecodeFrame, 'ordinary frame rejected')
     else Check(not V.DecodeFrame, 'error accepted');
     Check(LivePackets = 0, 'packet leaked');
     if Scenario = 1 then Check((Reads = 1) and (Frees = 1), 'EAGAIN did not advance');

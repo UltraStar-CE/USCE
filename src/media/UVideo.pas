@@ -1109,6 +1109,9 @@ begin
     errnum := av_read_frame(fFormatContext, AVPacket);
     if (errnum < 0) then
     begin
+      // No packet was read. Release it before flushing the decoder at EOF.
+      av_packet_free(@AVPacket);
+
       // failed to read a frame, check reason
 
       pbIOCtx := fFormatContext^.pb;
@@ -1125,7 +1128,6 @@ begin
       if (urlError <> 0) then
       begin
         Log.LogError('Video decoding file error', 'TVideoPlayback_FFmpeg.DecodeFrame');
-        av_packet_free(@AVPacket);
         Exit;
       end;
 
@@ -1141,7 +1143,6 @@ begin
 
       // error occured, log and exit
       Log.LogError('Video decoding error: ' + IntToStr(errnum), 'TVideoPlayback_FFmpeg.DecodeFrame');
-      av_packet_free(@AVPacket);
       Exit;
     end;
 
