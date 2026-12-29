@@ -472,6 +472,42 @@ begin
   LoadSongList;
 end;
 
+{$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
+// FindFirst/Next requests metadata for every entry, including unrelated
+// media. Use the native directory type and stat only links or unknown types.
+function NextSongEntry(Handle: PDir; const Dir: RawByteString;
+  out Name: RawByteString; out IsDirectory: boolean): boolean;
+const
+  DT_UNKNOWN = 0;
+  DT_DIR = 4;
+  DT_REG = 8;
+  DT_LNK = 10;
+var
+  Entry: PDirent;
+  Info: Stat;
+begin
+  repeat
+    Entry := fpReadDir(Handle^);
+    if Entry = nil then Exit(false);
+    // Match FindFirst('*', faDirectory), which excludes hidden entries.
+    if Entry^.d_name[0] = '.' then Continue;
+    Name := PAnsiChar(@Entry^.d_name[0]);
+    case Entry^.d_type of
+      DT_DIR: IsDirectory := true;
+      DT_REG: IsDirectory := false;
+      DT_UNKNOWN, DT_LNK:
+        begin
+          if fpStat(IncludeTrailingPathDelimiter(Dir) + Name, Info) <> 0 then Continue;
+          IsDirectory := fpS_ISDIR(Info.st_mode);
+          if not IsDirectory and not fpS_ISREG(Info.st_mode) then Continue;
+        end;
+      else Continue;
+    end;
+    if IsDirectory or EndsStr('.txt', Name) then Exit(true);
+  until false;
+end;
+{$ENDIF}
+
 function TSongs.CollectSongFiles: TSongFiles;
 var
   I, Count, Dirs, Percent, NextStep: integer;
@@ -479,11 +515,37 @@ var
 
   procedure Scan(const Dir: IPath);
   var
+    {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
+    Handle: PDir;
+    NativeDir, NativeName: RawByteString;
+    IsDirectory: boolean;
+    {$ELSE}
     Iter: IFileIterator;
     Entry: TFileInfo;
+    {$ENDIF}
     SubDirs: TPathDynArray;
     N, J: integer;
-    Name: UTF8String;
+
+    procedure Collect(const ChildName: IPath; IsDir: boolean);
+    begin
+      if ChildName.ToUTF8 = '' then Exit;
+      if IsDir then
+      begin
+        if (ChildName.ToUTF8 = '.') or (ChildName.ToUTF8 = '..') then Exit;
+        if N = Length(SubDirs) then SetLength(SubDirs, 2 * N + 8);
+        SubDirs[N] := Dir.Append(ChildName);
+        Inc(N);
+      end
+      else
+      begin
+        if Count = Length(Result) then SetLength(Result, 2 * Count + 128);
+        Result[Count].Name := Dir.Append(ChildName);
+        Result[Count].Root := Root;
+        Inc(Count);
+        PumpLoadingEvents;
+      end;
+    end;
+
   begin
     Inc(Dirs);
     if Assigned(ScreenLoading) then
@@ -498,32 +560,32 @@ var
     PumpLoadingEvents;
     N := 0;
     SubDirs := nil;
+    {$IF DEFINED(LINUX) OR DEFINED(DARWIN)}
+    NativeDir := Dir.ToNative;
+    Handle := fpOpenDir(NativeDir);
+    if Handle = nil then Exit;
+    try
+      while NextSongEntry(Handle, NativeDir, NativeName, IsDirectory) do
+        Collect(Path(NativeName), IsDirectory);
+    finally
+      fpCloseDir(Handle^);
+    end;
+    {$ELSE}
     Iter := FileSystem.FileFind(Dir.Append('*'), faDirectory);
     while Iter.HasNext do
     begin
       Entry := Iter.Next;
-      Name := Entry.Name.ToUTF8;
       if (Entry.Attr and faDirectory) <> 0 then
-      begin
-        if (Name = '.') or (Name = '..') or (Name = '') then Continue;
-        if N = Length(SubDirs) then SetLength(SubDirs, 2 * N + 8);
-        SubDirs[N] := Dir.Append(Entry.Name);
-        Inc(N);
-      end
+        Collect(Entry.Name, true)
       {$IFDEF MSWINDOWS}
-      else if AnsiEndsText('.txt', Name) then
+      else if AnsiEndsText('.txt', Entry.Name.ToUTF8) then
       {$ELSE}
-      else if EndsStr('.txt', Name) then
+      else if EndsStr('.txt', Entry.Name.ToUTF8) then
       {$ENDIF}
-      begin
-        if Count = Length(Result) then SetLength(Result, 2 * Count + 128);
-        Result[Count].Name := Dir.Append(Entry.Name);
-        Result[Count].Root := Root;
-        Inc(Count);
-        PumpLoadingEvents;
-      end;
+        Collect(Entry.Name, false);
     end;
     Iter := nil;
+    {$ENDIF}
     // Keep parent files first and walk children in their original order.
     for J := 0 to N - 1 do Scan(SubDirs[J]);
   end;
