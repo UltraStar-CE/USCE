@@ -34,7 +34,7 @@ interface
 {$I switches.inc}
 
 uses
-  UVoiceAssignments,
+  UVoiceAssignments, USongIcons, USongFeatures,
   Classes,
 
   ULibraryRefresh,
@@ -167,17 +167,13 @@ type
       MakeMedley:   boolean;
       FPartySongPool: TPartySongPool;
 
-      //Video Icon Mod
-      VideoIcon: cardinal;
+      IconTextures: TSongIconTextures;
+      SongIcons: TSongIconRow;
 
       TextMedleyArtist:   array of integer;
       TextMedleyTitle:    array of integer;
       TextMedleyNumber:   array of integer;
       StaticMedley:   array of integer;
-
-      //Duet Icon
-      DuetIcon:     cardinal;
-
 
       TextCat:   integer;
       StaticCat: integer;
@@ -242,8 +238,7 @@ type
       ListTextArtist:     array of integer;
       ListTextTitle:      array of integer;
       ListTextYear:       array of integer;
-      ListVideoIcon:      array of integer;
-      ListDuetIcon:       array of integer;
+      ListIcons: array of TSongIconRow;
 
       PlayMidi: boolean;
       MidiFadeIn: boolean;
@@ -2194,7 +2189,7 @@ end;
 constructor TScreenSong.Create;
 var
   I, Num, Padding: integer;
-  ListStaticTheme: TThemeStatic;
+  Icon: TSongIcon;
   ArtistBottom, RowBottom: integer;
   StaticY: real;
 
@@ -2232,11 +2227,8 @@ begin
   TextCat := AddText(Theme.Song.TextCat);
   StaticCat :=  AddStatic(Theme.Song.StaticCat);
 
-  //Show Video Icon Mod
-  VideoIcon := AddStatic(Theme.Song.VideoIcon);
-
-  //Duet Icon
-  DuetIcon := AddStatic(Theme.Song.DuetIcon);
+  for Icon := Low(TSongIcon) to High(TSongIcon) do
+    IconTextures[Icon] := CreateSongIcon(Icon);
 
   //Show Scores
   TextScore       := AddText(Theme.Song.TextScore);
@@ -2370,8 +2362,7 @@ begin
   SetLength(ListTextArtist, Num);
   SetLength(ListTextTitle, Num);
   SetLength(ListTextYear, Num);
-  SetLength(ListVideoIcon, Num);
-  SetLength(ListDuetIcon, Num);
+  SetLength(ListIcons, Num);
 
   RowBottom := Theme.Song.ListCover.Y + Theme.Song.ListCover.H;
   ArtistBottom := RowBottom;
@@ -2385,13 +2376,6 @@ begin
     ListTextArtist[I] := AddListText(Theme.Song.TextArtist, Padding, ArtistBottom);
     ListTextTitle[I] := AddListText(Theme.Song.TextTitle, Padding, RowBottom);
     ListTextYear[I] := AddListText(Theme.Song.TextYear, Padding, 0);
-
-    ListStaticTheme := Theme.Song.VideoIcon;
-    Inc(ListStaticTheme.Y, Padding);
-    ListVideoIcon[I] := AddStatic(ListStaticTheme);
-    ListStaticTheme := Theme.Song.DuetIcon;
-    Inc(ListStaticTheme.Y, Padding);
-    ListDuetIcon[I] := AddStatic(ListStaticTheme);
   end;
 
   MainChessboardMinLine := 0;
@@ -2685,11 +2669,7 @@ begin
 
     if (TSongMenuMode(Ini.SongMenu) <> smList) then
     begin
-      // Set visibility of video icon
-      Statics[VideoIcon].Visible := CatSongs.Song[Interaction].Video.IsSet;
-
-      //Set Visibility of Duet Icon
-      Statics[DuetIcon].Visible := CatSongs.Song[Interaction].isDuet;
+      SongIcons.Update(CatSongs.Song[Interaction], 1);
 
       // Set texts
       Text[TextArtist].Size := Theme.Song.TextArtist.Size; // reset in case it was previously decreased by a too long artist
@@ -2780,12 +2760,9 @@ begin
       Text[ListTextArtist[B]].Text := '';
       Text[ListTextTitle[B]].Text := '';
       Text[ListTextYear[B]].Text := '';
-      Statics[ListVideoIcon[B]].Visible := false;
-      Statics[ListDuetIcon[B]].Visible := false;
+      ListIcons[B].Icons := [];
     end;
     Statics[StaticActual].Visible := false;
-    Statics[DuetIcon].Visible := false;
-    Statics[VideoIcon].Visible := false;
 
     SetDuetSingerVisibility(0);
 
@@ -3240,8 +3217,7 @@ begin
     Text[ListTextArtist[I]].Text := '';
     Text[ListTextTitle[I]].Text  := '';
     Text[ListTextYear[I]].Text   := '';
-    Statics[ListVideoIcon[I]].Visible  := false;
-    Statics[ListDuetIcon[I]].Visible := false;
+    ListIcons[I].Icons := [];
 
     //reset
     StaticsList[I].Texture.Free;
@@ -3282,13 +3258,11 @@ begin
     else
       Alpha := 0.7;
 
-    // Set visibility of video icon
-    Statics[ListVideoIcon[I]].Texture.Alpha := Alpha;
-    Statics[ListVideoIcon[I]].Visible := CatSongs.Song[SongID[I]].Video.IsSet;
-
-    //Set Visibility of Duet Icon
-    Statics[ListDuetIcon[I]].Texture.Alpha := Alpha;
-    Statics[ListDuetIcon[I]].Visible := CatSongs.Song[SongID[I]].isDuet;
+    ListIcons[I].Update(CatSongs.Song[SongID[I]], Alpha);
+    Text[ListTextArtist[I]].W := Theme.Song.TextArtist.W;
+    if (ListIcons[I].Icons <> []) and (Theme.Song.TextArtist.Align = 0) then
+      Text[ListTextArtist[I]].W := Min(Theme.Song.TextArtist.W,
+        Max(1, ListIcons[I].LeftEdge - Text[ListTextArtist[I]].X - 4));
 
     // Set texts
     Text[ListTextArtist[I]].Alpha := Alpha;
@@ -3355,15 +3329,12 @@ begin
       Text[ListTextArtist[I]].Visible := false;
       Text[ListTextTitle[I]].Visible  := false;
       Text[ListTextYear[I]].Visible   := false;
-      Statics[ListVideoIcon[I]].Visible  := false;
-      Statics[ListDuetIcon[I]].Visible := false;
+      ListIcons[I].Icons := [];
     end;
 
     Text[TextArtist].Visible := true;
     Text[TextTitle].Visible  := true;
     Text[TextYear].Visible   := true;
-    Statics[VideoIcon].Visible  := true;
-    Statics[DuetIcon].Visible := true;
   end
   else
   begin
@@ -3374,15 +3345,12 @@ begin
       Text[ListTextArtist[I]].Visible := true;
       Text[ListTextTitle[I]].Visible  := true;
       Text[ListTextYear[I]].Visible   := true;
-      Statics[ListVideoIcon[I]].Visible  := false;
-      Statics[ListDuetIcon[I]].Visible := false;
+      ListIcons[I].Icons := [];
     end;
 
     Text[TextArtist].Visible := false;
     Text[TextTitle].Visible  := false;
     Text[TextYear].Visible   := false;
-    Statics[VideoIcon].Visible  := false;
-    Statics[DuetIcon].Visible := false;
   end;
 
   {**
@@ -3599,7 +3567,9 @@ begin
 end;
 
 destructor TScreenSong.Destroy;
+var Icon: TSongIcon;
 begin
+  for Icon := Low(TSongIcon) to High(TSongIcon) do IconTextures[Icon].Free;
   FPartySongPool.Free;
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
   if Assigned(VideoPreviewLoad) then VideoPreviewLoad.Cancel;
@@ -4436,6 +4406,15 @@ begin
     if ModernKeyboard and (I = TextCat) then Continue;
     if ReplacedFooterText(I) then Continue;
     Text[I].Draw;
+  end;
+
+  if HasSelection and not CoverFull then
+  begin
+    if TSongMenuMode(Ini.SongMenu) = smList then
+      for I := 0 to High(ListIcons) do
+        ListIcons[I].Draw(IconTextures, I * (Theme.Song.ListCover.H + Theme.Song.ListCover.Padding))
+    else
+      SongIcons.Draw(IconTextures, 0);
   end;
 
   // Keep duet assignment widgets in the foreground to avoid mode-specific overlap.
@@ -6115,11 +6094,8 @@ begin
           Text[ListTextArtist[I]].Text := '';
           Text[ListTextTitle[I]].Text := '';
           Text[ListTextYear[I]].Text := '';
-          Statics[ListVideoIcon[I]].Visible := false;
-          Statics[ListDuetIcon[I]].Visible := false;
+          ListIcons[I].Icons := [];
         end;
-        Statics[VideoIcon].Visible := false;
-        Statics[DuetIcon].Visible := false;
         Statics[StaticActual].Visible := false;
         Text[TextArtist].Text := '';
         Text[TextTitle].Text := '';
