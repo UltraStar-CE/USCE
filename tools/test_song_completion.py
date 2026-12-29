@@ -31,7 +31,7 @@ def main():
             env['LD_LIBRARY_PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
         for name in ('song_paths_test', 'song_completion_test', 'song_clipping_test', 'note_lane_visibility_test',
                      'seek_scoring_test', 'playlist_missing_test', 'playlist_filename_test',
-                     'playlist_delimiter_test', 'lockdown_launch_test'):
+                     'playlist_delimiter_test', 'lyric_search_test', 'lockdown_launch_test'):
             subprocess.run(command + [str(ROOT / 'tools/tests' / (name + '.pas'))], cwd=ROOT / 'src', check=True)
             exe = out / (name + ('.exe' if os.name == 'nt' else ''))
             if name == 'lockdown_launch_test':

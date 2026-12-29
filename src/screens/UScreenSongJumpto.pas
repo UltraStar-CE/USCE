@@ -63,6 +63,7 @@ type
     fSuggestionX, fSuggestionY, fSuggestionW: single;
     fLastPlayed, fVisSongs, fFocus, fFirst, fPlaylist: integer;
     fRows: TSongFilterRows;
+    fLyricQuery: UTF8String;
     fTypingRow: integer;
     fPresetNames: TFilterPresetNames;
     fPresetName: UTF8String;
@@ -106,6 +107,7 @@ type
     function LeaveFolder: boolean;
     procedure SetTypingQuery(const Query: UTF8String);
     function SearchSummary: UTF8String;
+    property ActiveLyricQuery: UTF8String read fLyricQuery;
     property TypingQuery: UTF8String read GetTypingQuery;
     function Draw: boolean; override;
     property Visible: boolean read fVisible write SetVisible;
@@ -114,7 +116,7 @@ type
 
 implementation
 
-uses UJoystick, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
+uses UJoystick, ULyricSearch, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
   UHelp, UIni, ULanguage, ULog, UMain, UParty, URenderer, UPlaylist,
   UScreenSong, UUnicodeUtils, UPath, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
 
@@ -547,7 +549,7 @@ begin
         if PressedKey = SDLK_LEFT then S := (S + Ord(High(TSongFilter))) mod (Ord(High(TSongFilter)) + 1)
         else S := (S + 1) mod (Ord(High(TSongFilter)) + 1);
         if (S = Ord(fltFolder)) and (Ini.FolderFiltering = 0) then
-          if PressedKey = SDLK_LEFT then S := Ord(fltAge) else S := Ord(fltAll);
+          if PressedKey = SDLK_LEFT then S := Ord(fltProblem) else S := Ord(fltLyrics);
         fRows[fFocus].Kind := TSongFilter(S);
         Changed;
         FlushChanges;
@@ -632,7 +634,15 @@ function TScreenSongJumpto.ApplyFilter: cardinal;
 var I: integer; Active: boolean;
 begin
   Active := false;
-  for I := 0 to High(fRows) do Active := Active or (Trim(fRows[I].Query) <> '');
+  fLyricQuery := '';
+  for I := 0 to High(fRows) do
+  begin
+    if Trim(fRows[I].Query) = '' then Continue;
+    Active := true;
+    if (fRows[I].Kind = fltLyrics) or
+       ((fRows[I].Kind = fltAll) and (fLyricQuery = '')) then
+      fLyricQuery := LyricQuery(fRows[I].Query, fRows[I].Kind = fltLyrics);
+  end;
   if fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist) then
   begin
     PlaylistMan.SetPlayList(fPlaylist, fLastPlayed);
@@ -663,6 +673,7 @@ end;
 
 procedure TScreenSongJumpto.ResetFilters;
 begin
+  fLyricQuery := '';
   fPending := false;
   fTypingRow := -1;
   fFolderReturn := '';
@@ -872,7 +883,7 @@ var Context, Query, Value, Region, Key, Term: UTF8String;
     else fValues.Objects[N] := TObject(PtrInt(fValues.Objects[N]) + 1);
   end;
 begin
-  if (fFocus >= Length(fRows)) or (fRows[fFocus].Kind = fltAll) then
+  if (fFocus >= Length(fRows)) or (fRows[fFocus].Kind in [fltAll, fltLyrics]) then
   begin fSuggestionFocus := false; fSuggestionContext := #1; SetLength(fMatches, 0); Exit; end;
   Kind := fRows[fFocus].Kind;
   Region := Ini.AgeCountry;

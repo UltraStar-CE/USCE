@@ -136,9 +136,12 @@ type
       LastRemoteStateTick: cardinal;
       ModernFooter, JokerFooter: TMenu;
       FolderCover: TTexture;
+      LastLyrics, LastPhrase, LyricCaption: UTF8String;
       function SuppressTransitionPreview(Song: TSong): boolean;
       function ModernKeyboard: boolean;
       procedure DrawSearchField;
+      procedure DrawLyricExcerpt;
+
       procedure DrawSongCoverTile(const Song: TSong; const Cover: TTexture);
       procedure LayoutSearchHeader;
       procedure LayoutPartyHeading(Index: integer);
@@ -3859,9 +3862,58 @@ begin
   ResetFont;
 end;
 
+procedure TScreenSong.DrawLyricExcerpt;
+var
+  Item: TSong;
+  Query: UTF8String;
+  Style: TThemeText;
+  X, Y, W, H, Size, Width: real;
+  Bounds: TBoundsDbl;
+begin
+  if CoverFull or ScreenSongMenu.Visible or (CatSongs.CatNumShow <> -2) or not HasSelection then Exit;
+  Query := ScreenSongJumpto.ActiveLyricQuery;
+  if Query = '' then Exit;
+  Item := CatSongs.Song[Interaction];
+  if (Query <> LastPhrase) or (LastLyrics <> Item.LyricsIndex.Text) then
+  begin
+    LastPhrase := Query;
+    LastLyrics := Item.LyricsIndex.Text;
+    LyricCaption := Item.LyricsIndex.Excerpt(Query, 9);
+    if LengthUTF8(LyricCaption) > 36 then
+      LyricCaption := UTF8Copy(LyricCaption, 1, 33) + '...';
+  end;
+  if LyricCaption = '' then Exit;
+
+  Style := Theme.Song.LyricExcerpt;
+  X := Style.X - Style.W / 2; Y := Style.Y; W := Style.W; H := Style.H;
+  ResolveLayoutRect(X, Y, W, H, Style.ScaleMode);
+  if (W <= 16) or (H <= 0) then Exit;
+  SetFontFamily(Style.Font);
+  SetFontStyle(Style.Style);
+  Size := Min(Style.Size, H);
+  SetFontSize(Size);
+  Width := TextWidth(LyricCaption);
+  if Width > W-16 then
+  begin
+    SetFontSize(Size * (W-16) / Width);
+    Width := TextWidth(LyricCaption);
+  end;
+  Renderer.DrawQuad(X, Y, Style.Z, W, H, Theme.Song.SearchPanel.ColR,
+    Theme.Song.SearchPanel.ColG, Theme.Song.SearchPanel.ColB, Theme.Song.SearchPanel.Alpha);
+  Bounds := Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.BBox(UTF8String('M'), false);
+  SetFontPos(X + (W-Width)/2, Y + H/2 - Fonts[CurrentFont.FontFamily][CurrentFont.FontStyle].Font.Ascender +
+    (Bounds.Top + Bounds.Bottom)/2);
+  SetFontZ(Style.Z);
+  SetFontColor(Style.ColR, Style.ColG, Style.ColB, 1);
+  SetFontItalic(false); SetFontReflection(false, 0);
+  PrintText(LyricCaption);
+  ResetFont;
+end;
+
 procedure TScreenSong.DrawExtensions;
 begin
   DrawSearchField;
+  DrawLyricExcerpt;
   //Draw Song Menu
   if (ScreenSongMenu.Visible) then
   begin

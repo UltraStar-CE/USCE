@@ -424,7 +424,7 @@ type
 
   TThemeSong = class(TThemeBasic)
     SearchPanel: TThemeStatic;
-    SearchText: TThemeText;
+    SearchText, LyricExcerpt: TThemeText;
     ModernFooter: AThemeText;
     TextConfiguration: TThemeText;
     ListRowCover: TThemeStatic;
@@ -877,7 +877,7 @@ type
     Songsfound:       UTF8String;
     NoSongsfound:     UTF8String;
     CatText:          UTF8String;
-    IType:            array [0..11] of UTF8String;
+    IType:            array [0..12] of UTF8String;
     constructor Create;
     destructor Destroy; override;
   end;
@@ -2823,6 +2823,7 @@ begin
       SongJumpto.IType[9] := Language.Translate('SONG_JUMPTO_TYPE10');
       SongJumpto.IType[10] := Language.Translate('SONG_JUMPTO_TYPE11');
       SongJumpto.IType[11] := Language.Translate('SONG_JUMPTO_TYPE_FOLDER');
+      SongJumpto.IType[12] := Language.Translate('SING_OPTIONS_LYRICS');
       SongJumpto.SongsFound := Language.Translate('SONG_JUMPTO_SONGSFOUND');
       SongJumpto.NoSongsFound := Language.Translate('SONG_JUMPTO_NOSONGSFOUND');
       SongJumpto.CatText := Language.Translate('SONG_JUMPTO_CATTEXT');
@@ -5522,6 +5523,30 @@ begin
   Song.Cover.CornerRadius := EnsureRange(ReadFloat(SectionList, 'CornerRadius', 0), 0.0, 0.5);
   Song.Cover.ScaleMode := ParseScaleMode(ReadString(SectionList, 'ScaleMode', ''), lsCrop);
   //Load Cover Pos and Size from Theme Mod End
+
+  // Keep the lyric caption below the selected cover and its metadata.
+  Song.LyricExcerpt := Song.SearchText;
+  with Song.LyricExcerpt do
+  begin
+    W := EnsureRange(Song.Cover.SelectW, 140, 400);
+    H := 26;
+    Size := 19;
+    Align := 1;
+    X := Song.Cover.SelectX + Song.Cover.SelectW div 2;
+    Y := Song.Cover.SelectY + Song.Cover.SelectH;
+    // List covers can extend almost to the footer. Use their lower edge.
+    if Y + H + 4 > 540 then
+      Y := Y - H
+    else if prefix = 'List' then
+      Y := Y + 4
+    else
+      Y := Max(Y + 4, Song.TextYear.Y + Song.TextYear.Size + 22);
+    Y := Min(Y, 540 - H);
+    Z := 1;
+    X := EnsureRange(X, W div 2 + 12, 800 - W div 2 - 12);
+  end;
+  if SectionExists('Song' + prefix + 'LyricExcerpt', Enabled) then
+    ThemeLoadText(Song.LyricExcerpt, 'Song' + prefix + 'LyricExcerpt');
 
   ThemeLoadEqualizer(Song.Equalizer, 'Song' + prefix + 'Equalizer');
 

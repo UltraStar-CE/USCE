@@ -168,6 +168,7 @@ uses
   URemoteOverlay    in 'base\URemoteOverlay.pas',
   UTime             in 'base\UTime.pas',
   UFramePacer       in 'base\UFramePacer.pas',
+  ULyricSearch      in 'base\ULyricSearch.pas',
   USong             in 'base\USong.pas',
   USongProblems     in 'base\USongProblems.pas',
   UFolderFilter     in 'base\UFolderFilter.pas',

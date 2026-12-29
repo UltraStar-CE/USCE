@@ -58,7 +58,7 @@ uses
   UPath,
   UPlatform,
   URenderer,
-  UTextEncoding,
+  UTextEncoding, ULyricSearch,
   UUnicodeStringHelper,
   UUnicodeUtils,
   UMusic; // for TLines
@@ -145,6 +145,7 @@ type
     function GetMD5: string;
     procedure SetMD5(const Value: string);
   public
+    LyricsIndex: TLyricIndex;
     Tracks: array of TLines; // Per-song track storage
   public
     Path:         IPath; // kust path component of file (only set if file was found)
@@ -1559,6 +1560,7 @@ begin
       self.Medley.FadeOut_time := DEFAULT_FADE_OUT_TIME;
     end else
       self.Medley.Source := msNone;
+    LyricsIndex.Load(SongFile, Encoding);
   end;
 
 end;

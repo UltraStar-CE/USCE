@@ -67,7 +67,8 @@ type
     fltTags,
     fltAge,
     fltProblem,
-    fltFolder
+    fltFolder,
+    fltLyrics
   );
 
   TSongFilterRow = record
@@ -163,7 +164,7 @@ var
 implementation
 
 uses
-  ULanguage, UFolderFilter, UFilterTerms, USongProblems,
+  ULanguage, ULyricSearch, UFolderFilter, UFilterTerms, USongProblems,
   UAge,
   ULibraryLockdown,
   StrUtils,
@@ -1120,7 +1121,7 @@ var
   I, J:      integer;
   TmpString: UTF8String;
   WordArray: array of UTF8String;
-  FilterCopy: UTF8String;
+  FilterCopy, Phrase: UTF8String;
   AgeParts: TStringList;
   AgeQuery, AgeRegion: string;
   RegionSeparator: integer;
@@ -1162,6 +1163,7 @@ begin
     CatNumShow := -2; ResetVisibleIndexCache; Exit;
   end;
 
+  if Filter in [fltAll, fltLyrics] then Phrase := LyricQuery(FilterStr, Filter = fltLyrics);
   FilterStr := Trim(LowerCase(TransliterateToASCII(FilterStr)));
   FilterCopy := FilterStr;
   if (Filter = fltAge) and (FilterCopy <> '') then
@@ -1238,6 +1240,12 @@ begin
       end;
 
       case Filter of
+        fltLyrics:
+          begin
+            Song[I].Visible := (Phrase <> '') and (Pos(Phrase, Song[I].LyricsIndex.Folded) > 0);
+            if Song[I].Visible then Inc(Result);
+            Continue;
+          end;
         fltAll:
           TmpString := Song[I].ArtistASCII + ' ' + Song[i].TitleASCII + ' ' + Song[i].LanguageASCII + ' ' + Song[i].EditionASCII + ' ' + Song[i].GenreASCII + ' ' + IntToStr(Song[i].Year) + ' ' + Song[i].CreatorASCII + ' ' + Song[i].TagsASCII; //+ ' ' + Song[i].Folder;
         fltTitle:
@@ -1274,8 +1282,12 @@ begin
       for J := 0 to High(WordArray) do
       begin
         Song[i].Visible := Song[i].Visible and
-                           UTF8ContainsStr(TmpString, WordArray[J])
+                           UTF8ContainsStr(TmpString, WordArray[J]);
       end;
+      // Preserve metadata word matching. For lyrics require a contiguous
+      // phrase so unrelated words scattered through a chart cannot match.
+      if not Song[I].Visible and (Filter = fltAll) and (Phrase <> '') then
+        Song[I].Visible := Pos(Phrase, Song[I].LyricsIndex.Folded) > 0;
       if Song[i].Visible then
         Inc(Result);
     end;
