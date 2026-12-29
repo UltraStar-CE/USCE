@@ -94,6 +94,7 @@ begin
   Add('fields', 'PARTY_QUIZ_GUESS', 3, [1, 2, 3], ['PARTY_QUIZ_ARTIST', 'PARTY_QUIZ_TITLE', 'PARTY_QUIZ_BOTH']);
   Add('audio', 'PARTY_QUIZ_AUDIO', 1, [0, 1], ['PARTY_QUIZ_TWO_PHASE', 'PARTY_QUIZ_WITH_BACKING']);
   Add('video', 'PARTY_QUIZ_VIDEO', 1, [0, 1, 2, 3], ['PARTY_QUIZ_REVEAL', 'PARTY_QUIZ_ZOOM', 'PARTY_QUIZ_FINAL', 'OPTION_VALUE_OFF']);
+  Add('phone', 'PARTY_QUIZ_PHONE', 0, [0, 1], ['PARTY_QUIZ_TYPING', 'PARTY_QUIZ_BUZZER']);
   Game.RegisterMode(Mode);
 end;
 

@@ -56,7 +56,7 @@ type
     FStatusLock: TRTLCriticalSection;
     FConnected: boolean;
     FPhoneMicSlotLimit: integer;
-    FPartyQuizSupported, FPartyAudienceSupported, FPartyCheerSupported: boolean;
+    FPartyQuizSupported, FPartyQuizBuzzerSupported, FPartyAudienceSupported, FPartyCheerSupported: boolean;
     FPartyFormationSupported, FPartyRosterEditSupported: boolean;
     FDisplayCode: UTF8String;
     FStatusSeq: integer;
@@ -75,7 +75,7 @@ type
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
       AdvertisedMicSlots: integer = LegacyPhoneMicSlots);
     procedure SetPartyAudienceSupported(Supported, Cheer: boolean);
-    procedure SetPartyQuizSupported(Supported: boolean);
+    procedure SetPartyQuizSupported(Supported, Buzzer: boolean);
     procedure SetPartyFormationSupported(Supported, RosterEdit: boolean);
     procedure ClearPlayers;
     procedure UpsertPlayer(const PlayerId, Name, Role: UTF8String; Slot, Difficulty: integer;
@@ -105,7 +105,7 @@ type
     function PartyAudienceSupported: boolean;
     function PartyCheerSupported: boolean;
     function HasPartyClientsForAudience: boolean;
-    function PartyQuizSupported: boolean;
+    function PartyQuizSupported(RequireBuzzer: boolean = false): boolean;
     function PartyFormationSupported: boolean;
     function PartyRosterEditSupported: boolean;
     function PartyFormationPlayers(out Players: TRemoteBridgePlayers): boolean;
@@ -400,6 +400,7 @@ begin
       FPartyAudienceSupported := false;
       FPartyCheerSupported := false;
       FPartyQuizSupported := false;
+      FPartyQuizBuzzerSupported := false;
       FPartyFormationSupported := false;
       FPartyRosterEditSupported := false;
       FPartyMicRequestId := '';
@@ -468,11 +469,12 @@ begin
   end;
 end;
 
-procedure TRemoteBridgeIPC.SetPartyQuizSupported(Supported: boolean);
+procedure TRemoteBridgeIPC.SetPartyQuizSupported(Supported, Buzzer: boolean);
 begin
   EnterCriticalSection(FStatusLock);
   try
     FPartyQuizSupported := FConnected and Supported;
+    FPartyQuizBuzzerSupported := FConnected and Buzzer;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -521,11 +523,12 @@ begin
   end;
 end;
 
-function TRemoteBridgeIPC.PartyQuizSupported: boolean;
+function TRemoteBridgeIPC.PartyQuizSupported(RequireBuzzer: boolean): boolean;
 begin
   EnterCriticalSection(FStatusLock);
   try
-    Result := FConnected and FPartyQuizSupported;
+    Result := FConnected and FPartyQuizSupported and
+      (not RequireBuzzer or FPartyQuizBuzzerSupported);
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -1240,7 +1243,8 @@ begin
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode), JsonGetInt(Obj, 'maxPhoneMicSlots', LegacyPhoneMicSlots));
       FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false), JsonGetBool(Obj, 'partyCheerV1', false));
-      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
+      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false),
+        JsonGetBool(Obj, 'partyQuizBuzzerV1', false));
       FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
         JsonGetBool(Obj, 'partyRosterEditV1', false));
       if NativeRelayRequested then Log.LogStatus('Room code: ' + DisplayCode, 'Remote relay');
@@ -1253,7 +1257,8 @@ begin
     begin
       FOwner.SetRoomStatus(true, UTF8String(DisplayCode), JsonGetInt(Obj, 'maxPhoneMicSlots', LegacyPhoneMicSlots));
       FOwner.SetPartyAudienceSupported(JsonGetBool(Obj, 'partyAudienceV1', false), JsonGetBool(Obj, 'partyCheerV1', false));
-      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false));
+      FOwner.SetPartyQuizSupported(JsonGetBool(Obj, 'partyQuizV1', false),
+        JsonGetBool(Obj, 'partyQuizBuzzerV1', false));
       if Assigned(FOwner.OnPartyQuiz) and (Obj.Get('interruptedQuizId', '') <> '') then
         FOwner.OnPartyQuiz(Obj);
       FOwner.SetPartyFormationSupported(JsonGetBool(Obj, 'partyFormationV1', false),
@@ -1308,7 +1313,7 @@ begin
   begin
     if Assigned(FOwner.OnPartyAudience) then FOwner.OnPartyAudience(Obj);
   end
-  else if (MessageType = 'party.quiz.guess') or (MessageType = 'party.quiz.ack') then
+  else if (MessageType = 'party.quiz.buzz') or (MessageType = 'party.quiz.guess') or (MessageType = 'party.quiz.ack') then
   begin
     if Assigned(FOwner.OnPartyQuiz) then FOwner.OnPartyQuiz(Obj);
   end

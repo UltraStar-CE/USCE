@@ -112,7 +112,10 @@ begin
     end;
     Check(AudienceModes = 3, 'Register all audience modes natively');
     Check((Mode >= 0) and Game.Modes[Mode].PrivateQuiz, 'Register native quiz');
-    Check((Length(Game.Modes[Mode].Options) = 4) and
+    Check((Length(Game.Modes[Mode].Options) = 5) and
+      (Game.Modes[Mode].Options[4].Key = 'phone') and
+      (Game.Modes[Mode].Options[4].DefaultValue = 0) and
+      (Game.Modes[Mode].Options[4].ValueLabels[1] = 'PARTY_QUIZ_BUZZER') and
       (Game.Modes[Mode].Options[0].DefaultValue = 3) and
       (Game.Modes[Mode].Options[3].ValueLabels[0] = 'PARTY_QUIZ_REVEAL') and
       (Game.Modes[Mode].Options[3].DefaultValue = 1), 'Use zoom next to the retained quiz options');
