@@ -56,9 +56,7 @@ type
       old_Tabs:      integer;
       old_FolderFiltering, old_FolderDisplay: integer;
       AVDelayOptInt: integer;
-      MicDelayOptInt:integer;
       AVDelaySelectNum:  integer;
-      MicDelaySelectNum: integer;
 
       procedure Leave;
       procedure ReloadCurrentScreen;
@@ -100,8 +98,7 @@ type
     iShowScoresSlide,
     iDebugSlide,
     iAgeCountrySlide,
-    iAVDelaySlide,
-    iMicDelaySlide
+    iAVDelaySlide
   );
 
 function TScreenOptionsGame.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -209,33 +206,16 @@ begin
   Result := true;
 end;
 
-function GetMicDelayOptText(var Param: integer; Offset: integer; Modify: boolean; OptText: PUTF8String): boolean;
-begin
-  if Param + Offset * 10 < 0 then
-    Result := false
-  else
-  begin
-    if OptText <> nil then
-      OptText^ := Format('%d ms', [Param + Offset * 10]);
-    if Modify then
-      Param := Param + Offset * 10;
-    Result := true;
-  end;
-end;
-
 procedure TScreenOptionsGame.UpdateCalculatedSelectSlides(Init: boolean);
 begin
   CalculateSelectSlide(Init, @GetAVDelayOptText, Ini.AVDelay, AVDelayOptInt, IAVDelay);
-  CalculateSelectSlide(Init, @GetMicDelayOptText, Ini.MicDelay, MicDelayOptInt, IMicDelay);
   if Init then
   begin
     AVDelaySelectNum := AddSelectSlide('SING_OPTIONS_GAME_AVDELAY', AVDelayOptInt, IAVDelay);
-    MicDelaySelectNum := AddSelectSlide('SING_OPTIONS_GAME_MICDELAY', MicDelayOptInt, IMicDelay);
   end
   else
   begin
     UpdateSelectSlideOptions(AVDelaySelectNum, IAVDelay, AVDelayOptInt);
-    UpdateSelectSlideOptions(MicDelaySelectNum, IMicDelay, MicDelayOptInt);
   end;
 end;
 
@@ -250,10 +230,6 @@ end;
 procedure TScreenOptionsGame.OnShow;
 begin
   inherited;
-
-  // Record can switch to a backend with a different microphone delay.
-  CalculateSelectSlide(true, @GetMicDelayOptText, Ini.MicDelay, MicDelayOptInt, IMicDelay);
-  UpdateSelectSlideOptions(MicDelaySelectNum, IMicDelay, MicDelayOptInt);
 
   // save current settings in order to determine if a refresh is required
   old_Language := Ini.Language;

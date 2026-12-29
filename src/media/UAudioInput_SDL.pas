@@ -458,6 +458,8 @@ begin
     end;
     if DevID > 0 then
     begin
+      CaptureEndpoint := OpenedIdentity;
+      CaptureAttachment := OpenedInstance;
       Log.LogStatus('InputDevice "' + Name + '" opened: ' + SDLAudioSpecToStr(spec) +
         ', ' + IntToStr(spec.samples) + ' samples (' +
         IntToStr(Round(spec.samples * 1000 / spec.freq)) + ' ms) per callback', 'SDL');

@@ -105,6 +105,7 @@ type
     FWaitForResumedFrame: boolean;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
     FPartyReachedChartEnd: boolean;
+    FCalibrating: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
@@ -117,6 +118,7 @@ type
     FPerformanceMessageEnd, FPerformanceMessageDuration: double;
     FPartyHandoff: TPartyHandoffPresenter;
     Audience: TSongAudience;
+    procedure CancelMicCheck;
     procedure RestoreMedleyRange;
 
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
@@ -356,6 +358,20 @@ var
   IntroPosition, SeekStart, PlaybackPosition: real;
 begin
   Result := true;
+  if FCalibrating then
+  begin
+    if PressedDown and not Repeated then
+      case PressedKey of
+        SDLK_ESCAPE: CancelMicCheck;
+        SDLK_RETURN, SDLK_KP_ENTER:
+          if ScreenName.ConfirmRequiredDelays then
+          begin
+            FCalibrating := false;
+            StartLoadedSong;
+          end;
+      end;
+    Exit;
+  end;
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit;
   if (PressedDown) then
   begin // key down
@@ -756,6 +772,12 @@ function TScreenSingController.ParseMouse(MouseButton: integer; BtnDown: boolean
   MouseX, MouseY: integer): boolean;
 var LocalX, LocalY, StartTime, EndTime, Position: real;
 begin
+  if FCalibrating then
+  begin
+    if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and (ScreenW > 0) and (ScreenH > 0) then
+      ParseInput(ScreenName.DelayClick(MouseX * RenderW / ScreenW, MouseY * RenderH / ScreenH), 0, true);
+    Exit(true);
+  end;
   if (MouseButton = SDL_BUTTON_LEFT) and BtnDown and ShowFinish and
      not FadeOut and Settings.TimeBarVisible and (ScreenW > 0) then
   begin
@@ -1180,9 +1202,25 @@ begin
     end;
 end;
 
+procedure TScreenSingController.CancelMicCheck;
+begin
+  FCalibrating := false;
+  ScreenName.CloseDelayMeasurement;
+  if ScreenContinuousPlayback.Session.Active then
+  begin
+    ScreenContinuousPlayback.Stop;
+    Exit;
+  end;
+  Party.CancelSingStart;
+  AudioInput.CaptureStop;
+  FadeOut := true;
+  FadeTo(@ScreenSong);
+end;
+
 procedure TScreenSingController.StartLoadedSong;
 var
   PlayerIndex: integer;
+  Missing: cardinal;
   BlockReason: UTF8String;
   TempoFirst, TempoLast: real;
   KeyOption, J: integer;
@@ -1200,6 +1238,20 @@ begin
   end;
   if ScreenContinuousPlayback.Session.Active and
     (ScreenContinuousPlayback.Session.Stage = psAdvance) then Exit;
+  // Capture is linked now, including the actual team/phone assignments.
+  // Gate every start here, including songs advanced by the queue.
+  if FCalibrating then Exit;
+  Missing := AudioInputProcessor.MissingMicDelays(PlayersPlay);
+  if Missing <> 0 then
+  begin
+    // Keep the test tones out of voice passthrough and saved takes.
+    for PlayerIndex := 0 to PlayersPlay - 1 do
+      AudioInputProcessor.Sound[PlayerIndex].MonitorOnly := true;
+    ScreenName.StartDelayMeasurement(Missing);
+    FCalibrating := ScreenName.DelayMeasurementOpen;
+    if not FCalibrating then CancelMicCheck;
+    Exit;
+  end;
   // hide cursor on singscreen show
   Display.SetCursor;
 
@@ -1207,6 +1259,11 @@ begin
   for PlayerIndex := 0 to High(Player) do
     with Player[PlayerIndex] do
     begin
+      if AudioInputProcessor.Sound[PlayerIndex].MonitorOnly then
+      begin
+        AudioInputProcessor.Sound[PlayerIndex].ResetAnalysis;
+        AudioInputProcessor.Sound[PlayerIndex].MonitorOnly := false;
+      end;
       ResetScores;
       ScoreLast := 0;
       LastSentencePerfect := false;
@@ -1879,6 +1936,7 @@ end;
 
 procedure TScreenSingController.DrawDisplayRole(Role: TDisplayRole);
 begin
+  if FCalibrating then Exit;
   case Role of
     drLyrics: SingDrawLyrics(true);
     drVideo:
@@ -2432,6 +2490,12 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  if FCalibrating then
+  begin
+    ScreenName.CloseDelayMeasurement;
+    FCalibrating := false;
+    AudioInput.CaptureStop;
+  end;
   RestoreKey;
   Audience.Reset;
   if LyricsState.Tempo.Active then
@@ -2471,6 +2535,11 @@ function TScreenSingController.Draw: boolean;
 var
   ErrorKey: string;
 begin
+  if FCalibrating then
+  begin
+    ScreenName.UpdateDelayMeasurement;
+    Exit(true);
+  end;
   RepeatPracticePhrase;
   if ShowFinish and not FadeOut and not Settings.Finish and Party.IsLegacyTeamDuel then
     FPartyHandoff.AdvanceLegacy(LyricsState.GetCurrentTime, Scores, SetPerformanceMessage);
@@ -2654,7 +2723,11 @@ begin
   SetPerformanceEffects(false, false, false, false);
   AnnounceRemoteSongEnded;
   Log.LogStatus('TScreenSingController.Finish', 'TScreenSingController.Finish');
-  if PlayersPlay > 0 then AudioInput.CaptureStop;
+  if PlayersPlay > 0 then
+  begin
+    AudioInputProcessor.RememberPhoneDelays;
+    AudioInput.CaptureStop;
+  end;
 
   AudioPlayback.SetSyncSource(nil);
 

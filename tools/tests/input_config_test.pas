@@ -99,6 +99,16 @@ begin
   FileName := GetTempFileName(GetCurrentDir, 'mic');
   try
     TestRecordingConfig(FileName);
+    Ini.RememberMicDelay('Ssession', 65);
+    Ini.RememberMicDelay('Mdevice', 35);
+    Ini.RememberMicDelay('Pbrowser', 195);
+    Check(Ini.KnownMicDelay('Ssession') = 65, 'Remember anonymous mics within a launch');
+    FreeAndNil(Ini);
+    Ini := TTestIni.Create;
+    Ini.FileName := Path(UTF8String(FileName));
+    Check(Ini.KnownMicDelay('Ssession') = -1, 'Do not persist anonymous mic identity');
+    Check(Ini.KnownMicDelay('Mdevice') = 35, 'Remember stable endpoints across launches');
+    Check(Ini.KnownMicDelay('Pbrowser') = 195, 'Remember browser prior separately');
   finally
     DeleteFile(FileName);
     FreeAndNil(Ini);

@@ -4,7 +4,7 @@ program mixed_input_pitch_test;
 
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, Math, Base64, UIni, UMusic, UParty, URecord, UPhoneAudio, URemoteInput;
+  SysUtils, Math, Base64, UIni, UMusic, UParty, URecord, UPhoneAudio, URemoteInput, UNote;
 
 type
   TSimulatedUsb = class(TAudioInputDevice)
@@ -128,7 +128,8 @@ var
   Capture: TSimulatedCapture;
   Usb, Phone: TCaptureBuffer;
   Samples: array[0..8191] of smallint;
-  I, UsbPitch, PhonePitch, TracePitch: integer;
+  I, UsbPitch, PhonePitch, TracePitch, T, J, Expected: integer;
+  Key: string;
   StartUs: int64;
   Bound: boolean;
   Rounds: ARounds;
@@ -146,9 +147,54 @@ begin
     Device.AudioFormat := TAudioFormatInfo.Create(2, 48000, asfS16);
     SetLength(Device.CaptureChannel, 2);
     Device.LinkCaptureBuffer(0, Usb);
+    SetLength(AudioInputProcessor.DeviceList, 1);
+    AudioInputProcessor.DeviceList[0] := Device;
+    Device.CaptureEndpoint := 'usb-A';
+    Ini.MicDelay := 140;
+    Check(AudioInputProcessor.MissingMicDelays(0) = 0, 'Lyrics only never needs a mic');
+    Check(AudioInputProcessor.MissingMicDelays(2) = 1, 'Only the physical mic needs calibration');
+    Ini.RememberMicDelay(AudioInputProcessor.PhysicalMicKey(0), 35);
+    Check((AudioInputProcessor.MissingMicDelays(2) = 0) and
+      (ConfiguredPlayerDelayMs(0) + Ini.MicDelay = 35), 'Use measured delay instead of adding 140 ms');
+    Device.CaptureEndpoint := 'usb-B';
+    Check(AudioInputProcessor.MissingMicDelays(1) = 1, 'New device on same slot must calibrate');
+    Device.CaptureEndpoint := 'usb-A';
+    Device.LinkCaptureBuffer(1, Phone);
+    Check(AudioInputProcessor.MissingMicDelays(2) = 2, 'Channels calibrate separately');
+    Device.LinkCaptureBuffer(1, nil);
+    Device.LinkCaptureBuffer(0, Phone);
+    Check((AudioInputProcessor.MissingMicDelays(2) = 0) and (Phone.PhysicalDelayMs = 35),
+      'Calibration must follow the channel when players switch');
+    Device.LinkCaptureBuffer(0, Usb);
+    SetLength(AudioInputProcessor.DeviceList, 0);
     Check(PhoneAudio.Start('ipc://', '', ParamStr(1)), PhoneAudio.LastError);
     try
+      RemoteInputProcessor.AssignPlayerSlot(1, 'first', 'singer', 2, 0, '0123456789abcdef0123456789abcdef');
+      Key := PhoneDelayKey(1, 'first');
+      Check((Key <> '') and (PhoneDelayKey(1, 'other') = ''), 'Only the current browser owns its estimate');
+      Phone.PhonePriorKey := Key;
+      Phone.PhoneTiming.Start('first', 140, 160);
+      Phone.PhoneTiming.Epoch := 1;
+      for I := 0 to 4 do
+        for J := 0 to 6 do
+        begin
+          T := 500 + I * 1800 + J * 180;
+          Phone.PhoneTiming.AddNote(T, T+180, (J*5 + I*3) mod 12, I);
+        end;
+      for T := 0 to 250 do
+      begin
+        J := T * 40 - 600;
+        if (J < 0) or (J mod 1800 >= 1260) then Expected := -1
+        else Expected := ((J mod 1800 div 180) * 5 + (J div 1800) * 3) mod 12;
+        Phone.PhoneTiming.Observe(T * 40, Expected);
+      end;
+      AudioInputProcessor.RememberPhoneDelays;
+      RemoteInputProcessor.AssignPlayerSlot(1, 'second', 'singer', 2, 0, '0123456789abcdef0123456789abcdef');
+      Check((Key = PhoneDelayKey(1, 'second')) and (Abs(Ini.KnownMicDelay(Key)-240) <= 30),
+        'Remember a stable fit across rooms for the same browser');
+      Phone.Clear;
       RemoteInputProcessor.AssignPlayerSlot(1, 'phone', 'singer', 2, 0);
+      Check(PhoneDelayKey(1, 'phone') = '', 'Never persist an ephemeral player ID');
       PhoneAudio.Signal('{"type":"remote.players.snapshot","players":[{"playerId":"phone","slot":2}]}');
       if Bound then
       begin

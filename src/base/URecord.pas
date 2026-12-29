@@ -146,6 +146,8 @@ type
       LastAnalysisMicroseconds: double;
       PhoneCaptureGeneration: LongWord;
       PhoneTiming: TPhoneTiming;
+      PhysicalDelayMs, PhonePriorMs: integer;
+      PhonePriorKey: string;
       PitchAlgorithm: TPDAType;
       procedure ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
 
@@ -198,6 +200,7 @@ type
       CfgIndex:      integer;   // index of this device in Ini.InputDeviceConfig
       Name:          UTF8String;    // soundcard name
       CaptureSerial: UTF8String;    // display only, never a config key
+      CaptureEndpoint, CaptureAttachment: UTF8String;
 
       AudioFormat:     TAudioFormatInfo; // capture format info (e.g. 44.1kHz SInt16 stereo)
       CaptureChannel:  array of TCaptureBuffer; // sound-buffer references used for mono or stereo channel's capture data
@@ -230,6 +233,9 @@ type
       destructor Destroy; override;
 
       procedure UpdateInputDeviceConfig;
+      function PhysicalMicKey(Slot: integer): string;
+      function MissingMicDelays(Count: integer): cardinal;
+      procedure RememberPhoneDelays;
 
       {**
        * Validates the mic settings.
@@ -301,6 +307,7 @@ type
   PSmallIntArray = ^TSmallIntArray;
 
   function AudioInputProcessor(): TAudioInputProcessor;
+  function PhoneDelayKey(Slot: integer; const Owner: UTF8String): string;
   function ToneAbsToString(const ToneAbs: integer): string;
   procedure UpdatePhoneAudio(CalibrationAllowed: boolean = false);
   procedure LogAudioInputDiagnostics;
@@ -309,6 +316,7 @@ type
 implementation
 
 uses
+  md5,
   fpjson,
   UGraphic,
   ULanguage,
@@ -506,6 +514,8 @@ end;
 constructor TCaptureBuffer.Create;
 begin
   inherited;
+  PhysicalDelayMs := -1;
+  PhonePriorMs := -1;
   LogBuffer := TMemoryStream.Create;
   fAnalysisBufferLock := SDL_CreateMutex();
   SetLength(AnalysisBuffer, CaptureHistorySamples);
@@ -566,6 +576,9 @@ end;
 
 procedure TCaptureBuffer.Clear;
 begin
+  PhysicalDelayMs := -1;
+  PhonePriorKey := '';
+  PhonePriorMs := -1;
   PhoneTiming := Default(TPhoneTiming);
   FPartialSinceUs := 0;
   PhoneCaptureGeneration := 0;
@@ -669,12 +682,13 @@ begin
   end;
 
   // Keep unmodified PCM for pitch analysis. Apply the gain to audible and saved output.
-  if AllowBoost and (Assigned(fVoiceStream) or ((Ini.SavePlayback = 1) and not MonitorOnly)) then
+  if MonitorOnly then Exit;
+  if AllowBoost and (Assigned(fVoiceStream) or (Ini.SavePlayback = 1)) then
     BoostBuffer(Buffer, BufferSize);
   if Assigned(fVoiceStream) then fVoiceStream.WriteData(Buffer, BufferSize);
 
   // save capture-data to BufferLong if enabled
-  if AllowRecording and (Ini.SavePlayback = 1) and not MonitorOnly then
+  if AllowRecording and (Ini.SavePlayback = 1) then
   begin
     // this is just for debugging (approx 15MB per player for a 3min song!!!)
     // For an in-game replay-mode we need to compress data so we do not
@@ -971,7 +985,7 @@ end;
 
 procedure TCaptureBuffer.ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
 const
-  StepUs = 40000;
+  StepUs = 20000;
   HalfUs = 21333;
   CaptureWaitUs = PhoneCaptureDeadlineMarginMs * 1000;
 var
@@ -979,7 +993,7 @@ var
   Gate: LongInt;
   Cursor: TPhoneCursor;
   CenterUs: int64;
-  Pitch, Attempt, PriorConfidence: integer;
+  Pitch, Attempt: integer;
 begin
   // Bounded catch-up on the timestamp history. Neither poll the FIFO nor
   // overwrite the scoring detector while waiting for an upcoming beat.
@@ -987,13 +1001,17 @@ begin
   begin
     if (Owner = '') or (FrameUs <= 0) then Exit;
     if (NextProbeUs = 0) or (FrameUs - NextProbeUs > CaptureWaitUs + 3 * StepUs) then
-      NextProbeUs := FrameUs - 180000;
+      // Sample at the same playback positions regardless of which render
+      // frame first saw the mic. Centre probes between timing-bin edges.
+      NextProbeUs := OriginUs + ((FrameUs - OriginUs - 180000) div StepUs) * StepUs +
+        TimingStep * 500;
     for Attempt := 1 to 3 do
     begin
       CenterUs := NextProbeUs;
       if CenterUs + HalfUs > FrameUs then Break;
       if not PhoneAudio.ReadCaptureWindow(PlayerIndex, CenterUs + HalfUs,
-        @Window[0], Length(Window), Gate, Owner, @Cursor) or (Cursor.Epoch = 0) then
+        @Window[0], Length(Window), Gate, Owner, @Cursor) or (Cursor.Epoch = 0) or
+        (Cursor.Flags <> 0) then
       begin
         if FrameUs - CenterUs < CaptureWaitUs then Break;
         Inc(NextProbeUs, StepUs);
@@ -1016,11 +1034,12 @@ begin
       FTimingProbe.AnalyzeSamples(Window, Length(Window), PhonePcmSampleRate, 1, Gate);
       Pitch := -1;
       if FTimingProbe.ToneValid then Pitch := FTimingProbe.Tone;
-      PriorConfidence := Confidence;
       Observe((CenterUs - OriginUs) div 1000 - BaseMs, Pitch);
-      if (PriorConfidence = 0) and (Confidence >= 85) and (ShiftMs <> 0) and
-         (Pending > 0) then ReviewOpeningBeats(PlayerIndex);
     end;
+    // A positive correction may need audio that is still in flight on
+    // the frame when the first estimate locks. Retry only unread windows.
+    if (Confidence >= 85) and (ShiftMs <> 0) and (Pending > ReviewedBeats) then
+      ReviewOpeningBeats(PlayerIndex);
     if Ready and (FrameUs - LastGoodUs > CaptureWaitUs) then PhoneTiming := Default(TPhoneTiming);
   end;
 end;
@@ -1698,6 +1717,78 @@ begin
     end;
   end;
   Result := 0;
+end;
+
+function OutputRoute: UTF8String;
+begin
+  Result := IntToStr(Ini.AudioOutputBufferSizeIndex);
+  if Assigned(AudioPlayback) then Result := AudioPlayback.GetName + ':' + Result;
+end;
+
+function TAudioInputProcessor.PhysicalMicKey(Slot: integer): string;
+var Device: TAudioInputDevice;
+    Channel: integer;
+    Id: UTF8String;
+    Kind: char;
+begin
+  Result := '';
+  if (Slot < 0) or (Slot > High(Sound)) or not Assigned(Sound[Slot]) or
+     RemoteSingerAssigned(Slot) then Exit;
+  for Device in DeviceList do
+    if Assigned(Device) then
+      for Channel := 0 to High(Device.CaptureChannel) do
+        if Device.CaptureChannel[Channel] = Sound[Slot] then
+        begin
+          Id := Device.CaptureEndpoint;
+          Kind := 'M';
+          if Id = '' then
+          begin
+            Kind := 'S';
+            Id := Device.Name + ':' + Device.CaptureAttachment;
+          end;
+          Id := ActiveAudioInputBackend + ':' + OutputRoute + ':' + Id + ':' + IntToStr(Channel);
+          if Assigned(Device.AudioFormat) then Id := Id + ':' + IntToStr(Round(Device.AudioFormat.SampleRate));
+          if (Device.CfgIndex >= 0) and (Device.CfgIndex <= High(Ini.InputDeviceConfig)) then
+            Id := Id + ':' + IntToStr(Ini.InputDeviceConfig[Device.CfgIndex].Latency);
+          Exit(Kind + MD5Print(MD5String(Id)));
+        end;
+end;
+
+function TAudioInputProcessor.MissingMicDelays(Count: integer): cardinal;
+var Slot: integer;
+    Key: string;
+begin
+  Result := 0;
+  for Slot := 0 to Min(Count, Length(Sound))-1 do
+  begin
+    Key := PhysicalMicKey(Slot);
+    if Key = '' then Continue;
+    Sound[Slot].PhysicalDelayMs := Ini.KnownMicDelay(Key);
+    if Sound[Slot].PhysicalDelayMs < 0 then Result := Result or (cardinal(1) shl Slot);
+  end;
+end;
+
+// Scope the hint to the browser's persistent calibration ID and this host.
+// A singer moving to another computer should not carry its speaker delay.
+function PhoneDelayKey(Slot: integer; const Owner: UTF8String): string;
+var Current, Id: UTF8String;
+begin
+  Result := '';
+  RemoteInputProcessor.GetAssignedPlayerIds(Slot, Current, Id);
+  if (Owner = Current) and (Id <> Current) and (Length(Id) = 32) then
+    Result := 'P' + MD5Print(MD5String(OutputRoute + ':' + Id));
+end;
+
+procedure TAudioInputProcessor.RememberPhoneDelays;
+var Slot, Estimate: integer;
+begin
+  for Slot := 0 to High(Sound) do
+    if Assigned(Sound[Slot]) then
+      with Sound[Slot] do
+        if (PhonePriorKey <> '') and PhoneTiming.StableEstimate(Estimate) and
+           (PhonePriorKey = PhoneDelayKey(Slot, PhoneTiming.Owner)) and
+           ((PhonePriorMs < 0) or (Abs(Estimate - PhonePriorMs) >= 20)) then
+          Ini.RememberMicDelay(PhonePriorKey, Estimate);
 end;
 
 procedure TAudioInputProcessor.CountPhysicalChannels(var Counts: array of integer);

@@ -216,6 +216,7 @@ procedure AddGapSungNote(PlayerIndex, Beat, Tone: integer);
 function  GetMidBeat(Time: real): real;
 function  GetTimeFromBeat(Beat: integer; SelfSong: TSong = nil): real;
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
+function RemoteSingerAssigned(PlayerIndex: integer): boolean;
 function ConfiguredPlayerDelayMs(PlayerIndex: integer): integer;
 function ChartMidiPitchOffset(MinTone, MaxTone: integer): integer;
 function ChartMidiPitch(Tone, Offset: integer): byte;
@@ -572,7 +573,11 @@ function ConfiguredInputTrimMs(PlayerIndex: integer): integer;
 begin
   Result := Ini.SlotDelay[PlayerIndex];
   if RemoteSingerAssigned(PlayerIndex) then
-    Result := Result + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex);
+    Result := Result + RemoteInputProcessor.AssignedMicDelayMs(PlayerIndex)
+  else if (PlayerIndex <= High(AudioInputProcessor.Sound)) and
+    Assigned(AudioInputProcessor.Sound[PlayerIndex]) and
+    (AudioInputProcessor.Sound[PlayerIndex].PhysicalDelayMs >= 0) then
+    Result := AudioInputProcessor.Sound[PlayerIndex].PhysicalDelayMs - Ini.MicDelay;
 end;
 
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
@@ -1292,10 +1297,19 @@ var
     end;
     with CurrentSound.PhoneTiming do
     begin
+      if Limit = 160 then
+      begin
+        if not Player[PlayerIndex].DetectionReady or (Id <> Owner) then
+        begin
+          CurrentSound.PhonePriorKey := PhoneDelayKey(PlayerIndex, Id);
+          CurrentSound.PhonePriorMs := Ini.KnownMicDelay(CurrentSound.PhonePriorKey);
+        end;
+        if CurrentSound.PhonePriorMs >= 0 then Baseline := CurrentSound.PhonePriorMs;
+      end;
       if not Player[PlayerIndex].DetectionReady or (Id <> Owner) or
         (BaseMs <> Baseline) or (LimitMs <> Limit) then
       begin
-        Start(Id, Baseline, Limit);
+        Start(Id, Baseline, Limit, CurrentSound.PhonePriorMs >= 0);
         for L := 0 to SentenceMax do
           for N := 0 to CurrentSong.Tracks[CP].Lines[L].HighNote do
             with CurrentSong.Tracks[CP].Lines[L].Notes[N] do
