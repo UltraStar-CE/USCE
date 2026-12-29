@@ -336,6 +336,28 @@ Party uses native modes. The game ignores legacy `.usdx` files and the
 `plugins` folder. Existing plugin files stay on disk during upgrades and
 uninstall.
 
+The `[Party]` section controls jokers and setup visibility.
+
+| Key | Values and default | Effect |
+| --- | --- | --- |
+| `Editable` | Comma-separated option groups, default empty | Show these optional settings when starting a party. Use the eye icon or V in Party settings to change the list. |
+| `Jokers` | `0` to `5`, default `5` | Starting balance per team. |
+| `JokerChoice` | `Random` (default), `Choose` | Draw a replacement or let the team pick a song from the round's pool. |
+| `JokerCost` | `Always` (default), `Scored` | Charge one joker per replacement, or only when a current singer has a saved solo score for the song being skipped. |
+
+When `Editable` is missing or empty, including after an upgrade, optional
+settings stay hidden during setup. Their saved values still apply. For example,
+`Highscores=Nothing` still disables individual score saving. To show score
+saving, reactions and the hidden lyrics controls, use
+`Editable=individual_highscores,audience_reactions,hide_lyrics`. Probability
+and coverage share one visibility setting, as do the ends of each range.
+The random rounds editor appears in setup when any random group is visible.
+
+With `Scored`, the game checks the current singers by name. When none has a
+saved score, skips are unlimited even at zero jokers. New names and disabled
+score saving can therefore make many songs free to skip. Medleys always use
+random draws and cost one joker only when the set of songs changes.
+
 `[Party] Reactions` enables phone reactions during singing (off by default).
 `[PartyRandomOptions]` stores the accepted random round settings by option key.
 

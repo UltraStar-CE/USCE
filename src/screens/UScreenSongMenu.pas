@@ -312,6 +312,7 @@ end;
 procedure TScreenSongMenu.MenuShow(sMenu: byte);
 var
   I, Team: integer;
+  FreeSkip: boolean;
 begin
   StopTextInput;
   Interaction := 0; // reset interaction
@@ -651,10 +652,12 @@ begin
         begin
           SelectsS[I].Visible := false;
           Team := FJokerFirstTeam + I;
-          Button[I].Visible := (Team < Length(Party.Teams)) and (Party.Teams[Team].JokersLeft > 0);
+          Button[I].Visible := ScreenSong.JokerAvailable(Team, FreeSkip);
           if Button[I].Visible then
           begin
-            Button[I].Text[0].Text := UTF8String(Party.Teams[Team].Name);
+            Button[I].Text[0].Text := Format('%d - %s', [Party.Teams[Team].JokersLeft, Party.Teams[Team].Name]);
+            if FreeSkip then
+              Button[I].Text[0].Text := Language.Translate('PARTY_JOKER_FREE') + ' - ' + Button[I].Text[0].Text;
             Interaction := I;
           end;
         end;
@@ -1162,11 +1165,8 @@ begin
       begin
         case Interaction of
           0..2:
-            if Button[Interaction].Visible then
-            begin
+            if Button[Interaction].Visible and ScreenSong.DoJoker(FJokerFirstTeam + Interaction, SDL_ModState) then
               Visible := false;
-              ScreenSong.DoJoker(FJokerFirstTeam + Interaction, SDL_ModState);
-            end;
           6: MenuShow(SM_Party_Main);
           7: if Button[4].Visible then ChangeJokerPage(1);
         end;
