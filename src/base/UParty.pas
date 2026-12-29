@@ -265,6 +265,7 @@ type
       players and teams that are currently set
       up. if there are no teams set up it returns
       if there are any party modes available }
+    function FormationOptions: TPartyModeOptions;
     function ModesAvailable: Boolean;
 
     { returns an array with the name of all available modes (that
@@ -349,6 +350,7 @@ type
 
     { returns a string like "Team 1 (and Team 2) win" }
     function GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
+    function BestWinStreak(const TeamId: UTF8String): integer;
     function GetWinnerString(Round: integer): UTF8String;
 
 
@@ -364,9 +366,6 @@ const
 
   { minimal amount of players for party mode }
   Party_Players_Min = 1;
-
-  { amount of jokers each team gets at the beginning of the game }
-  Party_Count_Jokers = 5;
 
   { to indicate that element (mode) should set randomly in ARounds array }
   Party_Round_Random = -1;
@@ -973,6 +972,14 @@ end;
   players and teams that are currently set
   up. if there are no teams set up it returns
   if there are any party modes available }
+function TPartyGame.FormationOptions: TPartyModeOptions;
+var Mode: TParty_ModeInfo;
+begin
+  for Mode in Modes do
+    if Mode.Name = Party_Formation_Mode then Exit(Mode.Options);
+  Result := nil;
+end;
+
 function TPartyGame.ModesAvailable: Boolean;
   var
     I: integer;
@@ -1033,7 +1040,10 @@ begin
     Teams[Result].Name := Name;
     if Assigned(Ini) then Teams[Result].ColorIndex := Ini.TeamColor[Result];
     Teams[Result].Score := 0;
-    Teams[Result].JokersLeft := Party_Count_Jokers;
+    if Assigned(Ini) then
+      Teams[Result].JokersLeft := EnsureRange(Ini.PartyJokers, 0, MaxPartyJokers)
+    else
+      Teams[Result].JokersLeft := MaxPartyJokers;
     Teams[Result].NextPlayer := -1;
   end;
 end;
@@ -3064,6 +3074,38 @@ begin
   Result := Language.Translate('PARTY_SCORE_TIE');
   if Result = 'PARTY_SCORE_TIE' then
     Result := 'Tie!';
+end;
+
+function TPartyGame.BestWinStreak(const TeamId: UTF8String): integer;
+var
+  I, Streak, Winner, FirstPlaces: integer;
+  Entry: TParty_TeamRanking;
+begin
+  Result := 0;
+  if TeamId = '' then Exit;
+  Streak := 0;
+  for I := 0 to High(Rounds) do
+  begin
+    if Rounds[I].CommittedResult.Outcome <> proCompleted then Continue;
+    // Rankings use the slots from that round. Teams can move or be replaced.
+    Winner := -1;
+    FirstPlaces := 0;
+    for Entry in Rounds[I].CommittedResult.Ranking do
+      if Entry.Rank = PR_First then
+      begin
+        Inc(FirstPlaces);
+        Winner := Entry.Team;
+      end;
+    if (FirstPlaces = 1) and (Length(Rounds[I].CommittedResult.Ranking) > 1) and
+       (Winner >= 0) and (Winner < Length(Rounds[I].Teams)) and
+       (Rounds[I].Teams[Winner].FormationId = TeamId) then
+    begin
+      Inc(Streak);
+      if Streak > Result then Result := Streak;
+    end
+    else
+      Streak := 0;
+  end;
 end;
 
 function TPartyGame.GetWinnerString(Round: integer): UTF8String;
