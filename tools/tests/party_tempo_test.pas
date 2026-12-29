@@ -310,6 +310,14 @@ var
   Plan: TPartyTempo;
   I: integer;
 begin
+  SetLength(Notes, 1);
+  Notes[0].First := 30;
+  Notes[0].Last := 38.6;
+  First := 0;
+  Last := 90;
+  Check(not SelectPartyTempoWindow(Notes, First, Last),
+    'reject a passage that covers only the slower variation');
+
   SetLength(Notes, 4);
   Notes[0].First := 1;
   Notes[0].Last := 2;

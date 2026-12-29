@@ -71,8 +71,9 @@ begin
   begin
     Onset := Max(Earliest, Note.First);
     if (Onset > Latest) or (Note.Last <= Onset) then Continue;
-    // The slower direction covers less chart time in the same 15 seconds.
+    // The decoder chooses the direction later. Both windows must qualify.
     if not SungTempoWindow(Chart, Onset, Onset + PartyTempoDuration * SlowRate) then Continue;
+    if not SungTempoWindow(Chart, Onset, Onset + PartyTempoDuration * FastRate) then Continue;
     Inc(Count);
     if Random(Count) = 0 then Selected := Onset;
   end;
