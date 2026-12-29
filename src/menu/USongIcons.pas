@@ -79,8 +79,12 @@ begin
           end;
         sfMedley:
           begin
-            D := Abs(Hypot(X-5.8, Abs(Y-12)-6) - 3.25) - 1.25;
-            D := Min(D, Min(Line(8.6, 8, 21, 20, 1.4), Line(8.6, 16, 21, 4, 1.4)));
+            // Brackets mark the start and end of the waveform excerpt.
+            D := Min(Line(2, 4, 2, 20, 1.25), Line(22, 4, 22, 20, 1.25));
+            D := Min(D, Max(Abs(Abs(X-12)-8.5)-2.5, Abs(Abs(Y-12)-8)-1.25));
+            D := Min(D, Line(7, 10, 7, 14, 1.45));
+            D := Min(D, Line(12, 6, 12, 18, 1.45));
+            D := Min(D, Line(17, 9, 17, 15, 1.45));
           end;
       end;
       Pixels[(J*Size + I)*4 + 3] := Round(255 * EnsureRange(0.5 - D*Size/24, 0.0, 1.0));
