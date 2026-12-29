@@ -40,7 +40,7 @@ uses
   UMenu,
   UMusic,
   fpjson, UNote,
-  UParty, UPartyOptions, UPartyLobby, UIni,
+  UParty, UPartyConfiguredRules, UPartyOptions, UPartyLobby, UIni,
   UScreenSingController,
   UScreenPartyNewRound,
   UScreenPartyScore,
@@ -489,7 +489,6 @@ begin
   ScreenSing := TScreenSingController.Create;
 end;
 
-function FormationOptions: TPartyModeOptions; forward;
 
 function TScreenPartyPlayer.FinishParty(ManualSetup: boolean): boolean;
 var
@@ -497,7 +496,7 @@ var
 begin
   if not ManualSetup and (Party.SessionFormat = pfTicTacToe) then
   begin
-    Party.FormationDefaults := Ini.LoadPartyRandomOptions(FormationOptions);
+    Party.FormationDefaults := Ini.LoadPartyRandomOptions(Party.FormationOptions, true);
     Result := Party.StartTicTacToe;
   end
   else Result := Party.ModesAvailable;
@@ -969,15 +968,6 @@ begin
   end;
 end;
 
-function FormationOptions: TPartyModeOptions;
-var
-  Mode: TParty_ModeInfo;
-begin
-  for Mode in Party.Modes do
-    if Mode.Name = Party_Formation_Mode then Exit(Mode.Options);
-  Result := nil;
-end;
-
 const
   FormationSessionOptionCount = 2;
   FormationHighscoresKey = 'individual_highscores';
@@ -990,7 +980,7 @@ begin
   Result := nil;
   if not BetweenRounds and (Party.SessionFormat = pfRegular) then
   begin
-    Result := Copy(FormationOptions);
+    Result := RandomPartySchema(Party.FormationOptions);
     Values := Ini.LoadPartyRandomOptions(Result);
     for I := 0 to High(Result) do Result[I].DefaultValue := Values[I];
   end;
@@ -1020,14 +1010,16 @@ var
   Entries, Choices: TJSONArray;
   Entry: TJSONObject;
   Option: TPartyModeOption;
-  I: integer;
+  I, J: integer;
   Caption: UTF8String;
 begin
   Entries := TJSONArray.Create;
   Result := TJSONObject.Create(['label', Language.Translate('PARTY_HOST_SETTINGS'),
     'options', Entries]);
-  for Option in Options do
+  for J := 0 to High(Options) do
   begin
+    if not Ini.PartyCanEdit(PartyOptionGroup(Options, J)) then Continue;
+    Option := Options[J];
     Choices := TJSONArray.Create;
     Entry := TJSONObject.Create(['key', Option.Key, 'label', Language.Translate(Option.LabelText),
       'default', Option.DefaultValue, 'values', Choices]);
@@ -1052,12 +1044,17 @@ var
   I, ReadCount: integer;
 begin
   Settings := nil;
-  if Value = nil then Exit(true);
-  if not (Value is TJSONObject) then Exit(false);
+  if (Value <> nil) and not (Value is TJSONObject) then Exit(false);
   ReadCount := 0;
   SetLength(Settings, Length(Options));
   for I := 0 to High(Options) do
   begin
+    if not Ini.PartyCanEdit(PartyOptionGroup(Options, I)) then
+    begin
+      Settings[I] := Options[I].DefaultValue;
+      Continue;
+    end;
+    if Value = nil then Exit(false);
     Item := TJSONObject(Value).Find(Options[I].Key);
     if (Item = nil) and (Options[I].Key = FormationHighscoresKey) then
     begin
@@ -1069,7 +1066,7 @@ begin
     Settings[I] := Item.AsInteger;
     if PartyOptionIndex(Options[I], Settings[I]) < 0 then Exit(false);
   end;
-  if ReadCount <> Value.Count then Exit(false);
+  if (Value <> nil) and (ReadCount <> Value.Count) then Exit(false);
   Resolved := ResolvePartyOptions(Options, Settings);
   for I := 0 to High(Settings) do
     if Resolved[I] <> Settings[I] then Exit(false);
@@ -1118,7 +1115,11 @@ begin
     FPublishedFormationOptions := nil;
     if not FEditRoundMics then FPublishedFormationOptions := FormationSettings(Assigned(Seed));
     if Length(FPublishedFormationOptions) > 0 then
+    begin
       Packet.Add('roundSchema', FormationSchema(FPublishedFormationOptions));
+      if Packet.Objects['roundSchema'].Arrays['options'].Count = 0 then
+        Packet.Delete('roundSchema');
+    end;
     if Assigned(Seed) then Packet.Add('betweenRounds', Seed);
     RemoteBridgeIPC.SendJsonMessage(Packet.AsJSON);
   finally
@@ -1459,7 +1460,7 @@ begin
   if Length(Defaults) > 0 then
   begin
     ReactionsEnabled := Defaults[High(Defaults) - 1] = 1;
-    if Assigned(TJSONObject(DraftDefaults).Find(FormationHighscoresKey)) then
+    if Assigned(DraftDefaults) and Assigned(TJSONObject(DraftDefaults).Find(FormationHighscoresKey)) then
       IndividualPolicy := Defaults[High(Defaults)];
     SetLength(Defaults, Length(Defaults) - FormationSessionOptionCount);
   end;
@@ -1584,7 +1585,7 @@ begin
     if FinishParty(false) then
     begin
       if Party.SessionFormat = pfRegular then
-        Ini.SavePartyRandomOptions(FormationOptions, Defaults);
+        Ini.SavePartyRandomOptions(Party.FormationOptions, Defaults);
       Result := '';
     end
     else

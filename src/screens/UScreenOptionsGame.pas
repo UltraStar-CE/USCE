@@ -252,6 +252,10 @@ procedure TScreenOptionsGame.OnShow;
 begin
   inherited;
 
+  // Record can switch to a backend with a different microphone delay.
+  CalculateSelectSlide(true, @GetMicDelayOptText, Ini.MicDelay, MicDelayOptInt, IMicDelay);
+  UpdateSelectSlideOptions(MicDelaySelectNum, IMicDelay, MicDelayOptInt);
+
   // save current settings in order to determine if a refresh is required
   old_Language := Ini.Language;
   old_SongMenu := Ini.SongMenu;
@@ -338,6 +342,7 @@ begin
   finally
     Codes.Free;
   end;
+  AllowGrid := true;
   // when editing this, also update the InteractionID enum declaration
   AddSelectSlide('SING_OPTIONS_GAME_LANGUAGE', Ini.Language, ILanguageTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_SONGMENU', Ini.SongMenu, ISongMenuTranslated);

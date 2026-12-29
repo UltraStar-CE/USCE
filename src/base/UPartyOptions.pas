@@ -6,6 +6,9 @@ unit UPartyOptions;
 
 interface
 
+const
+  MaxPartyJokers = 5;
+
 type
   TPartyOptionValues = array of integer;
   TPartyRoundOptionValues = array of TPartyOptionValues;
@@ -15,6 +18,8 @@ type
     Values: TPartyOptionValues;
     ValueLabels: TPartyOptionLabels;
     DefaultValue: integer;
+    CoverageFor: UTF8String; // paired with the preceding probability in the editor
+    RandomValue: integer; // nonzero for individual challenges in the Random pool
   end;
   TPartyModeOptions = array of TPartyModeOption;
 
@@ -28,7 +33,21 @@ function SetPartyOptionValue(const Options: TPartyModeOptions; var Settings: TPa
 procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues;
   MaxVoices: integer; CanPassMic: boolean; TeamCount: integer = 2; SoloSinger: boolean = false);
 
+// A range, an effect and its coverage, or an activity and its parameters
+// must stay together when the host exposes settings to a Party lobby.
+function PartyOptionGroup(const Options: TPartyModeOptions; Index: integer): UTF8String;
+
 implementation
+
+function PartyOptionGroup(const Options: TPartyModeOptions; Index: integer): UTF8String;
+var I: integer;
+begin
+  if Options[Index].ActivityKey <> '' then Exit(Options[Index].ActivityKey);
+  if Options[Index].CoverageFor <> '' then Exit(Options[Index].CoverageFor);
+  Result := Options[Index].Key;
+  for I := 0 to High(Options) do
+    if Options[I].MaximumKey = Result then Exit(Options[I].Key);
+end;
 
 function PartyOptionIndex(const Option: TPartyModeOption; Value: integer): integer;
 var
@@ -157,7 +176,11 @@ var
   Handoff, Multipart, Survival, SharedLines: boolean;
 begin
   if Value('team_voices') > MaxVoices then ClearRule('team_voices', 1);
-  if TeamCount = 1 then ClearRule('handicap');
+  if TeamCount = 1 then
+  begin
+    ClearRule('handicap');
+    ClearRule('blind_lead');
+  end;
   if SoloSinger then
   begin
     ClearRule('shared_lines');

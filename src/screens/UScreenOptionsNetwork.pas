@@ -55,6 +55,9 @@ type
     RemoteEditingOriginal: UTF8String;
     RemoteEditingText: UTF8String;
 
+    VisibleRows: integer;
+    InsertLegend, DeleteLegend, InsertIcon, DeleteIcon: integer;
+
     procedure SelectCompanionView(ForwardDirection: boolean);
     function HasWebsiteConfig: boolean;
     function HasCurrentUser: boolean;
@@ -413,27 +416,42 @@ end;
 
 procedure TScreenOptionsNetwork.RefreshScrollRange;
 var
-  I: integer;
-  Bottom: real;
+  Count, MenuHeight, ViewHeight, Gap: integer;
+  Compact: boolean;
 begin
-  // LoadWidgets also runs before the scroll area has been sized.
+  // The account and automatic upload controls form a variable-length suffix.
   if ScrollArea.H <= 0 then Exit;
-  for I := High(SelectsS) downto 0 do
-    if SelectsS[I].Visible then
-    begin
-      Bottom := SelectsS[I].YInit + SelectsS[I].H;
-      if Scrollable and (Abs(ScrollRatio * ScrollArea.H + ScrollArea.Y - Bottom) < 0.01) then Exit;
-      if Scrollable then ResetScroll;
-      Scrolling := false;
-      FreeAndNil(ScrollBar);
-      Scrollable := Bottom > ScrollArea.Y + ScrollArea.H;
-      if Scrollable then
-      begin
-        InitScrollBar(Bottom);
-        if InteractionIsScrollable then UpdateScrollPosition;
-      end;
-      Exit;
-    end;
+  Count := Length(SelectsS);
+  while (Count > 0) and not SelectsS[Count - 1].Visible do Dec(Count);
+  if (Count = 0) or (Count = VisibleRows) then Exit;
+  VisibleRows := Count;
+  if InsertLegend >= 0 then Text[InsertLegend].Visible := HasWebsiteConfig;
+  if InsertIcon >= 0 then Statics[InsertIcon].Visible := HasWebsiteConfig;
+  if DeleteLegend >= 0 then Text[DeleteLegend].Visible := HasCurrentUser;
+  if DeleteIcon >= 0 then Statics[DeleteIcon].Visible := HasCurrentUser;
+  if Scrollable then ResetScroll;
+  Scrolling := false;
+  FreeAndNil(ScrollBar);
+  with Theme.OptionsSub do
+  begin
+    ScrollArea.Y := Area.Y;
+    ViewHeight := Area.H;
+    MenuHeight := Count * (SelectS.H + WidgetVSpacing) - WidgetVSpacing;
+    FitOptions(Count, MenuHeight, ViewHeight, Compact);
+    Gap := ButtonBackVSpacing;
+    if Compact then Gap := GridBackGap;
+    ScrollArea.H := MenuHeight;
+    if MenuHeight > ViewHeight then ScrollArea.H := ViewHeight;
+    Self.Button[InsertButton - 1].Y := ScrollArea.Y + ScrollArea.H + Gap;
+    Self.Button[InsertButton].Y := Self.Button[InsertButton - 1].Y;
+    Self.Text[TextInsertUser_Warning].Y := Self.Button[InsertButton].Y + 2 * Self.Button[InsertButton].H + Gap;
+  end;
+  Scrollable := MenuHeight > ViewHeight;
+  if Scrollable then
+  begin
+    InitScrollBar(ScrollArea.Y + MenuHeight);
+    if InteractionIsScrollable then UpdateScrollPosition;
+  end;
 end;
 
 procedure TScreenOptionsNetwork.SetWebsiteControlsVisible(WebsiteVisible, UserVisible: boolean);
@@ -684,6 +702,7 @@ end;
 constructor TScreenOptionsNetwork.Create;
 var
   But: TThemeButton;
+  Hint: TThemeText;
 begin
   inherited Create;
   Description := Language.Translate('SING_OPTIONS_NETWORK_DESC');
@@ -700,27 +719,29 @@ begin
   Load;
 
   But := Theme.OptionsSub.Button;
-  with But do
-  begin
-    X := 550;
-    Y := Round(Button[High(Button)].Y);
-    W := 180;
-    SelectW := 180;
-  end;
+  But.Text := Copy(But.Text);
+  But.W := Round(Button[High(Button)].W);
+  But.SelectW := But.W;
+  with Theme.OptionsSub.SelectS do
+    But.X := X + W + SkipX + SBGW - But.W;
+  But.Y := Round(Button[High(Button)].Y);
   SetLength(But.Text, 1);
-  with But.Text[0] do
-  begin
-    X := 90;
-    Y := 3;
-    Align := 1;
-    ColR := 1;
-    ColG := 1;
-    ColB := 1;
-    Size := 30;
-    Text := Language.Translate('SING_OPTIONS_NETWORK_LEGEND_INSERT');
-  end;
+  But.Text[0].X := But.W div 2;
+  But.Text[0].Align := 1;
+  But.Text[0].Text := Language.Translate('SING_OPTIONS_NETWORK_LEGEND_INSERT');
   InsertButton := AddButton(But);
-  TextInsertUser_Warning := AddText(400, 215, 380, 0, 0, 0, 24, 1, 1, 1, 1, Language.Translate('SING_OPTIONS_NETWORK_INSERT_USER_INFO'), false, 0, 1, false);
+  with Theme.OptionsSub.SelectS do
+  begin
+    Hint := Theme.OptionsSub.GridDetailText;
+    Hint.X := X + (W + SkipX + SBGW) div 2;
+    Hint.W := 0;
+    Hint.H := 0;
+    Hint.Size := TextSize;
+    Hint.Align := 1;
+    Hint.Text := Language.Translate('SING_OPTIONS_NETWORK_INSERT_USER_INFO');
+    TextInsertUser_Warning := AddText(Hint);
+    Self.Text[TextInsertUser_Warning].SingleLineWidth := W + SkipX + SBGW;
+  end;
 
   Interaction := 0;
 end;
@@ -899,11 +920,23 @@ procedure TScreenOptionsNetwork.LoadLegend;
 var
   I: integer;
 begin
+  InsertLegend := -1;
+  DeleteLegend := -1;
+  InsertIcon := -1;
+  DeleteIcon := -1;
   for I := Low(Theme.OptionsNetworkLegendStatic) to High(Theme.OptionsNetworkLegendStatic) do
+  begin
     AddStatic(Theme.OptionsNetworkLegendStatic[I]);
-
+    if I > High(Theme.OptionsNetworkLegendText) then Continue;
+    if Theme.OptionsNetworkLegendText[I].Text = Language.Translate('SING_OPTIONS_NETWORK_LEGEND_INSERT') then InsertIcon := High(Statics);
+    if Theme.OptionsNetworkLegendText[I].Text = Language.Translate('SING_OPTIONS_NETWORK_LEGEND_DELETE') then DeleteIcon := High(Statics);
+  end;
   for I := Low(Theme.OptionsNetworkLegendText) to High(Theme.OptionsNetworkLegendText) do
+  begin
     AddText(Theme.OptionsNetworkLegendText[I]);
+    if Theme.OptionsNetworkLegendText[I].Text = Language.Translate('SING_OPTIONS_NETWORK_LEGEND_INSERT') then InsertLegend := High(Text);
+    if Theme.OptionsNetworkLegendText[I].Text = Language.Translate('SING_OPTIONS_NETWORK_LEGEND_DELETE') then DeleteLegend := High(Text);
+  end;
 end;
 
 procedure TScreenOptionsNetwork.LoadWidgets;
@@ -912,6 +945,7 @@ var
   View: TCompanionView;
   ViewLabels: TUTF8StringArray;
 begin
+  AllowGrid := true;
   AddSelectSlide('SING_OPTIONS_NETWORK_REMOTE_ENABLED', Ini.RemoteBridgeEnabled, ITabsTranslated);
   SetLength(ViewLabels, Ord(High(TCompanionView)) + 1);
   for View := Low(TCompanionView) to High(TCompanionView) do
@@ -920,6 +954,7 @@ begin
   AddSelectSlide('SING_OPTIONS_NETWORK_REMOTE_DEFAULT_VIEW', RemoteDefaultViewIndex, ViewLabels);
   SelectsS[Ord(iRemoteDefaultViewSlide)].ShowArrows := true;
   AddRemoteTextSlide('SING_OPTIONS_NETWORK_REMOTE_SERVER_URL', GetRemoteDisplayText(Ord(iRemoteServerUrlSlide)), RemoteBridgeServerUrlIndex);
+  SelectsS[Ord(iRemoteServerUrlSlide)].FullWidth := true;
 
   if (High(DataBase.NetworkUser) = -1) then
   begin
