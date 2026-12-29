@@ -149,6 +149,7 @@ uses
   UInputSource      in 'base\UInputSource.pas',
   UPhoneAudioSnapshot in 'base\UPhoneAudioSnapshot.pas',
   UPhoneAudio       in 'base\UPhoneAudio.pas',
+  UPhoneTiming      in 'base\UPhoneTiming.pas',
   UAudioCalibration in 'base\UAudioCalibration.pas',
   USlotDelayMeasurement in 'base\USlotDelayMeasurement.pas',
   UAudioCalibrationSessions in 'base\UAudioCalibrationSessions.pas',
