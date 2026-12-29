@@ -49,7 +49,7 @@ type
 
       procedure ShowHelp();
 
-      procedure ReadParamInfo;
+      procedure ReadParamInfo(const LaunchDir: IPath);
       procedure ResetVariables;
 
       function GetLanguage:   integer;
@@ -68,7 +68,7 @@ type
       // some value variables set when reading infos {-1: Not Set, others: Value}
 
       // some strings set when reading infos {Length=0: Not Set}
-      SongPath:   IPath;
+      SongFolders: IPathDynArray;
       ConfigFile: IPath;
       ScoreFile:  IPath;
       Song:       IPath;
@@ -88,7 +88,7 @@ type
       property CustomResolution:    string read fResolution;
 
       // some procedures for reading infos
-      constructor Create;
+      constructor Create(const LaunchDir: IPath = nil);
   end;
 
 var
@@ -103,25 +103,35 @@ const
   cSong            = 'song';
   cAskPlayers      = 'askplayers';
   cShowScores      = 'showscores';
+  cSongPath        = 'songpath';
 
+function SongPathLaunchDir: IPath;
 
 implementation
 
 uses SysUtils,
      UPlatform;
 
+function SongPathLaunchDir: IPath;
+begin
+  // Match the case-insensitive parser before Platform.Init changes directory.
+  Result := nil;
+  if FindCmdLineSwitch(cSongPath, true) then
+    Result := Path(GetCurrentDir);
+end;
+
 {**
  * Resets variables and reads info
  *}
-constructor TCMDParams.Create;
+constructor TCMDParams.Create(const LaunchDir: IPath);
 begin
-  inherited;
+  inherited Create;
   
   if FindCmdLineSwitch( cHelp ) or FindCmdLineSwitch( 'h' ) then
     ShowHelp();
 
   ResetVariables;
-  ReadParamInfo;
+  ReadParamInfo(LaunchDir);
 end;
 
 procedure TCMDParams.ShowHelp();
@@ -144,6 +154,7 @@ begin
   writeln('  '+ Fmt(cCheckSongs) +' : Fully validate song files during startup');
   writeln('  --'+ cIgnoreDuplicateSongs +' : Skip the duplicate-song dialog without changing song files');
   writeln('  '+ Fmt(cSong + ' <file>') +' : Sing only the given song file, then exit');
+  writeln('  -songpath <folder> : Use only the specified folders for this run. Repeat for each folder.');
   writeln('  -screens <1|2> : Override the saved player displays for this run');
   writeln('  -lockdown -playlist <name> -password <password> (always repeats)');
   writeln('  -results / -highscores <manual|skip|5|10|20|30|40|50|60>');
@@ -184,7 +195,7 @@ begin
   fLanguage   := '';
 
   // some strings set when reading infos {Length=0 Not Set}
-  SongPath    := PATH_NONE;
+  SongFolders := nil;
   ConfigFile  := PATH_NONE;
   ScoreFile   := PATH_NONE;
   Song        := PATH_NONE;
@@ -195,13 +206,14 @@ end;
 {**
  * Read command-line parameters
  *}
-procedure TCMDParams.ReadParamInfo;
+procedure TCMDParams.ReadParamInfo(const LaunchDir: IPath);
 var
   I:        integer;
   PCount:   integer;
   Command:  string;
   SkipThrough, Setting: integer;
   Value: UTF8String;
+  Folder: IPath;
 begin
   SkipThrough := 0;
   PCount := ParamCount;
@@ -329,14 +341,25 @@ begin
       end
 
       // string values
-      else if (Command = 'songpath') then
+      else if Command = cSongPath then
       begin
-        // check if there is another parameter to get the value from
-        if (PCount > I) then
+        if (I = PCount) or (ParamStr(I + 1) = '') or (ParamStr(I + 1)[1] = '-') then
         begin
-          // write value to string
-          SongPath := Path(ParamStr(I + 1));
+          StartupError := 'Missing value for -songpath';
+          Continue;
         end;
+        SkipThrough := I + 1;
+        Folder := Path(ParamStr(I + 1));
+        if Assigned(LaunchDir) and not Folder.IsAbsolute then
+          Folder := LaunchDir.Append(Folder);
+        Folder := Folder.GetAbsolutePath;
+        if not Folder.IsDirectory then
+        begin
+          StartupError := 'Folder not found for -songpath: ' + Folder.ToUTF8;
+          Continue;
+        end;
+        SetLength(SongFolders, Length(SongFolders) + 1);
+        SongFolders[High(SongFolders)] := Folder;
       end
 
       else if (Command = 'configfile') then
@@ -396,7 +419,6 @@ begin
   Log.LogInfo('sLanguage: ' + sLanguage);
 
   Log.LogInfo('ConfigFile: ' + ConfigFile);
-  Log.LogInfo('SongPath: ' + SongPath);
   Log.LogInfo('ScoreFile: ' + ScoreFile);
 }
 
@@ -410,6 +432,8 @@ begin
     (PlaybackResults >= 0) or (PlaybackHighScores >= 0) or
     (PlaybackSongDisplay >= 0) or (PlaybackSingingDisplay >= 0) then
     StartupError := 'Playback launch options require -lockdown';
+  if (Length(SongFolders) > 0) and Song.IsSet then
+    StartupError := '-songpath cannot be combined with -song';
   if (StartupError = '') and (AskPlayers or ShowScores) and not Song.IsSet then
     StartupError := '-askplayers and -showscores require -song';
 

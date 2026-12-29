@@ -91,6 +91,7 @@ uses
   UJoystick,
   ULanguage,
   ULog,
+  UPath,
   UPathUtils,
   UPlaylist,
   UMusic,
@@ -307,6 +308,7 @@ end;
 procedure Main;
 var
   WindowTitle: string;
+  LaunchDir: IPath;
 begin
   {$IFNDEF Debug}
   try
@@ -321,12 +323,19 @@ begin
        not SameText(ExtractFileName(ParamStr(0)), 'usce') then
       WindowTitle := WindowTitle + ' [' + ExtractFileName(ParamStr(0)) + ']';
 
+    LaunchDir := SongPathLaunchDir;
     Platform.Init;
     Log.Title := WindowTitle;
     Log.FileOutputEnabled := true;
     
     // Commandline Parameter Parser
-    Params := TCMDParams.Create;
+    Params := TCMDParams.Create(LaunchDir);
+    // A malformed exclusive launch must not start scanning the regular library.
+    if Assigned(LaunchDir) and (Params.StartupError <> '') then
+    begin
+      ShowMessage(Params.StartupError, mtError);
+      Halt(1);
+    end;
 
     if Platform.TerminateIfAlreadyRunning(WindowTitle) then
       Exit;

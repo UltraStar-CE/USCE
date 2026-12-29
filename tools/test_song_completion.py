@@ -37,6 +37,36 @@ def main():
             if name == 'lockdown_launch_test':
                 for options in ([], ['-askplayers'], ['-showscores']):
                     subprocess.run([str(exe), *options], cwd=out, env=env, check=True)
+                folder = out / 'party songs'
+                folder.mkdir()
+                other = out / 'other'
+                other.mkdir()
+                (out / 'installed').mkdir()
+                for options, folders in (
+                    (['-window'], []),
+                    (['-SongPath', folder.name], [folder.name]),
+                    (['-songpath', str(other), '-window', '-SONGPATH', folder.name],
+                     [other.name, folder.name]),
+                    (['-songpath', folder.name, '-songpath', other.name, '-songpath', folder.name],
+                     [folder.name, other.name, folder.name]),
+                ):
+                    result = subprocess.check_output([str(exe), *options], cwd=out, env=env, text=True)
+                    actual = [line[7:] for line in result.splitlines() if line.startswith('folder=')]
+                    if actual != folders or 'error=\n' not in result:
+                        raise AssertionError((options, result))
+                for options, expected in (
+                    (['-songpath'], 'Missing value'),
+                    (['-songpath', ''], 'Missing value'),
+                    (['-songpath', '-window'], 'Missing value'),
+                    (['-SongPath', 'missing'], 'Folder not found'),
+                    (['-songpath', other.name, '-songpath', 'missing'], 'Folder not found'),
+                    (['-songpath', 'missing', '-songpath', other.name], 'Folder not found'),
+                    (['-songpath', other.name, '-songpath'], 'Missing value'),
+                    (['-song', 'chart.txt', '-songpath', '.'], 'cannot be combined'),
+                ):
+                    result = subprocess.check_output([str(exe), *options], cwd=out, env=env, text=True)
+                    if expected not in result or 'exclusive launch rejected' not in result:
+                        raise AssertionError((options, result))
             else:
                 subprocess.run([str(exe), str(out)], env=env, check=True)
 

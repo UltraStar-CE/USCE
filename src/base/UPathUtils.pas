@@ -206,6 +206,7 @@ procedure InitializePaths;
 var
   SharedPath, UserPath: IPath;
   ModifiableAssetPaths: IInterfaceList;
+  I: integer;
 begin
   // Log directory (must be writable)
   if (not FindPath(LogPath, Platform.GetLogPath, true)) then
@@ -239,17 +240,24 @@ begin
   end;
 
   // Add song paths
-  AddSongPath(Params.SongPath);
+  if Length(Params.SongFolders) > 0 then
+  begin
+    for I := 0 to High(Params.SongFolders) do
+      AddSongPath(Params.SongFolders[I], false);
+  end
+  else
+  begin
 {$IF Defined(DARWIN)}
-  AddSongPath(Platform.GetMusicPath);
-  AddSongPath(UserPath.Append('songs'));
+    AddSongPath(Platform.GetMusicPath);
+    AddSongPath(UserPath.Append('songs'));
 {$ELSE}
-  AddSongPath(SharedPath.Append('songs'));
-  AddSongPath(UserPath.Append('songs'));
+    AddSongPath(SharedPath.Append('songs'));
+    AddSongPath(UserPath.Append('songs'));
   {$IFDEF LINUX}
-  AddSongPath(Platform.GetMusicPath, false);
+    AddSongPath(Platform.GetMusicPath, false);
   {$ENDIF}
 {$IFEND}
+  end;
 
   // Add category cover paths
   AddCoverPath(SharedPath.Append('covers'));

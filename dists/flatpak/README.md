@@ -37,7 +37,8 @@ If only that private folder has a config or score database, it remains your acti
 profile. If both have profiles, the host profile wins. USCE reads songs in both
 locations and does not copy, merge or delete profiles.
 
-You can also pass a path inside the desktop's Music directory, which is accessible read-only.
+To use only specific folders for this run, pass `-songpath` once per folder.
+Flatpak has read-only access to the desktop's Music directory.
 
 ```sh
 flatpak run io.github.ultrastar_ce.USCE -songpath "$(xdg-user-dir MUSIC)/Karaoke"

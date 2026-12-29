@@ -1,14 +1,26 @@
 program Launch;
 {$mode Delphi}{$codepage utf8}
-uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UCommandLine,ULockdownLaunch,ULibraryLockdown,UPlaylist,USong;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UCommandLine,ULockdownLaunch,ULibraryLockdown,UPlaylist,USong,UPath;
 var P:TCMDParams;Lists:APlaylist;LibrarySongs:array of TSong;Selected,LibraryList:TList;Error:UTF8String;I,PlaylistIndex:integer;
+    LaunchDir: IPath;
 procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.Create(Msg);end;
 begin
  SetMultiByteConversionCodePage(CP_UTF8);
  if ParamCount>0 then begin
-   P:=TCMDParams.Create;
+   LaunchDir := SongPathLaunchDir;
+   // Simulate an installed build changing into its data directory.
+   if DirectoryExists('installed') then
+     Check(SetCurrentDir('installed'), 'Change to installed directory');
+   P:=TCMDParams.Create(LaunchDir);
+   if Assigned(LaunchDir) and (P.StartupError <> '') then
+     Writeln('exclusive launch rejected');
    if (ParamCount = 1) and (SameText(ParamStr(1), '-askplayers') or SameText(ParamStr(1), '-showscores')) then
      Check(P.StartupError = '-askplayers and -showscores require -song', 'missing -song');
+   for I := 0 to High(P.SongFolders) do
+   begin
+     Check(P.SongFolders[I].IsAbsolute and P.SongFolders[I].IsDirectory, 'invalid song folder');
+     Writeln('folder=', P.SongFolders[I].GetName.ToUTF8);
+   end;
    Writeln('lock=',Ord(P.Lockdown),' playlist=',P.PlaylistName,' error=',P.StartupError);
    Writeln('settings=',P.PlaybackResults,',',P.PlaybackHighScores,',',P.PlaybackSongDisplay,',',P.PlaybackSingingDisplay);
    if P.LockdownPassword<>'' then Writeln('password-set');
