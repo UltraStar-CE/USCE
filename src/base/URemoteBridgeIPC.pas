@@ -438,7 +438,9 @@ function TRemoteBridgeIPC.PitchDebugOwner(PlayerIndex: integer): UTF8String;
 begin
   Result := '';
   if (PlayerIndex < 0) or (PlayerIndex > High(FPitchDebugOwners)) then Exit;
-  if TryEnterCriticalSection(FStatusLock) = 0 then Exit;
+  // A concurrent reply must not look like the player disconnected.
+  // This lock protects the status snapshot, never the transport.
+  EnterCriticalSection(FStatusLock);
   try
     if FConnected and (FPitchDebugOwners[PlayerIndex] <> '') and
        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = FPitchDebugOwners[PlayerIndex]) then
@@ -495,7 +497,7 @@ begin
   EndSample := JsonGetInt64(Data, 'endSample', -1);
   Epoch := JsonGetInt64(Data, 'captureEpoch', -1);
   Owner := UTF8String(Data.Get('playerId', ''));
-  if TryEnterCriticalSection(FStatusLock) = 0 then Exit(false);
+  EnterCriticalSection(FStatusLock);
   try
     if not FConnected or (FPitchDebugOwners[PlayerIndex] <> Owner) or
        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> Owner) then Exit(false);
@@ -532,7 +534,7 @@ procedure TRemoteBridgeIPC.FlushPitchResults(PlayerIndex: integer; FinalizeLine,
 var Session: Int64;
     Match: boolean;
     Expired: boolean;
-    ReceivedAt: QWord;
+    ReceivedAt, IdleDeadline: QWord;
     Data: TJSONObject;
 begin
   if (PlayerIndex < 0) or (PlayerIndex > High(FPitchQueue)) then Exit;
@@ -543,16 +545,18 @@ begin
       if not Discard and (FThread <> nil) then
       begin
         Match := PitchMatches(PlayerIndex, Data, Session, ReceivedAt);
-        // A recalibration may request an older window. Give that request
-        // its own wait, still bounded by the player's line deadline.
-        Expired := GetTickCount64 - Items[Head].Started >= PhoneCaptureDeadlineMarginMs;
+        // A reply for an early beat is useful until this player's line
+        // closes. Expire an idle queue after one second. NewNote forces
+        // finalization at the line deadline even if new beats keep arriving.
+        IdleDeadline := Items[(Head + Used - 1) mod Length(Items)].Started + PhoneCaptureDeadlineMarginMs;
+        Expired := GetTickCount64 >= IdleDeadline;
         if (Session < 0) and not FinalizeLine and not Expired then Exit;
         if Session = Items[Head].Session then
         begin
           if not Data.Get('preparedMatch', false) then
           begin
             if not Match and not FinalizeLine and not Expired then Exit;
-            if Match and (ReceivedAt <= Items[Head].Started + PhoneCaptureDeadlineMarginMs) then
+            if Match and (ReceivedAt <= IdleDeadline) then
             begin
               Data.Add('preparedMatch', true);
               if ReceivedAt < Items[Head].Started then ReceivedAt := Items[Head].Started;
