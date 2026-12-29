@@ -88,6 +88,8 @@ type
       FPhoneOwner: UTF8String;
       FPhoneSamples: integer;
       FPhoneCursor: TPhoneCursor;
+      FPartialBeat: integer;
+      FPartialSinceUs: Int64;
       FTimingProbe: TCaptureBuffer;
       FPreviewBeat: integer;
       FPreviewOwner: UTF8String;
@@ -162,6 +164,7 @@ type
         PlayerIndex: integer = -1; Beat: integer = -1); overload;
       function AnalyzeLocalWindow(CenterUs: int64; Count: integer; out WaitUntilUs: int64): boolean;
       function HasLocalCapture: boolean;
+      function ReadPhoneTrace(PlayerIndex: integer; CenterUs: int64; Count: integer; out Pitch: integer): boolean;
       function NeedsPhonePreview(PlayerIndex, Beat: integer): boolean;
       procedure PreviewPhoneWindow(PlayerIndex, Beat: integer; CenterHostUs: Int64; Count: integer; MeasurePhone: boolean);
       function AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer = 0;
@@ -564,6 +567,7 @@ end;
 procedure TCaptureBuffer.Clear;
 begin
   PhoneTiming := Default(TPhoneTiming);
+  FPartialSinceUs := 0;
   PhoneCaptureGeneration := 0;
   FPhoneCursor := Default(TPhoneCursor);
   FPreviewOwner := '';
@@ -575,6 +579,7 @@ end;
 procedure TCaptureBuffer.ResetAnalysis;
 begin
   LockAnalysisBuffer();
+  FPartialSinceUs := 0;
   FLocalCaptureEndUs := 0;
   FLocalBlockUs := 0;
   FLocalSamples := 0;
@@ -967,9 +972,10 @@ end;
 procedure TCaptureBuffer.ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
 const
   StepUs = 40000;
-  HalfUs = 42667;
+  HalfUs = 21333;
+  CaptureWaitUs = PhoneCaptureDeadlineMarginMs * 1000;
 var
-  Window: array[0..4095] of SmallInt;
+  Window: array[0..2047] of SmallInt;
   Gate: LongInt;
   Cursor: TPhoneCursor;
   CenterUs: int64;
@@ -980,7 +986,7 @@ begin
   with PhoneTiming do
   begin
     if (Owner = '') or (FrameUs <= 0) then Exit;
-    if (NextProbeUs = 0) or (FrameUs - NextProbeUs > 750000) then
+    if (NextProbeUs = 0) or (FrameUs - NextProbeUs > CaptureWaitUs + 3 * StepUs) then
       NextProbeUs := FrameUs - 180000;
     for Attempt := 1 to 3 do
     begin
@@ -989,7 +995,7 @@ begin
       if not PhoneAudio.ReadCaptureWindow(PlayerIndex, CenterUs + HalfUs,
         @Window[0], Length(Window), Gate, Owner, @Cursor) or (Cursor.Epoch = 0) then
       begin
-        if FrameUs - CenterUs < 300000 then Break;
+        if FrameUs - CenterUs < CaptureWaitUs then Break;
         Inc(NextProbeUs, StepUs);
         Continue;
       end;
@@ -1015,8 +1021,28 @@ begin
       if (PriorConfidence = 0) and (Confidence >= 85) and (ShiftMs <> 0) and
          (Pending > 0) then ReviewOpeningBeats(PlayerIndex);
     end;
-    if Ready and (FrameUs - LastGoodUs > 750000) then PhoneTiming := Default(TPhoneTiming);
+    if Ready and (FrameUs - LastGoodUs > CaptureWaitUs) then PhoneTiming := Default(TPhoneTiming);
   end;
+end;
+
+// A display-only read must not consume FIFO samples, change the scoring
+// detector, send a second comparison or contribute calibration evidence.
+function TCaptureBuffer.ReadPhoneTrace(PlayerIndex: integer; CenterUs: int64; Count: integer; out Pitch: integer): boolean;
+var
+  Window: array[0..CaptureWindowSamples-1] of SmallInt;
+  Cursor: TPhoneCursor;
+  Gate: LongInt;
+begin
+  Result := false;
+  Pitch := -1;
+  if not PhoneTiming.Ready or (Count < 1) or (Count > Length(Window)) or
+     not PhoneAudio.ReadCaptureWindow(PlayerIndex, CenterUs + Round(Count * 500000.0 / PhonePcmSampleRate),
+       @Window[Length(Window)-Count], Count, Gate, PhoneTiming.Owner, @Cursor) or
+     (Cursor.Epoch <> PhoneTiming.Epoch) or (Cursor.Flags <> 0) then Exit;
+  if FTimingProbe = nil then FTimingProbe := TCaptureBuffer.Create;
+  FTimingProbe.AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate);
+  if FTimingProbe.ToneValid then Pitch := FTimingProbe.Tone;
+  Result := true;
 end;
 
 function TCaptureBuffer.NeedsPhonePreview(PlayerIndex, Beat: integer): boolean;
@@ -1054,6 +1080,7 @@ var Window: array[0..4095] of SmallInt;
     ExpectedOwner, DebugOwner: UTF8String;
     Cursor: TPhoneCursor;
     EndUs: Int64;
+    Partial: boolean;
     function ReadWindow: boolean;
     begin
       EndUs := CenterHostUs + Round(Count * 500000.0 / PhonePcmSampleRate);
@@ -1085,17 +1112,31 @@ begin
   DebugOwner := '';
   if (Beat >= 0) and PhoneAudio.SupportsOwnerChecks then
     DebugOwner := RemoteBridgeIPC.PitchDebugOwner(PlayerIndex);
+  Partial := false;
   if not ReadWindow then
   begin
     // The short window ends 21 ms earlier. Do not mistake pending audio for
     // packet loss. At the scoring deadline FrameHostUs is zero, so recovery
     // remains immediate even if the stream stopped.
-    if WaitForWindow or (Count <> Length(Window)) then Exit;
+    if ((Beat < 0) and WaitForWindow) or (Count <> Length(Window)) then Exit;
     Count := Length(Window) div 2;
     if not ReadWindow then Exit;
+    Partial := true;
   end;
-  if (Cursor.Flags <> 0) and WaitForWindow then Exit;
+  if (Beat < 0) and (Cursor.Flags <> 0) and WaitForWindow then Exit;
   if (Beat >= 0) and PhoneTiming.Ready and (PhoneTiming.Epoch <> Cursor.Epoch) then Exit;
+  // On a slow connection even the short window can be late. Give the
+  // remaining packets time from the first partial read, not capture time.
+  if (Beat >= 0) and (FrameHostUs > 0) and (Partial or (Cursor.Flags <> 0)) then
+  begin
+    if (FPartialSinceUs = 0) or (FPartialBeat <> Beat) then
+    begin
+      FPartialSinceUs := FrameHostUs;
+      FPartialBeat := Beat;
+    end;
+    if WaitForWindow or (FrameHostUs - FPartialSinceUs < RecoveryGraceUs) then Exit;
+  end;
+  FPartialSinceUs := 0;
   AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate, MeasurePhone);
   if DebugOwner <> '' then ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat, MeasurePhone, true, DebugOwner, Cursor, EndUs);
   Result := true;
