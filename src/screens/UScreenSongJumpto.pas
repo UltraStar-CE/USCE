@@ -65,7 +65,7 @@ type
     fSyncerSong: TSyncerSong;
     fSyncerDownloadID: Int64;
     fSyncerMessage: UTF8String;
-    fSyncerLibraryDeadline: QWord;
+    fSyncerDownloadStarted, fSyncerLibraryDeadline: QWord;
     fSuggestionContext, fSuggestionQuery: UTF8String;
     fSuggestionFocus, fPending: boolean;
     fChangedTick: cardinal;
@@ -354,6 +354,7 @@ begin
   if not fSyncerMode or (fSyncerDownloadID <> 0) or Assigned(fSyncerRequest) or
     not TSyncerClient.Enabled or (fSyncerSong.ID = 0) then Exit;
   fSyncerDownloadID := fSyncerSong.ID;
+  fSyncerDownloadStarted := GetTickCount64;
   fSyncerRequest := TSyncerClient.Create(soDownload, nil, fSyncerDownloadID);
   fSyncerMessage := Language.Translate('SYNCER_DOWNLOADING');
 end;
@@ -418,6 +419,9 @@ begin
     if fSyncerLibraryDeadline <> 0 then fSyncerLibraryDeadline := GetTickCount64 + 30000;
     Exit;
   end;
+  if fSyncerMode and Assigned(fSyncerRequest) and (fSyncerRequest.Operation = soDownload) and
+     (GetTickCount64 - fSyncerDownloadStarted >= 30000) then
+    fSyncerMessage := Language.Translate('SYNCER_LONG_DOWNLOAD');
   if Assigned(fSyncerRequest) and fSyncerRequest.Finished then
   begin
     Request := fSyncerRequest;

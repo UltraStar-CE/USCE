@@ -251,6 +251,7 @@ begin
 end;
 
 procedure TSyncerClient.Execute;
+const PageSize = 200; MaxResults = 100;
 var
   Client: TFPHTTPClient;
   Body: TResponseBuffer;
@@ -258,27 +259,43 @@ var
   Item: TJSONObject;
   URL, Status: string;
   I, Count, Failures: integer;
-  Deadline, NextPoll: QWord;
+  NextPoll: QWord;
 
-  // Syncer's field parameters require exact spelling. Use prefix search
-  // for candidates and apply USCE's category filters to the returned rows.
-  function SearchText: UTF8String;
-  var Row: TSongFilterRow; Value: UTF8String;
+  // Syncer ANDs its search words. Split one OR row into queries and
+  // check other OR rows locally rather than multiplying requests.
+  procedure SearchQueries(Queries: TStrings);
+  var Row: TSongFilterRow; Common, Term, Choice: UTF8String; First, J: integer;
   begin
-    Result := '';
+    Common := '';
     for Row in FRows do
     begin
-      Value := Trim(Row.Query);
+      Term := Trim(Row.Query);
+      if Term = '' then Continue;
       if Row.Kind <> fltAll then
       begin
-        while (Value <> '') and (Value[Length(Value)] in [',', ';', ' ']) do
-          Delete(Value, Length(Value), 1);
-        // Do not turn alternatives into an AND query.
-        if (Pos(',', Value) > 0) or (Pos(';', Value) > 0) or
-           ((Row.Kind = fltYear) and (Pos(' ', Value) > 0)) then Continue;
+        First := 1;
+        if not NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Term) then
+        begin
+          // A row of separators matches nothing. Avoid fetching the entire catalog.
+          Queries.Clear;
+          Exit;
+        end;
+        if NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Choice) then
+        begin
+          if Queries.Count = 0 then
+          begin
+            Queries.Add(Term);
+            repeat
+              if Queries.IndexOf(Choice) < 0 then Queries.Add(Choice);
+            until not NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Choice);
+          end;
+          Continue;
+        end;
       end;
-      if Value <> '' then Result := Trim(Result + ' ' + Value);
+      Common := Trim(Common + ' ' + Term);
     end;
+    if Queries.Count = 0 then Queries.Add('');
+    for J := 0 to Queries.Count - 1 do Queries[J] := Trim(Common + ' ' + Queries[J]);
   end;
 
   function MatchesFields: boolean;
@@ -302,6 +319,72 @@ var
         LowerCase(TransliterateToASCII(Row.Query)), Row.Kind = fltYear) then Exit(false);
     end;
     Result := true;
+  end;
+
+  procedure AddResult;
+  var ID: Int64; J: integer;
+  begin
+    ID := Item.Get('song_id', Int64(0));
+    if (ID <= 0) or not MatchesFields then Exit;
+    for J := 0 to Count - 1 do
+      if Songs[J].ID = ID then Exit;
+    Songs[Count].ID := ID;
+    Songs[Count].Title := Item.Get('title', '');
+    Songs[Count].Artist := Item.Get('artist', '');
+    Songs[Count].Language := Item.Get('language', '');
+    Songs[Count].Creator := Item.Get('creator', '');
+    Inc(Count);
+  end;
+
+  procedure Search;
+  var
+    Queries: TStringList;
+    Query: string;
+    J, Offset: integer;
+    FirstID, PreviousFirst: Int64;
+  begin
+    Queries := TStringList.Create;
+    try
+      SearchQueries(Queries);
+      Count := 0;
+      SetLength(Songs, MaxResults);
+      for Query in Queries do
+      begin
+        Offset := 0;
+        PreviousFirst := 0;
+        repeat
+          if Terminated then Exit;
+          Body.Clear;
+          Client.Get(URL + '?limit=' + IntToStr(PageSize) + '&offset=' + IntToStr(Offset) +
+            '&search=' + EncodeQuery(Query), Body);
+          Body.Position := 0;
+          Data := GetJSON(Body);
+          if not (Data is TJSONArray) then Exit;
+          if Data.Count = 0 then Break;
+          if not (Data.Items[0] is TJSONObject) then Exit;
+          // Do not keep fetching the first page if a server ignores offset.
+          FirstID := TJSONObject(Data.Items[0]).Get('song_id', Int64(0));
+          if FirstID = PreviousFirst then Break;
+          PreviousFirst := FirstID;
+          for J := 0 to Data.Count - 1 do
+          begin
+            if not (Data.Items[J] is TJSONObject) then Continue;
+            Item := TJSONObject(Data.Items[J]);
+            AddResult;
+            if Count = MaxResults then Break;
+          end;
+          if (Data.Count < PageSize) or (Count = MaxResults) then Break;
+          Inc(Offset, Data.Count);
+          FreeAndNil(Data);
+        until false;
+        FreeAndNil(Data);
+        if Count = MaxResults then Break;
+      end;
+      SetLength(Songs, Count);
+      Succeeded := true;
+    finally
+      Queries.Free;
+    end;
   end;
 
   function FindSyncer(const Host: string; Port: integer): boolean;
@@ -385,9 +468,8 @@ begin
         if not Terminated and ((Status = '') or (Status = 'Failed') or (Status = 'Outdated')) then
           Status := DownloadStatus(true);
         Failures := 0;
-        Deadline := GetTickCount64 + 300000;
-        while not Terminated and (GetTickCount64 < Deadline) and
-              ((Status = 'Pending') or (Status = 'Downloading')) do
+        // Follow a responsive job until completion or the user leaves the search.
+        while not Terminated and ((Status = 'Pending') or (Status = 'Downloading')) do
         begin
           NextPoll := GetTickCount64 + 3000;
           while not Terminated and (GetTickCount64 < NextPoll) do Sleep(100);
@@ -406,29 +488,7 @@ begin
         Succeeded := Status = 'Synchronized';
         Exit;
       end;
-      URL := URL + '?limit=200&search=' + EncodeQuery(SearchText);
-      Client.Get(URL, Body);
-      Body.Position := 0;
-      Data := GetJSON(Body);
-      if not (Data is TJSONArray) then Exit;
-      SetLength(Songs, Data.Count);
-      Count := 0;
-      for I := 0 to Data.Count - 1 do
-      begin
-        if not (Data.Items[I] is TJSONObject) then Continue;
-        Item := TJSONObject(Data.Items[I]);
-        if not MatchesFields then Continue;
-        Songs[Count].ID := Item.Get('song_id', Int64(0));
-        if Songs[Count].ID <= 0 then Continue;
-        Songs[Count].Title := Item.Get('title', '');
-        Songs[Count].Artist := Item.Get('artist', '');
-        Songs[Count].Language := Item.Get('language', '');
-        Songs[Count].Creator := Item.Get('creator', '');
-        Inc(Count);
-        if Count = 100 then Break;
-      end;
-      SetLength(Songs, Count);
-      Succeeded := true;
+      Search;
     except
       ResponseCode := Client.ResponseStatusCode;
     end;

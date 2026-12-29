@@ -18,13 +18,13 @@ class SyncerTests(unittest.TestCase):
         songs = (base / 'USongs.pas').read_text(encoding='utf-8')
         probe = '''program Probe; {$mode Delphi}{$H+}
 {$IFDEF DARWIN}{$linkframework CoreFoundation}{$ENDIF}
-uses SysUtils, StrUtils, Classes{$IFDEF LINUX}, IniFiles{$ENDIF}
+uses SysUtils, StrUtils, Classes, UFilterTerms{$IFDEF LINUX}, IniFiles{$ENDIF}
   {$IFDEF DARWIN}, MacTypes, CFBase, CFString, CFPreferences{$ENDIF};
 type
 ''' + songs[songs.index('  TSongFilter ='):songs.index('  TSongFilterMask =')] + '''
 const Prefix = '2026-12-01 [INFO] [webserver.py:381, MainThread] ';
       Start = Prefix + 'Webserver is now running on http://127.0.0.1:';
-var FRows: TSongFilterRows;
+var FRows: TSongFilterRows; Queries: TStringList;
 {$IFDEF DARWIN}
     Domain: UTF8String;
     App, Key, Folder: CFStringRef;
@@ -32,7 +32,7 @@ var FRows: TSongFilterRows;
 ''' + source[source.index('function LoggedPort'):source.index('function ConfiguredSyncerPort')] + \
             (source[source.index('function ConfiguredSyncerPort'):source.index('function TResponseBuffer.Write')]
              if sys.platform.startswith('linux') else '') + \
-            source[source.index('  function SearchText:'):source.index('  function MatchesFields:')] + '''
+            source[source.index('  procedure SearchQueries('):source.index('  function MatchesFields:')] + '''
 begin
   if LoggedPort(Start + '40000' + #10 + Start + '56443' + #13#10) <> 56443 then Halt(1);
   if LoggedPort(Start + '56443' + #10 + Prefix + 'Webserver was stopped.') <> 0 then Halt(2);
@@ -42,7 +42,25 @@ begin
   FRows[0].Kind := fltArtist; FRows[0].Query := 'Band, ';
   FRows[1].Kind := fltLanguage; FRows[1].Query := 'English, German';
   FRows[2].Kind := fltTitle; FRows[2].Query := 'Moon';
-  if SearchText <> 'Band Moon' then Halt(5);
+  Queries := TStringList.Create;
+  SearchQueries(Queries);
+  if (Queries.Count <> 2) or (Queries[0] <> 'Band Moon English') or
+     (Queries[1] <> 'Band Moon German') then Halt(5);
+  Queries.Clear;
+  FRows[0].Query := 'Quee, Bowie; Quee, ';
+  FRows[2].Query := '';
+  SearchQueries(Queries);
+  if (Queries.Count <> 2) or (Queries[0] <> 'Quee') or (Queries[1] <> 'Bowie') then Halt(10);
+  Queries.Clear;
+  SetLength(FRows, 1);
+  FRows[0].Kind := fltYear; FRows[0].Query := '1990 2000, ';
+  SearchQueries(Queries);
+  if (Queries.Count <> 2) or (Queries[0] <> '1990') or (Queries[1] <> '2000') then Halt(11);
+  Queries.Clear;
+  FRows[0].Query := ', ; ';
+  SearchQueries(Queries);
+  if Queries.Count <> 0 then Halt(12);
+  Queries.Free;
   if RunningSyncerPort <> StrToInt(ParamStr(1)) then Halt(6);
   {$IFDEF LINUX}
   if ConfiguredSyncerPort <> 50123 then Halt(7);
@@ -66,7 +84,7 @@ end.
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
             (path / 'probe.pas').write_text(probe, encoding='utf-8')
-            subprocess.run([fpc, '-Ciro', 'probe.pas'], cwd=path, check=True)
+            subprocess.run([fpc, '-Ciro', '-Fu' + str(base), '-FU' + temp, 'probe.pas'], cwd=path, check=True)
             exe = path / ('probe.exe' if os.name == 'nt' else 'probe')
             env = dict(os.environ, HOME=temp, LOCALAPPDATA=temp)
             env.pop('XDG_DATA_HOME', None)
