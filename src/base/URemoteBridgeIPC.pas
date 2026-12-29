@@ -48,8 +48,16 @@ type
   TPreparedPitch = record
     ReceivedAt: QWord;
     TargetEndUs, Epoch, EndSample, Hash, Tail: Int64;
-    Beat, Count, Gate, Tone, Recoverable, Peak: integer;
+    Beat, Count, Gate, Tone, Recoverable, Peak, Rms, ChoirTone: integer;
     Valid, AboveHalf: boolean;
+  end;
+
+  TRecoveryWindow = record
+    Token, Session, Epoch, TargetEndUs: Int64;
+    SentAt: QWord;
+    Beat, Count, ThresholdIndex: integer;
+    MeasureBoost: boolean;
+    Reply: TPreparedPitch;
   end;
 
   // Main thread only. Keep the final reference private while the phone
@@ -84,7 +92,12 @@ type
     FProfilesDirty: boolean;
     FPlayers: TRemoteBridgePlayers;
     // Roster snapshots rebuild FPlayers, even when a microphone has not moved.
-    FPitchDebugOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
+    FPitchOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
+    FCompare, FRecover: array[0..MaxPhoneMicSlots-1] of boolean;
+    // -192..-129 are level readings, -128..-1 alignment probes, 0..63 chart beats.
+    FRecovery: array[0..MaxPhoneMicSlots-1, -192..63] of TRecoveryWindow;
+    FRecent: array[0..MaxPhoneMicSlots-1] of TPreparedPitch;
+    FNextRecovery: Int64;
     FPrepared: array[0..MaxPhoneMicSlots-1, 0..63] of TPreparedPitch;
     FPreparedNext: array[0..MaxPhoneMicSlots-1] of integer;
     FPitchSession: array[0..MaxPhoneMicSlots-1] of Int64;
@@ -101,7 +114,7 @@ type
     procedure PollPitchLink(Index: integer);
     function DeliverPitch(Index: integer; Data: TJSONObject): boolean;
     procedure AcceptPreparedPitch(Data: TJSONObject);
-    procedure SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled: boolean);
+    procedure SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled, Compare, Recover: boolean);
     procedure AcceptPartyMicAck(const RequestId: UTF8String; Accepted: boolean);
     procedure ClearRoomStatus;
     procedure SetRoomStatus(Connected: boolean; const DisplayCode: UTF8String;
@@ -133,6 +146,11 @@ type
     procedure SendPlayerAssigned(const PlayerId, Role: UTF8String; Slot: integer);
     procedure SendJsonMessage(const JsonMessage: string);
     function PitchDebugOwner(PlayerIndex: integer): UTF8String;
+    function RecentPitch(Index: integer; const Owner: UTF8String; out Decision: TPreparedPitch;
+      EndUs: Int64 = 0): boolean;
+    function CanRecoverPitch(Index: integer; const Owner: UTF8String; PrimaryOnly: boolean = false): boolean;
+    function RecoverPitch(Index, Beat, Count: integer; const Owner: UTF8String;
+      Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch): boolean;
     function PitchResultsPending(PlayerIndex: integer): boolean;
     procedure FlushPitchResults(PlayerIndex: integer; FinalizeLine: boolean = false; Discard: boolean = false);
     function SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject; Preview: boolean = false): boolean;
@@ -413,47 +431,140 @@ begin
   SetRoomStatus(false, '');
 end;
 
-procedure TRemoteBridgeIPC.SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled: boolean);
+procedure TRemoteBridgeIPC.SetPitchDebug(PlayerIndex: integer; const Owner: UTF8String; Enabled, Compare, Recover: boolean);
 begin
-  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchDebugOwners)) or (Owner = '') then Exit;
+  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchOwners)) or (Owner = '') then Exit;
   EnterCriticalSection(FStatusLock);
   try
     Inc(FPitchSession[PlayerIndex]);
+    FRecent[PlayerIndex] := Default(TPreparedPitch);
     FillChar(FPrepared[PlayerIndex], SizeOf(FPrepared[PlayerIndex]), 0);
     if Enabled then
     begin
+      FPitchOwners[PlayerIndex] := '';
       if FConnected and PhoneAudio.SupportsPitchCursor and
          (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = Owner) then
-        FPitchDebugOwners[PlayerIndex] := Owner;
+      begin
+        FPitchOwners[PlayerIndex] := Owner;
+        FCompare[PlayerIndex] := Compare;
+        FRecover[PlayerIndex] := Recover;
+      end;
     end
-    else if FPitchDebugOwners[PlayerIndex] = Owner then
-      FPitchDebugOwners[PlayerIndex] := '';
+    else if FPitchOwners[PlayerIndex] = Owner then
+      FPitchOwners[PlayerIndex] := '';
   finally LeaveCriticalSection(FStatusLock); end;
 end;
 
 function TRemoteBridgeIPC.PitchDebugOwner(PlayerIndex: integer): UTF8String;
 begin
   Result := '';
-  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchDebugOwners)) then Exit;
+  if (PlayerIndex < 0) or (PlayerIndex > High(FPitchOwners)) then Exit;
   // A concurrent reply must not look like the player disconnected.
   // This lock protects the status snapshot, never the transport.
   EnterCriticalSection(FStatusLock);
   try
-    if FConnected and (FPitchDebugOwners[PlayerIndex] <> '') and
-       (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = FPitchDebugOwners[PlayerIndex]) then
-      Result := FPitchDebugOwners[PlayerIndex];
+    if FConnected and FCompare[PlayerIndex] and (FPitchOwners[PlayerIndex] <> '') and
+       (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = FPitchOwners[PlayerIndex]) then
+      Result := FPitchOwners[PlayerIndex];
   finally LeaveCriticalSection(FStatusLock); end;
 end;
 
-// Diagnostic only. A preview never changes input state, scoring or deadlines.
+function TRemoteBridgeIPC.CanRecoverPitch(Index: integer; const Owner: UTF8String; PrimaryOnly: boolean): boolean;
+begin
+  if (Index < 0) or (Index > High(FRecovery)) or (Owner = '') then Exit(false);
+  EnterCriticalSection(FStatusLock);
+  try
+    Result := FConnected and FRecover[Index] and (FPitchOwners[Index] = Owner) and
+      (not PrimaryOnly or not FCompare[Index]);
+  finally LeaveCriticalSection(FStatusLock); end;
+end;
+
+function TRemoteBridgeIPC.RecentPitch(Index: integer; const Owner: UTF8String;
+  out Decision: TPreparedPitch; EndUs: Int64): boolean;
+var
+  I: integer;
+begin
+  Result := false;
+  if (Index < 0) or (Index > High(FRecent)) or (Owner = '') then Exit;
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected or (FPitchOwners[Index] <> Owner) or
+       (RemoteInputProcessor.AssignedPlayerId(Index) <> Owner) then Exit;
+    Decision := FRecent[Index];
+    if (Decision.ReceivedAt = 0) or (Decision.TargetEndUs < Int64(GetTickCount64)*1000 - 300000) then Exit;
+    if EndUs = 0 then Exit(true);
+    for I := -192 to -129 do
+      with FRecovery[Index,I] do
+        if (Session = FPitchSession[Index]) and (Reply.ReceivedAt <> 0) and
+           (Reply.Epoch = Decision.Epoch) and
+           (Abs(Reply.TargetEndUs-EndUs) < Abs(Decision.TargetEndUs-EndUs)) then Decision := Reply;
+    Result := Abs(Decision.TargetEndUs-EndUs) <= 25000;
+  finally LeaveCriticalSection(FStatusLock); end;
+end;
+
+function TRemoteBridgeIPC.RecoverPitch(Index, Beat, Count: integer; const Owner: UTF8String;
+  Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch): boolean;
+var
+  Request: TJSONObject;
+  W: ^TRecoveryWindow;
+  Token, EndUs: Int64;
+  NowMs: QWord;
+begin
+  Result := false;
+  if (Index < 0) or (Index > High(FRecovery)) or (Beat < -192) or
+     (Owner = '') or ((Epoch = 0) and (Beat >= 0)) or (FThread = nil) then Exit;
+  NowMs := GetTickCount64;
+  EnterCriticalSection(FStatusLock);
+  try
+    if not FConnected or not FRecover[Index] or (FPitchOwners[Index] <> Owner) or
+       (RemoteInputProcessor.AssignedPlayerId(Index) <> Owner) then Exit;
+    if Beat < 0 then W := @FRecovery[Index, Beat]
+    else W := @FRecovery[Index, Beat mod 64];
+    // Freeze the first requested sample boundary across frame-clock jitter.
+    // A seek, new capture, adjusted calibration or changed detector starts over.
+    if (W^.Session <> FPitchSession[Index]) or (W^.Beat <> Beat) or
+       (W^.Epoch <> Epoch) or (Abs(W^.TargetEndUs - TargetEndUs) > 4000) or
+       (W^.Count <> Count) or (W^.MeasureBoost <> MeasureBoost) or
+       (W^.ThresholdIndex <> Ini.ThresholdIndex) then
+    begin
+      Inc(FNextRecovery);
+      W^.Token := FNextRecovery;
+      W^.Session := FPitchSession[Index];
+      W^.Epoch := Epoch;
+      W^.Beat := Beat;
+      W^.Count := Count;
+      W^.TargetEndUs := TargetEndUs;
+      W^.MeasureBoost := MeasureBoost;
+      W^.ThresholdIndex := Ini.ThresholdIndex;
+      W^.SentAt := 0;
+      W^.Reply := Default(TPreparedPitch);
+    end;
+    if W^.Reply.ReceivedAt <> 0 then
+    begin
+      Decision := W^.Reply;
+      Exit(true);
+    end;
+    if (W^.SentAt <> 0) and (NowMs < W^.SentAt + 300) then Exit;
+    W^.SentAt := NowMs;
+    EndUs := W^.TargetEndUs;
+    Token := W^.Token;
+  finally LeaveCriticalSection(FStatusLock); end;
+  Request := TJSONObject.Create(['type','audio.pitch.window','playerId',string(Owner),
+    'slot',Index+1,'beat',Beat,'count',Count,'threshold',IThresholdVals[Ini.ThresholdIndex],
+    'measureBoost',MeasureBoost,'targetEndUs',EndUs,'recovery',Token]);
+  try DeliverPitch(Index, Request);
+  finally Request.Free; end;
+end;
+
 procedure TRemoteBridgeIPC.AcceptPreparedPitch(Data: TJSONObject);
 var Index: integer;
     Owner: UTF8String;
     Reply: TPreparedPitch;
+    W: ^TRecoveryWindow;
 begin
   Index := JsonGetInt(Data, 'slot', 0) - 1;
   Owner := UTF8String(JsonGetString(Data, 'playerId', ''));
-  if (Owner = '') or (Index < 0) or (Index > High(FPitchDebugOwners)) then Exit;
+  if (Owner = '') or (Index < 0) or (Index > High(FPitchOwners)) then Exit;
   Reply.Beat := JsonGetInt(Data, 'beat', -1);
   Reply.Count := JsonGetInt(Data, 'count', 0);
   Reply.TargetEndUs := JsonGetInt64(Data, 'targetEndUs', 0);
@@ -465,14 +576,31 @@ begin
   Reply.Tone := JsonGetInt(Data, 'toneAbs', -2);
   Reply.Recoverable := JsonGetInt(Data, 'recoverableTone', -2);
   Reply.Peak := JsonGetInt(Data, 'peak', -1);
+  Reply.Rms := JsonGetInt(Data, 'rms', 0);
+  Reply.ChoirTone := JsonGetInt(Data, 'choirTone', -1);
   Reply.Valid := JsonGetBool(Data, 'valid', false);
   Reply.AboveHalf := JsonGetBool(Data, 'aboveHalf', false);
   EnterCriticalSection(FStatusLock);
   try
     Reply.ReceivedAt := GetTickCount64;
-    if FConnected and (FPitchDebugOwners[Index] = Owner) and
+    if FConnected and (FPitchOwners[Index] = Owner) and
        (RemoteInputProcessor.AssignedPlayerId(Index) = Owner) then
     begin
+      if Data.IndexOfName('recovery') >= 0 then
+      begin
+        if not FRecover[Index] or (Reply.Beat < -192) or (Reply.Valid <> (Reply.Tone >= 0)) then Exit;
+        if Reply.Beat < 0 then W := @FRecovery[Index, Reply.Beat]
+        else W := @FRecovery[Index, Reply.Beat mod 64];
+        if (W^.Session = FPitchSession[Index]) and (W^.Token = JsonGetInt64(Data,'recovery',0)) and
+           ((W^.Epoch = Reply.Epoch) or (Reply.Beat < 0)) and (W^.TargetEndUs = Reply.TargetEndUs) and
+           (W^.Beat = Reply.Beat) and (W^.Count = Reply.Count) and (W^.Reply.ReceivedAt = 0) then
+        begin
+          W^.Reply := Reply;
+          if (Reply.Beat < -128) and (Reply.TargetEndUs > FRecent[Index].TargetEndUs) then
+            FRecent[Index] := Reply;
+        end;
+        Exit;
+      end;
       // Rechecks of the same beat and snapped previews can both be in
       // flight. Keep each decision until the bounded history turns over.
       FPrepared[Index, FPreparedNext[Index]] := Reply;
@@ -496,7 +624,7 @@ begin
   Owner := UTF8String(Data.Get('playerId', ''));
   EnterCriticalSection(FStatusLock);
   try
-    if not FConnected or (FPitchDebugOwners[PlayerIndex] <> Owner) or
+    if not FConnected or (FPitchOwners[PlayerIndex] <> Owner) or
        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> Owner) then Exit(false);
     Session := FPitchSession[PlayerIndex];
     Prepared := Default(TPreparedPitch);
@@ -533,7 +661,7 @@ var Session: Int64;
 begin
   EnterCriticalSection(FStatusLock);
   try
-    if not FConnected or (FPitchDebugOwners[Index] <> UTF8String(Data.Get('playerId', ''))) then Exit(false);
+    if not FConnected or (FPitchOwners[Index] <> UTF8String(Data.Get('playerId', ''))) then Exit(false);
     Session := FPitchSession[Index];
   finally LeaveCriticalSection(FStatusLock); end;
   Text := UTF8String(Data.AsJSON);
@@ -549,7 +677,7 @@ var I: integer;
 begin
   EnterCriticalSection(FStatusLock);
   try
-    if not FConnected or (FPitchDebugOwners[Index] = '') then Exit;
+    if not FConnected or (FPitchOwners[Index] = '') then Exit;
     Session := FPitchSession[Index];
   finally LeaveCriticalSection(FStatusLock); end;
   for I := 1 to 64 do
@@ -562,7 +690,7 @@ begin
       EnterCriticalSection(FStatusLock);
       try
         if (Session <> FPitchSession[Index]) or
-           (FPitchDebugOwners[Index] <> UTF8String(Data.Get('playerId', ''))) then Exit;
+           (FPitchOwners[Index] <> UTF8String(Data.Get('playerId', ''))) then Exit;
       finally LeaveCriticalSection(FStatusLock); end;
       if Data.Get('type', '') = 'audio.pitch.prepared' then AcceptPreparedPitch(Data)
       else if (Data.Get('type', '') = 'audio.pitch.window') or
@@ -691,10 +819,10 @@ begin
       FConnected := Connected;
       FDisplayCode := DisplayCode;
       FPhoneMicSlotLimit := SlotLimit;
-      for I := Low(FPitchDebugOwners) to High(FPitchDebugOwners) do
+      for I := Low(FPitchOwners) to High(FPitchOwners) do
       begin
         Inc(FPitchSession[I]);
-        FPitchDebugOwners[I] := '';
+        FPitchOwners[I] := '';
       end;
       FPartyAudienceSupported := false;
       FPartyCheerSupported := false;
@@ -1583,7 +1711,8 @@ begin
     FOwner.AcceptPreparedPitch(Obj)
   else if (MessageType = 'audio.pitch.debug') then
     FOwner.SetPitchDebug(JsonGetInt(Obj, 'slot', 0) - 1,
-      UTF8String(JsonGetString(Obj, 'playerId', '')), JsonGetBool(Obj, 'enabled', false))
+      UTF8String(JsonGetString(Obj, 'playerId', '')), JsonGetBool(Obj, 'enabled', false),
+      JsonGetBool(Obj, 'compare', true), JsonGetBool(Obj, 'recovery', false))
   else if (MessageType = 'audio.calibration.request') then
   begin
     if not PhoneAudio.Enabled or not PhoneAudio.Calibration.Queue(

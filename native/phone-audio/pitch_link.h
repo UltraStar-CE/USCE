@@ -47,6 +47,7 @@ public:
     if (msg.at("beat") != plan.at("beat") || msg.at("targetEndUs") != plan.at("targetEndUs")) return;
     Json reply = {{"type","audio.pitch.prepared"}};
     for (auto key : {"slot","playerId","count","targetEndUs","beat"}) reply[key] = plan.at(key);
+    if (plan.contains("recovery")) reply["recovery"] = plan.at("recovery");
     for (auto key : {"valid","aboveHalf"}) {
       if (!msg.at(key).is_boolean()) return;
       reply[key] = msg.at(key);
@@ -57,6 +58,7 @@ public:
       reply[key] = v;
       return true;
     };
+    if (plan.at("beat") < -128 && (!copy("rms",0,32768) || !copy("choirTone",-1,11))) return;
     if (copy("gate",0,3) && copy("toneAbs",-1,48) && copy("recoverableTone",-1,11) &&
         copy("peak",0,32768) && copy("hash",0,UINT32_MAX) && copy("tail",0,UINT32_MAX) &&
         copy("captureEpoch",1,UINT32_MAX) && copy("endSample",0,UINT32_MAX))
