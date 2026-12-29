@@ -67,15 +67,17 @@ type
       RoundSettings: array of TPartyOptionValues;
       RoundSettingsMode: array of integer;
       FRandomSettings: TPartyOptionValues;
+      FirstRandomOption: integer;
       EditingSettings, EditingValues: TPartyOptionValues;
       EditingInteraction, EditingMode, EditingOption, LastOption, ContinueLegend: integer;
 
       EditKeys: array[0..6] of integer;
-      EditSlot, HintCap, HintLabel: integer;
+      EditSlot, HintCap, HintLabel, HideCap, HideLabel: integer;
       procedure ShowTileOptions;
       procedure UpdateInterface;
       procedure UpdateRoundSlide(Row: integer);
       procedure ShowRoundOption;
+      procedure RefreshRoundChoices;
       procedure FinishRoundOptions(Accept: boolean);
       function DefaultSettings(Mode: integer): TPartyOptionValues;
       procedure StartParty(const AcceptedDuplicate: UTF8String = '');
@@ -282,6 +284,7 @@ begin
   if HintCap >= 0 then
   begin
     Hint := '';
+    Statics[HideCap].Visible := false;
     if EditingOptions then
     begin
       Mode := RoundOptionsMode(EditingMode);
@@ -291,6 +294,12 @@ begin
       begin
         Statics[HintCap].KeyCap := '+/-';
         Hint := Language.Translate('PARTY_LINE_COVERAGE');
+        Statics[HideCap].Visible := EditingMode = Party_Round_Random;
+      end
+      else if EditingMode = Party_Round_Random then
+      begin
+        Statics[HintCap].KeyCap := 'Del';
+        Hint := Language.Translate('PARTY_HIDE_SETTING');
       end
       else
       begin
@@ -316,11 +325,17 @@ begin
       begin
         Statics[HintCap].KeyCap := 'Tab';
         if SelectedPartyModeId = Party_Round_Random then
-          Hint := Language.Translate('PARTY_ALL_RANDOM')
+        begin
+          if FirstRandomOption >= 0 then Hint := Language.Translate('PARTY_ALL_RANDOM');
+        end
         else
           Hint := Language.Translate('PARTY_EDIT_OPTIONS');
       end;
     end;
+    Text[HideLabel].Visible := Statics[HideCap].Visible;
+    if Statics[HideCap].Visible then
+      Text[HintLabel].SingleLineWidth := Max(1, Statics[HideCap].Texture.X - Text[HintLabel].X - 6)
+    else Text[HintLabel].SingleLineWidth := Max(1, 796 - Text[HintLabel].X);
     Statics[HintCap].Visible := Hint <> '';
     Text[HintLabel].Visible := Hint <> '';
     if Text[HintLabel].Text <> Hint then Text[HintLabel].Text := Hint;
@@ -345,7 +360,8 @@ begin
   SetLength(Keys, LastOption + 1);
   Count := 0;
   for I := 0 to LastOption do
-    if Options[I].CoverageFor = '' then
+    if (Options[I].CoverageFor = '') and ((EditingMode <> Party_Round_Random) or
+       Ini.PartyCanEdit(PartyOptionGroup(Options, I))) then
     begin
       if I = EditingOption then EditSlot := Count;
       Keys[Count] := I;
@@ -458,6 +474,35 @@ begin
     Result := nil;
 end;
 
+function PartyGroupCaption(const Options: TPartyModeOptions; Index: integer): UTF8String;
+var I: integer; Key: UTF8String;
+begin
+  Key := PartyOptionGroup(Options, Index);
+  for I := 0 to High(Options) do
+    if Options[I].Key = Key then
+    begin
+      if Options[I].MaximumKey <> '' then Exit(Language.Translate('PARTY_TARGET_RANGE'));
+      Exit(Language.Translate(Options[I].LabelText));
+    end;
+  Result := Language.Translate(Options[Index].LabelText);
+end;
+
+procedure OnHidePartySetting(Proceed: boolean; Data: Pointer);
+var
+  Setup: TScreenPartyRounds;
+  Options: TPartyModeOptions;
+  Group, List: string;
+begin
+  Setup := TScreenPartyRounds(Data);
+  if not Proceed or not Setup.EditingOptions or (Setup.EditingMode <> Party_Round_Random) then Exit;
+  Options := Party.FormationOptions;
+  Group := PartyOptionGroup(Options, Setup.EditingOption);
+  List := StringReplace(',' + Ini.PartyEditable + ',', ',' + Group + ',', ',', [rfReplaceAll]);
+  Ini.PartyEditable := Copy(List, 2, Length(List) - 2);
+  Setup.FinishRoundOptions(true);
+  Setup.RefreshRoundChoices;
+end;
+
 procedure OnDuplicatePartyName(Proceed: boolean; Data: Pointer);
 var Setup: TScreenPartyRounds;
 begin
@@ -563,7 +608,9 @@ begin
           Next := EditingOption;
           repeat
             if PressedKey = SDLK_UP then Dec(Next) else Inc(Next);
-          until (Next < 0) or (Next > LastOption) or (Party.Modes[Mode].Options[Next].CoverageFor = '');
+          until (Next < 0) or (Next > LastOption) or
+            ((Party.Modes[Mode].Options[Next].CoverageFor = '') and
+             ((EditingMode <> Party_Round_Random) or Ini.PartyCanEdit(PartyOptionGroup(Party.Modes[Mode].Options, Next))));
           if (Next >= 0) and (Next <= LastOption) then
           begin
             EditingOption := Next;
@@ -571,6 +618,11 @@ begin
           end
           else if PressedKey = SDLK_TAB then FinishRoundOptions(true);
         end;
+      SDLK_DELETE:
+        if not Repeated and (EditingMode = Party_Round_Random) then
+          ScreenPopupCheck.ShowPopup(Format(Language.Translate('PARTY_HIDE_SETTING_CONFIRM'),
+            [PartyGroupCaption(Party.Modes[Mode].Options, EditingOption)]),
+            OnHidePartySetting, Self, false);
       SDLK_RETURN:
         if not Repeated then FinishRoundOptions(true);
       SDLK_ESCAPE, SDLK_BACKSPACE: FinishRoundOptions(false);
@@ -608,8 +660,10 @@ begin
         if (Mode >= 0) and (Length(Party.Modes[Mode].Options) > 0) then
         begin
           EditingMode := SelectedPartyModeId;
+          if (EditingMode = Party_Round_Random) and (FirstRandomOption < 0) then Exit;
           EditingInteraction := Interaction;
-          EditingOption := 0;
+          if EditingMode = Party_Round_Random then EditingOption := FirstRandomOption
+          else EditingOption := 0;
           LastOption := High(Party.Modes[Mode].Options);
           if (SelectedPartyModeId <> Party_Round_Random) and (Party.Modes[Mode].SingingOptionCount > 0) then
             LastOption := Party.Modes[Mode].SingingOptionCount - 1;
@@ -736,12 +790,18 @@ begin
       begin
         Cap := Theme.PartyRounds.Statics[I];
         Caption := Theme.PartyRounds.Text[ContinueLegend];
-        Cap.X := Caption.X + 136;
+        Cap.X := Caption.X + 106;
         Cap.KeyCap := 'Tab';
         Caption.X := Cap.X + Cap.W + 8;
         HintCap := AddStatic(Cap);
         HintLabel := AddText(Caption);
-        Text[HintLabel].SingleLineWidth := Max(1, 796 - Caption.X);
+        Cap.X := Caption.X + 105;
+        Cap.KeyCap := 'Del';
+        Caption.X := Cap.X + Cap.W + 8;
+        Caption.Text := Language.Translate('PARTY_HIDE_SETTING');
+        HideCap := AddStatic(Cap);
+        HideLabel := AddText(Caption);
+        Text[HideLabel].SingleLineWidth := Max(1, 796 - Caption.X);
         Break;
       end;
 
@@ -766,11 +826,67 @@ begin
   Actual := 0;
 end;
 
+procedure TScreenPartyRounds.RefreshRoundChoices;
+var
+  ModeList: AParty_ModeList;
+  temp: TParty_RoundList;
+  Available: array of boolean;
+  I, J, RandomMode: integer;
+begin
+  FirstRandomOption := -1;
+  RandomMode := RoundOptionsMode(Party_Round_Random);
+  if RandomMode >= 0 then
+    for I := 0 to High(Party.Modes[RandomMode].Options) do
+      if Ini.PartyCanEdit(PartyOptionGroup(Party.Modes[RandomMode].Options, I)) then
+      begin
+        FirstRandomOption := I;
+        Break;
+      end;
+  ModeList := Party.GetAvailableModes;
+  // A hidden, disabled activity must not reappear as a manual choice.
+  if RandomMode >= 0 then
+    for I := High(ModeList) downto 1 do
+      for J := 0 to High(FRandomSettings) do
+        if (Party.Modes[ModeList[I].Index].SessionOption = Party.Modes[RandomMode].Options[J].Key) and
+           (FRandomSettings[J] = 0) and not Ini.PartyCanEdit(Party.Modes[RandomMode].Options[J].Key) then
+        begin
+          Delete(ModeList, I, 1);
+          Break;
+        end;
+  SetLength(Available, Length(Party.Modes));
+  SetLength(IModeNames, Length(ModeList));
+  SetLength(IModeIds, Length(ModeList));
+
+  // sort
+  for I := Length(ModeList) - 1 downto 1 do
+  begin
+    for J := 2 to i do
+    begin
+      If UTF8CompareText(ModeList[J - 1].Name, ModeList[J].Name) > 0 then
+      begin
+        temp := ModeList[J - 1];
+        ModeList[J - 1] := ModeList[J];
+        ModeList[J] := temp;
+      end;
+    end;
+  end;
+
+  for I := 0 to High(ModeList) do
+  begin
+    IModeNames[I] := ModeList[I].Name;
+    IModeIds[I]   := ModeList[I].Index;
+    if IModeIds[I] >= 0 then Available[IModeIds[I]] := true;
+  end;
+
+  for I := 0 to High(RoundMode) do
+    if (RoundMode[I] >= 0) and ((RoundMode[I] > High(Available)) or not Available[RoundMode[I]]) then
+      RoundMode[I] := Party_Round_Random;
+  for I := 0 to High(SelectRound) do
+    UpdateRoundSlide(I);
+end;
+
 procedure TScreenPartyRounds.OnShow;
   var
-    ModeList: AParty_ModeList;
-    temp: TParty_RoundList;
-    Available: array of boolean;
     I, J, RandomMode: integer;
 begin
   inherited;
@@ -825,37 +941,7 @@ begin
   begin
     UpdateInterface;
 
-    ModeList := Party.GetAvailableModes;
-    SetLength(Available, Length(Party.Modes));
-    SetLength(IModeNames, Length(ModeList));
-    SetLength(IModeIds, Length(ModeList));
-
-    // sort
-    for I := Length(ModeList) - 1 downto 1 do
-    begin
-      for J := 2 to i do
-      begin
-        If UTF8CompareText(ModeList[J - 1].Name, ModeList[J].Name) > 0 then
-        begin
-          temp := ModeList[J - 1];
-          ModeList[J - 1] := ModeList[J];
-          ModeList[J] := temp;
-        end;
-      end;
-    end;
-
-    for I := 0 to High(ModeList) do
-    begin
-      IModeNames[I] := ModeList[I].Name;
-      IModeIds[I]   := ModeList[I].Index;
-      if IModeIds[I] >= 0 then Available[IModeIds[I]] := true;
-    end;
-
-    for I := 0 to High(RoundMode) do
-      if (RoundMode[I] >= 0) and ((RoundMode[I] > High(Available)) or not Available[RoundMode[I]]) then
-        RoundMode[I] := Party_Round_Random;
-    for I := 0 to High(SelectRound) do
-      UpdateRoundSlide(I);
+    RefreshRoundChoices;
   end
   else
   begin

@@ -35,6 +35,7 @@ type
     rccSongPlaylistMenu,
     rccSongJumpTo,
     rccSongRandom,
+    rccSongJoker,
     rccSongSelect,
     rccSongStart,
     rccPreviewStart,
@@ -108,6 +109,8 @@ begin
     Command := rccSongPlaylistMenu
   else if (Name = 'song.jumpto') then
     Command := rccSongJumpTo
+  else if (Name = 'song.joker') then
+    Command := rccSongJoker
   else if (Name = 'song.random') then
     Command := rccSongRandom
   else if (Name = 'song.select') then
@@ -170,6 +173,7 @@ begin
     rccSongMenu:      Result := 'song.menu';
     rccSongPlaylistMenu: Result := 'song.playlistMenu';
     rccSongJumpTo:    Result := 'song.jumpTo';
+    rccSongJoker:     Result := 'song.joker';
     rccSongRandom:    Result := 'song.random';
     rccSongSelect:    Result := 'song.select';
     rccSongStart:     Result := 'song.start';
@@ -221,6 +225,7 @@ begin
     rccSongPlaylistMenu,
     rccSongJumpTo,
     rccSongRandom,
+    rccSongJoker,
     rccSongSelect,
     rccSongStart,
     rccPreviewStart,
