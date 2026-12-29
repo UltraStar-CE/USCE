@@ -228,6 +228,13 @@ end;
 function InlineChord(const Text: UTF8String; Bold: boolean; out FirstKey, SecondKey: UTF8String): boolean;
 var Separator: integer;
 begin
+  // A single key is explicit so ordinary bold text (e.g. "Type") stays unframed.
+  if Bold and (Length(Text) > 2) and (Text[1] = '[') and (Text[Length(Text)] = ']') then
+  begin
+    FirstKey := Copy(Text, 2, Length(Text) - 2);
+    SecondKey := '';
+    Exit(true);
+  end;
   Separator := Pos('+', Text);
   Result := Bold and (Separator > 1) and (Separator < Length(Text)) and
     (PosEx('+', Text, Separator + 1) = 0);
@@ -356,8 +363,11 @@ var
     SetFontStyle(CurrentStyle);
     SetFontSize(FontSize);
     if InlineChord(Text, Bold, FirstKey, SecondKey) then
-      Result := Result + KeyHintWidth(FirstKey, FontSize) + TextWidth(' + ') +
-        KeyHintWidth(SecondKey, FontSize)
+    begin
+      Result := Result + KeyHintWidth(FirstKey, FontSize);
+      if SecondKey <> '' then
+        Result := Result + TextWidth(' + ') + KeyHintWidth(SecondKey, FontSize);
+    end
     else
       Result := Result + TextWidth(Text);
   end;
@@ -417,6 +427,7 @@ var
     begin
       DrawKeyHint(FirstKey, CurrentX, Y, Z, FontSize, R, G, B, A, KeyHintRowHeight, Reflection, ReflectionSpacing);
       CurrentX := CurrentX + KeyHintWidth(FirstKey, FontSize);
+      if SecondKey = '' then Exit;
       SetFontPos(CurrentX, Y);
       PrintText(' + ');
       CurrentX := CurrentX + TextWidth(' + ');

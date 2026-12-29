@@ -97,6 +97,8 @@ type
 const
   ID='ID_033';   //for help system
 
+function RoundListCaption(Index: integer): UTF8String;
+
 implementation
 
 uses
@@ -264,6 +266,9 @@ var
   Detail: UTF8String;
   Count: integer;
 begin
+  if (Index < 0) or (Index > High(Party.Rounds)) or
+     (Party.Rounds[Index].Mode < 0) or (Party.Rounds[Index].Mode > High(Party.Modes)) then
+    Exit(Language.Translate('PARTY_MODE'));
   Mode := Party.Modes[Party.Rounds[Index].Mode];
   Result := Language.Translate('MODE_' + UpperCase(Mode.Name) + '_NAME');
   Detail := '';
