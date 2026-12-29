@@ -141,7 +141,6 @@ type
     procedure GetAssignedPlayerIds(PlayerIndex: integer; out PlayerId, CalibrationId: UTF8String);
     function AssignedPlayerId(PlayerIndex: integer; ForCalibration: boolean = false): UTF8String;
     function AssignedMicDelayMs(PlayerIndex: integer): integer;
-    function RequiredGameDelayMs(): integer;
 
     property CurrentSongSeq: integer read FCurrentSongSeq;
     property DelayUs: int64 read FDelayUs write FDelayUs;
@@ -881,39 +880,5 @@ begin
   finally SDL_UnlockMutex(Buffer.FLock); end;
 end;
 
-function TRemoteInputProcessor.RequiredGameDelayMs(): integer;
-var
-  I: integer;
-  Buffer: TRemotePlayerBuffer;
-  HasRemotePlayer: boolean;
-  MaxMicDelayMs: integer;
-begin
-  Result := 0;
-  HasRemotePlayer := false;
-  MaxMicDelayMs := 0;
-
-  for I := 0 to High(FPlayers) do
-  begin
-    Buffer := FPlayers[I];
-    if (Buffer = nil) then
-      Continue;
-
-    SDL_LockMutex(Buffer.FLock);
-    try
-      if Buffer.FEnabled and (Buffer.FPlayerId <> '') and
-         ((Buffer.FRole = 'singer') or (Buffer.FRole = 'controller')) then
-      begin
-        HasRemotePlayer := true;
-        MaxMicDelayMs := Max(MaxMicDelayMs, Buffer.FMicDelayMs);
-      end;
-    finally
-      SDL_UnlockMutex(Buffer.FLock);
-    end;
-  end;
-
-  if HasRemotePlayer then
-    Result := Max(REMOTE_INPUT_MIN_GAME_DELAY_MS,
-      MaxMicDelayMs + REMOTE_INPUT_GAME_DELAY_MARGIN_MS);
-end;
 
 end.

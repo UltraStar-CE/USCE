@@ -128,7 +128,7 @@ var
   Capture: TSimulatedCapture;
   Usb, Phone: TCaptureBuffer;
   Samples: array[0..8191] of smallint;
-  I, UsbPitch, PhonePitch: integer;
+  I, UsbPitch, PhonePitch, TracePitch: integer;
   StartUs: int64;
   Bound: boolean;
   Rounds: ARounds;
@@ -228,6 +228,24 @@ begin
           'Deadline reads must recover immediately');
         Check(Phone.AnalyzePhoneWindow(1, StartUs + 75000, 4096, false, -1, StartUs + 125000),
           'A complete window must be scored without an extra wait');
+        Phone.PhoneTiming.Start('phone', 140, 160);
+        Phone.PhoneTiming.Epoch := 1;
+        Check(Phone.ReadPhoneTrace(1, StartUs + 75000, 4096, TracePitch) and
+          (TracePitch = PhonePitch) and (Phone.PhoneTiming.Phrases = 0),
+          'A live read must agree with the scoring window without contributing calibration');
+        Phone.PhoneTiming.Epoch := 2;
+        Check(not Phone.ReadPhoneTrace(1, StartUs + 75000, 4096, TracePitch),
+          'The trace must not show samples from another capture epoch');
+        Phone.PhoneTiming.Epoch := 1;
+        Check(not Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, 5, StartUs + 900000),
+          'A late partial capture must get its own recovery grace');
+        Check(Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, 5, StartUs + 930000),
+          'Recovery grace must expire without blocking later frames');
+        Check(not Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, 6, StartUs + 940000),
+          'The next partial beat must not inherit the previous timer');
+        Check(Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, 6),
+          'At the scoring deadline even a late partial read must resolve');
+        Phone.PhoneTiming.Start('', 0, 0);
       end;
 
       for I := 13 to 24 do SendPhone(2, I, 'impostor', 659.2551138);

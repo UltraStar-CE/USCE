@@ -53,14 +53,14 @@ type
   end;
 
   // Main thread only. Keep the final reference private while the phone
-  // answers independently. Reserve space in the 16-slot map for lookahead.
+  // answers independently. Reserve space in the 64-slot map for lookahead.
   TPendingPitch = record
     Data: TJSONObject;
     Started: QWord;
     Session: Int64;
   end;
   TPitchQueue = record
-    Items: array[0..11] of TPendingPitch;
+    Items: array[0..55] of TPendingPitch;
     Head, Used: integer;
   end;
 
@@ -85,7 +85,7 @@ type
     FPlayers: TRemoteBridgePlayers;
     // Roster snapshots rebuild FPlayers, even when a microphone has not moved.
     FPitchDebugOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
-    FPrepared: array[0..MaxPhoneMicSlots-1, 0..15] of TPreparedPitch;
+    FPrepared: array[0..MaxPhoneMicSlots-1, 0..63] of TPreparedPitch;
     FPitchSession: array[0..MaxPhoneMicSlots-1] of Int64;
     FPitchQueue: array[0..MaxPhoneMicSlots-1] of TPitchQueue;
     FPitchDebugSeq: array[0..MaxPhoneMicSlots-1] of Int64;
@@ -472,7 +472,7 @@ begin
     Reply.ReceivedAt := GetTickCount64;
     if FConnected and (FPitchDebugOwners[Index] = Owner) and
        (RemoteInputProcessor.AssignedPlayerId(Index) = Owner) then
-      FPrepared[Index, Reply.Beat and 15] := Reply;
+      FPrepared[Index, Reply.Beat and 63] := Reply;
   finally LeaveCriticalSection(FStatusLock); end;
 end;
 
@@ -490,7 +490,7 @@ begin
     if not FConnected or (FPitchDebugOwners[PlayerIndex] <> Owner) or
        (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> Owner) then Exit(false);
     Session := FPitchSession[PlayerIndex];
-    Prepared := FPrepared[PlayerIndex, Beat and 15];
+    Prepared := FPrepared[PlayerIndex, Beat and 63];
   finally LeaveCriticalSection(FStatusLock); end;
   ReceivedAt := Prepared.ReceivedAt;
   Result := (Prepared.TargetEndUs > 0) and (Prepared.Beat = Beat) and
@@ -513,10 +513,10 @@ begin
 end;
 
 procedure TRemoteBridgeIPC.FlushPitchResults(PlayerIndex: integer; FinalizeLine, Discard: boolean);
-const MaxWaitMs = 180;
 var Session: Int64;
     Match: boolean;
-    Elapsed, ReceivedAt: QWord;
+    Expired: boolean;
+    ReceivedAt: QWord;
     Data: TJSONObject;
 begin
   if (PlayerIndex < 0) or (PlayerIndex > High(FPitchQueue)) then Exit;
@@ -527,14 +527,16 @@ begin
       if not Discard and (FThread <> nil) then
       begin
         Match := PitchMatches(PlayerIndex, Data, Session, ReceivedAt);
-        Elapsed := GetTickCount64 - Items[Head].Started;
-        if (Session < 0) and not FinalizeLine and (Elapsed < MaxWaitMs) then Exit;
+        // A recalibration may request an older window. Give that request
+        // its own wait, still bounded by the player's line deadline.
+        Expired := GetTickCount64 - Items[Head].Started >= PhoneCaptureDeadlineMarginMs;
+        if (Session < 0) and not FinalizeLine and not Expired then Exit;
         if Session = Items[Head].Session then
         begin
           if not Data.Get('preparedMatch', false) then
           begin
-            if not Match and not FinalizeLine and (Elapsed < MaxWaitMs) then Exit;
-            if Match and (ReceivedAt <= Items[Head].Started + MaxWaitMs) then
+            if not Match and not FinalizeLine and not Expired then Exit;
+            if Match and (ReceivedAt <= Items[Head].Started + PhoneCaptureDeadlineMarginMs) then
             begin
               Data.Add('preparedMatch', true);
               if ReceivedAt < Items[Head].Started then ReceivedAt := Items[Head].Started;

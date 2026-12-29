@@ -571,7 +571,8 @@ procedure SingDrawPlayerLine(Left, Top, W: real; Track, PlayerIndex: integer;
 var
   TempR:      real;
   Rec:        TRecR;
-  N: integer;
+  N, DrawBeat: integer;
+  Sung: PPlayerNote;
   FirstBeat, WindowStart, BaseTone: real;
   DrawingGap: boolean;
   Texture: TTexture;
@@ -597,22 +598,25 @@ begin
       if not CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine].HasLength(TempR) then TempR := 0
       else TempR := W / TempR;
 
-      for N := 0 to Player[PlayerIndex].HighNote do
+      DrawBeat := Floor(Player[PlayerIndex].DrawBeat);
+      for N := 0 to Player[PlayerIndex].HighNote + Player[PlayerIndex].LiveTrace.Count do
       begin
-        DrawingGap := Player[PlayerIndex].Note[N].IsGap;
+        if N <= Player[PlayerIndex].HighNote then Sung := @Player[PlayerIndex].Note[N]
+        else Sung := @Player[PlayerIndex].LiveTrace.Notes[N - Player[PlayerIndex].HighNote - 1];
+        DrawingGap := Sung.IsGap;
         if DrawingGap and (Ini.PitchTrace=0) then Continue;
         if OnlyGaps and not DrawingGap then Continue;
         with CurrentSong.Tracks[Track].Lines[CurrentSong.Tracks[Track].CurrentLine] do
           if Length(Notes)>0 then begin FirstBeat:=Notes[0].StartBeat;BaseTone:=BaseNote;end
-          else begin FirstBeat:=Player[PlayerIndex].DetectionBeat-15;BaseTone:=Player[PlayerIndex].LastSungTone;TempR:=W/16;end;
+          else begin FirstBeat:=DrawBeat-15;BaseTone:=Player[PlayerIndex].LastSungTone;TempR:=W/16;end;
         if DrawingGap and (DisplayedLine >= 0) then
           BaseTone := CurrentSong.Tracks[Track].Lines[DisplayedLine].BaseNote;
         WindowStart := FirstBeat;
         if DrawingGap and (TempR > 0) and
-          ((Player[PlayerIndex].DetectionBeat < FirstBeat) or
-           (Player[PlayerIndex].DetectionBeat >= FirstBeat+W/TempR)) then
-          WindowStart := Player[PlayerIndex].DetectionBeat+1-W/TempR;
-        with Player[PlayerIndex].Note[N] do
+          ((DrawBeat < FirstBeat) or
+           (DrawBeat >= FirstBeat+W/TempR)) then
+          WindowStart := DrawBeat+1-W/TempR;
+        with Sung^ do
         begin
           // Left part of note
           Rec.Left  := Left + (Start - WindowStart) * TempR + 0.5;
@@ -658,8 +662,8 @@ begin
           Rec.Right := Left + (Start + Duration - WindowStart) * TempR - NotesW[PlayerIndex] - 0.5;
 
           // new
-          if (Start + Duration - 1 = LyricsState.CurrentBeatD) then
-            Rec.Right := Rec.Right - (1-Frac(LyricsState.MidBeatD)) * TempR;
+          if (Start + Duration - 1 = DrawBeat) then
+            Rec.Right := Rec.Right - (1-Frac(Player[PlayerIndex].DrawBeat)) * TempR;
 
           // the left note is more right than the right note itself, sounds weird - so we fix that xD
           if Rec.Right <= Rec.Left then
@@ -714,7 +718,7 @@ begin
           if Perfect and (Ini.EffectSing=1) and ScreenSing.Settings.FeedbackVisible then
           begin
             //A := 1 - 2*(LyricsState.GetCurrentTime() - GetTimeFromBeat(Start + Duration));
-            if not (Start + Duration - 1 = LyricsState.CurrentBeatD) then
+            if not (Start + Duration - 1 = DrawBeat) then
             begin
               //Star animation counter
               //inc(Starfr);
