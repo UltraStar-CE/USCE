@@ -123,6 +123,7 @@ type
       function AverageMagnitudeDifference(const Samples: array of smallint; Count: integer): TCorrelationArray;
       function CircularAverageMagnitudeDifference(const Samples: array of smallint; Count: integer): TCorrelationArray;
       function ArrayIndexOfMinimum(const AValues: array of real): Integer;
+      function ResolveRepeatedPeriod(const Samples: array of smallint; Count, Best: integer): integer;
       procedure UpdateToneCandidatesSimple(const Correlation: TCorrelationArray);
     public
       AnalysisBuffer: array of smallint;
@@ -1142,11 +1143,14 @@ begin
     if not ReadWindow then Exit;
     Partial := true;
   end;
-  if (Beat < 0) and (Cursor.Flags <> 0) and WaitForWindow then Exit;
+  // A snapped end is not the sample requested from the phone. For scoring,
+  // wait for the next packet to bracket it, or recover at the deadline.
+  if (Cursor.Flags <> 0) and
+     (((Beat >= 0) and (FrameHostUs > 0)) or WaitForWindow) then Exit;
   if (Beat >= 0) and PhoneTiming.Ready and (PhoneTiming.Epoch <> Cursor.Epoch) then Exit;
   // On a slow connection even the short window can be late. Give the
   // remaining packets time from the first partial read, not capture time.
-  if (Beat >= 0) and (FrameHostUs > 0) and (Partial or (Cursor.Flags <> 0)) then
+  if (Beat >= 0) and (FrameHostUs > 0) and Partial then
   begin
     if (FPartialSinceUs = 0) or (FPartialBeat <> Beat) then
     begin
@@ -1295,6 +1299,47 @@ begin
   end;
 end;
 
+// Several cycles can fit a lower note better than one slightly detuned
+// cycle fits its nearest semitone. Verify a shorter period in the central
+// half, away from adjacent notes and the circular seam.
+function TCaptureBuffer.ResolveRepeatedPeriod(const Samples: array of smallint; Count, Best: integer): integer;
+const
+  // Round(12 * Log2(N)) for the four-octave detector range.
+  Semitones: array[2..16] of integer = (12,19,24,28,31,34,36,38,40,42,43,44,46,47,48);
+var
+  I, N, D, First, Last: integer;
+  Lag, Fraction, Error, Budget, Mean: double;
+begin
+  Result := Best;
+  if (Best < 0) or (Best + 12 >= NumHalftones) then Exit;
+  First := Length(Samples) - Count + Count div 4;
+  Last := High(Samples) - Count div 4;
+  Mean := 0;
+  for I := First to Last do Mean := Mean + Samples[I];
+  Mean := Mean / (Last - First + 1);
+  Budget := 0;
+  for I := First to Last do Budget := Budget + Abs(Samples[I] - Mean);
+  if Budget = 0 then Exit;
+  Budget := Budget * 0.01;
+  for N := High(Semitones) downto Low(Semitones) do
+  begin
+    if Best + Semitones[N] >= NumHalftones then Continue;
+    Lag := FractionalDelays[Best] / N;
+    // Short local windows must still contain two cycles for comparison.
+    if Lag > Count / 4 then Continue;
+    D := Trunc(Lag);
+    Fraction := Lag - D;
+    Error := 0;
+    for I := First to Last - D - 1 do
+    begin
+      Error := Error + Abs((1 - Fraction) * Samples[I + D] +
+        Fraction * Samples[I + D + 1] - Samples[I]);
+      if Error > Budget then Break;
+    end;
+    if Error <= Budget then Exit(Best + Semitones[N]);
+  end;
+end;
+
 function TCaptureBuffer.AnalyzePitch(PDA: TPDAType; const Samples: array of smallint; Count: integer; SampleRate: double): boolean;
 var
   Correlation: TCorrelationArray;
@@ -1316,6 +1361,7 @@ begin
       begin
         Correlation := CircularAverageMagnitudeDifference(Samples, Count);
         ToneAbs := ArrayIndexOfMinimum(Correlation);
+        ToneAbs := ResolveRepeatedPeriod(Samples, Count, ToneAbs);
       end;
   end;
 

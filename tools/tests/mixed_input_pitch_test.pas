@@ -242,6 +242,14 @@ begin
         Check(Party.TeamInputsReady, 'A bound phone and one USB singer should pass preflight');
         Capture.CaptureStart(2);
       end;
+        for I := 0 to High(Samples) div 2 do
+        begin
+          Samples[I * 2] := ToneSample(550, I);
+          Samples[I * 2 + 1] := 0;
+        end;
+        AudioInputProcessor.HandleMicrophoneData(PByteArray(@Samples[0]), SizeOf(Samples), Device);
+        Usb.AnalyzeBuffer;
+        Check(Usb.ToneValid and (Usb.ToneAbs = 37), '550 Hz must not score as 110 Hz');
       for I := 0 to High(Samples) div 2 do
       begin
         Samples[I * 2] := ToneSample(440, I);
@@ -283,6 +291,12 @@ begin
         Check(not Phone.ReadPhoneTrace(1, StartUs + 75000, 4096, TracePitch),
           'The trace must not show samples from another capture epoch');
         Phone.PhoneTiming.Epoch := 1;
+        Check(not Phone.AnalyzePhoneWindow(1, StartUs + 81000, 4096, false, 4, StartUs + 800000),
+          'A snapped end must wait for the exact scoring window');
+        Check(not Phone.AnalyzePhoneWindow(1, StartUs + 81000, 4096, false, 4, StartUs + 850000),
+          'A snapped end must not replace a prepared window after the live grace period');
+        Check(Phone.AnalyzePhoneWindow(1, StartUs + 81000, 4096, false, 4),
+          'The scoring deadline must still allow a snapped end');
         Check(not Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, 5, StartUs + 900000),
           'A late partial capture must get its own recovery grace');
         Check(Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, 5, StartUs + 930000),

@@ -1662,7 +1662,11 @@ begin
       // the scoring cursor. Never charge the phone for that local hold.
       if ScoreWhenReady and not Screen.ScoringTailActive then
       begin
-        PreviewBeat := Max(FirstBeatToAnalyze, Floor(Player[PlayerIndex].DrawBeat) + 1);
+        // Get the request to the browser before capture even over a relay.
+        // The worker still waits for the exact end sample. A revised timing
+        // estimate or a seek can supersede this speculative window.
+        PreviewBeat := Max(FirstBeatToAnalyze, Floor(LyricsState.MidBeat - 0.5 -
+          DelayInBeats(CaptureOffsetMs - 180, false)) + 1);
         if (PreviewBeat <= LastPracticeBeat) and CurrentSound.NeedsPhonePreview(PlayerIndex, PreviewBeat) then
         begin
           SelectBeatWindow(PreviewBeat);
