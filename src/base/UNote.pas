@@ -188,6 +188,7 @@ const
   MAX_SONG_SCORE = 10000;     // max. achievable points per song
   MAX_SONG_LINE_BONUS = 1000; // max. achievable line bonus per song
   REMOTE_INPUT_LATE_BEAT_WINDOW = 8;
+  PhoneCaptureDeadlineMarginMs = 750;
   RelativeMidiPitchOffset = 60;
 
 procedure Sing(Screen: TScreenSingController);
@@ -216,6 +217,7 @@ implementation
 
 uses
   UAudioCalibrationSessions,
+  UPhoneTiming,
   UPhoneAudio,
   Math,
   StrUtils,
@@ -572,10 +574,6 @@ begin
 end;
 
 function ConfiguredPlayerDelayMs(PlayerIndex: integer): integer;
-const
-  // Most beats score as soon as the window arrives. Keep a bounded deadline
-  // for PCM delivered in bursts over the WebSocket fallback.
-  PhoneCaptureDeadlineMarginMs = 750;
 var
   CaptureOffset: integer;
 begin
@@ -1253,6 +1251,81 @@ var
   EndLineIndex, SentenceEnd: integer;
   LastPracticeBeat: integer;
   PreviewBeat: integer;
+  TimingWaitMs: integer;
+
+  procedure UpdatePhoneTiming;
+  var
+    Id: UTF8String;
+    Baseline, Limit, L, N: integer;
+    OriginUs: int64;
+    function PlaybackMs(Beat: int64): int64;
+    begin
+      Result := Round(1000 * LyricsState.Tempo.ToPlayback(
+        LyricsState.StartTime / 1000 + Beat * 60.0 / CurrentSong.BPM));
+    end;
+  begin
+    TimingWaitMs := 0;
+    if not PhoneAudio.SupportsPitchCursor or not RemoteSingerAssigned(PlayerIndex) or
+       (LyricsState.FrameHostUs <= 0) or SlotAbsent then
+    begin
+      CurrentSound.PhoneTiming := Default(TPhoneTiming);
+      Exit;
+    end;
+    Id := RemoteInputProcessor.AssignedPlayerId(PlayerIndex);
+    if Id = '' then Exit;
+    Baseline := CaptureOffsetMs;
+    if Baseline <> UnavailablePhoneCaptureOffset then Limit := 20
+    else
+    begin
+      // The digital fit already replaces the global delay. The capture
+      // deadline margin is a network allowance and is never part of the fit.
+      Baseline := Ini.MicDelay + PlayerDelayMs;
+      if Ini.SlotDelay[PlayerIndex] <> 0 then Limit := 40
+      else if PhoneAudio.Calibration.HasCalibration(PlayerIndex, Id) then Limit := 80
+      else Limit := 160;
+    end;
+    with CurrentSound.PhoneTiming do
+    begin
+      if not Player[PlayerIndex].DetectionReady or (Id <> Owner) or
+        (BaseMs <> Baseline) or (LimitMs <> Limit) then
+      begin
+        Start(Id, Baseline, Limit);
+        for L := 0 to SentenceMax do
+          for N := 0 to CurrentSong.Tracks[CP].Lines[L].HighNote do
+            with CurrentSong.Tracks[CP].Lines[L].Notes[N] do
+              if not ScoreExcluded and not IsUnpitchedNote(NoteType) and
+                (Duration > 0) and (StartBeat >= Screen.ScoringSeekStartBeat) and
+                (StartBeat <= LastPracticeBeat) and ((ScreenSong.Mode <> smMedley) or
+                ((StartBeat >= CurrentSong.Medley.StartBeat) and
+                 (StartBeat < CurrentSong.Medley.EndBeat))) then
+                AddNote(PlaybackMs(StartBeat), PlaybackMs(int64(StartBeat) + Duration), Tone, L);
+      end;
+      OriginUs := LyricsState.FrameHostUs -
+        Round(LyricsState.Tempo.ToPlayback(LyricsState.FrameTime) * 1000000);
+      if not Screen.ScoringTailActive then
+        CurrentSound.ProbePhoneTiming(PlayerIndex, LyricsState.FrameHostUs, OriginUs);
+      // Even at startup or while reconnecting, wait for the requested
+      // timestamp. A FIFO head cannot substitute for a missing beat.
+      CaptureOffsetMs := Baseline;
+      TimingWaitMs := WaitMs;
+      if Ready then CaptureOffsetMs := BaseMs + ShiftMs;
+      PlayerDelayMs := Max(PlayerDelayMs, CaptureOffsetMs + PhoneCaptureDeadlineMarginMs - Ini.MicDelay);
+    end;
+  end;
+
+  procedure FinishOpening(LineIndex: integer);
+  var I: integer;
+  begin
+    with CurrentSound.PhoneTiming do
+    begin
+      if (Pending = 0) or (Opening[0].Line <> LineIndex) then Exit;
+      if Ready and (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) = Owner) then
+        for I := 0 to Pending - 1 do
+          with Opening[I] do
+            if Reviewed then CurrentPlayer.ReplaceBeatScore(CP, LineIndex, Beat, Points, Golden);
+      Pending := 0;
+    end;
+  end;
 
   procedure ReplaceCurrentBeatScore(Points: real);
   begin
@@ -1396,9 +1469,11 @@ begin
       if Assigned(Party) and (Party.TeamSingerPhoneId(PlayerIndex) <> '') and
          not RemoteSingerAssigned(PlayerIndex) then SlotAbsent := true;
       CaptureOffsetMs := ConfiguredPhoneCaptureOffsetMs(PlayerIndex);
-      ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
       DeadlineBeat := 0;
       PlayerDelayMs := ConfiguredPlayerDelayMs(PlayerIndex);
+      CurrentSound := AudioInputProcessor.Sound[PlayerIndex];
+      UpdatePhoneTiming;
+      ScoreWhenReady := (CaptureOffsetMs <> UnavailablePhoneCaptureOffset) and (LyricsState.FrameHostUs > 0);
       if IsRemotePlayer then
       begin
         // CurrentBeatD already includes Ini.MicDelay. Remote beat frames are
@@ -1449,7 +1524,7 @@ begin
         DeadlineBeat := PlayerCurBeat;
         if ScoreWhenReady then
           PlayerCurBeat := Max(PlayerCurBeat,
-            Floor(LyricsState.MidBeat - 0.5 - DelayInBeats(CaptureOffsetMs, false)));
+            Floor(LyricsState.MidBeat - 0.5 - DelayInBeats(CaptureOffsetMs + TimingWaitMs, false)));
         if Screen.ScoringTailActive then
           PlayerCurBeat := Min(PlayerCurBeat, Screen.ScoringTailEndBeat);
         // Timing history can become available or reset during the song.
@@ -1470,7 +1545,6 @@ begin
       end;
 
       FirstBeatToAnalyze := Max(Screen.ScoringSeekStartBeat, FirstBeatToAnalyze);
-      CurrentSound := AudioInputProcessor.Sound[PlayerIndex];
       UseLocalClock := (ScoringPlaybackOriginUs <> 0) and not IsRemotePlayer and not SlotAbsent and
         (CaptureOffsetMs = UnavailablePhoneCaptureOffset) and CurrentSound.HasLocalCapture;
       // Preview one upcoming window for the opt-in phone comparison. Never
@@ -1533,7 +1607,10 @@ begin
             begin
               SentenceEnd := Notes[HighNote].StartBeat + Notes[HighNote].Duration;
               if ActualBeat = SentenceEnd then
+              begin
+                FinishOpening(EndLineIndex);
                 Screen.OnSentenceEnd(CP, EndLineIndex, PlayerIndex);
+              end;
             end;
         // Keep already-earned line bonuses while skipping input for absent beats.
         if SlotAbsent then Continue;
@@ -1754,6 +1831,11 @@ begin
           end; // if SentenceDetected = SentenceMax
 
         end; // if Detected
+        if UsedTimedWindow and ScoreWhenReady and EarlyReady and (CurNotePoints > 0) and
+           Assigned(CurrentLineFragment) and not IsUnpitchedNote(CurrentNoteType) then
+          CurrentSound.PhoneTiming.RememberBeat(CaptureCenterForBeat(ActualBeat), ActualBeat,
+            SentenceDetected, WindowSamples, CurrentLineFragment.Tone, Range, CurNotePoints,
+            CurrentNoteType = ntGolden);
         if NoteAvailable then ReplaceCurrentBeatScore(EarnedPoints);
       end; // for ActualBeat
       if IsRemotePlayer then

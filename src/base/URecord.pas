@@ -39,6 +39,7 @@ uses
   sdl2,
   SysUtils,
   UPhoneAudio,
+  UPhoneTiming,
   UCommon,
   UMusic,
   UIni;
@@ -87,8 +88,10 @@ type
       FPhoneOwner: UTF8String;
       FPhoneSamples: integer;
       FPhoneCursor: TPhoneCursor;
+      FTimingProbe: TCaptureBuffer;
       FPreviewBeat: integer;
       FPreviewOwner: UTF8String;
+      procedure ReviewOpeningBeats(PlayerIndex: integer);
 
       function AnalysisDecimation: integer;
       procedure CopyAnalysisWindow(var Window: array of smallint; EndIndex, Count, Factor: integer);
@@ -101,7 +104,8 @@ type
         AllowBoost: boolean = true; CaptureEndUs: int64 = 0; Gates: PByte = nil;
         const PhoneOwner: UTF8String = '');
       procedure ReportPhonePitch(const Samples: array of SmallInt; Count, Gate, PlayerIndex, Beat: integer;
-        MeasurePhone, Timed: boolean; const Owner: UTF8String; const Cursor: TPhoneCursor; TargetEndUs: Int64);
+        MeasurePhone, Timed: boolean; const Owner: UTF8String; const Cursor: TPhoneCursor; TargetEndUs: Int64;
+        Recheck: boolean = false);
 
       procedure StartCapture(Format: TAudioFormatInfo);
       procedure StopCapture();
@@ -139,7 +143,9 @@ type
       LastInputBlockMs: double;
       LastAnalysisMicroseconds: double;
       PhoneCaptureGeneration: LongWord;
+      PhoneTiming: TPhoneTiming;
       PitchAlgorithm: TPDAType;
+      procedure ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
 
       // methods
       constructor Create;
@@ -513,6 +519,7 @@ end;
 
 destructor TCaptureBuffer.Destroy;
 begin
+  FreeAndNil(FTimingProbe);
   FreeAndNil(LogBuffer);
   FreeAndNil(fVoiceStream);
   FreeAndNil(fAudioFormat);
@@ -556,6 +563,7 @@ end;
 
 procedure TCaptureBuffer.Clear;
 begin
+  PhoneTiming := Default(TPhoneTiming);
   PhoneCaptureGeneration := 0;
   FPhoneCursor := Default(TPhoneCursor);
   FPreviewOwner := '';
@@ -883,7 +891,8 @@ begin
 end;
 
 procedure TCaptureBuffer.ReportPhonePitch(const Samples: array of SmallInt; Count, Gate, PlayerIndex, Beat: integer;
-  MeasurePhone, Timed: boolean; const Owner: UTF8String; const Cursor: TPhoneCursor; TargetEndUs: Int64);
+  MeasurePhone, Timed: boolean; const Owner: UTF8String; const Cursor: TPhoneCursor; TargetEndUs: Int64;
+  Recheck: boolean);
 var I, Peak: integer;
     Sample, Hash, Tail: QWord;
     Data: TJSONObject;
@@ -908,6 +917,13 @@ begin
     'beat', Beat, 'timed', Timed]);
   try
     if Timed then Data.Add('targetEndUs', TargetEndUs);
+    if Recheck then Data.Add('recheck', true);
+    if Timed and PhoneTiming.Ready and (PhoneTiming.Owner = Owner) and
+       (Cursor.Epoch = PhoneTiming.Epoch) then
+      Data.Add('alignment', TJSONObject.Create(['base', PhoneTiming.BaseMs,
+        'shift', PhoneTiming.ShiftMs, 'limit', PhoneTiming.LimitMs,
+        'wait', PhoneTiming.WaitMs, 'phrases', PhoneTiming.Phrases,
+        'confidence', PhoneTiming.Confidence, 'reviewed', PhoneTiming.ReviewedBeats]));
     if Cursor.Epoch <> 0 then
     begin
       Data.Add('captureEpoch', Int64(Cursor.Epoch));
@@ -917,6 +933,90 @@ begin
     end;
     RemoteBridgeIPC.SendPitchResult(PlayerIndex, Owner, Data);
   finally Data.Free; end;
+end;
+
+procedure TCaptureBuffer.ReviewOpeningBeats(PlayerIndex: integer);
+var
+  I, Distance: integer;
+  Window: array[0..4095] of SmallInt;
+  Cursor: TPhoneCursor;
+  Gate: LongInt;
+  EndUs: int64;
+begin
+  // One common offset for all provisional beats. Never choose between
+  // several pitches by score. Missing or expired windows keep their score.
+  with PhoneTiming do
+    for I := 0 to Pending - 1 do
+      with Opening[I] do
+      begin
+        if Reviewed or (Count < 1) or (Count > Length(Window)) then Continue;
+        EndUs := CenterUs + ShiftMs * 1000 + Round(Count * 500000.0 / PhonePcmSampleRate);
+        if not PhoneAudio.ReadCaptureWindow(PlayerIndex, EndUs,
+          @Window[Length(Window)-Count], Count, Gate, Owner, @Cursor) or
+          (Cursor.Epoch <> Epoch) then Continue;
+        FTimingProbe.AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate);
+        Distance := Abs((FTimingProbe.Tone - Target) mod 12);
+        if not FTimingProbe.ToneValid or (Min(Distance, 12-Distance) > Tolerance) then Points := 0;
+        Reviewed := true;
+        Inc(ReviewedBeats);
+        FTimingProbe.ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat,
+          false, true, Owner, Cursor, EndUs, true);
+      end;
+end;
+
+procedure TCaptureBuffer.ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
+const
+  StepUs = 40000;
+  HalfUs = 42667;
+var
+  Window: array[0..4095] of SmallInt;
+  Gate: LongInt;
+  Cursor: TPhoneCursor;
+  CenterUs: int64;
+  Pitch, Attempt, PriorConfidence: integer;
+begin
+  // Bounded catch-up on the timestamp history. Neither poll the FIFO nor
+  // overwrite the scoring detector while waiting for an upcoming beat.
+  with PhoneTiming do
+  begin
+    if (Owner = '') or (FrameUs <= 0) then Exit;
+    if (NextProbeUs = 0) or (FrameUs - NextProbeUs > 750000) then
+      NextProbeUs := FrameUs - 180000;
+    for Attempt := 1 to 3 do
+    begin
+      CenterUs := NextProbeUs;
+      if CenterUs + HalfUs > FrameUs then Break;
+      if not PhoneAudio.ReadCaptureWindow(PlayerIndex, CenterUs + HalfUs,
+        @Window[0], Length(Window), Gate, Owner, @Cursor) or (Cursor.Epoch = 0) then
+      begin
+        if FrameUs - CenterUs < 300000 then Break;
+        Inc(NextProbeUs, StepUs);
+        Continue;
+      end;
+      if (Epoch <> 0) and (Epoch <> Cursor.Epoch) then
+      begin
+        PhoneTiming := Default(TPhoneTiming);
+        Exit;
+      end;
+      Epoch := Cursor.Epoch;
+      LastGoodUs := FrameUs;
+      Inc(NextProbeUs, StepUs);
+      if not NeedsPitch((CenterUs - OriginUs) div 1000 - BaseMs) then
+      begin
+        Observe((CenterUs - OriginUs) div 1000 - BaseMs, -1);
+        Continue;
+      end;
+      if FTimingProbe = nil then FTimingProbe := TCaptureBuffer.Create;
+      FTimingProbe.AnalyzeSamples(Window, Length(Window), PhonePcmSampleRate, 1, Gate);
+      Pitch := -1;
+      if FTimingProbe.ToneValid then Pitch := FTimingProbe.Tone;
+      PriorConfidence := Confidence;
+      Observe((CenterUs - OriginUs) div 1000 - BaseMs, Pitch);
+      if (PriorConfidence = 0) and (Confidence >= 85) and (ShiftMs <> 0) and
+         (Pending > 0) then ReviewOpeningBeats(PlayerIndex);
+    end;
+    if Ready and (FrameUs - LastGoodUs > 750000) then PhoneTiming := Default(TPhoneTiming);
+  end;
 end;
 
 function TCaptureBuffer.NeedsPhonePreview(PlayerIndex, Beat: integer): boolean;
@@ -965,6 +1065,11 @@ begin
   Result := false;
   ExpectedOwner := '';
   if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(PlayerIndex);
+  if (Beat >= 0) and (PhoneTiming.Owner <> '') then
+  begin
+    if (ExpectedOwner <> '') and (ExpectedOwner <> PhoneTiming.Owner) then Exit;
+    ExpectedOwner := PhoneTiming.Owner;
+  end;
   if (ExpectedOwner <> '') and
      (RemoteInputProcessor.AssignedPlayerId(PlayerIndex) <> ExpectedOwner) then Exit;
   Count := WindowSamples;
@@ -980,6 +1085,7 @@ begin
     Count := Length(Window) div 2;
     if not ReadWindow then Exit;
   end;
+  if (Beat >= 0) and PhoneTiming.Ready and (PhoneTiming.Epoch <> Cursor.Epoch) then Exit;
   AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate, MeasurePhone);
   if DebugOwner <> '' then ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat, MeasurePhone, true, DebugOwner, Cursor, EndUs);
   Result := true;
