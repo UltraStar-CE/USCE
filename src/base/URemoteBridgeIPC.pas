@@ -1157,6 +1157,7 @@ procedure TRemoteBridgeIPCThread.ExecuteNative;
 var Url: string;
     Shutdown: TJSONObject;
     LoopStart, TickEnd, WriteEnd, MediaEnd, PreviousEnd, GapMs: QWord;
+    Chunk: integer;
 begin
   FNativeRelay := TRemoteRelaySession.Create;
   FNativeProtocol := TRemoteRelayProtocol.Create;
@@ -1184,7 +1185,13 @@ begin
       TickEnd := GetTickCount64;
       FlushNativeWrites;
       WriteEnd := GetTickCount64;
-      FNativeProtocol.TickMedia;
+      // Drain a small round-robin batch after control traffic. Always yield
+      // between batches, even when many phones have outstanding credit.
+      for Chunk := 1 to 4 do
+      begin
+        FNativeProtocol.TickMedia;
+        if GetTickCount64 - WriteEnd >= 2 then Break;
+      end;
       MediaEnd := GetTickCount64;
       if (MediaEnd - LoopStart >= 250) or (GapMs >= 250) then
         Log.LogWarn(Format('gapMs=%d relayMs=%d writeMs=%d mediaMs=%d registered=%s',
