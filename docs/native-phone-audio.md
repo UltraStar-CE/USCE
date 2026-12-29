@@ -18,17 +18,15 @@ is included in Windows, Linux and Intel/ARM macOS packages.
 `URemoteRelaySocket` supplies bounded TLS-verified WebSocket I/O.
 `URemoteRelaySession` owns registration, heartbeats and reconnect/resume.
 `URemoteRelayProtocol` adapts and caches public API state and media transfers.
-The C ABI has twelve independent PCM receiver contexts; the game thread drains
-them into existing capture buffers. Local devices retain their assignments.
-Pitch/scoring, player counts, continuous playback and theme rendering stay in
-Pascal. No input assignments means zero players; a sparse assignment requires
+The phone runs CAMDF on its own microphone samples. USCE requests the capture
+windows and scores the returned pitch for each singer. Local devices retain
+their assignments and use the native detector.
+No input assignments means zero players. A sparse assignment requires
 players through the highest occupied local/remote slot.
 
-P2P/server copies overlap until receiver confirmation and are de-duplicated.
-Server/TURN routes remain visible in the web app. Automatic idle calibration uses
-an isolated game-issued ladder and reports uncertainty; it replaces the global
-baseline for that input and adds manual trim once. Hardware and browser capture
-buffers are not measured. See the [API reference](usce-game-bridge-ipc.md).
+The game retries unanswered direct pitch requests through the relay.
+Automatic idle calibration sends generated test tones in a separate stream.
+It cannot measure hardware and browser capture buffers.
 
 ## Catalog and playback media
 
@@ -88,14 +86,13 @@ include their return path and are not compensation values or mouth-to-screen
 latency measurements. Remote audio is neither played through speakers nor added
 to microphone debug recordings by this integration.
 
-The receiver accepts existing phone singing PCM on both direct and relay routes.
-It retains a separate capture-time history when the companion and relay supply
-valid timing data. Measure mic delays in player setup to calibrate the assigned
-phone against the game's audio playback clock. With a measured offset, scoring
-uses the matching capture window as soon as it arrives and waits briefly for late
-packets. Apply uses the measured offset with the current slot and companion trims
-as its reference. Later trim changes adjust that offset. An unmeasured phone or a
-companion without capture timestamps can still use the live PCM path.
+The phone retains just over five seconds of audio locally. USCE schedules
+windows against the microphone capture clock, independently of music playback
+on the phone. The game uses available calibration information as a starting
+point and refines the offset when the singer provides enough pitch changes.
+Each player's trace updates independently. The game allows up to two seconds
+for missing beat results while the phone continues recording. It can request
+the original windows again after an interruption.
 
 Ctrl+M in player setup plays 16 tones over four seconds per attempt. Let the
 active mics hear the game speakers, then apply the measurement. Capture
@@ -121,15 +118,16 @@ start it and sing. The microphone page counts matching and differing windows,
 windows it could not locate, and gaps in result sequence numbers. No results
 means no comparison. Try both a calibrated and an uncalibrated phone.
 Reload without the flag to turn comparison off. Only results for the opted-in
-microphone are returned. The game continues scoring the original PCM.
+microphone are returned. This debug flag sends microphone PCM to the game
+for comparison, including via the relay when necessary. Ordinary singing
+sends pitch and level data, including for uncalibrated phones.
 
 Timed scoring centres an analysis window on the beat, keeping it inside the
 note where possible. Short notes and missing packets can reduce 4096 samples
 to 2048. Recovery can move the centre by 10 or 20 ms either way. Timed gating
 uses complete packets. The uncalibrated FIFO includes partial packets.
 The updated native receiver returns the source sample cursor with each
-owner-checked read. An older receiver can still score PCM but cannot run this
-comparison. The game previews the upcoming timed window using the same note
+owner-checked read. The game previews the upcoming timed window using the same note
 and tempo calculations as scoring. The phone prepares a decision from the
 original capture timestamps and returns it for diagnostics. It never uses the
 phone music player's position. The game still selects the final window.
@@ -140,11 +138,9 @@ replies that reached the game before it reported the result. A missing preview
 can still be evaluated after the fact. The final comparison checks the source
 cursor, two sample checksums, gate and detector outputs. The checksums never
 choose the samples. For FIFO, the phone reproduces the game's read cursor and
-inserted silence. This checks parity under the same delivery conditions, not
-acoustic alignment. Keep PCM active for unmeasured phones.
+inserted silence. This checks parity under the same delivery conditions.
+It does not measure acoustic alignment.
 
-If the relay is working but native audio initialization failed, the game
-accepts phone CAMDF results at 10 ms intervals. It uses the nearest centre
-and chooses the length for the note. Exact detector agreement on shared
-samples does not guarantee identical scores when the clocks, chosen samples
-or available packets differ. A missing relay library also prevents connection.
+Phone singing requires a compatible game, native receiver and companion.
+The old 10 ms pitch fallback has been removed. A missing relay library
+also prevents connection.
