@@ -28,6 +28,11 @@ type
     FAttempted: array of boolean;
     FTeamPage, FBuzzTeam, FBuzzElapsed, FFieldIndex, FTeamsRemaining: integer;
     FGuess: array of UTF8String;
+    FMiss: array[0..3] of record
+      Caption, Value: integer;
+      Started: QWord;
+    end;
+    FNextMiss: integer;
     FTypingDeadline, FReplayEndsAt: QWord;
     FId, FRoom: UTF8String;
     FCountdownEndsAt, FStartedAt, FAckDeadline, FRevealAt: QWord;
@@ -37,6 +42,8 @@ type
     procedure BeginLocalGuess(Team: integer);
     procedure EndLocalGuess(Submit: boolean);
     procedure UpdateLocalPrompt(Replaying: boolean);
+    procedure ShowMisses;
+    procedure DrawMisses;
     procedure DrawTeamScores;
     procedure TryNextQuestion;
     procedure StartQuestion;
@@ -73,6 +80,8 @@ const
   AckTimeoutMs = 5000;
   TypingWindowMs = 20000;
   ClueReplayMs = 3000;
+  MissLifetimeMs = 4200;
+  MissWidth = 212;
   TeamRowTop = 323;
   TeamRowHeight = 32;
   TeamBarX = 315;
@@ -127,6 +136,23 @@ begin
     Style.Size := 17;
     Dec(Style.Y, 8);
     FTeamScores[I] := AddText(Style);
+  end;
+  Style.Align := 0;
+  Style.Reflection := false;
+  Style.W := 0;
+  Style.H := 0;
+  for I := Low(FMiss) to High(FMiss) do
+  begin
+    Style.Size := 17;
+    FMiss[I].Caption := AddText(Style);
+    Text[FMiss[I].Caption].Visible := false;
+    Text[FMiss[I].Caption].SingleLineWidth := MissWidth - 24;
+    Text[FMiss[I].Caption].ColG := 0.62;
+    Text[FMiss[I].Caption].ColB := 0.57;
+    Style.Size := 23;
+    FMiss[I].Value := AddText(Style);
+    Text[FMiss[I].Value].Visible := false;
+    Text[FMiss[I].Value].SingleLineWidth := MissWidth - 24;
   end;
   FMedia := TPartyQuizMedia.Create;
 end;
@@ -297,6 +323,8 @@ begin
   if not FMedia.Prepare(Candidate, FAllowInstrumental) then Exit;
   if not FRules.Start(FMedia.Song.Artist, FMedia.Song.Title, FFields,
     FParticipants, FMedia.HasInstrumental) then Exit;
+  FNextMiss := 0;
+  for I := Low(FMiss) to High(FMiss) do FMiss[I].Started := 0;
   Text[FHint].Text := FRules.HintFor(0);
   Inc(FQuestion);
   FCountdownEndsAt := GetTickCount64 + PrerollMs;
@@ -480,6 +508,7 @@ begin
     if Field = 'artist' then Artist := Answer('artist')
     else if Field = 'title' then Title := Answer('title');
   Locked := FRules.Guess(PlayerId, Artist, Title, Elapsed);
+  ShowMisses;
   Reply := TJSONObject.Create(['type', 'party.quiz.result', 'quizId', FId,
     'requestId', RequestId, 'targetPlayerId', PlayerId]);
   try
@@ -535,6 +564,7 @@ begin
       if FFields[I] = 'artist' then Artist := FGuess[I]
       else if FFields[I] = 'title' then Title := FGuess[I];
     FRules.Guess(FParticipants[FBuzzTeam].Id, Artist, Title, FBuzzElapsed);
+    ShowMisses;
   end;
   FGuess := nil;
   if FTeamsRemaining = 0 then
@@ -582,6 +612,81 @@ begin
   Text[FClock].Text := Field + '  -  ' + Text[FClock].Text;
   if Replaying then Text[FDetails].Text := Language.Translate('PARTY_QUIZ_REPLAYING')
   else Text[FDetails].Text := Language.Translate('PARTY_QUIZ_BUZZ');
+end;
+
+procedure TScreenPartyQuiz.ShowMisses;
+const
+  Labels: array[TQuizField] of UTF8String = ('PARTY_QUIZ_ARTIST', 'PARTY_QUIZ_TITLE');
+var
+  Kind: TQuizField;
+  Guess: UTF8String;
+  I: integer;
+  Tick: QWord;
+  Duplicate: boolean;
+begin
+  Tick := GetTickCount64;
+  for Kind := Low(TQuizField) to High(TQuizField) do
+  begin
+    Guess := FRules.LastMisses[Kind];
+    if Guess = '' then Continue;
+    for I := 1 to Length(Guess) do
+      if Guess[I] < ' ' then Guess[I] := ' ';
+    Duplicate := false;
+    for I := Low(FMiss) to High(FMiss) do
+      if (FMiss[I].Started <> 0) and (Tick - FMiss[I].Started < MissLifetimeMs) and
+         (Text[FMiss[I].Value].Text = Guess) then Duplicate := true;
+    if Duplicate then Continue;
+    Text[FMiss[FNextMiss].Caption].Text := UCS4ToUTF8String($D7) + '  ' + Language.Translate(Labels[Kind]);
+    Text[FMiss[FNextMiss].Value].Text := Guess;
+    FMiss[FNextMiss].Started := Tick;
+    FNextMiss := (FNextMiss + 1) mod Length(FMiss);
+  end;
+end;
+
+procedure TScreenPartyQuiz.DrawMisses;
+var
+  Tick: QWord;
+  N, I, Side: integer;
+  X, Y, Age, Alpha: single;
+  Bottom: array[0..1] of single;
+begin
+  Tick := GetTickCount64;
+  Bottom[0] := TeamRowTop;
+  Bottom[1] := TeamRowTop;
+  // Newest first. Keep simultaneous guesses apart and the video center clear.
+  for N := 1 to Length(FMiss) do
+  begin
+    I := (FNextMiss + Length(FMiss) - N) mod Length(FMiss);
+    with FMiss[I] do
+    begin
+      Text[Caption].Visible := false;
+      Text[Value].Visible := false;
+      if Started = 0 then Continue;
+      if not (FState in [pqOpen, pqTyping, pqClosing, pqReveal]) or
+         (Tick - Started >= MissLifetimeMs) then
+      begin
+        Started := 0;
+        Text[Value].Text := '';
+        Continue;
+      end;
+      Age := (Tick - Started) / MissLifetimeMs;
+      Alpha := Min(1.0, Min(Age * 20, (1 - Age) * 5));
+      Side := I mod 2;
+      X := RenderW div 2 - 358 + Side * (716 - MissWidth);
+      Y := Min(Bottom[Side] - 62, TeamRowTop - 62 - 150 * Age);
+      Bottom[Side] := Y;
+      Renderer.DrawRoundedOutline(X, Y, 0, MissWidth, 51, 0.035, 0.045, 0.09,
+        0.89 * Alpha, 0.18, 0, false, 0);
+      Text[Caption].X := X + 12;
+      Text[Caption].Y := Round(Y) + 5;
+      Text[Caption].Alpha := Alpha;
+      Text[Caption].Visible := true;
+      Text[Value].X := X + 12;
+      Text[Value].Y := Round(Y) + 20;
+      Text[Value].Alpha := Alpha;
+      Text[Value].Visible := true;
+    end;
+  end;
 end;
 
 procedure TScreenPartyQuiz.DrawTeamScores;
@@ -737,6 +842,7 @@ begin
   Renderer.DrawQuad(RenderW div 2 - 145, 40, 0, 290, 43, 0, 0, 0, 0.75);
   if Text[FHint].Visible then Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 132, 0, 0, 0, 0.75)
   else Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 88, 0, 0, 0, 0.75);
+  DrawMisses;
   if FState in [pqOpen, pqTyping, pqReveal] then DrawTeamScores;
   DrawFG;
   Result := true;
