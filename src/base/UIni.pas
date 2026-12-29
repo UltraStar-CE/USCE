@@ -3051,7 +3051,7 @@ begin
   for I := 0 to SongPaths.Count - 1 do
   begin
     Existing := (SongPaths[I] as IPath).GetAbsolutePath.RemovePathDelim;
-    if Root.Equals(Existing, not FileSystem.IsCaseSensitive) or Root.IsChildOf(Existing, false) then
+    if Root.Equals(Existing, not FileSystem.IsCaseSensitive) or SongScanReaches(Existing.AppendPathDelim, Root.AppendPathDelim) then
       Exit(true);
   end;
 end;
