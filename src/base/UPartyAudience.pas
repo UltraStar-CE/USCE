@@ -41,11 +41,14 @@ function AudienceRoundKind: TPartyAudienceKind;
 function OpenAudience(Kind: TPartyAudienceKind; const Targets, Performing: TAudienceLabels;
   DurationMs: integer): boolean;
 procedure CloseAudience;
+procedure SealAudienceVote;
 procedure ReceiveAudience(Message: TJSONObject);
 function AudienceOpen: boolean;
 function AudienceCount(Index: integer): integer;
+function AudienceMedalMax: integer;
 function AudienceSummary: UTF8String;
 function ReactionSummary: UTF8String;
+function SingingNoteSpans(PitchedOnly: boolean = false): TPartyCheerSpans;
 
 var
   RoundCheer: TPartyCheerScore;
@@ -90,7 +93,7 @@ var
   ReceivedFinal: boolean;
   Labels: TAudienceLabels;
   Counts: TAudienceCounts;
-  VoteRoomSeq: integer;
+  VoteRoomSeq, MedalMax: integer;
   BurstText: UTF8String;
   BurstExpiresAt, CheerSnapshotTick: QWord;
   CheerEligible: integer;
@@ -179,6 +182,9 @@ begin
   Packet := TJSONObject.Create(['type', 'party.audience.state', 'phase', 'open',
     'kind', KindName[Kind], 'id', CurrentId, 'durationMs', DurationMs]);
   try
+    // With two teams a single gold pick gives each ballot the same weight.
+    // Older relays already understand a first-choice vote.
+    if Kind = pakVote then Packet.Add('medals', Length(Targets) > 2);
     TargetList := TJSONArray.Create;
     Packet.Add('targets', TargetList);
     for LabelText in Targets do TargetList.Add(LabelText);
@@ -209,9 +215,16 @@ begin
   ReceivedFinal := false;
   Labels := nil;
   Counts := nil;
+  MedalMax := 0;
   BurstText := '';
   CheerBursts := nil;
   ExpiresAt := 0;
+end;
+
+procedure SealAudienceVote;
+begin
+  // Keep the tally used for scoring if a final packet arrives after a disconnect.
+  if CurrentKind = pakVote then ExpiresAt := 0;
 end;
 
 procedure ReceiveAudience(Message: TJSONObject);
@@ -229,6 +242,7 @@ var
 begin
   if (CurrentId = '') or (Message.Get('id', '') <> CurrentId) or
      (Message.Get('kind', '') <> KindName[CurrentKind]) then Exit;
+  if ReceivedFinal or ((CurrentKind = pakVote) and (ExpiresAt = 0)) then Exit;
   if not ReadAudienceCounts(Message, Length(Counts), Values) then Exit;
   if (CurrentKind in [pakReaction, pakCheer]) and (Message.Find('bursts') is TJSONArray) then
     CaptureCheerBursts(Message.Arrays['bursts'], Length(Counts), GetTickCount64, CheerBursts);
@@ -240,6 +254,8 @@ begin
     if Message.Get('closed', false) then CheerEligible := 0;
     Exit;
   end;
+  if CurrentKind = pakVote then
+    MedalMax := Max(MedalMax, AudienceNumber(Message.Find('medalMax'), 0));
   for I := 0 to High(Counts) do
   begin
     N := Values[I];
@@ -276,6 +292,19 @@ begin
   if (Index >= 0) and (Index < Length(Counts)) then Result := Counts[Index];
 end;
 
+function AudienceMedalMax: integer;
+var
+  Count: integer;
+  Total: Int64;
+begin
+  if CurrentKind <> pakVote then Exit(0);
+  if MedalMax > 0 then Exit(MedalMax);
+  // A legacy relay accepts a single first choice from each voter.
+  Total := 0;
+  for Count in Counts do Inc(Total, Count);
+  Result := Min(Total, Int64(High(integer)));
+end;
+
 function AudienceSummary: UTF8String;
 var
   I, Maximum: integer;
@@ -288,10 +317,20 @@ begin
   else Exit;
   if AudienceOpen then
   begin
-    if CurrentKind = pakVote then Exit(Language.Translate('PARTY_AUDIENCE_VOTE_OPEN'));
+    if CurrentKind = pakVote then
+    begin
+      if Length(Labels) = 2 then Title := Language.Translate('PARTY_AUDIENCE_GOLD_OPEN')
+      else Title := Language.Translate('PARTY_AUDIENCE_VOTE_OPEN');
+      Exit(Title + ' ' + IntToStr(Max(Int64(0), Int64(ExpiresAt) - Int64(GetTickCount64) + 499) div 1000) + 's');
+    end;
     Exit(Language.Translate('PARTY_AUDIENCE_TAP_OPEN'));
   end;
-  if not ReceivedFinal then Exit(Language.Translate('PARTY_AUDIENCE_UNAVAILABLE'));
+  if not ReceivedFinal then
+  begin
+    if (CurrentKind <> pakVote) or (AudienceMedalMax = 0) then
+      Exit(Language.Translate('PARTY_AUDIENCE_UNAVAILABLE'));
+    Title := Language.Translate('PARTY_AUDIENCE_PARTIAL');
+  end;
   Maximum := 0;
   Winners := '';
   Tied := false;
@@ -346,7 +385,7 @@ begin
   FWindowId := '';
 end;
 
-function SingingNoteSpans: TPartyCheerSpans;
+function SingingNoteSpans(PitchedOnly: boolean): TPartyCheerSpans;
 var
   Notes: TList<TPartyCheerSpan>;
   Seen: array of boolean;
@@ -368,6 +407,7 @@ begin
         for Note in Line.Notes do
         begin
           if Note.ScoreExcluded or (Note.NoteType = ntFreestyle) or (Note.Duration <= 0) then Continue;
+          if PitchedOnly and IsUnpitchedNote(Note.NoteType) then Continue;
           Span.First := GetTimeFromBeat(Note.StartBeat);
           Span.Last := GetTimeFromBeat(Note.EndBeat);
           Notes.Add(Span);
@@ -384,7 +424,7 @@ var
   Targets: TAudienceLabels;
   I: integer;
 begin
-  if AudienceRoundKind = pakCheer then
+  if AudienceRoundKind in [pakCheer, pakVote] then
   begin
     RoundCheer.Start(SingingNoteSpans, StartTime, LyricsState.TotalTime, Length(Party.RoundTeams));
     SetLength(Targets, Length(Party.RoundTeams));
@@ -449,7 +489,7 @@ begin
     if Playing and (GetTickCount64 >= FNextReactionCheck) then RefreshReactions;
     Exit;
   end;
-  if AudienceRoundKind = pakCheer then
+  if AudienceRoundKind in [pakCheer, pakVote] then
   begin
     AdvanceCheering(LyricsState.GetCurrentTime, Playing);
     Exit;
@@ -509,7 +549,7 @@ begin
   // Reactions span the song. Only challenges depend on a particular phrase.
   // A full restart resets and starts a new window in AnnounceRemoteSongStarted.
   case AudienceRoundKind of
-    pakCheer: RoundCheer.Seek(Position);
+    pakCheer, pakVote: RoundCheer.Seek(Position);
     pakChallenge: Reset;
   end;
 end;
@@ -525,7 +565,7 @@ end;
 
 procedure TSongAudience.Finish(Playing: boolean);
 begin
-  if AudienceRoundKind = pakCheer then AdvanceCheering(LyricsState.GetCurrentTime, Playing);
+  if AudienceRoundKind in [pakCheer, pakVote] then AdvanceCheering(LyricsState.GetCurrentTime, Playing);
   Reset;
 end;
 
