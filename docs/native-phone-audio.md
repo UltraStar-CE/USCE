@@ -97,6 +97,13 @@ packets. Apply uses the measured offset with the current slot and companion trim
 as its reference. Later trim changes adjust that offset. An unmeasured phone or a
 companion without capture timestamps can still use the live PCM path.
 
+Ctrl+M in player setup plays 16 tones over four seconds per attempt. Let the
+active mics hear the game speakers, then apply the measurement. Capture
+offsets are in memory, keyed by the browser's calibration ID (or the player
+ID if unavailable). They survive a song change and a reconnect with the same
+ID. Measure again after restarting USCE or changing the audio setup. The
+automatic digital check alone does not establish a capture-time offset.
+
 ## Comparing phone pitch with the game
 
 After configuring a development checkout, run
@@ -120,8 +127,21 @@ Timed scoring centres an analysis window on the beat, keeping it inside the
 note where possible. Short notes and missing packets can reduce 4096 samples
 to 2048. Recovery can move the centre by 10 or 20 ms either way. Timed gating
 uses complete packets. The uncalibrated FIFO includes partial packets.
-The live comparison searches recent input using two rolling checksums.
-A missing window, including one altered by loss concealment, is inconclusive.
+The updated native receiver returns the source sample cursor with each
+owner-checked read. An older receiver can still score PCM but cannot run this
+comparison. The game previews the upcoming timed window using the same note
+and tempo calculations as scoring. The phone prepares a decision from the
+original capture timestamps and returns it for diagnostics. It never uses the
+phone music player's position. The game still selects the final window.
+
+Prepared counts reusable early decisions. Revised counts previews that need
+a new calculation after a clock correction or recovery. On time counts exact
+replies that reached the game before it reported the result. A missing preview
+can still be evaluated after the fact. The final comparison checks the source
+cursor, two sample checksums, gate and detector outputs. The checksums never
+choose the samples. For FIFO, the phone reproduces the game's read cursor and
+inserted silence. This checks parity under the same delivery conditions, not
+acoustic alignment. Keep PCM active for unmeasured phones.
 
 If the relay is working but native audio initialization failed, the game
 accepts phone CAMDF results at 10 ms intervals. It uses the nearest centre

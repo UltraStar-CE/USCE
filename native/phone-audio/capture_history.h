@@ -1,5 +1,6 @@
 #pragma once
 #include "pcm_queue.h"
+#include "phone_audio.h"
 #include <array>
 
 // Bounded retained PCM, indexed by captured time in the game clock domain.
@@ -96,7 +97,8 @@ public:
     return update;
   }
 
-  bool read(int64_t targetEndUs, int16_t *out, uint32_t count, Gate *gate = nullptr) {
+  bool read(int64_t targetEndUs, int16_t *out, uint32_t count, Gate *gate = nullptr,
+            usce_pa_cursor *cursor = nullptr) {
     if (!out || !count || count > 4096 || targetEndUs <= 0) return false;
     const Packet *end = nullptr;
     int64_t best = 7001;
@@ -127,6 +129,8 @@ public:
       const auto &prev = packets[(end->sequence - i) % packetCount];
       if (!contiguous(prev, next)) return false;
     }
+    if (cursor) *cursor = {end->firstSample + samplesPerPacket - skip, end->captureEpoch,
+                           bracketEnd ? 0u : 1u};
     bool unknown = false, above = false, recoverable = false;
     for (uint32_t remaining = count, i = 0; remaining != 0; ++i) {
       const auto &packet = packets[(end->sequence - i) % packetCount];

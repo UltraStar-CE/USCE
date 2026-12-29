@@ -14,6 +14,14 @@ const
   PhoneGateRecoverable = 3;
 
 type
+  TPhoneCursor = record
+    EndSample, Epoch, Flags: LongWord;
+  end;
+  PPhoneCursor = ^TPhoneCursor;
+  TPaPollCursor = function(Context: pointer; ExpectedId: PAnsiChar; Samples: pointer;
+    Capacity: longint; Generation: PLongWord; Gates: PByte; Cursor: PPhoneCursor): longint; cdecl;
+  TPaWindowCursor = function(Context: pointer; ExpectedId: PAnsiChar; EndHostUs: Int64;
+    Samples: pointer; Count: LongWord; Gate: PLongInt; Cursor: PPhoneCursor): longint; cdecl;
   TPaCreate = function(Url, Ice: PAnsiChar): pointer; cdecl;
   TPaDestroy = procedure(Context: pointer); cdecl;
   TPaPoll = function(Context: pointer; Samples: pointer; Capacity: longint): longint; cdecl;
@@ -47,6 +55,8 @@ type
     FPollGates: TPaPollGates;
     FCaptureWindow: TPaCaptureWindow;
     FCaptureWindowGate: TPaCaptureWindowGate;
+    FPollCursor: TPaPollCursor;
+    FWindowCursor: TPaWindowCursor;
     FPollOwner: TPaPollOwner;
     FCaptureWindowOwner: TPaCaptureWindowOwner;
     FPollCalibration: TPaPoll;
@@ -63,10 +73,13 @@ type
     procedure Stop;
     function Poll(Samples: pointer; Capacity: integer; PlayerIndex: integer = 0): integer; overload;
     function Poll(Samples: pointer; Capacity, PlayerIndex: integer;
-      out Generation: LongWord; Gates: PByte = nil; const ExpectedId: UTF8String = ''): integer; overload;
+      out Generation: LongWord; Gates: PByte = nil; const ExpectedId: UTF8String = '';
+      Cursor: PPhoneCursor = nil): integer; overload;
     function ReadCaptureWindow(PlayerIndex: integer; EndHostUs: Int64;
-      Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String = ''): boolean;
+      Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String = '';
+      Cursor: PPhoneCursor = nil): boolean;
     function SupportsOwnerChecks: boolean;
+    function SupportsPitchCursor: boolean;
     function SupportsCaptureTimestamps: boolean;
     function SupportsPhoneThreshold: boolean;
     function PollCalibration(Samples: pointer; Capacity: integer; PlayerIndex: integer): integer;
@@ -132,6 +145,8 @@ begin
     FPollGates := TPaPollGates(GetProcedureAddress(FLibrary, 'usce_pa_poll_gates'));
     FCaptureWindow := TPaCaptureWindow(GetProcedureAddress(FLibrary, 'usce_pa_capture_window'));
     FCaptureWindowGate := TPaCaptureWindowGate(GetProcedureAddress(FLibrary, 'usce_pa_capture_window_gate'));
+    FPollCursor := TPaPollCursor(GetProcedureAddress(FLibrary, 'usce_pa_poll_cursor'));
+    FWindowCursor := TPaWindowCursor(GetProcedureAddress(FLibrary, 'usce_pa_window_cursor'));
     FPollOwner := TPaPollOwner(GetProcedureAddress(FLibrary, 'usce_pa_poll_owner'));
     FCaptureWindowOwner := TPaCaptureWindowOwner(GetProcedureAddress(FLibrary, 'usce_pa_capture_window_owner'));
     FPollCalibration := TPaPoll(GetProcedureAddress(FLibrary, 'usce_pa_poll_calibration'));
@@ -197,12 +212,13 @@ begin
 end;
 
 function TPhoneAudio.Poll(Samples: pointer; Capacity, PlayerIndex: integer;
-  out Generation: LongWord; Gates: PByte; const ExpectedId: UTF8String): integer;
+  out Generation: LongWord; Gates: PByte; const ExpectedId: UTF8String; Cursor: PPhoneCursor): integer;
 var Buffer: array[0..131071] of AnsiChar;
     I, Count: integer;
 begin
   if ExpectedId = '' then Result := 0 else Result := -1;
   Generation := 0;
+  if Cursor <> nil then Cursor^ := Default(TPhoneCursor);
   if Enabled and (PlayerIndex >= 0) and (PlayerIndex <= High(FContexts)) and
     (FContexts[PlayerIndex] <> nil) then
   begin
@@ -210,7 +226,9 @@ begin
     if ExpectedId <> '' then
     begin
       if not SupportsOwnerChecks then Exit;
-      Result := FPollOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId), Samples, Capacity, @Generation, Gates);
+      if (Cursor <> nil) and Assigned(FPollCursor) and (Capacity mod 480 = 0) then
+        Result := FPollCursor(FContexts[PlayerIndex], PAnsiChar(ExpectedId), Samples, Capacity, @Generation, Gates, Cursor)
+      else Result := FPollOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId), Samples, Capacity, @Generation, Gates);
     end
     else if (Gates <> nil) and Assigned(FPollGates) then
       Result := FPollGates(FContexts[PlayerIndex], Samples, Capacity, @Generation, Gates)
@@ -238,20 +256,29 @@ begin
   Result := SupportsCaptureTimestamps and Assigned(FCaptureWindowGate) and Assigned(FPollGates);
 end;
 
+function TPhoneAudio.SupportsPitchCursor: boolean;
+begin
+  Result := SupportsOwnerChecks and Assigned(FWindowCursor) and Assigned(FPollCursor);
+end;
+
 function TPhoneAudio.SupportsOwnerChecks: boolean;
 begin
   Result := Enabled and Assigned(FPollOwner) and Assigned(FCaptureWindowOwner);
 end;
 
 function TPhoneAudio.ReadCaptureWindow(PlayerIndex: integer; EndHostUs: Int64;
-  Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String): boolean;
+  Samples: pointer; Count: LongWord; out Gate: LongInt; const ExpectedId: UTF8String; Cursor: PPhoneCursor): boolean;
 begin
+  if Cursor <> nil then Cursor^ := Default(TPhoneCursor);
   Gate := PhoneGateUnknown;
   if not SupportsCaptureTimestamps or (PlayerIndex < 0) or
     (PlayerIndex > High(FContexts)) or (FContexts[PlayerIndex] = nil) then Exit(false);
   if ExpectedId <> '' then
   begin
     if not SupportsOwnerChecks then Exit(false);
+    if (Cursor <> nil) and Assigned(FWindowCursor) then
+      Exit(FWindowCursor(FContexts[PlayerIndex], PAnsiChar(ExpectedId),
+        EndHostUs, Samples, Count, @Gate, Cursor) = 1);
     Result := FCaptureWindowOwner(FContexts[PlayerIndex], PAnsiChar(ExpectedId),
       EndHostUs, Samples, Count, @Gate) = 1;
   end
