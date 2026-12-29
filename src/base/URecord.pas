@@ -165,7 +165,7 @@ type
       function NeedsPhonePreview(PlayerIndex, Beat: integer): boolean;
       procedure PreviewPhoneWindow(PlayerIndex, Beat: integer; CenterHostUs: Int64; Count: integer; MeasurePhone: boolean);
       function AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer = 0;
-        MeasurePhone: boolean = false; Beat: integer = -1): boolean;
+        MeasurePhone: boolean = false; Beat: integer = -1; FrameHostUs: Int64 = 0): boolean;
       function AnalyzeOwnedChoirWindow(PlayerIndex: integer; const ExpectedOwner: UTF8String;
         CenterHostUs: Int64; out Rms, PitchClass: integer): boolean;
       // Experimental native phone input, mono S16 at 48 kHz. Main thread only.
@@ -1044,7 +1044,10 @@ begin
 end;
 
 function TCaptureBuffer.AnalyzePhoneWindow(PlayerIndex: integer; CenterHostUs: Int64; WindowSamples: integer;
-  MeasurePhone: boolean; Beat: integer): boolean;
+  MeasurePhone: boolean; Beat: integer; FrameHostUs: Int64): boolean;
+const
+  // Give an incomplete window three 10 ms packets to fill on early polls.
+  RecoveryGraceUs = 30000;
 var Window: array[0..4095] of SmallInt;
     Count: integer;
     Gate: LongInt;
@@ -1060,6 +1063,10 @@ var Window: array[0..4095] of SmallInt;
       Result := PhoneAudio.ReadCaptureWindow(PlayerIndex, EndUs,
         @Window[Length(Window) - Count], Count, Gate, ExpectedOwner, @Cursor);
       if Result and (ExpectedOwner <> DebugOwner) then DebugOwner := '';
+    end;
+    function WaitForWindow: boolean;
+    begin
+      Result := (FrameHostUs > 0) and (FrameHostUs < EndUs + RecoveryGraceUs);
     end;
 begin
   Result := false;
@@ -1080,11 +1087,14 @@ begin
     DebugOwner := RemoteBridgeIPC.PitchDebugOwner(PlayerIndex);
   if not ReadWindow then
   begin
-    // Use a shorter contiguous window when the usual window crosses a hole.
-    if Count <> Length(Window) then Exit;
+    // The short window ends 21 ms earlier. Do not mistake pending audio for
+    // packet loss. At the scoring deadline FrameHostUs is zero, so recovery
+    // remains immediate even if the stream stopped.
+    if WaitForWindow or (Count <> Length(Window)) then Exit;
     Count := Length(Window) div 2;
     if not ReadWindow then Exit;
   end;
+  if (Cursor.Flags <> 0) and WaitForWindow then Exit;
   if (Beat >= 0) and PhoneTiming.Ready and (PhoneTiming.Epoch <> Cursor.Epoch) then Exit;
   AnalyzeSamples(Window, Count, PhonePcmSampleRate, 1, Gate, MeasurePhone);
   if DebugOwner <> '' then ReportPhonePitch(Window, Count, Gate, PlayerIndex, Beat, MeasurePhone, true, DebugOwner, Cursor, EndUs);

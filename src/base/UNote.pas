@@ -1576,7 +1576,7 @@ begin
         if EarlyReady then
         begin
           UsedTimedWindow := CurrentSound.AnalyzePhoneWindow(PlayerIndex, CaptureCenterForBeat(ActualBeat),
-            WindowSamples, MeasurePhoneBoost, ActualBeat);
+            WindowSamples, MeasurePhoneBoost, ActualBeat, LyricsState.FrameHostUs);
           if not UsedTimedWindow then
           begin
             // Keep the cursor on the first pending beat. A later frame

@@ -212,9 +212,23 @@ begin
       PhonePitch := Phone.ToneAbs mod 12;
       Check((UsbPitch = 33 mod 12) and (PhonePitch = 36 mod 12), '440 Hz and 523 Hz must land in their own slots');
       if Bound then
+      begin
         Check(Phone.AnalyzePhoneWindow(1, StartUs + 79000, 2048) and
           Phone.ToneValid and (Phone.ToneAbs mod 12 = PhonePitch),
           'The checked timestamped scoring window must get the bound phone pitch');
+        // History ends at 120 ms. The full window needs 133 ms, the short
+        // one only 111 ms. At 125 ms the full window is still in flight.
+        Check(not Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, -1, StartUs + 125000),
+          'Early polling must not shorten a window while the last samples are pending');
+        Check(not Phone.AnalyzePhoneWindow(1, StartUs + 81000, 4096, false, -1, StartUs + 125000),
+          'Early polling must not snap the end to the previous packet');
+        Check(Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096, false, -1, StartUs + 170000),
+          'A missing packet must still allow short-window recovery');
+        Check(Phone.AnalyzePhoneWindow(1, StartUs + 90000, 4096),
+          'Deadline reads must recover immediately');
+        Check(Phone.AnalyzePhoneWindow(1, StartUs + 75000, 4096, false, -1, StartUs + 125000),
+          'A complete window must be scored without an extra wait');
+      end;
 
       for I := 13 to 24 do SendPhone(2, I, 'impostor', 659.2551138);
       for I := 25 to 36 do SendPhone(1, I, 'phone', 659.2551138);
