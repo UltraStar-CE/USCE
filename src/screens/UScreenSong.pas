@@ -2189,7 +2189,7 @@ end;
 constructor TScreenSong.Create;
 var
   I, Num, Padding: integer;
-  Icon: TSongIcon;
+  Icon: TSongSymbol;
   ArtistBottom, RowBottom: integer;
   StaticY: real;
 
@@ -2227,7 +2227,7 @@ begin
   TextCat := AddText(Theme.Song.TextCat);
   StaticCat :=  AddStatic(Theme.Song.StaticCat);
 
-  for Icon := Low(TSongIcon) to High(TSongIcon) do
+  for Icon := Low(TSongSymbol) to High(TSongSymbol) do
     IconTextures[Icon] := CreateSongIcon(Icon);
 
   //Show Scores
@@ -2669,8 +2669,6 @@ begin
 
     if (TSongMenuMode(Ini.SongMenu) <> smList) then
     begin
-      SongIcons.Update(CatSongs.Song[Interaction], 1);
-
       // Set texts
       Text[TextArtist].Size := Theme.Song.TextArtist.Size; // reset in case it was previously decreased by a too long artist
       Text[TextArtist].Text := CatSongs.Song[Interaction].Artist;
@@ -2746,6 +2744,12 @@ begin
     end
     else
       Text[TextNumber].Text := IntToStr(Interaction+1) + '/' + IntToStr(Length(CatSongs.Song));
+
+    if TSongMenuMode(Ini.SongMenu) <> smList then
+    begin
+      SongIcons.Update(CatSongs.Song[Interaction], 1, Text[TextNumber]);
+      Text[TextYear].X := SongIcons.YearX;
+    end;
   end
   else
   begin
@@ -3567,9 +3571,9 @@ begin
 end;
 
 destructor TScreenSong.Destroy;
-var Icon: TSongIcon;
+var Icon: TSongSymbol;
 begin
-  for Icon := Low(TSongIcon) to High(TSongIcon) do IconTextures[Icon].Free;
+  for Icon := Low(TSongSymbol) to High(TSongSymbol) do IconTextures[Icon].Free;
   FPartySongPool.Free;
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
   if Assigned(VideoPreviewLoad) then VideoPreviewLoad.Cancel;
