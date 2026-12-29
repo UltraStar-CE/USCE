@@ -84778,6 +84778,551 @@
         "source": "https://redirect.github.com/StupidHobbit/USDX/commit/e02823edb0bcc6dc1bdefa285359a91040fbc388",
         "delta": []
       }
+    },
+    {
+      "repository": "RobinL/USDX",
+      "branch": "sing-note-labels",
+      "head": "f273a6da83d70fa7342fc2644a8c334fbfbc7c32",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...f273a6da83d70fa7342fc2644a8c334fbfbc7c32",
+      "novelCommits": [
+        {
+          "sha": "f273a6da83d70fa7342fc2644a8c334fbfbc7c32",
+          "title": "Show pitch names and octaves on target bars while singing",
+          "author": "Robin Linacre",
+          "authoredAt": "2026-12-29T14:38:57Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "f273a6da83d70fa7342fc2644a8c334fbfbc7c32",
+          "title": "Show pitch names and octaves on target bars while singing",
+          "author": "Robin Linacre",
+          "authoredAt": "2026-12-29T14:38:57Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "f273a6da83d70fa7342fc2644a8c334fbfbc7c32",
+          "title": "Show pitch names and octaves on target bars while singing",
+          "author": "Robin Linacre",
+          "authoredAt": "2026-12-29T14:38:57Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "neuronacrea/USDX",
+      "branch": "ci/read-only-token",
+      "head": "f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
+      "novelCommits": [
+        {
+          "sha": "f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
+          "title": "CI: restrict GITHUB_TOKEN to read-only",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
+          "title": "CI: restrict GITHUB_TOKEN to read-only",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
+          "title": "CI: restrict GITHUB_TOKEN to read-only",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "neuronacrea/USDX",
+      "branch": "feat/lua-plugin-sandbox",
+      "head": "4d504e85ba6f10e491d529f6276ff4bdb12f14f1",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...4d504e85ba6f10e491d529f6276ff4bdb12f14f1",
+      "novelCommits": [
+        {
+          "sha": "4d504e85ba6f10e491d529f6276ff4bdb12f14f1",
+          "title": "Sandbox Lua plugins",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "4d504e85ba6f10e491d529f6276ff4bdb12f14f1",
+          "title": "Sandbox Lua plugins",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "4d504e85ba6f10e491d529f6276ff4bdb12f14f1",
+          "title": "Sandbox Lua plugins",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "neuronacrea/USDX",
+      "branch": "fix/duet-marker-crash",
+      "head": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+      "novelCommits": [
+        {
+          "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+          "title": "Fix crash on songs with inconsistent duet markers",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:22Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+          "title": "Fix crash on songs with inconsistent duet markers",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:22Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+          "title": "Fix crash on songs with inconsistent duet markers",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:22Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "neuronacrea/USDX",
+      "branch": "fix/song-path-traversal",
+      "head": "37e7016f2f1d8d06bba9c16a8244c5c22291ae02",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...37e7016f2f1d8d06bba9c16a8244c5c22291ae02",
+      "novelCommits": [
+        {
+          "sha": "37e7016f2f1d8d06bba9c16a8244c5c22291ae02",
+          "title": "Ignore song media references outside the song folder",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "37e7016f2f1d8d06bba9c16a8244c5c22291ae02",
+          "title": "Ignore song media references outside the song folder",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "37e7016f2f1d8d06bba9c16a8244c5c22291ae02",
+          "title": "Ignore song media references outside the song folder",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "neuronacrea/USDX",
+      "branch": "macos/hardened-runtime",
+      "head": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 2,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...769ba39bac63064f7f81fcf66cee4a57164bb00f",
+      "novelCommits": [
+        {
+          "sha": "242bab2761104462087426a6e012410a568d0c6d",
+          "title": "macOS: sign with hardened runtime and strip build rpaths",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        },
+        {
+          "sha": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
+          "title": "macOS: move LICENSE into the bundle resources",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T05:28:00Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "242bab2761104462087426a6e012410a568d0c6d",
+          "title": "macOS: sign with hardened runtime and strip build rpaths",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        },
+        {
+          "sha": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
+          "title": "macOS: move LICENSE into the bundle resources",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T05:28:00Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "242bab2761104462087426a6e012410a568d0c6d",
+          "title": "macOS: sign with hardened runtime and strip build rpaths",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T04:32:23Z"
+        },
+        {
+          "sha": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
+          "title": "macOS: move LICENSE into the bundle resources",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T05:28:00Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "neuronacrea/USDX",
+      "branch": "macos/license-in-resources",
+      "head": "781f576b6c7895cc4c58821ed9e6810fa9742428",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...781f576b6c7895cc4c58821ed9e6810fa9742428",
+      "novelCommits": [
+        {
+          "sha": "781f576b6c7895cc4c58821ed9e6810fa9742428",
+          "title": "macOS: move LICENSE into the bundle resources",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T05:28:00Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "781f576b6c7895cc4c58821ed9e6810fa9742428",
+          "title": "macOS: move LICENSE into the bundle resources",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T05:28:00Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "781f576b6c7895cc4c58821ed9e6810fa9742428",
+          "title": "macOS: move LICENSE into the bundle resources",
+          "author": "neuronacrea",
+          "authoredAt": "2026-12-29T05:28:00Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "luftdieb/USDX",
+      "branch": "master",
+      "head": "8135387f55f6b0551e256413e1d209df3dcc49a1",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 4,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...8135387f55f6b0551e256413e1d209df3dcc49a1",
+      "novelCommits": [
+        {
+          "sha": "080871f46f154d27e133d9a7f184cee5e392d41f",
+          "title": "feat: show album in the roulette song menu",
+          "author": "luftdieb",
+          "authoredAt": "2026-11-22T19:40:58Z"
+        },
+        {
+          "sha": "57ec2aff3d8163ee12c8ce98e9d15844026a6e3d",
+          "title": "feat: add subfolder navigation to song selection",
+          "author": "luftdieb",
+          "authoredAt": "2026-11-22T21:03:56Z"
+        },
+        {
+          "sha": "5461923ff177c5c49d9898be8210c080d3b59569",
+          "title": "feat(audio): add playback rate support",
+          "author": "luftdieb",
+          "authoredAt": "2026-12-28T22:54:17Z"
+        },
+        {
+          "sha": "8135387f55f6b0551e256413e1d209df3dcc49a1",
+          "title": "feat(sing): add arrow key seeking and hold-to-fast-forward",
+          "author": "luftdieb",
+          "authoredAt": "2026-12-28T22:54:17Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "080871f46f154d27e133d9a7f184cee5e392d41f",
+          "title": "feat: show album in the roulette song menu",
+          "author": "luftdieb",
+          "authoredAt": "2026-11-22T19:40:58Z"
+        },
+        {
+          "sha": "57ec2aff3d8163ee12c8ce98e9d15844026a6e3d",
+          "title": "feat: add subfolder navigation to song selection",
+          "author": "luftdieb",
+          "authoredAt": "2026-11-22T21:03:56Z"
+        },
+        {
+          "sha": "5461923ff177c5c49d9898be8210c080d3b59569",
+          "title": "feat(audio): add playback rate support",
+          "author": "luftdieb",
+          "authoredAt": "2026-12-28T22:54:17Z"
+        },
+        {
+          "sha": "8135387f55f6b0551e256413e1d209df3dcc49a1",
+          "title": "feat(sing): add arrow key seeking and hold-to-fast-forward",
+          "author": "luftdieb",
+          "authoredAt": "2026-12-28T22:54:17Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "080871f46f154d27e133d9a7f184cee5e392d41f",
+          "title": "feat: show album in the roulette song menu",
+          "author": "luftdieb",
+          "authoredAt": "2026-11-22T19:40:58Z"
+        },
+        {
+          "sha": "57ec2aff3d8163ee12c8ce98e9d15844026a6e3d",
+          "title": "feat: add subfolder navigation to song selection",
+          "author": "luftdieb",
+          "authoredAt": "2026-11-22T21:03:56Z"
+        },
+        {
+          "sha": "5461923ff177c5c49d9898be8210c080d3b59569",
+          "title": "feat(audio): add playback rate support",
+          "author": "luftdieb",
+          "authoredAt": "2026-12-28T22:54:17Z"
+        },
+        {
+          "sha": "8135387f55f6b0551e256413e1d209df3dcc49a1",
+          "title": "feat(sing): add arrow key seeking and hold-to-fast-forward",
+          "author": "luftdieb",
+          "authoredAt": "2026-12-28T22:54:17Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "Supergecki/USDX",
+      "branch": "patch-1",
+      "head": "20373f610d50cbebf496d926529c855c2035559c",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...20373f610d50cbebf496d926529c855c2035559c",
+      "novelCommits": [
+        {
+          "sha": "20373f610d50cbebf496d926529c855c2035559c",
+          "title": "Fix typos in German translations",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-28T20:17:46Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "20373f610d50cbebf496d926529c855c2035559c",
+          "title": "Fix typos in German translations",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-28T20:17:46Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "20373f610d50cbebf496d926529c855c2035559c",
+          "title": "Fix typos in German translations",
+          "author": "Supergecki",
+          "authoredAt": "2026-12-28T20:17:46Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "akdezgas/USDX",
+      "branch": "feature/party-tictactoe",
+      "head": "e1f02c023662602fe1affff9d2bad9013416c83d",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...e1f02c023662602fe1affff9d2bad9013416c83d",
+      "novelCommits": [
+        {
+          "sha": "e1f02c023662602fe1affff9d2bad9013416c83d",
+          "title": "Add Tic Tac Toe party mode",
+          "author": "akdezgas",
+          "authoredAt": "2026-12-28T17:28:47Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "e1f02c023662602fe1affff9d2bad9013416c83d",
+          "title": "Add Tic Tac Toe party mode",
+          "author": "akdezgas",
+          "authoredAt": "2026-12-28T17:28:47Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "e1f02c023662602fe1affff9d2bad9013416c83d",
+          "title": "Add Tic Tac Toe party mode",
+          "author": "akdezgas",
+          "authoredAt": "2026-12-28T17:28:47Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "Gacek56/USDX",
+      "branch": "generated-letter-covers",
+      "head": "686b10ce72b140311046f815479bc383c68e1eee",
+      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
+      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
+      "comparisonKind": "outside-usce",
+      "ahead": 1,
+      "behind": 1311,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...686b10ce72b140311046f815479bc383c68e1eee",
+      "novelCommits": [
+        {
+          "sha": "686b10ce72b140311046f815479bc383c68e1eee",
+          "title": "Draw the letters of the category covers instead of shipping images",
+          "author": "claude",
+          "authoredAt": "2026-12-28T17:08:34Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "686b10ce72b140311046f815479bc383c68e1eee",
+          "title": "Draw the letters of the category covers instead of shipping images",
+          "author": "claude",
+          "authoredAt": "2026-12-28T17:08:34Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "686b10ce72b140311046f815479bc383c68e1eee",
+          "title": "Draw the letters of the category covers instead of shipping images",
+          "author": "claude",
+          "authoredAt": "2026-12-28T17:08:34Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
     }
   ],
   "unavailableForks": []
