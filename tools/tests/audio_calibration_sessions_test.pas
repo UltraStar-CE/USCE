@@ -63,6 +63,8 @@ begin
       Effective := Sessions.EffectivePlayerDelay(Lane, 140, 20);
       Assert(140 + Effective = Fitted + 20, 'Global delay must not be applied twice');
       Assert(Sessions.EffectivePlayerDelay(Lane, 0, 20) = Fitted + 20);
+      Assert(Sessions.HasCalibration(Lane, 'p'+IntToStr(Lane)));
+      Assert(not Sessions.HasCalibration(Lane, 'replacement'));
       Assert(140 + Sessions.EffectivePlayerDelay(Lane, 140, -20) = Fitted - 20,
         'A negative trim must reduce compensation without adding the global baseline');
       Assert(Sessions.EffectivePlayerDelay(Lane, 0, -20) = Fitted - 20);
@@ -74,6 +76,7 @@ begin
         Sessions.Cancel(Lane, 'p0', 'old-trial');
         Assert(Sessions.EffectivePlayerDelay(Lane, 0, 20) = Fitted + 20);
         Sessions.Cancel(Lane, 'p0', 'trial0');
+        Assert(not Sessions.HasCalibration(Lane, 'p0'));
         Assert(Sessions.EffectivePlayerDelay(Lane, 140, 20) = 20,
           'Only matching owner/session cancellation may invalidate compensation');
         Assert(Sessions.Queue(Lane, 'p0', 'new-input', 0, StartUs + 5000000),

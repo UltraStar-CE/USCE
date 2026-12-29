@@ -32,6 +32,7 @@ type
     procedure Observe(Index: integer; NowUs: int64; Tone: integer; Valid: boolean);
     procedure Cancel(Index: integer; const PlayerId, RequestId: UTF8String);
     function EffectivePlayerDelay(Index, GlobalDelayMs, ManualTrimMs: integer): integer;
+    function HasCalibration(Index: integer; const OwnerId: UTF8String): boolean;
     function CaptureOffset(const PlayerId: UTF8String; TrimMs: integer = 0): integer;
     procedure SetCaptureOffset(const PlayerId: UTF8String; OffsetMs: integer; TrimMs: integer = 0);
   end;
@@ -186,6 +187,15 @@ begin
     FLanes[Index].Active := false;
     FLanes[Index].Calibrated := false;
     FLanes[Index].LastRequestUs := 0; // A restarted input need not wait for the cancelled session's cooldown.
+  finally LeaveCriticalSection(FLock); end;
+end;
+
+function TAudioCalibrationSessions.HasCalibration(Index: integer; const OwnerId: UTF8String): boolean;
+begin
+  if (Index < 0) or (Index > High(FLanes)) then Exit(false);
+  EnterCriticalSection(FLock);
+  try
+    Result := FLanes[Index].Calibrated and (FLanes[Index].Owner = OwnerId);
   finally LeaveCriticalSection(FLock); end;
 end;
 
