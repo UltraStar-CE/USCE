@@ -2,11 +2,10 @@ name: GetMac USCE connection test
 on:
   push:
     branches: [ci/getmac-sequoia-probe]
-permissions: {}
+permissions: {contents: read}
 jobs:
   probe:
-    runs-on:
-      group: Default
+    runs-on: getmac-sequoia
     timeout-minutes: 1
     steps:
       - run: |
