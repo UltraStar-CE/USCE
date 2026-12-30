@@ -52,6 +52,8 @@ function SDLGetAudioDeviceSpec(Index: integer; IsCapture: boolean; out Spec: TSD
 
 {** e.g. 's16le 2ch 44100Hz', 'unknown format' if nothing is known. *}
 function SDLAudioSpecToStr(const Spec: TSDL_AudioSpec): string;
+function SDLDefaultDeviceInfo(IsCapture: boolean): UTF8String;
+
 
 {**
  * Logs the SDL versions and audio drivers, then the default device and all
@@ -190,22 +192,50 @@ begin
     Result := Result + ' ' + IntToStr(Spec.freq) + 'Hz';
 end;
 
-procedure LogSDLAudioInfo(IsCapture: boolean);
-const
-  LogArea = 'SDL Audio';
+function SDLDefaultDeviceInfo(IsCapture: boolean): UTF8String;
 type
   TGetDefaultAudioInfo = function(Name: PPAnsiChar; Spec: PSDL_AudioSpec; Capture: integer): integer; cdecl;
   TSDLFree = procedure(Value: Pointer); cdecl;
+var
+  Spec: TSDL_AudioSpec;
+  DefaultName: PAnsiChar;
+  Handle: Pointer;
+  GetDefault: TGetDefaultAudioInfo;
+  FreeSDL: TSDLFree;
+begin
+  Result := '';
+  Handle := OpenSDLRuntime;
+  if Handle <> nil then
+  try
+    GetDefault := TGetDefaultAudioInfo(SDL_LoadFunction(Handle, 'SDL_GetDefaultAudioInfo'));
+    FreeSDL := TSDLFree(SDL_LoadFunction(Handle, 'SDL_free'));
+    if Assigned(GetDefault) and Assigned(FreeSDL) then
+    begin
+      DefaultName := nil;
+      FillChar(Spec, SizeOf(Spec), 0);
+      try
+        if (GetDefault(@DefaultName, @Spec, Ord(IsCapture)) = 0) and
+           (DefaultName <> nil) and (DefaultName^ <> #0) then
+          Result := Format('"%s", %s', [string(DefaultName), SDLAudioSpecToStr(Spec)]);
+      finally
+        if DefaultName <> nil then FreeSDL(DefaultName);
+      end;
+    end;
+  finally
+    SDL_UnloadObject(Handle);
+  end;
+end;
+
+procedure LogSDLAudioInfo(IsCapture: boolean);
+const
+  LogArea = 'SDL Audio';
 var
   i:          integer;
   Drivers:    string;
   Direction:  string;
   Count:      integer;
   Spec:       TSDL_AudioSpec;
-  DefaultName: PAnsiChar;
-  Handle: Pointer;
-  GetDefault: TGetDefaultAudioInfo;
-  FreeSDL: TSDLFree;
+  Info: UTF8String;
 begin
   if IsCapture then
     Direction := 'capture'
@@ -223,23 +253,8 @@ begin
       [VersionIntToStr(SDLLinkedVersionInt()), VersionIntToStr(SDL2_VERSION_INT),
        Direction, SDL_GetCurrentAudioDriver(), Drivers]), LogArea);
 
-  Handle := OpenSDLRuntime;
-  if Handle <> nil then
-  try
-    GetDefault := TGetDefaultAudioInfo(SDL_LoadFunction(Handle, 'SDL_GetDefaultAudioInfo'));
-    FreeSDL := TSDLFree(SDL_LoadFunction(Handle, 'SDL_free'));
-    if Assigned(GetDefault) and Assigned(FreeSDL) then
-    begin
-      DefaultName := nil;
-      FillChar(Spec, SizeOf(Spec), 0);
-      if GetDefault(@DefaultName, @Spec, Ord(IsCapture)) = 0 then
-        Log.LogInfo(Format('Default %s device: "%s", %s',
-          [Direction, string(DefaultName), SDLAudioSpecToStr(Spec)]), LogArea);
-      if DefaultName <> nil then FreeSDL(DefaultName);
-    end;
-  finally
-    SDL_UnloadObject(Handle);
-  end;
+  Info := SDLDefaultDeviceInfo(IsCapture);
+  if Info <> '' then Log.LogInfo('Default ' + Direction + ' device: ' + Info, LogArea);
 
   Count := SDL_GetNumAudioDevices(Ord(IsCapture));
   for i := 0 to Count - 1 do

@@ -96,7 +96,7 @@ type
     FCompare, FRecover: array[0..MaxPhoneMicSlots-1] of boolean;
     // -192..-129 are level readings, -128..-1 alignment probes, 0..63 chart beats.
     FRecovery: array[0..MaxPhoneMicSlots-1, -192..63] of TRecoveryWindow;
-    FRecent: array[0..MaxPhoneMicSlots-1] of TPreparedPitch;
+    FLatestProbe, FRecent: array[0..MaxPhoneMicSlots-1] of TPreparedPitch;
     FNextRecovery: Int64;
     FPrepared: array[0..MaxPhoneMicSlots-1, 0..63] of TPreparedPitch;
     FPreparedNext: array[0..MaxPhoneMicSlots-1] of integer;
@@ -147,7 +147,7 @@ type
     procedure SendJsonMessage(const JsonMessage: string);
     function PitchDebugOwner(PlayerIndex: integer): UTF8String;
     function RecentPitch(Index: integer; const Owner: UTF8String; out Decision: TPreparedPitch;
-      EndUs: Int64 = 0): boolean;
+      EndUs: Int64 = 0; ProbeAgeMs: integer = 0): boolean;
     function CanRecoverPitch(Index: integer; const Owner: UTF8String; PrimaryOnly: boolean = false): boolean;
     function RecoverPitch(Index, Beat, Count: integer; const Owner: UTF8String;
       Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch): boolean;
@@ -438,6 +438,7 @@ begin
   try
     Inc(FPitchSession[PlayerIndex]);
     FRecent[PlayerIndex] := Default(TPreparedPitch);
+    FLatestProbe[PlayerIndex] := Default(TPreparedPitch);
     FillChar(FPrepared[PlayerIndex], SizeOf(FPrepared[PlayerIndex]), 0);
     if Enabled then
     begin
@@ -480,7 +481,7 @@ begin
 end;
 
 function TRemoteBridgeIPC.RecentPitch(Index: integer; const Owner: UTF8String;
-  out Decision: TPreparedPitch; EndUs: Int64): boolean;
+  out Decision: TPreparedPitch; EndUs: Int64; ProbeAgeMs: integer): boolean;
 var
   I: integer;
 begin
@@ -490,6 +491,14 @@ begin
   try
     if not FConnected or (FPitchOwners[Index] <> Owner) or
        (RemoteInputProcessor.AssignedPlayerId(Index) <> Owner) then Exit;
+    // A delayed alignment reply can establish capture identity without
+    // presenting a stale pitch on the live microphone meter.
+    if ProbeAgeMs > 0 then
+    begin
+      Decision := FLatestProbe[Index];
+      Exit((Decision.ReceivedAt <> 0) and (Decision.Epoch <> 0) and
+        (Decision.TargetEndUs >= (Int64(GetTickCount64) - ProbeAgeMs) * 1000));
+    end;
     Decision := FRecent[Index];
     if (Decision.ReceivedAt = 0) or (Decision.TargetEndUs < Int64(GetTickCount64)*1000 - 300000) then Exit;
     if EndUs = 0 then Exit(true);
@@ -596,6 +605,9 @@ begin
            (W^.Beat = Reply.Beat) and (W^.Count = Reply.Count) and (W^.Reply.ReceivedAt = 0) then
         begin
           W^.Reply := Reply;
+          if (Reply.Beat < 0) and (Reply.Epoch <> 0) and
+             (Reply.TargetEndUs > FLatestProbe[Index].TargetEndUs) then
+            FLatestProbe[Index] := Reply;
           if (Reply.Beat < -128) and (Reply.TargetEndUs > FRecent[Index].TargetEndUs) then
             FRecent[Index] := Reply;
         end;
