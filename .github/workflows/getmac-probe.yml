@@ -1,0 +1,15 @@
+name: GetMac USCE connection test
+on:
+  push:
+    branches: [ci/getmac-sequoia-probe]
+permissions: {}
+jobs:
+  probe:
+    runs-on: getmac-sequoia
+    timeout-minutes: 3
+    steps:
+      - run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          clang --version
