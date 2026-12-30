@@ -11,7 +11,8 @@ import subprocess
 import sys
 
 bundle = Path(sys.argv[1]).resolve()
-identity = sys.argv[2] if len(sys.argv) > 2 else '-'
+identity = sys.argv[2]
+entitlements = Path(sys.argv[3]).resolve(strict=True)
 with (bundle / 'Contents/Info.plist').open('rb') as source:
     executable = plistlib.load(source)['CFBundleExecutable']
 main_program = bundle / 'Contents/MacOS' / executable
@@ -31,7 +32,6 @@ for program in sorted((bundle / 'Contents/MacOS').rglob('*')):
     if signed:
         command.append('--preserve-metadata=entitlements')
     subprocess.run(command + [str(program)], check=True)
-entitlements = Path(__file__).resolve().parents[1] / 'src/macos/usce.entitlements'
 subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime',
                 '--entitlements', str(entitlements), str(bundle)], check=True)
 subprocess.run(['codesign','--verify','--deep','--strict','--verbose=4',str(bundle)], check=True)
