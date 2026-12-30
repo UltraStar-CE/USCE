@@ -324,7 +324,8 @@ var
       // Only submitted, unlocked misses are public. Avoid showing a correct
       // answer entered in the other box.
       if (Key <> '') and (Key <> FAnswers[qfArtist]) and (Key <> FAnswers[qfTitle]) and
-         (Key <> FOriginalTitleKey) then
+         (Key <> FOriginalTitleKey) and ((FAnswers[qfTitle] = '') or
+          (QuizAnswerKey(QuizTitle(Guess)) <> FAnswers[qfTitle])) then
         FMisses[Kind] := Trim(Guess);
       Exit;
     end;
