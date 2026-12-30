@@ -16,7 +16,7 @@ function LyricQuery(const Value: UTF8String; LyricsOnly: boolean): UTF8String;
 
 implementation
 
-uses SysUtils, UUnicodeUtils;
+uses SysUtils, UUnicodeUtils, UVoiceParts;
 
 function LyricQuery(const Value: UTF8String; LyricsOnly: boolean): UTF8String;
 var I, N: integer;
@@ -46,7 +46,22 @@ var
   Source, Words: RawByteString;
   I, N, J, Used: SizeInt;
   Saved: Int64;
-  Space: boolean;
+  Voice, Marker: integer;
+  Parts: array[1..SupportedSongVoices] of record
+    Data: RawByteString;
+    Count: SizeInt;
+    Space: boolean;
+  end;
+
+  procedure Append(C: AnsiChar);
+  begin
+    with Parts[Voice] do
+    begin
+      if Count = Length(Data) then SetLength(Data, Count * 2 + 64);
+      Inc(Count);
+      Data[Count] := C;
+    end;
+  end;
 begin
   Text := '';
   Folded := '';
@@ -63,7 +78,12 @@ begin
   SetLength(Words, N);
   I := 1;
   Used := 0;
-  Space := false;
+  Voice := 1;
+  for J := 1 to SupportedSongVoices do
+  begin
+    Parts[J].Count := 0;
+    Parts[J].Space := false;
+  end;
   while I <= N do
   begin
     while (I <= N) and (Source[I] in [' ', #9, #10, #13]) do Inc(I);
@@ -72,14 +92,12 @@ begin
       'E': Break;
       'P':
         begin
-          if (Used > 0) and (Words[Used] <> #10) then
-          begin
-            Inc(Used);
-            Words[Used] := #10;
-          end;
-          Space := false;
+          J := I;
+          while (I <= N) and not (Source[I] in [#10, #13]) do Inc(I);
+          if TryParseVoiceMarker(Copy(Source, J, I-J), Marker) and
+             (Marker <= SupportedSongVoices) then Voice := Marker;
         end;
-      '-': Space := true;
+      '-': Parts[Voice].Space := true;
       ':', '*', 'F', 'R', 'G':
         begin
           Inc(I);
@@ -92,17 +110,13 @@ begin
           if (I <= N) and (Source[I] in [' ', #9]) then Inc(I);
           while (I <= N) and not (Source[I] in [#10, #13]) do
           begin
+            with Parts[Voice] do
             if Source[I] in [' ', #9] then Space := true
             else if Source[I] <> '~' then
             begin
-              if Space and (Used > 0) and (Words[Used] <> #10) then
-              begin
-                Inc(Used);
-                Words[Used] := ' ';
-              end;
+              if Space and (Count > 0) then Append(' ');
               Space := false;
-              Inc(Used);
-              Words[Used] := Source[I];
+              Append(Source[I]);
             end;
             Inc(I);
           end;
@@ -110,6 +124,18 @@ begin
     end;
     while (I <= N) and not (Source[I] in [#10, #13]) do Inc(I);
   end;
+  for J := 1 to SupportedSongVoices do
+    with Parts[J] do
+    begin
+      if Count = 0 then Continue;
+      if Used > 0 then
+      begin
+        Inc(Used);
+        Words[Used] := #10;
+      end;
+      Move(Data[1], Words[Used + 1], Count);
+      Inc(Used, Count);
+    end;
   SetLength(Words, Used);
   Text := DecodeStringUTF8(Words, Encoding);
   Folded := LowerCase(TransliterateToASCII(Text));

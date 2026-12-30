@@ -3871,9 +3871,9 @@ var
   Bounds: TBoundsDbl;
 begin
   if CoverFull or ScreenSongMenu.Visible or (CatSongs.CatNumShow <> -2) or not HasSelection then Exit;
-  Query := ScreenSongJumpto.ActiveLyricQuery;
-  if Query = '' then Exit;
   Item := CatSongs.Song[Interaction];
+  Query := ScreenSongJumpto.ActiveLyricQuery(Item.LyricsIndex.Folded);
+  if Query = '' then Exit;
   if (Query <> LastPhrase) or (LastLyrics <> Item.LyricsIndex.Text) then
   begin
     LastPhrase := Query;
