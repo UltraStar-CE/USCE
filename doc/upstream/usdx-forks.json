@@ -234,221 +234,443 @@
     {
       "repository": "shininchi/USDX",
       "branch": "master",
-      "head": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
-      "upstreamHead": "233fa216bce88612fcd9b1b0f9da32dfaa1f3d59",
-      "comparisonBase": "04ad49f1b153e3320b7d5aafce166fb519312c36",
+      "head": "89f77e5acc89771a0b2a5df7b7d42043e0f65339",
+      "upstreamHead": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
+      "comparisonBase": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
       "comparisonKind": "since-checkpoint",
-      "ahead": 11,
+      "ahead": 31,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/04ad49f1b153e3320b7d5aafce166fb519312c36...c9413f1a14076ed24b6bb895ed1e410b68e63a86",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c9413f1a14076ed24b6bb895ed1e410b68e63a86...89f77e5acc89771a0b2a5df7b7d42043e0f65339",
       "novelCommits": [
         {
-          "sha": "2bbe4e61b933b1e2d71913e30c188da42a7db151",
-          "title": "Tell very dark videos from still pictures",
+          "sha": "b38c5e40962e64f832848b37cab2a00f3cae7742",
+          "title": "Do not count a song left before its last scored note",
           "author": "shininchi",
-          "authoredAt": "2026-11-03T16:31:27Z"
+          "authoredAt": "2026-12-25T09:51:47Z"
         },
         {
-          "sha": "cff35bd5c70f0cb1acbac53fe990e3a5b2ebacef",
-          "title": "Clear golden note sparkles when a long pause hides the notes",
+          "sha": "f2f52eac73b57d0f9b58f9cceaeff7008dc3ecca",
+          "title": "Show tonight's wins in the songbook",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T09:12:48Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "067c6ce0e8aea9eedd9e4fc64a78fe7f44c4e508",
-          "title": "Make generated songs follow the charters' rules and the voice",
+          "sha": "bda62d7dffa2be863b9aa2a63089e67d14476aa1",
+          "title": "Crown the winner on the score screen",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T10:58:03Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "0ef1ca4db2107538bff54e30a9ca11681fe19030",
-          "title": "Keep generated notes in order and give every note some time",
+          "sha": "5aeeba58dc7613a14b0c9be729baf379dd7ee2f6",
+          "title": "Show the singers' names over their scores and mark who leads",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T16:05:35Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "bed2560f8c68c64ed143bf815d4d21693af1abeb",
-          "title": "Place long \"Aaah\"s where they are sung",
+          "sha": "77f64e1cc18510b3adec6c4e3038b91abf6e6f06",
+          "title": "Let microphone taps only change microphones and song requests",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T22:07:12Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "a12656dbf58cdec844f9c44be71d24866b561e7b",
-          "title": "Add five players and shared note lines for five or six",
+          "sha": "84660f5e6e1ee6289603c16133f0428154190e17",
+          "title": "Add the list of feedback for 3.0",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:03:46Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "b069cad4061ccc0d24ccdb8c1115c82c9af92fc7",
-          "title": "Shorten the text of the five or six player option",
+          "sha": "7d64fffb9ba24d1c33d97d38331b17c634af8764",
+          "title": "Rate the difficulty of the songs with one to three stars",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:08:55Z"
+          "authoredAt": "2026-12-25T10:08:51Z"
         },
         {
-          "sha": "afe80dc24b7bbc2250ca953a8d6db4bbd5c81300",
-          "title": "Tell Paula from Paola in spoken names",
+          "sha": "a5a093778e1f9f7d974db457ab9fdee3e9636e77",
+          "title": "Keep the request button of the songbook in sight",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:32:01Z"
+          "authoredAt": "2026-12-25T10:08:51Z"
         },
         {
-          "sha": "d30a9c54d6f04f775bf91c4d34fefc3d8d76e052",
-          "title": "Add a test mode that keeps no scores or achievements",
+          "sha": "a25be2c3aff743c186676d973c5d986d1ff83bdb",
+          "title": "Let the options set who may do what with microphone taps",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:46:45Z"
+          "authoredAt": "2026-12-25T11:23:49Z"
         },
         {
-          "sha": "597742fd048ace8022b8b8343f2598a46e7f5c25",
-          "title": "Open folders on a random song",
+          "sha": "44eee24ac25252e362dc0847c4a7409e127c1aa4",
+          "title": "Complete and correct the Spanish translation",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:56:19Z"
+          "authoredAt": "2026-12-25T17:56:21Z"
         },
         {
-          "sha": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
-          "title": "Let players keep others from taking their microphone",
+          "sha": "45e4c4cd1a5315dc927aa13987587075f54d14ab",
+          "title": "Let going back close what is open in the songbook",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T08:17:26Z"
+          "authoredAt": "2026-12-25T17:56:21Z"
+        },
+        {
+          "sha": "85ff34fab809998048d2daf5d0ea56a5ef93d437",
+          "title": "Remember who has each microphone after a restart",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T18:03:00Z"
+        },
+        {
+          "sha": "ac6aee931f0719f7c37f481e540af6dfaa960737",
+          "title": "Keep the sung pitch in its octave when a note moves away",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T18:15:41Z"
+        },
+        {
+          "sha": "2444f6909cfc69d5a054b7490ace0069c146689a",
+          "title": "Sort the songbook by song length",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T08:26:18Z"
+        },
+        {
+          "sha": "1fc9d2ae1df86f78371ac3aef5628d27bf7fb229",
+          "title": "Play the song preview with sound on iPhone and iPad",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "f5ef0d4e4c7ddedd940ba622fe9558043b4aa9e6",
+          "title": "Open the microphones with a low latency on macOS",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "dcad0c73c7e5e7911d019a9a91a32318697ae903",
+          "title": "Measure the microphone and audio/video delays",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "3d7896305fd2d9b0802eb92e314c29efc81c888c",
+          "title": "Keep who may use the taps after a restart",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:33:42Z"
+        },
+        {
+          "sha": "89f77e5acc89771a0b2a5df7b7d42043e0f65339",
+          "title": "Release 3.0.0",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:34:33Z"
         }
       ],
-      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredKnownHistoryCommitCount": 12,
       "ignoredUpstreamCommitCount": 0,
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "2bbe4e61b933b1e2d71913e30c188da42a7db151",
-          "title": "Tell very dark videos from still pictures",
+          "sha": "de9cf74552b0705500853612eac66e247580f8a3",
+          "title": "Take a generated song's language from its lyrics",
           "author": "shininchi",
-          "authoredAt": "2026-11-03T16:31:27Z"
+          "authoredAt": "2026-12-20T10:30:44Z"
         },
         {
-          "sha": "cff35bd5c70f0cb1acbac53fe990e3a5b2ebacef",
-          "title": "Clear golden note sparkles when a long pause hides the notes",
+          "sha": "fa19830a0548cd1fc5d8dd21d3bb05989602e6a5",
+          "title": "End generated words where the voice stops",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T09:12:48Z"
+          "authoredAt": "2026-12-20T10:46:38Z"
         },
         {
-          "sha": "067c6ce0e8aea9eedd9e4fc64a78fe7f44c4e508",
-          "title": "Make generated songs follow the charters' rules and the voice",
+          "sha": "cc166600f66b27ff8ea906d60e182745f28662ec",
+          "title": "Keep choirs behind the singer out of generated songs",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T10:58:03Z"
+          "authoredAt": "2026-12-20T18:14:53Z"
         },
         {
-          "sha": "0ef1ca4db2107538bff54e30a9ca11681fe19030",
-          "title": "Keep generated notes in order and give every note some time",
+          "sha": "d74118aaefd032205b8ee6410432f2f56a3ed04b",
+          "title": "Cut off the parts of an added video the song does not play in",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T16:05:35Z"
+          "authoredAt": "2026-12-20T19:18:51Z"
         },
         {
-          "sha": "bed2560f8c68c64ed143bf815d4d21693af1abeb",
-          "title": "Place long \"Aaah\"s where they are sung",
+          "sha": "c1229726c711a01d971aa16c7aa96b0b5350709d",
+          "title": "Keep the second hearing of a line out of the pause after it",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T22:07:12Z"
+          "authoredAt": "2026-12-20T22:39:03Z"
         },
         {
-          "sha": "a12656dbf58cdec844f9c44be71d24866b561e7b",
-          "title": "Add five players and shared note lines for five or six",
+          "sha": "88f3742a19594d27e59324c8f649fcbc3ab8eac9",
+          "title": "Put generated syllables where the voice sings them",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:03:46Z"
+          "authoredAt": "2026-12-20T23:56:19Z"
         },
         {
-          "sha": "b069cad4061ccc0d24ccdb8c1115c82c9af92fc7",
-          "title": "Shorten the text of the five or six player option",
+          "sha": "48f540d8644a2c82ebd7a7058cea5e55e2564e41",
+          "title": "Join words that the clean-up split against the lyrics",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:08:55Z"
+          "authoredAt": "2026-12-21T10:34:05Z"
         },
         {
-          "sha": "afe80dc24b7bbc2250ca953a8d6db4bbd5c81300",
-          "title": "Tell Paula from Paola in spoken names",
+          "sha": "ee19bf81b4cb18c6bd0b4f5747801aba34b11770",
+          "title": "Pull notes far from their line to its octave",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:32:01Z"
+          "authoredAt": "2026-12-21T13:22:38Z"
         },
         {
-          "sha": "d30a9c54d6f04f775bf91c4d34fefc3d8d76e052",
-          "title": "Add a test mode that keeps no scores or achievements",
+          "sha": "a1c9aec5501e4f0983051e847cd7196218b73da3",
+          "title": "Fit the editor's pitch line to the notes stretch by stretch",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:46:45Z"
+          "authoredAt": "2026-12-21T20:44:59Z"
         },
         {
-          "sha": "597742fd048ace8022b8b8343f2598a46e7f5c25",
-          "title": "Open folders on a random song",
+          "sha": "8145816c5ffc27dde7b66d133cbb21a870b4bb8e",
+          "title": "Hear the pitch of rough voices and mark what may be wrong",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:56:19Z"
+          "authoredAt": "2026-12-21T21:49:57Z"
         },
         {
-          "sha": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
-          "title": "Let players keep others from taking their microphone",
+          "sha": "014b1cc08a4590b4aa68364c60b4789b42a85e56",
+          "title": "Correct the wording of the songbook guide",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T08:17:26Z"
+          "authoredAt": "2026-12-23T11:41:59Z"
+        },
+        {
+          "sha": "d752a50bcf4d1c8785f7ab552739e9956a3ca9c7",
+          "title": "Join a held syllable that was cut on the same pitch",
+          "author": "shininchi",
+          "authoredAt": "2026-12-24T12:29:27Z"
+        },
+        {
+          "sha": "b38c5e40962e64f832848b37cab2a00f3cae7742",
+          "title": "Do not count a song left before its last scored note",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T09:51:47Z"
+        },
+        {
+          "sha": "f2f52eac73b57d0f9b58f9cceaeff7008dc3ecca",
+          "title": "Show tonight's wins in the songbook",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T09:51:48Z"
+        },
+        {
+          "sha": "bda62d7dffa2be863b9aa2a63089e67d14476aa1",
+          "title": "Crown the winner on the score screen",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T09:51:48Z"
+        },
+        {
+          "sha": "5aeeba58dc7613a14b0c9be729baf379dd7ee2f6",
+          "title": "Show the singers' names over their scores and mark who leads",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T09:51:48Z"
+        },
+        {
+          "sha": "77f64e1cc18510b3adec6c4e3038b91abf6e6f06",
+          "title": "Let microphone taps only change microphones and song requests",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T09:51:48Z"
+        },
+        {
+          "sha": "84660f5e6e1ee6289603c16133f0428154190e17",
+          "title": "Add the list of feedback for 3.0",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T09:51:48Z"
+        },
+        {
+          "sha": "7d64fffb9ba24d1c33d97d38331b17c634af8764",
+          "title": "Rate the difficulty of the songs with one to three stars",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T10:08:51Z"
+        },
+        {
+          "sha": "a5a093778e1f9f7d974db457ab9fdee3e9636e77",
+          "title": "Keep the request button of the songbook in sight",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T10:08:51Z"
+        },
+        {
+          "sha": "a25be2c3aff743c186676d973c5d986d1ff83bdb",
+          "title": "Let the options set who may do what with microphone taps",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T11:23:49Z"
+        },
+        {
+          "sha": "44eee24ac25252e362dc0847c4a7409e127c1aa4",
+          "title": "Complete and correct the Spanish translation",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T17:56:21Z"
+        },
+        {
+          "sha": "45e4c4cd1a5315dc927aa13987587075f54d14ab",
+          "title": "Let going back close what is open in the songbook",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T17:56:21Z"
+        },
+        {
+          "sha": "85ff34fab809998048d2daf5d0ea56a5ef93d437",
+          "title": "Remember who has each microphone after a restart",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T18:03:00Z"
+        },
+        {
+          "sha": "ac6aee931f0719f7c37f481e540af6dfaa960737",
+          "title": "Keep the sung pitch in its octave when a note moves away",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T18:15:41Z"
+        },
+        {
+          "sha": "2444f6909cfc69d5a054b7490ace0069c146689a",
+          "title": "Sort the songbook by song length",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T08:26:18Z"
+        },
+        {
+          "sha": "1fc9d2ae1df86f78371ac3aef5628d27bf7fb229",
+          "title": "Play the song preview with sound on iPhone and iPad",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "f5ef0d4e4c7ddedd940ba622fe9558043b4aa9e6",
+          "title": "Open the microphones with a low latency on macOS",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "dcad0c73c7e5e7911d019a9a91a32318697ae903",
+          "title": "Measure the microphone and audio/video delays",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "3d7896305fd2d9b0802eb92e314c29efc81c888c",
+          "title": "Keep who may use the taps after a restart",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:33:42Z"
+        },
+        {
+          "sha": "89f77e5acc89771a0b2a5df7b7d42043e0f65339",
+          "title": "Release 3.0.0",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:34:33Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "2bbe4e61b933b1e2d71913e30c188da42a7db151",
-          "title": "Tell very dark videos from still pictures",
+          "sha": "b38c5e40962e64f832848b37cab2a00f3cae7742",
+          "title": "Do not count a song left before its last scored note",
           "author": "shininchi",
-          "authoredAt": "2026-11-03T16:31:27Z"
+          "authoredAt": "2026-12-25T09:51:47Z"
         },
         {
-          "sha": "cff35bd5c70f0cb1acbac53fe990e3a5b2ebacef",
-          "title": "Clear golden note sparkles when a long pause hides the notes",
+          "sha": "f2f52eac73b57d0f9b58f9cceaeff7008dc3ecca",
+          "title": "Show tonight's wins in the songbook",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T09:12:48Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "067c6ce0e8aea9eedd9e4fc64a78fe7f44c4e508",
-          "title": "Make generated songs follow the charters' rules and the voice",
+          "sha": "bda62d7dffa2be863b9aa2a63089e67d14476aa1",
+          "title": "Crown the winner on the score screen",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T10:58:03Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "0ef1ca4db2107538bff54e30a9ca11681fe19030",
-          "title": "Keep generated notes in order and give every note some time",
+          "sha": "5aeeba58dc7613a14b0c9be729baf379dd7ee2f6",
+          "title": "Show the singers' names over their scores and mark who leads",
           "author": "shininchi",
-          "authoredAt": "2026-11-04T16:05:35Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "bed2560f8c68c64ed143bf815d4d21693af1abeb",
-          "title": "Place long \"Aaah\"s where they are sung",
+          "sha": "77f64e1cc18510b3adec6c4e3038b91abf6e6f06",
+          "title": "Let microphone taps only change microphones and song requests",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T22:07:12Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "a12656dbf58cdec844f9c44be71d24866b561e7b",
-          "title": "Add five players and shared note lines for five or six",
+          "sha": "84660f5e6e1ee6289603c16133f0428154190e17",
+          "title": "Add the list of feedback for 3.0",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:03:46Z"
+          "authoredAt": "2026-12-25T09:51:48Z"
         },
         {
-          "sha": "b069cad4061ccc0d24ccdb8c1115c82c9af92fc7",
-          "title": "Shorten the text of the five or six player option",
+          "sha": "7d64fffb9ba24d1c33d97d38331b17c634af8764",
+          "title": "Rate the difficulty of the songs with one to three stars",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:08:55Z"
+          "authoredAt": "2026-12-25T10:08:51Z"
         },
         {
-          "sha": "afe80dc24b7bbc2250ca953a8d6db4bbd5c81300",
-          "title": "Tell Paula from Paola in spoken names",
+          "sha": "a5a093778e1f9f7d974db457ab9fdee3e9636e77",
+          "title": "Keep the request button of the songbook in sight",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:32:01Z"
+          "authoredAt": "2026-12-25T10:08:51Z"
         },
         {
-          "sha": "d30a9c54d6f04f775bf91c4d34fefc3d8d76e052",
-          "title": "Add a test mode that keeps no scores or achievements",
+          "sha": "a25be2c3aff743c186676d973c5d986d1ff83bdb",
+          "title": "Let the options set who may do what with microphone taps",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:46:45Z"
+          "authoredAt": "2026-12-25T11:23:49Z"
         },
         {
-          "sha": "597742fd048ace8022b8b8343f2598a46e7f5c25",
-          "title": "Open folders on a random song",
+          "sha": "44eee24ac25252e362dc0847c4a7409e127c1aa4",
+          "title": "Complete and correct the Spanish translation",
           "author": "shininchi",
-          "authoredAt": "2026-12-19T23:56:19Z"
+          "authoredAt": "2026-12-25T17:56:21Z"
         },
         {
-          "sha": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
-          "title": "Let players keep others from taking their microphone",
+          "sha": "45e4c4cd1a5315dc927aa13987587075f54d14ab",
+          "title": "Let going back close what is open in the songbook",
           "author": "shininchi",
-          "authoredAt": "2026-12-20T08:17:26Z"
+          "authoredAt": "2026-12-25T17:56:21Z"
+        },
+        {
+          "sha": "85ff34fab809998048d2daf5d0ea56a5ef93d437",
+          "title": "Remember who has each microphone after a restart",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T18:03:00Z"
+        },
+        {
+          "sha": "ac6aee931f0719f7c37f481e540af6dfaa960737",
+          "title": "Keep the sung pitch in its octave when a note moves away",
+          "author": "shininchi",
+          "authoredAt": "2026-12-25T18:15:41Z"
+        },
+        {
+          "sha": "2444f6909cfc69d5a054b7490ace0069c146689a",
+          "title": "Sort the songbook by song length",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T08:26:18Z"
+        },
+        {
+          "sha": "1fc9d2ae1df86f78371ac3aef5628d27bf7fb229",
+          "title": "Play the song preview with sound on iPhone and iPad",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "f5ef0d4e4c7ddedd940ba622fe9558043b4aa9e6",
+          "title": "Open the microphones with a low latency on macOS",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "dcad0c73c7e5e7911d019a9a91a32318697ae903",
+          "title": "Measure the microphone and audio/video delays",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:20:27Z"
+        },
+        {
+          "sha": "3d7896305fd2d9b0802eb92e314c29efc81c888c",
+          "title": "Keep who may use the taps after a restart",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:33:42Z"
+        },
+        {
+          "sha": "89f77e5acc89771a0b2a5df7b7d42043e0f65339",
+          "title": "Release 3.0.0",
+          "author": "shininchi",
+          "authoredAt": "2026-12-30T11:34:33Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAt": "2026-12-20",
         "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
@@ -458,17 +680,6 @@
           "https://github.com/UltraStar-CE/USCE/pull/286"
         ],
         "reason": "The video classifier, chart cleanup, word timing and held-vowel placement belong to the excluded song generator. Golden particles after pauses are already handled by per-frame lane visibility in UGraphicClasses and UDraw (#403); #604 is a different display setting. USCE supports five players and up to 24 separate lanes. Do not replace these with fixed 1/4, 2/5, 3/6 pitch overlays. Spoken-name parsing, guest mic locks, achievements and request history depend on the fork's guest server and profiles. USCE already isolates test databases with -scorefile. Retain deterministic folder entry and explicit shuffle rather than choosing an automatic random preview by default."
-      },
-      "previousHead": "04ad49f1b153e3320b7d5aafce166fb519312c36",
-      "previousAssessment": {
-        "decision": "not-adopted",
-        "assessedAgainst": "7b4edd33961d1c3be497db089e11f3a98c448a58",
-        "assessedAt": "2026-11-17",
-        "reason": "Release metadata and CI schedule are fork-specific. USCE already handles bounded installer downloads. The remaining lyrics filename change is internal to the previously excluded automatic generator.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/issues/358"
-        ],
-        "reviewedCommitCount": 6
       },
       "assessmentHistory": [
         {
@@ -1347,6 +1558,88 @@
               "https://github.com/UltraStar-CE/USCE/issues/358"
             ],
             "reviewedCommitCount": 6
+          }
+        },
+        {
+          "head": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
+          "commits": [
+            {
+              "sha": "2bbe4e61b933b1e2d71913e30c188da42a7db151",
+              "title": "Tell very dark videos from still pictures",
+              "author": "shininchi",
+              "authoredAt": "2026-11-03T16:31:27Z"
+            },
+            {
+              "sha": "cff35bd5c70f0cb1acbac53fe990e3a5b2ebacef",
+              "title": "Clear golden note sparkles when a long pause hides the notes",
+              "author": "shininchi",
+              "authoredAt": "2026-11-04T09:12:48Z"
+            },
+            {
+              "sha": "067c6ce0e8aea9eedd9e4fc64a78fe7f44c4e508",
+              "title": "Make generated songs follow the charters' rules and the voice",
+              "author": "shininchi",
+              "authoredAt": "2026-11-04T10:58:03Z"
+            },
+            {
+              "sha": "0ef1ca4db2107538bff54e30a9ca11681fe19030",
+              "title": "Keep generated notes in order and give every note some time",
+              "author": "shininchi",
+              "authoredAt": "2026-11-04T16:05:35Z"
+            },
+            {
+              "sha": "bed2560f8c68c64ed143bf815d4d21693af1abeb",
+              "title": "Place long \"Aaah\"s where they are sung",
+              "author": "shininchi",
+              "authoredAt": "2026-12-19T22:07:12Z"
+            },
+            {
+              "sha": "a12656dbf58cdec844f9c44be71d24866b561e7b",
+              "title": "Add five players and shared note lines for five or six",
+              "author": "shininchi",
+              "authoredAt": "2026-12-19T23:03:46Z"
+            },
+            {
+              "sha": "b069cad4061ccc0d24ccdb8c1115c82c9af92fc7",
+              "title": "Shorten the text of the five or six player option",
+              "author": "shininchi",
+              "authoredAt": "2026-12-19T23:08:55Z"
+            },
+            {
+              "sha": "afe80dc24b7bbc2250ca953a8d6db4bbd5c81300",
+              "title": "Tell Paula from Paola in spoken names",
+              "author": "shininchi",
+              "authoredAt": "2026-12-19T23:32:01Z"
+            },
+            {
+              "sha": "d30a9c54d6f04f775bf91c4d34fefc3d8d76e052",
+              "title": "Add a test mode that keeps no scores or achievements",
+              "author": "shininchi",
+              "authoredAt": "2026-12-19T23:46:45Z"
+            },
+            {
+              "sha": "597742fd048ace8022b8b8343f2598a46e7f5c25",
+              "title": "Open folders on a random song",
+              "author": "shininchi",
+              "authoredAt": "2026-12-19T23:56:19Z"
+            },
+            {
+              "sha": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
+              "title": "Let players keep others from taking their microphone",
+              "author": "shininchi",
+              "authoredAt": "2026-12-20T08:17:26Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAt": "2026-12-20",
+            "assessedAgainst": "31c80a78a4cacbe1a9af30006c7f572b7b03a386",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/403",
+              "https://github.com/UltraStar-CE/USCE/pull/604",
+              "https://github.com/UltraStar-CE/USCE/pull/286"
+            ],
+            "reason": "The video classifier, chart cleanup, word timing and held-vowel placement belong to the excluded song generator. Golden particles after pauses are already handled by per-frame lane visibility in UGraphicClasses and UDraw (#403); #604 is a different display setting. USCE supports five players and up to 24 separate lanes. Do not replace these with fixed 1/4, 2/5, 3/6 pitch overlays. Spoken-name parsing, guest mic locks, achievements and request history depend on the fork's guest server and profiles. USCE already isolates test databases with -scorefile. Retain deterministic folder entry and explicit shuffle rather than choosing an automatic random preview by default."
           }
         }
       ]
@@ -84930,19 +85223,19 @@
     {
       "repository": "neuronacrea/USDX",
       "branch": "fix/duet-marker-crash",
-      "head": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
-      "upstreamHead": "1931780367dc63962ec1b4133f71847c86875548",
-      "comparisonBase": "e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a",
-      "comparisonKind": "outside-usce",
+      "head": "b25ffc23c151be8f8092a87337b96ef350fd8816",
+      "upstreamHead": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
+      "comparisonBase": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+      "comparisonKind": "since-checkpoint",
       "ahead": 1,
-      "behind": 1311,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/e086bd81f3b0b6d7d0dc7edbbba375fd8371bb5a...cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/cd84fc3a763dc4cf98a29e81afdde655803cbadc...b25ffc23c151be8f8092a87337b96ef350fd8816",
       "novelCommits": [
         {
-          "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
-          "title": "Fix crash on songs with inconsistent duet markers",
+          "sha": "b25ffc23c151be8f8092a87337b96ef350fd8816",
+          "title": "Use strict duet detection in the song header scan",
           "author": "neuronacrea",
-          "authoredAt": "2026-12-29T04:32:22Z"
+          "authoredAt": "2026-12-29T20:21:35Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -84950,21 +85243,27 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
-          "title": "Fix crash on songs with inconsistent duet markers",
+          "sha": "b25ffc23c151be8f8092a87337b96ef350fd8816",
+          "title": "Use strict duet detection in the song header scan",
           "author": "neuronacrea",
-          "authoredAt": "2026-12-29T04:32:22Z"
+          "authoredAt": "2026-12-29T20:21:35Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
-          "title": "Fix crash on songs with inconsistent duet markers",
+          "sha": "b25ffc23c151be8f8092a87337b96ef350fd8816",
+          "title": "Use strict duet detection in the song header scan",
           "author": "neuronacrea",
-          "authoredAt": "2026-12-29T04:32:22Z"
+          "authoredAt": "2026-12-29T20:21:35Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+      "previousAssessment": {
         "decision": "existing-proposal",
         "reason": "The same inconsistent duet markers are handled before track indexing in #694.",
         "usceReferences": [
@@ -84975,7 +85274,32 @@
         "reviewedCommitCount": 1,
         "source": "https://redirect.github.com/neuronacrea/USDX/commit/cd84fc3a763dc4cf98a29e81afdde655803cbadc",
         "delta": []
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+          "commits": [
+            {
+              "sha": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+              "title": "Fix crash on songs with inconsistent duet markers",
+              "author": "neuronacrea",
+              "authoredAt": "2026-12-29T04:32:22Z"
+            }
+          ],
+          "assessment": {
+            "decision": "existing-proposal",
+            "reason": "The same inconsistent duet markers are handled before track indexing in #694.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/694"
+            ],
+            "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
+            "assessedAt": "2026-12-29",
+            "reviewedCommitCount": 1,
+            "source": "https://redirect.github.com/neuronacrea/USDX/commit/cd84fc3a763dc4cf98a29e81afdde655803cbadc",
+            "delta": []
+          }
+        }
+      ]
     },
     {
       "repository": "neuronacrea/USDX",
@@ -85396,6 +85720,602 @@
         "reviewedCommitCount": 1,
         "source": "https://redirect.github.com/Gacek56/USDX/commit/686b10ce72b140311046f815479bc383c68e1eee",
         "delta": []
+      }
+    },
+    {
+      "repository": "rvenning/USDX",
+      "branch": "master",
+      "head": "9cf4e83dbf13f306ce477b579146337625e640d7",
+      "upstreamHead": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
+      "comparisonBase": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+      "comparisonKind": "outside-usce",
+      "ahead": 5,
+      "behind": 1328,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c03af2cd5cdf3d125c1e9898e57114bca6365e17...9cf4e83dbf13f306ce477b579146337625e640d7",
+      "novelCommits": [
+        {
+          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
+          "title": "Remove the daily build from this fork [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:07Z"
+        },
+        {
+          "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
+          "title": "README for Encore with screenshots [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:18:52Z"
+        },
+        {
+          "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
+          "title": "README: where to report problems [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:20:02Z"
+        },
+        {
+          "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
+          "title": "Bug report form for Encore [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:22:45Z"
+        },
+        {
+          "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
+          "title": "README: changing the singers [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:45:45Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
+          "title": "Remove the daily build from this fork [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:07Z"
+        },
+        {
+          "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
+          "title": "README for Encore with screenshots [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:18:52Z"
+        },
+        {
+          "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
+          "title": "README: where to report problems [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:20:02Z"
+        },
+        {
+          "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
+          "title": "Bug report form for Encore [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:22:45Z"
+        },
+        {
+          "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
+          "title": "README: changing the singers [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:45:45Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
+          "title": "Remove the daily build from this fork [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:07Z"
+        },
+        {
+          "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
+          "title": "README for Encore with screenshots [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:18:52Z"
+        },
+        {
+          "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
+          "title": "README: where to report problems [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:20:02Z"
+        },
+        {
+          "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
+          "title": "Bug report form for Encore [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:22:45Z"
+        },
+        {
+          "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
+          "title": "README: changing the singers [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:45:45Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "rvenning/USDX",
+      "branch": "encore",
+      "head": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+      "upstreamHead": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
+      "comparisonBase": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+      "comparisonKind": "outside-usce",
+      "ahead": 26,
+      "behind": 1328,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c03af2cd5cdf3d125c1e9898e57114bca6365e17...d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+      "novelCommits": [
+        {
+          "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
+          "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:33:23Z"
+        },
+        {
+          "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
+          "title": "Add song grid with threaded cover cache and pitch orb",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:42:01Z"
+        },
+        {
+          "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
+          "title": "Add stage main menu, results, singing HUD and pop-up styling",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:47:50Z"
+        },
+        {
+          "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
+          "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:56:34Z"
+        },
+        {
+          "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
+          "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:00:16Z"
+        },
+        {
+          "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
+          "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:07:48Z"
+        },
+        {
+          "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
+          "title": "Document the Encore fork",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:10:42Z"
+        },
+        {
+          "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
+          "title": "Build only for Windows and macOS on Apple Silicon",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:20:10Z"
+        },
+        {
+          "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
+          "title": "Package the Windows version locally instead of on GitHub",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:51Z"
+        },
+        {
+          "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
+          "title": "Pack the licenses of the DLLs",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:23:47Z"
+        },
+        {
+          "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
+          "title": "Add a script that repeats the Windows job of the workflow locally",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:27:22Z"
+        },
+        {
+          "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
+          "title": "Local Windows build: change to the checkout in the MSYS2 shell",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:31:18Z"
+        },
+        {
+          "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
+          "title": "Local Windows build: give MSYS2 the full environment",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:33:07Z"
+        },
+        {
+          "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
+          "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:48:03Z"
+        },
+        {
+          "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
+          "title": "Merge master (daily build removed)",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:48:15Z"
+        },
+        {
+          "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
+          "title": "Add a script that repeats the macOS job of the workflow on a Mac",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:00:33Z"
+        },
+        {
+          "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
+          "title": "Build for macOS: allow to start with the FPC of Homebrew",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:04:51Z"
+        },
+        {
+          "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
+          "title": "Local Windows build: same line end setting for the git of MSYS2",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:07:16Z"
+        },
+        {
+          "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
+          "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:32:02Z"
+        },
+        {
+          "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
+          "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:10:21Z"
+        },
+        {
+          "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
+          "title": "README for Encore with screenshots [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:18:51Z"
+        },
+        {
+          "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
+          "title": "README: where to report problems [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:20:01Z"
+        },
+        {
+          "sha": "cab18d9486855d57ce623a0eff95026266c69511",
+          "title": "Bug report form for Encore [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:22:44Z"
+        },
+        {
+          "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
+          "title": "Song selection: change the singers without leaving it",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:38:31Z"
+        },
+        {
+          "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+          "title": "README: changing the singers [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:45:44Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 1,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
+          "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:33:23Z"
+        },
+        {
+          "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
+          "title": "Add song grid with threaded cover cache and pitch orb",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:42:01Z"
+        },
+        {
+          "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
+          "title": "Add stage main menu, results, singing HUD and pop-up styling",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:47:50Z"
+        },
+        {
+          "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
+          "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:56:34Z"
+        },
+        {
+          "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
+          "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:00:16Z"
+        },
+        {
+          "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
+          "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:07:48Z"
+        },
+        {
+          "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
+          "title": "Document the Encore fork",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:10:42Z"
+        },
+        {
+          "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
+          "title": "Build only for Windows and macOS on Apple Silicon",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:20:10Z"
+        },
+        {
+          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
+          "title": "Remove the daily build from this fork [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:07Z"
+        },
+        {
+          "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
+          "title": "Package the Windows version locally instead of on GitHub",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:51Z"
+        },
+        {
+          "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
+          "title": "Pack the licenses of the DLLs",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:23:47Z"
+        },
+        {
+          "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
+          "title": "Add a script that repeats the Windows job of the workflow locally",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:27:22Z"
+        },
+        {
+          "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
+          "title": "Local Windows build: change to the checkout in the MSYS2 shell",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:31:18Z"
+        },
+        {
+          "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
+          "title": "Local Windows build: give MSYS2 the full environment",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:33:07Z"
+        },
+        {
+          "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
+          "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:48:03Z"
+        },
+        {
+          "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
+          "title": "Merge master (daily build removed)",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:48:15Z"
+        },
+        {
+          "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
+          "title": "Add a script that repeats the macOS job of the workflow on a Mac",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:00:33Z"
+        },
+        {
+          "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
+          "title": "Build for macOS: allow to start with the FPC of Homebrew",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:04:51Z"
+        },
+        {
+          "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
+          "title": "Local Windows build: same line end setting for the git of MSYS2",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:07:16Z"
+        },
+        {
+          "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
+          "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:32:02Z"
+        },
+        {
+          "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
+          "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:10:21Z"
+        },
+        {
+          "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
+          "title": "README for Encore with screenshots [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:18:51Z"
+        },
+        {
+          "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
+          "title": "README: where to report problems [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:20:01Z"
+        },
+        {
+          "sha": "cab18d9486855d57ce623a0eff95026266c69511",
+          "title": "Bug report form for Encore [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:22:44Z"
+        },
+        {
+          "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
+          "title": "Song selection: change the singers without leaving it",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:38:31Z"
+        },
+        {
+          "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+          "title": "README: changing the singers [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:45:44Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
+          "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:33:23Z"
+        },
+        {
+          "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
+          "title": "Add song grid with threaded cover cache and pitch orb",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:42:01Z"
+        },
+        {
+          "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
+          "title": "Add stage main menu, results, singing HUD and pop-up styling",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:47:50Z"
+        },
+        {
+          "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
+          "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T03:56:34Z"
+        },
+        {
+          "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
+          "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:00:16Z"
+        },
+        {
+          "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
+          "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:07:48Z"
+        },
+        {
+          "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
+          "title": "Document the Encore fork",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T04:10:42Z"
+        },
+        {
+          "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
+          "title": "Build only for Windows and macOS on Apple Silicon",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:20:10Z"
+        },
+        {
+          "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
+          "title": "Package the Windows version locally instead of on GitHub",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:22:51Z"
+        },
+        {
+          "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
+          "title": "Pack the licenses of the DLLs",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:23:47Z"
+        },
+        {
+          "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
+          "title": "Add a script that repeats the Windows job of the workflow locally",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:27:22Z"
+        },
+        {
+          "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
+          "title": "Local Windows build: change to the checkout in the MSYS2 shell",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:31:18Z"
+        },
+        {
+          "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
+          "title": "Local Windows build: give MSYS2 the full environment",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:33:07Z"
+        },
+        {
+          "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
+          "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:48:03Z"
+        },
+        {
+          "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
+          "title": "Merge master (daily build removed)",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T05:48:15Z"
+        },
+        {
+          "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
+          "title": "Add a script that repeats the macOS job of the workflow on a Mac",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:00:33Z"
+        },
+        {
+          "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
+          "title": "Build for macOS: allow to start with the FPC of Homebrew",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:04:51Z"
+        },
+        {
+          "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
+          "title": "Local Windows build: same line end setting for the git of MSYS2",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:07:16Z"
+        },
+        {
+          "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
+          "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T06:32:02Z"
+        },
+        {
+          "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
+          "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:10:21Z"
+        },
+        {
+          "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
+          "title": "README for Encore with screenshots [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:18:51Z"
+        },
+        {
+          "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
+          "title": "README: where to report problems [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:20:01Z"
+        },
+        {
+          "sha": "cab18d9486855d57ce623a0eff95026266c69511",
+          "title": "Bug report form for Encore [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:22:44Z"
+        },
+        {
+          "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
+          "title": "Song selection: change the singers without leaving it",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:38:31Z"
+        },
+        {
+          "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+          "title": "README: changing the singers [skip ci]",
+          "author": "rvenning",
+          "authoredAt": "2026-12-30T07:45:44Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
       }
     }
   ],
