@@ -5,7 +5,9 @@ on:
 permissions: {}
 jobs:
   probe:
-    runs-on: getmac
+    runs-on:
+      group: Default
+      labels: getmac-sequoia
     timeout-minutes: 3
     steps:
       - run: |
