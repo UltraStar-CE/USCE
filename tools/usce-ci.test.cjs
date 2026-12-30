@@ -177,11 +177,34 @@ test('candidate publisher requires every platform and whitespace on the resolved
   }
 });
 
-test('macOS uses the upstream runner, targets and shared compiler cache', () => {
+test('only current, exhausted GetMac usage enables GitHub Macs', async () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/platform-builds.yml'), 'utf8');
+  const script = workflow.split('      - id: quota\n')[1].split('script: |\n')[1].split('      - id: source')[0];
+  const run = new (async () => {}).constructor('core', 'process', 'fetch', script);
+  const usage = {instance_minutes_limit: 100, instance_minutes_used: 100,
+    billing_period_start: new Date(Date.now() - 60000).toISOString(),
+    billing_period_end: new Date(Date.now() + 60000).toISOString()};
+  async function exhausted(data, token = 'sample') {
+    let result = false;
+    await run({notice() {}, warning() {}, setOutput(key, value) {
+      if (key === 'exhausted') result = value;
+    }}, {env: {USAGE_TOKEN: token}}, async () => ({ok: true, json: async () => data}));
+    return result;
+  }
+  assert.equal(await exhausted(usage), true);
+  assert.equal(await exhausted(usage, ''), false);
+  assert.equal(await exhausted({...usage, instance_minutes_used: 99}), false);
+  assert.equal(await exhausted({...usage, billing_period_end: '2020-01-01'}), false);
+  assert.equal(await exhausted({...usage, instance_minutes_limit: 0}), false);
+  assert.equal(await exhausted(null), false);
+});
+
+test('macOS uses GetMac first, native targets and shared compiler cache', () => {
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/platform-builds.yml'), 'utf8');
   const mac = workflow.split('\n  build_mac:\n')[1].split('\n  build_linux:\n')[0];
   assert.match(mac, /name: Build for MacOS \(\$\{\{ matrix\.arch == 'arm64' && 'ARM' \|\| 'x86' \}\}\)/);
-  assert.match(mac, /runs-on: >-\s+\$\{\{ inputs\.release-version != '' && 'macos-15' \|\|/);
+  assert.match(mac, /runs-on: >-\s+\$\{\{ needs\.resolve\.outputs\.exhausted != 'true' && 'getmac-sequoia' \|\|/);
+  assert.doesNotMatch(mac, /GETMAC_USAGE_TOKEN/);
   const attempts = new Map();
   for (const [, list, label] of mac.matchAll(/contains\(fromJSON\('([^']+)'\), github\.run_attempt\) && '([^']+)'/g)) {
     for (const attempt of JSON.parse(list)) attempts.set(attempt, label);
@@ -215,13 +238,7 @@ test('macOS uses the upstream runner, targets and shared compiler cache', () => 
     assert.ok(index > last, stage);
     last = index;
   }
-  const warm = fs.readFileSync(path.join(__dirname, '../.github/workflows/warm-mac.yml'), 'utf8');
-  assert.match(warm, /branches: \[main\]/);
-  assert.match(warm, /if: github.ref == 'refs\/heads\/main'/);
-  assert.doesNotMatch(warm, /pull_request|: write/);
-  assert.match(warm, /workflow_dispatch' && '\["macos-15","macos-26","xcode-27"\]' \|\| '\["macos-26","xcode-27"\]'/);
-  for (const target of mac.match(/DEPLOYMENT_TARGET_\w+: '[^']+'/g)) assert.ok(warm.includes(target));
-  assert.ok(warm.includes('uses: ./.github/actions/mac-toolchain'));
+  assert.ok(!fs.existsSync(path.join(__dirname, '../.github/workflows/warm-mac.yml')));
 });
 
 test('reuse only completed platform jobs on this exact PR merge', async () => {

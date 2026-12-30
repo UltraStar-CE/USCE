@@ -29,9 +29,16 @@ changes additionally require automation tests. Failed, cancelled or missing
 required workflows block the gate. Passing results from an earlier revision
 do not count.
 
-Every code PR requires a successful native Apple Silicon build. Normal builds start
-on `macos-15`. Successive attempts use `macos-26`, then `xcode-27`, then repeat
-the sequence. Release builds use `macos-15` on every attempt.
+Every code PR requires a successful native Apple Silicon build. Builds use
+`getmac-sequoia` by default. The Linux resolver reads the current billing
+period from GetMac with the project-scoped, read-only `GETMAC_USAGE_TOKEN`
+Actions secret. Missing credentials (including fork PRs), invalid responses,
+timeouts and busy runners all keep GetMac selected.
+
+Only confirmed exhaustion selects GitHub-hosted Macs. In that case retries
+rotate through `macos-15`, `macos-26` and `xcode-27`. Releases stay on
+`macos-15` during that fallback. Re-run all jobs to refresh the quota
+decision after a billing reset. A failed-job retry reuses the resolver output.
 When GitHub confirms it could not assign a Mac and the other required jobs
 passed, the Build workflow shows `Waiting for native macOS`. The required
 check stays expected, so the PR cannot merge. Choose **Re-run failed jobs**
@@ -51,10 +58,7 @@ attempt started. Each scheduled pass retries up to three eligible builds,
 oldest first. The delay stays the same on later attempts.
 A documentation-only update to `main` keeps the preceding code build eligible.
 
-On changes to the Mac toolchain scripts or workflows, the normal `main`
-build populates the macOS 15 cache. **Warm macOS build caches** runs the
-same ARM library and compiler steps on macOS 26 and Xcode 27. Run it
-manually on `main` to fill missing caches for all three runners. Each host
+The normal `main` build populates the cache for the selected runner. Each host
 version has its own compiled caches. Libraries are saved before FPC builds
 and both caches survive later packaging failures. PR caches remain local
 to their PR. Protected candidate builds use no shared caches.

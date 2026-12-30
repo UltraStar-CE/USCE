@@ -155,6 +155,8 @@ jobs:
       contents: read
       actions: read
     uses: ./.github/workflows/platform-builds.yml
+    secrets:
+      GETMAC_USAGE_TOKEN: ${{ secrets.GETMAC_USAGE_TOKEN }}
     with:
       ref: ${{ github.sha }}
       use-caches: true
