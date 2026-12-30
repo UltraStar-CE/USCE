@@ -7,11 +7,10 @@ jobs:
   probe:
     runs-on:
       group: Default
-      labels: getmac-sequoia
-    timeout-minutes: 3
+    timeout-minutes: 1
     steps:
       - run: |
-          sw_vers
+          test "$RUNNER_OS" = macOS && sw_vers
           uname -m
           xcodebuild -version
           clang --version
