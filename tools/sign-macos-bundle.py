@@ -31,5 +31,7 @@ for program in sorted((bundle / 'Contents/MacOS').rglob('*')):
     if signed:
         command.append('--preserve-metadata=entitlements')
     subprocess.run(command + [str(program)], check=True)
-subprocess.run(['codesign','--force','--sign',identity,str(bundle)], check=True)
+entitlements = Path(__file__).resolve().parents[1] / 'src/macos/usce.entitlements'
+subprocess.run(['codesign', '--force', '--sign', identity, '--options', 'runtime',
+                '--entitlements', str(entitlements), str(bundle)], check=True)
 subprocess.run(['codesign','--verify','--deep','--strict','--verbose=4',str(bundle)], check=True)

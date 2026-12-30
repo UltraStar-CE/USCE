@@ -32,11 +32,17 @@ class BundleSigningTest(unittest.TestCase):
                     patch('subprocess.run', side_effect=codesign):
                 runpy.run_path(str(Path(__file__).with_name('sign-macos-bundle.py')))
             nested = str(programs / 'libnative.dylib')
+            entitlements = Path(__file__).resolve().parents[1] / 'src/macos/usce.entitlements'
+            permissions = plistlib.loads(entitlements.read_bytes())
+            self.assertTrue(permissions['com.apple.security.device.audio-input'])
+            self.assertTrue(permissions['com.apple.security.device.camera'])
+            self.assertTrue(permissions['com.apple.security.cs.disable-library-validation'])
             self.assertEqual(commands, [
                 ['codesign', '-d', nested],
                 ['codesign', '--force', '--sign', '-',
                  '--preserve-metadata=entitlements', nested],
-                ['codesign', '--force', '--sign', '-', str(bundle)],
+                ['codesign', '--force', '--sign', '-', '--options', 'runtime',
+                 '--entitlements', str(entitlements), str(bundle)],
                 ['codesign', '--verify', '--deep', '--strict', '--verbose=4', str(bundle)],
             ])
 
