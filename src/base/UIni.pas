@@ -279,6 +279,7 @@ type
       PartyHighscores, PartyReactions: integer;
       SingScores:     integer;
       DuetScores:     integer;
+      ShowHighScores: integer;
       TopScores:      integer;
       ShowRapScore:   integer;
       StatDetailCount:       integer;
@@ -510,6 +511,7 @@ const
 
   IPartyJokerChoice: array[0..1] of UTF8String = ('Random', 'Choose');
   IPartyJokerCost: array[0..1] of UTF8String = ('Always', 'Scored');
+  IShowHighScores: array[0..1] of UTF8String = ('Off', 'On');
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
   PartyHighscoreAsk = 3;
   IPartyHighscores: array[0..PartyHighscoreAsk] of UTF8String = ('Nothing', 'Duels', 'FullSongs', 'Ask');
@@ -612,6 +614,7 @@ var
   IPartyHighscoresTranslated: array[0..PartyHighscoreAsk] of UTF8String;
   ISingScoresTranslated:       array[0..3] of UTF8String = ('Off', 'On', 'Bar Rating', 'Remaining Score');
   IDuetScoresTranslated:       array[0..3] of UTF8String = ('Off', 'Separate', 'Combined', 'Both');
+  IShowHighScoresTranslated:   array[0..1] of UTF8String = ('Off', 'On');
   ITopScoresTranslated:        array[0..1] of UTF8String = ('All', 'Player');
 
   IJoypadTranslated:           array[0..1] of UTF8String = ('Off', 'On');
@@ -1144,6 +1147,9 @@ begin
   IDuetScoresTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_SEPARATE');
   IDuetScoresTranslated[2]          := ULanguage.Language.Translate('OPTION_VALUE_COMBINED');
   IDuetScoresTranslated[3]          := ULanguage.Language.Translate('OPTION_VALUE_BOTH');
+  IShowHighScoresTranslated[0]      := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  IShowHighScoresTranslated[1]      := ULanguage.Language.Translate('OPTION_VALUE_ON');
+
   ITopScoresTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_ALL');
   ITopScoresTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_PLAYER');
 
@@ -2365,6 +2371,9 @@ begin
   if SameText(IniFile.ReadString('Advanced', 'DuetScores', ''), 'On') then
     DuetScores := 1;
 
+  // ShowHighScores
+  ShowHighScores := ReadArrayIndex(IShowHighScores, IniFile, 'Advanced', 'ShowHighScores', IGNORE_INDEX, 'On');
+
   // TopScores
   TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'Player');
 
@@ -2632,6 +2641,9 @@ begin
 
     //DuetScores
     IniFile.WriteString('Advanced', 'DuetScores', IDuetScores[DuetScores]);
+
+    //ShowHighScores
+    IniFile.WriteString('Advanced', 'ShowHighScores', IShowHighScores[ShowHighScores]);
 
     //TopScores
     IniFile.WriteString('Advanced', 'TopScores', ITopScores[TopScores]);
