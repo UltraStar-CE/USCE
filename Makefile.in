@@ -33,7 +33,7 @@ EXEEXT ?= @EXEEXT@
 MACOS_SIGN_IDENTITY ?= -
 # The entitlements are generated from this template for each build: the
 # camera entitlement is only kept when the build has webcam support (OpenCV).
-MACOS_ENTITLEMENTS_TEMPLATE := $(USCE_SRC_DIR)/macos/usce.entitlements
+MACOS_ENTITLEMENTS_TEMPLATE = $(USCE_SRC_DIR)/macos/usce.entitlements
 MACOS_ENTITLEMENTS := usce.entitlements
 #################################################
 
@@ -432,7 +432,7 @@ export INSTALL_NAME_TOOL
 export OTOOL
 export EXTRA_DYLIBS
 
-.PHONY: macos-standalone-app
+.PHONY: macos-standalone-app $(MACOS_ENTITLEMENTS)
 $(MACOS_ENTITLEMENTS): $(MACOS_ENTITLEMENTS_TEMPLATE) Makefile
 	cp "$(MACOS_ENTITLEMENTS_TEMPLATE)" "$@"
 ifneq ($(USE_OPENCV_CWRAPPER), yes)
@@ -449,7 +449,7 @@ macos-standalone-app: macos-app $(MACOS_ENTITLEMENTS)
 	@rm -f $(macos_bundle_path)/MacOS/$(USCE_BIN_NAME)
 	@$(MAKE) -f Makefile.macos-helper
 	"$(top_srcdir)/dists/macos/strip-rpaths.sh" $(macos_bundle_path)/MacOS
-	python3 tools/sign-macos-bundle.py "./UltraStar Community Edition.app" "$(MACOS_SIGN_IDENTITY)"
+	python3 tools/sign-macos-bundle.py "./UltraStar Community Edition.app" "$(MACOS_SIGN_IDENTITY)" "$(MACOS_ENTITLEMENTS)"
 
 
 # final messages
@@ -477,7 +477,7 @@ macos-dmg: macos-standalone-app
 #	/Developer/Tools/SetFile -a C "/Volumes/UltraStar Community Edition/.VolumeIcon.icns" "/Volumes/UltraStar Community Edition"
 # HFS+ normalizes Unicode filenames while copying from the build volume.
 # Seal resource names on the final filesystem, after that normalization.
-	python3 tools/sign-macos-bundle.py "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app" "$(MACOS_SIGN_IDENTITY)"
+	python3 tools/sign-macos-bundle.py "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app" "$(MACOS_SIGN_IDENTITY)" "$(MACOS_ENTITLEMENTS)"
 	python3 tools/detach_macos_image.py "$(HDIUTIL)" "/Volumes/UltraStar Community Edition" "UltraStar Community Edition.sparseimage"
 	$(HDIUTIL) convert "UltraStar Community Edition.sparseimage" -format UDBZ -o "UltraStar Community Edition.dmg"
 	$(RM) "UltraStar Community Edition.sparseimage"

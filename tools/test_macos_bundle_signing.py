@@ -28,11 +28,13 @@ class BundleSigningTest(unittest.TestCase):
                 commands.append(command)
                 return subprocess.CompletedProcess(command, 0)
 
-            with patch('sys.argv', ['sign-macos-bundle.py', str(bundle)]), \
+            template = Path(__file__).resolve().parents[1] / 'src/macos/usce.entitlements'
+            entitlements = bundle.parent / 'usce.entitlements'
+            shutil.copyfile(template, entitlements)
+            with patch('sys.argv', ['sign-macos-bundle.py', str(bundle), '-', str(entitlements)]), \
                     patch('subprocess.run', side_effect=codesign):
                 runpy.run_path(str(Path(__file__).with_name('sign-macos-bundle.py')))
             nested = str(programs / 'libnative.dylib')
-            entitlements = Path(__file__).resolve().parents[1] / 'src/macos/usce.entitlements'
             permissions = plistlib.loads(entitlements.read_bytes())
             self.assertTrue(permissions['com.apple.security.device.audio-input'])
             self.assertTrue(permissions['com.apple.security.device.camera'])
