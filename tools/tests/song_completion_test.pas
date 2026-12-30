@@ -1,6 +1,6 @@
 program SongCompletionTest;
 {$mode Delphi}
-uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, SysUtils, UMusic, USong, UNote, UPath, ULog, UVoiceParts;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes, SysUtils, UMusic, USong, UNote, UPath, UTextEncoding, ULog, UVoiceParts;
 
 var Song: TSong; ChartFile: TextFile; I, Weight: integer; Chart: string;
     Kind: TNoteType; BaseNote, TailMarker: char;
@@ -27,6 +27,55 @@ begin
   Check(Song.LoadSong(false), 'load completion fixture: ' + Song.LastError);
 end;
 
+procedure CheckVoiceMarker(const Marker: string; ExpectedVoices: integer;
+  const ThirdMarker: string = 'P3');
+var Stream: TMemTextFileStream;
+begin
+  FreeAndNil(Song);
+  Song := TSong.Create;
+  Song.Path := Path(UTF8String(ParamStr(1)));
+  Song.FileName := Path('marker.txt');
+  Song.Mult := 1;
+  TFileStream.Create(Song.Path.Append(Path('marker.mp3')).ToNative, fmCreate).Free;
+  AssignFile(ChartFile, Song.Path.Append(Song.FileName).ToNative);
+  Rewrite(ChartFile);
+  WriteLn(ChartFile, '#TITLE:Marker');
+  WriteLn(ChartFile, '#ARTIST:Test');
+  WriteLn(ChartFile, '#MP3:marker.mp3');
+  WriteLn(ChartFile, '#BPM:120');
+  WriteLn(ChartFile);
+  WriteLn(ChartFile, Marker);
+  WriteLn(ChartFile, ': 0 4 60 one');
+  WriteLn(ChartFile, 'P2');
+  WriteLn(ChartFile, ': 0 4 60 two');
+  WriteLn(ChartFile, ThirdMarker);
+  WriteLn(ChartFile, ': 0 4 60 three');
+  WriteLn(ChartFile, 'E');
+  CloseFile(ChartFile);
+  Stream := TMemTextFileStream.Create(Song.Path.Append(Song.FileName), fmOpenRead);
+  try
+    Check(Song.ReadRefreshHeader(Stream, encUTF8, ''), 'marker header: ' + Marker);
+  finally
+    Stream.Free;
+  end;
+  Check((Song.VoiceCount = ExpectedVoices) and (Song.isDuet = (ExpectedVoices > 1)),
+    'marker header voice count: ' + Marker + '/' + ThirdMarker + ' got ' + IntToStr(Song.VoiceCount));
+  if ExpectedVoices > 1 then
+  begin
+    Check(Song.LoadSong(false), 'valid multi-voice chart: ' + ThirdMarker);
+    Check(Length(Song.Tracks) = ExpectedVoices, 'allocated voice count');
+    Check(Song.Tracks[2].HighestScoredBeat = 4, 'note assigned to third voice');
+  end
+  else
+  begin
+    // Also cover stale duet metadata from a previous scan.
+    Song.isDuet := true;
+    Song.VoiceCount := 3;
+    Check(not Song.LoadSong(false), 'invalid marker must fail safely');
+    Check(Song.LastError = 'ERROR_CORRUPT_SONG_VOICE', 'invalid marker diagnostic');
+  end;
+end;
+
 procedure CheckLastLine(Track: integer);
 var L: integer;
 begin
@@ -38,6 +87,12 @@ end;
 begin
   Log := TLog.Create;
   ScoreFactor := StandardScoreFactor;
+  CheckVoiceMarker('P1', 3);
+  CheckVoiceMarker('P1', 3, '  P3');
+  CheckVoiceMarker('P1', 3, #9 + 'P3');
+  CheckVoiceMarker(' P1', 1);
+  CheckVoiceMarker(#9 + 'P1', 1);
+  CheckVoiceMarker('p1', 1);
   LoadChart(': 0 4 60 sung' + LineEnding + '- 8' + LineEnding +
     'F 8 8 60 freestyle' + LineEnding);
   Check(Song.Tracks[0].HighestScoredBeat = 4, 'freestyle tail does not delay completion');
