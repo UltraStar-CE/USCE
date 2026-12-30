@@ -665,9 +665,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-30",
+        "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+        "reviewedCommitCount": 19,
+        "reason": "Port the Darwin PortAudio suggestion cap in #703. USCE already gates completion via SungToEnd and last-scored-note tests. Keep current player score panels and party standings. The session wins, request controls, tap permissions, microphone persistence, web navigation, preview and sorting target the fork's embedded songbook, not the separate relay. Keep calibration separate from #696's timestamped receiver. Do not infer difficulty from guessed singer octaves and store overrides in the score database. The editor change needs the fork's generated pitch data. Skip fork translations, feedback and release files.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/703",
+          "https://github.com/UltraStar-CE/USCE/pull/696"
+        ]
       },
       "previousHead": "c9413f1a14076ed24b6bb895ed1e410b68e63a86",
       "previousAssessment": {
@@ -85258,9 +85264,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-30",
+        "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+        "reviewedCommitCount": 1,
+        "reason": "The original strict header change is already in #694 with USCE track handling and coverage for indented subsequent markers.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/694"
+        ]
       },
       "previousHead": "cd84fc3a763dc4cf98a29e81afdde655803cbadc",
       "previousAssessment": {
@@ -85832,9 +85843,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-30",
+        "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+        "reviewedCommitCount": 5,
+        "reason": "Encore reporting, screenshots, instructions and daily-build removal are specific to its distribution. Keep USCE release automation and support links.",
+        "usceReferences": []
       }
     },
     {
@@ -86313,9 +86327,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-30",
+        "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+        "reviewedCommitCount": 25,
+        "reason": "Keep the existing theme renderer and player selection via ScreenName. The new singer overlay, controller hints, pitch orb, notched display layout and editor changes rely on Encore's StageLook and grid. The six-player popup indexing bug does not carry over: USCE uses GetScorePositionForPlayer(PopUp.Player). Keep Linux and Intel packaging. USCE already supports the Homebrew bootstrap and caching and shares Mac checks in #702. Skip Encore build wrappers, distribution and documentation. The daily-build removal is accounted for on master.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/702"
+        ]
       }
     }
   ],
