@@ -63,6 +63,8 @@ begin
       raise Exception.Create('Unknown filter type');
     Result[I].Kind := TSongFilter(K);
     Result[I].Query := Query.AsString;
+    if Result[I].Kind = fltFeatures then
+      Result[I].Query := FeaturePresetQuery(Result[I].Query, false);
   end;
 end;
 procedure TFilterPresets.WriteData(Data: TJSONObject);
@@ -97,7 +99,10 @@ begin
     Values := TJSONArray.Create;
     Data.Add(Name, Values);
     for I := 0 to High(Rows) do
-      Values.Add(TJSONObject.Create(['kind', Ord(Rows[I].Kind), 'query', Rows[I].Query]));
+      if Rows[I].Kind = fltFeatures then
+        Values.Add(TJSONObject.Create(['kind', Ord(fltFeatures), 'query', FeaturePresetQuery(Rows[I].Query, true)]))
+      else
+        Values.Add(TJSONObject.Create(['kind', Ord(Rows[I].Kind), 'query', Rows[I].Query]));
     WriteData(Data);
     FreeAndNil(FData); FData := Data; Data := nil;
   finally Data.Free; end;
