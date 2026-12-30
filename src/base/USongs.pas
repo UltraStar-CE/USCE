@@ -159,6 +159,7 @@ type
     function FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
   end;
 
+function FeaturePresetQuery(const Query: UTF8String; Saving: boolean): UTF8String;
 function SongFeatureName(Feature: TSongFeature): UTF8String;
 
 var
@@ -192,6 +193,33 @@ function SongFeatureName(Feature: TSongFeature): UTF8String;
 begin
   if Assigned(Language) then Result := Language.Translate('SONG_FEATURE_' + FeatureKeys[Feature])
   else Result := FeatureNames[Feature];
+end;
+
+function FeaturePresetQuery(const Query: UTF8String; Saving: boolean): UTF8String;
+var
+  I, First: integer;
+  Term: UTF8String;
+  Feature: TSongFeature;
+begin
+  Result := '';
+  First := 1;
+  for I := 1 to Length(Query) + 1 do
+    if (I > Length(Query)) or (Query[I] in [',', ';']) then
+    begin
+      Term := Copy(Query, First, I - First);
+      for Feature := Low(TSongFeature) to High(TSongFeature) do
+      begin
+        if Saving and (Trim(Term) = SongFeatureName(Feature)) then
+          Term := StringReplace(Term, SongFeatureName(Feature), '@' + FeatureKeys[Feature], [])
+        else if not Saving and (Trim(Term) = '@' + FeatureKeys[Feature]) then
+          Term := StringReplace(Term, '@' + FeatureKeys[Feature], SongFeatureName(Feature), [])
+        else Continue;
+        Break;
+      end;
+      Result := Result + Term;
+      if I <= Length(Query) then Result := Result + Query[I];
+      First := I + 1;
+    end;
 end;
 
 var

@@ -1,6 +1,6 @@
 program Presets;
 {$mode Delphi}{$codepage utf8}
-uses Classes,SysUtils,UPath,UFilterPresets,USongs;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UPath,UFilterPresets,USongs;
 var F:IPath;Store:TFilterPresets;Rows,Loaded:TSongFilterRows;Stream:TBinaryFileStream;Failed:boolean;
 procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.Create(Msg);end;
 begin
@@ -10,6 +10,8 @@ begin
  Store.Save('Kinder ä',Rows);Store.Save('Second',Rows);Store.Free;
  Store:=TFilterPresets.Create(F);Check(Length(Store.Names)=2,'persisted names');Loaded:=Store.Load('Kinder ä');
  Check((Length(Loaded)=3) and (Loaded[0].Query=Rows[0].Query) and (Loaded[1].Kind=fltAge) and (Loaded[2].Query=Rows[2].Query),'exact roundtrip');
+ Check(FeaturePresetQuery('Multiple voices, Rap; custom, ',true)='@VOICES, @RAP; custom, ','stable feature keys');
+ Check(FeaturePresetQuery('@VOICES, @RAP; custom, ',false)='Multiple voices, Rap; custom, ','restore feature names');
  Rows[0].Query:='Changed';Store.Save('Kinder ä',Rows);Check(Length(Store.Names)=2,'replace no duplicate');
  Check(Store.Load('Kinder ä')[0].Query='Changed','replace value');
  Store.Delete('Second');Check(not Store.Contains('Second'),'delete');
