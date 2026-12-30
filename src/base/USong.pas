@@ -728,10 +728,8 @@ begin
         Exit;
       end;
 
-      // The note loader is authoritative for duet detection. The header scan
-      // (ReadTXTHeader) uses a more lenient heuristic for the song list, so
-      // isDuet must be reset here to match the number of allocated tracks.
-      // Otherwise a P2 line could select a track index that does not exist.
+      // Cached headers may disagree with the actual note section.
+      // Keep the duet flag and voice count consistent with the allocated tracks.
       SetLength(Tracks, 0);
       if (CurLine[1] = 'P') then
       begin
@@ -983,7 +981,7 @@ var
   MedleyFlags: byte; //bit-vector for medley/preview tags
   EncFile: IPath; // encoded filename
   FullFileName: string;
-  I: integer;
+  I, MarkerPos: integer;
   TagMap: TFPGMap<string, string>;
 
   { this is just the native TagMap.TryGetData, but causes less compiler notes about (not) inlining }
@@ -1159,17 +1157,18 @@ begin
       Inc(FileLineNo);
     end;
 
-    // Lightweight duet detection for song list: if the first non-header
-    // note-section line starts with a P-track marker, this is a duet.
+    // LoadOpenedSong requires the initial P in the first column.
     VoiceCount := 1;
-    // Use the same strict rule as LoadOpenedSong: "P" in the first column.
-    // " P1" or "p1" are not valid track markers.
     if (Length(Line) > 0) and (Line[1] = 'P') then
     begin
       Self.isDuet := true;
       VoiceCount := 2;
       repeat
-        if (GetFirstNonWhitespaceChar(Line) = 'P') then
+        // Subsequent tokens use ParseLyricStringParam, which skips spaces and tabs.
+        MarkerPos := 1;
+        while (MarkerPos <= Length(Line)) and (Line[MarkerPos] in [#9, ' ']) do
+          Inc(MarkerPos);
+        if (MarkerPos <= Length(Line)) and (Line[MarkerPos] = 'P') then
         begin
           if not TryParseVoiceMarker(Trim(Line), I) then
           begin
