@@ -96,6 +96,7 @@ type
     iSingScoresSlide,
     iDuetScoresSlide,
     iTopScoresSlide,
+    iRandomStartSongSlide,
     iBackButton
   );
 
@@ -535,6 +536,7 @@ begin
   AddSelectSlide('SING_OPTIONS_ADVANCED_SINGSCORES', Ini.SingScores, ISingScoresTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_DUETSCORES', Ini.DuetScores, IDuetScoresTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_TOPSCORES', Ini.TopScores, ITopScoresTranslated);
+  AddSelectSlide('SING_OPTIONS_ADVANCED_RANDOMSTARTSONG', Ini.RandomStartSong, IRandomStartSongTranslated);
 
   PartyButton := AddSubmenu('PARTY_SETUP_DEFAULTS');
 

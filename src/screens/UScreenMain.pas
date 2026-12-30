@@ -315,6 +315,7 @@ begin
     PlaylistMan.CurPlayList := -1;
   end;
   ScreenSong.Mode := smNormal;
+  ScreenSong.EnteredFromMain := true;
 
   if not Help.SetHelpID(ID) then
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenMains');
