@@ -169,6 +169,11 @@ end;
 
 { TPortaudioInputDevice }
 
+{$IFDEF DARWIN}
+const
+  MAX_DEFAULT_LATENCY = 15 / 1000; // what USB microphones normally have
+{$ENDIF}
+
 function TPortaudioInputDevice.DetermineInputLatency(Info: PPaDeviceInfo): TPaTime;
 begin
   if (Ini.InputDeviceConfig[CfgIndex].Latency <> -1) then
@@ -193,6 +198,14 @@ begin
     // and even higher latencies (100ms) without playthrough so this should be ok for now.
     //Result := Info^.defaultLowInputLatency;
     Result := Info^.defaultHighInputLatency;
+
+    {$IFDEF DARWIN}
+    // On macOS this default follows the buffer the device has at that moment,
+    // and looking for the microphones (EnumDevices) may leave it at 100 ms. The
+    // voice would then come late, in pieces of 85 ms, until the game restarts.
+    if (Result > MAX_DEFAULT_LATENCY) then
+      Result := MAX_DEFAULT_LATENCY;
+    {$ENDIF}
   end;
 end;
 
