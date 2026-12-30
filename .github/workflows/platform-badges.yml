@@ -1,0 +1,30 @@
+name: Publish platform badges
+on:
+  workflow_run:
+    workflows: [Build]
+    branches: [main]
+    types: [completed]
+permissions: {}
+concurrency: platform-badges
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # Only load the publisher from the trusted default branch. No build artifacts.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tools/platform-badges.cjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            await require('./tools/platform-badges.cjs').publish(github, context.repo)
