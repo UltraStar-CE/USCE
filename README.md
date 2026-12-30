@@ -2,6 +2,8 @@
 
 # UltraStar Community Edition
 
+[![Builds Powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io)
+
 USCE is a free, open-source karaoke game for **Windows, macOS and Linux**.
 Follow the lyrics, match the notes and see how your singing scores.
 Sing solo, challenge friends or get everyone involved in a party game.
