@@ -14,11 +14,12 @@ set -euo pipefail
 dir="${1:?usage: $0 <dir>}"
 
 for f in "$dir"/*; do
-	[ -f "$f" ] || continue
-	file -b "$f" | grep -q 'Mach-O' || continue
+	[ -f "$f" ] && [ ! -L "$f" ] || continue
+	kind=$(file -b "$f")
+	[[ "$kind" == *Mach-O* ]] || continue
 	otool -l "$f" \
 		| sed -n '/cmd LC_RPATH/,/path /s/^ *path \(.*\) (offset [0-9]*)$/\1/p' \
-		| while IFS= read -r rpath; do
+		| sort -u | while IFS= read -r rpath; do
 			case "$rpath" in
 			/*)
 				echo "removing rpath $rpath from $(basename "$f")"

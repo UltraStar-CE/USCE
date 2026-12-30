@@ -381,13 +381,6 @@ HDIUTIL := /usr/bin/hdiutil
 pkgingLibDir := @MACOS_PACKAGING_LIBDIR@
 EXTRA_DYLIBS := @EXTRA_DYLIBS@
 EXTRA_DYLIBS += $(wildcard $(USCE_GAME_DIR)/libusce-phone-audio.dylib)
-# codesign: ad-hoc signature with the hardened runtime. Override
-# MACOS_SIGN_IDENTITY with a "Developer ID Application: ..." identity to
-# produce a notarizable build.
-MACOS_SIGN_IDENTITY ?= -
-MACOS_ENTITLEMENTS := $(USCE_SRC_DIR)/macos/ultrastardx.entitlements
-MACOS_CODESIGN = codesign --force --deep --options runtime \
-                 --entitlements "$(MACOS_ENTITLEMENTS)" --sign "$(MACOS_SIGN_IDENTITY)"
 
 #################################################
 # macOS app-bundle
@@ -446,7 +439,7 @@ macos-standalone-app: macos-app
 	@rm -f $(macos_bundle_path)/MacOS/$(USCE_BIN_NAME)
 	@$(MAKE) -f Makefile.macos-helper
 	"$(top_srcdir)/dists/macos/strip-rpaths.sh" $(macos_bundle_path)/MacOS
-	$(MACOS_CODESIGN) "./UltraStar Community Edition.app"
+	python3 tools/sign-macos-bundle.py "./UltraStar Community Edition.app" "$(MACOS_SIGN_IDENTITY)"
 
 
 # final messages
@@ -474,7 +467,7 @@ macos-dmg: macos-standalone-app
 #	/Developer/Tools/SetFile -a C "/Volumes/UltraStar Community Edition/.VolumeIcon.icns" "/Volumes/UltraStar Community Edition"
 # HFS+ normalizes Unicode filenames while copying from the build volume.
 # Seal resource names on the final filesystem, after that normalization.
-	$(MACOS_CODESIGN) "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app"
+	python3 tools/sign-macos-bundle.py "/Volumes/UltraStar Community Edition/UltraStar Community Edition.app" "$(MACOS_SIGN_IDENTITY)"
 	python3 tools/detach_macos_image.py "$(HDIUTIL)" "/Volumes/UltraStar Community Edition" "UltraStar Community Edition.sparseimage"
 	$(HDIUTIL) convert "UltraStar Community Edition.sparseimage" -format UDBZ -o "UltraStar Community Edition.dmg"
 	$(RM) "UltraStar Community Edition.sparseimage"
