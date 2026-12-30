@@ -742,6 +742,7 @@ begin
       else
       begin
         Self.isDuet := false;
+        VoiceCount := 1;
         SetLength(Tracks, 1);
       end;
 
@@ -775,6 +776,7 @@ begin
         begin
           if (not Self.isDuet) then
           begin
+            LastError := 'ERROR_CORRUPT_SONG_VOICE';
             Log.LogSongError(
               'Invalid track marker in solo song: "' + CurLine + '" in file "' + FileNamePath.ToNative +
               '" at line ' + IntToStr(FileLineNo) + '. Track markers (P1/P2) are only allowed if the first note-section line after headers is a P-line.',
@@ -785,30 +787,12 @@ begin
           end;
 
           if not TryParseVoiceMarker(Trim(CurLine), Param1) or
-            (Param1 > VoiceCount) then
+            (Param1 > Length(Tracks)) then
           begin
             LastError := 'ERROR_CORRUPT_SONG_VOICE';
             Exit;
           end;
           CurrentTrack := Param1 - 1;
-
-          // defensive: never select a track that was not allocated
-          if (CurrentTrack < 0) or (CurrentTrack > High(Tracks)) then
-          begin
-            Log.LogError('Invalid track marker in file: "' + FileNamePath.ToNative + '"; Line ' + IntToStr(FileLineNo) + ' (LoadSong)');
-            LastError := 'ERROR_CORRUPT_SONG';
-            Result := False;
-            Exit;
-          end;
-        end
-        else if ((Param0 in [':', '*', 'F', 'R', 'G', '-'])) and
-                ((CurrentTrack < 0) or (CurrentTrack > High(Tracks))) then
-        begin
-          // note or sentence before any valid P1/P2 marker in a duet
-          Log.LogError('Note found before a valid P1/P2 marker in file: "' + FileNamePath.ToNative + '"; Line ' + IntToStr(FileLineNo) + ' (LoadSong)');
-          LastError := 'ERROR_CORRUPT_SONG';
-          Result := False;
-          Exit;
         end;
 
         if (Param0 = 'E') then
@@ -2224,8 +2208,9 @@ begin
   begin
     // never cut a track down to zero lines: code relying on Tracks[].High >= 0
     // (e.g. Lines[CurrentLine]) would then index an empty array
-    if (foundcut[LineIndex]) and (cut_line[LineIndex] > 0) and
-       (Length(Tracks[LineIndex].Lines) > cut_line[LineIndex]) then
+    if foundcut[LineIndex] and (cut_line[LineIndex] = 0) then
+      cut_line[LineIndex] := 1;
+    if (foundcut[LineIndex]) and (Length(Tracks[LineIndex].Lines) > cut_line[LineIndex]) then
     begin
       SetLength(Tracks[LineIndex].Lines, cut_line[LineIndex]);
       Tracks[LineIndex].High := cut_line[LineIndex]-1;
