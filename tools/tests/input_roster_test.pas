@@ -2,8 +2,12 @@ program input_roster_test;
 {$mode Delphi}{$H+}
 uses {$IFDEF UNIX}cthreads,{$ENDIF}SysUtils, UIni, ULog, UMusic, URecord, URemoteInput, UPhoneAudio;
 type TTestDevice = class(TAudioInputDevice)
+  Working: boolean;
+  function Start: boolean; override;
   function Stop: boolean; override;
 end;
+function TTestDevice.Start: boolean;
+begin Result := Working; end;
 function TTestDevice.Stop: boolean;
 begin Result := true; end;
 procedure ExpectCount(Expected: integer; LocalCount: integer = IMaxPlayerCount;
@@ -16,7 +20,9 @@ begin
   if (ExpectedSlots <> High(cardinal)) and (Slots <> ExpectedSlots) then
     raise Exception.CreateFmt('Expected slot mask %d, got %d', [ExpectedSlots, Slots]);
 end;
-var Device: TAudioInputDevice;
+var Device: TTestDevice;
+    Input: TAudioInputBase;
+    Key: string;
 begin
   Ini := TIni.Create;
   RemoteInputProcessor.Clear;
@@ -111,6 +117,36 @@ begin
      (Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[0] <> CHANNEL_OFF) or
      (Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[1] <> 4) then
     raise Exception.Create('Seeding must reserve offline slots and still copy free slots');
+  Log := TLog.Create;
+  Input := TAudioInputBase.Create;
+  Ini.InputDeviceConfig[Device.CfgIndex].ChannelToPlayerMap[0] := 1;
+  Device.CaptureEndpoint := 'test-input';
+  RemoteInputProcessor.Clear;
+  SetCalibrationOutput('wired');
+  Input.CaptureStart(1);
+  if AudioInputProcessor.MissingMicDelays(1) <> 0 then
+    raise Exception.Create('Failed input must not block calibration');
+  Input.CaptureStop;
+  Device.Working := true;
+  Input.CaptureStart(1);
+  if AudioInputProcessor.MissingMicDelays(1) <> 1 then
+    raise Exception.Create('Recovered input must be available for calibration');
+  Key := AudioInputProcessor.PhysicalMicKey(0);
+  Ini.RememberMicDelay(Key, 35);
+  if AudioInputProcessor.MissingMicDelays(1) <> 0 then
+    raise Exception.Create('Same playback endpoint should keep its measurement');
+  SetCalibrationOutput('bluetooth');
+  if (AudioInputProcessor.Sound[0].PhysicalDelayMs >= 0) or
+     (AudioInputProcessor.MissingMicDelays(1) <> 1) then
+    raise Exception.Create('Changed playback endpoint reused the old delay');
+  SetCalibrationOutput('');
+  Key := AudioInputProcessor.PhysicalMicKey(0);
+  SetCalibrationOutput('');
+  if (Key[1] <> 'S') or (Key = AudioInputProcessor.PhysicalMicKey(0)) then
+    raise Exception.Create('Unknown endpoints must be scoped to one open output');
+  Input.CaptureStop;
+  Input.Free;
+  FreeAndNil(Log);
   SetLength(AudioInputProcessor.DeviceList, 0);
   Device.Free;
   Ini.Free;

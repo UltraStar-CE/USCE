@@ -41,6 +41,7 @@ uses
   SysUtils,
   UAudioPlayback_SoftMixer,
   UMediaCore_SDL,
+  URecord,
   UMusic,
   ULog,
   UIni,
@@ -162,6 +163,7 @@ begin
     end;
     Format := asfS16;
   end;
+  SetCalibrationOutput(SDLDefaultDeviceInfo(false));
   DeviceSpec := ObtainedAudioSpec;
   DeviceSpec.callback := @SDLAudioCallback;
   DeviceSpec.userdata := Self;
@@ -266,6 +268,7 @@ begin
   // mixer is never read by two devices at the same time
   SDL_CloseAudioDevice(DeviceID);
   DeviceID := NewDeviceID;
+  SetCalibrationOutput(SDLDefaultDeviceInfo(false));
   DeviceLost := false;
   SDL_PauseAudioDevice(DeviceID, 0);
   Log.LogStatus('Audio output device reopened after ' + IntToStr(ReopenAttempts) + ' attempt(s)',

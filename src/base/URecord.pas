@@ -311,6 +311,7 @@ type
   TSmallIntArray = array [0..(MaxInt div SizeOf(SmallInt))-1] of SmallInt;
   PSmallIntArray = ^TSmallIntArray;
 
+  procedure SetCalibrationOutput(const Endpoint: UTF8String);
   function AudioInputProcessor(): TAudioInputProcessor;
   function PhoneDelayKey(Slot: integer; const Owner: UTF8String): string;
   function ToneAbsToString(const ToneAbs: integer): string;
@@ -1050,7 +1051,7 @@ begin
   begin
     if (Owner = '') or (FrameUs <= 0) then Exit;
     Primary := RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, Owner, true);
-    if Primary and RemoteBridgeIPC.RecentPitch(PlayerIndex, Owner, Decision) then
+    if Primary and RemoteBridgeIPC.RecentPitch(PlayerIndex, Owner, Decision, 0, PhoneRecoveryDeadlineMs) then
     begin
       if (Epoch <> 0) and (Epoch <> Decision.Epoch) then
       begin
@@ -1905,9 +1906,31 @@ begin
   Result := 0;
 end;
 
+var
+  CalibrationOutput: UTF8String;
+  OutputGeneration: QWord;
+
+procedure SetCalibrationOutput(const Endpoint: UTF8String);
+var Capture: TCaptureBuffer;
+begin
+  CalibrationOutput := Endpoint;
+  Inc(OutputGeneration);
+  if singleton_AudioInputProcessor = nil then Exit;
+  for Capture in singleton_AudioInputProcessor.Sound do
+    if Assigned(Capture) then
+    begin
+      Capture.PhysicalDelayMs := -1;
+      Capture.PhonePriorKey := '';
+      Capture.PhonePriorMs := -1;
+      Capture.PhoneTiming := Default(TPhoneTiming);
+    end;
+end;
+
 function OutputRoute: UTF8String;
 begin
-  Result := IntToStr(Ini.AudioOutputBufferSizeIndex);
+  Result := CalibrationOutput;
+  if Result = '' then Result := 'session-' + IntToStr(OutputGeneration);
+  Result := Result + ':' + IntToStr(Ini.AudioOutputBufferSizeIndex);
   if Assigned(AudioPlayback) then Result := AudioPlayback.GetName + ':' + Result;
 end;
 
@@ -1936,6 +1959,7 @@ begin
           if Assigned(Device.AudioFormat) then Id := Id + ':' + IntToStr(Round(Device.AudioFormat.SampleRate));
           if (Device.CfgIndex >= 0) and (Device.CfgIndex <= High(Ini.InputDeviceConfig)) then
             Id := Id + ':' + IntToStr(Ini.InputDeviceConfig[Device.CfgIndex].Latency);
+          if CalibrationOutput = '' then Kind := 'S';
           Exit(Kind + MD5Print(MD5String(Id)));
         end;
 end;
@@ -1962,7 +1986,10 @@ begin
   Result := '';
   RemoteInputProcessor.GetAssignedPlayerIds(Slot, Current, Id);
   if (Owner = Current) and (Id <> Current) and (Length(Id) = 32) then
+  begin
     Result := 'P' + MD5Print(MD5String(OutputRoute + ':' + Id));
+    if CalibrationOutput = '' then Result[1] := 'S';
+  end;
 end;
 
 procedure TAudioInputProcessor.RememberPhoneDelays;
