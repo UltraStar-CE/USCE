@@ -42,6 +42,25 @@ def main():
                 other = out / 'other'
                 other.mkdir()
                 (out / 'installed').mkdir()
+                if os.name == 'nt':
+                    for flag, key in (('-song', 'song'), ('-scorefile', 'score')):
+                        for root in ('\\', '/'):
+                            result = subprocess.check_output(
+                                [str(exe), flag, root + 'root-test.txt'], cwd=out, env=env, text=True)
+                            if f"{key}={out.anchor}root-test.txt" not in result.splitlines():
+                                raise AssertionError((flag, root, result))
+                for options, expected in (
+                    (['-Song', 'party songs/song.txt'], f"song={folder / 'song.txt'}"),
+                    (['-SCOREFILE', 'scores.db'], f"score={out / 'scores.db'}"),
+                    (['-songpath', other.name, '-songpath', folder.name, '-song', 'song.txt'],
+                     f"song={out / 'song.txt'}"),
+                    (['-scorefile', str(other / 'scores.db')], f"score={other / 'scores.db'}"),
+                    (['-scorefile', ':memory:'], 'score=:memory:'),
+                    (['-scorefile', 'file:test?mode=memory'], 'score=file:test?mode=memory'),
+                ):
+                    result = subprocess.check_output([str(exe), *options], cwd=out, env=env, text=True)
+                    if expected not in result.splitlines():
+                        raise AssertionError((options, result))
                 for options, folders in (
                     (['-window'], []),
                     (['-SongPath', folder.name], [folder.name]),

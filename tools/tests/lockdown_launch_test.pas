@@ -7,12 +7,14 @@ procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.
 begin
  SetMultiByteConversionCodePage(CP_UTF8);
  if ParamCount>0 then begin
-   LaunchDir := SongPathLaunchDir;
+   LaunchDir := CommandLineLaunchDir;
    // Simulate an installed build changing into its data directory.
    if DirectoryExists('installed') then
      Check(SetCurrentDir('installed'), 'Change to installed directory');
    P:=TCMDParams.Create(LaunchDir);
-   if Assigned(LaunchDir) and (P.StartupError <> '') then
+   if P.Song.IsSet then Writeln('song=', P.Song.ToUTF8);
+   if P.ScoreFile.IsSet then Writeln('score=', P.ScoreFile.ToUTF8);
+   if FindCmdLineSwitch(cSongPath, true) and (P.StartupError <> '') then
      Writeln('exclusive launch rejected');
    if (ParamCount = 1) and (SameText(ParamStr(1), '-askplayers') or SameText(ParamStr(1), '-showscores')) then
      Check(P.StartupError = '-askplayers and -showscores require -song', 'missing -song');

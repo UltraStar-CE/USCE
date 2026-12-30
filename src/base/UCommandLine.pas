@@ -105,18 +105,19 @@ const
   cShowScores      = 'showscores';
   cSongPath        = 'songpath';
 
-function SongPathLaunchDir: IPath;
+function CommandLineLaunchDir: IPath;
 
 implementation
 
 uses SysUtils,
      UPlatform;
 
-function SongPathLaunchDir: IPath;
+function CommandLineLaunchDir: IPath;
 begin
   // Match the case-insensitive parser before Platform.Init changes directory.
   Result := nil;
-  if FindCmdLineSwitch(cSongPath, true) then
+  if FindCmdLineSwitch(cSongPath, true) or FindCmdLineSwitch(cSong, true) or
+     FindCmdLineSwitch('scorefile', true) then
     Result := Path(GetCurrentDir);
 end;
 
@@ -215,13 +216,15 @@ var
   Value: UTF8String;
   Folder: IPath;
 
-  // relative paths are meant relative to the directory the game was started from,
-  // so make them absolute before the current directory changes
-  function GetPathParam(Index: integer): IPath;
+  function LaunchPath(const Name: UTF8String): IPath;
   begin
-    Result := Path(ParamStr(Index));
-    if (Result.IsSet) then
-      Result := Result.GetAbsolutePath;
+    Result := Path(Name);
+    if Result.IsUnset then Exit;
+    // Windows resolves a leading slash from the drive root, not LaunchDir.
+    if Assigned(LaunchDir) and not Result.IsAbsolute
+       {$IFDEF MSWINDOWS} and not (Name[1] in ['\', '/']) {$ENDIF} then
+      Result := LaunchDir.Append(Result);
+    Result := Result.GetAbsolutePath;
   end;
 
 begin
@@ -359,10 +362,7 @@ begin
           Continue;
         end;
         SkipThrough := I + 1;
-        Folder := GetPathParam(I + 1);
-        if Assigned(LaunchDir) and not Folder.IsAbsolute then
-          Folder := LaunchDir.Append(Folder);
-        Folder := Folder.GetAbsolutePath;
+        Folder := LaunchPath(ParamStr(I + 1));
         if not Folder.IsDirectory then
         begin
           StartupError := 'Folder not found for -songpath: ' + Folder.ToUTF8;
@@ -391,8 +391,12 @@ begin
         // check if there is another parameter to get the value from
         if (PCount > I) then
         begin
-          // write value to string
-          ScoreFile := GetPathParam(I + 1);
+          // SQLite treats these as special names, including URI parameters.
+          Value := ParamStr(I + 1);
+          if (Value = ':memory:') or (Pos('file:', Value) = 1) then
+            ScoreFile := Path(Value)
+          else
+            ScoreFile := LaunchPath(Value);
         end;
       end
 
@@ -401,8 +405,7 @@ begin
         // check if there is another parameter to get the value from
         if (PCount > I) then
         begin
-          // write value to string
-          Song := GetPathParam(I + 1);
+          Song := LaunchPath(ParamStr(I + 1));
         end;
       end
 
