@@ -91,3 +91,4 @@ __pycache__/
 /game/themes/*
 !/game/themes/Modern.ini
 !/game/themes/Modern/
+/usce.entitlements
