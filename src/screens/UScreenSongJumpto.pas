@@ -63,7 +63,7 @@ type
     fSuggestionX, fSuggestionY, fSuggestionW: single;
     fLastPlayed, fVisSongs, fFocus, fFirst, fPlaylist: integer;
     fRows: TSongFilterRows;
-    fLyricQuery: UTF8String;
+    fLyricQueries: array of UTF8String;
     fTypingRow: integer;
     fPresetNames: TFilterPresetNames;
     fPresetName: UTF8String;
@@ -107,7 +107,7 @@ type
     function LeaveFolder: boolean;
     procedure SetTypingQuery(const Query: UTF8String);
     function SearchSummary: UTF8String;
-    property ActiveLyricQuery: UTF8String read fLyricQuery;
+    function ActiveLyricQuery(const Folded: UTF8String): UTF8String;
     property TypingQuery: UTF8String read GetTypingQuery;
     function Draw: boolean; override;
     property Visible: boolean read fVisible write SetVisible;
@@ -630,19 +630,39 @@ begin
     ApplyFilter;
 end;
 
+function TScreenSongJumpto.ActiveLyricQuery(const Folded: UTF8String): UTF8String;
+var I: integer;
+begin
+  for I := High(fLyricQueries) downto 0 do
+    if Pos(fLyricQueries[I], Folded) > 0 then Exit(fLyricQueries[I]);
+  Result := '';
+end;
+
 function TScreenSongJumpto.ApplyFilter: cardinal;
 var I: integer; Active: boolean;
+
+  procedure AddQuery(Index: integer);
+  var Q: UTF8String;
+  begin
+    Q := LyricQuery(fRows[Index].Query, fRows[Index].Kind = fltLyrics);
+    if Q = '' then Exit;
+    SetLength(fLyricQueries, Length(fLyricQueries) + 1);
+    fLyricQueries[High(fLyricQueries)] := Q;
+  end;
+
 begin
   Active := false;
-  fLyricQuery := '';
+  fLyricQueries := nil;
   for I := 0 to High(fRows) do
   begin
     if Trim(fRows[I].Query) = '' then Continue;
     Active := true;
-    if (fRows[I].Kind = fltLyrics) or
-       ((fRows[I].Kind = fltAll) and (fLyricQuery = '')) then
-      fLyricQuery := LyricQuery(fRows[I].Query, fRows[I].Kind = fltLyrics);
   end;
+  // Search explicit lyric rows first, then the most recent matching All row.
+  for I := 0 to High(fRows) do
+    if fRows[I].Kind = fltAll then AddQuery(I);
+  for I := 0 to High(fRows) do
+    if fRows[I].Kind = fltLyrics then AddQuery(I);
   if fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist) then
   begin
     PlaylistMan.SetPlayList(fPlaylist, fLastPlayed);
@@ -673,7 +693,7 @@ end;
 
 procedure TScreenSongJumpto.ResetFilters;
 begin
-  fLyricQuery := '';
+  fLyricQueries := nil;
   fPending := false;
   fTypingRow := -1;
   fFolderReturn := '';
