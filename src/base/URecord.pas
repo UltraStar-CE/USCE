@@ -148,7 +148,7 @@ type
       LastAnalysisMicroseconds: double;
       PhoneCaptureGeneration: LongWord;
       PhoneTiming: TPhoneTiming;
-      PhysicalDelayMs, PhonePriorMs: integer;
+      PhysicalDelayMs, PhonePriorMs, PhonePriorTrimMs: integer;
       PhonePriorKey: string;
       PitchAlgorithm: TPDAType;
       procedure ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
@@ -1972,9 +1972,12 @@ begin
     if Assigned(Sound[Slot]) then
       with Sound[Slot] do
         if (PhonePriorKey <> '') and PhoneTiming.StableEstimate(Estimate) and
-           (PhonePriorKey = PhoneDelayKey(Slot, PhoneTiming.Owner)) and
-           ((PhonePriorMs < 0) or (Abs(Estimate - PhonePriorMs) >= 20)) then
-          Ini.RememberMicDelay(PhonePriorKey, Estimate);
+           (PhonePriorKey = PhoneDelayKey(Slot, PhoneTiming.Owner)) then
+        begin
+          Dec(Estimate, PhonePriorTrimMs);
+          if (Estimate >= 0) and ((PhonePriorMs < 0) or (Abs(Estimate - PhonePriorMs) >= 20)) then
+            Ini.RememberMicDelay(PhonePriorKey, Estimate);
+        end;
 end;
 
 procedure TAudioInputProcessor.CountPhysicalChannels(var Counts: array of integer);
@@ -2263,6 +2266,9 @@ begin
       if not Device.Start() then
       begin
         Log.LogError('Could not start "' + Device.Name + '": ' + Device.LastError, 'TAudioInputBase.CaptureStart');
+        // Failed inputs cannot supply a calibration sample. Relink on the next start.
+        for ChannelIndex := 0 to High(Device.CaptureChannel) do
+          Device.LinkCaptureBuffer(ChannelIndex, nil);
         // A persistent failure should not interrupt every song in a medley.
         DeviceKey := ActiveAudioInputBackend() + ':' + Device.Name;
         if not Assigned(ScreenPopupError) or (AudioInputProcessor.WarnedDevices.IndexOf(DeviceKey) >= 0) then

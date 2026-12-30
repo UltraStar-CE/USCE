@@ -1164,7 +1164,9 @@ var
           CurrentSound.PhonePriorKey := PhoneDelayKey(PlayerIndex, Id);
           CurrentSound.PhonePriorMs := Ini.KnownMicDelay(CurrentSound.PhonePriorKey);
         end;
-        if CurrentSound.PhonePriorMs >= 0 then Baseline := CurrentSound.PhonePriorMs;
+        CurrentSound.PhonePriorTrimMs := ConfiguredInputTrimMs(PlayerIndex);
+        if CurrentSound.PhonePriorMs >= 0 then
+          Baseline := CurrentSound.PhonePriorMs + CurrentSound.PhonePriorTrimMs;
       end;
       if not Player[PlayerIndex].DetectionReady or (Id <> Owner) or
         (BaseMs <> Baseline) or (LimitMs <> Limit) then

@@ -105,7 +105,9 @@ begin
     SetLength(Player, 1);
     SetLength(Player[0].Note, 2);
     Player[0].HighNote := 1;
-    Player[0].DetectionBeat := 275;
+    // Rendering follows the live beat even while scoring waits for late input.
+    Player[0].DetectionBeat := 260;
+    Player[0].DrawBeat := 275;
     Player[0].Note[0].Start := 273;
     Player[0].Note[0].Duration := 2;
     Player[0].Note[0].Tone := 6;
