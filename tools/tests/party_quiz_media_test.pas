@@ -145,6 +145,9 @@ begin
       Check(Rules.AnswerFor('title') = '(Duet)', 'Retain bracket-only title');
       CheckGuess('phone1', '', '', 1000, '');
       CheckGuess('phone1', '', 'Duet', 1000, 'title');
+      Check(Rules.Start('Artist', 'Example Title (Live)', Fields, Participants, true), 'Variant quiz');
+      CheckGuess('phone1', 'Example Title [Live]', '', 1200, '');
+      Check(Rules.LastMisses[qfArtist] = '', 'Hide normalized title entered as artist');
       Check(Rules.Start('Beyoncé', 'T.N.T.', Fields, Participants, true), 'Open quiz');
       Check(Rules.ClueFor(-1) = '', 'Ignore invalid start time');
       Check(Rules.ClueFor(14999) = 'melody', 'First phase');
