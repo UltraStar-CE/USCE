@@ -209,8 +209,11 @@ begin
       Term := Copy(Query, First, I - First);
       for Feature := Low(TSongFeature) to High(TSongFeature) do
       begin
-        if Saving and (Trim(Term) = SongFeatureName(Feature)) then
-          Term := StringReplace(Term, SongFeatureName(Feature), '@' + FeatureKeys[Feature], [])
+        if Saving and (Trim(Term) <> '') and
+           ((LowerCase(TransliterateToASCII(Trim(Term))) =
+             LowerCase(TransliterateToASCII(SongFeatureName(Feature)))) or
+            (LowerCase(TransliterateToASCII(Trim(Term))) = LowerCase(FeatureNames[Feature]))) then
+          Term := StringReplace(Term, Trim(Term), '@' + FeatureKeys[Feature], [])
         else if not Saving and (Trim(Term) = '@' + FeatureKeys[Feature]) then
           Term := StringReplace(Term, '@' + FeatureKeys[Feature], SongFeatureName(Feature), [])
         else Continue;

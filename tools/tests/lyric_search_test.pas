@@ -67,6 +67,7 @@ begin
     B.Medley.Source := msCalculated;
     Check(LibraryList.SetFilter('2', fltVoices) = 0, 'exact count, not a substring of 12');
     Check(LibraryList.SetFilter('2-4, 12', fltVoices) = 2, 'range with alternatives');
+    Check(LibraryList.SetFilter('2 - 4, 12', fltVoices) = 2, 'spaced range with alternatives');
     Check(LibraryList.SetFilter('0, 4-2, 1-999', fltVoices) = 0, 'invalid ranges');
     Check((LibraryList.SetFilter('Medley', fltFeatures) = 1) and A.Visible, 'only authored medleys');
     Check([sfRap, sfFreestyle, sfGolden, sfVoices, sfMedley] = A.Features, 'indexed features');
