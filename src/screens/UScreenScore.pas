@@ -184,13 +184,7 @@ type
       procedure FillPlayerItems(PlayerNumber: integer);
 
       procedure UpdateAnimation;
-      {****
-       * helpers for bar easing
-       *}
-      procedure EaseBarIn(PlayerNumber: integer; BarType: TScoreBarType);
-      procedure EaseScoreIn(PlayerNumber: integer; ScoreType: TScoreBarType);
-
-      procedure DrawPlayerBars;
+      procedure DrawPlayerBars(Index: integer; var Bars: TPlayerScoreScreenData);
 
       procedure DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single;
         NewHeight: real; TeamFraction: real = -1);
@@ -1359,40 +1353,6 @@ begin
     end;
 end;
 
-procedure TScreenScore.DrawPlayerBars;
-  var
-    I: integer;
-begin
-  for I := 0 to PlayersPlay - 1 do
-  begin
-    if (PlayerPositionMap[I].Position > 0) and (ScreenAct = PlayerPositionMap[I].Screen) then
-    begin
-      if (BarScore_EaseOut_Step >= (EaseOut_MaxSteps * 10)) then
-      begin
-        if (BarPhrase_EaseOut_Step >= (EaseOut_MaxSteps * 10)) then
-        begin
-          // Draw golden score bar #
-          EaseBarIn(I + 1, sbtGolden);
-          EaseScoreIn(I + 1, sbtGolden);
-          if (Ini.ShowRapScore = 1) and (Player[I].Unpitched.HasRap or Player[I].Unpitched.HasFreestyle) then
-          begin
-            EaseBarIn(I + 1, sbtRap);
-            EaseScoreIn(I + 1, sbtRap);
-          end;
-        end;
-
-        // Draw phrase score bar #
-        EaseBarIn(I + 1, sbtLine);
-        EaseScoreIn(I + 1, sbtLine);
-      end;
-
-      // Draw plain score bar #
-      EaseBarIn(I + 1, sbtScore);
-      EaseScoreIn(I + 1, sbtScore);
-    end;
-  end;
-end;
-
 procedure TScreenScore.ApplyPlayerLayout;
 var
   P, I: integer;
@@ -1677,39 +1637,6 @@ begin
     PreviewEnd := 0;
   end;
 
-{
-  player[0].ScoreInt       := 7000;
-  player[0].ScoreLineInt   := 2000;
-  player[0].ScoreGoldenInt := 1000;
-  player[0].ScoreTotalInt  := 10000;
-
-  player[1].ScoreInt       := 8500;
-  player[1].ScoreLineInt   := 1000;
-  player[1].ScoreGoldenInt :=  500;
-  player[1].ScoreTotalInt  := 10000;
-
-  player[2].ScoreInt       := 8000;
-  player[2].ScoreLineInt   := 1000;
-  player[2].ScoreGoldenInt := 1000;
-  player[2].ScoreTotalInt  := 10000;
-
-  player[3].ScoreInt       := 7000;
-  player[3].ScoreLineInt   := 2000;
-  player[3].ScoreGoldenInt := 1000;
-  player[3].ScoreTotalInt  := 10000;
-
-  player[4].ScoreInt       := 8500;
-  player[4].ScoreLineInt   := 1000;
-  player[4].ScoreGoldenInt :=  500;
-  player[4].ScoreTotalInt  := 10000;
-
-  player[5].ScoreInt       := 8000;
-  player[5].ScoreLineInt   := 1000;
-  player[5].ScoreGoldenInt := 1000;
-  player[5].ScoreTotalInt  := 10000;
-
-  }
-
   if (ScreenSong.Mode = smMedley) then
     BarTime := 0;
 
@@ -1723,17 +1650,8 @@ begin
   UpdateAnimation;
 
   if (ShowFinish) then
-    DrawPlayerBars;
-
-
-
-(*
-    //todo: i need a clever method to draw statics with their z value
-    for I := 0 to High(Statics) do
-      Statics[I].Draw;
-    for I := 0 to High(Text) do
-      Text[I].Draw;
-*)
+    for PlayerCounter := 1 to PlayersPlay do
+      DrawPlayerBars(PlayerCounter - 1, aPlayerScoreScreenDatas[PlayerCounter]);
 
   // we have to swap the themeobjects values on every draw
   // Find the score slot on this player display.
@@ -1982,81 +1900,55 @@ begin
   end;
 end;
 
-procedure TscreenScore.EaseBarIn(PlayerNumber: integer; BarType: TScoreBarType);
-const
-  RaiseSmoothness: integer = 100;
+procedure TScreenScore.DrawPlayerBars(Index: integer; var Bars: TPlayerScoreScreenData);
 var
-  MaxHeight:    real;
-  NewHeight:    real;
+  PlayerNumber, Slot: integer;
+  MaxHeight, Top: real;
+  BonusY: single;
 
-  Height2Reach: real;
-  RaiseStep:    real;
-  BarStartPosY: single;
+  function Animate(BarType: TScoreBarType; BaseY: single; Points: integer;
+    Step: real; var Shown: integer): real;
+  var
+    T: real;
+  begin
+    // Keep the multiplication order for the integer score at frame boundaries.
+    T := Step / EaseOut_MaxSteps;
+    Result := (Points / MAX_SONG_SCORE) * MaxHeight;
+    if (T > 0) and (T < 10) then
+      Result := -Result * T * (T - 20) / 100;
+    if Shown >= Points then
+      Shown := Points
+    else if T > 0 then
+      Shown := Floor(-Points * T * (T - 20) / 100);
+    if Result > 0 then
+      DrawBar(BarType, PlayerNumber, BaseY, Result);
+  end;
 
-  lTmp:         real;
-  Score:        integer;
-  SlotIndex: integer;
 begin
-  SlotIndex := PlayerPositionMap[PlayerNumber-1].Position;
-  MaxHeight    := Theme.Score.StaticBackLevel[SlotIndex].H;
+  Slot := PlayerPositionMap[Index].Position;
+  if (Slot <= 0) or (ScreenAct <> PlayerPositionMap[Index].Screen) then Exit;
 
-  // let's get the points according to the bar we draw
-  // score array starts at 0, which means the score for player 1 is in score[0]
-  // EaseOut_Step is the actual step in the raising process, like the 20iest step of EaseOut_MaxSteps
-  if (BarType = sbtScore) then
+  PlayerNumber := Index + 1;
+  Top := Theme.Score.StaticBackLevel[Slot].Y;
+  MaxHeight := Theme.Score.StaticBackLevel[Slot].H;
+
+  // Draw from the top down, using the previous frame's segment heights.
+  if BarScore_EaseOut_Step >= EaseOut_MaxSteps * 10 then
   begin
-    Score        := NotesRowPoints(Player[PlayerNumber - 1]);
-    RaiseStep    := BarScore_EaseOut_Step;
-    BarStartPosY := Theme.Score.StaticBackLevel[SlotIndex].Y + MaxHeight;
-  end
-  else if (BarType = sbtLine) then
-  begin
-    Score        := Player[PlayerNumber - 1].ScoreLineInt;
-    RaiseStep    := BarPhrase_EaseOut_Step;
-    BarStartPosY := Theme.Score.StaticBackLevel[SlotIndex].Y - aPlayerScoreScreenDatas[PlayerNumber].BarScore_ActualHeight + MaxHeight;
-  end
-  else if BarType in [sbtGolden, sbtRap] then
-  begin
-    Score        := GoldenRowPoints(Player[PlayerNumber - 1]);
-    RaiseStep    := BarGolden_EaseOut_Step;
-    BarStartPosY := Theme.Score.StaticBackLevel[SlotIndex].Y - aPlayerScoreScreenDatas[PlayerNumber].BarScore_ActualHeight - aPlayerScoreScreenDatas[PlayerNumber].BarLine_ActualHeight + MaxHeight;
+    if BarPhrase_EaseOut_Step >= EaseOut_MaxSteps * 10 then
+    begin
+      BonusY := Top - Bars.BarScore_ActualHeight - Bars.BarLine_ActualHeight + MaxHeight;
+      Bars.BarGolden_ActualHeight := Animate(sbtGolden, BonusY, GoldenRowPoints(Player[Index]),
+        BarGolden_EaseOut_Step, TextGolden_ActualValue[PlayerNumber]);
+      if (Ini.ShowRapScore = 1) and (Player[Index].Unpitched.HasRap or Player[Index].Unpitched.HasFreestyle) then
+        Animate(sbtRap, BonusY - Bars.BarGolden_ActualHeight, RapRowPoints(Player[Index]),
+          BarGolden_EaseOut_Step, TextRapValue[PlayerNumber]);
+    end;
+    Bars.BarLine_ActualHeight := Animate(sbtLine, Top - Bars.BarScore_ActualHeight + MaxHeight,
+      Player[Index].ScoreLineInt, BarPhrase_EaseOut_Step, TextPhrase_ActualValue[PlayerNumber]);
   end;
-
-  if BarType = sbtRap then
-  begin
-    Score := RapRowPoints(Player[PlayerNumber - 1]);
-    BarStartPosY := BarStartPosY - aPlayerScoreScreenDatas[PlayerNumber].BarGolden_ActualHeight;
-    if Score = 0 then Exit;
-  end;
-
-  // the height dependend of the score
-  Height2Reach := (Score / MAX_SONG_SCORE) * MaxHeight;
-  NewHeight := Height2Reach;
-
-  if (Height2Reach > 0) and (RaiseStep < EaseOut_MaxSteps * 10) then
-  begin
-    // Check http://proto.layer51.com/d.aspx?f=400 for more info on easing functions
-    // Calculate the actual step according to the maxsteps
-    RaiseStep := RaiseStep / EaseOut_MaxSteps;
-
-    // quadratic easing out - decelerating to zero velocity
-    // -end_position * current_time * ( current_time - 2 ) + start_postion
-    lTmp := (-Height2Reach * RaiseStep * (RaiseStep - 20));
-
-    if ( RaiseSmoothness > 0 ) and ( lTmp > 0 ) then
-      NewHeight := lTmp / RaiseSmoothness;
-
-  end;
-
-  if NewHeight > 0 then
-    DrawBar(BarType, PlayerNumber, BarStartPosY, NewHeight);
-
-  if (BarType = sbtScore) then
-    aPlayerScoreScreenDatas[PlayerNumber].BarScore_ActualHeight  := NewHeight
-  else if (BarType = sbtLine) then
-    aPlayerScoreScreenDatas[PlayerNumber].BarLine_ActualHeight   := NewHeight
-  else if (BarType = sbtGolden) then
-    aPlayerScoreScreenDatas[PlayerNumber].BarGolden_ActualHeight := NewHeight;
+  Bars.BarScore_ActualHeight := Animate(sbtScore, Top + MaxHeight, NotesRowPoints(Player[Index]),
+    BarScore_EaseOut_Step, TextScore_ActualValue[PlayerNumber]);
 end;
 
 procedure TScreenScore.DrawBar(BarType: TScoreBarType; PlayerNumber: integer; BarStartPosY: single;
@@ -2164,79 +2056,6 @@ begin
     H := Statics[StaticLevelRound[SlotIndex]].Texture.H;
   end;
   Renderer.DrawTexture(Texture);
-end;
-
-procedure TScreenScore.EaseScoreIn(PlayerNumber: integer; ScoreType: TScoreBarType);
-const
-  RaiseSmoothness: integer = 100;
-var
-  RaiseStep:        real;
-  lTmpA:            real;
-  ScoreReached:     integer;
-  EaseOut_Step:     real;
-  ActualScoreValue: integer;
-begin
-  if (ScoreType = sbtScore) then
-  begin
-    EaseOut_Step     := BarScore_EaseOut_Step;
-    ActualScoreValue := TextScore_ActualValue[PlayerNumber];
-    ScoreReached     := NotesRowPoints(Player[PlayerNumber - 1]);
-  end;
-  if (ScoreType = sbtLine) then
-  begin
-    EaseOut_Step     := BarPhrase_EaseOut_Step;
-    ActualScoreValue := TextPhrase_ActualValue[PlayerNumber];
-    ScoreReached     := Player[PlayerNumber-1].ScoreLineInt;
-  end;
-  if (ScoreType = sbtGolden) then
-  begin
-    EaseOut_Step     := BarGolden_EaseOut_Step;
-    ActualScoreValue := TextGolden_ActualValue[PlayerNumber];
-    ScoreReached     := GoldenRowPoints(Player[PlayerNumber - 1]);
-  end;
-
-  if ScoreType = sbtRap then
-  begin
-    EaseOut_Step := BarGolden_EaseOut_Step;
-    ActualScoreValue := TextRapValue[PlayerNumber];
-    ScoreReached := RapRowPoints(Player[PlayerNumber - 1]);
-  end;
-
-  // EaseOut_Step is the actual step in the raising process, like the 20iest step of EaseOut_MaxSteps
-  RaiseStep := EaseOut_Step;
-
-  if (ActualScoreValue < ScoreReached) then
-  begin
-    // Calculate the actual step according to the maxsteps
-    RaiseStep := RaiseStep / EaseOut_MaxSteps;
-
-    // quadratic easing out - decelerating to zero velocity
-    // -end_position * current_time * ( current_time - 2 ) + start_postion
-    lTmpA := (-ScoreReached * RaiseStep * (RaiseStep - 20));
-    if ( lTmpA           > 0 ) and
-       ( RaiseSmoothness > 0 ) then
-    begin
-      if (ScoreType = sbtScore) then
-        TextScore_ActualValue[PlayerNumber]  := floor( lTmpA / RaiseSmoothness);
-      if (ScoreType = sbtLine) then
-        TextPhrase_ActualValue[PlayerNumber] := floor( lTmpA / RaiseSmoothness);
-      if (ScoreType = sbtGolden) then
-        TextGolden_ActualValue[PlayerNumber] := floor( lTmpA / RaiseSmoothness);
-      if ScoreType = sbtRap then
-        TextRapValue[PlayerNumber] := floor( lTmpA / RaiseSmoothness);
-    end;
-  end
-  else
-  begin
-    if (ScoreType = sbtScore) then
-      TextScore_ActualValue[PlayerNumber]    := ScoreReached;
-    if (ScoreType = sbtLine) then
-      TextPhrase_ActualValue[PlayerNumber]   := ScoreReached;
-    if (ScoreType = sbtGolden) then
-      TextGolden_ActualValue[PlayerNumber]   := ScoreReached;
-    if ScoreType = sbtRap then
-      TextRapValue[PlayerNumber]   := ScoreReached;
-  end;
 end;
 
 //Procedure Change current played Preview
