@@ -43,7 +43,7 @@ end;
 
 procedure CheckPartyDefaults;
 var
-  Legacy: TIniFile;
+  Config: TIniFile;
   Schema, Pool: TPartyModeOptions;
   Board, Limits: TPartyOptionValues;
   I, Lyrics: integer;
@@ -55,16 +55,14 @@ begin
     Schema := ConfiguredPartyOptions(cpkRandom, 2, false, true);
     Pool := RandomPartySchema(Schema);
     Lyrics := -1;
-    Legacy := TIniFile.Create(FileName);
+    for I := 0 to High(Schema) do
+      if Schema[I].Key = 'hide_lyrics' then Lyrics := I;
+    Config := TIniFile.Create(FileName);
     try
-      for I := 0 to High(Schema) do
-      begin
-        if Schema[I].Key = 'hide_lyrics' then Lyrics := I;
-        if (Schema[I].CoverageFor = '') and (Schema[I].Key <> 'blind_lead') then
-          Legacy.WriteInteger('PartyRandomOptions', Schema[I].Key, Schema[I].DefaultValue);
-      end;
+      Config.WriteInteger('PartyRandomOptions', 'max_target', 6000);
+      Config.WriteInteger('PartyBoardOptions', 'hide_lyrics', 40);
     finally
-      Legacy.Free;
+      Config.Free;
     end;
     Check(Lyrics >= 0, 'Missing lyrics setting');
     Check(not Ini.PartyCanEdit('hide_lyrics'), 'Party settings start hidden');
@@ -74,21 +72,13 @@ begin
     Check(not Ini.PartyCanEdit('lyrics'), 'No partial key matches');
     Ini.PartyEditable := '';
     Limits := Ini.LoadPartyRandomOptions(Pool);
-    Check(Limits[Lyrics] = 100, 'A neutral 2026.12.1 phone form enables the new random pool');
+    Check((Limits[Lyrics] = 100) and (Limits[1] = 10000), 'Random starts with its own defaults');
     Board := Ini.LoadPartyRandomOptions(Schema, true);
-    Check(Board[Lyrics] = 0, 'Keep legacy board defaults');
-    Board[Lyrics] := 40;
+    Check((Board[Lyrics] = 40) and (Board[Lyrics + 1] = Schema[Lyrics + 1].DefaultValue),
+      'Missing coverage uses its own default');
     Ini.SavePartyRandomOptions(Schema, Board, true);
     Limits := Ini.LoadPartyRandomOptions(Pool);
-    Check(Limits[Lyrics] = 100, 'Changing the board before saving Random cannot change Random');
-    Legacy := TIniFile.Create(FileName);
-    try
-      Legacy.WriteInteger('PartyRandomOptions', 'max_target', 6000);
-    finally
-      Legacy.Free;
-    end;
-    Limits := Ini.LoadPartyRandomOptions(Pool);
-    Check((Limits[Lyrics] = 0) and (Limits[1] = 6000), 'Keep customized legacy rules');
+    Check(Limits[Lyrics] = 100, 'Saving board rules cannot change Random');
     Ini.SavePartyRandomOptions(Schema, ResolvePartyOptions(Schema, nil));
     Limits := Ini.LoadPartyRandomOptions(Pool);
     Board := Ini.LoadPartyRandomOptions(Schema, true);
