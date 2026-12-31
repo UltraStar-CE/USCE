@@ -254,7 +254,7 @@ begin
       Webcam.Release;
       PreVisualization := false;
       ChangeElementAlpha;
-      Button[0].Text[0].Text := Language.Translate('SING_OPTIONS_WEBCAM_ENABLE_PREVIEW');
+      SetOptionLabel(Ord(iEnablePreviewButton), 'SING_OPTIONS_WEBCAM_ENABLE_PREVIEW');
       ScreenPopupError.ShowPopup(Language.Translate(ErrorKey));
     end;
   end;

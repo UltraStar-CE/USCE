@@ -342,11 +342,16 @@ begin
   Data := 0;
   Values := SingleOption(Value);
   Slide := AddSelectSlide(Caption, Data, Values);
-  SelectsS[Slide].ShowArrows := false;
+  SetOptionArrows(Slide, false);
 end;
 
 procedure TScreenOptionsNetwork.RefreshRemoteSlide(Slide: integer; const Value: UTF8String; Writable: boolean);
 begin
+  if HasDocumentUI then
+  begin
+    UpdateSelectSlideOptions(Slide, SingleOption(Value), RemoteBridgeServerUrlIndex);
+    Exit;
+  end;
   if (Slide < 0) or (Slide > High(SelectsS)) then
     Exit;
 
@@ -860,7 +865,7 @@ begin
   DataBase.NetworkUser[CurrentWebsiteIndex].UserList[CurrentUserIndex].AutoScoreHard := OptionSelected(Ord(iAutoScoreHardSlide));
 
   // Hide SelectS Auto Score when Auto Mode is OFF
-  if (SelectsS[Ord(iAutoModeSlide)].SelectedOption = 0) then
+  if (OptionSelected(Ord(iAutoModeSlide)) = 0) then
   begin
     SetOptionVisible(Ord(iAutoPlayerSlide), false);
     SetOptionVisible(Ord(iAutoScoreEasySlide), false);
@@ -963,17 +968,11 @@ begin
   end;
 
   // when editing this, also update the InteractionID enum declaration
-  AddSelectSlide('SING_OPTIONS_NETWORK_WEBSITE', CurrentWebsiteIndex, IWebsite);
-  if (High(IWebsite) > 0) then
-    SelectsS[High(SelectsS)].ShowArrows := true
-  else
-    SelectsS[High(SelectsS)].ShowArrows := false;
+  SetOptionArrows(AddSelectSlide('SING_OPTIONS_NETWORK_WEBSITE', CurrentWebsiteIndex, IWebsite),
+    Length(IWebsite) > 1);
 
-  AddSelectSlide('SING_OPTIONS_NETWORK_USERNAME', CurrentUserIndex, IUsername);
-  if (High(IUsername) > 0) then
-    SelectsS[High(SelectsS)].ShowArrows := true
-  else
-    SelectsS[High(SelectsS)].ShowArrows := false;
+  SetOptionArrows(AddSelectSlide('SING_OPTIONS_NETWORK_USERNAME', CurrentUserIndex, IUsername),
+    Length(IUsername) > 1);
 
   AddSelectSlide('SING_OPTIONS_NETWORK_SEND_SAVE_PLAYER_NAME', CurrentUserSendNameIndex, ISendNameTranslated);
   AddSelectSlide('SING_OPTIONS_NETWORK_AUTO_MODE', CurrentUserModeIndex, IAutoModeTranslated);

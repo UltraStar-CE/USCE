@@ -109,14 +109,14 @@
 .field-lyric { left: 63.25vw; top: 49vh; width: 33vw; }
 .field-lyric .field-label { width: 9.75vw; }
 .field-lyric .field-value { width: 23vw; }
-.field-volumeaudio { left: 73.75vw; top: 0.833333vh; width: 22.75vw; }
-.field-volumeaudio .field-label { width: 12.5vw; }
+.field-volumeaudio { left: 75vw; top: 0.833333vh; width: 22.5vw; }
+.field-volumeaudio .field-label { width: 11.875vw; }
 .field-volumeaudio .field-value { width: 10vw; }
-.field-volumemidi { left: 73.75vw; top: 3.33333vh; width: 22.75vw; }
-.field-volumemidi .field-label { width: 12.5vw; }
+.field-volumemidi { left: 75vw; top: 3.33333vh; width: 22.5vw; }
+.field-volumemidi .field-label { width: 11.875vw; }
 .field-volumemidi .field-value { width: 10vw; }
-.field-volumeclick { left: 73.75vw; top: 5.83333vh; width: 22.75vw; }
-.field-volumeclick .field-label { width: 12.5vw; }
+.field-volumeclick { left: 75vw; top: 5.83333vh; width: 22.5vw; }
+.field-volumeclick .field-label { width: 11.875vw; }
 .field-volumeclick .field-value { width: 10vw; }
 .command-undo { left: 64.75vw; top: 43.333333vh; }
 .command-previousseq { left: 69.75vw; top: 43.333333vh; }

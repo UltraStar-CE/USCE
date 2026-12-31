@@ -19,6 +19,7 @@
 #include <limits>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <cstdint>
 
@@ -105,6 +106,10 @@ struct DocumentState {
     std::unordered_map<std::string, std::vector<Binding>> bindings;
     std::vector<Rml::Element*> controls;
     std::unordered_map<std::string, std::string> covers;
+    std::unordered_set<std::string> retired_covers;
+    int song_count = 0;
+    bool pointer_known = false;
+    int pointer_x = 0, pointer_y = 0;
     std::unordered_map<Rml::Element*, FittedText> fitted_text;
     std::string pending_action, pending_target, focused_target;
     bool text_fit_dirty = true, table_layout_dirty = true, layout_dirty = true;
@@ -115,8 +120,6 @@ static DocumentState fallback;
 static DocumentState* active = &fallback;
 static std::unordered_map<uint64_t, std::unique_ptr<DocumentState>> documents;
 static uint64_t next_document_id = 1;
-static bool pointer_known = false;
-static int pointer_x = 0, pointer_y = 0;
 static bool initialized;
 static void update_document_layout(bool force = false);
 static std::vector<Rml::byte> font_data, bold_font_data, fallback_data, bold_fallback_data;
@@ -162,7 +165,11 @@ static void release_cover(const std::string& path) {
     if (!path.empty()) Rml::ReleaseTexture(std::filesystem::u8path(path).generic_u8string(), renderer.get());
 }
 UI_EXPORT void ui_close_document() {
-    for (const auto& cover : active->covers) release_cover(cover.second);
+    active->pointer_known = false;
+    active->song_count = 0;
+    for (const auto& cover : active->covers) active->retired_covers.insert(cover.second);
+    for (const auto& path : active->retired_covers) release_cover(path);
+    active->retired_covers.clear();
     active->covers.clear();
     DocumentTables::ClearCache(); active->fitted_text.clear(); active->table_layout_dirty = true;
     active->bindings.clear(); active->controls.clear(); active->pending_action.clear(); active->pending_target.clear();
@@ -225,7 +232,6 @@ UI_EXPORT int ui_initialize(Translate translator, Log logger, const char* font, 
     Rml::SetRenderInterface(renderer.get());
     if (!Rml::Initialise()) { last_error = "RmlUi initialization failed"; renderer.reset(); return 0; }
     initialized = true;
-    pointer_known = false;
     if (!create_context(0)) { last_error = "Data model initialization failed"; ui_shutdown(); return 0; }
     std::ifstream file(std::filesystem::u8path(font), std::ios::binary);
     font_data.assign(std::istreambuf_iterator<char>(file), {});
@@ -407,6 +413,13 @@ UI_EXPORT void ui_render(int width, int height, int foreground_only) {
     active->document->SetClass("foreground-only", foreground_only == 1);
     active->document->SetClass("background-only", foreground_only == 2);
     set_viewport(width, height); update_document_layout(true);
+    // A scroll moves most files to another slot. Wait for all slot changes
+    // before evicting any textures, including those from a shorter result set.
+    if (!active->retired_covers.empty()) {
+        for (const auto& cover : active->covers) active->retired_covers.erase(cover.second);
+        for (const auto& path : active->retired_covers) release_cover(path);
+        active->retired_covers.clear();
+    }
     renderer->SetViewport(width, height);
     renderer->BeginFrame(); active->context->Render(); renderer->EndFrame();
 }
@@ -428,12 +441,26 @@ UI_EXPORT void ui_model_set(const char* name, const char* value, int type) {
         (key.rfind("library.songs[", 0) == 0 && key.compare(key.size() - 6, 6, ".cover") == 0)) {
         auto& previous = active->covers[key];
         if (previous != value) {
-            release_cover(previous);
+            if (!previous.empty()) active->retired_covers.insert(previous);
             previous = value;
         }
     }
 }
-UI_EXPORT void ui_model_array(const char* name, int count) { if (DocumentModel::Array(name, count)) { active->table_layout_dirty = true; active->text_fit_dirty = true; } }
+UI_EXPORT void ui_model_array(const char* name, int count) {
+    if (!DocumentModel::Array(name, count)) return;
+    active->table_layout_dirty = true;
+    active->text_fit_dirty = true;
+    if (std::string(name) == "library.songs") {
+        for (int i = count; i < active->song_count; ++i) {
+            const auto slot = active->covers.find("library.songs[" + std::to_string(i) + "].cover");
+            if (slot != active->covers.end()) {
+                active->retired_covers.insert(slot->second);
+                active->covers.erase(slot);
+            }
+        }
+        active->song_count = count;
+    }
+}
 UI_EXPORT void ui_focus(const char* id) {
     if (!active->document) return;
     update_document_layout();
@@ -460,8 +487,8 @@ UI_EXPORT void ui_reveal(const char* id) {
 UI_EXPORT void ui_mouse(int x, int y, int button, int down) {
     if (!active->document) return;
     update_document_layout();
-    const bool moved = !pointer_known || x != pointer_x || y != pointer_y;
-    pointer_known = true; pointer_x = x; pointer_y = y;
+    const bool moved = !active->pointer_known || x != active->pointer_x || y != active->pointer_y;
+    active->pointer_known = true; active->pointer_x = x; active->pointer_y = y;
     if (moved || button >= 0) {
         active->context->ProcessMouseMove(x, y, 0);
         auto* hovered = active->context->GetHoverElement();

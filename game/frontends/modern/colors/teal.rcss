@@ -1,0 +1,33 @@
+/* Modern teal color variant. */
+button { background-color: #164e48e6; }
+.buttons button:focus, .secondary:focus, .option-cell button:focus, .about-credits:focus, .about-back:focus { background-color: #668c88e6; }
+.form-label { background-color: #144741; }
+.form-value, .form-row.inline .form-choices { background-color: #164e48; }
+.form-row.selected .form-label { background-color: #5c7f7b; }
+.form-row.selected .form-value, .form-row.selected .form-choices { background-color: #668c88; }
+.form-back, .form-extra-command { background-color: #144741e6; }
+.form-back.selected, .form-extra-command.selected { background-color: #5c7f7be6; }
+.form-back-reflection { decorator: vertical-gradient(#14474180 #14474100); }
+.form-back-reflection.selected { decorator: vertical-gradient(#5c7f7b80 #5c7f7b00); }
+.description, .where { color: #b6c9c7; }
+.about-screen .description { color: white; }
+.about-panel { background-color: #15544d7b; }
+.about-panel-top, .about-panel-bottom { background-color: #18544d; }
+.footer { decorator: image(teal-footer.svg); }
+.discovery fill { decorator: image(teal-bar-left.svg); }
+.loading fill { decorator: image(teal-bar-right.svg); }
+
+.count-value { background-color: #164e48e6; }
+.player-count.selected .count-label, .player-count.selected .count-value { background-color: #668c88e6; }
+
+.participant-name { background-color: #164e48e6; }
+.participant-name.selected, .participant-name:focus { background-color: #668c88e6; }
+
+.statistics-panel .panel-top, .statistics-panel .panel-bottom { background-color: #18544d; }
+.statistics-panel { background-color: #15544d7b; }
+.statistics-buttons button:focus { background-color: #668c88e6; }
+
+/* Modern song-menu selected row and ColorLight heading. */
+.song-menu-screen .song-menu-heading { color: #7ea29e; }
+.song-menu-screen .song-menu-entry.selected .entry-action,
+.song-menu-screen .song-menu-entry.selected .entry-choice { background-color: #18544de6; }

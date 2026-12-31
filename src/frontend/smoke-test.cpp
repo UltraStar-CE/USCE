@@ -378,7 +378,7 @@ int main(int argc, char** argv) {
             ui_clear_action();
             ui_mouse(1100, 530, 0, 1); ui_mouse(1100, 530, 0, 0);
             require(std::string(ui_action()) == "credits.open", "About credits action");
-            for (const char* variant : {"blue", "green", "pink", "red", "violet", "orange", "yellow", "brown", "black"}) {
+            for (const char* variant : {"blue", "green", "pink", "red", "violet", "orange", "yellow", "brown", "black", "teal"}) {
                 require(ui_open(main_document.c_str()) != 0, "Color variant document");
                 const auto sheet = utf8(root / "frontends/modern/colors" / (std::string(variant) + ".rcss"));
                 require(ui_style(sheet.c_str()) != 0, "Theme stylesheet overlay");

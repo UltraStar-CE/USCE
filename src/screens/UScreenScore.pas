@@ -1379,10 +1379,28 @@ begin
   Interaction := -1;
 end;
 
+procedure SendScoreResults;
+var
+  P: integer;
+  EntriesJson: string;
+begin
+  EntriesJson := '[';
+  for P := 0 to PlayersPlay - 1 do
+  begin
+    if P > 0 then EntriesJson := EntriesJson + ',';
+    EntriesJson := EntriesJson + '{"slot":' + IntToStr(P + 1) + ',"name":"' +
+      RemoteJsonEscape(Player[P].Name) + '","score":' + IntToStr(Player[P].ScoreTotalInt) + '}';
+  end;
+  EntriesJson := EntriesJson + ']';
+  RemoteBridgeIPC.SendGameState('results', 0, 0);
+  RemoteBridgeIPC.SendJsonMessage('{"type":"screen.info","protocol":1,"screen":"results"' +
+    ',"title":"' + RemoteJsonEscape(CurrentSong.Title) + '","artist":"' +
+    RemoteJsonEscape(CurrentSong.Artist) + '","entries":' + EntriesJson + '}');
+end;
+
 procedure TScreenScore.OnShow;
 var
   P: integer;  // player
-  EntriesJson: string;
 begin
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
   if not Help.SetHelpID(ID) then
@@ -1393,12 +1411,16 @@ begin
   if DocumentUI <> nil then
   begin
     CurrentRound := Max(0, Length(PlaylistMedley.Stats) - 1);
+    if (ScreenSong.Mode = smMedley) and (Length(PlaylistMedley.Stats) > 0) then
+      for P := 0 to PlayersPlay - 1 do
+        Player[P] := PlaylistMedley.Stats[CurrentRound].Player[P];
     MapPlayersToPosition;
     Interaction := -1;
     RefreshTexts;
     SyncDocument;
     if not (Ini.SavePlayback = 1) then StartPreview
     else begin Voice := -1; StartVoice; end;
+    SendScoreResults;
     Exit;
   end;
 
@@ -1436,18 +1458,7 @@ begin
     StartVoice;
   end;
 
-  EntriesJson := '[';
-  for P := 0 to PlayersPlay - 1 do
-  begin
-    if P > 0 then EntriesJson := EntriesJson + ',';
-    EntriesJson := EntriesJson + '{"slot":' + IntToStr(P + 1) + ',"name":"' +
-      RemoteJsonEscape(Player[P].Name) + '","score":' + IntToStr(Player[P].ScoreTotalInt) + '}';
-  end;
-  EntriesJson := EntriesJson + ']';
-  RemoteBridgeIPC.SendGameState('results', 0, 0);
-  RemoteBridgeIPC.SendJsonMessage('{"type":"screen.info","protocol":1,"screen":"results"' +
-    ',"title":"' + RemoteJsonEscape(CurrentSong.Title) + '","artist":"' +
-    RemoteJsonEscape(CurrentSong.Artist) + '","entries":' + EntriesJson + '}');
+  SendScoreResults;
 end;
 
 procedure TScreenScore.ResetScores;
@@ -1499,6 +1510,7 @@ end;
 procedure TScreenScore.OnWindowResized;
 begin
   inherited;
+  if DocumentUI <> nil then Exit;
   SetResultSongTitle(Text[TextArtistTitle], ResultSongTitle, Theme.Score.TextArtistTitle.EllipsisWidth);
 end;
 

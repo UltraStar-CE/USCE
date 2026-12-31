@@ -1825,8 +1825,15 @@ begin
               else
               begin
                 CatSongs.ShowCategoryList;
-                if Length(Button) > 0 then
-                begin Interaction := 0; FixSelected; end;
+                if LibraryUI = nil then
+                begin
+                  if Length(Button) > 0 then begin Interaction := 0; FixSelected; end;
+                end;
+              end;
+              if LibraryUI <> nil then
+              begin
+                GenerateThumbnails;
+                if HasSelection then FixSelected;
               end;
               SetScroll;
               SetScrollRefresh;
@@ -3070,8 +3077,9 @@ end;
 
 procedure TScreenSong.SetScrollRefresh;
 begin
+  if LibraryUI <> nil then LibraryDirty := true;
   if not HasSelection then Exit;
-  if LibraryUI <> nil then begin LibraryDirty := true; SchedulePreview; Exit; end;
+  if LibraryUI <> nil then begin SchedulePreview; Exit; end;
   SchedulePreview;
   case TSongMenuMode(Ini.SongMenu) of
     smRoulette: SetRouletteScrollRefresh;
@@ -6219,22 +6227,26 @@ begin
         PreviewOpened := -1;
         LastPreviewStartTime := 0;
         PreviewSettledTime := 0;
-        SetDuetSingerVisibility(0);
-        for I := 0 to High(ListTextArtist) do
+        if LibraryUI <> nil then LibraryDirty := true
+        else
         begin
-          Text[ListTextArtist[I]].Text := '';
-          Text[ListTextTitle[I]].Text := '';
-          Text[ListTextYear[I]].Text := '';
-          Statics[ListVideoIcon[I]].Visible := false;
-          Statics[ListDuetIcon[I]].Visible := false;
+          SetDuetSingerVisibility(0);
+          for I := 0 to High(ListTextArtist) do
+          begin
+            Text[ListTextArtist[I]].Text := '';
+            Text[ListTextTitle[I]].Text := '';
+            Text[ListTextYear[I]].Text := '';
+            Statics[ListVideoIcon[I]].Visible := false;
+            Statics[ListDuetIcon[I]].Visible := false;
+          end;
+          Statics[VideoIcon].Visible := false;
+          Statics[DuetIcon].Visible := false;
+          Statics[StaticActual].Visible := false;
+          Text[TextArtist].Text := '';
+          Text[TextTitle].Text := '';
+          Text[TextYear].Text := '';
+          SongScore;
         end;
-        Statics[VideoIcon].Visible := false;
-        Statics[DuetIcon].Visible := false;
-        Statics[StaticActual].Visible := false;
-        Text[TextArtist].Text := '';
-        Text[TextTitle].Text := '';
-        Text[TextYear].Text := '';
-        SongScore;
       end;
       if Songs.LastRefreshMembershipChanged then
         WriteMessage(Language.Translate('LIBRARY_REFRESH_FINISHED'));

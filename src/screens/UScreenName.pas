@@ -431,7 +431,7 @@ begin
     DocumentUI.SetModel(Prefix + 'id', IntToStr(I), 1);
     DocumentUI.SetModel(Prefix + 'name', PlayerNames[I]);
     DocumentUI.SetModel(Prefix + 'avatar', AvatarFile(I, PlayerAvatars[I]).ToUTF8(false));
-    DocumentUI.SetModel(Prefix + 'tint', ColorText(GetPlayerColor(Num[I])));
+    DocumentUI.SetModel(Prefix + 'tint', ColorText(MicColor(I)));
     DocumentUI.SetModel(Prefix + 'avatarTint', '#ffffff');
     if (PlayerAvatars[I] = 0) and Skin.ColorizeDefaultAvatars then
       DocumentUI.SetModel(Prefix + 'avatarTint', ColorText(GetPlayerColor(Num[I])));
@@ -1259,6 +1259,20 @@ end;
 
 procedure TScreenName.ContinueToSongs;
 var I: integer;
+
+  procedure SelectMic(Slot: integer);
+  begin
+    PlayerIndex := Slot;
+    RefreshProfile;
+    Interaction := PlayerMicIID;
+    if DocumentUI <> nil then
+    begin
+      DocumentName.Assign(PlayerNames[PlayerIndex]);
+      FocusDocumentControl('mic');
+      DocumentUI.Focus('players-mic');
+    end;
+  end;
+
 begin
   StopTextInput;
   UpdateAssignedPlayers;
@@ -1272,23 +1286,13 @@ begin
     end;
     if ConflictingMicOwner >= 0 then
     begin
-      PlayerIndex := MicPickerPlayer;
-      RefreshProfile;
-      Interaction := PlayerMicIID;
-      if DocumentUI <> nil then
-      begin
-        DocumentName.Assign(PlayerNames[PlayerIndex]);
-        FocusDocumentControl('mic');
-        DocumentUI.Focus('players-mic');
-      end;
+      SelectMic(MicPickerPlayer);
       Exit;
     end;
     for I := 0 to SelectedLocalPlayerCount - 1 do
       if PlayerInputSource(I, SelectedLocalPlayerCount) = pisNone then
       begin
-        PlayerIndex := I;
-        RefreshProfile;
-        Interaction := PlayerMicIID;
+        SelectMic(I);
         ScreenPopupError.ShowPopup(Format(
           Language.Translate('ERROR_PLAYER_NO_DEVICE_ASSIGNMENT'), [I + 1]));
         Exit;
@@ -2869,6 +2873,8 @@ begin
   if (DocumentUI <> nil) and not Assigned(DelayMeasurement) then
   begin
     if Ini.ReloadNames then begin OnShow; Ini.ReloadDelays; end;
+    UpdateMicActivity;
+    ScreenContinuousPlayback.Update;
     SyncDocument;
     Exit(DocumentUI.Draw);
   end;

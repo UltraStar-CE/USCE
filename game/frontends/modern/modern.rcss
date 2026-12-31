@@ -53,6 +53,8 @@ button:focus span { font-weight: bold; }
 .option-cell { width: 19.375vw; height: 18.333333vh; flex-shrink: 0; }
 .option-cell button { width: 18.75vw; height: 8.333333vh; font-size: 3.75vh; transition: height 0.128s; }
 .option-cell button span { margin-top: 1.666667vh; transition: margin-top 0.128s; }
+/* Keep press and release on the same button when focus moves its label. */
+button * { pointer-events: none; }
 .option-cell button:focus { height: 16.666667vh; }
 .option-cell button:focus span { margin-top: 10vh; }
 .settings-select-icon { left: 52vw; }
