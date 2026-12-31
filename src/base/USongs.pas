@@ -117,6 +117,7 @@ type
     SongList: TList;            // array of songs
 
     FeatureCounts: TFeatureCounts;
+    FeatureSongCount: integer;
     LastRefreshMembershipChanged: boolean;
     Selected: integer;        // selected song index
     constructor Create();
@@ -357,6 +358,7 @@ end;
 procedure TSongs.CountFeatures;
 var I: integer; Feature: TSongFeature;
 begin
+  FeatureSongCount := SongList.Count;
   FillChar(FeatureCounts, SizeOf(FeatureCounts), 0);
   for I := 0 to SongList.Count - 1 do
     for Feature in TSong(SongList[I]).Features do Inc(FeatureCounts[Feature]);

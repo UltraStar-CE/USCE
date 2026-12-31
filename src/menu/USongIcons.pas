@@ -13,6 +13,8 @@ type
     Icons: TSongFeatures;
     LeftEdge, YearX: real;
     procedure Update(Item: TSong; Opacity: single; Number: TText = nil);
+    procedure Layout(Number: TText = nil);
+    procedure FitListText(Item: TText; const Template: TThemeText);
     procedure Draw(const Textures: TSongIconTextures; Offset: integer);
   private
     Voices: integer;
@@ -23,7 +25,7 @@ function CreateSongIcon(Kind: TSongIcon): TTexture;
 
 implementation
 
-uses Math, SysUtils, UScale, UIni, USongs, UText;
+uses Math, SysUtils, UScale, UIni, USongs, UText, UGraphic;
 
 // Rasterize once at four times the design size. All masks share the same
 // 24-unit square and are tinted by the theme at draw time.
@@ -105,17 +107,30 @@ end;
 const Gap = 0.25;
 
 procedure TSongIconRow.Update(Item: TSong; Opacity: single; Number: TText);
+begin
+  Icons := [];
+  if not Item.Main and (Theme.Song.VideoIcon.W > 0) and (Theme.Song.VideoIcon.H > 0) then
+    Icons := Item.Features * VisibleSongIcons(Ini.SongIcons, Songs.FeatureCounts, Songs.FeatureSongCount);
+  Voices := Item.VoiceCount;
+  Alpha := Opacity * Theme.Song.VideoIcon.Alpha;
+  Layout(Number);
+end;
+
+procedure TSongIconRow.Layout(Number: TText);
 var
   Icon: TSongIcon;
   Total, Limit, Factor: real;
+  procedure RespectText(const Template: TThemeText);
+  begin
+    if (Template.Align <> 0) or (Template.W <= 0) or
+       (Template.Y >= Y + H) or (Template.Y + Template.Size <= Y) then Exit;
+    // A theme can inherit an icon deep inside its own text column.
+    if LeftEdge < Template.X + Template.W / 2 then
+      LeftEdge := Max(LeftEdge, Template.X + Template.W - Total);
+  end;
 begin
-  Icons := [];
   YearX := Theme.Song.TextYear.X;
-  if Item.Main or (Theme.Song.VideoIcon.W <= 0) or (Theme.Song.VideoIcon.H <= 0) then Exit;
-  Icons := Item.Features * VisibleSongIcons(Ini.SongIcons, Songs.FeatureCounts, Songs.SongList.Count);
   if Icons = [] then Exit;
-  Voices := Item.VoiceCount;
-  Alpha := Opacity * Theme.Song.VideoIcon.Alpha;
   LeftEdge := Theme.Song.VideoIcon.X;
   Y := Theme.Song.VideoIcon.Y;
   W := Min(Theme.Song.VideoIcon.W, Theme.Song.VideoIcon.H);
@@ -128,7 +143,11 @@ begin
     if Icon in Icons then Total := Total + W * (1 + Gap);
 
   if TSongMenuMode(Ini.SongMenu) = smList then
-    LeftEdge := LeftEdge + W - Total
+  begin
+    LeftEdge := LeftEdge + W - Total;
+    RespectText(Theme.Song.TextArtist);
+    RespectText(Theme.Song.TextTitle);
+  end
   else if (YearX > LeftEdge) and (Abs(Theme.Song.TextYear.Y - Y) < H) then
   begin
     // On a song card keep the year centered until the icons need more room.
@@ -148,7 +167,33 @@ begin
       Y := Y + H * (1-Factor)/2;
       W := W * Factor;
       H := H * Factor;
+      Total := Limit;
     end;
+  end
+  else if LeftEdge + Total > RenderW then
+    LeftEdge := LeftEdge + W - Total;
+  if (RenderW > 0) and (Total > RenderW) then
+  begin
+    Factor := RenderW / Total;
+    Y := Y + H * (1-Factor)/2;
+    W := W * Factor;
+    H := H * Factor;
+    Total := RenderW;
+  end;
+  LeftEdge := Max(0.0, Min(LeftEdge, RenderW - Total));
+end;
+
+procedure TSongIconRow.FitListText(Item: TText; const Template: TThemeText);
+var Width: single;
+begin
+  Width := Template.W;
+  if (Icons <> []) and (Template.Align = 0) and
+     (Template.Y < Y + H) and (Template.Y + Template.Size > Y) then
+    Width := Min(Width, Max(1.0, LeftEdge - Item.X - 4));
+  if Item.W <> Width then
+  begin
+    Item.W := Width;
+    Item.Text := Item.Text; // Reflow cached text tiles at the new width.
   end;
 end;
 

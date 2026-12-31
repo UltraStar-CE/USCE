@@ -50,6 +50,7 @@ type
     fFailedSongFiles: TStringList;
     SongList: TList; fRefresh: TLibraryRefresh; fProcessing: boolean;
     FeatureCounts: TFeatureCounts;
+    FeatureSongCount: integer;
     procedure CountFeatures;
     function RefreshReady: boolean;
     function PublishRefresh(out Retired: TList): boolean;
@@ -96,6 +97,7 @@ begin
   S.fRefresh.Failed.Add('scope/bad');
   Check(S.PublishRefresh(Retired), 'publish failed');
   Check((S.FeatureCounts[sfVideo] = 2) and (S.FeatureCounts[sfMedley] = 1), 'feature counts after addition');
+  Check(S.FeatureSongCount = 5, 'feature snapshot total after addition');
   Check((S.SongList.Count = 5) and (Retired.Count = 2), 'wrong counts');
   Check((S.SongList.IndexOf(Replacement) >= 0) and (S.SongList.IndexOf(Added) >= 0), 'new objects not transferred');
   Check((S.SongList.IndexOf(Incomplete) >= 0) and (S.SongList.IndexOf(Outside) >= 0), 'valid old object lost');
@@ -122,6 +124,7 @@ begin
   SetLength(S.fRefresh.Roots, 1); S.fRefresh.Roots[0] := TPath.Create('outside');
   S.fRefresh.Entries.AddObject('outside/new', TSong.Create('outside/new'));
   Check(S.PublishRefresh(Retired), 'same-count replacement failed');
+  Check(S.FeatureSongCount = S.SongList.Count, 'feature snapshot total after removal');
   Check(S.FeatureCounts[sfVideo] = 1, 'removed song still counted');
   Check(S.LastRefreshMembershipChanged and (S.SongList.Count = 5), 'same-count membership change missed');
   Release(Retired);
