@@ -5546,7 +5546,12 @@ begin
     X := EnsureRange(X, W div 2 + 12, 800 - W div 2 - 12);
   end;
   if SectionExists('Song' + prefix + 'LyricExcerpt', Enabled) then
-    ThemeLoadText(Song.LyricExcerpt, 'Song' + prefix + 'LyricExcerpt');
+  begin
+    if Enabled then
+      ThemeLoadText(Song.LyricExcerpt, 'Song' + prefix + 'LyricExcerpt')
+    else
+      Song.LyricExcerpt.H := 0;
+  end;
 
   ThemeLoadEqualizer(Song.Equalizer, 'Song' + prefix + 'Equalizer');
 

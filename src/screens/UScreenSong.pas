@@ -3887,8 +3887,8 @@ begin
   Style := Theme.Song.LyricExcerpt;
   X := Style.X - Style.W / 2; Y := Style.Y; W := Style.W; H := Style.H;
   ResolveLayoutRect(X, Y, W, H, Style.ScaleMode);
-  if (W <= 16) or (H <= 0) then Exit;
-  SetFontFamily(Style.Font);
+  if (W <= 16) or (H <= 0) or (Style.Size <= 0) then Exit;
+  SetFontFamily(ResolveThemeFont(Style.FontFile, Style.Font));
   SetFontStyle(Style.Style);
   Size := Min(Style.Size, H);
   SetFontSize(Size);

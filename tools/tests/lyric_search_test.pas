@@ -33,6 +33,9 @@ begin
     Load(A, 'P1'#10': 0 1 0 Hel'#10'P2'#10': 0 1 0 one '#10 +
       'P1'#10': 1 1 0 lo'#10'P2'#10': 1 1 0 two', encUTF8);
     Check(A.LyricsIndex.Text = 'Hello'#10'one two', 'resume each voice with its own spacing');
+    Load(A, ': 0 2 0 Silver  pencil', encUTF8);
+    Check(A.LyricsIndex.Folded = 'silver pencil', 'collapse spaces after folding');
+    Check(A.LyricsIndex.Excerpt('pencil', 0) = '...pencil', 'space mapping');
     A.TitleASCII := 'quiet train';
     B.TitleASCII := 'silver pencil';
     A.GenreASCII := 'pop';
