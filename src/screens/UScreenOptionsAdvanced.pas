@@ -95,8 +95,8 @@ type
     iPartyPopupSlide,
     iSingScoresSlide,
     iDuetScoresSlide,
-    iShowHighScoresSlide,
     iTopScoresSlide,
+    iShowHighScoresSlide,
     iBackButton
   );
 
@@ -428,7 +428,8 @@ begin
     AddSelectSlide('PARTY_OPTION_AUDIENCE_REACTIONS', Ini.PartyReactions,
       [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
     BindSetup(1, 'audience_reactions');
-    PartyButton := AddSubmenu('PARTY_ALL_RANDOM');
+    AddSelectSlide('SING_OPTIONS_ADVANCED_SHOWHIGHSCORES', Ini.ShowHighScores, ITabsTranslated);
+  PartyButton := AddSubmenu('PARTY_ALL_RANDOM');
     Exit;
   end;
 
@@ -535,9 +536,9 @@ begin
   AddSelectSlide('SING_OPTIONS_ADVANCED_ASKBEFOREDEL', Ini.AskBeforeDel, IAskbeforeDelTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_SINGSCORES', Ini.SingScores, ISingScoresTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_DUETSCORES', Ini.DuetScores, IDuetScoresTranslated);
-  AddSelectSlide('SING_OPTIONS_ADVANCED_SHOWHIGHSCORES', Ini.ShowHighScores, IShowHighScoresTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_TOPSCORES', Ini.TopScores, ITopScoresTranslated);
 
+  AddSelectSlide('SING_OPTIONS_ADVANCED_SHOWHIGHSCORES', Ini.ShowHighScores, ITabsTranslated);
   PartyButton := AddSubmenu('PARTY_SETUP_DEFAULTS');
 
   DefaultSuffix := ' (' + Language.Translate('OPTION_VALUE_DEFAULT') + ')';
