@@ -222,7 +222,8 @@ end;
 // The likes filter has a value even though it has no text field.
 function HasFilterValue(const Row: TSongFilterRow): boolean;
 begin
-  Result := (Row.Kind = fltSyncerLikes) or (Trim(Row.Query) <> '');
+  if Row.Kind = fltSyncerLikes then Exit(TSyncerClient.Enabled);
+  Result := Trim(Row.Query) <> '';
 end;
 
 function TScreenSongJumpto.GetTypingQuery: UTF8String;
@@ -281,7 +282,7 @@ end;
 function TScreenSongJumpto.LikesFilterActive: boolean;
 var Row: integer;
 begin
-  if (Ini.ExternalSongSearch = 0) or LibraryLockdown.Active then Exit(false);
+  if not TSyncerClient.Enabled then Exit(false);
   for Row := 0 to High(fRows) do
     if fRows[Row].Kind = fltSyncerLikes then Exit(true);
   Result := false;
@@ -304,7 +305,10 @@ end;
 procedure TScreenSongJumpto.UpdateLikesFilter;
 var Active, ChangedMatches: boolean;
 begin
-  Active := LikesFilterActive and (Display.CurrentScreen = @ScreenSong) and (Display.NextScreen = nil);
+  // Closing a filter or switching to a playlist may leave the old rows in
+  // memory. Ignore late replies unless that search is still in use.
+  Active := (fVisible or fPending or (CatSongs.CatNumShow = -2)) and
+    LikesFilterActive and (Display.CurrentScreen = @ScreenSong) and (Display.NextScreen = nil);
   if not Active then SuspendLikesFilter
   // Keep the selection stable until the action using it has finished.
   else if (Display.NextScreenWithCheck <> nil) or ScreenSong.MakeMedley or
@@ -783,6 +787,25 @@ begin
   except on E: Exception do ScreenPopupError.ShowPopup(E.Message); end;
 end;
 
+// Preserve the saved preset, dropping unavailable rows only in this session.
+procedure RemoveSyncerLikes(var Rows: TSongFilterRows);
+var I, N: integer;
+begin
+  N := 0;
+  for I := 0 to High(Rows) do
+    if Rows[I].Kind <> fltSyncerLikes then
+    begin
+      if I <> N then Rows[N] := Rows[I];
+      Inc(N);
+    end;
+  SetLength(Rows, N);
+  if N = 0 then
+  begin
+    SetLength(Rows, 1);
+    Rows[0].Kind := fltAll;
+  end;
+end;
+
 procedure TScreenSongJumpto.ChoosePreset(Index: integer);
 var Store: TFilterPresets;
 begin
@@ -797,6 +820,7 @@ begin
   try
     Store := PresetStore;
     try fRows := Store.Load(fPresetNames[fPresetPage]); finally Store.Free; end;
+    if not TSyncerClient.Enabled then RemoveSyncerLikes(fRows);
     fFocus := 0; fFirst := 0;
     Changed;
     FlushChanges;

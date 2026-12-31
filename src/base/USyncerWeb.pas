@@ -659,13 +659,6 @@ begin
   end;
 end;
 
-function ChartNameKey(const Artist, Title: UTF8String): UTF8String;
-begin
-  // Syncer replaces straight apostrophes with U+2019 when writing the chart.
-  Result := UTF8LowerCase(Trim(Artist)) + #1 + UTF8LowerCase(Trim(Title));
-  Result := StringReplace(Result, #$E2#$80#$99, #39, [rfReplaceAll]);
-end;
-
 class function TSyncerClient.BeginLikes: TSyncerClient;
 var Charts: TSyncerCharts; I: integer; Song: TSong;
 begin
@@ -752,7 +745,7 @@ begin
     for I := 0 to High(FLocal) do
     begin
       if Terminated then Exit;
-      Charts.AddObject(ChartNameKey(FLocal[I].Artist, FLocal[I].Title), TObject(PtrInt(I)));
+      Charts.AddObject(SyncerChartNameKey(FLocal[I].Artist, FLocal[I].Title), TObject(PtrInt(I)));
     end;
     Charts.Sorted := true;
     URL := 'http://' + FAddress;
@@ -786,7 +779,7 @@ begin
               ID := Item.Get('song_id', Int64(0));
               if not Counts.Find(IntToStr(ID), CountIndex) then Continue;
               Inc(MatchedIDs);
-              Key := ChartNameKey(Item.Get('artist', ''), Item.Get('title', ''));
+              Key := SyncerChartNameKey(Item.Get('artist', ''), Item.Get('title', ''));
               if not Charts.Find(Key, ChartPos) then Continue;
               while (ChartPos > 0) and (Charts[ChartPos - 1] = Key) do Dec(ChartPos);
               while (ChartPos < Charts.Count) and (Charts[ChartPos] = Key) do
