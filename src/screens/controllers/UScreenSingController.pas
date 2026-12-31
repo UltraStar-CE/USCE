@@ -121,6 +121,8 @@ type
     procedure CancelMicCheck;
     procedure RestoreMedleyRange;
 
+    procedure StartReplayTake;
+    procedure UpdateReplayClock;
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
     procedure SeekByPlayer(Position, PreviousPosition: real);
@@ -413,6 +415,7 @@ begin
         SeekTo(fStartTime);
         PlaybackSeeked := false;
         SungToEnd := false;
+        StartReplayTake;
         PartyLineCheckpoints.Reset;
         if Party.HasSingingRules then
         begin
@@ -1040,7 +1043,7 @@ begin
     Paused := false;
     AnnounceRemoteSongResumed;
   end;
-  SetTakeClock(MonotonicMicroseconds, LyricsState.GetCurrentTime, not Paused);
+  UpdateReplayClock;
   if ScreenContinuousPlayback.Session.Active then
     ScreenContinuousPlayback.Session.Paused := Paused;
 end;
@@ -1225,6 +1228,41 @@ begin
   FadeTo(@ScreenSong);
 end;
 
+procedure TScreenSingController.UpdateReplayClock;
+var Position: real;
+begin
+  // Lyrics can be offset by AVDelay. A recording follows the backing audio.
+  Position := AudioPlayback.Position;
+  SetTakeClock(MonotonicMicroseconds, Position, not Paused and not AudioPlayback.Finished);
+end;
+
+procedure TScreenSingController.StartReplayTake;
+var
+  PlayerIndex: integer;
+  Recording: boolean;
+begin
+  if (Ini.RecordMix = 1) and (ScreenSong.Mode = smNormal) and not Party.bPartyGame and
+     not ScreenContinuousPlayback.Session.Active and not LyricsState.Tempo.Active and
+     (AudioPlayback.Length > 0) and (AudioPlayback.Length <= MaxReplaySeconds) then
+  begin
+    Recording := false;
+    for PlayerIndex := 0 to PlayersPlay - 1 do
+      if (PlayerIndex <= High(AudioInputProcessor.Sound)) and
+         (PlayerInputSource(PlayerIndex) = pisLocal) then
+      begin
+        if not Recording then BeginTake(AudioPlayback.Length);
+        IncludeMic(AudioInputProcessor.Sound[PlayerIndex],
+          Ini.MicDelay + ConfiguredPlayerDelayMs(PlayerIndex));
+        Recording := true;
+      end;
+    if Recording then
+    begin
+      screenSingViewRef.WriteMessage(Language.Translate('REPLAY_RECORDING'));
+      UpdateReplayClock;
+    end;
+  end;
+end;
+
 procedure TScreenSingController.StartLoadedSong;
 var
   PlayerIndex: integer;
@@ -1234,7 +1272,6 @@ var
   KeyOption, J: integer;
   KeyChange: boolean;
   KaraokePath: IPath;
-  Recording: boolean;
 begin
   ResultReplay.Clear;
   BlockReason := Party.RoundBlockReason;
@@ -1376,26 +1413,7 @@ begin
     AudioPlayback.FadeIn(CurrentSong.Medley.FadeIn_time, 1.0)
   else
     AudioPlayback.Play();
-  if (Ini.RecordMix = 1) and (ScreenSong.Mode = smNormal) and not Party.bPartyGame and
-     not ScreenContinuousPlayback.Session.Active and not LyricsState.Tempo.Active and
-     (AudioPlayback.Length > 0) and (AudioPlayback.Length <= MaxReplaySeconds) then
-  begin
-    Recording := false;
-    for PlayerIndex := 0 to PlayersPlay - 1 do
-      if (PlayerIndex <= High(AudioInputProcessor.Sound)) and
-         (PlayerInputSource(PlayerIndex) = pisLocal) then
-      begin
-        if not Recording then BeginTake(AudioPlayback.Length);
-        IncludeMic(AudioInputProcessor.Sound[PlayerIndex],
-          Ini.MicDelay + ConfiguredPlayerDelayMs(PlayerIndex));
-        Recording := true;
-      end;
-    if Recording then
-    begin
-      screenSingViewRef.WriteMessage(Language.Translate('REPLAY_RECORDING'));
-      SetTakeClock(MonotonicMicroseconds, LyricsState.GetCurrentTime, true);
-    end;
-  end;
+  StartReplayTake;
   AnnounceRemoteSongStarted;
 
   // Send Score

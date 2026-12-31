@@ -10,7 +10,8 @@ type
   TResultReplay = record
   private
     Worker: TReplayMix;
-    Playing, Pending: boolean;
+    Playing, Pending, Joined: boolean;
+    function MixReady(Wait: boolean = false): boolean;
     function SavePair: UTF8String;
   public
     procedure Prepare;
@@ -30,15 +31,29 @@ implementation
 uses SysUtils, SDL2, UPath, ULanguage, UNote, UMusic, UReplayPCM, UPlatform,
   UGraphic, UDisplay, UShortcutKeys;
 
+function TResultReplay.MixReady(Wait: boolean): boolean;
+begin
+  // Finished is only a polling hint. Join once on the main thread before
+  // reading Wave, even when a preview, repeated saves and cleanup all run.
+  if Worker = nil then Exit(false);
+  if not Joined and (Wait or Worker.Finished) then
+  begin
+    Worker.WaitFor;
+    Joined := true;
+  end;
+  Result := Joined;
+end;
+
 procedure TResultReplay.Clear;
 begin
   Pending := false;
   if Worker = nil then Exit;
   Worker.Terminate;
-  Worker.WaitFor;
+  MixReady(true);
   if Playing then AudioPlayback.Close;
   Playing := false;
   FreeAndNil(Worker);
+  Joined := false;
 end;
 
 procedure TResultReplay.Prepare;
@@ -57,13 +72,13 @@ end;
 
 function TResultReplay.DeferPreview: boolean;
 begin
-  Pending := Assigned(Worker) and not Worker.Finished;
+  Pending := Assigned(Worker) and not MixReady;
   Result := Pending;
 end;
 
 function TResultReplay.OpenMix: boolean;
 begin
-  Result := Assigned(Worker) and Worker.Finished and (Worker.Wave <> nil) and
+  Result := MixReady and (Worker.Wave <> nil) and
     AudioPlayback.Open(Path('replay.wav'), nil, Worker.Wave);
   Playing := Result;
 end;
@@ -72,7 +87,7 @@ procedure TResultReplay.Update(var PreviewEnd: real);
 begin
   // Only retry a preview that was already due at the screen transition.
   // Never poll for the end of the original song to trigger a new preview.
-  if Pending and Worker.Finished then
+  if Pending and MixReady then
   begin
     Pending := false;
     ScreenSong.StartFinishedSong(CurrentSong, PreviewEnd, true);
@@ -82,7 +97,7 @@ end;
 function TResultReplay.Hint: UTF8String;
 begin
   if Worker = nil then Exit('');
-  if Worker.Finished and (Worker.Wave = nil) then Exit(Language.Translate('REPLAY_FAILED'));
+  if MixReady and (Worker.Wave = nil) then Exit(Language.Translate('REPLAY_FAILED'));
   Result := Language.Translate('REPLAY_SAVE');
 end;
 
@@ -90,8 +105,7 @@ function TResultReplay.SavePair: UTF8String;
 var Folder, Audio, Image: IPath; Stem: UTF8String;
 begin
   Result := '';
-  Worker.WaitFor;
-  if Worker.Wave = nil then Exit;
+  if not MixReady(true) or (Worker.Wave = nil) then Exit;
   Folder := Platform.GetGameUserPath.Append('Replays');
   if not Folder.CreateDirectory(true) then Exit;
   // Reserve a new directory so a second save cannot overwrite a pair.

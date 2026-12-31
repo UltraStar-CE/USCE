@@ -11,7 +11,7 @@ type
   private
     FBacking, FOriginal: IPath;
     FVoice: TVoiceMix;
-    function Render(const FileName: IPath): boolean;
+    function Render(const FileName: IPath; Instrumental: boolean): boolean;
   protected
     procedure Execute; override;
   public
@@ -43,13 +43,13 @@ begin
       if Assigned(FBacking) and FBacking.IsFile then
       begin
         try
-          if Render(FBacking) then Exit;
+          if Render(FBacking, true) then Exit;
         except
           // The optional instrumental may be missing or unreadable.
           on E: Exception do Wave := nil;
         end;
       end;
-      if not Terminated and Render(FOriginal) then Exit;
+      if not Terminated and Render(FOriginal, false) then Exit;
       Wave := nil;
     except
       Wave := nil;
@@ -59,7 +59,7 @@ begin
   end;
 end;
 
-function TReplayMix.Render(const FileName: IPath): boolean;
+function TReplayMix.Render(const FileName: IPath; Instrumental: boolean): boolean;
 const
   // Stereo, signed 16-bit little-endian PCM. Sizes and rate are filled below.
   Header: RawByteString = 'RIFF    WAVEfmt '#16#0#0#0#1#0#2#0'        '#4#0#16#0'data    ';
@@ -98,7 +98,7 @@ begin
     if not Converter.Init(Src, Dst) then Exit;
     SetLength(Input, 4096 * Src.FrameSize);
     SetLength(Output, Converter.GetOutputBufferSize(Length(Input)));
-    Capacity := Ceil(Length(FVoice) * (Rate / VoiceRate));
+    Capacity := ReplayFrameCount(Length(FVoice), Rate);
     SetLength(Wave, HeaderSize + 4 * Capacity);
     Peak := 1;
     for I := 0 to High(FVoice) do Peak := Max(Peak, Abs(FVoice[I]));
@@ -133,7 +133,10 @@ begin
       end;
       if Decoder.EOF then Break;
     end;
-    if Terminated or Decoder.Error or (Frames = 0) or (Frames + Rate div 4 < Capacity) then Exit;
+    if Terminated or Decoder.Error or (Frames = 0) then Exit;
+    // Prefer the original over a short instrumental. Its advertised container
+    // duration can exceed the audio stream, so accept clean EOF there.
+    if Instrumental and (Frames + Rate div 4 < Capacity) then Exit;
     SetLength(Wave, HeaderSize + Frames * 4);
     Move(Header[1], Wave[0], HeaderSize);
     Write32(4, Length(Wave) - 8);
