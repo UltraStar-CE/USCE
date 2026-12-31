@@ -105,6 +105,8 @@ type
     FPitchSession: array[0..MaxPhoneMicSlots-1] of Int64;
     FPitchQueue: array[0..MaxPhoneMicSlots-1] of TPitchQueue;
     FPitchDebugSeq: array[0..MaxPhoneMicSlots-1] of Int64;
+    // Last raw phone settings per slot, read only by the UI thread.
+    FAppliedProfiles: TRemoteBridgePlayers;
     FLastInputState: string;
     FLastInputTick: QWord;
     FPartyInputStatusSeq: integer;
@@ -1042,6 +1044,7 @@ begin
   EnterCriticalSection(FStatusLock);
   try
     SetLength(FPlayers, 0);
+    FProfilesDirty := true;
   finally
     LeaveCriticalSection(FStatusLock);
   end;
@@ -1823,12 +1826,13 @@ end;
 
 procedure TRemoteBridgeIPC.RefreshRemoteInputs(RefreshProfiles: boolean = false);
 var
-  Count, I, Slot, A, Other, Color: integer;
-  NameChanged: boolean;
+  Count, RosterCount, I, Slot, A, Other, Color: integer;
+  NewProfile, HaveSnapshot, ColorsChanged: boolean;
+  Previous: TRemoteBridgePlayer;
   Local: TBooleanDynArray;
   InputState, SourceName: string;
   Remote, LocalInput: boolean;
-  Profiles: array of TRemoteBridgePlayer;
+  Profiles, PreviousProfiles: TRemoteBridgePlayers;
 begin
   // Challenge controls its own two-player roster throughout a heat.
   if Assigned(ScreenSong) and (ScreenSong.Mode = smPartyTournament) then Exit;
@@ -1840,11 +1844,30 @@ begin
   end;
   EnterCriticalSection(FStatusLock);
   try
-    if FProfilesDirty or RefreshProfiles then
+    HaveSnapshot := FProfilesDirty or RefreshProfiles;
+    if HaveSnapshot then
       Profiles := Copy(FPlayers);
     FProfilesDirty := false;
   finally
     LeaveCriticalSection(FStatusLock);
+  end;
+  if Assigned(ScreenName) then Count := ScreenName.ActivePlayerCount
+  else Count := UIni.IPlayersVals[Ini.Players];
+  RosterCount := Count;
+  if Assigned(ScreenName) and (Display.CurrentScreen = @ScreenName) then
+    RosterCount := ScreenName.SelectedPlayerCount;
+  ColorsChanged := false;
+  if HaveSnapshot then
+  begin
+    PreviousProfiles := FAppliedProfiles;
+    SetLength(PreviousProfiles, IMaxPlayerCount);
+    FAppliedProfiles := nil;
+    SetLength(FAppliedProfiles, IMaxPlayerCount);
+    // Player[] can still describe the previous song, or be empty at startup.
+    for I := 0 to High(Profiles) do
+      if Profiles[I].Connected and ((Profiles[I].Role = 'singer') or
+        (Profiles[I].Role = 'controller')) and (Profiles[I].Slot <= IMaxPlayerCount) and
+        (Profiles[I].Slot > RosterCount) then RosterCount := Profiles[I].Slot;
   end;
   for I := 0 to High(Profiles) do
   begin
@@ -1852,27 +1875,43 @@ begin
     if (Slot < 0) or (Slot >= IMaxPlayerCount) or
       ((Profiles[I].Role <> 'singer') and (Profiles[I].Role <> 'controller')) or
       not Profiles[I].Connected then Continue;
-    NameChanged := Ini.Name[Slot] <> Profiles[I].Name;
+    Previous := PreviousProfiles[Slot];
+    NewProfile := not Previous.Connected or (Previous.PlayerId <> Profiles[I].PlayerId) or
+      (Previous.Name <> Profiles[I].Name) or (Ini.Name[Slot] <> Profiles[I].Name);
+    FAppliedProfiles[Slot] := Profiles[I];
     Ini.Name[Slot] := Profiles[I].Name;
-    if Ini.FixedDifficulty = 0 then Ini.PlayerLevel[Slot] := Profiles[I].Difficulty;
-    Ini.PlayerAvatar[Slot] := '';
-    for A := 0 to High(AvatarsMD5) do
-      if (Profiles[I].AvatarId <> '') and (AvatarsMD5[A] = Profiles[I].AvatarId) or
-        ((Profiles[I].AvatarFile <> '') and (A <= High(AvatarsList)) and
-         Assigned(AvatarsList[A]) and
-         (AvatarsList[A].GetName.ToUTF8 = Profiles[I].AvatarFile)) then
-      begin
-        Ini.PlayerAvatar[Slot] := AvatarsMD5[A];
-        Break;
-      end;
+    // Forced refreshes at song start must not overwrite remembered or locally
+    // edited settings. Apply explicit phone changes independently per field.
+    if (Ini.FixedDifficulty = 0) and (NewProfile or
+       (Previous.Difficulty <> Profiles[I].Difficulty)) then
+      Ini.PlayerLevel[Slot] := Profiles[I].Difficulty;
+    if NewProfile or (Previous.AvatarId <> Profiles[I].AvatarId) or
+       (Previous.AvatarFile <> Profiles[I].AvatarFile) then
+    begin
+      Ini.PlayerAvatar[Slot] := '';
+      for A := 0 to High(AvatarsMD5) do
+        if (Profiles[I].AvatarId <> '') and (AvatarsMD5[A] = Profiles[I].AvatarId) or
+          ((Profiles[I].AvatarFile <> '') and (A <= High(AvatarsList)) and
+           Assigned(AvatarsList[A]) and
+           (AvatarsList[A].GetName.ToUTF8 = Profiles[I].AvatarFile)) then
+        begin
+          Ini.PlayerAvatar[Slot] := AvatarsMD5[A];
+          Break;
+        end;
+    end;
     Color := Ini.PlayerColor[Slot];
-    if NameChanged and Ini.RecallProfile(Ini.Name[Slot], Ini.PlayerAvatar[Slot], Color,
+    if NewProfile and Ini.RecallProfile(Ini.Name[Slot], Ini.PlayerAvatar[Slot], Color,
       Ini.PlayerLevel[Slot]) then
     begin
-      for Other := 0 to High(Player) do
+      for Other := 0 to RosterCount - 1 do
         if (Other <> Slot) and (Ini.PlayerColor[Other] = Color) then
           Color := Ini.PlayerColor[Slot];
-      Ini.PlayerColor[Slot] := Color;
+      if Ini.PlayerColor[Slot] <> Color then
+      begin
+        Ini.PlayerColor[Slot] := Color;
+        Ini.SingColor[Slot] := Color;
+        ColorsChanged := true;
+      end;
     end;
     if Slot <= High(Player) then
     begin
@@ -1881,8 +1920,13 @@ begin
     end;
     if Assigned(ScreenSing) then ScreenSing.PlayerNames[Slot + 1] := Ini.Name[Slot];
   end;
-  if Assigned(ScreenName) then Count := ScreenName.ActivePlayerCount
-  else Count := UIni.IPlayersVals[Ini.Players];
+  if ColorsChanged then
+  begin
+    LoadPlayersColors;
+    if Assigned(ScreenSing) then LoadSingScreenTextures(true);
+    // Rebuild on the next score transition, never free an active screen.
+    if Assigned(ScreenScore) then ScreenScore.PlayerColorsChanged := true;
+  end;
   if Assigned(ScreenSing) and (Display.CurrentScreen = @ScreenSing) and
     (Display.NextScreen = nil) then ScreenSing.RefreshInputRoster(Count);
   if (FLastInputTick = 0) or (GetTickCount64 - FLastInputTick >= 100) then
