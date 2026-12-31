@@ -1,6 +1,7 @@
 program ThemeColorsTest;
 {$mode objfpc}{$H+}
-uses SysUtils, UThemes;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
+  SysUtils, UThemes;
 var R, G, B: real;
 begin
   SetLength(Color, 2);
