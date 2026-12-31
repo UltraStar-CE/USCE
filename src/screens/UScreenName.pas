@@ -170,6 +170,9 @@ type
       procedure RefreshVoice;
       procedure LoadKnownNames;
       procedure CycleName(Step: integer);
+      procedure ChangeSetupValue(Step: integer);
+      procedure SelectProfile(Index: integer);
+      procedure MoveAvatar(Step: integer);
     public
       Goto_SingScreen: boolean; //If true then next Screen in SingScreen
 
@@ -185,8 +188,6 @@ type
       function Draw: boolean; override;
 
       procedure SetAvatarScroll;
-      procedure SelectNext;
-      procedure SelectPrev;
 
       procedure PlayerColorButton(K: integer);
       function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
@@ -707,55 +708,27 @@ begin
     end
     else
     begin
-      // click avatars
-      // 1st left
-      Btn := AvatarTarget - 2;
-      if (Btn < 0) then
-        Btn := High(AvatarsList);
-
-      if InRegion(X, Y, Button[PlayerAvatarButton[Btn]].GetMouseOverArea) then
+      // Only dispatch one visible neighbor, even across a carousel wrap.
+      for I := 1 to Min(2, High(AvatarsList)) do
       begin
-        Interaction := PlayerAvatarIID;
-
-        ParseInput(SDLK_LEFT, 0, true);
-        ParseInput(SDLK_LEFT, 0, true);
-      end;
-
-      // 2nd left
-      Btn := AvatarTarget - 1;
-      if (Btn < 0) then
-        Btn := High(AvatarsList);
-
-      if InRegion(X, Y, Button[PlayerAvatarButton[Btn]].GetMouseOverArea) then
-      begin
-        Interaction := PlayerAvatarIID;
-
-        ParseInput(SDLK_LEFT, 0, true);
-      end;
-
-      // 1st right
-      Btn := AvatarTarget + 1;
-      if (Btn > High(AvatarsList)) then
-        Btn := 0;
-
-      if InRegion(X, Y, Button[PlayerAvatarButton[Btn]].GetMouseOverArea) then
-      begin
-        Interaction := PlayerAvatarIID;
-
-        ParseInput(SDLK_RIGHT, 0, true);
-      end;
-
-      // 2nd right
-      Btn := AvatarTarget + 2;
-      if (Btn > High(AvatarsList)) then
-        Btn := 0;
-
-      if InRegion(X, Y, Button[PlayerAvatarButton[Btn]].GetMouseOverArea) then
-      begin
-        Interaction := PlayerAvatarIID;
-
-        ParseInput(SDLK_RIGHT, 0, true);
-        ParseInput(SDLK_RIGHT, 0, true);
+        Btn := (AvatarTarget - I + Length(AvatarsList)) mod Length(AvatarsList);
+        if Button[PlayerAvatarButton[Btn]].Visible and
+           InRegion(X, Y, Button[PlayerAvatarButton[Btn]].GetMouseOverArea) then
+        begin
+          Interaction := PlayerAvatarIID;
+          ParseInput(SDLK_LEFT, 0, true);
+          if I = 2 then ParseInput(SDLK_LEFT, 0, true);
+          Exit;
+        end;
+        Btn := (AvatarTarget + I) mod Length(AvatarsList);
+        if Button[PlayerAvatarButton[Btn]].Visible and
+           InRegion(X, Y, Button[PlayerAvatarButton[Btn]].GetMouseOverArea) then
+        begin
+          Interaction := PlayerAvatarIID;
+          ParseInput(SDLK_RIGHT, 0, true);
+          if I = 2 then ParseInput(SDLK_RIGHT, 0, true);
+          Exit;
+        end;
       end;
 
       // click for change player profile
@@ -764,12 +737,7 @@ begin
         if Statics[PlayerCurrent[I]].Visible and InRegion(X, Y, Statics[PlayerCurrent[I]].GetMouseOverArea) then
         begin
           Interaction := PlayerSelectIID;
-          PlayerIndex := I;
-
-          RefreshProfile();
-
-          isScrolling := true;
-          AvatarTarget := PlayerAvatars[PlayerIndex];
+          SelectProfile(I);
         end;
       end;
     end;
@@ -1103,118 +1071,13 @@ begin
           ContinueSetup('');
         end;
 
-      // Up and Down could be done at the same time,
-      // but I don't want to declare variables inside
-      // functions like this one, called so many times
-      SDLK_DOWN:
-      begin
-        InteractNext;
-        SetTextInput(Button[PlayerName].Selected);
-      end;
-
-      SDLK_UP:
-      begin
-        InteractPrev;
-        SetTextInput(Button[PlayerName].Selected);
-      end;
-
-      SDLK_RIGHT:
+      SDLK_DOWN, SDLK_UP:
         begin
-          AudioPlayback.PlaySound(SoundLib.Change);
-          if Interaction = PlayerMicIID then ChangeMic(1);
-          if Interaction = PlayerNameIID then CycleName(1);
-
-          if (Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID]) then
-            InteractInc;
-
-          if (Interaction = PlayersCountIID) then
-            RefreshPlayers();
-
-          if (Interaction = PlayerSelectIID) then
-          begin //TODO: adapt this to new playersize
-              if (PlayerIndex < SelectedPlayerCount-1) then
-            begin
-              PlayerIndex := PlayerIndex + 1;
-
-              RefreshProfile();
-
-              isScrolling := true;
-              AvatarTarget := PlayerAvatars[PlayerIndex];
-            end;
-          end;
-
-          if (Interaction = PlayerAvatarIID) then
-          begin
-            SelectNext;
-            SetAvatarScroll;
-            PlayerAvatars[PlayerIndex] := AvatarTarget;
-            SetPlayerAvatar(PlayerIndex);
-          end;
-
-          if (Interaction = PlayerColorIID) then
-          begin
-            RefreshColor();
-            SelectsS[PlayerColor].SetSelect(true);
-          end;
-
-          if Interaction = PlayerSelectVoiceIID then
-            VoiceAssignments.SetVoice(PlayerIndex, VoiceIndex, CatSongs.Song[CatSongs.Selected].VoiceCount);
-
-          if (Interaction = PlayerSelectLevelIID) then
-          begin
-            PlayerLevel[PlayerIndex] := LevelIndex;
-          end;
-
+          if PressedKey = SDLK_DOWN then InteractNext else InteractPrev;
+          SetTextInput(Button[PlayerName].Selected);
         end;
-      SDLK_LEFT:
-        begin
-          AudioPlayback.PlaySound(SoundLib.Change);
-          if Interaction = PlayerMicIID then ChangeMic(-1);
-          if Interaction = PlayerNameIID then CycleName(-1);
-
-          if (Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID]) then
-            InteractDec;
-
-          if (Interaction = PlayersCountIID) then
-            RefreshPlayers();
-
-          if (Interaction = PlayerSelectIID) then
-          begin
-            if (PlayerIndex > 0) then
-            begin
-              PlayerIndex := PlayerIndex - 1;
-
-              RefreshProfile();
-
-              isScrolling := true;
-              AvatarTarget := PlayerAvatars[PlayerIndex];
-            end;
-          end;
-
-          if (Interaction = PlayerAvatarIID) then
-          begin
-            SelectPrev;
-            SetAvatarScroll;
-            PlayerAvatars[PlayerIndex] := AvatarTarget;
-            SetPlayerAvatar(PlayerIndex);
-          end;
-
-          if (Interaction = PlayerColorIID) then
-          begin
-            RefreshColor();
-            SelectsS[PlayerColor].SetSelect(true);
-          end;
-
-          if Interaction = PlayerSelectVoiceIID then
-            VoiceAssignments.SetVoice(PlayerIndex, VoiceIndex, CatSongs.Song[CatSongs.Selected].VoiceCount);
-
-          if (Interaction = PlayerSelectLevelIID) then
-          begin
-            PlayerLevel[PlayerIndex] := LevelIndex;
-          end;
-
-        end;
-
+      SDLK_RIGHT: ChangeSetupValue(1);
+      SDLK_LEFT:  ChangeSetupValue(-1);
     end;
   end;
 end;
@@ -2294,57 +2157,50 @@ begin
 
 end;
 
-procedure TScreenName.SelectNext;
-var
-  VS:   integer;
+procedure TScreenName.SelectProfile(Index: integer);
 begin
-
-  VS := Length(AvatarsList);
-
-  if VS > 0 then
-  begin
-
-    if (not isScrolling) and (VS > 0) then
-    begin
-      isScrolling := true;
-    end;
-
-    AvatarTarget := AvatarTarget + 1;
-
-    // try to keep all at the beginning
-    if AvatarTarget > VS-1 then
-    begin
-      AvatarTarget := AvatarTarget - VS;
-      AvatarCurrent := AvatarCurrent - VS;
-    end;
-  end;
-
+  if (Index < 0) or (Index >= SelectedPlayerCount) then Exit;
+  PlayerIndex := Index;
+  RefreshProfile;
+  isScrolling := true;
+  AvatarTarget := PlayerAvatars[Index];
 end;
 
-procedure TScreenName.SelectPrev;
-var
-  VS:   integer;
+procedure TScreenName.MoveAvatar(Step: integer);
+var Count, Next: integer;
 begin
+  Count := Length(AvatarsList);
+  if Count = 0 then Exit;
+  isScrolling := true;
+  Next := AvatarTarget + Step;
+  AvatarTarget := (Next + Count) mod Count;
+  // Shift both ends of the animation when crossing the wrap point.
+  AvatarCurrent := AvatarCurrent + (AvatarTarget - Next);
+  PlayerAvatars[PlayerIndex] := AvatarTarget;
+  SetAvatarScroll;
+  SetPlayerAvatar(PlayerIndex);
+end;
 
-  VS := Length(AvatarsList);
-
-  if VS > 0 then
+procedure TScreenName.ChangeSetupValue(Step: integer);
+begin
+  AudioPlayback.PlaySound(SoundLib.Change);
+  if Interaction = PlayerMicIID then ChangeMic(Step)
+  else if Interaction = PlayerNameIID then CycleName(Step)
+  else if Interaction = PlayerSelectIID then SelectProfile(PlayerIndex + Step)
+  else if Interaction = PlayerAvatarIID then MoveAvatar(Step)
+  else if Interaction in [PlayersCountIID, PlayerColorIID, PlayerSelectLevelIID, PlayerSelectVoiceIID] then
   begin
-    if (not isScrolling) and (VS > 0) then
+    if Step > 0 then InteractInc else InteractDec;
+    if Interaction = PlayersCountIID then RefreshPlayers
+    else if Interaction = PlayerColorIID then
     begin
-      isScrolling := true;
-    end;
-
-    AvatarTarget := AvatarTarget - 1;
-
-    // try to keep all at the beginning
-    if AvatarTarget < 0 then
-    begin
-      AvatarTarget := AvatarTarget + VS;
-      AvatarCurrent := AvatarCurrent + VS;
-    end;
+      RefreshColor;
+      SelectsS[PlayerColor].SetSelect(true);
+    end
+    else if Interaction = PlayerSelectVoiceIID then
+      VoiceAssignments.SetVoice(PlayerIndex, VoiceIndex, CatSongs.Song[CatSongs.Selected].VoiceCount)
+    else if Interaction = PlayerSelectLevelIID then PlayerLevel[PlayerIndex] := LevelIndex;
   end;
-
 end;
 
 // The card is a view of the existing controls. Names, avatars, colors,
