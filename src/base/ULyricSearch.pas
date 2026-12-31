@@ -18,6 +18,21 @@ implementation
 
 uses SysUtils, UUnicodeUtils, UVoiceParts;
 
+function FoldLyrics(const Value: UTF8String): UTF8String;
+var I, N: integer;
+begin
+  // Fold spaces after transliteration. Keep newlines as voice boundaries.
+  Result := LowerCase(TransliterateToASCII(Value));
+  N := 0;
+  for I := 1 to Length(Result) do
+  begin
+    if (Result[I] = ' ') and (N > 0) and (Result[N] = ' ') then Continue;
+    Inc(N);
+    Result[N] := Result[I];
+  end;
+  SetLength(Result, N);
+end;
+
 function LyricQuery(const Value: UTF8String; LyricsOnly: boolean): UTF8String;
 var I, N: integer;
 begin
@@ -138,7 +153,7 @@ begin
     end;
   SetLength(Words, Used);
   Text := DecodeStringUTF8(Words, Encoding);
-  Folded := LowerCase(TransliterateToASCII(Text));
+  Folded := FoldLyrics(Text);
 end;
 
 function TLyricIndex.Excerpt(const Query: UTF8String; Context: integer): UTF8String;
@@ -156,7 +171,7 @@ var
     while Lo < Hi do
     begin
       Mid := (Lo + Hi) div 2;
-      if Length(TransliterateToASCII(UCS4ToUTF8String(UCS4Copy(Chars, 0, Mid+1)))) < Offset then
+      if Length(FoldLyrics(UCS4ToUTF8String(UCS4Copy(Chars, 0, Mid+1)))) < Offset then
         Lo := Mid + 1
       else Hi := Mid;
     end;
