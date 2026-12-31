@@ -2252,6 +2252,13 @@ begin
   NameCell.W := 0;
   PointsCell.Align := 2;
   PointsCell.X := Min(790, PointsCell.X + 2 * PointsCell.Size);
+  // Reserve the entire badge column, including additional rows for duets
+  // with many singers. Keep the ranking aligned across all five rows.
+  with Theme.Song.DuetSingerArea do
+    if (X > Theme.Song.TextMaxScoreLocal.X) and
+       (Y < Theme.Song.TextMediaScore.Y + PointsCell.Size) and
+       ((H <= 0) or (Y + H > Theme.Song.TextMediaScore.Y - High(RankName) * NameCell.Size)) then
+      PointsCell.X := Min(PointsCell.X, X - 4);
   PointsCell.W := 0;
   for I := Low(RankName) to High(RankName) do
   begin
@@ -6347,7 +6354,8 @@ begin
       TextMaxScore2, TextMediaScore2, TextScoreUserLocal, TextMaxScoreLocal, TextMediaScoreLocal]);
     if not HasSelection or (Mode <> smNormal) or CatSongs.Song[Interaction].Main then Exit;
     Ranking := DataBase.ReadSongRanking(CatSongs.Song[Interaction], Difficulty, Count);
-    NameWidth := Theme.Song.TextMaxScoreLocal.X - Theme.Song.TextMaxScore.X - 12;
+    NameWidth := Max(1, Round(Text[RankPoints[0]].X) - 2 * Theme.Song.TextMaxScoreLocal.Size -
+      Theme.Song.TextMaxScore.X - 12);
     for I := 0 to High(Ranking) do
     begin
       Row := Count - I - 1;
