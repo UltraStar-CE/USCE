@@ -96,6 +96,9 @@ begin
   LoadChart(': 0 4 60 sung' + LineEnding + '- 8' + LineEnding +
     'F 8 8 60 freestyle' + LineEnding);
   Check(Song.Tracks[0].HighestScoredBeat = 4, 'freestyle tail does not delay completion');
+  Check(TrackMidiPitchOffset(Song.Tracks[0]) = 0, 'absolute MIDI C4');
+  Song.Tracks[0].Lines[0].Notes[0].Tone := 0;
+  Check(TrackMidiPitchOffset(Song.Tracks[0]) = RelativeMidiPitchOffset, 'relative C4 ignores freestyle tail');
   CheckLastLine(0);
 
   Chart := '';
