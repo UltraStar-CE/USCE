@@ -187,11 +187,8 @@ end;
 function DrawConfiguredPartyPlan(Kind: TConfiguredPartyKind; const Schema: TPartyModeOptions;
   const Values: TPartyOptionValues): TConfiguredPartyPlan;
   function Option(const Key: UTF8String; DefaultValue: integer = 0): integer;
-  var I: integer;
   begin
-    for I := 0 to Min(High(Schema), High(Values)) do
-      if Schema[I].Key = Key then Exit(Values[I]);
-    Result := DefaultValue;
+    Result := PartyOptionValue(Schema, Values, Key, DefaultValue);
   end;
 var Effect: TConfiguredEffect; Chance, Minimum, Maximum: integer;
 begin

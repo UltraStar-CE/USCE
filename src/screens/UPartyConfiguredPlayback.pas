@@ -40,12 +40,9 @@ var
   Target, Upper, Medley, Count, Seconds, Cues, Lead, Extra: integer;
   Effect: TConfiguredEffect;
   function Value(const Key: UTF8String; Actual: integer): integer;
-  var I: integer;
   begin
     if not Pending then Exit(Actual);
-    for I := 0 to Min(High(Schema), High(Values)) do
-      if Schema[I].Key = Key then Exit(Values[I]);
-    Result := 0;
+    Result := PartyOptionValue(Schema, Values, Key);
   end;
   function Points(N: integer): UTF8String;
   begin

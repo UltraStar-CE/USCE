@@ -23,6 +23,14 @@ type
   end;
   TPartyModeOptions = array of TPartyModeOption;
 
+procedure AddPartyActivity(var Pool: TPartyModeOptions; const Id, Caption: UTF8String;
+  DefaultEnabled: integer; const Params: TPartyModeOptions);
+function PartyActivitySettings(const Pool: TPartyModeOptions; const Settings: TPartyOptionValues;
+  const Id: UTF8String; const Params: TPartyModeOptions): TPartyOptionValues;
+
+function PartyOptionKeyIndex(const Options: TPartyModeOptions; const Key: UTF8String): integer;
+function PartyOptionValue(const Options: TPartyModeOptions; const Values: TPartyOptionValues;
+  const Key: UTF8String; DefaultValue: integer = 0): integer;
 function PartyOptionIndex(const Option: TPartyModeOption; Value: integer): integer;
 function PartyOptionsValid(const Options: TPartyModeOptions): boolean;
 function ResolvePartyOptions(const Options: TPartyModeOptions;
@@ -58,14 +66,65 @@ begin
   Result := -1;
 end;
 
-function MaximumIndex(const Options: TPartyModeOptions; Index: integer): integer;
-var
-  I: integer;
+function PartyOptionKeyIndex(const Options: TPartyModeOptions; const Key: UTF8String): integer;
+var I: integer;
 begin
-  if Options[Index].MaximumKey <> '' then
-    for I := 0 to High(Options) do
-      if Options[I].Key = Options[Index].MaximumKey then Exit(I);
+  for I := 0 to High(Options) do
+    if Options[I].Key = Key then Exit(I);
   Result := -1;
+end;
+
+function PartyOptionValue(const Options: TPartyModeOptions; const Values: TPartyOptionValues;
+  const Key: UTF8String; DefaultValue: integer): integer;
+var I: integer;
+begin
+  I := PartyOptionKeyIndex(Options, Key);
+  if (I < 0) or (I > High(Values)) then Exit(DefaultValue);
+  Result := Values[I];
+end;
+
+// Keep the activity switch and its namespaced parameters in registration order.
+procedure AddPartyActivity(var Pool: TPartyModeOptions; const Id, Caption: UTF8String;
+  DefaultEnabled: integer; const Params: TPartyModeOptions);
+var Start, I: integer;
+begin
+  if PartyOptionKeyIndex(Pool, Id) >= 0 then Exit;
+  Start := Length(Pool);
+  SetLength(Pool, Start + 1 + Length(Params));
+  Pool[Start].Key := Id;
+  Pool[Start].LabelText := Caption;
+  Pool[Start].Values := TPartyOptionValues.Create(0, 1);
+  Pool[Start].ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE');
+  Pool[Start].DefaultValue := DefaultEnabled;
+  for I := 0 to High(Params) do
+  begin
+    Pool[Start + 1 + I] := Params[I];
+    with Pool[Start + 1 + I] do
+    begin
+      ActivityKey := Id;
+      Key := Id + '_' + Key;
+      if MaximumKey <> '' then MaximumKey := Id + '_' + MaximumKey;
+    end;
+  end;
+end;
+
+function PartyActivitySettings(const Pool: TPartyModeOptions; const Settings: TPartyOptionValues;
+  const Id: UTF8String; const Params: TPartyModeOptions): TPartyOptionValues;
+var I, J: integer;
+begin
+  Result := ResolvePartyOptions(Params, nil);
+  for I := 0 to High(Params) do
+  begin
+    J := PartyOptionKeyIndex(Pool, Id + '_' + Params[I].Key);
+    if (J >= 0) and (J <= High(Settings)) and (Pool[J].ActivityKey = Id) then
+      Result[I] := Settings[J];
+  end;
+end;
+
+function MaximumIndex(const Options: TPartyModeOptions; Index: integer): integer;
+begin
+  if Options[Index].MaximumKey = '' then Exit(-1);
+  Result := PartyOptionKeyIndex(Options, Options[Index].MaximumKey);
 end;
 
 function PartyOptionsValid(const Options: TPartyModeOptions): boolean;
@@ -156,21 +215,14 @@ end;
 procedure DrawCompatibleSingingOptions(const Schema: TPartyModeOptions; var Values: TPartyOptionValues;
   MaxVoices: integer; CanPassMic: boolean; TeamCount: integer; SoloSinger: boolean);
   function Value(const Key: UTF8String): integer;
-  var I: integer;
   begin
-    for I := 0 to High(Schema) do
-      if Schema[I].Key = Key then Exit(Values[I]);
-    Result := 0;
+    Result := PartyOptionValue(Schema, Values, Key);
   end;
   procedure ClearRule(const Key: UTF8String; DefaultValue: integer = 0);
   var I: integer;
   begin
-    for I := 0 to High(Schema) do
-      if Schema[I].Key = Key then
-      begin
-        Values[I] := DefaultValue;
-        Exit;
-      end;
+    I := PartyOptionKeyIndex(Schema, Key);
+    if (I >= 0) and (I <= High(Values)) then Values[I] := DefaultValue;
   end;
 var
   Handoff, Multipart, Survival, SharedLines: boolean;

@@ -475,16 +475,12 @@ begin
 end;
 
 function PartyGroupCaption(const Options: TPartyModeOptions; Index: integer): UTF8String;
-var I: integer; Key: UTF8String;
+var I: integer;
 begin
-  Key := PartyOptionGroup(Options, Index);
-  for I := 0 to High(Options) do
-    if Options[I].Key = Key then
-    begin
-      if Options[I].MaximumKey <> '' then Exit(Language.Translate('PARTY_TARGET_RANGE'));
-      Exit(Language.Translate(Options[I].LabelText));
-    end;
-  Result := Language.Translate(Options[Index].LabelText);
+  I := PartyOptionKeyIndex(Options, PartyOptionGroup(Options, Index));
+  if I < 0 then I := Index
+  else if Options[I].MaximumKey <> '' then Exit(Language.Translate('PARTY_TARGET_RANGE'));
+  Result := Language.Translate(Options[I].LabelText);
 end;
 
 procedure OnHidePartySetting(Proceed: boolean; Data: Pointer);

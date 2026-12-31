@@ -695,49 +695,9 @@ begin
 end;
 
 procedure AddActivityOption(var Options: TPartyModeOptions; const Activity: TParty_ModeInfo);
-var
-  Index, I: integer;
 begin
-  for Index := 0 to High(Options) do
-    if Options[Index].Key = Activity.SessionOption then Exit;
-  Index := Length(Options);
-  SetLength(Options, Index + 1);
-  with Options[Index] do
-  begin
-    Key := Activity.SessionOption;
-    LabelText := 'MODE_' + UpperCase(Activity.Name) + '_NAME';
-    Values := TPartyOptionValues.Create(0, 1);
-    ValueLabels := TPartyOptionLabels.Create('OPTION_VALUE_OFF', 'PARTY_RULE_AVAILABLE');
-    DefaultValue := Activity.SessionOptionDefault;
-  end;
-  for I := 0 to High(Activity.Options) do
-  begin
-    Inc(Index);
-    SetLength(Options, Index + 1);
-    Options[Index] := Activity.Options[I];
-    with Options[Index] do
-    begin
-      ActivityKey := Activity.SessionOption;
-      Key := ActivityKey + '_' + Key;
-      if MaximumKey <> '' then MaximumKey := ActivityKey + '_' + MaximumKey;
-    end;
-  end;
-end;
-
-function ActivitySettings(const Activity, Custom: TParty_ModeInfo;
-  const Settings: TPartyOptionValues): TPartyOptionValues;
-var
-  I, J: integer;
-begin
-  Result := ResolvePartyOptions(Activity.Options, nil);
-  for I := 0 to High(Activity.Options) do
-    for J := 0 to High(Custom.Options) do
-      if (Custom.Options[J].ActivityKey = Activity.SessionOption) and
-         (Custom.Options[J].Key = Activity.SessionOption + '_' + Activity.Options[I].Key) then
-      begin
-        Result[I] := Settings[J];
-        Break;
-      end;
+  AddPartyActivity(Options, Activity.SessionOption, 'MODE_' + UpperCase(Activity.Name) + '_NAME',
+    Activity.SessionOptionDefault, Activity.Options);
 end;
 
 function CanHandOff(const Team: TParty_TeamInfo): boolean;
@@ -840,12 +800,7 @@ begin
     else
       Enabled := I = Custom;
     if (Custom >= 0) and (Modes[I].SessionOption <> '') then
-      for J := 0 to High(Settings) do
-        if Modes[Custom].Options[J].Key = Modes[I].SessionOption then
-        begin
-          Enabled := Settings[J] = 1;
-          Break;
-        end;
+      Enabled := PartyOptionValue(Modes[Custom].Options, Settings, Modes[I].SessionOption) = 1;
     if Enabled and ModePlayable(I) then Consider(I);
   end;
   if RuleCount > 0 then
@@ -1125,7 +1080,8 @@ begin
         Settings := Copy(PoolSettings);
         Mode := DrawSessionMode(Custom, Settings);
         if (Mode >= 0) and (Mode <> Custom) then
-          Settings := ActivitySettings(Modes[Mode], Modes[Custom], Settings);
+          Settings := PartyActivitySettings(Modes[Custom].Options, Settings,
+            Modes[Mode].SessionOption, Modes[Mode].Options);
       end
       else if (Mode < 0) or (Mode > High(Modes)) then
         Mode := DrawSessionMode(-1, Settings);
@@ -1178,12 +1134,10 @@ begin
   if not bPartyStarted or (RoundIndex < 0) or (RoundIndex > High(Rounds)) then Exit;
   Mode := Rounds[RoundIndex].Mode;
   if (Mode < 0) or (Mode > High(Modes)) then Exit;
-  for Option := 0 to High(Modes[Mode].Options) do
-    if Modes[Mode].Options[Option].Key = Key then
-    begin
-      Value := Rounds[RoundIndex].Options[Option];
-      Exit(true);
-    end;
+  Option := PartyOptionKeyIndex(Modes[Mode].Options, Key);
+  if (Option < 0) or (Option > High(Rounds[RoundIndex].Options)) then Exit;
+  Value := Rounds[RoundIndex].Options[Option];
+  Result := true;
 end;
 
 function TPartyGame.CurrentModeOption(const Key: UTF8String; out Value: integer): boolean;

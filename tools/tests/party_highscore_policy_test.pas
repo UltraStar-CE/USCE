@@ -412,6 +412,11 @@ begin
     Party.AddPlayer(TeamIndex, 'Singer');
   end;
   SetLength(Party.FormationDefaults, 3);
+  Check(PartyOptionValue(Party.Modes[Custom].Options, nil, 'fixture_bonus', 7) = 7,
+    'Missing values use the caller default');
+  Check(PartyOptionValue(Party.Modes[Custom].Options, Party.FormationDefaults, 'fixture_bonus', 7) = 0,
+    'An explicit zero remains off');
+  Check(PartyOptionKeyIndex(Party.Modes[Custom].Options, 'missing') = -1, 'Unknown activity');
   Party.FormationDefaults[1] := 3;
   Party.FormationDefaults[0] := 1;
   SetLength(Planned, 102);
