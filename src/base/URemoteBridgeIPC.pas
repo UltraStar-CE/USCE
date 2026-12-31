@@ -710,9 +710,9 @@ begin
 end;
 
 procedure TRemoteBridgeIPC.PollPitchLink(Index: integer);
-var I: integer;
+var I, J: integer;
     Text: UTF8String;
-    Session: Int64;
+    Session, Token: Int64;
     Data: TJSONObject;
 begin
   EnterCriticalSection(FStatusLock);
@@ -735,7 +735,24 @@ begin
       if Data.Get('type', '') = 'audio.pitch.prepared' then AcceptPreparedPitch(Data)
       else if (Data.Get('type', '') = 'audio.pitch.window') or
               (Data.Get('type', '') = 'audio.pitch.result') then
-        TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, Data.IndexOfName('recovery') < 0);
+      begin
+        if TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10,
+             Data.IndexOfName('recovery') < 0) then Continue;
+        // A window returned by the native link could not be queued on the
+        // relay either. Let its next request retry without the 300 ms delay.
+        Token := JsonGetInt64(Data, 'recovery', 0);
+        if (Token <= 0) or (Data.Get('type', '') <> 'audio.pitch.window') then Continue;
+        EnterCriticalSection(FStatusLock);
+        try
+          if Session <> FPitchSession[Index] then Exit;
+          for J := Low(FRecovery[Index]) to High(FRecovery[Index]) do
+            if (FRecovery[Index,J].Session = Session) and (FRecovery[Index,J].Token = Token) then
+            begin
+              FRecovery[Index,J].SentAt := 0;
+              Break;
+            end;
+        finally LeaveCriticalSection(FStatusLock); end;
+      end;
     finally Data.Free; end;
   end;
 end;
