@@ -1827,7 +1827,7 @@ end;
 procedure TRemoteBridgeIPC.RefreshRemoteInputs(RefreshProfiles: boolean = false);
 var
   Count, RosterCount, I, Slot, A, Other, Color: integer;
-  NewProfile, HaveSnapshot, ColorsChanged: boolean;
+  NewProfile, HaveSnapshot, ColorsChanged, EditingSetup, UpdateLevel, UpdateAvatar: boolean;
   Previous: TRemoteBridgePlayer;
   Local: TBooleanDynArray;
   InputState, SourceName: string;
@@ -1854,7 +1854,8 @@ begin
   if Assigned(ScreenName) then Count := ScreenName.ActivePlayerCount
   else Count := UIni.IPlayersVals[Ini.Players];
   RosterCount := Count;
-  if Assigned(ScreenName) and (Display.CurrentScreen = @ScreenName) then
+  EditingSetup := Assigned(ScreenName) and (Display.CurrentScreen = @ScreenName);
+  if EditingSetup then
     RosterCount := ScreenName.SelectedPlayerCount;
   ColorsChanged := false;
   if HaveSnapshot then
@@ -1882,11 +1883,12 @@ begin
     Ini.Name[Slot] := Profiles[I].Name;
     // Forced refreshes at song start must not overwrite remembered or locally
     // edited settings. Apply explicit phone changes independently per field.
-    if (Ini.FixedDifficulty = 0) and (NewProfile or
-       (Previous.Difficulty <> Profiles[I].Difficulty)) then
-      Ini.PlayerLevel[Slot] := Profiles[I].Difficulty;
-    if NewProfile or (Previous.AvatarId <> Profiles[I].AvatarId) or
-       (Previous.AvatarFile <> Profiles[I].AvatarFile) then
+    UpdateLevel := (Ini.FixedDifficulty = 0) and (NewProfile or
+      (Previous.Difficulty <> Profiles[I].Difficulty));
+    UpdateAvatar := NewProfile or (Previous.AvatarId <> Profiles[I].AvatarId) or
+      (Previous.AvatarFile <> Profiles[I].AvatarFile);
+    if UpdateLevel then Ini.PlayerLevel[Slot] := Profiles[I].Difficulty;
+    if UpdateAvatar then
     begin
       Ini.PlayerAvatar[Slot] := '';
       for A := 0 to High(AvatarsMD5) do
@@ -1913,6 +1915,10 @@ begin
         ColorsChanged := true;
       end;
     end;
+    // Setup holds unconfirmed edits. A phone snapshot must not reload other
+    // players or unchanged fields from the last confirmed settings.
+    if EditingSetup then
+      ScreenName.SyncSetupProfile(Slot, NewProfile, UpdateLevel, UpdateAvatar);
     if Slot <= High(Player) then
     begin
       Player[Slot].Name := Ini.Name[Slot];
@@ -1970,7 +1976,7 @@ begin
     ((Display.CurrentScreen = @ScreenName) or (Display.CurrentScreen = @ScreenSong)) and
     ((Length(Profiles) > 0) or
      ((Display.CurrentScreen = @ScreenSong) and (PlayersPlay <> Count))) then
-    ScreenName.LoadPlayersFromIni(true);
+    ScreenName.LoadPlayersFromIni(true, EditingSetup);
 end;
 
 procedure TRemoteBridgeIPCThread.HandlePlayersSnapshot(Obj: TJSONObject);
