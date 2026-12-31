@@ -99,8 +99,6 @@ type
       MainChessboardMinLine: integer;
       MainListMinLine: integer;
 
-      LastVisibleSongIndex: integer;
-      FirstVisibleSongIndex: integer;
 
       LastSelectMouse: integer;
       LastSelectTime: integer;
@@ -143,6 +141,7 @@ type
       procedure LayoutSearchHeader;
       procedure LayoutPartyHeading(Index: integer);
 
+      procedure MoveGridRow(Direction: integer);
       function HasSelection: boolean;
       function RemoteJokers: string;
       procedure BuildJokerFooter;
@@ -312,8 +311,6 @@ type
       procedure OnHide; override;
       procedure SelectNext(onlyFix: boolean = true);
       procedure SelectPrev;
-      procedure SelectNextRow;
-      procedure SelectPrevRow;
       procedure SelectNextListRow;
       procedure SelectPrevListRow;
       procedure SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);
@@ -802,7 +799,7 @@ begin
       else
       begin
         // chessboard change row
-        SelectNextRow;
+        MoveGridRow(1);
         SetScrollRefresh;
       end;
 
@@ -814,7 +811,7 @@ begin
       if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
       begin
         // chessboard change row
-        SelectNextRow;
+        MoveGridRow(1);
         SetScrollRefresh;
       end;
     end;
@@ -869,7 +866,7 @@ begin
       else
       begin
         // chessboard change row
-        SelectPrevRow;
+        MoveGridRow(-1);
         SetScrollRefresh;
       end;
 
@@ -881,7 +878,7 @@ begin
       if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
       begin
         // chessboard change row
-        SelectPrevRow;
+        MoveGridRow(-1);
         SetScrollRefresh;
       end;
     end;
@@ -2948,7 +2945,6 @@ var
   Padding:     integer;
   MaxRow, MaxCol, Line, LastLine, Index, Count: integer;
   CorrectX: real;
-  First: boolean;
 begin
   Padding := Theme.Song.Cover.Padding;
   GridX := Theme.Song.Cover.X;
@@ -2969,7 +2965,6 @@ begin
   Index := 0;
   LastLine := 0;
   Count := 0;
-  First := true;
   CorrectX := 0;
 
   // new song select by mouse
@@ -2983,17 +2978,6 @@ begin
   for B := 0 to High(Button) do
   begin
     Button[B].Visible := CatSongs.Song[B].Visible; // adjust visibility
-
-    if (Button[B].Visible) then
-    begin
-      LastVisibleSongIndex := B;
-
-      if (First) then
-      begin
-        FirstVisibleSongIndex := B;
-        First := false;
-      end;
-    end;
 
     Line := Count div MaxCol;
 
@@ -4528,133 +4512,53 @@ begin
   end;
 end;
 
-procedure TScreenSong.SelectNextRow;
+// Scroll only as far as necessary, including after a filter shrinks the list.
+function FirstSongRow(First, Position, Count, Columns, Rows: integer): integer;
 var
-  Skip, SongIndex: integer;
-  VS:   integer;
-  MaxLine: real;
-  OriginalInteraction: integer;
+  TargetRow, LastStart: integer;
 begin
-  if not HasSelection then Exit;
-  VS := CatSongs.VisibleSongs;
-
-  if (SDL_GetTicks - LastChangeSoundTime >= CHANGE_SOUND_THROTTLE_MS) then
-  begin
-    AudioPlayback.PlaySound(SoundLib.Change);
-    LastChangeSoundTime := SDL_GetTicks;
-  end;
-
-  if VS > 0 then
-  begin
-
-    if (not isScrolling) and (VS > 0) then
-    begin
-      isScrolling := true;
-      OnSongDeselect;
-    end;
-
-    OriginalInteraction := Interaction;
-    Skip := 0;
-    SongIndex := Interaction;
-
-    while ((Skip <= Theme.Song.Cover.Cols) and (SongIndex < Length(CatSongs.Song))) do
-    begin
-      if (CatSongs.Song[SongIndex].Visible) then
-      begin
-        Inc(Skip);
-      end;
-
-      Inc(SongIndex);
-    end;
-
-    if (Skip <= Theme.Song.Cover.Cols) then
-    begin
-      Interaction := LastVisibleSongIndex;
-    end
-    else
-    begin
-      if (CatSongs.Song[SongIndex - 1].Visible) then
-        Interaction := SongIndex - 1;
-    end;
-
-    if (Interaction <> OriginalInteraction) then
-      SongTarget := SongTarget + 1;
-
-    if (not Button[Interaction].Visible) then
-    begin
-      ChessboardMinLine := ChessboardMinLine + 1;
-
-      MaxLine := (VS - Theme.Song.Cover.Cols * Theme.Song.Cover.Rows) / Theme.Song.Cover.Cols;
-      if (Frac(Maxline) > 0) then
-        MaxLine := Round(MaxLine) + 1
-      else
-        MaxLine := Round(MaxLine);
-
-      if (ChessboardMinLine > Round(MaxLine)) then
-        ChessboardMinLine := Round(MaxLine);
-    end;
-  end;
+  if (Count <= 0) or (Columns <= 0) or (Rows <= 0) then Exit(0);
+  TargetRow := EnsureRange(Position, 0, Count - 1) div Columns;
+  LastStart := Max(0, (Count - 1) div Columns + 1 - Rows);
+  Result := EnsureRange(First, Max(0, TargetRow - Rows + 1), Min(TargetRow, LastStart));
 end;
 
-procedure TScreenSong.SelectPrevRow;
+procedure TScreenSong.MoveGridRow(Direction: integer);
 var
-  Skip, SongIndex: integer;
-  VS:   integer;
-  OriginalInteraction: integer;
+  Columns, Scan, Target, Remaining: integer;
 begin
-  if not HasSelection then Exit;
-  VS := CatSongs.VisibleSongs;
-
-  if (SDL_GetTicks - LastChangeSoundTime >= CHANGE_SOUND_THROTTLE_MS) then
+  Columns := Theme.Song.Cover.Cols;
+  if not HasSelection or (Columns <= 0) then Exit;
+  if SDL_GetTicks - LastChangeSoundTime >= CHANGE_SOUND_THROTTLE_MS then
   begin
     AudioPlayback.PlaySound(SoundLib.Change);
     LastChangeSoundTime := SDL_GetTicks;
   end;
-
-  if (VS > 0) then
+  if not isScrolling then
   begin
-
-    if (not isScrolling) and (VS > 0) then
-    begin
-      isScrolling := true;
-      OnSongDeselect;
-    end;
-
-    OriginalInteraction := Interaction;
-    Skip := 0;
-    SongIndex := Interaction;
-
-    while ((Skip <= Theme.Song.Cover.Cols) and (SongIndex > -1)) do
-    begin
-      if (CatSongs.Song[SongIndex].Visible) then
-      begin
-        Inc(Skip);
-      end;
-
-      Dec(SongIndex);
-    end;
-
-    if (Skip <= Theme.Song.Cover.Cols) then
-    begin
-      Interaction := FirstVisibleSongIndex;
-    end
-    else
-    begin
-      if (CatSongs.Song[SongIndex + 1].Visible) then
-        Interaction := SongIndex + 1;
-    end;
-
-    if (Interaction <> OriginalInteraction) then
-      SongTarget := SongTarget - 1;
-
+    isScrolling := true;
+    OnSongDeselect;
   end;
 
-  if (not Button[Interaction].Visible) then
+  // Stop at the first or last visible song if there is no complete row left.
+  Target := Interaction;
+  Scan := Target;
+  Remaining := Columns;
+  while Remaining > 0 do
   begin
-    ChessboardMinLine := ChessboardMinLine - 1;
-    if (ChessboardMinLine < 0) then
-      ChessboardMinLine := 0;
+    Inc(Scan, Direction);
+    if (Scan < 0) or (Scan > High(CatSongs.Song)) then Break;
+    if not CatSongs.Song[Scan].Visible then Continue;
+    Target := Scan;
+    Dec(Remaining);
   end;
+  if Target <> Interaction then
+  begin
+    Interaction := Target;
+    SongTarget := SongTarget + Direction;
+  end;
+  ChessboardMinLine := FirstSongRow(ChessboardMinLine, CatSongs.VisibleIndex(Target),
+    CatSongs.VisibleSongs, Columns, Theme.Song.Cover.Rows);
 end;
 
 procedure TScreenSong.SelectNextListRow;
@@ -5065,8 +4969,6 @@ end;
 procedure TScreenSong.SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);
 var
   i: integer;
-  MaxLine: integer;
-  TargetLine: integer;
 begin
   if (TSongMenuMode(Ini.SongMenu) = smRoulette) then
   begin
@@ -5100,69 +5002,16 @@ begin
       VS := CatSongs.VisibleSongs;
   end;
 
-  if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+  if TSongMenuMode(Ini.SongMenu) in [smChessboard, smList] then
   begin
     Interaction := TargetInteraction;
     SongTarget := Interaction;
-
-    if (VS > 0) and (Theme.Song.Cover.Cols > 0) and (Theme.Song.Cover.Rows > 0) then
-    begin
-      i := CatSongs.VisibleIndex(Interaction);
-
-      MaxLine := 0;
-      if (VS > Theme.Song.Cover.Cols * Theme.Song.Cover.Rows) then
-        MaxLine := (VS - Theme.Song.Cover.Cols * Theme.Song.Cover.Rows + Theme.Song.Cover.Cols - 1) div Theme.Song.Cover.Cols;
-
-      if ChessboardMinLine < 0 then
-        ChessboardMinLine := 0;
-      if ChessboardMinLine > MaxLine then
-        ChessboardMinLine := MaxLine;
-
-      TargetLine := i div Theme.Song.Cover.Cols;
-      if TargetLine < ChessboardMinLine then
-        ChessboardMinLine := TargetLine
-      else if TargetLine >= ChessboardMinLine + Theme.Song.Cover.Rows then
-        ChessboardMinLine := TargetLine - Theme.Song.Cover.Rows + 1;
-
-      if ChessboardMinLine < 0 then
-        ChessboardMinLine := 0;
-      if ChessboardMinLine > MaxLine then
-        ChessboardMinLine := MaxLine;
-    end;
-
-    FixSelected;
-    OnSongSelect;
-  end;
-
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
-  begin
-    Interaction := TargetInteraction;
-    SongTarget := Interaction;
-
-    if (VS > 0) and (Theme.Song.ListCover.Rows > 0) then
-    begin
-      i := CatSongs.VisibleIndex(Interaction);
-
-      MaxLine := VS - Theme.Song.ListCover.Rows;
-      if MaxLine < 0 then
-        MaxLine := 0;
-
-      if ListMinLine < 0 then
-        ListMinLine := 0;
-      if ListMinLine > MaxLine then
-        ListMinLine := MaxLine;
-
-      if i < ListMinLine then
-        ListMinLine := i
-      else if i >= ListMinLine + Theme.Song.ListCover.Rows then
-        ListMinLine := i - Theme.Song.ListCover.Rows + 1;
-
-      if ListMinLine < 0 then
-        ListMinLine := 0;
-      if ListMinLine > MaxLine then
-        ListMinLine := MaxLine;
-    end;
-
+    i := CatSongs.VisibleIndex(Interaction);
+    if TSongMenuMode(Ini.SongMenu) = smChessboard then
+      ChessboardMinLine := FirstSongRow(ChessboardMinLine, i, VS,
+        Theme.Song.Cover.Cols, Theme.Song.Cover.Rows)
+    else
+      ListMinLine := FirstSongRow(ListMinLine, i, VS, 1, Theme.Song.ListCover.Rows);
     FixSelected;
     OnSongSelect;
   end;
