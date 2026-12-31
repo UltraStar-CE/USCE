@@ -9,7 +9,7 @@ uses
   fpjson, sdl2, UMenu, UCommon, UPath, UPartyQuizMedia, UPartyQuizRules;
 
 type
-  TPartyQuizState = (pqPrepare, pqCountdown, pqOpening, pqOpen, pqTyping, pqClosing,
+  TPartyQuizState = (pqPrepare, pqCountdown, pqOpening, pqOpen, pqTyping, pqDraining, pqClosing,
     pqReveal, pqFinished, pqUnavailable);
 
   TScreenPartyQuiz = class(TMenu)
@@ -83,7 +83,6 @@ const
   RevealMs = 6000;
   AckTimeoutMs = 5000;
   TypingWindowMs = 20000;
-  PhoneTransitGraceMs = 500;
   ClueReplayMs = 3000;
   MissLifetimeMs = 4200;
   MissWidth = 212;
@@ -384,7 +383,9 @@ begin
     end;
     if Phase = 'open' then
     begin
-      if FPhoneBuzzer then Packet.Add('turn', FPhoneTurn);
+      // Advancing the relay closes just the answer turn. 'closed' would
+      // seal the entire question. Keep the old turn locally until the ACK.
+      if FPhoneBuzzer then Packet.Add('turn', FPhoneTurn + Ord(FState = pqDraining));
       if FState = pqTyping then
       begin
         Packet.Add('answerPlayerId', FBuzzPlayer);
@@ -503,12 +504,13 @@ begin
         FState := pqOpen;
       end;
     end
-    else if FPhoneBuzzer and (FState in [pqOpen, pqTyping]) and (Phase = 'open') then
+    else if FPhoneBuzzer and (FState in [pqOpen, pqTyping, pqDraining]) and (Phase = 'open') then
     begin
       if not MessageObject.Get('accepted', false) then Unavailable
+      else if FState = pqDraining then
+        // The relay sends accepted guesses before this ACK on the same connection.
+        ResumePhoneQuiz
       else if FState = pqTyping then
-        // The relay starts its timer when it receives the turn. Keep the
-        // initial deadline as a fallback if the acknowledgement is lost.
         FTypingDeadline := GetTickCount64 + TypingWindowMs;
     end
     else if (FState = pqClosing) and (Phase = 'closed') then
@@ -534,12 +536,16 @@ begin
       if (FState <> pqOpen) or (NowTick - FStartedAt >= GuessWindowMs) then Exit;
       FBuzzPlayer := PlayerId;
       PauseForGuess(NowTick);
+      // The relay ACK identifies the phase but has no turn number. Wait
+      // for this ACK before starting the timer and requesting another turn.
+      FTypingDeadline := 0;
+      FAckDeadline := NowTick + AckTimeoutMs;
       Inc(FPhoneTurn);
       SendState('open');
       Exit;
     end;
     // Relay validates submission time. The turn and player still have to match.
-    if (FState <> pqTyping) or (PlayerId <> FBuzzPlayer) then Exit;
+    if not (FState in [pqTyping, pqDraining]) or (PlayerId <> FBuzzPlayer) then Exit;
     Elapsed := FBuzzElapsed;
   end
   else
@@ -570,7 +576,11 @@ begin
   finally
     Reply.Free;
   end;
-  if FPhoneBuzzer then ResumePhoneQuiz;
+  if FPhoneBuzzer and (FState = pqTyping) then
+  begin
+    ResumePhoneQuiz;
+    SendState('open');
+  end;
 end;
 
 procedure TScreenPartyQuiz.FinishRound;
@@ -593,10 +603,9 @@ procedure TScreenPartyQuiz.ResumePhoneQuiz;
 begin
   FStartedAt := GetTickCount64 - QWord(FBuzzElapsed);
   FMedia.ResumeClue(FStartedAt, FBuzzElapsed);
-  FState := pqOpen;
   FBuzzPlayer := '';
   Inc(FPhoneTurn);
-  SendState('open');
+  FState := pqOpen;
 end;
 
 procedure TScreenPartyQuiz.BeginLocalGuess(Team: integer);
@@ -729,7 +738,7 @@ begin
       Text[Caption].Visible := false;
       Text[Value].Visible := false;
       if Started = 0 then Continue;
-      if not (FState in [pqOpen, pqTyping, pqClosing, pqReveal]) or
+      if not (FState in [pqOpen, pqTyping, pqDraining, pqClosing, pqReveal]) or
          (Tick - Started >= MissLifetimeMs) then
       begin
         Started := 0;
@@ -866,7 +875,7 @@ begin
             end;
           end;
         end;
-      pqTyping:
+      pqTyping, pqDraining:
         begin
           Elapsed := FBuzzElapsed;
           VideoElapsed := Elapsed;
@@ -874,20 +883,29 @@ begin
           else
           begin
             NowTick := GetTickCount64;
-            if NowTick >= FTypingDeadline + PhoneTransitGraceMs then ResumePhoneQuiz
-            else
+            Text[FDetails].Text := Language.Translate('PARTY_QUIZ_PHONE_PAUSED');
+            if (FState = pqDraining) or (FTypingDeadline = 0) then
             begin
+              Text[FClock].Text := '';
+              if NowTick >= FAckDeadline then Unavailable;
+            end
+            else if NowTick >= FTypingDeadline then
+            begin
+              FState := pqDraining;
+              FAckDeadline := NowTick + AckTimeoutMs;
+              Text[FClock].Text := '';
+              SendState('open');
+            end
+            else
               Text[FClock].Text := Format(Language.Translate('PARTY_QUIZ_CLOCK'),
-                [(FTypingDeadline - Min(NowTick, FTypingDeadline) + 999) div 1000]);
-              Text[FDetails].Text := Language.Translate('PARTY_QUIZ_PHONE_PAUSED');
-            end;
+                [(FTypingDeadline - NowTick + 999) div 1000]);
           end;
         end;
       pqReveal:
         if GetTickCount64 - FRevealAt >= RevealMs then AdvanceAfterReveal;
     end;
   end;
-  Text[FHint].Visible := FState in [pqCountdown, pqOpening, pqOpen, pqTyping];
+  Text[FHint].Visible := FState in [pqCountdown, pqOpening, pqOpen, pqTyping, pqDraining];
   if Text[FHint].Visible and (ScreenAct = 1) then
   begin
     Hint := FRules.HintFor(Elapsed);
@@ -911,7 +929,7 @@ begin
     Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
   end;
   DrawBG;
-  if not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
+  if not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqDraining, pqReveal]) then
   begin
     // Pump pending seeks and mpv events at the frozen clue position while typing.
     if ScreenAct = 1 then
@@ -923,7 +941,7 @@ begin
   if Text[FHint].Visible then Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 132, 0, 0, 0, 0.75)
   else Renderer.DrawQuad(RenderW div 2 - 358, 420, 0, 716, 88, 0, 0, 0, 0.75);
   DrawMisses;
-  if FState in [pqOpen, pqTyping, pqReveal] then DrawTeamScores;
+  if FState in [pqOpen, pqTyping, pqDraining, pqReveal] then DrawTeamScores;
   DrawFG;
   Result := true;
 end;
