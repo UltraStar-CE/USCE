@@ -146,8 +146,7 @@ type
     procedure ClickCategoryButton(Index: integer);          // uses ShowCategory or ShowCategoryList
     procedure ShowCategoryList;                             // Hides all Songs And Show the List of all Categorys
     procedure ResetVisibleIndexCache;
-    function FindNextVisible(SearchFrom: integer): integer; // Find Next visible Song
-    function FindPreviousVisible(SearchFrom: integer): integer; // Find Previous visible Song
+    function AdjacentVisible(FromIndex, Direction: integer; Wrap: boolean = true): integer;
     function VisibleSongs: integer;                         // returns number of visible songs (for tabs)
     function VisibleIndex(Index: integer): integer;         // returns visible song index (skips invisible)
 
@@ -986,50 +985,25 @@ begin
     Song[0].VisibleIndex := 0;
 end;
 
-// Wrong song selected when tabs on bug
-function TCatSongs.FindNextVisible(SearchFrom:integer): integer;// Find next Visible Song
+// Search the filtered catalog at most once. Never return the starting item.
+function TCatSongs.AdjacentVisible(FromIndex, Direction: integer; Wrap: boolean): integer;
 var
-  I: integer;
+  I, Candidate: integer;
 begin
   Result := -1;
-  I := SearchFrom;
-  while (Result = -1) do
+  Candidate := FromIndex;
+  for I := 1 to Length(Song) do
   begin
-    Inc (I);
-
-    if (I > High(CatSongs.Song)) then
-      I := Low(CatSongs.Song);
-
-    if (I = SearchFrom) then // Make One Round and no song found->quit
-      Break;
-
-    if (CatSongs.Song[I].Visible) then
-      Result := I;
+    Inc(Candidate, Direction);
+    if (Candidate < 0) or (Candidate > High(Song)) then
+    begin
+      if not Wrap then Exit;
+      if Direction > 0 then Candidate := 0 else Candidate := High(Song);
+    end;
+    if Candidate = FromIndex then Exit;
+    if Song[Candidate].Visible then Exit(Candidate);
   end;
 end;
-
-function TCatSongs.FindPreviousVisible(SearchFrom:integer): integer;// Find previous Visible Song
-var
-  I: integer;
-begin
-  Result := -1;
-  I := SearchFrom;
-  while (Result = -1) do
-  begin
-    Dec (I);
-
-    if (I < Low(CatSongs.Song)) then
-      I := High(CatSongs.Song);
-
-    if (I = SearchFrom) then // Make One Round and no song found->quit
-      Break;
-
-    if (CatSongs.Song[I].Visible) then
-      Result := I;
-  end;
-end;
-
-// Wrong song selected when tabs on bug End
 
 (**
  * Returns the number of visible songs.

@@ -144,6 +144,7 @@ type
       procedure LayoutPartyHeading(Index: integer);
 
       function HasSelection: boolean;
+      procedure MoveSelection(Direction: integer; ScrollGrid: boolean);
       function RemoteJokers: string;
       procedure BuildJokerFooter;
       procedure BrowseJokerSongs;
@@ -317,8 +318,7 @@ type
       procedure SelectNextListRow;
       procedure SelectPrevListRow;
       procedure SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);
-      procedure FixSelected; //Show Wrong Song when Tabs on Fix
-      procedure FixSelected2; //Show Wrong Song when Tabs on Fix
+      procedure FixSelected(Animate: boolean = false);
       procedure ShowCatTL(Cat: integer);// Show Cat in Top left
       procedure ShowCatTLCustom(Caption: UTF8String);// Show Custom Text in Top left
       procedure HideCatTL;// Show Cat in Tob left
@@ -591,37 +591,15 @@ begin
   ScreenContinuousPlayback.Enabled := 1;
 end;
 
-procedure TScreenSong.FixSelected;
-var
-  I2: integer;
+procedure TScreenSong.FixSelected(Animate: boolean);
 begin
-  if (CatSongs.VisibleSongs > 0) then
-  begin
-    if (Interaction >= Low(CatSongs.Song)) and (Interaction <= High(CatSongs.Song)) then
-      I2 := CatSongs.VisibleIndex(Interaction)
-    else
-      I2 := CatSongs.VisibleSongs;
-
-    SongCurrent := I2;
-    SongTarget  := I2;
-  end;
+  if CatSongs.VisibleSongs = 0 then Exit;
+  if (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) then
+    SongTarget := CatSongs.VisibleIndex(Interaction)
+  else
+    SongTarget := CatSongs.VisibleSongs;
+  if not Animate then SongCurrent := SongTarget;
 end;
-
-procedure TScreenSong.FixSelected2;
-var
-  I2: integer;
-begin
-  if (CatSongs.VisibleSongs > 0) then
-  begin
-    if (Interaction >= Low(CatSongs.Song)) and (Interaction <= High(CatSongs.Song)) then
-      I2 := CatSongs.VisibleIndex(Interaction)
-    else
-      I2 := CatSongs.VisibleSongs;
-
-    SongTarget  := I2;
-  end;
-end;
-//Show Wrong Song when Tabs on Fix End
 
 procedure TScreenSong.ShowCatTLCustom(Caption: UTF8String);// Show Custom Text in Top left
 begin
@@ -2091,7 +2069,7 @@ begin
             Break;
           end;
 
-          Btn := CatSongs.FindNextVisible(Btn);
+          Btn := CatSongs.AdjacentVisible(Btn, 1);
           if (Btn = -1) then
             Break;
         end;
@@ -2140,7 +2118,7 @@ begin
             Break;
           end;
 
-          Btn := CatSongs.FindNextVisible(Btn);
+          Btn := CatSongs.AdjacentVisible(Btn, 1);
           if (Btn = -1) then
             Break;
         end;
@@ -3966,9 +3944,7 @@ begin
 
   if CatSongs.VisibleSongs > 0 then
   begin
-    NewInteraction := CatSongs.FindNextVisible(Interaction);
-    if NewInteraction = -1 then
-      NewInteraction := CatSongs.FindPreviousVisible(Interaction);
+    NewInteraction := CatSongs.AdjacentVisible(Interaction, 1);
 
     if NewInteraction <> -1 then
       Interaction := NewInteraction;
@@ -4425,107 +4401,49 @@ begin
   Result := true;
 end;
 
-procedure TScreenSong.SelectNext(onlyFix: boolean = true);
+procedure TScreenSong.MoveSelection(Direction: integer; ScrollGrid: boolean);
 var
-  Skip: integer;
-  VS:   integer;
-  NextInt: integer;
-  OriginalInteraction: integer;
+  Count, Target: integer;
+  Layout: TSongMenuMode;
 begin
+  Count := CatSongs.VisibleSongs;
+  if Count = 0 then Exit;
+  if not isScrolling then
+  begin
+    isScrolling := true;
+    OnSongDeselect;
+  end;
+
+  Layout := TSongMenuMode(Ini.SongMenu);
+  Target := CatSongs.AdjacentVisible(Interaction, Direction, not (Layout in [smChessboard, smList]));
+  if (Target >= 0) and (Target < Length(Interactions)) then
+  begin
+    Interaction := Target;
+    SongTarget := SongTarget + Direction;
+  end;
+
+  // Shift both ends of a wrapping animation by the same number of visible songs.
+  if ((Direction > 0) and (SongTarget > Count - 1)) or
+     ((Direction < 0) and (SongTarget < 0)) then
+  begin
+    SongTarget := SongTarget - Direction * Count;
+    SongCurrent := SongCurrent - Direction * Count;
+  end;
+  if ScrollGrid and (Layout = smChessboard) and not Button[Interaction].Visible then
+    Inc(ChessboardMinLine, Direction);
+end;
+
+procedure TScreenSong.SelectNext(onlyFix: boolean = true);
+begin
+  // Forward navigation can start on an item that the filter just hid.
   if (Interaction < 0) or (Interaction >= Length(Interactions)) or
      (Interaction > High(CatSongs.Song)) then Exit;
-  VS := CatSongs.VisibleSongs;
-
-  if VS > 0 then
-  begin
-    if (not isScrolling) and (VS > 0) then
-    begin
-      isScrolling := true;
-      OnSongDeselect;
-    end;
-
-    Skip := 1;
-
-    // this 1 could be changed by CatSongs.FindNextVisible
-    while (not CatSongs.Song[(Interaction + Skip) mod Length(Interactions)].Visible) do
-      Inc(Skip);
-
-    NextInt := (Interaction + Skip) mod Length(Interactions);
-    OriginalInteraction := Interaction;
-
-    if not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) and (NextInt < Interaction)) then
-      Interaction := NextInt;
-
-    if (Interaction <> OriginalInteraction) then
-      SongTarget := SongTarget + 1;//Skip;
-
-    // try to keep all at the beginning
-    if SongTarget > VS-1 then
-    begin
-      SongTarget := SongTarget - VS;
-      SongCurrent := SongCurrent - VS;
-    end;
-
-   // if ((TSongMenuMode(Ini.SongMenu) in [smList]) and (NextInt = 0)) then
-   //   SongCurrent := -1;
-
-    if (not onlyFix) then
-    begin
-      if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
-      begin
-        if (not Button[Interaction].Visible) then
-          ChessboardMinLine := ChessboardMinLine + 1;
-      end;
-    end;
-
-  end;
+  MoveSelection(1, not onlyFix);
 end;
 
 procedure TScreenSong.SelectPrev;
-var
-  Skip: integer;
-  VS:   integer;
-  PrevInt: integer;
-  OriginalInteraction: integer;
 begin
-  if not HasSelection then Exit;
-  VS := CatSongs.VisibleSongs;
-
-  if (VS > 0) then
-  begin
-    if (not isScrolling) then
-    begin
-      isScrolling := true;
-      OnSongDeselect;
-    end;
-
-    Skip := 1;
-
-    while (not CatSongs.Song[(Interaction - Skip + Length(Interactions)) mod Length(Interactions)].Visible) do
-      Inc(Skip);
-
-    PrevInt := (Interaction - Skip + Length(Interactions)) mod Length(Interactions);
-    OriginalInteraction := Interaction;
-
-    if not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) and (PrevInt > Interaction)) then
-      Interaction := PrevInt;
-
-    if (Interaction <> OriginalInteraction) then
-      SongTarget := SongTarget - 1;
-
-    if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
-    begin
-      if (not Button[Interaction].Visible) then
-        ChessboardMinLine := ChessboardMinLine - 1;
-    end;
-
-    // try to keep all at the beginning
-    if SongTarget < 0 then
-    begin
-      SongTarget := SongTarget + CatSongs.VisibleSongs;
-      SongCurrent := SongCurrent + CatSongs.VisibleSongs;
-    end;
-  end;
+  if HasSelection and (Interaction < Length(Interactions)) then MoveSelection(-1, true);
 end;
 
 procedure TScreenSong.SelectNextRow;
@@ -5079,7 +4997,7 @@ begin
     for i := 1 to Target+1 do
       SelectNext;
 
-    FixSelected2;
+    FixSelected(true);
   end
   else
   begin
@@ -5208,7 +5126,7 @@ begin
         CatSongs.ClickCategoryButton(PlaylistMan.CurPlayList);
         ShowCatTL(PlaylistMan.CurPlayList);
         SelectNext;
-        FixSelected2;
+        FixSelected(true);
       end;
     smPlaylist:
       if PlaylistMan.CurPlayList <> -1 then
@@ -5229,7 +5147,7 @@ begin
     ScreenSongJumpto.SetFolderFilter(CatSongs.Song[Target].FolderPath);
   FilterDuetsInPartyMode;
   SkipTo(CatSongs.VisibleIndex(Target), Target, CatSongs.VisibleSongs);
-  FixSelected2;
+  FixSelected(true);
   AudioPlayback.PlaySound(SoundLib.Change);
   SetScroll;
   if Length(PreviousMedley) > 0 then
