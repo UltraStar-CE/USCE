@@ -16,6 +16,8 @@ begin
 end;
 
 begin
+  Check(WriteDisplayRoles(ReadDisplayRoles('1', 3)) = '100', 'Default to a single player screen');
+  Check(WriteDisplayRoles(ReadDisplayRoles('21', 2)) = '21', 'Keep the chosen order of two player displays');
   Roles := ReadDisplayRoles('', 6);
   Check(WriteDisplayRoles(Roles) = '100000', 'Default to the first display');
   Check(NextPlayerRole(Roles) = drPlayer2, 'Offer only the next player role');
@@ -44,9 +46,6 @@ begin
   Check(CountDisplayRole(Roles, drVideo) = 2, 'Allow mirrored video');
   AssignDisplayRole(Roles, 0, drPlayer2);
   Check(WriteDisplayRoles(Roles) = '2166', 'Split a mirrored role into separate player screens');
-  Check(WriteDisplayRoles(LegacyDisplayRoles(2, 1, 2)) = '21', 'Move the main display to the saved point');
-  Check(WriteDisplayRoles(LegacyDisplayRoles(2, 1, 1)) = '01', 'Keep only the selected legacy display');
-  Check(WriteDisplayRoles(LegacyDisplayRoles(1, 0, 2)) = '1', 'Use the available display');
 
   SavedNames := ReadDisplayNames('v1:Primary,Lyrics,Video');
   Names := ReadDisplayNames('v1:Video,Primary');

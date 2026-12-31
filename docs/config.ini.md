@@ -107,13 +107,8 @@ positions, frame limits and codec preferences are advanced file settings.
 | `Resolution` | `WIDTHxHEIGHT`; detected desktop size | Window/rendering resolution, for example `1280x720`. Falls back if unusable. |
 | `ResolutionFullscreen` | Supported display mode; detected desktop size | Resolution for exclusive fullscreen. |
 | `MaxFramerate` | `10`, `20`, `30`, `40`, `50`, `60`, `70`, `80`, `90`, `100`, `150`, `200`; `60` | Frame-rate limit. Higher values require more rendering work. |
-| `DisplayRoles` | One digit per display; `1` | Assignments from Settings → Graphics. Use `0` for unused, `1`–`4` for player screens, `5` for lyrics, and `6` for video. Repeat a role to mirror it. |
+| `DisplayRoles` | One digit per display; `1` | Assignments from Settings → Graphics. Each player window needs an available display. Use `0` for unused, `1`–`4` for player screens, `5` for lyrics, and `6` for video. Repeat a role to mirror it. |
 | `DisplayRoleNames` | Automatically recorded | Associates the saved roles with unique display names. If names are unavailable or identical, the display index is used. |
-
-Configurations from 2026.11 migrate the old `Screens` value and the monitor
-containing `PositionX`/`PositionY` once. The legacy `-screens 1` and
-`-screens 2` arguments override the saved assignments for the current launch.
-Each player window needs an available display.
 | `TextureSize` | `64`, `128`, `256`, `512`; `256` | Cached cover texture size. Larger covers use more memory. |
 | `Oscilloscope` | `Off`, `On`; `On` | Shows the microphone waveform during singing. |
 | `VideoPreview` | `Off`, `On`; `On` | Song video previews in the browser. |

@@ -1770,46 +1770,19 @@ end;
 function TIni.GetDisplayAssignments(const Names: TDisplayNames): TDisplayRoles;
 begin
   Result := ReadDisplayRoles(DisplayRoles, DisplayRoleNames, Names);
-  if Assigned(Params) and (Params.LegacyScreens > 0) then
-    Result := LegacyDisplayRoles(Length(Names), DisplayForRole(Result, drPlayer1), Params.LegacyScreens);
 end;
 
 procedure TIni.LoadDisplayAssignments(IniFile: TCustomIniFile; const Names: TDisplayNames);
-var
-  X, Y, I, Primary, Players, Count: integer;
-  Bounds: TSDL_Rect;
 begin
-  DisplayRoles := IniFile.ReadString('Graphics', 'DisplayRoles', '');
+  DisplayRoles := IniFile.ReadString('Graphics', 'DisplayRoles', '1');
   DisplayRoleNames := ReadDisplayNames(IniFile.ReadString('Graphics', 'DisplayRoleNames', ''));
   if Length(DisplayRoleNames) = 0 then DisplayRoleNames := Names;
-  if DisplayRoles <> '' then Exit;
-
-  Players := IniFile.ReadInteger('Graphics', 'Screens', 1);
-  X := IniFile.ReadInteger('Graphics', 'PositionX', 0);
-  Y := IniFile.ReadInteger('Graphics', 'PositionY', 0);
-  Primary := 0;
-  for I := 0 to High(Names) do
-    if (SDL_GetDisplayBounds(I, @Bounds) = 0) and
-       (X >= Bounds.x) and (Int64(X) - Bounds.x < Bounds.w) and
-       (Y >= Bounds.y) and (Int64(Y) - Bounds.y < Bounds.h) then
-    begin
-      Primary := I;
-      Break;
-    end;
-  Count := Max(Length(Names), 1);
-  // Keep the second role in the saved config if its display is disconnected.
-  if Players = 2 then Count := Max(Count, 2);
-  DisplayRoles := WriteDisplayRoles(LegacyDisplayRoles(Count, Primary, Players));
 end;
 
 procedure TIni.WriteDisplayAssignments(IniFile: TCustomIniFile);
 begin
   IniFile.WriteString('Graphics', 'DisplayRoles', DisplayRoles);
   IniFile.WriteString('Graphics', 'DisplayRoleNames', WriteDisplayNames(DisplayRoleNames));
-  IniFile.DeleteKey('Graphics', 'Screens');
-  IniFile.DeleteKey('Graphics', 'Split');
-  IniFile.DeleteKey('Graphics', 'PositionX');
-  IniFile.DeleteKey('Graphics', 'PositionY');
 end;
 
 procedure TIni.LoadScreenModes(IniFile: TCustomIniFile);

@@ -24,7 +24,6 @@ function ReadDisplayRoles(const Setting: string; const SavedNames, CurrentNames:
 function WriteDisplayRoles(const Roles: TDisplayRoles): string;
 function ReadDisplayNames(const Setting: string): TDisplayNames;
 function WriteDisplayNames(const Names: TDisplayNames): string;
-function LegacyDisplayRoles(Count, Primary, PlayerScreens: integer): TDisplayRoles;
 function NextPlayerRole(const Roles: TDisplayRoles): TDisplayRole;
 function CountDisplayRole(const Roles: TDisplayRoles; Role: TDisplayRole): integer;
 procedure AssignDisplayRole(var Roles: TDisplayRoles; DisplayIndex: integer; Role: TDisplayRole);
@@ -170,24 +169,6 @@ begin
   finally
     List.Free;
   end;
-end;
-
-function LegacyDisplayRoles(Count, Primary, PlayerScreens: integer): TDisplayRoles;
-var
-  I: integer;
-begin
-  Result := nil;
-  if Count < 1 then Exit;
-  SetLength(Result, Count);
-  if (Primary < 0) or (Primary >= Count) then Primary := 0;
-  Result[Primary] := drPlayer1;
-  if PlayerScreens <> 2 then Exit;
-  for I := 0 to High(Result) do
-    if I <> Primary then
-    begin
-      Result[I] := drPlayer2;
-      Break;
-    end;
 end;
 
 function NextPlayerRole(const Roles: TDisplayRoles): TDisplayRole;
