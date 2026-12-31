@@ -214,6 +214,7 @@ uses
   USongFeatures     in 'base\USongFeatures.pas',
   UVoiceParts       in 'base\UVoiceParts.pas',
   UVoiceAssignments in 'base\UVoiceAssignments.pas',
+  UScoreHistory     in 'base\UScoreHistory.pas',
   UNote             in 'base\UNote.pas',
   UBeatTimer        in 'base\UBeatTimer.pas',
   UPartyTempo       in 'base\UPartyTempo.pas',

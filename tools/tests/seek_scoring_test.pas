@@ -23,6 +23,21 @@ begin
   Screen.OnSentenceEnd(Track, LineIndex, 0, false);
 end;
 
+procedure CheckRatingPass;
+var Delta: real;
+begin
+  Player[0].ResetScores;
+  with Player[0].History do
+  begin
+    Check(FinalizeLine(1, 2, 20, true, Delta) and (Delta = 20), 'first rating');
+    Check(not FinalizeLine(1, 2, 20, true, Delta), 'one rating per pass');
+    Check(FinalizeLine(1, 2, 15, false, Delta) and (Delta = -5), 'silent bonus correction');
+    ResetEffects;
+    Check(Line(1, 2).Finalized and (Line(1, 2).Bonus = 15), 'seek keeps revised bonus');
+    Check(FinalizeLine(1, 2, 15, true, Delta) and (Delta = 0), 'new rating without double credit');
+  end;
+end;
+
 procedure CheckOverlappingRapLines;
 var Beat: integer;
 begin
@@ -83,7 +98,7 @@ var Device: TAudioInputDevice; Sound: TCaptureBuffer; PerBeat: real; Color: TRGB
     if Seek then
     begin
       Player[0].DetectionReady := false;
-      SetLength(Player[0].SentenceEffectsShown, 0);
+      Player[0].History.ResetEffects;
       Player[0].HighNote := -1;
       Player[0].LengthNote := 0;
       SetLength(Player[0].Note, 0);
@@ -227,7 +242,7 @@ begin
     Player[0].DetectionBeat := 10;
     FinishPracticePassScoring(Screen);
     Equal(Player[0].Score, 175, 'unsampled loop tail clears old points; both outside beats survive');
-    Check(Player[0].SentenceFinalized[0][0], 'a line ending exactly at B still awards its revised bonus');
+    Check(Player[0].History.Line(0, 0).Finalized, 'a line ending exactly at B still awards its revised bonus');
     Screen.PracticeLoop := Default(TPracticeLoop);
     Screen.PracticeLoop.SelectPoint(GetTimeFromBeat(10));
     Screen.PracticeLoop.SelectPoint(GetTimeFromBeat(29) + 0.3 * 60 / CurrentSong.BPM);
@@ -358,7 +373,7 @@ begin
       Player[0].ReplaceBeatScore(Track, 0, 10, 100, false);
       Player[0].ReplaceBeatScore(Track, 0, 11, 150, false);
       FinalizeLine(Track, 0);
-      Bonus := Player[0].SentenceBonus[Track][0];
+      Bonus := Player[0].History.Line(Track, 0).Bonus;
       Before := Player[0].ScoreTotalInt;
       for I := 1 to 100 do
         Player[0].ReplaceBeatScore(Track, 0, 10, 100, false);
@@ -369,10 +384,10 @@ begin
       FinalizeLine(Track, 0);
       Equal(Player[0].Score, 150, 'only the replayed beat loses points');
       Equal(Player[0].ScoreGolden, 200, 'another line retains its golden points');
-      Check(Player[0].SentenceBonus[Track][0] < Bonus, 'bonus follows revised performance');
+      Check(Player[0].History.Line(Track, 0).Bonus < Bonus, 'bonus follows revised performance');
       Player[0].ReplaceBeatScore(Track, 0, 10, 50, false);
       FinalizeLine(Track, 0);
-      Equal(Player[0].SentenceScore[Track][0], 200, 'partial retry preserves untouched part of line');
+      Equal(Player[0].History.Line(Track, 0).Points, 200, 'partial retry preserves untouched part of line');
       Bonus := Player[0].ScoreLine;
       FinalizeLine(Track, 2);
       Equal(Player[0].ScoreLine, Bonus, 'freestyle tail adds no bonus');
@@ -380,16 +395,17 @@ begin
       Player[1].ReplaceBeatScore(Track, 0, 10, 75, false);
       Equal(Player[0].Score, 200, 'another player cannot change this score');
       Equal(Player[1].Score, 75, 'second player owns a separate history');
-      Check(Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'first note potential consumed');
-      Check(not Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'retry cannot consume potential twice');
-      Check(Player[0].SetBeatPotentialConsumed(Track, 10, true, true), 'line potential is separate');
-      Check(not Player[0].SetBeatPotentialConsumed(Track, 10, true, true), 'line potential counted once');
-      Check(Player[0].SetBeatPotentialConsumed((Track + 1) mod 8, 10, false, true), 'voice histories are separate');
+      Check(Player[0].History.SetBeatPotentialConsumed(Track, 10, false, true), 'first note potential consumed');
+      Check(not Player[0].History.SetBeatPotentialConsumed(Track, 10, false, true), 'retry cannot consume potential twice');
+      Check(Player[0].History.SetBeatPotentialConsumed(Track, 10, true, true), 'line potential is separate');
+      Check(not Player[0].History.SetBeatPotentialConsumed(Track, 10, true, true), 'line potential counted once');
+      Check(Player[0].History.SetBeatPotentialConsumed((Track + 1) mod 8, 10, false, true), 'voice histories are separate');
       Player[0].ResetScores;
       Equal(Player[0].ScoreTotalInt, 0, 'explicit restart clears points');
-      Check(Length(Player[0].ScoredBeats) = 0, 'explicit restart clears retry history');
-      Check(Player[0].SetBeatPotentialConsumed(Track, 10, false, true), 'restart restores potential');
+      Check(Player[0].History.Count = 0, 'explicit restart clears retry history');
+      Check(Player[0].History.SetBeatPotentialConsumed(Track, 10, false, true), 'restart restores potential');
     end;
+    CheckRatingPass;
     CheckOverlappingRapLines;
     CheckMicrophoneRetries;
     WriteLn('Seek score replacement, partial retries, bonuses, freestyle tails and 8 voices passed');

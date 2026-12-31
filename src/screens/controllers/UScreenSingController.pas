@@ -920,7 +920,7 @@ begin
   for I := 0 to High(Player) do
   begin
     Player[I].DetectionReady := false;
-    SetLength(Player[I].SentenceEffectsShown, 0);
+    Player[I].History.ResetEffects;
     // Draw the new pass from its destination, independently of stored points.
     Player[I].HighNote := -1;
     Player[I].LengthNote := 0;
@@ -3014,21 +3014,13 @@ begin
       LineBonus := MAX_SONG_LINE_BONUS / (Length(CurrentSong.Tracks[Track].Lines) -
         NumEmptySentences[Track]);
       LineBonus := LineBonus * LinePerfection;
-      // Per-beat changes revise the bonus silently. Still show the line's
-      // rating once when this playback pass reaches its end.
-      if ShowEffects then
-      begin
-        if CurrentPlayer.SentenceEffectsShown[Track][SentenceIndex] then Continue;
-        CurrentPlayer.SentenceEffectsShown[Track][SentenceIndex] := true;
-      end;
+      if not CurrentPlayer.History.FinalizeLine(Track, SentenceIndex, LineBonus, ShowEffects, BonusChange) then
+        Continue;
       // apply line-bonus
-      BonusChange := LineBonus - CurrentPlayer.SentenceBonus[Track][SentenceIndex];
       CurrentPlayer.ScoreLine := CurrentPlayer.ScoreLine + BonusChange;
-      CurrentPlayer.SentenceBonus[Track][SentenceIndex] := LineBonus;
       if (Line.HighNote >= 0) and (Line.HighNote < Length(Line.Notes)) then
-        CurrentPlayer.UpdateReopenedLineBonus(Track,
+        CurrentPlayer.History.UpdateReopenedLineBonus(Track,
           Line.Notes[Line.HighNote].StartBeat + Line.Notes[Line.HighNote].Duration, BonusChange);
-      CurrentPlayer.SentenceFinalized[Track][SentenceIndex] := true;
 
       // spawn rating pop-up
       if Scores <> nil then

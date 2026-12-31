@@ -88,9 +88,9 @@ begin
       begin
         PlayerIndex := Singers[I].Player - 1;
         GetPlayerSentenceScore(PlayerIndex, Track, LineIndex, Points);
-        if not Player[PlayerIndex].SentenceFinalized[Track][LineIndex] then
+        if not Player[PlayerIndex].History.Line(Track, LineIndex).Finalized then
           FinalizeSentence(Track, LineIndex, PlayerIndex, false);
-        Points := Points + Player[PlayerIndex].SentenceBonus[Track][LineIndex];
+        Points := Points + Player[PlayerIndex].History.Line(Track, LineIndex).Bonus;
         Singers[I].ExactScore := Max(0, Points);
         Singers[I].Score := EnsureRange(Round(Points), 0, Maximum);
         Singers[I].Perfect := Player[PlayerIndex].FullyHitLine(Track, LineIndex);

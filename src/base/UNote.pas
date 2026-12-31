@@ -43,6 +43,7 @@ uses
   ULyrics,
   UMusic,
   URecord,
+  UScoreHistory,
   UScreenSingController,
   USong,
   UTime;
@@ -66,13 +67,6 @@ type
     Epoch: LongWord;
   end;
 
-  TScoredBeat = record
-    Track, Beat, SentenceIndex: integer;
-    Points: real;
-    Golden: boolean;
-    NotePotentialConsumed, LinePotentialConsumed, LinePotentialReopened: boolean;
-  end;
-
   TUnpitchedScore = record
     HasRap, HasFreestyle: boolean;
     Regular, Golden: real;
@@ -88,16 +82,12 @@ type
     _ScoreLineInt:   integer;
     _ScoreGoldenInt: integer;
     _ScoreTotalInt:  integer;
-    ScoredBeatCount: integer;
     FEvaluatedNotePotential: real;
-    ReopenedLineBonus: real;
     function GetScoreRemaining: real;
     procedure SetScore(newScore: real);
     procedure SetScoreLine(newScoreLine: real);
     procedure SetScoreGolden(newScoreGolden: real);
     procedure UpdateIntScores;
-    function ScoredBeatLowerBound(Track, Beat: integer): integer;
-    function ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean = true): integer;
 
   public
     Name:           UTF8String;
@@ -126,11 +116,7 @@ type
     LengthNote:     integer; // number of notes (= Length(Note)?).
     Note:           array of TPlayerNote;
     Unpitched: TUnpitchedScore;
-    ScoredBeats: array of TScoredBeat;
-    SentenceScore:  array of array of real;
-    SentenceBonus: array of array of real;
-    SentenceFinalized: array of array of boolean;
-    SentenceEffectsShown: array of array of boolean;
+    History: TScoreHistory;
     InputSource: integer;
     LastSungTone: integer;
     HasLastSungTone: boolean;
@@ -152,9 +138,6 @@ type
     procedure CollectUnpitchedScore(Medley: boolean);
     procedure ResetScores;
     function ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
-    function SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean;
-      EarnedLineBonus: real = 0): boolean;
-    procedure UpdateReopenedLineBonus(Track, EndBeat: integer; BonusChange: real);
   end;
 
   TStats = record
@@ -340,14 +323,8 @@ begin
   _ScoreGoldenInt := 0;
   _ScoreTotalInt := 0;
   ScorePerfectRemaining := MAX_SONG_SCORE;
-  ReopenedLineBonus := 0;
+  History.Clear;
   Unpitched := Default(TUnpitchedScore);
-  ScoredBeatCount := 0;
-  SetLength(ScoredBeats, 0);
-  SetLength(SentenceScore, 0);
-  SetLength(SentenceBonus, 0);
-  SetLength(SentenceFinalized, 0);
-  SetLength(SentenceEffectsShown, 0);
 end;
 
 // Read the final beat ledger once, before the next medley song replaces the chart.
@@ -355,6 +332,7 @@ end;
 procedure TPlayer.CollectUnpitchedScore(Medley: boolean);
 var
   Part, L, N, I: integer;
+  Entry: TScoredBeat;
   Note: PLineFragment;
 begin
   Unpitched := Default(TUnpitchedScore);
@@ -374,83 +352,25 @@ begin
          (Note.StartBeat >= CurrentSong.Medley.EndBeat)) then Continue;
       if Note.NoteType = ntFreestyle then Unpitched.HasFreestyle := true
       else Unpitched.HasRap := true;
-      if I < 0 then I := ScoredBeatLowerBound(Part, Note.StartBeat);
-      while (I < ScoredBeatCount) and (ScoredBeats[I].Track = Part) and
-            (ScoredBeats[I].Beat < Note.EndBeat) do
+      if I < 0 then I := History.LowerBound(Part, Note.StartBeat);
+      while I < History.Count do
       begin
-        if (ScoredBeats[I].Beat >= Note.StartBeat) and
-           (ScoredBeats[I].SentenceIndex = L) then
-          if ScoredBeats[I].Golden then
-            Unpitched.Golden := Unpitched.Golden + ScoredBeats[I].Points
+        Entry := History.BeatAt(I);
+        if (Entry.Track <> Part) or (Entry.Beat >= Note.EndBeat) then Break;
+        if (Entry.Beat >= Note.StartBeat) and (Entry.SentenceIndex = L) then
+          if Entry.Golden then
+            Unpitched.Golden := Unpitched.Golden + Entry.Points
           else
-            Unpitched.Regular := Unpitched.Regular + ScoredBeats[I].Points;
+            Unpitched.Regular := Unpitched.Regular + Entry.Points;
         Inc(I);
       end;
     end;
   end;
 end;
 
-procedure EnsurePlayerSentenceScores(PlayerIndex: integer);
-var
-  TrackIndex: integer;
-begin
-  if (PlayerIndex < 0) or (PlayerIndex > High(Player)) then
-    Exit;
-
-  if (Length(Player[PlayerIndex].SentenceScore) <> Length(CurrentSong.Tracks)) then
-    SetLength(Player[PlayerIndex].SentenceScore, Length(CurrentSong.Tracks));
-  SetLength(Player[PlayerIndex].SentenceBonus, Length(CurrentSong.Tracks));
-  SetLength(Player[PlayerIndex].SentenceFinalized, Length(CurrentSong.Tracks));
-  SetLength(Player[PlayerIndex].SentenceEffectsShown, Length(CurrentSong.Tracks));
-
-  for TrackIndex := 0 to High(CurrentSong.Tracks) do
-  begin
-    if (Length(Player[PlayerIndex].SentenceScore[TrackIndex]) <> Length(CurrentSong.Tracks[TrackIndex].Lines)) then
-      SetLength(Player[PlayerIndex].SentenceScore[TrackIndex], Length(CurrentSong.Tracks[TrackIndex].Lines));
-    SetLength(Player[PlayerIndex].SentenceBonus[TrackIndex], Length(CurrentSong.Tracks[TrackIndex].Lines));
-    SetLength(Player[PlayerIndex].SentenceFinalized[TrackIndex], Length(CurrentSong.Tracks[TrackIndex].Lines));
-    SetLength(Player[PlayerIndex].SentenceEffectsShown[TrackIndex], Length(CurrentSong.Tracks[TrackIndex].Lines));
-  end;
-end;
-
-// Sorted by track and beat: normal playback appends, retries find the old result.
-function TPlayer.ScoredBeatLowerBound(Track, Beat: integer): integer;
-var L, R, M: integer;
-begin
-  L := 0;
-  R := ScoredBeatCount;
-  while L < R do
-  begin
-    M := L + (R - L) div 2;
-    if (ScoredBeats[M].Track < Track) or
-       ((ScoredBeats[M].Track = Track) and (ScoredBeats[M].Beat < Beat)) then
-      L := M + 1
-    else
-      R := M;
-  end;
-  Result := L;
-end;
-
-function TPlayer.ScoredBeatIndex(Track, Beat: integer; CreateMissing: boolean): integer;
-var L, I: integer;
-begin
-  L := ScoredBeatLowerBound(Track, Beat);
-  Result := L;
-  if (L < ScoredBeatCount) and
-     (ScoredBeats[L].Track = Track) and (ScoredBeats[L].Beat = Beat) then Exit;
-  if not CreateMissing then Exit(-1);
-  if ScoredBeatCount = Length(ScoredBeats) then
-    SetLength(ScoredBeats, Max(64, 2 * ScoredBeatCount));
-  for I := ScoredBeatCount downto L + 1 do ScoredBeats[I] := ScoredBeats[I - 1];
-  Inc(ScoredBeatCount);
-  ScoredBeats[L] := Default(TScoredBeat);
-  ScoredBeats[L].Track := Track;
-  ScoredBeats[L].Beat := Beat;
-end;
-
 function TPlayer.FullyHitLine(Track, SentenceIndex: integer): boolean;
 var
-  NoteIndex, Beat, ScoreIndex: integer;
+  NoteIndex, Beat: integer;
   ChartNote: PLineFragment;
 begin
   Result := false;
@@ -461,71 +381,26 @@ begin
       if ChartNote.ScoreExcluded or (ChartNote.Duration <= 0) or
          (ScoreFactor[ChartNote.NoteType] <= 0) then Continue;
       for Beat := ChartNote.StartBeat to ChartNote.EndBeat - 1 do
-      begin
-        ScoreIndex := ScoredBeatIndex(Track, Beat, false);
-        // The native scorer credits either the entire beat or zero.
-        if (ScoreIndex < 0) or (ScoredBeats[ScoreIndex].SentenceIndex <> SentenceIndex) or
-           (ScoredBeats[ScoreIndex].Points <= 0) then Exit(false);
-      end;
+        if not History.Hit(Track, SentenceIndex, Beat) then Exit(false);
       Result := true;
     end;
 end;
 
 function TPlayer.ReplaceBeatScore(Track, SentenceIndex, Beat: integer; Points: real; Golden: boolean): boolean;
-var I: integer; Previous: TScoredBeat;
+var Previous: TScoredBeat;
 begin
-  I := ScoredBeatIndex(Track, Beat);
-  Previous := ScoredBeats[I];
-  Result := (Previous.Points <> Points) or ((Points <> 0) and (Previous.Golden <> Golden));
+  Result := History.ReplaceBeat(Track, SentenceIndex, Beat, Points, Golden, Previous);
   if not Result then Exit;
   if Previous.Golden then ScoreGolden := ScoreGolden - Previous.Points
   else Score := Score - Previous.Points;
   if Golden then ScoreGolden := ScoreGolden + Points
   else Score := Score + Points;
-  SentenceScore[Track][SentenceIndex] := SentenceScore[Track][SentenceIndex] + Points - Previous.Points;
-  ScoredBeats[I].Points := Points;
-  ScoredBeats[I].Golden := Golden;
-  ScoredBeats[I].SentenceIndex := SentenceIndex;
 end;
 
 function TPlayer.GetScoreRemaining: real;
 begin
-  Result := ScorePerfectRemaining - ReopenedLineBonus;
+  Result := ScorePerfectRemaining - History.ReopenedBonus;
   if Result < 0 then Result := 0;
-end;
-
-procedure TPlayer.UpdateReopenedLineBonus(Track, EndBeat: integer; BonusChange: real);
-var I: integer;
-begin
-  if BonusChange = 0 then Exit;
-  I := ScoredBeatIndex(Track, EndBeat, false);
-  if (I >= 0) and ScoredBeats[I].LinePotentialReopened then
-    ReopenedLineBonus := ReopenedLineBonus + BonusChange;
-end;
-
-function TPlayer.SetBeatPotentialConsumed(Track, Beat: integer; ForLine, Consumed: boolean;
-  EarnedLineBonus: real): boolean;
-var I: integer;
-begin
-  I := ScoredBeatIndex(Track, Beat, Consumed);
-  if I < 0 then Exit(false);
-  if ForLine then
-  begin
-    Result := ScoredBeats[I].LinePotentialConsumed <> Consumed;
-    if not Result then Exit;
-    // While replay is pending, the bar must not count earned line bonus as future points.
-    if not Consumed then
-      ReopenedLineBonus := ReopenedLineBonus + EarnedLineBonus
-    else if ScoredBeats[I].LinePotentialReopened then
-      ReopenedLineBonus := ReopenedLineBonus - EarnedLineBonus;
-    ScoredBeats[I].LinePotentialReopened := not Consumed;
-    ScoredBeats[I].LinePotentialConsumed := Consumed;
-  end
-  else
-  begin
-    Result := ScoredBeats[I].NotePotentialConsumed <> Consumed;
-    ScoredBeats[I].NotePotentialConsumed := Consumed;
-  end;
 end;
 
 function GetPlayerSentenceScore(PlayerIndex, Track, SentenceIndex: integer; out Points: real): boolean;
@@ -538,8 +413,7 @@ begin
      (SentenceIndex < 0) or (SentenceIndex > CurrentSong.Tracks[Track].High) then
     Exit;
 
-  EnsurePlayerSentenceScores(PlayerIndex);
-  Points := Player[PlayerIndex].SentenceScore[Track][SentenceIndex];
+  Points := Player[PlayerIndex].History.Line(Track, SentenceIndex).Points;
   Result := true;
 end;
 
@@ -850,7 +724,6 @@ var
   MaxSongPoints: integer;
   NotePotential: real;
   LinePotential: real;
-  EarnedLineBonus: real;
   PotentialPassed: real;
   LineBonus: real;
   Line: PLine;
@@ -896,7 +769,7 @@ begin
         OverlapFirstBeat := Max(NoteFirstBeat, FirstBeat);
         OverlapLastBeat := Min(NoteLastBeat, LastBeat);
         for Beat := OverlapFirstBeat to OverlapLastBeat do
-          if Player[TargetPlayer].SetBeatPotentialConsumed(CP, Beat, false, Consume) then
+          if Player[TargetPlayer].History.SetBeatPotentialConsumed(CP, Beat, false, Consume) then
             NotePotential := NotePotential +
               (MaxSongPoints / CurrentSong.Tracks[CP].ScoreValue) * ScoreFactor[Note.NoteType];
       end;
@@ -924,12 +797,8 @@ begin
         Break;
 
       if CurrentBeat < SentenceEnd then Continue;
-      EarnedLineBonus := 0;
-      if (CP < Length(Player[TargetPlayer].SentenceBonus)) and
-         (LineIndex < Length(Player[TargetPlayer].SentenceBonus[CP])) then
-        EarnedLineBonus := Player[TargetPlayer].SentenceBonus[CP][LineIndex];
-      if Player[TargetPlayer].SetBeatPotentialConsumed(CP, SentenceEnd, true, Consume,
-        EarnedLineBonus) then
+      if Player[TargetPlayer].History.SetBeatPotentialConsumed(CP, SentenceEnd, true, Consume,
+        Player[TargetPlayer].History.Line(CP, LineIndex).Bonus) then
         LinePotential := LinePotential + LineBonus;
     end;
   end;
@@ -1010,13 +879,13 @@ var
 begin
   if FirstBeat > LastBeat then Exit;
   CurrentPlayer := @Player[PlayerIndex];
-  for I := 0 to CurrentPlayer.ScoredBeatCount - 1 do
+  for I := CurrentPlayer.History.LowerBound(Track, FirstBeat) to CurrentPlayer.History.Count - 1 do
   begin
-    Previous := CurrentPlayer.ScoredBeats[I];
-    if (Previous.Track <> Track) or (Previous.Beat < FirstBeat) or
-      (Previous.Beat > LastBeat) or (Previous.Points = 0) then Continue;
+    Previous := CurrentPlayer.History.BeatAt(I);
+    if (Previous.Track <> Track) or (Previous.Beat > LastBeat) then Break;
+    if Previous.Points = 0 then Continue;
     if CurrentPlayer.ReplaceBeatScore(Track, Previous.SentenceIndex, Previous.Beat, 0, Previous.Golden) and
-      CurrentPlayer.SentenceFinalized[Track][Previous.SentenceIndex] then
+      CurrentPlayer.History.Line(Track, Previous.SentenceIndex).Finalized then
       Screen.OnSentenceEnd(Track, Previous.SentenceIndex, PlayerIndex, false);
   end;
 end;
@@ -1233,10 +1102,9 @@ var
 
   procedure ReplaceCurrentBeatScore(Points: real);
   begin
-    EnsurePlayerSentenceScores(PlayerIndex);
     if CurrentPlayer.ReplaceBeatScore(CP, SentenceDetected, ActualBeat, Points,
       CurrentNoteType in [ntGolden, ntRapGolden]) and
-      CurrentPlayer.SentenceFinalized[CP][SentenceDetected] then
+      CurrentPlayer.History.Line(CP, SentenceDetected).Finalized then
       Screen.OnSentenceEnd(CP, SentenceDetected, PlayerIndex, false);
   end;
 
