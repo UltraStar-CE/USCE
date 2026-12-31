@@ -1,7 +1,7 @@
 program BackgroundVideoTest;
 {$mode Delphi}
 uses {$IFDEF UNIX}cthreads,{$ENDIF} SysUtils, SDL2, UIni, UPath, URenderer,
-  UVideo, UMusic, UMediaCore_FFmpeg, UGraphic, UDisplayRoles, UScreenSingController;
+  UVideo, UVideoHWDecode, UMusic, UMediaCore_FFmpeg, UGraphic, UDisplayRoles, UScreenSingController;
 
 type
   TTestScreen = class(TScreenSingController);
@@ -69,7 +69,25 @@ begin
   raise Exception.Create('Expected color was not delivered at ' + FloatToStr(Time));
 end;
 
+procedure CheckFrameBudget;
+var
+  Budget: THWFrameBudget;
+  N: integer;
 begin
+  Budget.Misses := 0;
+  for N := 1 to 30 do
+    Check(not Budget.TooSlow(80000, 1/30, false), 'slow prefetch triggered fallback');
+  for N := 1 to 30 do
+    Check(not Budget.TooSlow(33000, 1/30, true), 'fast decode triggered fallback');
+  Check(not Budget.TooSlow(500000, 1/30, true), 'single stall triggered fallback');
+  Check(not Budget.TooSlow(10000, 1/30, false), 'recovery triggered fallback');
+  for N := 1 to 7 do
+    Check(not Budget.TooSlow(80000, 1/30, true), 'early software switch');
+  Check(Budget.TooSlow(80000, 1/30, true), '12.5 fps missed a 30 fps target without fallback');
+end;
+
+begin
+  CheckFrameBudget;
   SDL_Init(0); Owner := SDL_ThreadID;
   Ini := TIni(TIni.NewInstance);
   Renderer := TCaptureRenderer.Create;

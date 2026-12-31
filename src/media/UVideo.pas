@@ -68,6 +68,7 @@ uses
   URenderer,
   UVideoPresenter,
   UVideoHWDecode,
+  UTime,
   UPath;
 
 {$IF DEFINED(cpuarm)}
@@ -196,7 +197,7 @@ type
     procedure Reset();
     function OpenCodec(Codec: PAVCodec; UseHardware, RequireHardware: boolean): boolean;
     procedure CloseCodec();
-    function RetrySoftware(): boolean;
+    function RetrySoftware(Slow: boolean = false): boolean;
     function SetScaleFormat(Format: TAVPixelFormat; OutputYUV: boolean = false): boolean;
     function ShaderColors(Frame: PAVFrame; out BT709: boolean): boolean;
     function ConvertYUVFrame(Slot: integer; Frame: PAVFrame): boolean;
@@ -753,7 +754,7 @@ end;
 
 // Only the worker retries decoding. Keep already queued frames and resume at
 // the failed frame or seek target with the same clock and seek generation.
-function TVideo_FFmpeg.RetrySoftware(): boolean;
+function TVideo_FFmpeg.RetrySoftware(Slow: boolean): boolean;
 var
   Codec: PAVCodec;
   ResumeTime: extended;
@@ -761,15 +762,21 @@ begin
   Codec := fSoftwareCodec;
   if Codec = nil then
     Exit(false);
-  fSoftwareCodec := nil;
   ResumeTime := Max(fDecSeekTarget, fDecFrameTime);
+  // A slow decoder is still usable. Keep it if the stream cannot rewind.
+  if Slow then
+  begin
+    if not DoSeek(ResumeTime) then Exit(true);
+    Log.LogInfo('Hardware video missed sustained playback deadlines', 'TVideo_FFmpeg.RetrySoftware');
+  end;
+  fSoftwareCodec := nil;
   Log.LogInfo('Retrying video with software decoding', 'TVideo_FFmpeg.RetrySoftware');
   av_frame_unref(fAVFrame);
   if fSoftwareFrame <> nil then
     av_frame_unref(fSoftwareFrame);
   CloseCodec();
   Result := OpenCodec(Codec, false, false);
-  if Result then
+  if Result and not Slow then
     Result := DoSeek(ResumeTime);
   if not Result then
     fDecodeFailed := true;
@@ -1073,7 +1080,12 @@ var
   Drops: integer;
   errnum: integer;
   LockHeld: boolean;
+  Budget: THWFrameBudget;
+  Started: int64;
+  Slow, Monitor: boolean;
 begin
+  Monitor := fSoftwareCodec <> nil;
+  Budget.Misses := 0;
   Drops := 0;
   SDL_LockMutex(fLock);
   LockHeld := true;
@@ -1087,6 +1099,7 @@ begin
         LockHeld := false;
         SDL_UnlockMutex(fLock);
         DoSeek(SeekTo);
+        Budget.Misses := 0;
         Drops := 0;
         SDL_LockMutex(fLock);
         LockHeld := true;
@@ -1103,9 +1116,13 @@ begin
       LockHeld := false;
       SDL_UnlockMutex(fLock);
 
+      if Monitor then Started := MonotonicMicroseconds;
       Success := DecodeFrame();
       if not Success and fDecodeFailed and RetrySoftware() then
+      begin
+        Monitor := false;
         Success := DecodeFrame();
+      end;
       FrameTime := fDecFrameTime;
 
       SDL_LockMutex(fLock);
@@ -1160,17 +1177,23 @@ begin
       {$ENDIF}
       {$ENDIF}
 
+      // Exclude the queue wait, seek preroll and time waiting for the UI lock
+      // after conversion. A successful GPU download can still be too slow.
+      if Monitor then Started := MonotonicMicroseconds - Started;
       SDL_LockMutex(fLock);
       LockHeld := true;
-      if (errnum < 0) then
+      if (Gen <> fSeekGen) or fQuit then Continue;
+      Slow := Monitor and (errnum >= 0) and (fSoftwareCodec <> nil) and
+              (fAVFrame^.format = fHWPixFmt) and (FrameTime >= fDecSeekTarget) and
+              Budget.TooSlow(Started, fFrameDuration, FrameTime + fFrameDuration <= fRequestedTime);
+      if (errnum < 0) or Slow then
       begin
-        if (Gen <> fSeekGen) or fQuit then
-          Continue;
         if fSoftwareCodec <> nil then
         begin
           LockHeld := false;
           SDL_UnlockMutex(fLock);
-          Success := RetrySoftware();
+          Monitor := false;
+          Success := RetrySoftware(Slow);
           SDL_LockMutex(fLock);
           LockHeld := true;
           if not Success and (Gen = fSeekGen) then
@@ -1184,11 +1207,8 @@ begin
           Log.LogError('Image conversion failed', 'TVideoPlayback_ffmpeg.DecodeLoop');
         Continue;
       end;
-      if (Gen = fSeekGen) and not fQuit then
-      begin
-        fSlots[Slot].Time := FrameTime;
-        Inc(fSlotCount);
-      end;
+      fSlots[Slot].Time := FrameTime;
+      Inc(fSlotCount);
     end;
   finally
     if LockHeld then SDL_UnlockMutex(fLock);
@@ -1205,12 +1225,6 @@ begin
   Result := false;
   if fCodecContext = nil then
     Exit;
-  fDecSeekTarget := Time;
-  fDecFrameTime := Time;
-  fDecNextFrameTime := Time;
-  fEOF := false;
-  fDecodeFailed := false;
-
   // Do not use the AVSEEK_FLAG_ANY here. It will seek to any frame, even
   // non keyframes (P-/B-frames). It will produce corrupted video frames as
   // FFmpeg does not use the information of the preceding I-frame.
@@ -1226,6 +1240,12 @@ begin
     Log.LogError('av_seek_frame() failed', 'TVideoPlayback_ffmpeg.DoSeek');
     Exit;
   end;
+
+  fDecSeekTarget := Time;
+  fDecFrameTime := Time;
+  fDecNextFrameTime := Time;
+  fEOF := false;
+  fDecodeFailed := false;
 
   avcodec_flush_buffers(fCodecContext);
   Result := true;

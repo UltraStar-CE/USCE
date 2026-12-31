@@ -39,6 +39,12 @@ uses
   avcodec,
   avutil;
 
+type
+  THWFrameBudget = record
+    Misses: integer;
+    function TooSlow(WorkUs: int64; FrameSeconds: double; Late: boolean): boolean;
+  end;
+
 // True if the VideoHardwareDecoding setting allows it and hardware decoders
 // for this codec are known to work well.
 function HWDecodingWanted(CodecID: TAVCodecID): boolean;
@@ -67,6 +73,19 @@ uses
   UIni,
   ULog,
   UMediaCore_FFmpeg;
+
+// Count only expensive frames that actually miss playback deadlines. A single
+// stall, a faster playback clock or decoding ahead into a full queue is fine.
+function THWFrameBudget.TooSlow(WorkUs: int64; FrameSeconds: double; Late: boolean): boolean;
+const
+  MissLimit = 8;
+begin
+  if Late and (FrameSeconds > 0) and (WorkUs > FrameSeconds * 1.25 * 1000000) then
+    Inc(Misses)
+  else if Misses > 0 then
+    Dec(Misses);
+  Result := Misses >= MissLimit;
+end;
 
 const
   // hardware device types in order of preference, same as mpv's "auto-copy-safe".
