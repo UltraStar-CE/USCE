@@ -42,6 +42,7 @@ uses
   UMusic,
   UPlayerLayout;
 
+function GetNoteName(Note: Integer): string;
 procedure SingDraw;
 procedure SingDrawLyrics(AllVoices: boolean = false);
 procedure SingDrawBackground;
@@ -92,6 +93,7 @@ uses UMenuBackground,
   SysUtils,
   Math,
   UText,
+  ULanguage,
   UGraphic,
   ULog,
   ULyrics,
@@ -408,6 +410,85 @@ begin
 end;
 
 // draw blank Notebars
+function GetNoteName(Note: Integer): string;
+var
+  NormNote: Integer;
+  Octave:   Integer;
+const
+  SUB_MINUS = #$E2#$82#$8B;
+  SUB_0     = #$E2#$82#$80;
+  SUB_1     = #$E2#$82#$81;
+  SUB_2     = #$E2#$82#$82;
+  SUB_3     = #$E2#$82#$83;
+  SUB_4     = #$E2#$82#$84;
+  SUB_5     = #$E2#$82#$85;
+  SUB_6     = #$E2#$82#$86;
+  SUB_7     = #$E2#$82#$87;
+  SUB_8     = #$E2#$82#$88;
+  SUB_9     = #$E2#$82#$89;
+begin
+  if (Note >= 0) then
+  begin
+    NormNote := Note mod 12;
+    Octave := Note div 12;
+  end
+  else
+  begin
+    NormNote := (Note + (-Trunc(Note/12)+1)*12) mod 12;
+    Octave := (Note + 1) div 12 - 1;
+  end;
+
+  case NormNote of
+     0: Result := Language.Translate('EDIT_NOTENAME_C');
+     1: Result := Language.Translate('EDIT_NOTENAME_C_SHARP');
+     2: Result := Language.Translate('EDIT_NOTENAME_D');
+     3: Result := Language.Translate('EDIT_NOTENAME_D_SHARP');
+     4: Result := Language.Translate('EDIT_NOTENAME_E');
+     5: Result := Language.Translate('EDIT_NOTENAME_F');
+     6: Result := Language.Translate('EDIT_NOTENAME_F_SHARP');
+     7: Result := Language.Translate('EDIT_NOTENAME_G');
+     8: Result := Language.Translate('EDIT_NOTENAME_G_SHARP');
+     9: Result := Language.Translate('EDIT_NOTENAME_A');
+    10: Result := Language.Translate('EDIT_NOTENAME_A_SHARP');
+    11: Result := Language.Translate('EDIT_NOTENAME_B');
+  end;
+
+  case Octave of
+    -5: Result := Result + SUB_MINUS + SUB_1; // subsub-contra: '''C - '''B
+    -4: Result := Result + SUB_0;             // sub-contra:     ''C - ''B
+    -3: Result := Result + SUB_1;             // contra:          'C - 'B
+    -2: Result := Result + SUB_2;             // great:            C - B
+    -1: Result := Result + SUB_3;             // small:            c - b
+     0: Result := Result + SUB_4;             // one-lined:       c' - b'
+     1: Result := Result + SUB_5;             // two-lined:      c'' - b''
+     2: Result := Result + SUB_6;             // three-lined:   c''' - b'''
+     3: Result := Result + SUB_7;             // four-lined:   c'''' - b''''
+     4: Result := Result + SUB_8;             // five-lined:  c''''' - b'''''
+     5: Result := Result + SUB_9;             // six-lined:  c'''''' - b''''''
+  end;
+end;
+
+procedure DrawTargetPitch(Tone: integer; X, Y, W, H: real);
+var LabelText: UTF8String; Width, Size: real;
+begin
+  if (H < 13) or (W < 20) then Exit;
+  Size := Min(16.0, H - 3);
+  LabelText := GetNoteName(Tone);
+  SetFont(0, 1);
+  ResetFont;
+  SetFontSize(Size);
+  Width := TextWidth(LabelText);
+  if Width + 6 > W then Exit;
+  X := X + (W - Width) / 2;
+  Y := Y + (H - Size) / 2;
+  SetFontColor(0, 0, 0, 0.9);
+  SetFontPos(X + 1, Y + 1);
+  PrintText(LabelText);
+  SetFontColor(1, 1, 1, 1);
+  SetFontPos(X, Y);
+  PrintText(LabelText);
+end;
+
 procedure SingDrawLine(Left, Top, Right: real; const Line: TLine; PlayerIndex: integer; PitchStep: real);
 var
   Rec:   TRecR;
@@ -417,9 +498,12 @@ var
   Texture: TTexture;
   ColorR, ColorG, ColorB, A: single;
   GoldenStarPos: real;
+  ShowPitch: boolean;
 begin
   if ScreenSing.ShowsNotes(PlayerIndex) then
   begin
+    ShowPitch := (Ini.TargetPitch = 2) or
+      ((Ini.TargetPitch = 1) and ScreenSing.PracticeLoop.HasEnd);
     // the textures start counting at 1, but everything else just starts at 0
     PlayerNumber := PlayerIndex + 1;
 
@@ -553,6 +637,10 @@ begin
               Alpha := A;
             end;
             Renderer.DrawTexture(Texture);
+
+            // Draw before the live trace, so the singer's pitch stays visible.
+            if ShowPitch and (NoteType in [ntNormal, ntGolden]) then
+              DrawTargetPitch(Tone, GoldenStarPos, Rec.Top, Rec.Right - GoldenStarPos, Rec.Bottom - Rec.Top);
 
             // Golden Star Patch
             if (NoteType in [ntGolden, ntRapGolden]) and (Ini.EffectSing = 1) then

@@ -347,6 +347,9 @@ begin
   AddSelectSlide('SING_OPTIONS_GRAPHICS_VISUALIZER', Ini.VisualizerOption, IVisualizerTranslated);
   AddSelectSlide('SING_OPTIONS_GRAPHICS_OSCILLOSCOPE', Ini.Oscilloscope, IOscilloscopeTranslated);
   AddSelectSlide('SING_OPTIONS_GRAPHICS_PITCH_TRACE', Ini.PitchTrace, IOscilloscopeTranslated);
+  AddSelectSlide('SING_OPTIONS_GRAPHICS_TARGET_PITCH', Ini.TargetPitch,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_PRACTICE_LOOP'),
+     Language.Translate('OPTION_VALUE_ALWAYS')]);
 {$IFDEF UseMpvVideo}
   SelectVideoBackend := AddSelectSlide('SING_OPTIONS_GRAPHICS_VIDEO_BACKEND', VideoBackendIndex, VideoBackendOptions);
   SelectVideoHardware := AddSelectSlide('SING_OPTIONS_GRAPHICS_VIDEO_HWDEC', VideoHardwareIndex, VideoHardwareOptions);

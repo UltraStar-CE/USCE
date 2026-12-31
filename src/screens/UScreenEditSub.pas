@@ -456,7 +456,6 @@ type
       procedure StopVideoPreview();
       procedure UpdateVideoPosition(NewPosition: real);
       //Note Name Mod
-      function GetNoteName(Note: Integer): string;
       // show transparent background note for interactions
       procedure ShowInteractiveBackground;
       function  GetMedleyLength: real; //if available returns the length of the medley in seconds, otherwise 0
@@ -7222,64 +7221,6 @@ begin
 
   //Music.SetVolume(1.0);
   SetMicrophoneEnabled(false);
-end;
-
-function TScreenEditSub.GetNoteName(Note: Integer): string;
-var
-  NormNote: Integer;
-  Octave:   Integer;
-const
-  SUB_MINUS = #$E2#$82#$8B;
-  SUB_0     = #$E2#$82#$80;
-  SUB_1     = #$E2#$82#$81;
-  SUB_2     = #$E2#$82#$82;
-  SUB_3     = #$E2#$82#$83;
-  SUB_4     = #$E2#$82#$84;
-  SUB_5     = #$E2#$82#$85;
-  SUB_6     = #$E2#$82#$86;
-  SUB_7     = #$E2#$82#$87;
-  SUB_8     = #$E2#$82#$88;
-  SUB_9     = #$E2#$82#$89;
-begin
-  if (Note >= 0) then
-  begin
-    NormNote := Note mod 12;
-    Octave := Note div 12;
-  end
-  else
-  begin
-    NormNote := (Note + (-Trunc(Note/12)+1)*12) mod 12;
-    Octave := (Note + 1) div 12 - 1;
-  end;
-
-  case NormNote of
-     0: Result := Language.Translate('EDIT_NOTENAME_C');
-     1: Result := Language.Translate('EDIT_NOTENAME_C_SHARP');
-     2: Result := Language.Translate('EDIT_NOTENAME_D');
-     3: Result := Language.Translate('EDIT_NOTENAME_D_SHARP');
-     4: Result := Language.Translate('EDIT_NOTENAME_E');
-     5: Result := Language.Translate('EDIT_NOTENAME_F');
-     6: Result := Language.Translate('EDIT_NOTENAME_F_SHARP');
-     7: Result := Language.Translate('EDIT_NOTENAME_G');
-     8: Result := Language.Translate('EDIT_NOTENAME_G_SHARP');
-     9: Result := Language.Translate('EDIT_NOTENAME_A');
-    10: Result := Language.Translate('EDIT_NOTENAME_A_SHARP');
-    11: Result := Language.Translate('EDIT_NOTENAME_B');
-  end;
-
-  case Octave of
-    -5: Result := Result + SUB_MINUS + SUB_1; // subsub-contra: '''C - '''B
-    -4: Result := Result + SUB_0;             // sub-contra:     ''C - ''B
-    -3: Result := Result + SUB_1;             // contra:          'C - 'B
-    -2: Result := Result + SUB_2;             // great:            C - B
-    -1: Result := Result + SUB_3;             // small:            c - b
-     0: Result := Result + SUB_4;             // one-lined:       c' - b'
-     1: Result := Result + SUB_5;             // two-lined:      c'' - b''
-     2: Result := Result + SUB_6;             // three-lined:   c''' - b'''
-     3: Result := Result + SUB_7;             // four-lined:   c'''' - b''''
-     4: Result := Result + SUB_8;             // five-lined:  c''''' - b'''''
-     5: Result := Result + SUB_9;             // six-lined:  c'''''' - b''''''
-  end;
 end;
 
 function TScreenEditSub.GetMedleyLength: real;

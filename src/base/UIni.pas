@@ -209,7 +209,7 @@ type
       FullScreen:     integer;
       TextureSize:    integer;
       Oscilloscope:   integer;
-      PitchTrace:     integer;
+      PitchTrace, TargetPitch: integer;
       // not used
       //Spectrum:       integer;
       //Spectrograph:   integer;
@@ -418,6 +418,7 @@ const
 
   // SingBar Mod
   IOscilloscope:     array[0..1] of UTF8String  = ('Off', 'On');
+  ITargetPitch: array[0..2] of UTF8String = ('Off', 'Practice', 'Always');
   IPitchTrace:       array[0..1] of UTF8String  = ('Off', 'On');
 
   ISpectrum:         array[0..1] of UTF8String  = ('Off', 'On');
@@ -2228,6 +2229,7 @@ begin
 
   // PitchTrace - extend the normal sung bars through gaps, including
   // the gaps between notes where the game normally draws nothing
+  TargetPitch := ReadArrayIndex(ITargetPitch, IniFile, 'Graphics', 'TargetPitch', 0);
   PitchTrace := ReadArrayIndex(IPitchTrace, IniFile, 'Graphics', 'PitchTrace', 0);
 
   // Spectrum
@@ -2509,6 +2511,7 @@ begin
     // Oscilloscope
     IniFile.WriteString('Graphics', 'Oscilloscope', IOscilloscope[Oscilloscope]);
 
+    IniFile.WriteString('Graphics', 'TargetPitch', ITargetPitch[TargetPitch]);
     // PitchTrace
     IniFile.WriteString('Graphics', 'PitchTrace', IPitchTrace[PitchTrace]);
 
