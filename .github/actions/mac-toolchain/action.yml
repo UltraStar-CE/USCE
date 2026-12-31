@@ -53,11 +53,13 @@ runs:
       with:
         path: ${{ github.workspace }}/dists/macos/prefix/${{ inputs.arch }}
         key: ${{ steps.cache-dependencies.outputs.cache-primary-key }}
+    # FPC links and fpc.cfg contain the absolute install prefix. Include it
+    # in the cache version so different runner workspaces cannot share it.
     - name: Restore FPC
       id: restore-fpc
       uses: actions/cache/restore@v6
       with:
-        path: fpc
+        path: ${{ github.workspace }}/fpc
         key: mac-fpc-${{ steps.host.outputs.major }}-${{ hashFiles('dists/macos/make_fpc.sh') }}-${{ env.DEPLOYMENT_TARGET_ARM64 }}-${{ env.DEPLOYMENT_TARGET_X86_64 }}
     - name: Build FPC
       if: steps.restore-fpc.outputs.cache-hit != 'true'
@@ -70,5 +72,5 @@ runs:
       if: steps.restore-fpc.outputs.cache-hit != 'true' && inputs.arch == 'arm64'
       uses: actions/cache/save@v6
       with:
-        path: fpc
+        path: ${{ github.workspace }}/fpc
         key: ${{ steps.restore-fpc.outputs.cache-primary-key }}

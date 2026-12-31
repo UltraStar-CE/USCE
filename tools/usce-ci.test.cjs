@@ -226,6 +226,10 @@ test('macOS uses GetMac first, native targets and shared compiler cache', () => 
   const fpc = action.split('key: mac-fpc-')[1].split('\n')[0];
   assert.match(fpc, /steps.host.outputs.major.*make_fpc.sh.*DEPLOYMENT_TARGET_ARM64.*DEPLOYMENT_TARGET_X86_64/);
   assert.doesNotMatch(fpc, /inputs.arch/);
+  for (const step of ['Restore FPC', 'Cache FPC']) {
+    const block = action.split('- name: ' + step)[1].split('- name:')[0];
+    assert.ok(block.includes('path: ${{ github.workspace }}/fpc'));
+  }
   assert.match(action, /cache-hit != 'true' && inputs.arch == 'arm64'\n +uses: actions\/cache\/save@v6/);
   for (const id of ['cache-dependencies', 'mac-downloads', 'restore-fpc']) {
     assert.ok(action.includes('key: ${{ steps.' + id + '.outputs.cache-primary-key }}'));
