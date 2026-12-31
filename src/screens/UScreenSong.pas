@@ -2467,7 +2467,7 @@ end;
 
 procedure TScreenSong.LayoutDuetSingerWidgets(PlayerCount: integer);
 var
-  I, Columns, Rows, BoxWidth, BoxHeight, AreaWidth, AreaHeight, Gap: integer;
+  I, Columns, Rows, BoxWidth, BoxHeight, AreaWidth, AreaHeight, Gap, RankCount: integer;
   Left, Top: real;
 begin
   if PlayerCount <= 0 then Exit;
@@ -2479,6 +2479,14 @@ begin
   AreaHeight := Theme.Song.DuetSingerArea.H;
   if AreaHeight <= DuetSingerBaseStatic.H then
     AreaHeight := Max(26, RenderH - Theme.Song.DuetSingerArea.Y - 55);
+  // If the badges share the ranking's columns, fit their rows above it.
+  // Use the same bounds for drawing and hit testing.
+  RankCount := SongRankingSize[Ini.ShowScores];
+  if (Mode = smNormal) and (RankCount > 0) then
+    with Theme.Song.DuetSingerArea do
+      if (X < Text[RankPoints[0]].X) and (X + AreaWidth > Text[RankName[0]].X) and
+         (Y < Text[RankName[RankCount - 1]].Y) then
+        AreaHeight := Min(AreaHeight, Trunc(Text[RankName[RankCount - 1]].Y) - Y - Gap);
   BoxWidth := Min(Theme.Song.VoiceTileWidth, AreaWidth);
   Columns := Min(PlayerCount, Max(1, (AreaWidth + Gap) div (BoxWidth + Gap)));
   Rows := (PlayerCount + Columns - 1) div Columns;
