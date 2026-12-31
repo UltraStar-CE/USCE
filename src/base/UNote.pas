@@ -1236,7 +1236,7 @@ var
   function HitTolerance: integer;
   begin
     if ScreenSong.Mode in [smNormal, smMedley] then Result := 2 - Player[PlayerIndex].Level
-    else Result := 2 - Ini.Difficulty;
+    else Result := 2 - Ini.EffectiveLevel(Ini.Difficulty);
   end;
 
   // Window previews and scoring must agree on overlaps, medleys, tempo and short notes.

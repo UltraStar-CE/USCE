@@ -2068,7 +2068,7 @@ begin
     for Lane := 0 to PlayersPlay - 1 do
     begin
       Player[Lane].Name := TeamSingerName(Lane div Voices, Lane mod Voices);
-      Player[Lane].Level := Ini.Difficulty;
+      Player[Lane].Level := Ini.EffectiveLevel(Ini.Difficulty);
       Player[Lane].Track := TeamSingerTrack(Lane);
       ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
       ScreenSing.PlayerDuetNames[Lane + 1] := Player[Lane].Name;
@@ -2083,7 +2083,7 @@ begin
     begin
       if Lane = 0 then Player[Lane].Name := Championship.Next.NamePlayer1
       else Player[Lane].Name := Championship.Next.NamePlayer2;
-      Player[Lane].Level := Ini.Difficulty;
+      Player[Lane].Level := Ini.EffectiveLevel(Ini.Difficulty);
       ScreenSing.PlayerNames[Lane + 1] := Player[Lane].Name;
       ScreenSing.PlayerDuetNames[Lane + 1] := Player[Lane].Name;
     end;
@@ -3025,7 +3025,7 @@ begin
     if ShowHighscores then
     begin
       DataBase.ReadScore(CurrentSong);
-      ShowHighscores := Length(CurrentSong.Score[Ini.Difficulty]) > 0;
+      ShowHighscores := Length(CurrentSong.Score[Ini.EffectiveLevel(Ini.Difficulty)]) > 0;
     end;
     // Choose before fading: redirecting from an empty highscore OnShow can
     // bypass initialization of the replacement Party results screen.

@@ -3441,7 +3441,7 @@ begin
       Player[I].Name := Language.Translate('SING_OPTIONS_RECORD_NOONE')
     else
       Player[I].Name := Ini.Name[I];
-    Player[I].Level := Ini.PlayerLevel[I];
+    Player[I].Level := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
   end;
 
   // The player-selection screen normally initializes Player. When players are
@@ -5700,7 +5700,7 @@ begin
         Player[I].Name := Language.Translate('SING_OPTIONS_RECORD_NOONE')
       else
         Player[I].Name := Ini.Name[I];
-      Player[I].Level := Ini.PlayerLevel[I];
+      Player[I].Level := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
       ScreenSing.PlayerNames[I + 1] := Player[I].Name;
       ScreenSing.PlayerDuetNames[I + 1] := Player[I].Name;
     end;
@@ -6351,7 +6351,7 @@ var
     setVisible(elements, true);
   end;
 begin
-  Difficulty := EnsureRange(Ini.Difficulty, 0, 2);
+  Difficulty := EnsureRange(Ini.EffectiveLevel(Ini.Difficulty), 0, 2);
   if Length(Player) > 0 then Difficulty := Player[0].Level;
   Count := SongRankingSize[Ini.ShowScores];
   for I := Low(RankName) to High(RankName) do

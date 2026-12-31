@@ -185,7 +185,8 @@ type
       procedure SelectNext;
       procedure SelectPrev;
 
-      procedure PlayerColorButton(K: integer);
+      procedure PlayerColorButton(K: integer; KeepFocus: boolean = false);
+      procedure NameEdited;
       function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
       function ActivePlayerCount: integer;
       function DelayMeasurementOpen: boolean;
@@ -289,13 +290,43 @@ begin
   Result := GetFittedSlotRect(BaseBounds, SlotRect, MaxScale);
 end;
 
+procedure TScreenName.NameEdited;
+var Name, Avatar: UTF8String; I, Color, Level: integer;
+begin
+  Name := Button[PlayerName].Text[0].Text;
+  if Name = PlayerNames[PlayerIndex] then Exit;
+  PlayerNames[PlayerIndex] := Name;
+  if Party.bPartyGame or (SelectedPlayerCount = 0) then Exit;
+  Avatar := AvatarsMD5[PlayerAvatars[PlayerIndex]];
+  Color := Num[PlayerIndex];
+  Level := PlayerLevel[PlayerIndex];
+  if not Ini.RecallProfile(Name, Avatar, Color, Level) then Exit;
+  I := GetArrayIndex(AvatarsMD5, Avatar);
+  if I >= 0 then
+  begin
+    PlayerAvatars[PlayerIndex] := I;
+    AvatarTarget := I;
+    SetPlayerAvatar(PlayerIndex);
+  end;
+  PlayerLevel[PlayerIndex] := Level;
+  SelectsS[PlayerSelectLevel].SetSelectOpt(Level);
+  // Only colors that are still free are offered by the existing selector.
+  for I := 0 to High(APlayerColor) do
+    if APlayerColor[I] = Color then
+    begin
+      SelectsS[PlayerColor].SetSelectOpt(I);
+      PlayerColorButton(Color, true);
+      Break;
+    end;
+end;
+
 procedure TScreenName.SetInteraction(Num: integer);
 begin
   if (Num <> SelInteraction) and (PlayerName < cardinal(Length(Button))) and
     (Length(Button[PlayerName].Text) > 0) and Button[PlayerName].Selected then
   begin
     Button[PlayerName].Text[0].AcceptNameSuggestion;
-    PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
+    NameEdited;
   end;
   inherited SetInteraction(Num);
 end;
@@ -637,7 +668,7 @@ begin
   if Theme.Name.Cards.Enabled and (SelectedPlayerCount > 0) and
      BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
   begin
-    if Theme.Name.Cards.LevelSegments then
+    if (Ini.FixedDifficulty = 0) and Theme.Name.Cards.LevelSegments then
       for I := 0 to 2 do
       begin
         SegmentBounds := DifficultySegmentRect(PlayerIndex, I);
@@ -670,7 +701,7 @@ begin
         begin
           if I <> PlayerIndex then
           begin
-            PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
+            NameEdited;
             PlayerIndex := I;
             AvatarTarget := PlayerAvatars[PlayerIndex];
             AvatarCurrent := AvatarTarget;
@@ -865,9 +896,13 @@ begin
     Ini.Name[I-1] := PlayerNames[I-1];
     Ini.PlayerColor[I-1] := Num[I-1];
     Ini.SingColor[I-1] := Num[I-1];
-    Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
+    if Ini.FixedDifficulty = 0 then Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
 
     Ini.PlayerAvatar[I-1] := AvatarsMD5[PlayerAvatars[I-1]];
+    if not Party.bPartyGame and not IsRosterGap(I-1) and (Duplicate = '') then
+      DataBase.WriteProfile(Ini.Name[I-1], Ini.PlayerAvatar[I-1], Num[I-1], PlayerLevel[I-1],
+        Ini.RememberAvatar <> 0, Ini.RememberColor <> 0,
+        (Ini.RememberDifficulty <> 0) and (Ini.FixedDifficulty = 0));
   end;
 
   LoadPlayersFromIni;
@@ -971,8 +1006,8 @@ begin
     Index := 0;
   Index := (Index + Step + Length(KnownNames)) mod Length(KnownNames);
 
-  PlayerNames[PlayerIndex] := KnownNames[Index];
   Button[PlayerName].Text[0].Text := KnownNames[Index];
+  NameEdited;
 end;
 
 function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -995,7 +1030,7 @@ function TScreenName.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; Presse
     else
     begin
       Button[PlayerName].Text[0].Text := Ini.NameTemplate[index];
-      PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
+      NameEdited;
     end;
   end;
 
@@ -1034,7 +1069,7 @@ begin
     end;
     if HandleNameSuggestionKey(PressedKey) then
     begin
-      PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
+      NameEdited;
       Exit;
     end;
 
@@ -1057,7 +1092,7 @@ begin
       // pass printable chars to button
       Button[PlayerName].Text[0].TypeNameCharacter(UCS4ToUTF8String(CharCode));
 
-      PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
+      NameEdited;
       Exit;
     end;
 
@@ -1073,7 +1108,7 @@ begin
           if (Interaction = PlayerNameIID) then
           begin
             Button[PlayerName].Text[0].DeleteNameCharacter;
-            PlayerNames[PlayerIndex] := Button[PlayerName].Text[0].Text;
+            NameEdited;
           end
           else
             ParseInput(SDLK_ESCAPE, CharCode, PressedDown);
@@ -1163,7 +1198,7 @@ begin
           if Interaction = PlayerSelectVoiceIID then
             VoiceAssignments.SetVoice(PlayerIndex, VoiceIndex, CatSongs.Song[CatSongs.Selected].VoiceCount);
 
-          if (Interaction = PlayerSelectLevelIID) then
+          if (Interaction = PlayerSelectLevelIID) and (Ini.FixedDifficulty = 0) then
           begin
             PlayerLevel[PlayerIndex] := LevelIndex;
           end;
@@ -1211,7 +1246,7 @@ begin
           if Interaction = PlayerSelectVoiceIID then
             VoiceAssignments.SetVoice(PlayerIndex, VoiceIndex, CatSongs.Song[CatSongs.Selected].VoiceCount);
 
-          if (Interaction = PlayerSelectLevelIID) then
+          if (Interaction = PlayerSelectLevelIID) and (Ini.FixedDifficulty = 0) then
           begin
             PlayerLevel[PlayerIndex] := LevelIndex;
           end;
@@ -1499,7 +1534,7 @@ begin
   Button[Interactions[PlayerSelectIID].Num].Visible := Count > 0;
   Button[Interactions[PlayerSelectIID].Num].Selectable := Count > 0;
   SelectsS[PlayerColor].Visible := Count > 0;
-  SelectsS[PlayerSelectLevel].Visible := Count > 0;
+  SelectsS[PlayerSelectLevel].Visible := (Count > 0) and (Ini.FixedDifficulty = 0);
   if Count = 0 then SelectsS[PlayerMic].Visible := false;
   RefreshVoice;
   for I := 0 to High(PlayerAvatarButton) do Button[PlayerAvatarButton[I]].Visible := false;
@@ -1664,7 +1699,7 @@ begin
 
 end;
 
-procedure TScreenName.PlayerColorButton(K: integer);
+procedure TScreenName.PlayerColorButton(K: integer; KeepFocus: boolean);
 var
   Col, DesCol: TRGB;
 begin
@@ -1742,6 +1777,8 @@ begin
     Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColB := DesCol.B;
   end;
 
+  Num[PlayerIndex] := K;
+  if KeepFocus then Exit;
   SelectsS[PlayerColor].SetSelect(false);
   SelectsS[PlayerSelectLevel].SetSelect(false);
   SelectsS[PlayerSelectVoice].SetSelect(false);
@@ -1749,7 +1786,6 @@ begin
   Button[PlayerName].SetSelect(false);
   Button[PlayerAvatar].SetSelect(false);
 
-  Num[PlayerIndex] := K;
   Ini.PlayerColor[PlayerIndex] := K;
 end;
 
@@ -1910,13 +1946,13 @@ begin
   for I := 0 to PlayersPlay - 1 do
   begin
     PlayerNames[I] := Ini.Name[I];
-    PlayerLevel[I] := Ini.PlayerLevel[I];
+    PlayerLevel[I] := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
     PlayerAvatars[I] := Max(0, GetArrayIndex(AvatarsMD5, Ini.PlayerAvatar[I]));
     if not Party.bPartyGame and (PlayerInputSource(I) = pisNone) then
       Player[I].Name := Language.Translate('SING_OPTIONS_RECORD_NOONE')
     else
       Player[I].Name := Ini.Name[I];
-    Player[I].Level := Ini.PlayerLevel[I];
+    Player[I].Level := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
 
     if not LoadAvatars then
       Continue;
@@ -2213,7 +2249,7 @@ begin
   for I := 0 to UIni.IMaxPlayerCount-1 do
   begin
     PlayerNames[I] := Ini.Name[I];
-    PlayerLevel[I] := Ini.PlayerLevel[I];
+    PlayerLevel[I] := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
     PlayerAvatars[I] := GetArrayIndex(AvatarsMD5, Ini.PlayerAvatar[I]);
     // if it is -1 then the current saved md5 does not exist anymore (file has changed or was deleted entirely)
     // setting it to 0 just resets it to the colorized default avatar
@@ -2700,8 +2736,11 @@ begin
       PlaceSlide(PlayerSelectLevel, Theme.Name.SelectPlayerLevel);
       PlaceSlide(PlayerSelectVoice, Theme.Name.SelectPlayerVoice);
       SelectsS[PlayerColor].Draw;
-      if Theme.Name.Cards.LevelSegments then Difficulty(I)
-      else SelectsS[PlayerSelectLevel].Draw;
+      if Ini.FixedDifficulty = 0 then
+      begin
+        if Theme.Name.Cards.LevelSegments then Difficulty(I)
+        else SelectsS[PlayerSelectLevel].Draw;
+      end;
       if SelectsS[PlayerSelectVoice].Visible then SelectsS[PlayerSelectVoice].Draw;
       // Reuse the existing avatar picker, without its large carousel.
       R := CardRect(I);
@@ -2722,8 +2761,11 @@ begin
       if not Theme.Name.Cards.EditOutside then
       begin
         Caption(IPlayerColorTranslated[Num[I] - 1], 75, 142, 14, GetPlayerColor(Num[I]));
-        if Theme.Name.Cards.LevelSegments then Difficulty(I)
-        else Caption(IDifficultyTranslated[PlayerLevel[I]], 75, 184, 14, TextColor);
+        if Ini.FixedDifficulty = 0 then
+        begin
+          if Theme.Name.Cards.LevelSegments then Difficulty(I)
+          else Caption(IDifficultyTranslated[PlayerLevel[I]], 75, 184, 14, TextColor);
+        end;
       end;
     end;
   end;

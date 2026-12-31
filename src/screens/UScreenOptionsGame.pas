@@ -98,6 +98,7 @@ type
     iShowScoresSlide,
     iDebugSlide,
     iAgeCountrySlide,
+    iFixedDifficulty, iRememberAvatar, iRememberColor, iRememberDifficulty,
     iAVDelaySlide
   );
 
@@ -327,6 +328,11 @@ begin
   AddSelectSlide('SING_OPTIONS_GAME_SHOWSCORES', Ini.ShowScores, IShowScoresTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_DEBUG', Ini.Debug, IDebugTranslated);
   AddSelectSlide('SING_OPTIONS_GAME_AGE_COUNTRY', AgeCountryIndex, AgeCountryLabels);
+  AddSelectSlide('SING_OPTIONS_FIXED_DIFFICULTY', Ini.FixedDifficulty,
+    [Language.Translate('OPTION_VALUE_OFF'), IDifficultyTranslated[0], IDifficultyTranslated[1], IDifficultyTranslated[2]]);
+  AddSelectSlide('SING_OPTIONS_REMEMBER_AVATAR', Ini.RememberAvatar, IOscilloscopeTranslated);
+  AddSelectSlide('SING_OPTIONS_REMEMBER_COLOR', Ini.RememberColor, IOscilloscopeTranslated);
+  AddSelectSlide('SING_OPTIONS_REMEMBER_DIFFICULTY', Ini.RememberDifficulty, IOscilloscopeTranslated);
   UpdateCalculatedSelectSlides(true);
   AddSection('SONG_ICONS');
   for Icon := Low(TSongIcon) to High(TSongIcon) do

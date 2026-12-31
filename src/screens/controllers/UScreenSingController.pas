@@ -3127,7 +3127,7 @@ begin
           begin
             Name1 := Party.CurrentSingerName(I);
             if Name1 = '' then Continue;
-            ScoreLevel := Ini.Difficulty;
+            ScoreLevel := Ini.EffectiveLevel(Ini.Difficulty);
           end;
           DataBase.AddScore(CurrentSong, ScoreLevel,
               Length(CurrentSong.Tracks), 1 shl Player[I].Track,
