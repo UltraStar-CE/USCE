@@ -1823,7 +1823,8 @@ end;
 
 procedure TRemoteBridgeIPC.RefreshRemoteInputs(RefreshProfiles: boolean = false);
 var
-  Count, I, Slot, A: integer;
+  Count, I, Slot, A, Other, Color: integer;
+  NameChanged: boolean;
   Local: TBooleanDynArray;
   InputState, SourceName: string;
   Remote, LocalInput: boolean;
@@ -1851,8 +1852,9 @@ begin
     if (Slot < 0) or (Slot >= IMaxPlayerCount) or
       ((Profiles[I].Role <> 'singer') and (Profiles[I].Role <> 'controller')) or
       not Profiles[I].Connected then Continue;
+    NameChanged := Ini.Name[Slot] <> Profiles[I].Name;
     Ini.Name[Slot] := Profiles[I].Name;
-    Ini.PlayerLevel[Slot] := Profiles[I].Difficulty;
+    if Ini.FixedDifficulty = 0 then Ini.PlayerLevel[Slot] := Profiles[I].Difficulty;
     Ini.PlayerAvatar[Slot] := '';
     for A := 0 to High(AvatarsMD5) do
       if (Profiles[I].AvatarId <> '') and (AvatarsMD5[A] = Profiles[I].AvatarId) or
@@ -1863,10 +1865,19 @@ begin
         Ini.PlayerAvatar[Slot] := AvatarsMD5[A];
         Break;
       end;
+    Color := Ini.PlayerColor[Slot];
+    if NameChanged and Ini.RecallProfile(Ini.Name[Slot], Ini.PlayerAvatar[Slot], Color,
+      Ini.PlayerLevel[Slot]) then
+    begin
+      for Other := 0 to High(Player) do
+        if (Other <> Slot) and (Ini.PlayerColor[Other] = Color) then
+          Color := Ini.PlayerColor[Slot];
+      Ini.PlayerColor[Slot] := Color;
+    end;
     if Slot <= High(Player) then
     begin
       Player[Slot].Name := Ini.Name[Slot];
-      if Display.CurrentScreen <> @ScreenSing then Player[Slot].Level := Ini.PlayerLevel[Slot];
+      if Display.CurrentScreen <> @ScreenSing then Player[Slot].Level := Ini.EffectiveLevel(Ini.PlayerLevel[Slot]);
     end;
     if Assigned(ScreenSing) then ScreenSing.PlayerNames[Slot + 1] := Ini.Name[Slot];
   end;

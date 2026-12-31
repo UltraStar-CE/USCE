@@ -1122,7 +1122,7 @@ begin
     if (ScreenSong.Mode = smNormal) or (ScreenSong.Mode = smMedley) then
       Difficulty := Player[PlayerIndex].Level
     else
-      Difficulty := Ini.Difficulty;
+      Difficulty := Ini.EffectiveLevel(Ini.Difficulty);
 
     case Difficulty of
       0:

@@ -710,7 +710,7 @@ begin
     Log.LogWarn('No Entry for Help-ID ' + HighScoresHelpID, 'ScreenHighScores');
 
   IsFadingOut := false;
-  VisibleDifficulty := EnsureRange(Ini.Difficulty, 0, 2);
+  VisibleDifficulty := EnsureRange(Ini.EffectiveLevel(Ini.Difficulty), 0, 2);
   // Sparse mic assignments leave earlier player cards unassigned. Use the
   // first singer's captured input, including when the phone has since left.
   for I := 0 to Min(PlayersPlay, Length(Player)) - 1 do
@@ -719,7 +719,7 @@ begin
       VisibleDifficulty := EnsureRange(Player[I].Level, 0, 2);
       Break;
     end;
-  if ScreenSong.Mode in [smPartyClassic, smPartyFree] then VisibleDifficulty := EnsureRange(Ini.Difficulty, 0, 2);
+  if ScreenSong.Mode in [smPartyClassic, smPartyFree] then VisibleDifficulty := EnsureRange(Ini.EffectiveLevel(Ini.Difficulty), 0, 2);
 
   UpdateEntryLayout;
   UpdateHeaderText;

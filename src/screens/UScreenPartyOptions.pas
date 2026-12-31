@@ -136,7 +136,8 @@ begin
             Exit;
 
           //Save Difficulty
-          Ini.Difficulty := SelectsS[SelectLevel].SelectedOption;
+          if Ini.FixedDifficulty = 0 then
+            Ini.Difficulty := SelectsS[SelectLevel].SelectedOption;
           Ini.PartyReactions := ReactionChoice;
           Party.ReactionsEnabled := ReactionChoice = 1;
           Ini.SaveLevel;
@@ -342,7 +343,9 @@ begin
   ScreenSong.Mode := smNormal;
   PlaylistMan.Mode := smAll;
   PlaylistMan.CurPlayList := -1;
-  Level := Ini.Difficulty;
+  Level := Ini.EffectiveLevel(Ini.Difficulty);
+  SelectsS[SelectLevel].Visible := Ini.FixedDifficulty = 0;
+  if not IsSelectable(Interaction) then InteractNext;
   SelectsS[SelectHighscores].Visible := Ini.PartyCanEdit('individual_highscores');
   SelectsS[SelectReactions].Visible := Ini.PartyCanEdit('audience_reactions');
   SelectsS[SelectHighscores].SelectedOption := Ini.PartyHighscores;

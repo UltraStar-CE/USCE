@@ -181,6 +181,7 @@ type
       Players:        integer;
       SetupLocalPlayers: integer; // -1 uses the legacy player selection
       Difficulty:     integer;
+      FixedDifficulty, RememberAvatar, RememberColor, RememberDifficulty: integer;
       AgeCountry: UTF8String;
       ContinuousMode: integer;
       PlaybackProfiles: TPlaybackProfiles;
@@ -324,6 +325,9 @@ type
       function PartyCanEdit(const Key: UTF8String): boolean;
       function LoadPartyRandomOptions(const Options: TPartyModeOptions; Board: boolean = false): TPartyOptionValues;
       procedure SavePartyRandomOptions(const Options: TPartyModeOptions; const Values: TPartyOptionValues; Board: boolean = false);
+      function EffectiveLevel(Level: integer): integer;
+      function RecallProfile(const PlayerName: UTF8String; var Avatar: UTF8String;
+        var Color, Level: integer): boolean;
       procedure RememberUsedNames(const Values: array of UTF8String);
       procedure RememberUsedTeamNames(const Values: array of UTF8String);
       function ReloadNames: boolean;
@@ -384,6 +388,7 @@ var
  *}
 
 const
+  IFixedDifficulty: array[0..3] of UTF8String = ('Off', 'Easy', 'Medium', 'Hard');
   IDifficulty:  array[0..2] of UTF8String = ('Easy', 'Medium', 'Hard');
   IFolderModes: array[0..2] of UTF8String = ('Off', 'Root folders', 'All folders');
   IFolderModesTranslated: array[0..2] of UTF8String = ('Off', 'Root folders', 'All folders');
@@ -2114,6 +2119,10 @@ begin
   SetupLocalPlayers := EnsureRange(IniFile.ReadInteger('Game', 'LocalPlayers', -1),
     -1, IMaxPlayerCount);
 
+  FixedDifficulty := ReadArrayIndex(IFixedDifficulty, IniFile, 'Game', 'FixedDifficulty', 0);
+  RememberAvatar := ReadArrayIndex(IOscilloscope, IniFile, 'Game', 'RememberAvatar', 0);
+  RememberColor := ReadArrayIndex(IOscilloscope, IniFile, 'Game', 'RememberColor', 0);
+  RememberDifficulty := ReadArrayIndex(IOscilloscope, IniFile, 'Game', 'RememberDifficulty', 0);
   // Difficulty
   Difficulty := ReadArrayIndex(IDifficulty, IniFile, 'Game', 'Difficulty', IGNORE_INDEX, 'Medium');
 
@@ -2431,6 +2440,10 @@ begin
     // Players
     IniFile.WriteString('Game', 'Players', IPlayers[Players]);
 
+    IniFile.WriteString('Game', 'FixedDifficulty', IFixedDifficulty[FixedDifficulty]);
+    IniFile.WriteString('Game', 'RememberAvatar', IOscilloscope[RememberAvatar]);
+    IniFile.WriteString('Game', 'RememberColor', IOscilloscope[RememberColor]);
+    IniFile.WriteString('Game', 'RememberDifficulty', IOscilloscope[RememberDifficulty]);
     // Difficulty
     IniFile.WriteString('Game', 'Difficulty', IDifficulty[Difficulty]);
 
@@ -2651,6 +2664,31 @@ begin
   finally
     IniFile.Free;
   end;
+end;
+
+function TIni.EffectiveLevel(Level: integer): integer;
+begin
+  if FixedDifficulty > 0 then Result := FixedDifficulty - 1
+  else Result := Level;
+end;
+
+function TIni.RecallProfile(const PlayerName: UTF8String; var Avatar: UTF8String;
+  var Color, Level: integer): boolean;
+var SavedAvatar: UTF8String; SavedColor, SavedLevel: integer;
+begin
+  Result := false;
+  if not Assigned(DataBase) or ((RememberAvatar = 0) and (RememberColor = 0) and
+    (RememberDifficulty = 0)) then Exit;
+  SavedAvatar := Avatar;
+  SavedColor := 0;
+  SavedLevel := -1;
+  if not DataBase.ReadProfile(PlayerName, SavedAvatar, SavedColor, SavedLevel) then Exit;
+  if RememberAvatar <> 0 then Avatar := SavedAvatar;
+  if (RememberColor <> 0) and (SavedColor > 0) and
+    (SavedColor <= Length(IPlayerColorTranslated)) then Color := SavedColor;
+  if (RememberDifficulty <> 0) and (FixedDifficulty = 0) and (SavedLevel in [0..2]) then
+    Level := SavedLevel;
+  Result := true;
 end;
 
 procedure TIni.RememberUsedNames(const Values: array of UTF8String);

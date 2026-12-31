@@ -186,6 +186,10 @@ type
       function ReadSongRanking(Song: TSong; Level, Count: integer): TSongRanking;
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
+      function ReadProfile(const Name: UTF8String; var Avatar: UTF8String;
+        var Color, Level: integer): boolean;
+      procedure WriteProfile(const Name, Avatar: UTF8String; Color, Level: integer;
+        SaveAvatar, SaveColor, SaveLevel: boolean);
       function GetPlayerNames: TPlayerNameList;
       function HasNoSoloScore(Song: TSong; const Singers: array of UTF8String): boolean;
 
@@ -853,6 +857,54 @@ end;
 (**
  * Names that have scores, the most frequent singers first.
  *)
+function TDataBaseSystem.ReadProfile(const Name: UTF8String; var Avatar: UTF8String;
+  var Color, Level: integer): boolean;
+var Rows: TSQLiteUniTable;
+begin
+  Result := false;
+  if (Trim(Name) = '') or not Assigned(ScoreDB) then Exit;
+  try
+    if not ScoreDB.TableExists('us_player_profiles') then Exit;
+    Rows := ScoreDB.GetUniTable('SELECT Attribute, Value FROM us_player_profiles WHERE Name = ?',
+      [UTF8LowerCase(Trim(Name))]);
+    try
+      while not Rows.EOF do
+      begin
+        if Rows.Fields[0] = 'avatar' then Avatar := Rows.Fields[1]
+        else if Rows.Fields[0] = 'color' then Color := StrToIntDef(Rows.Fields[1], 0)
+        else if Rows.Fields[0] = 'level' then Level := StrToIntDef(Rows.Fields[1], -1);
+        Result := true;
+        Rows.Next;
+      end;
+    finally
+      Rows.Free;
+    end;
+  except on E: Exception do
+    Log.LogError(E.Message, 'ReadProfile');
+  end;
+end;
+
+procedure TDataBaseSystem.WriteProfile(const Name, Avatar: UTF8String; Color, Level: integer;
+  SaveAvatar, SaveColor, SaveLevel: boolean);
+  procedure Store(const Attribute, Value: UTF8String);
+  begin
+    ScoreDB.ExecSQL('INSERT OR REPLACE INTO us_player_profiles (Name, Attribute, Value) VALUES (?, ?, ?)',
+      [UTF8LowerCase(Trim(Name)), Attribute, Value]);
+  end;
+begin
+  if not (SaveAvatar or SaveColor or SaveLevel) or not Assigned(ScoreDB) or
+    (Trim(Name) = '') then Exit;
+  try
+    ScoreDB.ExecSQL('CREATE TABLE IF NOT EXISTS us_player_profiles (' +
+      'Name TEXT NOT NULL, Attribute TEXT NOT NULL, Value TEXT NOT NULL, PRIMARY KEY(Name, Attribute))');
+    if SaveAvatar then Store('avatar', Avatar);
+    if SaveColor then Store('color', IntToStr(Color));
+    if SaveLevel then Store('level', IntToStr(Level));
+  except on E: Exception do
+    Log.LogError(E.Message, 'WriteProfile');
+  end;
+end;
+
 function TDataBaseSystem.GetPlayerNames: TPlayerNameList;
 var
   TableData: TSQLiteUniTable;

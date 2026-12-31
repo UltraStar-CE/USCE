@@ -1415,7 +1415,7 @@ begin
   if (CurrentSong = nil) or (not Assigned(DataBase)) then
     Exit;
 
-  Difficulty := Ini.PlayerLevel[Index];
+  Difficulty := Ini.EffectiveLevel(Ini.PlayerLevel[Index]);
   if (Difficulty < 0) then
     Difficulty := 0
   else if (Difficulty > 2) then
