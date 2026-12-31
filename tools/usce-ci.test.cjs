@@ -217,6 +217,7 @@ test('macOS uses GetMac first, native targets and shared compiler cache', () => 
   assert.match(mac, /FPC_CPU_TARGET=x86_64.*\n.*MAC_ARTIFACT_ARCH=x86/);
   assert.match(mac, /DEPLOYMENT_TARGET_ARM64: '11\.0'/);
   assert.match(mac, /DEPLOYMENT_TARGET_X86_64: '10\.15'/);
+  assert.match(mac, /Ensure native Mac build tools[\s\S]*brew install ninja[\s\S]*Stage native phone receiver/);
   assert.match(mac, /check-macos-targets\.py/);
   assert.doesNotMatch(mac, /continue-on-error|mac_retry_plan/);
   assert.match(mac, /if: inputs\.use-caches\n +uses: \.\/\.github\/actions\/mac-toolchain/);
