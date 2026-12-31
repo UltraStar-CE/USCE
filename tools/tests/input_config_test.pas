@@ -1,6 +1,5 @@
 program input_config_test;
 {$mode Delphi}{$H+}
-{$I switches.inc}
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   SysUtils, IniFiles, UIni, ULog, UMusic, UPath;
@@ -16,7 +15,6 @@ end;
 procedure TestRecordingConfig(const FileName: string);
 var
   Config: TMemIniFile;
-  Expected: UTF8String;
 begin
   Ini.FileName := Path(UTF8String(FileName));
   Config := TMemIniFile.Create(FileName);
@@ -30,27 +28,24 @@ begin
     Ini.SelectInputBackendConfig(AUDIO_INPUT_PORTAUDIO_COREAUDIO);
     Check(Ini.MicDelay = 60, 'An unused CoreAudio driver must inherit the current delay');
     Ini.SelectInputBackendConfig(AUDIO_INPUT_SDL);
-    Config.WriteString('Record', 'DeviceName[1]', 'USB mic');
-    Config.WriteInteger('Record', 'Channel2[1]', 3);
+    Config.WriteString('Record', 'DeviceName[1]', 'Old mic');
+    Config.WriteInteger('Record', 'Channel2[1]', 1);
+    Config.UpdateFile;
+    TTestIni(Ini).LoadInputDeviceCfg(Config);
+    Check(Length(Ini.InputDeviceConfig) = 0, 'Imported an unscoped device');
+    Config.WriteString('Record.SDL', 'DeviceName[1]', 'USB mic');
+    Config.WriteInteger('Record.SDL', 'Channel2[1]', 3);
     Config.UpdateFile;
     TTestIni(Ini).LoadInputDeviceCfg(Config);
   finally
     Config.Free;
   end;
-{$IF Defined(USCE_APPIMAGE) or not Defined(UsePortaudioInput) or Defined(MSWINDOWS)}
-  Expected := AUDIO_INPUT_SDL;
-{$ELSEIF Defined(DARWIN)}
-  Expected := AUDIO_INPUT_PORTAUDIO_COREAUDIO;
-{$ELSE}
-  Expected := AUDIO_INPUT_PORTAUDIO_ALSA;
-{$IFEND}
-  Check(Ini.AudioInput = Expected, 'Wrong legacy input driver: ' + Ini.AudioInput);
   Ini.SaveRecordingAssignments; // Startup saves before the first device scan.
   // Force a timestamp change even on filesystems with coarse resolution.
   Check(FileSetDate(FileName, DateTimeToFileDate(Now - 1)) = 0, 'Could not set config timestamp');
   Ini.LastReadNames := FileAge(FileName);
   Ini.LastReadDelays := Ini.LastReadNames;
-  Ini.SetPendingAudioInput(Expected);
+  Ini.SetPendingAudioInput(AUDIO_INPUT_SDL);
   Check((Ini.LastReadNames = FileAge(FileName)) and (Ini.LastReadDelays = FileAge(FileName)),
     'Driver guard triggered a spurious names or delays reload');
   Ini.LastReadNames := 0;
@@ -61,18 +56,18 @@ begin
     'Recording writes hid pending external changes');
   Config := TMemIniFile.Create(FileName);
   try
-    Check(Config.ReadInteger('Record', 'ConfigVersion', 0) = 2, 'Migration was not saved');
-    Check(Config.ReadInteger('Record', 'Channel2[1]', 0) = 3, 'Legacy assignment lost');
+    Check(Config.ReadInteger('Record', 'ConfigVersion', 0) = 2, 'Missing recording config version');
+    Check(Config.ReadInteger('Record', 'Channel2[1]', 0) = 1, 'Unrelated Record key overwritten');
     TTestIni(Ini).LoadInputDeviceCfg(Config);
     Ini.SelectInputBackendConfig(Ini.AudioInput);
-    Check((Ini.AudioInput = Expected) and (Length(Ini.InputDeviceConfig) = 1) and
+    Check((Ini.AudioInput = AUDIO_INPUT_SDL) and (Length(Ini.InputDeviceConfig) = 1) and
       (Ini.InputDeviceConfig[0].Name = 'USB mic') and
-      (Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] = 3), 'Migrated assignment lost');
+      (Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] = 3), 'SDL assignment lost');
 
     Config.WriteInteger('Record', 'ConfigVersion', 3);
     Config.WriteString('Record', 'PendingAudioInput', 'Other');
     Config.WriteString('Record.Other', 'CustomSetting', 'keep');
-    Config.WriteString('Record.' + Expected, 'CustomSetting', 'keep');
+    Config.WriteString('Record.SDL', 'CustomSetting', 'keep');
     Config.UpdateFile;
     TTestIni(Ini).LoadInputDeviceCfg(Config);
   finally
@@ -85,7 +80,7 @@ begin
     Check((Config.ReadInteger('Record', 'ConfigVersion', 0) = 3) and
       (Config.ReadString('Record', 'PendingAudioInput', '') = 'Other') and
       (Config.ReadString('Record.Other', 'CustomSetting', '') = 'keep') and
-      (Config.ReadString('Record.' + Expected, 'CustomSetting', '') = 'keep'),
+      (Config.ReadString('Record.SDL', 'CustomSetting', '') = 'keep'),
       'Overwrote newer recording settings');
   finally
     Config.Free;
@@ -104,5 +99,5 @@ begin
     FreeAndNil(Ini);
     FreeAndNil(Log);
   end;
-  WriteLn('PASS: recording config migration and newer settings preservation');
+  WriteLn('PASS: driver-specific microphone assignments and newer settings preservation');
 end.
