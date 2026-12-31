@@ -17,12 +17,12 @@ type
   public
     Wave: TBytes;
     constructor Create(const Instrumental, Original: IPath; const Take: TVoiceMix);
-    function Save: UTF8String;
+    procedure Save(const FileName: IPath);
   end;
 
 implementation
 
-uses Math, UMusic, UAudioConverter, UPlatform;
+uses Math, UMusic, UAudioConverter;
 
 const
   HeaderSize = 44;
@@ -148,24 +148,15 @@ begin
   end;
 end;
 
-function TReplayMix.Save: UTF8String;
-var Folder, FileName: IPath; Stream: TFileStream;
+procedure TReplayMix.Save(const FileName: IPath);
+var Stream: TFileStream;
 begin
-  Result := '';
-  if Length(Wave) <= HeaderSize then Exit;
-  Folder := Platform.GetGameUserPath.Append('Replays');
-  if not Folder.CreateDirectory(true) then Exit;
-  // Reserve a new directory atomically. Never derive paths from song or singer names.
-  Folder := Folder.Append(FormatDateTime('yyyy-mm-dd_hh-nn-ss-zzz', Now));
-  if not Folder.CreateDirectory then Exit;
-  FileName := Folder.Append('mix.wav');
   Stream := TBinaryFileStream.Create(FileName, fmCreate);
   try
     Stream.WriteBuffer(Wave[0], Length(Wave));
   finally
     Stream.Free;
   end;
-  Result := FileName.ToUTF8;
 end;
 
 end.

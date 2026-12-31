@@ -683,7 +683,7 @@ begin
         CaptureEndUs := ExpectedEndUs + EnsureRange(CaptureEndUs - ExpectedEndUs, -1000, 1000);
       FLocalCaptureEndUs := CaptureEndUs;
       FLocalSamples := Min(FLocalSamples + SampleCount, Length(AnalysisBuffer));
-      if AllowRecording and not MonitorOnly and (Ini.LineReplay = 2) then
+      if AllowRecording and not MonitorOnly and (Ini.RecordMix = 1) then
         RecordMic(Self, PSmallInt(Buffer), SampleCount, Round(AudioFormat.SampleRate), CaptureEndUs);
     end;
     if SampleCount > Length(AnalysisBuffer) then

@@ -104,6 +104,7 @@ type
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       function ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean; override;
       procedure OnShow; override;
+      procedure OnHide; override;
       procedure OnWindowResized; override;
       procedure ShowScoresForDifficulty(difficulty: integer);
       function Draw: boolean; override;
@@ -116,6 +117,7 @@ implementation
 
 uses
   UDataBase,
+  UResultReplay,
   ULanguage,
   UInputSource,
   UGraphic,
@@ -585,6 +587,7 @@ end;
 function TScreenHighScores.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
 begin
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit(true);
+  if ResultReplay.HandleSave(PressedKey, PressedDown, Repeated) then Exit(true);
   Result := true;
   if PressedDown then
   begin
@@ -703,7 +706,21 @@ procedure TScreenHighScores.OnShow;
 var PreviewEnd: real; I: integer;
 begin
   inherited;
-  ScreenSong.StartFinishedSong(CurrentSong, PreviewEnd);
+  ResultReplay.Prepare;
+  with Text[TextNavigate] do
+  begin
+    W := Theme.HighScores.TextNavigate.W;
+    H := Theme.HighScores.TextNavigate.H;
+    Size := Theme.HighScores.TextNavigate.Size;
+    Text := Theme.HighScores.TextNavigate.Text;
+    if ResultReplay.Hint <> '' then
+    begin
+      if W <= 0 then W := Max(1, 790 - X);
+      if H <= 0 then H := 24;
+      Text := Text + '     ' + ResultReplay.Hint;
+    end;
+  end;
+  ScreenSong.StartFinishedSong(CurrentSong, PreviewEnd, true);
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 
   if not Help.SetHelpID(HighScoresHelpID) then
@@ -803,8 +820,16 @@ begin
     RemoteJsonEscape(Text[TextDifficulty].Text) + '","entries":' + EntriesJson + '}');
 end;
 
-function TScreenHighScores.Draw: boolean;
+procedure TScreenHighScores.OnHide;
 begin
+  ResultReplay.Clear;
+  inherited;
+end;
+
+function TScreenHighScores.Draw: boolean;
+var PreviewEnd: real;
+begin
+  ResultReplay.Update(PreviewEnd);
   ScreenSong.UpdateTransitionPreview;
   Result := inherited Draw;
   ScreenContinuousPlayback.Update;

@@ -120,6 +120,8 @@ type
 
 
       procedure SaveScreenShot;
+      function WriteScreenshot(const FileName: IPath): boolean;
+      procedure ShowScreenshotNotice(const MessageText: UTF8String);
       procedure HandleSDLScreenshotKey(Key: cardinal; KeyModifiers: word);
 
       function  Draw: boolean;
@@ -961,10 +963,6 @@ var
   Num:        integer;
   FileName:   IPath;
   Prefix:     UTF8String;
-  ScreenData: PByte;
-  Surface:    PSDL_Surface;
-  Success:    boolean;
-  RowSize:    integer;
 begin
 
   // Exit if Screenshot-path does not exist or read-only
@@ -979,28 +977,39 @@ begin
     if not FileName.Exists() then
       break;
   end;
-  ScreenData := Renderer.GetFrameBufferData(RowSize);
-
-  // on big endian machines (powerpc) this may need to be changed to
-  // Needs to be tested. KaMiSchi Sept 2008
-  // in this case one may have to add " glext, " to the list of used units
-  //  glReadPixels(0, 0, ScreenW, ScreenH, GL_BGR, GL_UNSIGNED_BYTE, ScreenData);
-  Surface := SDL_CreateRGBSurfaceFrom(
-      ScreenData, ScreenW, ScreenH, 24, RowSize,
-      $0000FF, $00FF00, $FF0000, 0);
-
-   Success := WriteJPGImage(FileName, Surface, 95);
-  //  Success := WriteBMPImage(FileName, Surface);
-  //Success := WritePNGImage(FileName, Surface);
-  if Success then
-    ScreenshotNotice := Format(Language.Translate('SCREENSHOT_SAVED'), [FileName.GetName.ToUTF8()])
+  if not FileName.Exists and WriteScreenshot(FileName) then
+    ShowScreenshotNotice(Format(Language.Translate('SCREENSHOT_SAVED'), [FileName.GetName.ToUTF8()]))
   else
-    ScreenshotNotice := Language.Translate('SCREENSHOT_FAILED');
+    ShowScreenshotNotice(Language.Translate('SCREENSHOT_FAILED'));
+end;
+
+procedure TDisplay.ShowScreenshotNotice(const MessageText: UTF8String);
+begin
+  ScreenshotNotice := MessageText;
   ScreenshotNoticeStarted := SDL_GetTicks;
+end;
 
-  SDL_FreeSurface(Surface);
-  FreeMem(ScreenData);
-
+function TDisplay.WriteScreenshot(const FileName: IPath): boolean;
+var
+  ScreenData: PByte;
+  Surface: PSDL_Surface;
+  RowSize: integer;
+begin
+  Result := false;
+  ScreenData := Renderer.GetFrameBufferData(RowSize);
+  if ScreenData = nil then Exit;
+  try
+    Surface := SDL_CreateRGBSurfaceFrom(ScreenData, ScreenW, ScreenH, 24, RowSize,
+      $0000FF, $00FF00, $FF0000, 0);
+    if Surface = nil then Exit;
+    try
+      Result := WriteJPGImage(FileName, Surface, 95);
+    finally
+      SDL_FreeSurface(Surface);
+    end;
+  finally
+    FreeMem(ScreenData);
+  end;
 end;
 
 //------------
