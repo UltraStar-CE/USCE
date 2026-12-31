@@ -53,6 +53,7 @@ uses
   UMenuInteract,
   UMusic,
   UPlayerLayout,
+  UPreviewMediaLoad,
   UPath,
   URenderer,
   UScale,
@@ -67,21 +68,6 @@ uses
 
 type
   TVisArr = array of integer;
-  TPreviewMediaLoad = class(TThread)
-  private
-    AllowDiskSnapshot: boolean;
-  protected
-    procedure Execute; override;
-    procedure ReadSnapshot;
-  public
-    FileName: IPath;
-    Data: TBytes;
-    DiskSnapshot: IAudioFileSource;
-    AudioModified: Int64;
-    Discard, TooLarge: boolean;
-    constructor Create(const Source: IPath; UseDiskSnapshot: boolean);
-    procedure Cancel;
-  end;
 
   TScreenSong = class(TMenu)
     private
@@ -394,8 +380,6 @@ implementation
 
 
 uses
-  UPreviewDiskSnapshot,
-  ULoudnessWorker,
   URemoteSongLibrary,
   UInputSource,
   UJoystick,
@@ -431,7 +415,6 @@ const
   MAX_TIME_MOUSE_SELECT = 800;
   CHANGE_SOUND_THROTTLE_MS = 200;
   PREVIEW_DEBOUNCE_MS = 150;
-  PREVIEW_SNAPSHOT_LIMIT = 64 * 1024 * 1024;
   PLAYLIST_RELOAD_INTERVAL_MS = 10000;
   REMOTE_STATE_THROTTLE_MS = 100;
 
@@ -4680,89 +4663,6 @@ begin
   begin
     if ListMinLine > 0 then
       ListMinLine := ListMinLine - 1;
-  end;
-end;
-
-constructor TPreviewMediaLoad.Create(const Source: IPath; UseDiskSnapshot: boolean);
-begin
-  inherited Create(true);
-  FileName := Source;
-  AllowDiskSnapshot := UseDiskSnapshot;
-  Start;
-end;
-
-procedure TPreviewMediaLoad.Cancel;
-begin
-  Discard := true;
-  Terminate;
-end;
-
-procedure TPreviewMediaLoad.Execute;
-var
-  Attempt: integer;
-begin
-  for Attempt := 1 to 5 do
-  begin
-    if Terminated then Exit;
-    ReadSnapshot;
-    if (Data <> nil) or (DiskSnapshot <> nil) or
-       (TooLarge and not AllowDiskSnapshot) or Terminated then Exit;
-    if Attempt < 5 then Sleep(100);
-  end;
-end;
-
-procedure TPreviewMediaLoad.ReadSnapshot;
-var
-  Input: TBinaryFileStream;
-  Info: TAudioFileStamp;
-  Size, Offset: Int64;
-  Count: integer;
-  Snapshot: IAudioFileSource;
-  Buffer: TBytes;
-begin
-  try
-    AudioModified := -1;
-    if AllowDiskSnapshot and GetAudioFileStamp(FileName, Info) then
-      AudioModified := Info.Modified;
-    Input := TBinaryFileStream.Create(FileName, fmOpenRead or fmShareDenyWrite);
-    try
-      Size := Input.Size;
-      TooLarge := Size > PREVIEW_SNAPSHOT_LIMIT;
-      if (Size <= 0) or (TooLarge and not AllowDiskSnapshot) then Exit;
-      if TooLarge then
-      begin
-        // Keep the decoder's handle off the original so tools can replace it on Windows.
-        Snapshot := TPreviewDiskSnapshot.Create;
-        SetLength(Buffer, 256 * 1024);
-        Offset := 0;
-        while (Offset < Size) and not Terminated do
-        begin
-          Count := Input.Read(Buffer[0], Min(Size - Offset, Length(Buffer)));
-          if Count <= 0 then Break;
-          Snapshot.GetStream.WriteBuffer(Buffer[0], Count);
-          Inc(Offset, Count);
-        end;
-        if (Offset = Size) and (Input.Size = Size) and not Terminated then
-        begin
-          Snapshot.GetStream.Position := 0;
-          DiskSnapshot := Snapshot;
-        end;
-        Exit;
-      end;
-      SetLength(Data, Size);
-      Offset := 0;
-      while (Offset < Length(Data)) and not Terminated do
-      begin
-        Count := Input.Read(Data[Offset], Min(Length(Data) - Offset, 256 * 1024));
-        if Count <= 0 then Break;
-        Inc(Offset, Count);
-      end;
-      if (Offset <> Length(Data)) or (Input.Size <> Size) or Terminated then Data := nil;
-    finally
-      Input.Free;
-    end;
-  except
-    Data := nil;
   end;
 end;
 
