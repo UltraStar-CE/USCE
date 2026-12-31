@@ -39,7 +39,6 @@ type
     function ReplaceRemoteQueue(const SongIds: UTF8String): boolean;
     function ConfirmRemotePlayers(ExpectedHandoff: integer): boolean;
     function IsRemoteSession: boolean;
-    function ManualResults: boolean;
     function BeginNormalResults: boolean;
     constructor Create; override;
     destructor Destroy; override;
@@ -359,15 +358,11 @@ begin
   ScreenName.ParseInput(SDLK_RETURN, 0, true);
 end;
 
-function TScreenContinuousPlayback.ManualResults: boolean;
-begin
-  Result := (ResultTime = 0) and (HighScoreTime = 0);
-end;
-
 function TScreenContinuousPlayback.BeginNormalResults: boolean;
 begin
   SyncProfile;
-  Result := not ManualResults;
+  // Keep the existing manual score/highscore flow for the default profile.
+  Result := (ResultTime <> 0) or (HighScoreTime <> 0);
   if not Result then Exit;
   ResultsOnly := true;
   Session.Stop;

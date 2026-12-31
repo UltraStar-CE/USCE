@@ -721,12 +721,7 @@ begin
     Exit;
   end;
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit;
-  if PressedDown and not Repeated and not ScreenPopupCheck.Visible and
-     (PressedKey >= SDLK_F6) and (PressedKey <= SDLK_F9) then
-  begin
-    ResultReplay.Request(PressedKey);
-    Exit;
-  end;
+  if ResultReplay.HandleSave(PressedKey, PressedDown, Repeated) then Exit;
   if (PressedDown) then
   begin
     // check normal keys
@@ -1489,6 +1484,7 @@ begin
     RemoteBridgeIPC.SendGameState('results', 0, 0);
     Exit;
   end;
+  ResultReplay.Prepare;
   // intially show total score
   CurrentRound := Length(PlaylistMedley.Stats)-1;
   if (ScreenSong.Mode = smMedley) then
@@ -1588,7 +1584,7 @@ end;
 
 procedure TScreenScore.OnHide;
 begin
-  ResultReplay.Clear;
+  if Display.NextScreen <> @ScreenHighScores then ResultReplay.Clear;
   Text[TextReplay].Visible := false;
   RemoteBridgeIPC.SendJsonMessage(
     '{"type":"audio.stop","protocol":1,"reason":"score_screen_left"}'
@@ -2280,7 +2276,7 @@ begin
     end;
 
     if changed then
-      ScreenSong.StartFinishedSong(CatSongs.Song[select], PreviewEnd);
+      ScreenSong.StartFinishedSong(CatSongs.Song[select], PreviewEnd, true);
   end;
 end;
 

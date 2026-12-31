@@ -385,7 +385,7 @@ type
       procedure ResetScrollList;
 
       procedure PreservePreviewForReturn;
-      procedure StartFinishedSong(Song: TSong; var EndPosition: real);
+      procedure StartFinishedSong(Song: TSong; var EndPosition: real; ForResults: boolean = false);
       procedure UpdateTransitionPreview;
       procedure OpenContinuousFromMainMenu;
   end;
@@ -397,6 +397,7 @@ uses
   ULoudnessWorker,
   URemoteSongLibrary,
   UInputSource,
+  UResultReplay,
   UJoystick,
   UAudioPlaybackBase,
   UGraphic,
@@ -3326,6 +3327,7 @@ var
   TransitionCandidate: TSong;
 begin
   inherited;
+  ResultReplay.Clear;
   JokerOriginal := nil;
   SyncDuetSingerTheme;
   SetTextInput(ModernKeyboard);
@@ -5084,13 +5086,16 @@ begin
     (TransitionAction in [2, 3]);
 end;
 
-procedure TScreenSong.StartFinishedSong(Song: TSong; var EndPosition: real);
-var PreviewPos: real; Volume: single;
+procedure TScreenSong.StartFinishedSong(Song: TSong; var EndPosition: real; ForResults: boolean);
+var PreviewPos, OriginalLength: real; Volume: single; UseMix: boolean;
 begin
   if (Song = nil) or Song.Main or not AudioPlayback.Finished or
      SuppressTransitionPreview(Song) then Exit;
   // No opened song means there was no ended stream to resume.
-  if AudioPlayback.Length <= 0 then Exit;
+  OriginalLength := AudioPlayback.Length;
+  if OriginalLength <= 0 then Exit;
+  UseMix := ForResults and (Ini.EndedSongAction = 0) and (Ini.PreviewVolume <> 0);
+  if UseMix and ResultReplay.DeferPreview then Exit;
   EndPosition := 0;
   TransitionPreviewEnd := 0;
   TransitionSong := Song;
@@ -5103,10 +5108,15 @@ begin
   end;
   SoundLib.PauseBgMusic;
   if (TransitionAction = 2) or (Ini.PreviewVolume = 0) then Exit;
-  if not AudioPlayback.Open(Song.Path.Append(Song.Audio), nil) then Exit;
-  PreviewPos := 0;
-  if TransitionAction = 0 then
-    Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, EndPosition);
+  if UseMix and ResultReplay.OpenMix then
+    Song.GetPreviewRange(OriginalLength, PreviewPos, EndPosition)
+  else
+  begin
+    if not AudioPlayback.Open(Song.Path.Append(Song.Audio), nil) then Exit;
+    PreviewPos := 0;
+    if TransitionAction = 0 then
+      Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, EndPosition);
+  end;
   TransitionPreviewEnd := EndPosition;
   AudioPlayback.Position := PreviewPos;
   Volume := EnsureRange(Ini.PreviewVolume, 0, 100) / 100;

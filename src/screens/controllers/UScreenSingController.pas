@@ -1376,10 +1376,8 @@ begin
     AudioPlayback.FadeIn(CurrentSong.Medley.FadeIn_time, 1.0)
   else
     AudioPlayback.Play();
-  if (Ini.LineReplay = 2) and (ScreenSong.Mode = smNormal) and not Party.bPartyGame and
+  if (Ini.RecordMix = 1) and (ScreenSong.Mode = smNormal) and not Party.bPartyGame and
      not ScreenContinuousPlayback.Session.Active and not LyricsState.Tempo.Active and
-     ((Params.Song.IsSet and Params.ShowScores) or
-      (not Params.Song.IsSet and ScreenContinuousPlayback.ManualResults)) and
      (AudioPlayback.Length > 0) and (AudioPlayback.Length <= MaxReplaySeconds) then
   begin
     Recording := false;
@@ -2944,8 +2942,6 @@ begin
         Party.CallAfterSing
       else
       begin
-        if (Ini.LineReplay > 0) and (ScreenSong.Mode = smNormal) and PerformanceComplete then
-          ResultReplay.Prepare;
         PrepareScoreScreen;
         FadeTo(@ScreenScore);
       end;

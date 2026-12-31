@@ -228,7 +228,7 @@ type
       ClickSound:     integer;
       ThresholdIndex: integer;
       AudioOutputBufferSizeIndex: integer;
-      LineReplay: integer;
+      RecordMix: integer;
       VoicePassthrough: integer;
 
       AudioVolume:    integer;
@@ -433,7 +433,6 @@ const
   IThreshold:        array[0..7] of UTF8String  = ('5%', '10%', '15%', '20%', '25%', '30%', '40%', '60%');
   IThresholdVals:    array[0..7] of single      = (0.05, 0.10, 0.15,  0.20,  0.25,  0.30,  0.40,  0.60);
 
-  ILineReplay: array[0..2] of UTF8String = ('Off', 'Lines', 'Microphones');
   IVoicePassthrough: array[0..1] of UTF8String  = ('Off', 'On');
 
 const
@@ -2281,7 +2280,7 @@ begin
   PreviewFading := ReadArrayIndex(IPreviewFading, IniFile, 'Sound', 'PreviewFading', 3);
 
   //AudioRepeat aka VoicePassthrough
-  LineReplay := ReadArrayIndex(ILineReplay, IniFile, 'Sound', 'LineReplay', 0);
+  RecordMix := ReadArrayIndex(IVoicePassthrough, IniFile, 'Sound', 'RecordMix', 0);
   VoicePassthrough := ReadArrayIndex(IVoicePassthrough, IniFile, 'Sound', 'VoicePassthrough', 0);
 
   // Lyrics Font
@@ -2556,7 +2555,7 @@ begin
 
 
     // VoicePasstrough
-    IniFile.WriteString('Sound', 'LineReplay', ILineReplay[LineReplay]);
+    IniFile.WriteString('Sound', 'RecordMix', IVoicePassthrough[RecordMix]);
     IniFile.WriteString('Sound', 'VoicePassthrough', IVoicePassthrough[VoicePassthrough]);
 
     // Lyrics Font

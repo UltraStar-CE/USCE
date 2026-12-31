@@ -1,33 +1,25 @@
 unit UResultReplay;
 
 {$mode delphi}
-{$modeswitch advancedrecords}
 
 interface
 
-uses UReplayPCM, UReplayMix;
+uses UReplayMix;
 
 type
-  TLineExcerpt = record
-    First, Last: double;
-  end;
-
   TResultReplay = record
   private
-    Best, Weak: TLineExcerpt;
-    Take: TVoiceMix;
     Worker: TReplayMix;
-    Pending: integer;
-    Playing: boolean;
-    Status: UTF8String;
-    StatusUntil: QWord;
-    procedure ChooseLines;
+    Playing, Pending: boolean;
+    function SavePair: UTF8String;
   public
-    procedure Clear;
     procedure Prepare;
-    function Hint: UTF8String;
-    procedure Request(Key: integer);
+    procedure Clear;
+    function DeferPreview: boolean;
+    function OpenMix: boolean;
     procedure Update(var PreviewEnd: real);
+    function HandleSave(Key: cardinal; PressedDown, Repeated: boolean): boolean;
+    function Hint: UTF8String;
   end;
 
 var
@@ -35,138 +27,108 @@ var
 
 implementation
 
-uses SysUtils, Math, SDL2, UPath, ULanguage, UNote, USong, UMusic;
+uses SysUtils, SDL2, UPath, ULanguage, UNote, UMusic, UReplayPCM, UPlatform,
+  UGraphic, UDisplay, UShortcutKeys;
 
 procedure TResultReplay.Clear;
 begin
-  DiscardTake;
-  if Assigned(Worker) then
-  begin
-    Worker.Terminate;
-    Worker.WaitFor;
-  end;
+  Pending := false;
+  if Worker = nil then Exit;
+  Worker.Terminate;
+  Worker.WaitFor;
   if Playing then AudioPlayback.Close;
-  FreeAndNil(Worker);
-  Take := nil;
   Playing := false;
-  Pending := 0;
-  Status := '';
-  Best := Default(TLineExcerpt);
-  Weak := Best;
-end;
-
-procedure TResultReplay.ChooseLines;
-var
-  Track, I: integer;
-  Points, Highest, Lowest: real;
-  Clip: TLineExcerpt;
-begin
-  Track := Player[0].Track;
-  if (Track < 0) or (Track > High(CurrentSong.Tracks)) then Exit;
-  Highest := -1;
-  Lowest := MaxDouble;
-  for I := 0 to CurrentSong.Tracks[Track].High do
-    with CurrentSong.Tracks[Track].Lines[I] do
-    begin
-      if (ScoreValue <= 0) or (Length(Notes) = 0) or
-         not GetPlayerSentenceScore(0, Track, I, Points) then Continue;
-      Points := Points / ScoreValue;
-      Clip.First := Max(0.0, GetTimeFromBeat(Notes[0].StartBeat) - 0.6);
-      Clip.Last := GetTimeFromBeat(EndBeat) + 0.6;
-      if Points > Highest then
-      begin
-        Best := Clip;
-        Highest := Points;
-      end;
-      if Points <= Lowest then
-      begin
-        Weak := Clip;
-        Lowest := Points;
-      end;
-    end;
-  if Weak.First = Best.First then Weak.Last := 0;
+  FreeAndNil(Worker);
 end;
 
 procedure TResultReplay.Prepare;
+var Take: TVoiceMix; Backing: IPath;
 begin
+  // OnShow runs before the outgoing screen's OnHide, including a direct
+  // transition from singing to highscores. Keep the same mix across both.
+  if Assigned(Worker) then Exit;
   Take := EndTake;
-  if PlayersPlay = 1 then ChooseLines;
+  if Take = nil then Exit;
+  Backing := nil;
+  if Assigned(CurrentSong.Karaoke) and (CurrentSong.Karaoke <> PATH_NONE) then
+    Backing := CurrentSong.Path.Append(CurrentSong.Karaoke);
+  Worker := TReplayMix.Create(Backing, CurrentSong.Path.Append(CurrentSong.Audio), Take);
+end;
+
+function TResultReplay.DeferPreview: boolean;
+begin
+  Pending := Assigned(Worker) and not Worker.Finished;
+  Result := Pending;
+end;
+
+function TResultReplay.OpenMix: boolean;
+begin
+  Result := Assigned(Worker) and Worker.Finished and (Worker.Wave <> nil) and
+    AudioPlayback.Open(Path('replay.wav'), nil, Worker.Wave);
+  Playing := Result;
+end;
+
+procedure TResultReplay.Update(var PreviewEnd: real);
+begin
+  // Only retry a preview that was already due at the screen transition.
+  // Never poll for the end of the original song to trigger a new preview.
+  if Pending and Worker.Finished then
+  begin
+    Pending := false;
+    ScreenSong.StartFinishedSong(CurrentSong, PreviewEnd, true);
+  end;
 end;
 
 function TResultReplay.Hint: UTF8String;
 begin
-  if (Status <> '') and ((Pending <> 0) or (GetTickCount64 < StatusUntil)) then Exit(Status);
+  if Worker = nil then Exit('');
+  if Worker.Finished and (Worker.Wave = nil) then Exit(Language.Translate('REPLAY_FAILED'));
+  Result := Language.Translate('REPLAY_SAVE');
+end;
+
+function TResultReplay.SavePair: UTF8String;
+var Folder, Audio, Image: IPath; Stem: UTF8String;
+begin
   Result := '';
-  if Best.Last > 0 then Result := 'F6 ' + Language.Translate('REPLAY_BEST');
-  if Weak.Last > 0 then Result := Result + '   F7 ' + Language.Translate('REPLAY_PRACTICE');
-  if (Take <> nil) or Assigned(Worker) then
-    Result := Trim(Result + '   F8 ' + Language.Translate('REPLAY_MIX') +
-      '   F9 ' + Language.Translate('REPLAY_SAVE'));
-end;
-
-procedure TResultReplay.Request(Key: integer);
-var Backing: IPath;
-begin
-  if (Pending <> 0) or ((Key = SDLK_F6) and (Best.Last <= 0)) or
-    ((Key = SDLK_F7) and (Weak.Last <= 0)) or
-    ((Key >= SDLK_F8) and (Take = nil) and not Assigned(Worker)) then Exit;
-  if Take <> nil then
-  begin
-    Backing := nil;
-    if Assigned(CurrentSong.Karaoke) and (CurrentSong.Karaoke <> PATH_NONE) then
-      Backing := CurrentSong.Path.Append(CurrentSong.Karaoke);
-    Worker := TReplayMix.Create(Backing, CurrentSong.Path.Append(CurrentSong.Audio), Take);
-    Take := nil;
-  end;
-  Pending := Key;
-  Status := Language.Translate('REPLAY_PREPARING');
-end;
-
-procedure TResultReplay.Update(var PreviewEnd: real);
-var
-  Clip: TLineExcerpt;
-  Saved: UTF8String;
-  Key: integer;
-begin
-  if Pending = 0 then Exit;
-  if Assigned(Worker) then
-  begin
-    if not Worker.Finished then Exit;
-    Worker.WaitFor;
-  end;
-  StatusUntil := GetTickCount64 + 4000;
-  Key := Pending;
-  Pending := 0;
-  Status := Language.Translate('REPLAY_FAILED');
-  if Assigned(Worker) and (Worker.Wave = nil) then Exit;
-  if Key = SDLK_F9 then
-  begin
-    Status := Language.Translate('REPLAY_SAVE_FAILED');
-    try
-      Saved := Worker.Save;
-      if Saved <> '' then Status := Language.Translate('REPLAY_SAVED') + ' Replays/' +
-        ExtractFileName(ExtractFileDir(Saved)) + '/mix.wav';
-    except
-      on E: Exception do Exit;
+  Worker.WaitFor;
+  if Worker.Wave = nil then Exit;
+  Folder := Platform.GetGameUserPath.Append('Replays');
+  if not Folder.CreateDirectory(true) then Exit;
+  // Reserve a new directory so a second save cannot overwrite a pair.
+  Stem := FormatDateTime('yyyy-mm-dd_hh-nn-ss-zzz', Now);
+  Folder := Folder.Append(Stem);
+  if not Folder.CreateDirectory then Exit;
+  Audio := Folder.Append(Stem + '.wav');
+  Image := Folder.Append(Stem + '.jpg');
+  try
+    if not Display.WriteScreenshot(Image) then Exit;
+    Worker.Save(Audio);
+    Result := Stem;
+  finally
+    if Result = '' then
+    begin
+      if Image.IsFile then Image.DeleteFile;
+      if Audio.IsFile then Audio.DeleteFile;
     end;
-    Exit;
   end;
-  Clip := Default(TLineExcerpt);
-  if Key = SDLK_F6 then Clip := Best;
-  if Key = SDLK_F7 then Clip := Weak;
-  AudioPlayback.Stop;
-  PreviewEnd := 0;
-  if Assigned(Worker) then
-  begin
-    if not AudioPlayback.Open(Path('replay.wav'), nil, Worker.Wave) then Exit;
-  end
-  else if not AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil) then Exit;
-  Playing := true;
-  PreviewEnd := Clip.Last;
-  AudioPlayback.Position := Clip.First;
-  AudioPlayback.SetVolume(1.0);
-  AudioPlayback.Play;
-  Status := '';
+end;
+
+function TResultReplay.HandleSave(Key: cardinal; PressedDown, Repeated: boolean): boolean;
+var Stem: UTF8String;
+begin
+  Result := Assigned(Worker) and (Key = SDLK_S) and
+    ((ShortcutModState and KMOD_CTRL) <> 0) and
+    ((ShortcutModState and (KMOD_SHIFT or KMOD_ALT)) = 0);
+  if not Result or not PressedDown or Repeated or (Display.NextScreen <> nil) then Exit;
+  try
+    Stem := SavePair;
+  except
+    on E: Exception do Stem := '';
+  end;
+  if Stem = '' then
+    Display.ShowScreenshotNotice(Language.Translate('REPLAY_SAVE_FAILED'))
+  else
+    Display.ShowScreenshotNotice(Language.Translate('REPLAY_SAVED') + '  Replays/' + Stem);
 end;
 
 end.
