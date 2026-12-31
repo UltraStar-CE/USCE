@@ -1186,8 +1186,11 @@ var
         Round(LyricsState.Tempo.ToPlayback(LyricsState.FrameTime) * 1000000);
       if not Screen.ScoringTailActive then
         CurrentSound.ProbePhoneTiming(PlayerIndex, LyricsState.FrameHostUs, OriginUs);
-      // Even at startup or while reconnecting, wait for the requested
-      // timestamp. A FIFO head cannot substitute for a missing beat.
+      // Legacy companions deliver only a live FIFO. Require actual unstamped
+      // samples for this singer, not merely a missing timestamp during startup.
+      if not Ready and (CaptureOffsetMs = UnavailablePhoneCaptureOffset) and
+         CurrentSound.HasUnstampedPhonePcm(Id) and
+         not RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, Id) then Exit;
       CaptureOffsetMs := Baseline;
       TimingWaitMs := WaitMs;
       if Ready then CaptureOffsetMs := BaseMs + ShiftMs;
@@ -1237,16 +1240,11 @@ var
   end;
 
   // Window previews and scoring must agree on overlaps, medleys, tempo and short notes.
-  procedure SelectBeatWindow(Beat: integer; DisplayOnly: boolean = false);
+  procedure SelectBeatWindow(Beat: integer);
   var SentenceIndex, LineFragmentIndex, FirstLine, LastLine: integer;
   begin
     FirstLine := SentenceMin;
     LastLine := SentenceMax;
-    if DisplayOnly then
-    begin
-      FirstLine := Max(FirstLine, CurrentSong.Tracks[CP].CurrentLine);
-      LastLine := Min(LastLine, CurrentSong.Tracks[CP].CurrentLine);
-    end;
     // check for an active note at the current time defined in the lyrics
     NoteAvailable := false;
     SentenceDetected := SentenceMin;
@@ -1354,7 +1352,12 @@ var
     with Player[PlayerIndex].LiveTrace do
     begin
       First := Max(Player[PlayerIndex].DetectionBeat + 1, Screen.ScoringSeekStartBeat);
-      Last := Min(Floor(Player[PlayerIndex].DrawBeat), LastPracticeBeat);
+      // Do not let speculative reads wrap over the oldest unscored beat.
+      Last := Min(Min(Floor(Player[PlayerIndex].DrawBeat), LastPracticeBeat),
+        Int64(First) + RecoveryBeatSlots - 1);
+      with CurrentSong.Tracks[CP] do
+        if (CurrentLine >= 0) and (CurrentLine < Length(Lines)) then
+          First := Max(First, Lines[CurrentLine].StartBeat);
       if not ScoreWhenReady or SlotAbsent or Screen.ScoringTailActive or
          not CurrentSound.PhoneTiming.Ready or (Last < First) then
       begin
@@ -1382,7 +1385,14 @@ var
       Tolerance := HitTolerance;
       for Beat := LastBeat + 1 to Last do
       begin
-        SelectBeatWindow(Beat, true);
+        // Use the scoring resolver even across overlaps. A display-only
+        // gap request must never replace a pending note from another line.
+        SelectBeatWindow(Beat);
+        if NoteAvailable and (SentenceDetected <> CurrentSong.Tracks[CP].CurrentLine) then
+        begin
+          LastBeat := Beat;
+          Continue;
+        end;
         if Assigned(CurrentLineFragment) or ((Ini.PitchTrace <> 0) and Player[PlayerIndex].HasLastSungTone) then
         begin
           if not CurrentSound.ReadPhoneTrace(PlayerIndex, Beat, CaptureCenterForBeat(Beat),
@@ -1476,7 +1486,7 @@ begin
         ClearUnsampledScoredBeats(Screen, PlayerIndex, CP, Screen.ScoringSeekStartBeat,
           Min(Player[PlayerIndex].DetectionBeat, LastPracticeBeat));
       end;
-      if ScoreWhenReady then
+      if ScoreWhenReady or CurrentSound.HasUnstampedPhonePcm(RemoteInputProcessor.AssignedPlayerId(PlayerIndex)) then
         Player[PlayerIndex].DetectionDelay := PlayerDelayMs;
       DelayBeats := DelayInBeats(Player[PlayerIndex].DetectionDelay, true);
       PlayerOldBeat := Player[PlayerIndex].DetectionBeat;
@@ -1511,6 +1521,7 @@ begin
           for PreviewBeat := Max(FirstBeatToAnalyze, Floor(Player[PlayerIndex].DrawBeat)-1)
             to Min(LastPracticeBeat, Floor(Player[PlayerIndex].DrawBeat)+3) do
           begin
+            if Int64(PreviewBeat) - FirstBeatToAnalyze >= RecoveryBeatSlots then Break;
             SelectBeatWindow(PreviewBeat);
             CurrentSound.RecoverPhoneWindow(PlayerIndex, PreviewBeat, CaptureCenterForBeat(PreviewBeat),
               LyricsState.FrameHostUs, WindowSamples, MeasurePhoneBoost, true);

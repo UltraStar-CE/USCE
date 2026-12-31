@@ -36,7 +36,9 @@ static void pitchTransport() {
   Json plan = {{"type","audio.pitch.window"},{"beat",14},{"slot",2},
     {"playerId","owner"},{"targetEndUs",300000},{"count",4096}};
   assert(link.prepare(plan, 100000));
-  assert(plan.at("requestId") < 0);
+  assert(plan.at("requestId") == -1);
+  // An unsigned out-of-range ack must not cancel the negative window ID.
+  link.accept({{"type","audio.pitch.ack"},{"seq",UINT64_MAX}});
   Json reply = {{"type","audio.pitch.prepared"},{"beat",14},{"targetEndUs",300000},
     {"requestId",plan.at("requestId")},{"valid",true},{"aboveHalf",true},
     {"gate",3},{"toneAbs",33},{"recoverableTone",9},{"peak",30000},{"hash",123},

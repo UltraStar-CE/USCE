@@ -361,6 +361,13 @@ begin
     if PressedDown and not Repeated then
       case PressedKey of
         SDLK_ESCAPE: CancelMicCheck;
+        SDLK_SPACE:
+          begin
+            ScreenName.CloseDelayMeasurement;
+            AudioInputProcessor.SkipMicDelays(PlayersPlay);
+            FCalibrating := false;
+            StartLoadedSong;
+          end;
         SDLK_RETURN, SDLK_KP_ENTER:
           if ScreenName.ConfirmRequiredDelays then
           begin
@@ -1239,15 +1246,16 @@ begin
   // Gate every start here, including songs advanced by the queue.
   if FCalibrating then Exit;
   Missing := AudioInputProcessor.MissingMicDelays(PlayersPlay);
-  if Missing <> 0 then
+  if (Missing <> 0) and (Ini.SfxVolume <> 0) and (Ini.MaxFramerateGet >= 30) then
   begin
     // Keep the test tones out of voice passthrough and saved takes.
     for PlayerIndex := 0 to PlayersPlay - 1 do
       AudioInputProcessor.Sound[PlayerIndex].MonitorOnly := true;
     ScreenName.StartDelayMeasurement(Missing);
     FCalibrating := ScreenName.DelayMeasurementOpen;
-    if not FCalibrating then CancelMicCheck;
-    Exit;
+    if FCalibrating then Exit;
+    // An unavailable test output must not prevent ordinary playback.
+    AudioInputProcessor.SkipMicDelays(PlayersPlay);
   end;
   // hide cursor on singscreen show
   Display.SetCursor;

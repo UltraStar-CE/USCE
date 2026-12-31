@@ -85,7 +85,7 @@ type
       fToneCandidates: array[0..MaxToneCandidates-1] of TToneCandidate;
       fToneCandidateCount: integer;
       PhoneGates: array of Byte;
-      FPhoneOwner: UTF8String;
+      FPhoneOwner, FUnstampedOwner: UTF8String;
       FPhoneSamples: integer;
       FPhoneCursor: TPhoneCursor;
       FPhonePeak: integer;
@@ -170,6 +170,7 @@ type
         PlayerIndex: integer = -1; Beat: integer = -1); overload;
       function AnalyzeLocalWindow(CenterUs: int64; Count: integer; out WaitUntilUs: int64): boolean;
       function HasLocalCapture: boolean;
+      function HasUnstampedPhonePcm(const Owner: UTF8String): boolean;
       function ReadPhoneTrace(PlayerIndex, Beat: integer; CenterUs: int64; Count: integer;
         MeasureBoost: boolean; out Pitch: integer): boolean;
       function NeedsPhonePreview(PlayerIndex, Beat: integer): boolean;
@@ -230,6 +231,7 @@ type
   TAudioInputProcessor = class
     private
       WarnedDevices: TStringList;
+      SkippedMicKeys: array[0..UIni.IMaxPlayerCount-1] of string;
     public
       Sound:  array of TCaptureBuffer; // sound-buffers for every player
       DeviceList: array of TAudioInputDevice;
@@ -240,6 +242,7 @@ type
       procedure UpdateInputDeviceConfig;
       function PhysicalMicKey(Slot: integer): string;
       function MissingMicDelays(Count: integer): cardinal;
+      procedure SkipMicDelays(Count: integer);
       procedure RememberPhoneDelays;
 
       {**
@@ -397,7 +400,11 @@ begin
     ExpectedOwner := '';
     if Assigned(Party) then ExpectedOwner := Party.TeamSingerPhoneId(I);
     CheckedOwner := ExpectedOwner;
-    if (CheckedOwner = '') and PhoneAudio.SupportsOwnerChecks then
+    // Only the owner-checked poll returns the actual capture cursor. A zero
+    // cursor from an unbound poll is not evidence that the sender is legacy.
+    if (CheckedOwner = '') and PhoneAudio.SupportsPitchCursor then
+      CheckedOwner := RemoteInputProcessor.AssignedPlayerId(I)
+    else if (CheckedOwner = '') and PhoneAudio.SupportsOwnerChecks then
       CheckedOwner := RemoteBridgeIPC.PitchDebugOwner(I);
     Count := PhoneAudio.Poll(@Samples[0], Length(Samples), I, Generation, @Gates[0], CheckedOwner, @Cursor);
     if (Count < 0) and (CheckedOwner <> ExpectedOwner) then
@@ -443,6 +450,9 @@ begin
       Capture.SubmitPhonePcm(@Samples[0], Count, @Gates[0], CheckedOwner);
       Capture.PhoneCaptureGeneration := Generation;
       Capture.FPhoneCursor := Cursor;
+      // The FIFO can also belong to a phone without comparison diagnostics.
+      if (CheckedOwner = Owner) and (Cursor.Epoch = 0) then Capture.FUnstampedOwner := Owner
+      else Capture.FUnstampedOwner := '';
       PhoneInputLastSamples[I] := GetTickCount64;
       PhoneInputWasLive[I] := true;
     end
@@ -625,6 +635,7 @@ begin
   FLocalBlockUs := 0;
   FLocalSamples := 0;
   FPhoneOwner := '';
+  FUnstampedOwner := '';
   FPhoneSamples := 0;
   FPhonePeak := 0;
   SetLength(PhoneGates, 0);
@@ -732,6 +743,11 @@ begin
   Result := 1;
   if (FLocalCaptureEndUs > 0) and (Ini.MicBoost in [0..3]) then
     Result := 1 shl Ini.MicBoost;
+end;
+
+function TCaptureBuffer.HasUnstampedPhonePcm(const Owner: UTF8String): boolean;
+begin
+  Result := (Owner <> '') and (FUnstampedOwner = Owner);
 end;
 
 function TCaptureBuffer.HasLocalCapture: boolean;
@@ -1005,7 +1021,7 @@ begin
         if RemoteBridgeIPC.CanRecoverPitch(PlayerIndex, Owner, true) then
         begin
           if not RemoteBridgeIPC.RecoverPitch(PlayerIndex, Beat, Count, Owner, Epoch,
-            EndUs, false, Decision) then Continue;
+            EndUs, false, Decision, I) then Continue;
           if Decision.Valid then Pitch := Decision.Tone mod 12;
         end
         else
@@ -1974,8 +1990,20 @@ begin
     Key := PhysicalMicKey(Slot);
     if Key = '' then Continue;
     Sound[Slot].PhysicalDelayMs := Ini.KnownMicDelay(Key);
-    if Sound[Slot].PhysicalDelayMs < 0 then Result := Result or (cardinal(1) shl Slot);
+    if (Sound[Slot].PhysicalDelayMs < 0) and (SkippedMicKeys[Slot] <> Key) then
+      Result := Result or (cardinal(1) shl Slot);
   end;
+end;
+
+procedure TAudioInputProcessor.SkipMicDelays(Count: integer);
+var Slot: integer;
+    Missing: cardinal;
+begin
+  // Only for this launch and route. Leave configured/manual values intact.
+  Missing := MissingMicDelays(Count);
+  for Slot := 0 to High(SkippedMicKeys) do
+    if (Missing and (cardinal(1) shl Slot)) <> 0 then
+      SkippedMicKeys[Slot] := PhysicalMicKey(Slot);
 end;
 
 // Scope the hint to the browser's persistent calibration ID and this host.

@@ -181,20 +181,30 @@ struct Receiver : std::enable_shared_from_this<Receiver> {
     });
     peer->onDataChannel([weak, gen](std::shared_ptr<rtc::DataChannel> dc) {
       if (dc->label() == "usce-pitch-v1") {
-        if (auto self = weak.lock()) {
-          std::lock_guard<std::mutex> lock(self->mutex);
-          if (self->stopped || self->generation != gen || self->pitchChannel) return;
-          self->pitchChannel = dc;
-        }
-        dc->onMessage([weak, gen](rtc::message_variant payload) {
+        auto receiver = weak.lock();
+        if (!receiver) { dc->close(); return; }
+        std::weak_ptr<rtc::DataChannel> source = dc;
+        dc->onMessage([weak, source, gen](rtc::message_variant payload) {
           const auto text = std::get_if<std::string>(&payload);
           if (!text || text->size() > 1024) return;
           if (auto self = weak.lock()) {
             std::lock_guard<std::mutex> lock(self->mutex);
-            if (self->stopped || self->generation != gen) return;
+            if (self->stopped || self->generation != gen || !self->pitchChannel ||
+                self->pitchChannel != source.lock()) return;
             try { self->pitch.accept(Json::parse(*text)); } catch (...) {}
           }
         });
+        // Publish only after installing callbacks. Never close while holding
+        // the receiver mutex, as the transport can call us synchronously.
+        {
+          std::lock_guard<std::mutex> lock(receiver->mutex);
+          if (!receiver->stopped && receiver->generation == gen && !receiver->pitchChannel) {
+            receiver->pitchChannel = dc;
+            return;
+          }
+        }
+        dc->resetCallbacks();
+        dc->close();
         return;
       }
       if (dc->label() != "usce-pcm-v1") { dc->close(); return; }
