@@ -3263,11 +3263,6 @@ begin
       Alpha := 0.7;
 
     ListIcons[I].Update(CatSongs.Song[SongID[I]], Alpha);
-    Text[ListTextArtist[I]].W := Theme.Song.TextArtist.W;
-    if (ListIcons[I].Icons <> []) and (Theme.Song.TextArtist.Align = 0) then
-      Text[ListTextArtist[I]].W := Min(Theme.Song.TextArtist.W,
-        Max(1, ListIcons[I].LeftEdge - Text[ListTextArtist[I]].X - 4));
-
     // Set texts
     Text[ListTextArtist[I]].Alpha := Alpha;
     Text[ListTextArtist[I]].Text := CatSongs.Song[SongID[I]].Artist;
@@ -4404,6 +4399,23 @@ begin
        CatSongs.Song[Interaction].Main and CatSongs.Song[Interaction].Cover.IsUnset then
       DrawSongCoverTile(CatSongs.Song[Interaction], Statics[I].Texture);
   end;
+  // The active scale can change between displays without a selection change.
+  // Refresh only geometry, never restart an active cover or video preview.
+  if HasSelection and not CoverFull then
+    if TSongMenuMode(Ini.SongMenu) = smList then
+    begin
+      for I := 0 to High(ListIcons) do
+      begin
+        ListIcons[I].Layout;
+        ListIcons[I].FitListText(Text[ListTextArtist[I]], Theme.Song.TextArtist);
+        ListIcons[I].FitListText(Text[ListTextTitle[I]], Theme.Song.TextTitle);
+      end;
+    end
+    else
+    begin
+      SongIcons.Layout(Text[TextNumber]);
+      Text[TextYear].X := SongIcons.YearX;
+    end;
   for I := 0 to High(Text) do
   begin
     // Modern search has one visible query in the header, not a duplicate subtitle.
