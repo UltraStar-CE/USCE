@@ -1,12 +1,14 @@
 program Presets;
 {$mode Delphi}{$codepage utf8}
-uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UPath,UFilterPresets,USongs;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UPath,UFilterPresets,USongs,USongFeatures;
 var F:IPath;Store:TFilterPresets;Rows,Loaded:TSongFilterRows;Stream:TBinaryFileStream;Failed:boolean;
 procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.Create(Msg);end;
 begin
  SetMultiByteConversionCodePage(CP_UTF8);F:=Path(UTF8String(ParamStr(1)));
  Store:=TFilterPresets.Create(F);
  SetLength(Rows,3);Rows[0].Kind:=fltArtist;Rows[0].Query:='Grüße, Beatles';Rows[1].Kind:=fltAge;Rows[1].Query:='DE:<=12';Rows[2].Kind:=fltTags;Rows[2].Query:='   live ; fun   ';
+ Check(FeaturePresetQuery('multiple voices, rap',true)='@VOICES, @RAP','case independent features');
+ Check(ParseVoiceCounts('2 - 4 6')=[2,3,4,6],'spaced voice range');
  Store.Save('Kinder ä',Rows);Store.Save('Second',Rows);Store.Free;
  Store:=TFilterPresets.Create(F);Check(Length(Store.Names)=2,'persisted names');Loaded:=Store.Load('Kinder ä');
  Check((Length(Loaded)=3) and (Loaded[0].Query=Rows[0].Query) and (Loaded[1].Kind=fltAge) and (Loaded[2].Query=Rows[2].Query),'exact roundtrip');

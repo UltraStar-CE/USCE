@@ -18,15 +18,36 @@ uses SysUtils;
 
 function ParseVoiceCounts(const Query: UTF8String): TVoiceCounts;
 var
-  I, First, Dash, Lo, Hi, Count: integer;
-  Term: string;
+  I, First, Dash, Lo, Hi, Count, N: integer;
+  Term, Values: UTF8String;
+  Space: boolean;
 begin
   Result := [];
-  First := 1;
-  for I := 1 to Length(Query) + 1 do
-    if (I > Length(Query)) or (Query[I] in [',', ';', ' ']) then
+  // Spaces separate counts except on either side of a range delimiter.
+  SetLength(Values, Length(Query));
+  N := 0;
+  Space := false;
+  for I := 1 to Length(Query) do
+  begin
+    if Query[I] in [' ', #9] then
     begin
-      Term := Copy(Query, First, I - First);
+      Space := true;
+      Continue;
+    end;
+    if Space and (N > 0) and (Values[N] <> '-') and (Query[I] <> '-') then
+    begin
+      Inc(N);
+      Values[N] := ' ';
+    end;
+    Space := false;
+    Inc(N);
+    Values[N] := Query[I];
+  end;
+  First := 1;
+  for I := 1 to N + 1 do
+    if (I > N) or (Values[I] in [',', ';', ' ']) then
+    begin
+      Term := Copy(Values, First, I - First);
       First := I + 1;
       if Term = '' then Continue;
       Dash := Pos('-', Term);
