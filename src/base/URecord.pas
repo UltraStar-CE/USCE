@@ -131,7 +131,6 @@ type
       AnalysisBufferSize: integer; // number of samples of BufferArray to analyze
 
       MonitorOnly: boolean; // level preview: no voice playback or recording
-      LogBuffer:   TMemoryStream;              // full buffer
 
       // pitch detection
       // TODO: remove ToneValid, set Tone/ToneAbs=-1 if invalid instead
@@ -327,6 +326,7 @@ implementation
 uses
   md5,
   fpjson,
+  UReplayPCM,
   UGraphic,
   ULanguage,
   ULog,
@@ -554,7 +554,6 @@ begin
   inherited;
   PhysicalDelayMs := -1;
   PhonePriorMs := -1;
-  LogBuffer := TMemoryStream.Create;
   fAnalysisBufferLock := SDL_CreateMutex();
   SetLength(AnalysisBuffer, CaptureHistorySamples);
   AnalysisBufferSize := CaptureWindowSamples;
@@ -571,7 +570,6 @@ end;
 destructor TCaptureBuffer.Destroy;
 begin
   FreeAndNil(FTimingProbe);
-  FreeAndNil(LogBuffer);
   FreeAndNil(fVoiceStream);
   FreeAndNil(fAudioFormat);
   SDL_UnlockMutex(fAnalysisBufferLock);
@@ -622,8 +620,6 @@ begin
   PhoneCaptureGeneration := 0;
   FPhoneCursor := Default(TPhoneCursor);
   FPreviewOwner := '';
-  if assigned(LogBuffer) then
-    LogBuffer.Clear;
   ResetAnalysis;
 end;
 
@@ -687,6 +683,8 @@ begin
         CaptureEndUs := ExpectedEndUs + EnsureRange(CaptureEndUs - ExpectedEndUs, -1000, 1000);
       FLocalCaptureEndUs := CaptureEndUs;
       FLocalSamples := Min(FLocalSamples + SampleCount, Length(AnalysisBuffer));
+      if AllowRecording and not MonitorOnly and (Ini.LineReplay = 2) then
+        RecordMic(Self, PSmallInt(Buffer), SampleCount, Round(AudioFormat.SampleRate), CaptureEndUs);
     end;
     if SampleCount > Length(AnalysisBuffer) then
     begin
@@ -721,21 +719,11 @@ begin
     UnlockAnalysisBuffer();
   end;
 
-  // Keep unmodified PCM for pitch analysis. Apply the gain to audible and saved output.
+  // Keep unmodified PCM for pitch analysis.
   if MonitorOnly then Exit;
-  if AllowBoost and (Assigned(fVoiceStream) or (Ini.SavePlayback = 1)) then
+  if AllowBoost and Assigned(fVoiceStream) then
     BoostBuffer(Buffer, BufferSize);
   if Assigned(fVoiceStream) then fVoiceStream.WriteData(Buffer, BufferSize);
-
-  // save capture-data to BufferLong if enabled
-  if AllowRecording and (Ini.SavePlayback = 1) then
-  begin
-    // this is just for debugging (approx 15MB per player for a 3min song!!!)
-    // For an in-game replay-mode we need to compress data so we do not
-    // waste that much memory. Maybe ogg-vorbis with voice-preset in fast-mode?
-    // Or we could use a faster but not that efficient lossless compression.
-    LogBuffer.Write(Buffer^, BufferSize);
-  end;
 end;
 
 function TCaptureBuffer.AnalysisGain: integer;

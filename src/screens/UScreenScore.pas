@@ -160,7 +160,6 @@ type
       StaticLevel:          array[1..UIni.IMaxPlayerCount] of integer;
       StaticLevelRound:     array[1..UIni.IMaxPlayerCount] of integer;
 
-      Voice:                integer;
 
       TextRapValue, TextScore_ActualValue: array[1..UIni.IMaxPlayerCount] of integer;
       TextPhrase_ActualValue: array[1..UIni.IMaxPlayerCount] of integer;
@@ -169,13 +168,12 @@ type
       ButtonSend: array[1..3] of integer;
       CurrentRound:          integer;
       StaticNavigate:       integer;
-      TextNavigate:         integer;
+      TextNavigate, TextReplay: integer;
 
       procedure RefreshTexts;
       procedure ResetScores;
 
       procedure StartPreview;
-      procedure StartVoice;
 
       procedure MapPlayersToPosition;
       procedure ApplyPlayerLayout;
@@ -239,6 +237,7 @@ uses
   UGraphic,
   UHelp,
   ULanguage,
+  UResultReplay,
   ULog,
   UMenuList,
   UMenuText,
@@ -722,6 +721,12 @@ begin
     Exit;
   end;
   if ScreenContinuousPlayback.HandlePlaybackKey(PressedKey, PressedDown, Repeated) then Exit;
+  if PressedDown and not Repeated and not ScreenPopupCheck.Visible and
+     (PressedKey >= SDLK_F6) and (PressedKey <= SDLK_F9) then
+  begin
+    ResultReplay.Request(PressedKey);
+    Exit;
+  end;
   if (PressedDown) then
   begin
     // check normal keys
@@ -799,10 +804,7 @@ begin
             AudioPlayback.PlaySound(SoundLib.Change);
             RefreshTexts;
 
-            if not (Ini.SavePlayback=1) then
-              StartPreview
-            else
-              StartVoice;
+            StartPreview;
 
           end
           else
@@ -824,10 +826,7 @@ begin
             AudioPlayback.PlaySound(SoundLib.Change);
             RefreshTexts;
 
-            if not (Ini.SavePlayback=1) then
-              StartPreview
-            else
-              StartVoice;
+            StartPreview;
 
           end
           else
@@ -1100,7 +1099,6 @@ begin
     begin
       ScreenScore.CurrentRound := Previous.CurrentRound;
       ScreenScore.PreviewEnd := Previous.PreviewEnd;
-      ScreenScore.Voice := Previous.Voice;
       ScreenScore.FinishScreenDraw := Previous.FinishScreenDraw;
       ScreenScore.ShowFinish := Previous.ShowFinish;
       ScreenScore.Statics[ScreenScore.StaticNavigate].Visible :=
@@ -1268,6 +1266,10 @@ begin
 
   StaticNavigate := AddStatic(Theme.Score.StaticNavigate);
   TextNavigate := AddText(Theme.Score.TextNavigate);
+  TextReplay := AddText(Theme.Score.TextNavigate);
+  Text[TextReplay].Visible := false;
+  Text[TextReplay].W := Max(1, 790 - Text[TextReplay].X);
+  Text[TextReplay].H := 24;
 
   if Theme.Score.LayoutScreens > 1 then
     LoadSwapTextures;
@@ -1506,13 +1508,7 @@ begin
   ApplyPlayerLayout;
   RefreshTexts;
 
-  if not (Ini.SavePlayback = 1) then
-    StartPreview
-  else
-  begin
-    Voice := -1;
-    StartVoice;
-  end;
+  StartPreview;
 
   EntriesJson := '[';
   for P := 0 to PlayersPlay - 1 do
@@ -1592,6 +1588,8 @@ end;
 
 procedure TScreenScore.OnHide;
 begin
+  ResultReplay.Clear;
+  Text[TextReplay].Visible := false;
   RemoteBridgeIPC.SendJsonMessage(
     '{"type":"audio.stop","protocol":1,"reason":"score_screen_left"}'
   );
@@ -1666,6 +1664,7 @@ end;
 
 function TScreenScore.Draw: boolean;
 var
+  ReplayHint: UTF8String;
   PlayerCounter: integer;
 begin
   if TeamResults then
@@ -1673,6 +1672,11 @@ begin
     DrawTeamResults;
     Exit(true);
   end;
+  ResultReplay.Update(PreviewEnd);
+  ReplayHint := ResultReplay.Hint;
+  Text[TextReplay].Visible := ReplayHint <> '';
+  if Text[TextReplay].Visible and (Text[TextReplay].Text <> ReplayHint) then
+    Text[TextReplay].Text := ReplayHint;
   if (PreviewEnd > 0) and (AudioPlayback.Position >= PreviewEnd) then
   begin
     AudioPlayback.Stop;
@@ -2279,43 +2283,5 @@ begin
       ScreenSong.StartFinishedSong(CatSongs.Song[select], PreviewEnd);
   end;
 end;
-
-procedure TScreenScore.StartVoice;
-begin
-  //Music.Close;
-  //ScreenSong.SongIndex := -1;
-  //changed := false;
-
-  // not implement voice yet
-  {
-  if (ScreenSong.Mode = smMedley) then
-  begin
-    if (CurrentRound<Length(PlaylistMedley.Stats)-1) and (Voice <> CurrentRound)  then
-    begin
-      Voice := CurrentRound;
-      changed := true;
-      SetLength(files, PlaylistMedley.NumPlayer);
-      for I := 0 to High(files) do
-        files[I] := PlaylistMedley.Stats[Voice].Player[I].VoiceFile;
-    end;
-  end else
-  begin
-    Voice := 0;
-    changed := true;
-    SetLength(files, PlayersPlay);
-    for I := 0 to High(files) do
-      files[I] := Player[I].VoiceFile;
-  end;
-
-  if changed then
-  begin
-    Music.VoicesClose;
-    if (Music.VoicesOpen(files)>0) then
-      Music.VoicesPlay;
-  end;
-  }
-
-end;
-
 
 end.

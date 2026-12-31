@@ -132,12 +132,6 @@ type
     //Critical Error (Halt + MessageBox)
     procedure LogCritical(const Msg, Context: string);
     procedure CriticalError(const Text: string);
-
-    // voice
-    procedure LogVoice(SoundNr: integer);
-    // buffer
-    procedure LogBuffer(const buf : Pointer; const bufLength : Integer; const filename : IPath);
-
   end;
 
 procedure DebugWriteln(const aString: String);
@@ -152,9 +146,7 @@ uses
   SysUtils,
   DateUtils,
   UIni,
-  URecord,
   UMain,
-  UMusic,  
   UTime,
   UCommon,
   UCommandLine,
@@ -600,118 +592,6 @@ end;
 procedure TLog.LogCritical(const Msg, Context: string);
 begin
   LogMsg(Msg, Context, LOG_LEVEL_CRITICAL);
-end;
-
-type
-  TRiffChunkID = array[0..3] of byte;
-
-  TRiffChunk = packed record
-    ID: TRiffChunkID;
-    DataSize: cardinal;
-  end;
-
-  TRiffHeader = packed record
-    ChunkInfo: TRiffChunk;
-    RiffType: TRiffChunkID;
-  end;
-
-  TWaveFmtChunk = packed record
-    ChunkInfo: TRiffChunk;
-    FormatTag: word;
-    NumChannels: word;
-    SamplesPerSec: cardinal;
-    AvgBytesPerSec: cardinal;
-    BlockAlign: word;
-    BitsPerSample: word;
-  end;
-
-procedure TLog.LogVoice(SoundNr: integer);
-var
-  Stream: TBinaryFileStream;
-  Prefix: string;
-  FileName: IPath;
-  Num: integer;
-  CaptureBuffer: TCaptureBuffer;
-  Buffer: TMemoryStream;
-  FormatInfo: TAudioFormatInfo;
-  WaveHdr: TRiffHeader;
-  WaveFmt: TWaveFmtChunk;
-  DataChunk: TRiffChunk;
-  UseWavFile: boolean;
-  FileExt: string;
-const
-  RIFF_CHUNK_HDR: TRiffChunkID = (Ord('R'), Ord('I'), Ord('F'), Ord('F'));
-  RIFF_CHUNK_FMT: TRiffChunkID = (Ord('f'), Ord('m'), Ord('t'), Ord(' '));
-  RIFF_CHUNK_DATA: TRiffChunkID = (Ord('d'), Ord('a'), Ord('t'), Ord('a'));
-  RIFF_TYPE_WAVE: TRiffChunkID = (Ord('W'), Ord('A'), Ord('V'), Ord('E'));
-  WAVE_FORMAT_PCM = 1; // PCM (uncompressed)
-begin
-  CaptureBuffer := AudioInputProcessor.Sound[SoundNr];
-  Buffer := CaptureBuffer.LogBuffer;
-  FormatInfo := CaptureBuffer.AudioFormat;
-
-  // not all formats can be stored in a wav-file
-  UseWavFile := (FormatInfo.Format in [asfU8, asfS16, asfS16LSB]);
-
-  // create output filename
-  for Num := 1 to 9999 do begin
-    Prefix := Format('Voice%.4d', [Num]);
-    if (UseWavFile) then
-      FileExt := '.wav'
-    else
-      FileExt := '.raw';
-    FileName := LogPath.Append(Prefix + FileExt);
-    if not FileName.Exists() then
-      break
-  end;
-
-  // open output file
-  Stream := TBinaryFileStream.Create(FileName, fmCreate);
-  
-  // write wav-file header
-  if (UseWavFile) then
-  begin
-    WaveHdr.ChunkInfo.ID := RIFF_CHUNK_HDR;
-    WaveHdr.ChunkInfo.DataSize := (SizeOf(TRiffHeader) - 8) +
-        SizeOf(TWaveFmtChunk) + SizeOf(TRiffChunk) + Buffer.Size;
-    WaveHdr.RiffType := RIFF_TYPE_WAVE;
-    Stream.Write(WaveHdr, SizeOf(TRiffHeader));
-
-    WaveFmt.ChunkInfo.ID := RIFF_CHUNK_FMT;
-    WaveFmt.ChunkInfo.DataSize := SizeOf(TWaveFmtChunk) - 8;
-    WaveFmt.FormatTag := WAVE_FORMAT_PCM;
-    WaveFmt.NumChannels := FormatInfo.Channels;
-    WaveFmt.SamplesPerSec := Round(FormatInfo.SampleRate);
-    WaveFmt.AvgBytesPerSec := Round(FormatInfo.BytesPerSec);
-    WaveFmt.BlockAlign := FormatInfo.FrameSize;
-    WaveFmt.BitsPerSample := FormatInfo.SampleSize * 8;
-    Stream.Write(WaveFmt, SizeOf(TWaveFmtChunk));
-
-    DataChunk.ID := RIFF_CHUNK_DATA;
-    DataChunk.DataSize := Buffer.Size;
-    Stream.Write(DataChunk, SizeOf(TRiffChunk));
-  end;
-
-  Buffer.Seek(0, soBeginning);
-  Stream.CopyFrom(Buffer, Buffer.Size);
-
-  Stream.Free;
-end;
-
-procedure TLog.LogBuffer(const buf: Pointer; const bufLength: Integer; const filename: IPath);
-var
-  f : TBinaryFileStream;
-begin
-  try
-    f := TBinaryFileStream.Create( filename, fmCreate);
-    try
-      f.Write( buf^, bufLength);
-    finally
-      f.Free;
-    end;
-  except on e : Exception do
-    Log.LogError('TLog.LogBuffer: Failed to log buffer into file "' + filename.ToNative + '". ErrMsg: ' + e.Message);
-  end;
 end;
 
 end.

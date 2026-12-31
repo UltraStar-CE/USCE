@@ -321,6 +321,8 @@ uses
   ULog,
   UNote,
   URecord,
+  UReplayPCM,
+  UResultReplay,
   URemoteBridgeIPC,
   URemoteRelayProtocol,
   UAudioCalibrationSessions,
@@ -882,6 +884,7 @@ begin
   SetPerformanceEffects(false, false, false, false);
   SetPerformanceMessage('');
   FPartyHandoff.ResetWarning;
+  DiscardTake;
   Audience.Seek(Position);
   Inc(FPlaybackRevision);
   ResetSungPitchReference;
@@ -1037,6 +1040,7 @@ begin
     Paused := false;
     AnnounceRemoteSongResumed;
   end;
+  SetTakeClock(MonotonicMicroseconds, LyricsState.GetCurrentTime, not Paused);
   if ScreenContinuousPlayback.Session.Active then
     ScreenContinuousPlayback.Session.Paused := Paused;
 end;
@@ -1230,7 +1234,9 @@ var
   KeyOption, J: integer;
   KeyChange: boolean;
   KaraokePath: IPath;
+  Recording: boolean;
 begin
+  ResultReplay.Clear;
   BlockReason := Party.RoundBlockReason;
   if BlockReason <> '' then
   begin
@@ -1370,6 +1376,28 @@ begin
     AudioPlayback.FadeIn(CurrentSong.Medley.FadeIn_time, 1.0)
   else
     AudioPlayback.Play();
+  if (Ini.LineReplay = 2) and (ScreenSong.Mode = smNormal) and not Party.bPartyGame and
+     not ScreenContinuousPlayback.Session.Active and not LyricsState.Tempo.Active and
+     ((Params.Song.IsSet and Params.ShowScores) or
+      (not Params.Song.IsSet and ScreenContinuousPlayback.ManualResults)) and
+     (AudioPlayback.Length > 0) and (AudioPlayback.Length <= MaxReplaySeconds) then
+  begin
+    Recording := false;
+    for PlayerIndex := 0 to PlayersPlay - 1 do
+      if (PlayerIndex <= High(AudioInputProcessor.Sound)) and
+         (PlayerInputSource(PlayerIndex) = pisLocal) then
+      begin
+        if not Recording then BeginTake(AudioPlayback.Length);
+        IncludeMic(AudioInputProcessor.Sound[PlayerIndex],
+          Ini.MicDelay + ConfiguredPlayerDelayMs(PlayerIndex));
+        Recording := true;
+      end;
+    if Recording then
+    begin
+      screenSingViewRef.WriteMessage(Language.Translate('REPLAY_RECORDING'));
+      SetTakeClock(MonotonicMicroseconds, LyricsState.GetCurrentTime, true);
+    end;
+  end;
   AnnounceRemoteSongStarted;
 
   // Send Score
@@ -2497,6 +2525,7 @@ begin
     FCalibrating := false;
     AudioInput.CaptureStop;
   end;
+  DiscardTake;
   RestoreKey;
   Audience.Reset;
   if LyricsState.Tempo.Active then
@@ -2778,18 +2807,6 @@ begin
   // kill all stars and effects
   GoldenRec.KillAll;
 
-  if (PlayersPlay > 0) and (Ini.SavePlayback = 1) then
-  begin
-    Log.BenchmarkStart(0);
-    Log.LogVoice(0);
-    if (PlayersPlay > 1) then
-      Log.LogVoice(1);
-    if (PlayersPlay > 2) then
-      Log.LogVoice(2);
-    Log.BenchmarkEnd(0);
-    Log.LogBenchmark('Creating files', 0);
-  end;
-
   SetFontItalic(false);
 
   if ScreenSong.Mode = smMedley then
@@ -2927,6 +2944,8 @@ begin
         Party.CallAfterSing
       else
       begin
+        if (Ini.LineReplay > 0) and (ScreenSong.Mode = smNormal) and PerformanceComplete then
+          ResultReplay.Prepare;
         PrepareScoreScreen;
         FadeTo(@ScreenScore);
       end;
