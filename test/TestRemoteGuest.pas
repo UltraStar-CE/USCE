@@ -28,6 +28,20 @@ begin
     Check((Guest.Lyrics = '') and not Guest.Paused);
     Guest.Handle('{"type":"host.disconnected"}');
     Check((Guest.Phase = gpFailed) and Guest.Disconnected and not Guest.Controller and (Guest.Scores = ''));
+    Guest.Phase := gpConnecting;
+    Guest.Handle('{"type":"client.joined","playerId":"me","role":"controller","controllerPlayerId":"other"}');
+    Check(Guest.Controller);
+    Guest.Handle('{"type":"game.state","controllerPlayerId":"other"}');
+    Check(Guest.Controller);
+    Guest.Handle('{"type":"game.state","players":[{"playerId":"me","role":"spectator"}]}');
+    Check(not Guest.Controller);
+    Guest.Handle('{"type":"player.assigned","playerId":"other","role":"controller"}');
+    Check(not Guest.Controller);
+    Guest.Handle('{"type":"player.assigned","playerId":"me","role":"controller"}');
+    Check(Guest.Controller);
+    Guest.Phase := gpConnecting;
+    Guest.Handle('{"type":"join.use_default"}');
+    Check((Guest.Phase = gpFailed) and (Guest.ErrorKey = 'REMOTE_VIEW_UNAVAILABLE'));
   finally Guest.Free; end;
   Writeln('Remote guest state tests passed');
 end.

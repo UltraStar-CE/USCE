@@ -391,6 +391,8 @@ end;
 procedure TScreenMain.GuestKey(Key: cardinal);
 var C: char;
 begin
+  if (Key >= SDLK_KP_2) and (Key <= SDLK_KP_9) then Key := SDLK_2 + (Key - SDLK_KP_2);
+  if Key = SDLK_KP_ENTER then Key := SDLK_RETURN;
   if Key = SDLK_ESCAPE then
   begin
     FreeAndNil(Guest);
@@ -466,6 +468,11 @@ begin
     Exit;
   end;
   Guest.Poll;
+  if Guest.ErrorDetail <> '' then
+  begin
+    Log.LogWarn(Guest.ErrorDetail, 'Remote guest');
+    Guest.ErrorDetail := '';
+  end;
   if Guest.Phase = gpJoined then
   begin
     Line(8, 24, Guest.Screen);
@@ -480,7 +487,8 @@ begin
     else Line(46, 34, Guest.Lyrics);
     if Guest.Count = 0 then Line(60, 26, Guest.Scores);
     if Guest.Paused then Line(70, 18, Language.Translate('REMOTE_PAUSED'));
-    if Guest.Controller then Line(81, 16, Language.Translate('REMOTE_KEYS'));
+    if Guest.ReadyToStart then Line(81, 16, Language.Translate('REMOTE_START'))
+    else if Guest.Controller then Line(81, 16, Language.Translate('REMOTE_KEYS'));
     Line(89, 15, Language.Translate('REMOTE_LEAVE'));
   end
   else
@@ -491,7 +499,7 @@ begin
     if Guest.Phase = gpFailed then
     begin
       if Guest.Disconnected then Line(60, 18, Language.Translate('REMOTE_DISCONNECTED'))
-      else Line(60, 18, Language.Translate('REMOTE_FAILED'));
+      else Line(60, 18, Language.Translate(Guest.ErrorKey));
     end;
     if Guest.Phase = gpConnecting then Line(60, 18, Language.Translate('REMOTE_CONNECTING'));
     Line(75, 16, Language.Translate('REMOTE_JOIN_KEYS'));
