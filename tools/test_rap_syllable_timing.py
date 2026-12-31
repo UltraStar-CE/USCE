@@ -55,6 +55,28 @@ class RapSyllableTimingTests(unittest.TestCase):
                 result = compare(EXPECTED, syllable_peaks(audio, RATE), 0.045)
                 self.assertEqual(tuple(map(len, result.values())), expected)
 
+    def test_dense_phrase_with_and_without_leading_silence(self):
+        # The quietest fifth of this phrase still contains voiced sound.
+        samples = [round(9000 * (0.72 - 0.28 * math.cos(2 * math.pi * 5 * i / RATE))
+                         * math.sin(2 * math.pi * 200 * i / RATE)) for i in range(RATE)]
+        for padding in (0, RATE // 2):
+            with self.subTest(padding=padding):
+                times = syllable_peaks([0] * padding + samples, RATE)
+                self.assertEqual(len(times), 5)
+                for i, t in enumerate(times):
+                    self.assertAlmostEqual(t - padding / RATE, 0.10 + 0.20 * i, delta=0.03)
+
+    def test_stronger_vowel_after_a_voiced_consonant(self):
+        samples = []
+        for i in range(RATE):
+            t = i / RATE
+            gain = max(0, min((t - 0.16) * 10, 0.6 - (t - 0.22) * 1.5),
+                       min(0.51 + (t - 0.28) * 7, 1 - (t - 0.35) * 10))
+            samples.append(round(9000 * gain * math.sin(2 * math.pi * 200 * t)))
+        times = syllable_peaks(samples, RATE)
+        self.assertEqual(len(times), 1)
+        self.assertAlmostEqual(times[0], 0.35, delta=0.03)
+
     def test_offsets_are_signed_and_relative_to_clip_start(self):
         result = compare([0.2, 0.5], [0.17, 0.54], 0.05)
         self.assertEqual([match['offset_ms'] for match in result['matches']], [-30.0, 40.0])

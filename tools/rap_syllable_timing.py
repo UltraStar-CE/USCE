@@ -60,10 +60,15 @@ def syllable_peaks(samples, rate):
         math.sqrt(sum(x * x for x in padded[i:i + frame_size]) / frame_size)
         for i in positions
     ]
-    if not energy or not max(energy):
+    maximum = max(energy, default=0)
+    if maximum < 120:
         return []
     noise = sorted(energy)[len(energy) // 5]
-    floor = max(120, 2.5 * noise, 0.12 * max(energy))
+    # Reject nearly constant sound, but allow a trimmed phrase whose
+    # quietest fifth still contains voice rather than room noise.
+    if noise > 0.8 * maximum:
+        return []
+    floor = max(120, min(2.5 * noise, 0.25 * maximum), 0.12 * maximum)
     smooth = [
         statistics.median(energy[max(0, i - 1):i + 2])
         for i in range(len(energy))
@@ -85,18 +90,20 @@ def syllable_peaks(samples, rate):
         time = offset / rate
         # A long vowel can have ripple across its plateau. Keep its strongest
         # peak unless the valley is deep enough relative to both peaks.
-        if peaks and (time - peaks[-1][0] < 0.065 or valley > 0.74 * min(level, peaks[-1][1])):
-            if level <= peaks[-1][1]:
-                continue
+        merged = peaks and (time - peaks[-1][0] < 0.065 or valley > 0.74 * min(level, peaks[-1][1]))
+        if merged and level <= peaks[-1][1]:
+            continue
+        if merged and peaks[-1][1] >= 0.95 * level:
+            # Small gain drift across a sustained vowel keeps its first anchor.
             peaks[-1] = peaks[-1][0], level
         else:
-            # Anchor broad vowels to the leading edge of their peak so a
-            # small gain drift cannot move the timestamp across the hold.
+            # A stronger vowel can supersede a quieter voiced consonant.
+            if merged:
+                peaks.pop()
             start = (plateau_start + i) // 2
             while start and smooth[start - 1] >= 0.95 * level:
                 start -= 1
-            time = start * hop / rate
-            peaks.append((time, level))
+            peaks.append((start * hop / rate, level))
         valley = level
     return [time for time, _ in peaks]
 
