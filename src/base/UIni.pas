@@ -328,6 +328,7 @@ type
       procedure SaveDelays(Slots: cardinal);
       procedure ReloadDelays;
       procedure SaveLevel;
+      procedure SetPlayerColor(Index, Color: integer);
       procedure SavePlayerColors;
       procedure SavePlayerAvatars;
       procedure SavePlayerLevels;
@@ -2080,10 +2081,7 @@ begin
   begin
     // Name
     Name[I] := IniFile.ReadString('Name', 'P'+IntToStr(I+1), 'Player'+IntToStr(I+1));
-    // Color Player
-    PlayerColor[I] := IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), GetDefaultPlayerColor(I));
-    // Initialize session sing colors from the saved player colors so they are usable before the first song
-    SingColor[I] := PlayerColor[I];
+    SetPlayerColor(I, IniFile.ReadInteger('PlayerColor', 'P'+IntToStr(I+1), GetDefaultPlayerColor(I)));
     // Avatar Player
     PlayerAvatar[I] := IniFile.ReadString('PlayerAvatar', 'P'+IntToStr(I+1), '');
     // Level Player
@@ -2872,8 +2870,14 @@ begin
   end;
 end;
 
-procedure TIni.SavePlayerColors;
+// Party and tournament rounds may override SingColor for the session.
+procedure TIni.SetPlayerColor(Index, Color: integer);
+begin
+  PlayerColor[Index] := Color;
+  SingColor[Index] := Color;
+end;
 
+procedure TIni.SavePlayerColors;
 var
   IniFile: TIniFile;
   I: integer;

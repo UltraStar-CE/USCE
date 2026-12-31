@@ -189,7 +189,8 @@ type
       procedure SelectPrev;
 
       procedure PlayerColorButton(K: integer);
-      function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
+      function ColorAvailable(Color, Slot, Count: integer): boolean;
+      function AvailablePlayerColor(Preferred, Slot, Count: integer): integer;
       function ActivePlayerCount: integer;
       function DelayMeasurementOpen: boolean;
       function LocalPlayerCount: integer;
@@ -860,8 +861,7 @@ begin
   begin
     // TODO: is it really necessary for this screen to duplicate all these Ini. arrays?
     Ini.Name[I-1] := PlayerNames[I-1];
-    Ini.PlayerColor[I-1] := Num[I-1];
-    Ini.SingColor[I-1] := Num[I-1];
+    Ini.SetPlayerColor(I-1, Num[I-1]);
     Ini.PlayerLevel[I-1] := PlayerLevel[I-1];
 
     Ini.PlayerAvatar[I-1] := AvatarsMD5[PlayerAvatars[I-1]];
@@ -1438,12 +1438,39 @@ begin
     Result := PlayerNames[Index];
 end;
 
+function TScreenName.ColorAvailable(Color, Slot, Count: integer): boolean;
+var
+  I: integer;
+begin
+  for I := 0 to Count - 1 do
+    if (I <> Slot) and (Num[I] = Color) then Exit(false);
+  Result := true;
+end;
+
+function TScreenName.AvailablePlayerColor(Preferred, Slot, Count: integer): integer;
+var
+  I: integer;
+begin
+  Result := Preferred;
+  if (Result < 1) or (Result > Length(IPlayerColorTranslated)) then Result := 1;
+  for I := 1 to Length(IPlayerColorTranslated) do
+  begin
+    if ColorAvailable(Result, Slot, Count) then Exit;
+    Result := Result mod Length(IPlayerColorTranslated) + 1;
+  end;
+end;
+
+procedure TintPlayerTexture(Texture: TTexture; const Color: TRGB);
+begin
+  Texture.ColR := Color.R;
+  Texture.ColG := Color.G;
+  Texture.ColB := Color.B;
+end;
+
 procedure TScreenName.RefreshPlayers();
 var
   Count, I: integer;
-  DesCol: TRGB;
 begin
-
   UpdateAssignedPlayers(true);
   Count := SelectedPlayerCount;
   for I := 0 to High(Theme.Name.Text) do
@@ -1461,16 +1488,8 @@ begin
   begin
     ApplyPlayerSelectLayout(I, Count);
 
-    if (Ini.PlayerColor[I] > 0) then
-      Num[I] := NoRepeatColors(Ini.PlayerColor[I], I, 1)
-    else
-      Num[I] := NoRepeatColors(1, I, 1);
-
-    DesCol := GetPlayerColor(Num[I]);
-
-    Statics[PlayerCurrent[I]].Texture.ColR := DesCol.R;
-    Statics[PlayerCurrent[I]].Texture.ColG := DesCol.G;
-    Statics[PlayerCurrent[I]].Texture.ColB := DesCol.B;
+    Num[I] := AvailablePlayerColor(Ini.PlayerColor[I], I, Count);
+    TintPlayerTexture(Statics[PlayerCurrent[I]].Texture, GetPlayerColor(Num[I]));
   end;
 
   for I := 0 to UIni.IMaxPlayerCount-1 do
@@ -1569,8 +1588,7 @@ end;
 procedure TScreenName.RefreshProfile();
 var
   ITmp: array of UTF8String;
-  Count, Max, I, J, Index: integer;
-  Used: boolean;
+  Count, I, Index: integer;
 begin
   if SelectedPlayerCount = 0 then Exit;
   Button[PlayerName].Visible := not IsRosterGap(PlayerIndex);
@@ -1591,34 +1609,18 @@ begin
 
   PlayerColorButton(Num[PlayerIndex]);
 
-  Max := Length(IPlayerColorTranslated) - Count + 1;
-  SetLength(ITmp, Max);
-
-  APlayerColor := nil;
-  SetLength(APlayerColor, Max);
-
+  SetLength(ITmp, Length(IPlayerColorTranslated));
+  SetLength(APlayerColor, Length(ITmp));
   Index := 0;
-  for I := 0 to High(IPlayerColorTranslated) do      //for every color
-  begin
-    Used := false;
-
-    for J := 0 to Count -1 do      //for every active player
-    begin
-      if (Num[J] - 1 = I) and (J <> PlayerIndex) then   //check if color is already used for not current player
-      begin
-        Used := true;
-        break;
-      end;
-    end;
-
-    if not (Used) then
+  for I := 0 to High(IPlayerColorTranslated) do
+    if ColorAvailable(I + 1, PlayerIndex, Count) then
     begin
       ITmp[Index] := IPlayerColorTranslated[I];
       APlayerColor[Index] := I + 1;
-      Index := Index + 1;
+      Inc(Index);
     end;
-  end;
-
+  SetLength(ITmp, Index);
+  SetLength(APlayerColor, Index);
   UpdateSelectSlideOptions(PlayerColor, ITmp, ColorIndex);
 
   for I := 0 to High(APlayerColor) do
@@ -1639,104 +1641,49 @@ begin
 
 end;
 
-function TScreenName.NoRepeatColors(ColorP:integer; Interaction:integer; Pos:integer):integer;
-var
-  Z, Count:integer;
-begin
-  Count := SelectedPlayerCount;
-
-  if (ColorP > Length(IPlayerColorTranslated)) then
-    ColorP := NoRepeatColors(1, Interaction, Pos);
-
-  if (ColorP <= 0) then
-    ColorP := NoRepeatColors(High(IPlayerColorTranslated), Interaction, Pos);
-
-  for Z := Count -1 downto 0 do
-  begin
-    if (Num[Z] = ColorP) and (Z <> Interaction) then
-      ColorP := NoRepeatColors(ColorP + Pos, Interaction, Pos)
-  end;
-
-  Result := ColorP;
-
-end;
-
 procedure TScreenName.PlayerColorButton(K: integer);
 var
-  Col, DesCol: TRGB;
+  Light, Normal: TRGB;
+
+  procedure TintButton(Index: integer);
+  begin
+    Button[Index].SelectColR := Light.R;
+    Button[Index].SelectColG := Light.G;
+    Button[Index].SelectColB := Light.B;
+    Button[Index].DeselectColR := Normal.R;
+    Button[Index].DeselectColG := Normal.G;
+    Button[Index].DeselectColB := Normal.B;
+  end;
+
+  procedure TintSelector(Index: integer);
+  begin
+    SelectsS[Index].SBGColR := Light.R;
+    SelectsS[Index].SBGColG := Light.G;
+    SelectsS[Index].SBGColB := Light.B;
+    SelectsS[Index].SBGDColR := Normal.R;
+    SelectsS[Index].SBGDColG := Normal.G;
+    SelectsS[Index].SBGDColB := Normal.B;
+  end;
+
 begin
   if SelectedPlayerCount = 0 then Exit;
-
-  Col := GetPlayerLightColor(K);
-
+  Normal := GetPlayerColor(K);
+  TintPlayerTexture(Statics[PlayerCurrent[PlayerIndex]].Texture, Normal);
   if Theme.Name.TintControls then
   begin
-    Button[PlayerName].SelectColR:= Col.R;
-    Button[PlayerName].SelectColG:= Col.G;
-    Button[PlayerName].SelectColB:= Col.B;
-
-    Button[PlayerAvatar].SelectColR:= Col.R;
-    Button[PlayerAvatar].SelectColG:= Col.G;
-    Button[PlayerAvatar].SelectColB:= Col.B;
-
-    SelectsS[PlayerColor].SBGColR:= Col.R;
-    SelectsS[PlayerColor].SBGColG:= Col.G;
-    SelectsS[PlayerColor].SBGColB:= Col.B;
-
-    SelectsS[PlayerSelectLevel].SBGColR:= Col.R;
-    SelectsS[PlayerSelectLevel].SBGColG:= Col.G;
-    SelectsS[PlayerSelectLevel].SBGColB:= Col.B;
-    SelectsS[PlayerSelectVoice].SBGColR := Col.R;
-    SelectsS[PlayerSelectVoice].SBGColG := Col.G;
-    SelectsS[PlayerSelectVoice].SBGColB := Col.B;
-    SelectsS[PlayerMic].SBGColR := Col.R;
-    SelectsS[PlayerMic].SBGColG := Col.G;
-    SelectsS[PlayerMic].SBGColB := Col.B;
-
-  end;
-  DesCol := GetPlayerColor(K);
-
-  Statics[PlayerCurrent[PlayerIndex]].Texture.ColR := DesCol.R;
-  Statics[PlayerCurrent[PlayerIndex]].Texture.ColG := DesCol.G;
-  Statics[PlayerCurrent[PlayerIndex]].Texture.ColB := DesCol.B;
-
-  if Theme.Name.TintControls then
-  begin
-    Button[PlayerName].DeselectColR:= DesCol.R;
-    Button[PlayerName].DeselectColG:= DesCol.G;
-    Button[PlayerName].DeselectColB:= DesCol.B;
-
-    Button[PlayerAvatar].DeselectColR:= DesCol.R;
-    Button[PlayerAvatar].DeselectColG:= DesCol.G;
-    Button[PlayerAvatar].DeselectColB:= DesCol.B;
-
-    SelectsS[PlayerColor].SBGDColR := DesCol.R;
-    SelectsS[PlayerColor].SBGDColG:= DesCol.G;
-    SelectsS[PlayerColor].SBGDColB:= DesCol.B;
-
-    SelectsS[PlayerSelectLevel].SBGDColR := DesCol.R;
-    SelectsS[PlayerSelectLevel].SBGDColG:= DesCol.G;
-    SelectsS[PlayerSelectLevel].SBGDColB:= DesCol.B;
-    SelectsS[PlayerSelectVoice].SBGDColR := DesCol.R;
-    SelectsS[PlayerSelectVoice].SBGDColG := DesCol.G;
-    SelectsS[PlayerSelectVoice].SBGDColB := DesCol.B;
-    SelectsS[PlayerMic].SBGDColR := DesCol.R;
-    SelectsS[PlayerMic].SBGDColG := DesCol.G;
-    SelectsS[PlayerMic].SBGDColB := DesCol.B;
-
+    Light := GetPlayerLightColor(K);
+    TintButton(PlayerName);
+    TintButton(PlayerAvatar);
+    TintSelector(PlayerColor);
+    TintSelector(PlayerSelectLevel);
+    TintSelector(PlayerSelectVoice);
+    TintSelector(PlayerMic);
   end;
   if Skin.ColorizeDefaultAvatars then
   begin
-    Button[PlayerAvatarButton[0]].Texture.ColR := DesCol.R;
-    Button[PlayerAvatarButton[0]].Texture.ColG := DesCol.G;
-    Button[PlayerAvatarButton[0]].Texture.ColB := DesCol.B;
-  end;
-
-  if (PlayerAvatars[PlayerIndex] = 0) and Skin.ColorizeDefaultAvatars then
-  begin
-    Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColR := DesCol.R;
-    Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColG := DesCol.G;
-    Statics[PlayerCurrentAvatar[PlayerIndex]].Texture.ColB := DesCol.B;
+    TintPlayerTexture(Button[PlayerAvatarButton[0]].Texture, Normal);
+    if PlayerAvatars[PlayerIndex] = 0 then
+      TintPlayerTexture(Statics[PlayerCurrentAvatar[PlayerIndex]].Texture, Normal);
   end;
 
   SelectsS[PlayerColor].SetSelect(false);
@@ -1747,6 +1694,7 @@ begin
   Button[PlayerAvatar].SetSelect(false);
 
   Num[PlayerIndex] := K;
+  // Preview only. Confirming the roster also updates the singing colors.
   Ini.PlayerColor[PlayerIndex] := K;
 end;
 
