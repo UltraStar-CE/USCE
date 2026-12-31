@@ -226,9 +226,9 @@ type
       ClickAssist:    integer;
       SynthTone:      integer;
       ClickSound:     integer;
-      SavePlayback:   integer;
       ThresholdIndex: integer;
       AudioOutputBufferSizeIndex: integer;
+      LineReplay: integer;
       VoicePassthrough: integer;
 
       AudioVolume:    integer;
@@ -429,11 +429,11 @@ const
   IClickSound: array[0..1] of UTF8String = ('Original', 'HiHat');
   ISynthTone: array[0..5] of UTF8String = ('Organ', 'Triangle', 'Piano', 'Sine', 'Square', 'Sawtooth');
   IClickAssist:      array[0..3] of UTF8String  = ('Off', 'On', 'Synth', 'SynthAndClicks');
-  ISavePlayback:     array[0..1] of UTF8String  = ('Off', 'On');
 
   IThreshold:        array[0..7] of UTF8String  = ('5%', '10%', '15%', '20%', '25%', '30%', '40%', '60%');
   IThresholdVals:    array[0..7] of single      = (0.05, 0.10, 0.15,  0.20,  0.25,  0.30,  0.40,  0.60);
 
+  ILineReplay: array[0..2] of UTF8String = ('Off', 'Lines', 'Microphones');
   IVoicePassthrough: array[0..1] of UTF8String  = ('Off', 'On');
 
 const
@@ -567,7 +567,6 @@ var
   ISynthToneTranslated: array[0..5] of UTF8String = ('Organ', 'Triangle', 'Piano', 'Sine', 'Square', 'Sawtooth');
   IClickAssistTranslated:      array[0..3] of UTF8String  = ('Off', 'On', 'Synth', 'SynthAndClicks');
 
-  ISavePlaybackTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
 
   IVoicePassthroughTranslated: array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -990,8 +989,6 @@ begin
   IClickAssistTranslated[2]           := ULanguage.Language.Translate('OPTION_VALUE_NOTE_SYNTH');
   IClickAssistTranslated[3]           := ULanguage.Language.Translate('OPTION_VALUE_NOTE_SYNTH_CLICKS');
 
-  ISavePlaybackTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  ISavePlaybackTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
 
   IVoicePassthroughTranslated[0]      := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IVoicePassthroughTranslated[1]      := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -2267,8 +2264,6 @@ begin
   ClickAssist := ReadArrayIndex(IClickAssist, IniFile, 'Sound', 'ClickAssist', IGNORE_INDEX, 'Off');
 
 
-  // SavePlayback
-  SavePlayback := ReadArrayIndex(ISavePlayback, IniFile, 'Sound', 'SavePlayback', 0);
 
   // AudioOutputBufferSize
   AudioOutputBufferSizeIndex := ReadArrayIndex(IAudioOutputBufferSize, IniFile, 'Sound', 'AudioOutputBufferSize', 0);
@@ -2286,6 +2281,7 @@ begin
   PreviewFading := ReadArrayIndex(IPreviewFading, IniFile, 'Sound', 'PreviewFading', 3);
 
   //AudioRepeat aka VoicePassthrough
+  LineReplay := ReadArrayIndex(ILineReplay, IniFile, 'Sound', 'LineReplay', 0);
   VoicePassthrough := ReadArrayIndex(IVoicePassthrough, IniFile, 'Sound', 'VoicePassthrough', 0);
 
   // Lyrics Font
@@ -2558,10 +2554,9 @@ begin
     // PreviewFading
     IniFile.WriteString('Sound', 'PreviewFading', IPreviewFading[PreviewFading]);
 
-    // SavePlayback
-    IniFile.WriteString('Sound', 'SavePlayback', ISavePlayback[SavePlayback]);
 
     // VoicePasstrough
+    IniFile.WriteString('Sound', 'LineReplay', ILineReplay[LineReplay]);
     IniFile.WriteString('Sound', 'VoicePassthrough', IVoicePassthrough[VoicePassthrough]);
 
     // Lyrics Font

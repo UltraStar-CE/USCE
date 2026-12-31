@@ -135,10 +135,10 @@ File section: `[Sound]`. Most settings are under **Options → Sound**.
 | `BackgroundMusicVolume` | `0`–`100`; `40` | Menu background music volume. |
 | `BackgroundMusic` | `Off`, `On`; `On` | Background music in menus. |
 | `PreviewFading` | `Off`, `1 Sec`, `2 Secs`, `3 Secs`, `4 Secs`, `5 Secs`; `3 Secs` | Fade duration for song previews. |
+| `LineReplay` | Off (default), Lines, Microphones | On manual results for completed ordinary songs, F6 and F7 review the best and weakest solo lines. Microphones also records assigned physical inputs in memory for songs up to 10 minutes, including multiplayer. F8 plays the mix with the karaoke or original track. F9 saves a WAV under Replays. Leaving results discards the take. |
 | `VoicePassthrough` | `Off`, `On`; `Off` | Plays microphone input through speakers. This can cause feedback; use suitable volume or headphones. |
 | `ClickAssist` | `Off`, `On`, `Synth`, `SynthAndClicks`; `Off` | Note assistance during singing: clicks at note starts, synth notes, or both. `On` retains click assistance. |
 | `AudioOutputBufferSize` | `Auto`, `256`, `512`, `1024`, `2048`, `4096`, `8192`, `16384`, `32768`, `65536`; `Auto` | Output buffer size in samples. Larger buffers can reduce dropouts but add delay. Prefer Auto. |
-| `SavePlayback` | `Off`, `On`; `Off` | Saves captured microphone audio during singing. Keep off unless you want recordings. |
 
 Volumes also accept a percent sign, for example `30%`; the game saves whole
 numbers. `Off` is accepted as a legacy volume value for zero.

@@ -117,6 +117,7 @@ type
     iClickSoundSlide,
     iClickAssistSlide,
     iEndedSongActionSlide,
+    iLineReplaySlide,
     iBackButton
   );
 
@@ -302,6 +303,9 @@ begin
   AddSelectSlide('SING_OPTIONS_SOUND_CLICK_SOUND', Ini.ClickSound, IClickSoundTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_CLICK_ASSIST', Ini.ClickAssist, IClickAssistTranslated);
   AddSelectSlide('SING_OPTIONS_SOUND_ENDED_SONG', Ini.EndedSongAction, IEndedSongActionTranslated);
+  AddSelectSlide('SING_OPTIONS_LINE_REPLAY', Ini.LineReplay,
+    [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('REPLAY_LINES'),
+     Language.Translate('REPLAY_RECORD_MICS')]);
   SelectsS[High(SelectsS)].FullWidth := Odd(Length(SelectsS));
   SyncVolumeSlidersFromIni;
 end;
