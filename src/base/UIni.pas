@@ -280,8 +280,8 @@ type
       SingScores:     integer;
       DuetScores:     integer;
       TopScores:      integer;
-      RandomStartSong: integer;
       ShowRapScore:   integer;
+      RandomStartSong:   integer;
       StatDetailCount:       integer;
       StatPeriod:            integer;
       SingTimebarMode:       integer;
@@ -512,7 +512,6 @@ const
   IPartyJokerChoice: array[0..1] of UTF8String = ('Random', 'Choose');
   IPartyJokerCost: array[0..1] of UTF8String = ('Always', 'Scored');
   IPartyPopup:    array[0..1] of UTF8String = ('Off', 'On');
-  IRandomStartSong: array[0..1] of UTF8String = ('Off', 'On');
   PartyHighscoreAsk = 3;
   IPartyHighscores: array[0..PartyHighscoreAsk] of UTF8String = ('Nothing', 'Duels', 'FullSongs', 'Ask');
 
@@ -615,7 +614,6 @@ var
   ISingScoresTranslated:       array[0..3] of UTF8String = ('Off', 'On', 'Bar Rating', 'Remaining Score');
   IDuetScoresTranslated:       array[0..3] of UTF8String = ('Off', 'Separate', 'Combined', 'Both');
   ITopScoresTranslated:        array[0..1] of UTF8String = ('All', 'Player');
-  IRandomStartSongTranslated:  array[0..1] of UTF8String = ('Off', 'On');
 
   IJoypadTranslated:           array[0..1] of UTF8String = ('Off', 'On');
 
@@ -1152,9 +1150,6 @@ begin
 
   ISongKeyboardTranslated[0] := ULanguage.Language.Translate('OPTION_VALUE_MODERN');
   ISongKeyboardTranslated[1] := ULanguage.Language.Translate('OPTION_VALUE_CLASSIC');
-
-  IRandomStartSongTranslated[0]    := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  IRandomStartSongTranslated[1]    := ULanguage.Language.Translate('OPTION_VALUE_ON');
 
   IJoypadTranslated[0]                := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IJoypadTranslated[1]                := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -2354,6 +2349,7 @@ begin
 
   PartyEditable := IniFile.ReadString('Party', 'Editable', '');
   ShowRapScore := ReadArrayIndex(ITabs, IniFile, 'Advanced', 'ShowRapScore', IGNORE_INDEX, 'Off');
+  RandomStartSong := ReadArrayIndex(ITabs, IniFile, 'Advanced', 'RandomStartSong', IGNORE_INDEX, 'Off');
 
   PartyJokers := EnsureRange(IniFile.ReadInteger('Party', 'Jokers', MaxPartyJokers), 0, MaxPartyJokers);
   PartyJokerChoice := ReadArrayIndex(IPartyJokerChoice, IniFile, 'Party', 'JokerChoice', IGNORE_INDEX, 'Random');
@@ -2373,9 +2369,6 @@ begin
 
   // TopScores
   TopScores := ReadArrayIndex(ITopScores, IniFile, 'Advanced', 'TopScores', IGNORE_INDEX, 'Player');
-  // RandomStartSong
-  RandomStartSong := ReadArrayIndex(IRandomStartSong, IniFile, 'Advanced', 'RandomStartSong', IGNORE_INDEX, 'Off');
-
 
   // Last list length selected on the high-score screen
   HighScoreScreenAllDifficulties := IniFile.ReadBool(
@@ -2629,6 +2622,7 @@ begin
     //Party Popup
     IniFile.WriteString('Party', 'Editable', PartyEditable);
     IniFile.WriteString('Advanced', 'ShowRapScore', ITabs[ShowRapScore]);
+    IniFile.WriteString('Advanced', 'RandomStartSong', ITabs[RandomStartSong]);
     IniFile.WriteInteger('Party', 'Jokers', EnsureRange(PartyJokers, 0, MaxPartyJokers));
     IniFile.WriteString('Party', 'JokerChoice', IPartyJokerChoice[PartyJokerChoice]);
     IniFile.WriteString('Party', 'JokerCost', IPartyJokerCost[PartyJokerCost]);
@@ -2644,9 +2638,6 @@ begin
 
     //TopScores
     IniFile.WriteString('Advanced', 'TopScores', ITopScores[TopScores]);
-    //RandomStartSong
-    IniFile.WriteString('Advanced', 'RandomStartSong', IRandomStartSong[RandomStartSong]);
-
 
     // Last list length selected on the high-score screen
     IniFile.WriteInteger('Advanced', 'HighScoreScreenEntries', HighScoreScreenEntries);

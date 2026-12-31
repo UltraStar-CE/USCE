@@ -204,6 +204,7 @@ type
 
       //Party Mod
       Mode: TSingMode;
+      EnteredFromMain: boolean;
 
       //party Statics (Joker)
       StaticTeam1Joker1: cardinal;
@@ -271,8 +272,6 @@ type
       NextRandomSearchIdx: cardinal;
 
       procedure SendRemoteSongSelectState(Force: boolean);
-      EnteredFromMain: boolean; // set by the main menu, cleared once the song screen is shown
-
       constructor Create; override;
       procedure SetScroll;
       procedure SetScrollRefresh;
@@ -318,6 +317,7 @@ type
       procedure SelectPrevRow;
       procedure SelectNextListRow;
       procedure SelectPrevListRow;
+      procedure SelectRandomStartSong;
       procedure SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);
       procedure FixSelected; //Show Wrong Song when Tabs on Fix
       procedure FixSelected2; //Show Wrong Song when Tabs on Fix
@@ -336,7 +336,6 @@ type
       function PreparePartySongPool: UTF8String;
       procedure ShowPartyPoolError(const Reason: UTF8String);
       function RemoteJoker(Team, Revision: integer; const Action: UTF8String): boolean;
-      procedure SelectRandomStartSong;
       procedure SetJoker;
       procedure SetStatics;
       procedure FilterDuetsInPartyMode;
@@ -3526,10 +3525,8 @@ begin
     end;
   end;
 
-  if EnteredFromMain then
-    SelectRandomStartSong;
+  if EnteredFromMain then SelectRandomStartSong;
   EnteredFromMain := false;
-
   isScrolling := false;
   SetJoker;
   SetStatics;
@@ -5211,6 +5208,18 @@ begin
   SchedulePreview(not isScrolling);
 end;
 
+procedure TScreenSong.SelectRandomStartSong;
+var
+  Count: integer;
+begin
+  if (Ini.RandomStartSong <> 1) or (Mode <> smNormal) or Party.bPartyGame or
+     ScreenContinuousPlayback.Session.Active then Exit;
+  Count := CatSongs.VisibleSongs;
+  if Count <= 0 then Exit;
+  SkipTo(Random(Count), -1, Count);
+  FixSelected;
+end;
+
 procedure TScreenSong.SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);
 var
   i: integer;
@@ -5335,16 +5344,6 @@ end;
 function TScreenSong.PreparePartySongPool: UTF8String;
 begin
   Result := FPartySongPool.Prepare(Mode);
-end;
-
-// selects a random visible song (or category) if enabled in the options
-procedure TScreenSong.SelectRandomStartSong;
-begin
-  if (Ini.RandomStartSong = 1) and (Mode = smNormal) and (CatSongs.VisibleSongs > 0) then
-  begin
-    SkipTo(Random(CatSongs.VisibleSongs));
-    FixSelected;
-  end;
 end;
 
 function TScreenSong.SelectRandomSong(Previous: TSong): boolean;
