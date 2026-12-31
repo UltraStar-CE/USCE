@@ -175,6 +175,9 @@ const
 {$ENDIF}
 
 function TPortaudioInputDevice.DetermineInputLatency(Info: PPaDeviceInfo): TPaTime;
+{$IFDEF DARWIN}
+var MaxLatency: TPaTime;
+{$ENDIF}
 begin
   if (Ini.InputDeviceConfig[CfgIndex].Latency <> -1) then
   begin
@@ -203,8 +206,13 @@ begin
     // On macOS this default follows the buffer the device has at that moment,
     // and looking for the microphones (EnumDevices) may leave it at 100 ms. The
     // voice would then come late, in pieces of 85 ms, until the game restarts.
-    if (Result > MAX_DEFAULT_LATENCY) then
-      Result := MAX_DEFAULT_LATENCY;
+    // CoreAudio subtracts the fixed device latency before sizing the buffer.
+    // Leave 5 ms for callback work above the device's low-latency floor.
+    MaxLatency := Info^.defaultLowInputLatency + 5 / 1000;
+    if MaxLatency < MAX_DEFAULT_LATENCY then
+      MaxLatency := MAX_DEFAULT_LATENCY;
+    if Result > MaxLatency then
+      Result := MaxLatency;
     {$ENDIF}
   end;
 end;
