@@ -292,10 +292,6 @@ correction in milliseconds. The default is `0` for each slot. Positive values
 compensate for later microphone input by scoring it against earlier song beats.
 The correction follows the player slot, so keep microphone assignments consistent.
 
-On first load, USCE moves legacy `[PlayerDelay]` trims into `[SlotDelay]` and
-removes the old section. Values already set in `[SlotDelay]` take precedence,
-including explicit zeros.
-
 These values supplement the global microphone delay. Start with small adjustments
 and compare timing during a familiar song. Changes take effect when the next song starts. They do not change audio playback or the displayed lyric timing.
 

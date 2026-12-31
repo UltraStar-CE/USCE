@@ -149,7 +149,7 @@ type
       procedure LoadScreenModes(IniFile: TCustomIniFile);
       procedure LoadDisplayAssignments(IniFile: TCustomIniFile; const Names: TDisplayNames);
       procedure WriteDisplayAssignments(IniFile: TCustomIniFile);
-      procedure LoadSlotDelays(IniFile: TMemIniFile);
+      procedure LoadSlotDelays(IniFile: TCustomIniFile);
       procedure LoadWebcamSettings(IniFile: TCustomIniFile);
 
     protected
@@ -1984,32 +1984,12 @@ begin
   Result := (Ord(RemoteBridgeDefaultView) shl 3) or (1 shl Ord(RemoteBridgeDefaultView));
 end;
 
-procedure TIni.LoadSlotDelays(IniFile: TMemIniFile);
+procedure TIni.LoadSlotDelays(IniFile: TCustomIniFile);
 var
   I: integer;
-  Key: string;
-  Migrate: boolean;
 begin
-  Migrate := IniFile.SectionExists('PlayerDelay');
   for I := 0 to High(SlotDelay) do
-  begin
-    Key := 'P' + IntToStr(I + 1);
-    if Migrate and IniFile.ValueExists('PlayerDelay', Key) and
-        not IniFile.ValueExists('SlotDelay', Key) then
-      IniFile.WriteString('SlotDelay', Key, IniFile.ReadString('PlayerDelay', Key, ''));
-    SlotDelay[I] := IniFile.ReadInteger('SlotDelay', Key, 0);
-  end;
-
-  if Migrate then
-  begin
-    IniFile.EraseSection('PlayerDelay');
-    try
-      IniFile.UpdateFile;
-    except
-      on E: Exception do
-        Log.LogError('Could not migrate microphone trims: ' + E.Message, 'Ini');
-    end;
-  end;
+    SlotDelay[I] := IniFile.ReadInteger('SlotDelay', 'P' + IntToStr(I + 1), 0);
 end;
 
 procedure TIni.Load();

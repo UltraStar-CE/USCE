@@ -64,14 +64,14 @@ var Device: TAudioInputDevice; Sound: TCaptureBuffer; PerBeat: real; Color: TRGB
   begin
     Config := TIniFile.Create(Ini.FileName.ToNative);
     try
-      // The legacy section loads on main and migrates on newer builds.
-      Config.EraseSection('SlotDelay');
-      Config.WriteInteger('PlayerDelay', 'P1', Delay);
+      Config.WriteInteger('SlotDelay', 'P1', Delay);
+      Config.WriteInteger('PlayerDelay', 'P2', 75);
     finally
       Config.Free;
     end;
     Ini.LastReadDelays := -1;
     Ini.ReloadDelays;
+    Check((Ini.SlotDelay[0] = Delay) and (Ini.SlotDelay[1] = 0), 'Only slot trims affect scoring');
   end;
 
   procedure SingBeat(Beat: integer; Voiced: boolean; Seek: boolean);
