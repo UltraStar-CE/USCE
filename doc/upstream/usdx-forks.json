@@ -305,9 +305,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 3,
+        "reason": "USCE does not use this fork's Intel packaging workflow or release version. Its new star table depends on the fork's measured voice data and difficulty model. Keep the prior decision against importing estimates and score database overrides.",
+        "usceReferences": []
       },
       "previousHead": "89f77e5acc89771a0b2a5df7b7d42043e0f65339",
       "previousAssessment": {
@@ -7938,9 +7941,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 2,
+        "reason": "Manual dispatch and Windows packaging for a separate Karaoke distribution. Retain the USCE platform workflow and installer.",
+        "usceReferences": []
       },
       "previousHead": "c697f6f4ca768c963a9588128991b6ebd7a58a3c",
       "previousAssessment": {
@@ -8385,9 +8391,12 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 4,
+        "reason": "The same distribution's Python remote, installer, empty trigger and UCRT workflow are specific to ui-v2. Keep the existing companion and Windows toolchain.",
+        "usceReferences": []
       },
       "previousHead": "cb244bd85f526987bcfc6169bebf2888507416f1",
       "previousAssessment": {
@@ -13676,9 +13685,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 7,
+        "reason": "The host page, groups, search and remote commands target an embedded web server. USCE uses the relay companion. The Syncer rediscovery change needs the fork's socket server. Do not add a separate deployment, tunnel or host API.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/usrelay"
+        ]
       },
       "previousHead": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
       "previousAssessment": {
@@ -80393,9 +80407,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 2,
+        "reason": "The cache and default apply to the extra folder picker previously declined for USDX issue 1550. USCE already has folder filters and playlist pools.",
+        "usceReferences": [
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1556"
+        ]
       },
       "previousHead": "7dfad988bc7434c46f067a3e20dbe0d24b6f31e7",
       "previousAssessment": {
@@ -84964,9 +84983,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 1,
+        "reason": "The webcam entitlement is already conditional in the generated macOS entitlements. Landed in #695.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/695"
+        ]
       },
       "previousHead": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
       "previousAssessment": {
@@ -86032,9 +86056,16 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 5,
+        "reason": "UScreenName already handles F1-F12 templates. Keep profile and score work in #708 and #689. The stage renderer, portraits, fonts and awards are a separate visual design. Do not import its artwork or replace the active themes. The Lua change is upstream #1576, covered by the native Party rules.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/708",
+          "https://github.com/UltraStar-CE/USCE/pull/689",
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1576"
+        ]
       }
     },
     {
@@ -86105,9 +86136,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 1,
+        "reason": "Merge of the preceding stage UI with USDX 5597d830. Renderer integration is specific to the fork. Video work is tracked separately.",
+        "usceReferences": [
+          "https://github.com/UltraStar-CE/USCE/pull/558",
+          "https://github.com/UltraStar-CE/USCE/pull/560"
+        ]
       }
     },
     {
@@ -86166,9 +86203,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 2,
+        "reason": "Reuse the staged random-start port of Oskar Lundvall's proposal. Its follow-up only adds translations. Keep off by default and use visible songs.",
+        "usceReferences": [
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1572"
+        ]
       }
     },
     {
@@ -86227,9 +86269,14 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 2,
+        "reason": "Reuse the staged score-screen option from Oskar Lundvall. The additional commit only localizes its label. Screen visibility is independent of saving scores.",
+        "usceReferences": [
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1573"
+        ]
       }
     },
     {
@@ -86270,9 +86317,15 @@
         }
       ],
       "assessment": {
-        "decision": "pending",
-        "usceReferences": [],
-        "reason": ""
+        "decision": "assessed",
+        "assessedAt": "2026-12-31",
+        "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+        "reviewedCommitCount": 1,
+        "reason": "Reuse the staged whitespace changes from neuronacrea. Preserve indented voice markers supported by the loader and header scan.",
+        "usceReferences": [
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1571",
+          "https://github.com/UltraStar-CE/USCE/pull/694"
+        ]
       }
     }
   ],
