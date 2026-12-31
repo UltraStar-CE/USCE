@@ -2017,7 +2017,7 @@ begin
   if not DelayMeasurement.Start(Slots) then
   begin
     CloseDelayMeasurement;
-    ScreenPopupError.ShowPopup(Language.Translate('SLOT_DELAY_OUTPUT_ERROR'));
+    if RequiredSlots = 0 then ScreenPopupError.ShowPopup(Language.Translate('SLOT_DELAY_OUTPUT_ERROR'));
   end;
 end;
 
@@ -2039,7 +2039,11 @@ end;
 function TScreenName.DelayClick(X, Y: real): cardinal;
 begin
   Result := 0;
-  if InRegion(X, Y, Button[DelayCancelButton].GetMouseOverArea) then Exit(SDLK_ESCAPE);
+  if InRegion(X, Y, Button[DelayCancelButton].GetMouseOverArea) then
+  begin
+    if Display.CurrentScreen = @ScreenSing then Exit(SDLK_SPACE);
+    Exit(SDLK_ESCAPE);
+  end;
   if not DelayMeasurement.Measuring and InRegion(X, Y, Button[DelayApplyButton].GetMouseOverArea) then
     Result := SDLK_RETURN;
 end;
@@ -2159,6 +2163,10 @@ begin
     else
       LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 16);
   end;
+  if Display.CurrentScreen = @ScreenSing then
+    Button[DelayCancelButton].Text[0].Text := Language.Translate('SLOT_DELAY_SKIP')
+  else
+    Button[DelayCancelButton].Text[0].Text := Language.Translate('SLOT_DELAY_CANCEL');
   DrawDelayButton(DelayCancelButton);
 end;
 

@@ -391,8 +391,10 @@ begin
   {$IFDEF LINUX}
   CaptureEndpoint := Identity;
   {$ELSE}
-  // CoreAudio's live device ID may change across launches.
+  // Keep the live ID for attachment checks. Only the CoreAudio UID
+  // following the first colon is stable across launches.
   CaptureAttachment := Identity;
+  CaptureEndpoint := Copy(Identity, Pos(':', Identity) + 1, MaxInt);
   {$ENDIF}
   ActiveAttachment := Attachment;
   ActivePCM := PCM;

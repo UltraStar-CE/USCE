@@ -18,6 +18,7 @@ interface
 uses
   Classes, fpjson,
   SysUtils,
+  UPhoneTiming,
   UPartyPhoneIdentity,
   URemoteControl,
   URemoteInput,
@@ -94,8 +95,9 @@ type
     // Roster snapshots rebuild FPlayers, even when a microphone has not moved.
     FPitchOwners: array[0..MaxPhoneMicSlots-1] of UTF8String;
     FCompare, FRecover: array[0..MaxPhoneMicSlots-1] of boolean;
-    // -192..-129 are level readings, -128..-1 alignment probes, 0..63 chart beats.
-    FRecovery: array[0..MaxPhoneMicSlots-1, -192..63] of TRecoveryWindow;
+    // Level readings and timing probes use negative slots. Opening-line
+    // rechecks have their own slots beyond the rolling chart history.
+    FRecovery: array[0..MaxPhoneMicSlots-1, -192..RecoveryBeatSlots+OpeningBeatSlots-1] of TRecoveryWindow;
     FLatestProbe, FRecent: array[0..MaxPhoneMicSlots-1] of TPreparedPitch;
     FNextRecovery: Int64;
     FPrepared: array[0..MaxPhoneMicSlots-1, 0..63] of TPreparedPitch;
@@ -150,7 +152,8 @@ type
       EndUs: Int64 = 0; ProbeAgeMs: integer = 0): boolean;
     function CanRecoverPitch(Index: integer; const Owner: UTF8String; PrimaryOnly: boolean = false): boolean;
     function RecoverPitch(Index, Beat, Count: integer; const Owner: UTF8String;
-      Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch): boolean;
+      Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch;
+      OpeningIndex: integer = -1): boolean;
     function PitchResultsPending(PlayerIndex: integer): boolean;
     procedure FlushPitchResults(PlayerIndex: integer; FinalizeLine: boolean = false; Discard: boolean = false);
     function SendPitchResult(PlayerIndex: integer; const Owner: UTF8String; Data: TJSONObject; Preview: boolean = false): boolean;
@@ -512,7 +515,8 @@ begin
 end;
 
 function TRemoteBridgeIPC.RecoverPitch(Index, Beat, Count: integer; const Owner: UTF8String;
-  Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch): boolean;
+  Epoch, TargetEndUs: Int64; MeasureBoost: boolean; out Decision: TPreparedPitch;
+  OpeningIndex: integer): boolean;
 var
   Request: TJSONObject;
   W: ^TRecoveryWindow;
@@ -528,7 +532,9 @@ begin
     if not FConnected or not FRecover[Index] or (FPitchOwners[Index] <> Owner) or
        (RemoteInputProcessor.AssignedPlayerId(Index) <> Owner) then Exit;
     if Beat < 0 then W := @FRecovery[Index, Beat]
-    else W := @FRecovery[Index, Beat mod 64];
+    else if OpeningIndex >= OpeningBeatSlots then Exit
+    else if OpeningIndex >= 0 then W := @FRecovery[Index, RecoveryBeatSlots + OpeningIndex]
+    else W := @FRecovery[Index, Beat mod RecoveryBeatSlots];
     // Freeze the first requested sample boundary across frame-clock jitter.
     // A seek, new capture, adjusted calibration or changed detector starts over.
     if (W^.Session <> FPitchSession[Index]) or (W^.Beat <> Beat) or
@@ -561,12 +567,22 @@ begin
   Request := TJSONObject.Create(['type','audio.pitch.window','playerId',string(Owner),
     'slot',Index+1,'beat',Beat,'count',Count,'threshold',IThresholdVals[Ini.ThresholdIndex],
     'measureBoost',MeasureBoost,'targetEndUs',EndUs,'recovery',Token]);
-  try DeliverPitch(Index, Request);
+  try
+    if not DeliverPitch(Index, Request) then
+    begin
+      // Only throttle requests which were actually queued.
+      EnterCriticalSection(FStatusLock);
+      try
+        if (W^.Session = FPitchSession[Index]) and (W^.Token = Token) and
+           (W^.SentAt = NowMs) then W^.SentAt := 0;
+      finally LeaveCriticalSection(FStatusLock); end;
+    end;
   finally Request.Free; end;
 end;
 
 procedure TRemoteBridgeIPC.AcceptPreparedPitch(Data: TJSONObject);
-var Index: integer;
+var Index, I: integer;
+    Token: Int64;
     Owner: UTF8String;
     Reply: TPreparedPitch;
     W: ^TRecoveryWindow;
@@ -598,9 +614,21 @@ begin
       if Data.IndexOfName('recovery') >= 0 then
       begin
         if not FRecover[Index] or (Reply.Beat < -192) or (Reply.Valid <> (Reply.Tone >= 0)) then Exit;
+        Token := JsonGetInt64(Data,'recovery',0);
+        if Token <= 0 then Exit;
         if Reply.Beat < 0 then W := @FRecovery[Index, Reply.Beat]
-        else W := @FRecovery[Index, Reply.Beat mod 64];
-        if (W^.Session = FPitchSession[Index]) and (W^.Token = JsonGetInt64(Data,'recovery',0)) and
+        else
+        begin
+          W := @FRecovery[Index, Reply.Beat mod RecoveryBeatSlots];
+          if W^.Token <> Token then
+            for I := RecoveryBeatSlots to High(FRecovery[Index]) do
+              if FRecovery[Index,I].Token = Token then
+              begin
+                W := @FRecovery[Index,I];
+                Break;
+              end;
+        end;
+        if (W^.Session = FPitchSession[Index]) and (W^.Token = Token) and
            ((W^.Epoch = Reply.Epoch) or (Reply.Beat < 0)) and (W^.TargetEndUs = Reply.TargetEndUs) and
            (W^.Beat = Reply.Beat) and (W^.Count = Reply.Count) and (W^.Reply.ReceivedAt = 0) then
         begin
@@ -678,7 +706,7 @@ begin
   finally LeaveCriticalSection(FStatusLock); end;
   Text := UTF8String(Data.AsJSON);
   Result := PhoneAudio.SendPitch(Index, Session, Text) or
-    TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, true);
+    TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, Data.IndexOfName('recovery') < 0);
 end;
 
 procedure TRemoteBridgeIPC.PollPitchLink(Index: integer);
@@ -707,7 +735,7 @@ begin
       if Data.Get('type', '') = 'audio.pitch.prepared' then AcceptPreparedPitch(Data)
       else if (Data.Get('type', '') = 'audio.pitch.window') or
               (Data.Get('type', '') = 'audio.pitch.result') then
-        TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, true);
+        TRemoteBridgeIPCThread(FThread).SendLine(string(Text) + #10, Data.IndexOfName('recovery') < 0);
     finally Data.Free; end;
   end;
 end;

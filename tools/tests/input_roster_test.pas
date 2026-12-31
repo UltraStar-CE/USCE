@@ -132,6 +132,14 @@ begin
   if AudioInputProcessor.MissingMicDelays(1) <> 1 then
     raise Exception.Create('Recovered input must be available for calibration');
   Key := AudioInputProcessor.PhysicalMicKey(0);
+  AudioInputProcessor.SkipMicDelays(1);
+  if (AudioInputProcessor.MissingMicDelays(1) <> 0) or (Ini.KnownMicDelay(Key) >= 0) or
+     (Ini.SlotDelay[0] <> 24) or (Ini.MicDelay <> 120) then
+    raise Exception.Create('Skipping calibration must leave manual delays untouched');
+  SetCalibrationOutput('headphones');
+  if AudioInputProcessor.MissingMicDelays(1) <> 1 then
+    raise Exception.Create('A skipped route cannot exempt a different route');
+  SetCalibrationOutput('wired');
   Ini.RememberMicDelay(Key, 35);
   if AudioInputProcessor.MissingMicDelays(1) <> 0 then
     raise Exception.Create('Same playback endpoint should keep its measurement');

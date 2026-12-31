@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 from song_test_units import unit_flags
@@ -25,7 +26,7 @@ def main():
             '-FU' + tmp, '-FE' + tmp, *unit_flags(src), str(tests / 'phone_pitch_parity.pas')
         ], cwd=src, check=True)
         env = os.environ.copy()
-        key = 'PATH' if os.name == 'nt' else 'LD_LIBRARY_PATH'
+        key = 'PATH' if os.name == 'nt' else ('DYLD_LIBRARY_PATH' if sys.platform == 'darwin' else 'LD_LIBRARY_PATH')
         env[key] = str(ROOT / 'game') + os.pathsep + env.get(key, '')
         exe = Path(tmp) / ('phone_pitch_parity.exe' if os.name == 'nt' else 'phone_pitch_parity')
         command = ['node', tests / 'phone_pitch_parity.mjs', exe, args.detector.resolve(strict=True)]

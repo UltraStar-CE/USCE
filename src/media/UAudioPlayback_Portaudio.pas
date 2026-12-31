@@ -44,6 +44,7 @@ uses
   portaudio,
   UAudioCore_Portaudio,
   UAudioPlayback_SoftMixer,
+  URecord,
   ULog,
   UIni,
   UMain;
@@ -147,6 +148,8 @@ begin
   else
     Latency := 0;
 
+  SetCalibrationOutput(UTF8String(Pa_GetHostApiInfo(DeviceInfo^.hostApi)^.name) + ':' +
+    UTF8String(DeviceInfo^.name) + ':' + IntToStr(Round(SampleRate)));
   Log.LogStatus('Audio-Output Latency: ' + floatToStr(Latency * 1000) +
                 'ms', 'TAudioPlayback_Portaudio.OpenDevice');
 

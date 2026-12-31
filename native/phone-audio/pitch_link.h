@@ -36,7 +36,10 @@ public:
   void accept(const Json &msg) {
     if (!msg.is_object()) return;
     if (msg.value("type","") == "audio.pitch.ack") {
-      if (msg.at("seq").is_number_integer() && msg.at("seq") > 0) cancel(msg.at("seq").get<int64_t>());
+      const auto &seq = msg.at("seq");
+      if (!seq.is_number_integer() || (seq.is_number_unsigned() && seq.get<uint64_t>() > INT64_MAX)) return;
+      const auto id = seq.get<int64_t>();
+      if (id > 0) cancel(id);
       return;
     }
     if (msg.value("type","") != "audio.pitch.prepared" ||

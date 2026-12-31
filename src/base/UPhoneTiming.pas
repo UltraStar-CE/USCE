@@ -6,6 +6,8 @@ unit UPhoneTiming;
 interface
 const
   TimingStep = 10;
+  RecoveryBeatSlots = 256;
+  OpeningBeatSlots = 64;
   // Observe beyond the correction limit. A maximum on the boundary of
   // a narrow search is not evidence that the true delay is there.
   TimingBins = 32;
@@ -32,7 +34,7 @@ type
     procedure TryFirstFit;
   public
     // At 30 ms per beat the provisional first second can span 33 beats.
-    Opening: array[0..63] of TOpeningBeat;
+    Opening: array[0..OpeningBeatSlots-1] of TOpeningBeat;
     Pending, ReviewedBeats: integer;
     Notes: array of TTimingNote;
     Owner: UTF8String;
