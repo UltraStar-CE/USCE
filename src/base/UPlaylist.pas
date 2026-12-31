@@ -240,109 +240,77 @@ begin
   end;
 end;
 
-//----------
-//LoadPlayList - Load a Playlist in the Array
-//----------
-function TPlayListManager.LoadPlayList(Index: Cardinal; const Filename: IPath): Boolean;
+// Keep UPL syntax independent of library availability. A compact entry may
+// contain " : " in its title, so keep both interpretations until resolution.
+procedure ParsePlaylistLine(const Line: UTF8String; var InSongs: boolean;
+  var List: TPlaylist);
+var
+  FirstColon, Separator, N: integer;
+  Key, Value: UTF8String;
+begin
+  FirstColon := UTF8Pos(':', Line);
+  if FirstColon = 0 then Exit;
+  if SameText(Trim(Line), '#Songs:') then
+  begin
+    InSongs := true;
+    Exit;
+  end;
 
+  Separator := 0;
+  if InSongs then Separator := UTF8Pos(' : ', Line);
+  if Separator > 0 then
+    Inc(Separator) // The writer uses this separator even for artists starting with #.
+  else if Line[1] = '#' then
+  begin
+    Key := Trim(Copy(Line, 2, FirstColon - 2));
+    Value := Trim(Copy(Line, FirstColon + 1, MaxInt));
+    if SameText(Key, 'Name') then List.Name := Value
+    else if SameText(Key, 'FixedOrder') then List.FixedOrder := SameText(Value, 'On');
+    Exit;
+  end
+  else
+    Separator := FirstColon;
+
+  N := Length(List.Items);
+  SetLength(List.Items, N + 1);
+  List.Items[N].Artist := Trim(Copy(Line, 1, Separator - 1));
+  List.Items[N].Title := Trim(Copy(Line, Separator + 1, MaxInt));
+  if (FirstColon < Separator) and (Line[1] <> '#') then
+    List.Items[N].UnresolvedLine := Line;
+end;
+
+function TPlayListManager.LoadPlayList(Index: Cardinal; const Filename: IPath): Boolean;
 var
   TextStream: TTextFileStream;
-  Line: UTF8String;
-  PosDelimiter, FirstColon: Integer;
-  Len: Integer;
   FilenameAbs: IPath;
-  InSongList, Header: boolean;
+  List: TPlaylist;
+  InSongs: boolean;
+  Line: UTF8String;
+  I: integer;
 begin
-  InSongList := false;
-  //Load File
+  FilenameAbs := PlaylistPath.Append(Filename);
   try
-    FilenameAbs := PlaylistPath.Append(Filename);
     TextStream := TMemTextFileStream.Create(FilenameAbs, fmOpenRead);
   except
-    begin
-      Log.LogError('Could not load Playlist: ' + FilenameAbs.ToNative);
-      Result := False;
-      Exit;
-    end;
+    Log.LogError('Could not load Playlist: ' + FilenameAbs.ToNative);
+    Exit(false);
   end;
-  Result := True;
-
-  //Set Filename
-  Playlists[Index].Filename := Filename;
-  Playlists[Index].Name := '';
-  Playlists[Index].FixedOrder := False;
-  Playlists[Index].LastRead := FileAge(FilenameAbs.ToNative);
-
-  //Read Until End of File
-  while TextStream.ReadLine(Line) do
-  begin
-    if (Length(Line) > 0) then
-    begin
-      if SameText(Trim(Line), '#Songs:') then
-      begin
-        InSongList := true;
-        Continue;
-      end;
-
-      // SavePlayList writes "Artist : Title". In the song section an artist
-      // may start with # or contain a colon. Keep compact legacy entries too.
-      FirstColon := UTF8Pos(':', Line);
-      Header := Line[1] = '#';
-      PosDelimiter := 0;
-      if InSongList then
-        PosDelimiter := UTF8Pos(' : ', Line);
-      if PosDelimiter > 0 then
-      begin
-        Inc(PosDelimiter);
-        Header := false;
-      end
-      else
-        PosDelimiter := FirstColon;
-      if PosDelimiter <> 0 then
-      begin
-        if Header then
-        begin
-          //Found Name Value
-          if (Uppercase(Trim(copy(Line, 2, PosDelimiter - 2))) = 'NAME') then
-            PlayLists[Index].Name := Trim(copy(Line, PosDelimiter + 1,Length(Line) - PosDelimiter))
-          else if (Uppercase(Trim(copy(Line, 2, PosDelimiter - 2))) = 'FIXEDORDER') then
-          begin
-            // Accept On/Off (case-insensitive, allow spaces)
-            Line := Trim(copy(Line, PosDelimiter + 1,Length(Line) - PosDelimiter));
-            PlayLists[Index].FixedOrder := (UpperCase(Line) = 'ON');
-          end
-            
-        end
-        //Song Entry
-        else
-        begin
-          // Keep the entry in file order even if its drive is offline.
-          // ReindexAllPlaylists resolves SongID = -1 when the song returns.
-          Len := Length(PlayLists[Index].Items);
-          SetLength(PlayLists[Index].Items, Len + 1);
-          with PlayLists[Index].Items[Len] do
-          begin
-            Artist := Trim(Copy(Line, 1, PosDelimiter - 1));
-            Title := Trim(Copy(Line, PosDelimiter + 1, Length(Line) - PosDelimiter));
-            // Either the artist contains a colon or a compact legacy entry
-            // contains " : " in its title. Retain the line until a match.
-            if (FirstColon < PosDelimiter) and (Line[1] <> '#') then
-              UnresolvedLine := Line;
-          end;
-          ResolveItem(PlayLists[Index].Items[Len]);
-        end;
-      end;
-    end;
+  try
+    List := Default(TPlaylist);
+    List.Filename := Filename;
+    List.LastRead := FileAge(FilenameAbs.ToNative);
+    InSongs := false;
+    while TextStream.ReadLine(Line) do
+      ParsePlaylistLine(Line, InSongs, List);
+  finally
+    TextStream.Free;
   end;
 
-  //If no special name is given, use Filename
-  if PlayLists[Index].Name = '' then
-  begin
-    PlayLists[Index].Name := FileName.SetExtension('').ToUTF8;
-  end;
-
-  //Finish (Close File)
-  TextStream.Free;
+  if List.Name = '' then List.Name := Filename.SetExtension('').ToUTF8;
+  for I := 0 to High(List.Items) do
+    ResolveItem(List.Items[I]);
+  Playlists[Index] := List;
+  Result := true;
 end;
 
 //----------
@@ -364,8 +332,6 @@ begin
     Result := false;
     Exit;
   end;
-
-  SetLength(PlayLists[Index].Items, 0);
 
   Result := LoadPlayList(Index, PlayLists[Index].Filename);
 end;
