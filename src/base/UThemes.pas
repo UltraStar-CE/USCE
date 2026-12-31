@@ -3444,7 +3444,7 @@ end;
 
 procedure TTheme.LoadSongFilterLayout;
 const ActionNames: array[0..3] of string = ('Add', 'Clear', 'Done', 'Lock');
-var Sections: TThemeSectionList; I, BottomY: integer; Legacy: boolean;
+var Sections: TThemeSectionList; I, BottomY: integer;
   procedure EnsureText(var B: TThemeButton; Size: integer);
   begin
     if Length(B.Text) <> 0 then Exit;
@@ -3486,25 +3486,10 @@ begin
   SongJumpto.SuggestionMargin := Max(0, ReadInteger(Sections, 'Margin', 16));
   SongJumpto.SuggestionGap := Max(0, ReadInteger(Sections, 'Gap', 8));
   Sections := GetSectionList('SongJumptoFilters');
-  Legacy := Length(Sections) = 0;
   SongJumpto.RowSpacing := Max(1, ReadInteger(Sections, 'RowSpacing', 78));
   SongJumpto.AutoHeightStatic := Max(0, ReadInteger(Sections, 'AutoHeightStatic', 0));
   SongJumpto.CenterVertical := ReadBool(Sections, 'CenterVertical', false);
   BottomY := SongJumpto.SelectSlideType.Y + 3 * SongJumpto.RowSpacing;
-  // Existing themes remain usable until they define the stacked layout.
-  if Legacy then
-  begin
-    with SongJumpto.ButtonSearchText do
-    begin
-      Y := SongJumpto.SelectSlideType.Y + 28;
-      H := 38; W := W - 30; SelectW := W; SelectH := H; Fade := false;
-    end;
-    SongJumpto.TextFound.Y := BottomY;
-    for I := 0 to High(SongJumpto.Statics) do
-      with SongJumpto.Statics[I] do
-        if (Y <= SongJumpto.SelectSlideType.Y) and
-           (Y + H >= SongJumpto.SelectSlideType.Y) then H := BottomY + 156 - Y;
-  end;
   EnsureText(SongJumpto.ButtonSearchText, 24);
   SongJumpto.ButtonRemove := SongJumpto.ButtonSearchText;
   with SongJumpto.ButtonRemove do
@@ -3742,40 +3727,25 @@ begin
 end;
 
 procedure TTheme.ThemeLoadHighScores;
-  function SectionName(const CurrentName, LegacyName: string): string;
-  begin
-    if ResolveThemeFile(CurrentName) <> nil then
-      Result := CurrentName
-    else
-      Result := LegacyName;
-  end;
 begin
-  if ResolveThemeFile('HighScoresBackground') <> nil then
-    ThemeLoadBasic(HighScores, 'HighScores')
-  else
-    ThemeLoadBasic(HighScores, 'Top5');
-  ThemeLoadText(HighScores.TextTitle,            SectionName('HighScoresTextTitle', 'Top5Text1'));
-  ThemeLoadText(HighScores.TextWhereAmI,         SectionName('HighScoresTextWhereAmI', 'Top5Text2'));
-  ThemeLoadText(HighScores.TextArtistTitle,      SectionName('HighScoresTextArtistTitle', 'Top5TextArtistTitle'));
-  ThemeLoadText(HighScores.TextDifficultyLabel,  SectionName('HighScoresTextDifficultyLabel', 'Top5Text4'));
-  ThemeLoadText(HighScores.TextDifficulty,       SectionName('HighScoresTextDifficulty', 'Top5TextLevel'));
-  ThemeLoadText(HighScores.TextContinue,         SectionName('HighScoresTextContinue', 'Top5Text3'));
-  ThemeLoadText(HighScores.TextNavigate,         SectionName('HighScoresTextNavigate', 'Top5Text5'));
+  ThemeLoadBasic(HighScores, 'HighScores');
+  ThemeLoadText(HighScores.TextTitle,            'HighScoresTextTitle');
+  ThemeLoadText(HighScores.TextWhereAmI,         'HighScoresTextWhereAmI');
+  ThemeLoadText(HighScores.TextArtistTitle,      'HighScoresTextArtistTitle');
+  ThemeLoadText(HighScores.TextDifficultyLabel,  'HighScoresTextDifficultyLabel');
+  ThemeLoadText(HighScores.TextDifficulty,       'HighScoresTextDifficulty');
+  ThemeLoadText(HighScores.TextContinue,         'HighScoresTextContinue');
+  ThemeLoadText(HighScores.TextNavigate,         'HighScoresTextNavigate');
   ThemeLoadHighScoreList(HighScores.List,        'HighScoresListArea');
-  ThemeLoadStatic(HighScores.RowNumberStatic,    SectionName('HighScoresRowNumberStatic', 'Top5StaticNumber1'));
-  ThemeLoadText(HighScores.RowNumberText,        SectionName('HighScoresRowNumberText', 'Top5TextNumber1'));
-  ThemeLoadText(HighScores.RowNameText,          SectionName('HighScoresRowNameText', 'Top5TextName1'));
-  ThemeLoadText(HighScores.RowScoreText,         SectionName('HighScoresRowScoreText', 'Top5TextScore1'));
-  ThemeLoadText(HighScores.RowDateText,          SectionName('HighScoresRowDateText', 'Top5TextDate1'));
+  ThemeLoadStatic(HighScores.RowNumberStatic,    'HighScoresRowNumberStatic');
+  ThemeLoadText(HighScores.RowNumberText,        'HighScoresRowNumberText');
+  ThemeLoadText(HighScores.RowNameText,          'HighScoresRowNameText');
+  ThemeLoadText(HighScores.RowScoreText,         'HighScoresRowScoreText');
+  ThemeLoadText(HighScores.RowDateText,          'HighScoresRowDateText');
   HighScores.RowDifficultyText := HighScores.RowNameText;
   HighScores.RowDifficultyText.Text := Language.Translate('STAT_DETAIL_HEADER_DIFFICULTY');
   if ResolveThemeFile('HighScoresRowDifficultyText') <> nil then
     ThemeLoadText(HighScores.RowDifficultyText, 'HighScoresRowDifficultyText');
-  // Legacy themes supplied five fixed rows instead of a reusable row template.
-  if (ResolveThemeFile('HighScoresListArea') = nil) and
-     (ResolveThemeFile('Top5TextName5') <> nil) then
-    HighScores.List.BottomY := Max(HighScores.List.BottomY,
-      ReadInteger(GetSectionList('Top5TextName5'), 'Y', 390) + HighScores.RowNameText.Size);
   // A missing or invalid row template must not cause division by zero at startup.
   HighScores.RowNameText.Size := Max(1, HighScores.RowNameText.Size);
   if HighScores.TextTitle.Text = 'SING_TOP_5_CHARTS' then
