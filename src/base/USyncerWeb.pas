@@ -36,6 +36,7 @@ type
     class function ChartID(const Folder, Chart: IPath): Int64; static;
   end;
 
+function SyncerChartNameKey(const Artist, Title: UTF8String): UTF8String;
 function EncodeQuery(const Query: UTF8String): UTF8String;
 
 implementation
@@ -74,13 +75,46 @@ begin
     end;
 end;
 
+// Only a candidate key. The .usdb song_id still decides the match.
+function SyncerChartNameKey(const Artist, Title: UTF8String): UTF8String;
+var
+  Name: UnicodeString;
+  I, Last: integer;
+begin
+  Name := Trim(WideStringLowerCase(UTF8Decode(Title)));
+  if Copy(Name, Length(Name) - 6, 7) = ' [duet]' then
+    Name := TrimRight(Copy(Name, 1, Length(Name) - 7));
+  Name := Trim(WideStringLowerCase(UTF8Decode(Artist))) + #1 + Name;
+  // Syncer fixes apostrophes and paired single quotes when writing headers.
+  Last := 0;
+  for I := 1 to Length(Name) do
+  begin
+    case Name[I] of
+      #96, #$00B4, #$2032, #$2018, #$2019: Name[I] := #39;
+    end;
+    if (Name[I] = #39) and (Last > 0) and (Name[Last] = #39) then Name[Last] := #34
+    else
+    begin
+      Inc(Last);
+      Name[Last] := Name[I];
+    end;
+  end;
+  SetLength(Name, Last);
+  Result := UTF8Encode(Name);
+end;
+
 function RunningSyncerPort: integer;
 const TailSize = 2 * 1024 * 1024;
-var Root: string; Stream: TFileStream; Tail: RawByteString;
+var
+  Root: {$IFDEF WINDOWS}UnicodeString{$ELSE}string{$ENDIF};
+  Handle: THandle;
+  Size: Int64;
+  Count: integer;
+  Tail: RawByteString;
 begin
   Result := 0;
   {$IFDEF WINDOWS}
-  Root := SysUtils.GetEnvironmentVariable('LOCALAPPDATA');
+  Root := SysUtils.GetEnvironmentVariable(UnicodeString('LOCALAPPDATA'));
   if Root = '' then Exit;
   Root := Root + '\bohning';
   {$ELSE}
@@ -91,19 +125,22 @@ begin
   if Root = '' then Root := SysUtils.GetEnvironmentVariable('HOME') + '/.local/share';
   {$ENDIF}
   {$ENDIF}
+  // Keep the entire Windows path wide, including profiles outside the ANSI code page.
+  Handle := SysUtils.FileOpen(Root + PathDelim + 'usdb_syncer' + PathDelim +
+    'usdb_syncer.log', fmOpenRead or fmShareDenyNone);
+  if Handle = THandle(-1) then Exit;
   try
-    Stream := TFileStream.Create(IncludeTrailingPathDelimiter(Root) + 'usdb_syncer' +
-      PathDelim + 'usdb_syncer.log', fmOpenRead or fmShareDenyNone);
-    try
-      if Stream.Size > TailSize then Stream.Position := Stream.Size - TailSize;
-      SetLength(Tail, TailSize);
-      SetLength(Tail, Stream.Read(Tail[1], TailSize));
-      Result := LoggedPort(Tail);
-    finally
-      Stream.Free;
-    end;
-  except
-    // A missing log is normal before the first launch.
+    Size := SysUtils.FileSeek(Handle, Int64(0), fsFromEnd);
+    if Size <= 0 then Exit;
+    if Size > TailSize then Size := TailSize;
+    if SysUtils.FileSeek(Handle, -Size, fsFromEnd) < 0 then Exit;
+    SetLength(Tail, Size);
+    Count := SysUtils.FileRead(Handle, Tail[1], Length(Tail));
+    if Count <= 0 then Exit;
+    SetLength(Tail, Count);
+    Result := LoggedPort(Tail);
+  finally
+    SysUtils.FileClose(Handle);
   end;
 end;
 
@@ -251,7 +288,7 @@ begin
 end;
 
 procedure TSyncerClient.Execute;
-const PageSize = 200; MaxResults = 100;
+const PageSize = 200; MaxResults = 100; MaxPages = 10;
 var
   Client: TFPHTTPClient;
   Body: TResponseBuffer;
@@ -265,6 +302,14 @@ var
   // check other OR rows locally rather than multiplying requests.
   procedure SearchQueries(Queries: TStrings);
   var Row: TSongFilterRow; Common, Term, Choice: UTF8String; First, J: integer;
+    function NextChoice(out Value: UTF8String): boolean;
+    var Year: integer;
+    begin
+      while NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Value) do
+        if (Row.Kind <> fltYear) or ((Length(Value) = 4) and
+           TryStrToInt(Value, Year) and (IntToStr(Year) = Value) and (Year >= 1000)) then Exit(true);
+      Result := false;
+    end;
   begin
     Common := '';
     for Row in FRows do
@@ -274,20 +319,20 @@ var
       if Row.Kind <> fltAll then
       begin
         First := 1;
-        if not NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Term) then
+        if not NextChoice(Term) then
         begin
           // A row of separators matches nothing. Avoid fetching the entire catalog.
           Queries.Clear;
           Exit;
         end;
-        if NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Choice) then
+        if NextChoice(Choice) then
         begin
           if Queries.Count = 0 then
           begin
             Queries.Add(Term);
             repeat
               if Queries.IndexOf(Choice) < 0 then Queries.Add(Choice);
-            until not NextFilterTerm(Row.Query, Row.Kind = fltYear, First, Choice);
+            until not NextChoice(Choice);
           end;
           Continue;
         end;
@@ -340,12 +385,13 @@ var
   var
     Queries: TStringList;
     Query: string;
-    J, Offset: integer;
+    J, Offset, Pages: integer;
     FirstID, PreviousFirst: Int64;
   begin
     Queries := TStringList.Create;
     try
       SearchQueries(Queries);
+      Pages := 0;
       Count := 0;
       SetLength(Songs, MaxResults);
       for Query in Queries do
@@ -354,6 +400,8 @@ var
         PreviousFirst := 0;
         repeat
           if Terminated then Exit;
+          // Bound the entire search, including alternatives filtered locally.
+          Inc(Pages);
           Body.Clear;
           Client.Get(URL + '?limit=' + IntToStr(PageSize) + '&offset=' + IntToStr(Offset) +
             '&search=' + EncodeQuery(Query), Body);
@@ -373,12 +421,12 @@ var
             AddResult;
             if Count = MaxResults then Break;
           end;
-          if (Data.Count < PageSize) or (Count = MaxResults) then Break;
+          if (Data.Count < PageSize) or (Count = MaxResults) or (Pages >= MaxPages) then Break;
           Inc(Offset, Data.Count);
           FreeAndNil(Data);
         until false;
         FreeAndNil(Data);
-        if Count = MaxResults then Break;
+        if (Count = MaxResults) or (Pages >= MaxPages) then Break;
       end;
       SetLength(Songs, Count);
       Succeeded := true;

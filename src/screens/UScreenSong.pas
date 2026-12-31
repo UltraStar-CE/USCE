@@ -1418,7 +1418,9 @@ begin
           if (FreeListMode) then
           begin
             if ScreenSongJumpto.LeaveFolder then Exit;
-            if not HasSelection then
+            // An empty, unfiltered library has nothing to clear. Let Back
+            // reach the normal menu transition even when Syncer is enabled.
+            if not HasSelection and ((Length(CatSongs.Song) > 0) or (CatSongs.CatNumShow <> -1)) then
             begin
               ScreenSongJumpto.ResetFilters;
               if (CatSongs.CatNumShow = -2) and (PlaylistMan.CurPlaylist <> -1) then
@@ -6110,7 +6112,11 @@ begin
           end;
           Inc(Index);
         end;
-      if not EmptyMainMenu then OnShow;
+      if not EmptyMainMenu then
+      begin
+        OnShow;
+        ScreenSongJumpto.RestoreSearchInput;
+      end;
       if (OldCategory = -3) and (PlaylistMan.CurPlaylist >= 0) then
         PlaylistMan.ApplyPlayList(PlaylistMan.CurPlaylist)
       else if Category <> '' then

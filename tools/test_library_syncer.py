@@ -18,7 +18,7 @@ class SyncerTests(unittest.TestCase):
         songs = (base / 'USongs.pas').read_text(encoding='utf-8')
         probe = '''program Probe; {$mode Delphi}{$H+}
 {$IFDEF DARWIN}{$linkframework CoreFoundation}{$ENDIF}
-uses SysUtils, StrUtils, Classes, UFilterTerms{$IFDEF LINUX}, IniFiles{$ENDIF}
+uses {$IFDEF UNIX}cwstring, {$ENDIF}SysUtils, StrUtils, Classes, UFilterTerms, UUnicodeUtils{$IFDEF LINUX}, IniFiles{$ENDIF}
   {$IFDEF DARWIN}, MacTypes, CFBase, CFString, CFPreferences{$ENDIF};
 type
 ''' + songs[songs.index('  TSongFilter ='):songs.index('  TSongFilterMask =')] + '''
@@ -60,7 +60,18 @@ begin
   FRows[0].Query := ', ; ';
   SearchQueries(Queries);
   if Queries.Count <> 0 then Halt(12);
+  FRows[0].Query := '20';
+  SearchQueries(Queries);
+  if Queries.Count <> 0 then Halt(13);
+  FRows[0].Query := '20 1999';
+  SearchQueries(Queries);
+  if (Queries.Count <> 1) or (Queries[0] <> '1999') then Halt(14);
   Queries.Free;
+  if SyncerChartNameKey('  GuNs N' + #39 + ' Roses', 'Test [DUET]') <>
+    SyncerChartNameKey(UTF8Encode('Guns N' + #$2019 + ' Roses'), 'test') then Halt(15);
+  if SyncerChartNameKey('A', UTF8Encode(#96#$00B4#$2032#$2018)) <>
+    SyncerChartNameKey('A', #34#34) then Halt(16);
+  if SyncerChartNameKey('A', 'Test [duet] live') = SyncerChartNameKey('A', 'Test') then Halt(17);
   if RunningSyncerPort <> StrToInt(ParamStr(1)) then Halt(6);
   {$IFDEF LINUX}
   if ConfiguredSyncerPort <> 50123 then Halt(7);
@@ -84,14 +95,15 @@ end.
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
             (path / 'probe.pas').write_text(probe, encoding='utf-8')
-            subprocess.run([fpc, '-Ciro', '-Fu' + str(base), '-FU' + temp, 'probe.pas'], cwd=path, check=True)
+            subprocess.run([fpc, '-Ciro', '-Fu' + str(base), '-Fu' + str(base.parent / 'lib/anyascii'), '-FU' + temp, 'probe.pas'], cwd=path, check=True)
             exe = path / ('probe.exe' if os.name == 'nt' else 'probe')
             env = dict(os.environ, HOME=temp, LOCALAPPDATA=temp)
             env.pop('XDG_DATA_HOME', None)
-            folder = path / 'Songs, Café' / path.name
+            folder = path / 'Songs, CafÃƒÂ©' / path.name
             folder.mkdir(parents=True)
             if os.name == 'nt':
-                root = path / 'bohning'
+                env['LOCALAPPDATA'] = str(path / 'CafÃ©-éŸ³æ¥½')
+                root = Path(env['LOCALAPPDATA']) / 'bohning'
             elif sys.platform == 'darwin':
                 root = path / 'Library/Application Support'
             else:
