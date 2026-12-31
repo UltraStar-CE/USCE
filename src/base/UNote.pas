@@ -351,8 +351,7 @@ begin
     for N := 0 to CurrentSong.Tracks[Part].Lines[L].HighNote do
     begin
       Note := @CurrentSong.Tracks[Part].Lines[L].Notes[N];
-      if not IsUnpitchedNote(Note.NoteType) or Note.ScoreExcluded or
-         (Note.Duration <= 0) or (ScoreFactor[Note.NoteType] <= 0) then Continue;
+      if not IsUnpitchedNote(Note.NoteType) or not Note.IsScorable then Continue;
       if Medley and ((Note.StartBeat < CurrentSong.Medley.StartBeat) or
          (Note.StartBeat >= CurrentSong.Medley.EndBeat)) then Continue;
       if Note.NoteType = ntFreestyle then Unpitched.HasFreestyle := true
@@ -441,8 +440,7 @@ begin
     for NoteIndex := 0 to HighNote do
     begin
       ChartNote := @Notes[NoteIndex];
-      if ChartNote.ScoreExcluded or (ChartNote.Duration <= 0) or
-         (ScoreFactor[ChartNote.NoteType] <= 0) then Continue;
+      if not ChartNote.IsScorable then Continue;
       for Beat := ChartNote.StartBeat to ChartNote.EndBeat - 1 do
       begin
         ScoreIndex := ScoredBeatIndex(Track, Beat, false);
@@ -859,7 +857,7 @@ begin
       for NoteIndex := 0 to Line.HighNote do
       begin
         Note := @Line.Notes[NoteIndex];
-        if (Note.Duration <= 0) or Note.ScoreExcluded or (ScoreFactor[Note.NoteType] <= 0) then
+        if not Note.IsScorable then
           Continue;
 
         NoteFirstBeat := Note.StartBeat;
@@ -1215,9 +1213,6 @@ var
   CurrentPlayer:       PPlayer;
   LastPlayerNote:      PPlayerNote;
   Line:                PLine;
-  SentenceIndex:       integer;
-  SentenceMin:         integer;
-  SentenceMax:         integer;
   SentenceDetected:    integer; // sentence of detected note
   ActualBeat:          integer;
   ActualTone:          integer;
@@ -1310,14 +1305,6 @@ begin
   end
   else
     LocalClockUs := MonotonicMicroseconds;
-
-  // TODO: add duet mode support
-  // use CurrentSong.Tracks[LineSetIndex] with LineSetIndex depending on the current player
-
-  // count min and max sentence range for checking
-  // (detection is delayed to the notes we see on the screen)
-  SentenceMin := 0;
-  SentenceMax := CurrentSong.Tracks[CP].High;
 
   // analyze player signals
   for PlayerIndex := 0 to PlayersPlay-1 do
@@ -1413,35 +1400,15 @@ begin
       for ActualBeat := FirstBeatToAnalyze to PlayerCurBeat do
 
       begin
-        // check for an active note at the current time defined in the lyrics
-        NoteAvailable := false;
-        SentenceDetected := SentenceMin;
-        for SentenceIndex := SentenceMin to SentenceMax do
+        CurrentLineFragment := CurrentSong.ScoringNoteAt(CP, ActualBeat,
+          ScreenSong.Mode = smMedley, SentenceDetected);
+        NoteAvailable := Assigned(CurrentLineFragment);
+        Line := nil;
+        CurrentNoteType := ntNormal;
+        if NoteAvailable then
         begin
-          Line := @CurrentSong.Tracks[CP].Lines[SentenceIndex];
-          for LineFragmentIndex := 0 to Line.HighNote do
-          begin
-            CurrentLineFragment := @Line.Notes[LineFragmentIndex];
-            // check if line is active
-            if ((CurrentLineFragment.StartBeat <= ActualBeat) and
-              (CurrentLineFragment.StartBeat + CurrentLineFragment.Duration-1 >= ActualBeat)) and
-              not CurrentLineFragment.ScoreExcluded and
-              (ScoreFactor[CurrentLineFragment.NoteType] > 0) and
-              ((ScreenSong.Mode <> smMedley) or
-               ((CurrentLineFragment.StartBeat >= CurrentSong.Medley.StartBeat) and
-                (CurrentLineFragment.StartBeat < CurrentSong.Medley.EndBeat))) and
-              (CurrentLineFragment.Duration > 0) then
-            begin
-              SentenceDetected := SentenceIndex;
-              NoteAvailable := true;
-              Break;
-            end;
-          end;
-          // TODO: break here, if NoteAvailable is true? We would then use the first instead
-          // of the last note matching the current beat if notes overlap. But notes
-          // should not overlap at all.
-          //if (NoteAvailable) then
-          //  Break;
+          Line := @CurrentSong.Tracks[CP].Lines[SentenceDetected];
+          CurrentNoteType := CurrentLineFragment.NoteType;
         end;
 
         CurrentPlayer := @Player[PlayerIndex];
@@ -1454,28 +1421,9 @@ begin
         CanUpdatePlayerNote := (LastPlayerNote = nil) or
           (ActualBeat >= LastPlayerNote.Start + LastPlayerNote.Duration);
 
-        Line := nil;
-        CurrentLineFragment := nil;
-        CurrentNoteType := ntNormal;
-
-        if NoteAvailable then
-        begin
-          Line := @CurrentSong.Tracks[CP].Lines[SentenceDetected];
-          for LineFragmentIndex := 0 to Line.HighNote do
-          begin
-            if (Line.Notes[LineFragmentIndex].StartBeat <= ActualBeat) and
-               (Line.Notes[LineFragmentIndex].StartBeat + Line.Notes[LineFragmentIndex].Duration > ActualBeat) then
-            begin
-              CurrentLineFragment := @Line.Notes[LineFragmentIndex];
-              CurrentNoteType := CurrentLineFragment.NoteType;
-              Break;
-            end;
-          end;
-        end;
-
         WindowSamples := CurrentSound.AnalysisBufferSize;
         MeasurePhoneBoost := PhoneAudio.SupportsPhoneThreshold and
-          RemoteSingerAssigned(PlayerIndex) and NoteAvailable and Assigned(CurrentLineFragment) and
+          RemoteSingerAssigned(PlayerIndex) and NoteAvailable and
           not IsUnpitchedNote(CurrentNoteType);
         WindowRate := 0;
         if ScoreWhenReady then WindowRate := PhonePcmSampleRate
@@ -1735,7 +1683,7 @@ begin
                 end;
               end;
             end;
-          end; // if SentenceDetected = SentenceMax
+          end; // current line
 
         end; // if Detected
         if NoteAvailable then ReplaceCurrentBeatScore(EarnedPoints);

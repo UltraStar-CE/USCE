@@ -24,7 +24,7 @@ begin
 end;
 
 procedure CheckOverlappingRapLines;
-var Beat: integer;
+var Beat, Owner: integer;
 begin
   Player[0].ResetScores;
   Player[0].Track := 1;
@@ -41,7 +41,12 @@ begin
     Lines[1].Notes[0].Duration := 4;
     Lines[2].HighNote := -1;
   end;
-  // NewNote credits the last matching line, then returns to the longer one.
+  Check(Assigned(CurrentSong.ScoringNoteAt(1, 8, false, Owner)) and (Owner = 1), 'last overlapping line wins');
+  Check(Assigned(CurrentSong.ScoringNoteAt(1, 12, false, Owner)) and (Owner = 0), 'return at exclusive end');
+  CurrentSong.Medley.StartBeat := 8;
+  CurrentSong.Medley.EndBeat := 12;
+  Check(CurrentSong.ScoringNoteAt(1, 12, true, Owner) = nil, 'ignore notes starting outside the medley');
+  Check(Assigned(CurrentSong.ScoringNoteAt(1, 8, true, Owner)) and (Owner = 1), 'include medley start');
   for Beat := 0 to 39 do
     if Beat in [8..11] then
       Player[0].ReplaceBeatScore(1, 1, Beat, 10, true)
@@ -140,8 +145,23 @@ begin
     PerBeat := (MAX_SONG_SCORE - MAX_SONG_LINE_BONUS) / 2;
     SingBeat(10, true, true);
     Equal(Player[0].Score, PerBeat, 'real microphone detector scores the first beat');
+    // An excluded fragment at the same beat must not steal the playable pitch.
+    with CurrentSong.Tracks[0].Lines[0] do
+    begin
+      HighNote := 1;
+      SetLength(Notes, 2);
+      Notes[1] := Notes[0];
+      Notes[0].ScoreExcluded := true;
+      Notes[0].Tone := 1;
+    end;
     SingBeat(11, true, false);
-    Equal(Player[0].Score, PerBeat * 2, 'normal playback scores the next beat');
+    Equal(Player[0].Score, PerBeat * 2, 'score the playable note after an excluded overlap');
+    with CurrentSong.Tracks[0].Lines[0] do
+    begin
+      Notes[0] := Notes[1];
+      HighNote := 0;
+      SetLength(Notes, 1);
+    end;
     SingBeat(10, false, true);
     Equal(Player[0].Score, PerBeat, 'silent retry replaces a hit through NewNote');
     SingBeat(10, true, true);

@@ -236,6 +236,7 @@ type
     function    Analyse(const ReadCustomTags: Boolean = false; DuetChange: boolean = false; OutOfBoundsToFreestyle: boolean = false; AudioLength: real = 0; ForceLoadNotes: boolean = false): boolean;
     procedure   GetPreviewRange(AudioLength: real; out PreviewStartPos, PreviewEndPos: real);
     function    Features: TSongFeatures;
+    function    ScoringNoteAt(Track, Beat: integer; InMedley: boolean; out LineIndex: integer): PLineFragment;
     function    TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
     function    TryMedleyClipEnd(const Range: TMedley; MaxSeconds: integer; out ClipEndBeat: integer): boolean;
     procedure   SetMedleyMode();
@@ -1702,6 +1703,26 @@ begin
   end; // with
 end;
 
+// When lyric lines overlap the last matching line owns the beat. Within a
+// line use the first eligible fragment, even if a clipped note overlaps it.
+function TSong.ScoringNoteAt(Track, Beat: integer; InMedley: boolean; out LineIndex: integer): PLineFragment;
+var
+  L, N: integer;
+  Note: PLineFragment;
+begin
+  LineIndex := -1;
+  for L := Tracks[Track].High downto 0 do
+    for N := 0 to Tracks[Track].Lines[L].HighNote do
+    begin
+      Note := @Tracks[Track].Lines[L].Notes[N];
+      if (Note.StartBeat > Beat) or (Beat >= Note.EndBeat) or not Note.IsScorable then Continue;
+      if InMedley and ((Note.StartBeat < Medley.StartBeat) or (Note.StartBeat >= Medley.EndBeat)) then Continue;
+      LineIndex := L;
+      Exit(Note);
+    end;
+  Result := nil;
+end;
+
 // Lyric fading follows the actual final line; completion follows scored notes.
 procedure TSong.UpdateCompletion;
 var
@@ -1716,7 +1737,7 @@ begin
         LastLine := LineIndex = High(Tracks[TrackIndex].Lines);
         for NoteIndex := 0 to High(Notes) do
           with Notes[NoteIndex] do
-            if not ScoreExcluded and (Duration > 0) and (ScoreFactor[NoteType] > 0) then
+            if IsScorable then
               Tracks[TrackIndex].HighestScoredBeat := Max(
                 Tracks[TrackIndex].HighestScoredBeat, StartBeat + Duration);
       end;
@@ -2097,7 +2118,7 @@ function TSong.TryMedleyRange(AudioEnd: real; out Range: TMedley): boolean;
         for NoteIndex := 0 to High(Tracks[Track].Lines[LineIndex].Notes) do
           with Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
             if (StartBeat >= Candidate.StartBeat) and (StartBeat < Candidate.EndBeat) and
-               (Duration > 0) and not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
+               IsScorable and
                (GetTimeFromBeat(StartBeat, Self) >= Max(0.0, Self.Start)) and
                ((AudioEnd <= 0) or (GetTimeFromBeat(StartBeat + Duration, Self) < AudioEnd)) then
               Exit(true);
@@ -2133,8 +2154,7 @@ begin
       for NoteIndex := 0 to High(Notes) do
         with Notes[NoteIndex] do
         begin
-          if (StartBeat >= Range.StartBeat) and (Duration > 0) and
-             not ScoreExcluded and (ScoreFactor[NoteType] > 0) and
+          if (StartBeat >= Range.StartBeat) and IsScorable and
              (GetTimeFromBeat(StartBeat, Self) >= Max(0.0, Self.Start)) then HasPoints := true;
           PhraseEnd := Max(PhraseEnd, StartBeat + Duration);
         end;

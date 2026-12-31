@@ -135,7 +135,7 @@ type
 
     public
     property EndBeat:integer read GetEnd;
-
+    function IsScorable: boolean; inline;
 
   end;
 
@@ -2016,6 +2016,11 @@ end;
 function TLineFragment.GetEnd(): integer;
 begin
   Result := StartBeat + Duration;
+end;
+
+function TLineFragment.IsScorable: boolean;
+begin
+  Result := (Duration > 0) and not ScoreExcluded and (ScoreFactor[NoteType] > 0);
 end;
 
 { TLine }
