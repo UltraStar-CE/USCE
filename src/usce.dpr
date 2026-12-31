@@ -235,6 +235,7 @@ uses
   UPartyConfiguredRules in 'base\UPartyConfiguredRules.pas',
   UPartyChoirRules  in 'base\UPartyChoirRules.pas',
   UPartyConfiguredPresentation in 'base\UPartyConfiguredPresentation.pas',
+  UPartyRoster      in 'base\UPartyRoster.pas',
   UParty            in 'base\UParty.pas',
   UPartyOptions     in 'base\UPartyOptions.pas',
   UPartyLobby       in 'base\UPartyLobby.pas',

@@ -23,6 +23,8 @@ type
   TPartyMicAssignments = array of TPartyMicAssignment;
   TPartyMicReservations = array[1..MaxPhoneMicSlots] of boolean;
 
+function HasPartyMicOwner(const Owners: TPartyMicOwners; const Id: UTF8String): boolean;
+procedure IncludePartyMicOwner(var Owners: TPartyMicOwners; const Id: UTF8String);
 function PartyPhoneStatus(const ExpectedId, AssignedId: UTF8String): TPartyPhoneStatus;
 function PlanPartyMicHandoff(const Desired, Previous, Room: TPartyMicOwners;
   const Reserved: TPartyMicReservations; out Assignments: TPartyMicAssignments;
@@ -38,6 +40,21 @@ begin
   Result := ppsMatched;
 end;
 
+function HasPartyMicOwner(const Owners: TPartyMicOwners; const Id: UTF8String): boolean;
+var Owner: TPartyMicOwner;
+begin
+  for Owner in Owners do
+    if Owner.PlayerId = Id then Exit(true);
+  Result := false;
+end;
+
+procedure IncludePartyMicOwner(var Owners: TPartyMicOwners; const Id: UTF8String);
+begin
+  if HasPartyMicOwner(Owners, Id) then Exit;
+  SetLength(Owners, Length(Owners) + 1);
+  Owners[High(Owners)].PlayerId := Id;
+end;
+
 function PlanPartyMicHandoff(const Desired, Previous, Room: TPartyMicOwners;
   const Reserved: TPartyMicReservations; out Assignments: TPartyMicAssignments;
   SlotLimit: integer): boolean;
@@ -46,13 +63,6 @@ var
   Plan: TPartyMicAssignments;
   Busy: TPartyMicReservations;
   I, J, FromSlot: integer;
-  function IsDesired(const PlayerId: UTF8String): boolean;
-  var Owner: TPartyMicOwner;
-  begin
-    for Owner in Desired do
-      if Owner.PlayerId = PlayerId then Exit(true);
-    Result := false;
-  end;
   procedure MoveOwner(const PlayerId: UTF8String; Source, Destination: integer);
   var Index: integer;
   begin
@@ -70,7 +80,7 @@ begin
   Busy := Reserved;
   for Occupant in Room do
     if (Occupant.Slot >= Low(Busy)) and (Occupant.Slot <= SlotLimit) and
-       not IsDesired(Occupant.PlayerId) then
+       not HasPartyMicOwner(Desired, Occupant.PlayerId) then
       Busy[Occupant.Slot] := true;
   for J := 0 to High(Desired) do
   begin
@@ -88,7 +98,7 @@ begin
   end;
   for Prior in Previous do
     if (Prior.Slot >= Low(Reserved)) and (Prior.Slot <= SlotLimit) and
-       Reserved[Prior.Slot] and not IsDesired(Prior.PlayerId) then
+       Reserved[Prior.Slot] and not HasPartyMicOwner(Desired, Prior.PlayerId) then
       for Occupant in Room do
         if (Occupant.PlayerId = Prior.PlayerId) and (Occupant.Slot = Prior.Slot) then
         begin

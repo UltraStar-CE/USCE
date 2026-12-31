@@ -29,6 +29,12 @@ begin
   SetLength(Room, 2);
   Room[0] := Owner('phone-a', 1);
   Room[1] := Owner('phone-b', 2);
+  Previous := Copy(Room);
+  IncludePartyMicOwner(Previous, 'phone-b');
+  IncludePartyMicOwner(Previous, 'retired');
+  if (Length(Previous) <> 3) or (Previous[1].Slot <> 2) or not Previous[1].Connected or
+     not HasPartyMicOwner(Previous, 'retired') or HasPartyMicOwner(Previous, 'PHONE-B') then Halt(40);
+  Previous := nil;
   SetLength(Desired, 2);
   Desired[0] := Owner('phone-b', 1);
   Desired[1] := Owner('phone-a', 2);

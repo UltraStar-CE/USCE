@@ -34,7 +34,7 @@ interface
 {$I switches.inc}
 
 uses
-  UCommon, UDataBase, UPartyOptions, UPartyPhoneIdentity, UPartyRoundResults, UPartyRace,
+  UCommon, UDataBase, UPartyOptions, UPartyPhoneIdentity, UPartyRoster, UPartyRoundResults, UPartyRace,
   UPartyTournament, UPartyTicTacToe,
   UPartyLegacyRules, UPartyConfiguredRules, UPartyConfiguredPlayback, UPartyConfiguredPresentation;
 
@@ -90,28 +90,9 @@ type
     TeamCount: Integer;     //< playable with one, two, three etc. different teams
   end;
 
-  { used by TPartyGame to store player specific data }
-  TParty_PlayerInfo = record
-    Name: String;         //< Playername
-    ParticipantId: UTF8String;
-    PhoneMic: boolean;
-    TimesPlayed: Integer; //< How often this Player has Sung
-  end;
-
-  { used by TPartyGame to store team specific data }
-  TParty_TeamInfo = record
-    FormationId: UTF8String;
-    Name:  String;        //< name of the Team
-    ColorIndex: integer;
-    Score: Word;          //< current score
-    JokersLeft: Integer;  //< jokers this team has left
-
-    NextPlayer: Integer;  //Id of the player that plays the next (the current) song
-
-    Players: array of TParty_PlayerInfo;
-  end;
-
-  TPartyTeams = array of TParty_TeamInfo;
+  TParty_PlayerInfo = UPartyRoster.TParty_PlayerInfo;
+  TParty_TeamInfo = UPartyRoster.TParty_TeamInfo;
+  TPartyTeams = UPartyRoster.TPartyTeams;
 
   { record used by TPartyGame to store round specific data }
   TParty_Round = record
@@ -1670,36 +1651,11 @@ end;
 function TPartyGame.ApplyRoundMics(const NewTeams: TPartyTeams): boolean;
 var
   Updated: TPartyTeams;
-  Team, Member, ProposedTeam, MaxVoices, RoundIndex: integer;
-  Proposed: TParty_PlayerInfo;
-  Found, CanPass: boolean;
+  MaxVoices, RoundIndex: integer;
+  CanPass: boolean;
 begin
   Result := false;
-  if not CanEditRoundMics or (Length(NewTeams) <> Length(Teams)) then Exit;
-  Updated := Copy(Teams);
-  for Team := 0 to High(Updated) do
-  begin
-    ProposedTeam := 0;
-    while (ProposedTeam < Length(NewTeams)) and
-          (NewTeams[ProposedTeam].FormationId <> Updated[Team].FormationId) do Inc(ProposedTeam);
-    if ProposedTeam = Length(NewTeams) then Exit;
-    if (Updated[Team].Name <> NewTeams[ProposedTeam].Name) or
-       (Length(Updated[Team].Players) <> Length(NewTeams[ProposedTeam].Players)) then Exit;
-    Updated[Team].Players := Copy(Updated[Team].Players);
-    for Member := 0 to High(Updated[Team].Players) do
-    begin
-      if Updated[Team].Players[Member].ParticipantId = '' then Continue;
-      Found := false;
-      for Proposed in NewTeams[ProposedTeam].Players do
-        if Proposed.ParticipantId = Updated[Team].Players[Member].ParticipantId then
-        begin
-          Updated[Team].Players[Member].PhoneMic := Proposed.PhoneMic;
-          Found := true;
-          Break;
-        end;
-      if not Found then Exit;
-    end;
-  end;
+  if not CanEditRoundMics or not TryUpdateRoundMics(Teams, NewTeams, Updated) then Exit;
   // Keep explicit handoffs playable. Random handoffs can adapt below.
   SingingCapacity(Updated, MaxVoices, CanPass);
   if not CanPass then
@@ -1716,31 +1672,21 @@ function TPartyGame.UseLocalMicsForMissingPhones(Apply: boolean): boolean;
 var
   Team, Voice, Slot, Member: integer;
   LocalCounts: array[0..UIni.IMaxPlayerCount - 1] of integer;
-  Room: TPartyMicOwners;
+  Room, Enrolled: TPartyMicOwners;
   Owner: TPartyMicOwner;
   PhoneId: UTF8String;
   Connected, ChangedTeam: boolean;
   Updated: TPartyTeams;
   function CanVacate(const Id: UTF8String): boolean;
-  var
-    Retired: TPartyMicOwner;
-    RosterTeam: TParty_TeamInfo;
-    Singer: TParty_PlayerInfo;
   begin
-    if Id = '' then Exit(true);
-    // RefreshMicHandoff can move enrolled phones, never unrelated guests.
-    for Retired in FRetiredMicOwners do
-      if Retired.PlayerId = Id then Exit(true);
-    for RosterTeam in RoundTeams do
-      for Singer in RosterTeam.Players do
-        if Singer.PhoneMic and (Singer.ParticipantId = Id) then Exit(true);
-    Result := false;
+    Result := (Id = '') or HasPartyMicOwner(Enrolled, Id);
   end;
 begin
   Result := false;
   if not CanEditRoundMics then Exit;
   AudioInputProcessor.CountPhysicalChannels(LocalCounts);
   RemoteBridgeIPC.PartyMicOwners(Room);
+  Enrolled := RosterPhones(RoundTeams, FRetiredMicOwners);
   if Apply then Updated := Copy(Teams);
   for Team := 0 to High(RoundTeams) do
   begin
@@ -1784,12 +1730,9 @@ end;
 
 procedure TPartyGame.ReplaceRoster(const NewTeams: TPartyTeams);
 var
-  Updated: TPartyTeams;
-  OldTeam, NewTeam: TParty_TeamInfo;
-  OldMember, NewMember: TParty_PlayerInfo;
-  Active, StillOnMic, CanPass: boolean;
-  I, Count, OldIndex, LocalIndex, Tint, MaxVoices: integer;
-  UsedColors: array of boolean;
+  OldTeam: TParty_TeamInfo;
+  CanPass: boolean;
+  I, Count, MaxVoices: integer;
   function PlayedRound(const TeamId: UTF8String): boolean;
   var
     Round: integer;
@@ -1802,91 +1745,14 @@ var
     Result := false;
   end;
 begin
-  Updated := Copy(NewTeams);
   for OldTeam in Teams do
-  begin
-    Active := false;
-    for NewTeam in NewTeams do Active := Active or (NewTeam.FormationId = OldTeam.FormationId);
-    if not Active and PlayedRound(OldTeam.FormationId) then
+    if (RosterTeamIndex(NewTeams, OldTeam.FormationId) < 0) and PlayedRound(OldTeam.FormationId) then
     begin
       Count := Length(FRetiredTeams);
       SetLength(FRetiredTeams, Count + 1);
       FRetiredTeams[Count] := OldTeam;
     end;
-    for OldMember in OldTeam.Players do
-      if OldMember.PhoneMic then
-      begin
-        StillOnMic := false;
-        for NewTeam in NewTeams do
-          for NewMember in NewTeam.Players do
-            StillOnMic := StillOnMic or (NewMember.PhoneMic and
-              (NewMember.ParticipantId = OldMember.ParticipantId));
-        for I := 0 to High(FRetiredMicOwners) do
-          StillOnMic := StillOnMic or (FRetiredMicOwners[I].PlayerId = OldMember.ParticipantId);
-        if not StillOnMic then
-        begin
-          Count := Length(FRetiredMicOwners);
-          SetLength(FRetiredMicOwners, Count + 1);
-          FRetiredMicOwners[Count].PlayerId := OldMember.ParticipantId;
-        end;
-      end;
-  end;
-  // Reserve existing colors before assigning new teams, even after reordering.
-  SetLength(UsedColors, GetPlayerColorOptionCount + 1);
-  for OldTeam in Teams do
-    if (OldTeam.ColorIndex >= 0) and (OldTeam.ColorIndex <= High(UsedColors)) then
-      for NewTeam in Updated do
-        if NewTeam.FormationId = OldTeam.FormationId then UsedColors[OldTeam.ColorIndex] := true;
-  for I := 0 to High(Updated) do
-  begin
-    OldIndex := -1;
-    for Count := 0 to High(Teams) do
-      if Teams[Count].FormationId = Updated[I].FormationId then
-      begin
-        OldIndex := Count;
-        Break;
-      end;
-    if OldIndex >= 0 then
-    begin
-      Updated[I].ColorIndex := Teams[OldIndex].ColorIndex;
-      Updated[I].Score := Teams[OldIndex].Score;
-      Updated[I].JokersLeft := Teams[OldIndex].JokersLeft;
-    end
-    else
-    begin
-      Tint := Updated[I].ColorIndex;
-      if (Tint < 0) or (Tint > High(UsedColors)) or UsedColors[Tint] then
-      begin
-        Tint := 1;
-        while (Tint <= High(UsedColors)) and UsedColors[Tint] do Inc(Tint);
-      end;
-      if Tint <= High(UsedColors) then
-      begin
-        Updated[I].ColorIndex := Tint;
-        UsedColors[Tint] := true;
-      end;
-    end;
-    Updated[I].Players := Copy(Updated[I].Players);
-    LocalIndex := 0;
-    for Count := 0 to High(Updated[I].Players) do
-      if Updated[I].Players[Count].ParticipantId = '' then
-      begin
-        if OldIndex < 0 then Continue;
-        while (LocalIndex < Length(Teams[OldIndex].Players)) and
-              (Teams[OldIndex].Players[LocalIndex].ParticipantId <> '') do Inc(LocalIndex);
-        if LocalIndex < Length(Teams[OldIndex].Players) then
-        begin
-          Updated[I].Players[Count].TimesPlayed := Teams[OldIndex].Players[LocalIndex].TimesPlayed;
-          Inc(LocalIndex);
-        end;
-      end
-      else
-        for OldTeam in Teams do
-          for OldMember in OldTeam.Players do
-            if OldMember.ParticipantId = Updated[I].Players[Count].ParticipantId then
-              Updated[I].Players[Count].TimesPlayed := OldMember.TimesPlayed;
-  end;
-  Teams := Updated;
+  Teams := UpdatedRoster(Teams, NewTeams, GetPlayerColorOptionCount, FRetiredMicOwners);
   // Only adapt invalid future Random challenges. Keep compatible plans,
   // including their announced targets, and all manual choices intact.
   SingingCapacity(Teams, MaxVoices, CanPass);
@@ -2828,14 +2694,11 @@ function TPartyGame.RefreshMicHandoff: boolean;
 var
   Desired, Enrolled, Room: TPartyMicOwners;
   Occupant: TPartyMicOwner;
-  Team: TParty_TeamInfo;
-  Singer: TParty_PlayerInfo;
   Assignments: TPartyMicAssignments;
   Reserved: TPartyMicReservations;
   LocalCounts: array[0..High(TPartyMicReservations)-1] of integer;
   Slot, Count, SingerCount: integer;
   PhoneId: UTF8String;
-  Listed: boolean;
   NowTicks: QWord;
 begin
   if (ActiveMode < 0) or (Rounds[CurRound].UnavailableReason <> '') then Exit(true);
@@ -2852,18 +2715,7 @@ begin
     Desired[Count].Slot := Slot + 1;
     Desired[Count].Connected := true;
   end;
-  Enrolled := Copy(FRetiredMicOwners);
-  for Team in RoundTeams do
-    for Singer in Team.Players do
-      if Singer.PhoneMic then
-      begin
-        Listed := false;
-        for Occupant in Enrolled do Listed := Listed or (Occupant.PlayerId = Singer.ParticipantId);
-        if Listed then Continue;
-        Count := Length(Enrolled);
-        SetLength(Enrolled, Count + 1);
-        Enrolled[Count].PlayerId := Singer.ParticipantId;
-      end;
+  Enrolled := RosterPhones(RoundTeams, FRetiredMicOwners);
   if (Length(Enrolled) = 0) and not FMicNeedsAck then Exit(true);
   Result := false;
   NowTicks := GetTickCount64;
