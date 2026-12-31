@@ -159,7 +159,6 @@ type
       function IsRosterGap(Index: integer): boolean;
       procedure UpdateMicActivity;
       function MicColor(PlayerID: integer): TRGB;
-      function SelectedPlayerCount: integer;
       function SelectedLocalPlayerCount: integer;
       function CardRect(Index: integer): TPlayerSlotRect;
       function DifficultySegmentRect(PlayerID, Segment: integer): TMouseOverRect;
@@ -188,6 +187,7 @@ type
       procedure PlayerColorButton(K: integer; KeepFocus: boolean = false);
       procedure NameEdited;
       function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
+      function SelectedPlayerCount: integer;
       function ActivePlayerCount: integer;
       function DelayMeasurementOpen: boolean;
       procedure StartDelayMeasurement(RequiredSlots: cardinal = 0);
@@ -306,6 +306,8 @@ begin
   begin
     PlayerAvatars[PlayerIndex] := I;
     AvatarTarget := I;
+    AvatarCurrent := I;
+    isScrolling := false;
     SetPlayerAvatar(PlayerIndex);
   end;
   PlayerLevel[PlayerIndex] := Level;
@@ -1778,6 +1780,7 @@ begin
   end;
 
   Num[PlayerIndex] := K;
+  Ini.PlayerColor[PlayerIndex] := K;
   if KeepFocus then Exit;
   SelectsS[PlayerColor].SetSelect(false);
   SelectsS[PlayerSelectLevel].SetSelect(false);
@@ -1785,8 +1788,6 @@ begin
   SelectsS[PlayerMic].SetSelect(Interaction = PlayerMicIID);
   Button[PlayerName].SetSelect(false);
   Button[PlayerAvatar].SetSelect(false);
-
-  Ini.PlayerColor[PlayerIndex] := K;
 end;
 
 constructor TScreenName.Create;

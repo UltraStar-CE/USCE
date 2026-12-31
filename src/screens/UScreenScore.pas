@@ -213,6 +213,7 @@ type
       procedure LoadSwapTextures;
       procedure SwapToScreen(Screen: integer);
     public
+      PlayerColorsChanged: boolean;
       constructor Create; override;
       constructor CreateForTeamResults;
       destructor Destroy; override;
@@ -1055,7 +1056,8 @@ begin
   if TeamCount > 0 then
     LayoutCount := TeamCount;
 
-  if (TeamCount = 0) and Assigned(ScreenScore) and (Theme.Score.LayoutPlayers = LayoutCount) and
+  if (TeamCount = 0) and Assigned(ScreenScore) and not ScreenScore.PlayerColorsChanged and
+     (Theme.Score.LayoutPlayers = LayoutCount) and
      (Theme.Score.LayoutScreens = Screens) and not ScreenScore.TeamResults then Exit;
   FreeAndNil(ScreenScore);
   Theme.ThemeScoreLoad(LayoutCount);
