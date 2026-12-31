@@ -606,8 +606,8 @@ begin
   NextStep := 5;
   for I := 0 to SongPaths.Count - 1 do
   begin
-    Root := SongPaths[I] as IPath;
-    Scan(Root);
+    Root := SongFolderRoot(I);
+    Scan(SongPaths[I] as IPath);
   end;
   SetLength(Result, Count);
 end;

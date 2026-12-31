@@ -62,6 +62,7 @@ function FindPaths(out PathList: IInterfaceList; const Prefixes: IInterfaceList;
 
 procedure InitializePaths;
 procedure AddSongPath(const Path: IPath; CreateMissing: boolean = true);
+function SongFolderRoot(Index: integer): IPath;
 
 implementation
 
@@ -150,6 +151,21 @@ begin
 
   PathList.Add(PathAbs);
   Log.LogInfo('Path "'+ PathAbs.ToNative +'" added', 'UPathUtils.AddSpecialPath');
+end;
+
+// Explicit hidden directories can overlap an earlier library. Discovery must
+// enter each root, but folder names follow the first match as on refresh.
+function SongFolderRoot(Index: integer): IPath;
+var
+  I: integer;
+  Earlier: IPath;
+begin
+  Result := SongPaths[Index] as IPath;
+  for I := 0 to Index - 1 do
+  begin
+    Earlier := SongPaths[I] as IPath;
+    if Result.IsChildOf(Earlier, false) then Exit(Earlier);
+  end;
 end;
 
 procedure AddSongPath(const Path: IPath; CreateMissing: boolean);

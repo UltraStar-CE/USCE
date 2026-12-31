@@ -437,8 +437,10 @@ begin
   for I := 0 to SongPaths.Count - 1 do
   begin
     Root := (SongPaths[I] as IPath).GetAbsolutePath.AppendPathDelim;
-    if Path.GetAbsolutePath.Equals(Root.RemovePathDelim) or
-       Path.GetAbsolutePath.IsChildOf(Root, false) then
+    // A chart directly in this root belongs to '/', even if a later
+    // configured root also contains the directory.
+    if Path.GetAbsolutePath.AppendPathDelim.Equals(Root) then Break;
+    if Path.GetAbsolutePath.IsChildOf(Root, false) then
     begin
       Result := NormalizeFolderPath(Path.GetAbsolutePath.GetRelativePath(Root).ToUTF8);
       Break;
