@@ -616,6 +616,7 @@ type
   THeaderWorker = class(TThread)
     Files: TSongs.TSongFiles;
     First, Stride, Completed: integer;
+    constructor Create(const AFiles: TSongs.TSongFiles; AFirst, AStride: integer);
     procedure Execute; override;
   end;
 
@@ -630,6 +631,15 @@ begin
     FreeAndNil(Item.Header);
     raise;
   end;
+end;
+
+constructor THeaderWorker.Create(const AFiles: TSongs.TSongFiles; AFirst, AStride: integer);
+begin
+  inherited Create(true);
+  Files := AFiles;
+  First := AFirst;
+  Stride := AStride;
+  Start;
 end;
 
 procedure THeaderWorker.Execute;
@@ -662,7 +672,7 @@ begin
       for I := 0 to N - 1 do
       begin
         try
-          Workers[I] := THeaderWorker.Create(true);
+          Workers[I] := THeaderWorker.Create(Files, I, N);
         except
           on E: EThread do
           begin
@@ -670,10 +680,6 @@ begin
             Break; // The main thread will read any remaining files.
           end;
         end;
-        Workers[I].Files := Files;
-        Workers[I].First := I;
-        Workers[I].Stride := N;
-        Workers[I].Start;
       end;
       repeat
         Busy := false;
@@ -689,7 +695,15 @@ begin
         if Busy then Sleep(10);
       until not Busy;
     finally
-      for I := 0 to High(Workers) do Workers[I].Free;
+      for I := 0 to High(Workers) do
+        if Assigned(Workers[I]) then Workers[I].Terminate;
+      for I := 0 to High(Workers) do
+        if Assigned(Workers[I]) then
+        begin
+          // Finished can precede the OS thread's final cleanup.
+          Workers[I].WaitFor;
+          Workers[I].Free;
+        end;
     end;
   end;
 
