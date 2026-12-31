@@ -116,6 +116,7 @@ type
     function ShowingSyncer: boolean;
     function OfferSyncer: boolean;
     property SyncerMessage: UTF8String read fSyncerMessage;
+    procedure RestoreSearchInput;
     procedure LeaveSongScreen;
     procedure FlushChanges;
     procedure LibraryChanged(PreviousCategory: integer);
@@ -266,7 +267,8 @@ begin
   Result := false;
   if not TSyncerClient.Enabled or (ScreenSong.Mode <> smNormal) or
      ScreenSong.MakeMedley or ScreenSong.CoverFull or ScreenSongMenu.Visible or
-     fPlaylistSearch or (CatSongs.CatNumShow = -3) then Exit;
+     fPlaylistSearch or (CatSongs.CatNumShow = -3) or
+     not (fVisible or fPending or (CatSongs.CatNumShow = -2)) then Exit;
   for Row in fRows do
     if Trim(Row.Query) <> '' then
     begin
@@ -279,6 +281,13 @@ end;
 function TScreenSongJumpto.OfferSyncer: boolean;
 begin
   Result := not fSyncerMode and CanSearchSyncer;
+end;
+
+procedure TScreenSongJumpto.RestoreSearchInput;
+begin
+  if not fVisible then Exit;
+  SetTextInput(true);
+  Help.SetHelpID(ID);
 end;
 
 procedure TScreenSongJumpto.LeaveSongScreen;
@@ -412,7 +421,7 @@ begin
 end;
 
 procedure TScreenSongJumpto.UpdateSyncerSearch;
-var Request: TSyncerClient; I: integer; Song: TSong; Existing: TList;
+var Request: TSyncerClient; I: integer; Song: TSong; Existing: TList; Key: UTF8String;
 begin
   if ModalPopupOpen then
   begin
@@ -458,13 +467,14 @@ begin
           fSyncerMessage := Language.Translate('SYNCER_WAITING_FOR_LIBRARY');
           ScreenOptionsAdvanced.OfferSyncerFolder(sfDownload);
           // Already synchronized songs do not necessarily trigger a file event.
+          Key := SyncerChartNameKey(fSyncerSong.Artist, fSyncerSong.Title);
           Existing := TList.Create;
           try
             for I := 0 to High(CatSongs.Song) do
             begin
               Song := CatSongs.Song[I];
-              if not Song.Main and (Song.Title = fSyncerSong.Title) and
-                 (Song.Artist = fSyncerSong.Artist) then Existing.Add(Song);
+              if not Song.Main and (SyncerChartNameKey(Song.Artist, Song.Title) = Key) then
+                Existing.Add(Song);
             end;
             SyncerLibraryUpdated(Existing);
           finally

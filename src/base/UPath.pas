@@ -374,6 +374,7 @@ implementation
 uses
   RTLConsts,
   UTextEncoding,
+  {$IFDEF DARWIN}UUnicodeUtils,{$ENDIF}
   UFilesystem;
 
 // FileExists() returned true for directories on unix until FPC 3.2.0
@@ -810,6 +811,10 @@ begin
     files might not be normalized. However, the previous code (see below in
     ELSE ifdef) doesn't handle that either. So it should be fine.
   *)
+  {$IFDEF DARWIN}
+  if IgnoreCase or not FileSystem.IsCaseSensitive then
+    Exit(UTF8LowerCase(Self.ToUTF8()) = UTF8LowerCase(Other.ToUTF8()));
+  {$ENDIF}
   Result := CompareStr(Self.ToNative(), Other.ToNative()) = 0;
 {$ELSE}
   SelfPath := Self.GetAbsolutePath().RemovePathDelim().ToUTF8();
