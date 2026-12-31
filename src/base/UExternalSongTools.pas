@@ -6,14 +6,27 @@ unit UExternalSongTools;
 
 interface
 
-uses USong;
+uses USong, UPath;
+
+function IsEditorExecutable(const ProgramPath: IPath): boolean;
 
 procedure OpenExternalSongEditor(Song: TSong);
 
 implementation
 
 uses SysUtils, {$IFDEF MSWINDOWS}ProcessUnicode{$ELSE}Process{$ENDIF},
-  UPath, UIni, ULanguage, UGraphic, ULibraryLockdown, ULog;
+  {$IFDEF UNIX}BaseUnix,{$ENDIF} UIni, ULanguage, UGraphic, ULibraryLockdown, ULog;
+
+var
+  PendingManagerFolder: UTF8String;
+
+function IsEditorExecutable(const ProgramPath: IPath): boolean;
+begin
+  Result := ProgramPath.IsAbsolute and ProgramPath.IsFile;
+  {$IFDEF UNIX}
+  if Result then Result := fpAccess(PChar(ProgramPath.ToNative), X_OK) = 0;
+  {$ENDIF}
+end;
 
 procedure Launch(const Executable: UTF8String; const Args: array of UTF8String);
 var
@@ -24,7 +37,7 @@ begin
   if LibraryLockdown.Active then Exit;
   try
     ProgramPath := Path(UTF8Decode(Executable));
-    if not ProgramPath.IsAbsolute or not ProgramPath.IsFile then
+    if not IsEditorExecutable(ProgramPath) then
       raise Exception.Create('Executable path is missing or invalid');
 
     Child := TProcess.Create(nil);
@@ -53,6 +66,13 @@ begin
   end;
 end;
 
+procedure ConfirmManager(Proceed: boolean; Data: Pointer);
+begin
+  if Proceed and (Ini.ExternalSongEditor = 1) and (PendingManagerFolder <> '') then
+    Launch(Ini.ExternalSongEditorPaths[1], [PendingManagerFolder]);
+  PendingManagerFolder := '';
+end;
+
 procedure OpenExternalSongEditor(Song: TSong);
 var
   Folder, SongFile: IPath;
@@ -66,7 +86,9 @@ begin
         // A trailing backslash can escape the closing quote on Windows.
         if Folder.RemovePathDelim.IsAbsolute then
           Folder := Folder.RemovePathDelim;
-        Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], [Folder.ToUTF8]);
+        // Keep only the path across the modal, as the library can reload.
+        PendingManagerFolder := Folder.ToUTF8;
+        ScreenPopupCheck.ShowPopup('EXTERNAL_SONG_MANAGER_CONFIRM', @ConfirmManager, nil, false);
       end;
     2: Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], ['preview', SongFile.ToUTF8]);
     3: Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], [SongFile.ToUTF8]);

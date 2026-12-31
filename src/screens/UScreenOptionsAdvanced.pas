@@ -84,7 +84,7 @@ const
 implementation
 
 uses
-  UGraphic, URenderer, UScale, Math, UMenuList, UText,
+  UGraphic, UExternalSongTools, URenderer, UScale, Math, UMenuList, UText,
   UParty, UPartyConfiguredRules,
   UHelp,
   ULanguage,
@@ -254,7 +254,7 @@ begin
     if ExecutableURL = nil then Exit;
     Selected := UTF8String(ExecutableURL.fileSystemRepresentation);
   end;
-  Result := Path(Selected).IsFile;
+  Result := true;
 end;
 {$ELSEIF Defined(UNIX)}
 function FindEditorPicker(KDE: boolean): string;
@@ -283,17 +283,25 @@ begin
   if (Output <> '') and (Output[Length(Output)] = #10) then
     SetLength(Output, Length(Output) - 1);
   Selected := Output;
-  Result := Path(Selected).IsAbsolute and Path(Selected).IsFile and
-    (fpAccess(PChar(Selected), X_OK) = 0);
+  Result := true;
 end;
 {$ENDIF}
+
+procedure SetEditorPath(const Selected: UTF8String);
+begin
+  if not IsEditorExecutable(Path(UTF8Decode(Selected))) then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('EXTERNAL_SONG_LAUNCH_ERROR'));
+    Exit;
+  end;
+  Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] := Selected;
+end;
 
 {$IF Defined(UNIX) and not Defined(DARWIN)}
 procedure ExternalToolPathEntered(Value: boolean; Data: Pointer);
 begin
   if not Value then Exit;
-  Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] := Trim(ScreenPopupInsertUser.Username);
-  Ini.Save;
+  SetEditorPath(Trim(ScreenPopupInsertUser.Username));
 end;
 
 {$ENDIF}
@@ -335,8 +343,7 @@ begin
   {$ELSE}
   Exit;
   {$ENDIF}
-  Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] := Selected;
-  Ini.Save;
+  SetEditorPath(Selected);
 end;
 
 function TScreenOptionsAdvanced.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -382,7 +389,9 @@ begin
             if not PartyPage and (Interactions[SelInteraction].Num = EditorPathButton) then
             begin
               if Ini.ExternalSongEditor <> 0 then
-                BrowseSongEditor;
+                BrowseSongEditor
+              else
+                ScreenPopupError.ShowPopup(Language.Translate('EXTERNAL_SONG_DISABLED'));
               Exit;
             end;
             if not PartyPage and (Interactions[SelInteraction].Num = SyncerPortButton) then
