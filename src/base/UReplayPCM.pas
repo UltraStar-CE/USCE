@@ -12,6 +12,7 @@ const
 type
   TVoiceMix = array of integer;
 
+function ReplayFrameCount(VoiceSamples, Rate: integer): integer;
 procedure BeginTake(Seconds: double);
 procedure IncludeMic(Source: Pointer; DelayMs: integer);
 procedure SetTakeClock(HostUs: Int64; SongSeconds: double; Running: boolean);
@@ -48,6 +49,12 @@ begin
   finally
     LeaveCriticalSection(Guard);
   end;
+end;
+
+function ReplayFrameCount(VoiceSamples, Rate: integer): integer;
+begin
+  // Floating-point ceil can add a frame whose source index is VoiceSamples.
+  Result := (Int64(VoiceSamples) * Rate + VoiceRate - 1) div VoiceRate;
 end;
 
 procedure BeginTake(Seconds: double);

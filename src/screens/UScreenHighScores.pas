@@ -58,6 +58,8 @@ type
       EntryColumns: array[0..3] of TListColumn;
       EntryRowsPerColumn: integer;
       EntryColumnOffset, EntryColumnWidth: real;
+      FReplayHint: UTF8String;
+      procedure UpdateReplayHint(Force: boolean);
       procedure BuildDisplayScores;
       procedure SelectDifficulty(Delta: integer);
       function ColumnForEntry(Column, Entry: integer): TListColumn;
@@ -702,24 +704,33 @@ begin
   end;
 end;
 
-procedure TScreenHighScores.OnShow;
-var PreviewEnd: real; I: integer;
+procedure TScreenHighScores.UpdateReplayHint(Force: boolean);
+var NewHint: UTF8String;
 begin
-  inherited;
-  ResultReplay.Prepare;
+  NewHint := ResultReplay.Hint;
+  if not Force and (NewHint = FReplayHint) then Exit;
+  FReplayHint := NewHint;
   with Text[TextNavigate] do
   begin
     W := Theme.HighScores.TextNavigate.W;
     H := Theme.HighScores.TextNavigate.H;
     Size := Theme.HighScores.TextNavigate.Size;
     Text := Theme.HighScores.TextNavigate.Text;
-    if ResultReplay.Hint <> '' then
+    if FReplayHint <> '' then
     begin
       if W <= 0 then W := Max(1, 790 - X);
       if H <= 0 then H := 24;
-      Text := Text + '     ' + ResultReplay.Hint;
+      Text := Text + '     ' + FReplayHint;
     end;
   end;
+end;
+
+procedure TScreenHighScores.OnShow;
+var PreviewEnd: real; I: integer;
+begin
+  inherited;
+  ResultReplay.Prepare;
+  UpdateReplayHint(true);
   ScreenSong.StartFinishedSong(CurrentSong, PreviewEnd, true);
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 
@@ -830,6 +841,7 @@ function TScreenHighScores.Draw: boolean;
 var PreviewEnd: real;
 begin
   ResultReplay.Update(PreviewEnd);
+  UpdateReplayHint(false);
   ScreenSong.UpdateTransitionPreview;
   Result := inherited Draw;
   ScreenContinuousPlayback.Update;
