@@ -14,6 +14,7 @@ class LibraryPublishTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / 'src/base/USongs.pas').read_text(encoding='utf-8')
         method = 'function TSongs.PublishRefresh' + source.split('function TSongs.PublishRefresh', 1)[1].split('procedure TSongs.ReplayDeferredReload;', 1)[0]
         refresh = (Path(__file__).resolve().parents[1] / 'src/base/ULibraryRefresh.pas').read_text(encoding='utf-8')
+        lifecycle = refresh[refresh.index('procedure TLibraryRefresh.Join;'):refresh.index('class function TLibraryRefresh.Key')]
         covers_method = 'function TLibraryRefresh.Covers' + refresh.split('function TLibraryRefresh.Covers', 1)[1].split('procedure TLibraryRefresh.ReadSong', 1)[0]
         catalog_methods = 'function TCatSongs.VisibleSongs' + source.split('function TCatSongs.VisibleSongs', 1)[1].split('function TCatSongs.FilterMask', 1)[0]
         harness = r'''program Probe; {$mode Delphi}
@@ -31,12 +32,15 @@ type
     constructor Create(const N: string); destructor Destroy; override;
   end;
   TLibraryRefresh = class
+    JoinPending: boolean; Waits: integer;
     Roots, Skipped: array of IPath;
     Entries, Seen, Failed: TStringList; Failure: string;
     constructor Create; destructor Destroy; override;
     class function Key(const N: IPath): string;
     function Covers(const Name: IPath): boolean;
+    procedure Join;
     procedure WaitFor;
+    procedure Terminate;
   end;
   TCatSongs = class
     Song: array of TSong; LastVisChecked, LastVisIndex: integer;
@@ -58,15 +62,18 @@ function TPath.IsChildOf(const Parent: IPath; Direct: boolean): boolean;
 begin Result := Pos(Parent.Name + '/', S) = 1; end;
 constructor TSong.Create(const N: string); begin Inc(Live); Path := TPath.Create(''); FileName := TPath.Create(N); end;
 destructor TSong.Destroy; begin Dec(Live); inherited; end;
-constructor TLibraryRefresh.Create; begin Entries := TStringList.Create; Entries.Sorted := true; Seen := TStringList.Create; Failed := TStringList.Create; end;
-destructor TLibraryRefresh.Destroy;
-var I: integer; begin for I := 0 to Entries.Count - 1 do Entries.Objects[I].Free; Entries.Free; Seen.Free; Failed.Free; inherited; end;
+constructor TLibraryRefresh.Create; begin JoinPending := true; Entries := TStringList.Create; Entries.Sorted := true; Seen := TStringList.Create; Failed := TStringList.Create; end;
+procedure TLibraryRefresh.Terminate; begin end;
+procedure TLibraryRefresh.WaitFor;
+begin
+  Inc(Waits);
+  if Waits <> 1 then raise Exception.Create('duplicate join');
+end;
 class function TLibraryRefresh.Key(const N: IPath): string; begin Result := N.Name; end;
 
 function Path(const N: UTF8String): IPath; begin Result := TPath.Create(N); end;
-procedure TLibraryRefresh.WaitFor; begin end;
 function TSongs.RefreshReady: boolean; begin Result := fRefresh <> nil; end;
-''' + method + covers_method + catalog_methods + r'''
+''' + lifecycle + method + covers_method + catalog_methods + r'''
 procedure Check(B: boolean; const M: string); begin if not B then raise Exception.Create(M); end;
 procedure Release(L: TList); var I: integer; begin for I := 0 to L.Count - 1 do TObject(L[I]).Free; L.Free; end;
 var S: TSongs; Old, Incomplete, Outside, Deleted, Replacement, Added, Linked: TSong; Retired: TList; Cat: TCatSongs;
