@@ -185,6 +185,7 @@ type
     Number:      integer;
     NotesGAP:    integer;
     ScoreValue:  integer;
+    PitchLabelOffset: integer; // Normalize absolute MIDI charts for relative note names.
     HighestScoredBeat: integer; // End of scored notes; Low(Integer) when none can score.
     Lines:       array of TLine;
   end;

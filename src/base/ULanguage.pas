@@ -50,6 +50,7 @@ type
 
   TLanguage = class
     private
+      PitchNames: array[0..11] of UTF8String;
       List:   array of TLanguageList;
 
       Entry:        TLanguageEntryArray; //**< Entrys of Chosen Language
@@ -63,6 +64,7 @@ type
 
     public
       constructor Create;
+      function PitchName(PitchClass: integer): UTF8String;
       function Translate(const Text: RawByteString): UTF8String;
       procedure ChangeLanguage(const Language: AnsiString);
       procedure AddConst(const ID: AnsiString; const Text: UTF8String);
@@ -161,6 +163,18 @@ begin
   end;
 end;
 
+function TLanguage.PitchName(PitchClass: integer): UTF8String;
+const
+  Keys: array[0..11] of string = (
+    'EDIT_NOTENAME_C', 'EDIT_NOTENAME_C_SHARP', 'EDIT_NOTENAME_D', 'EDIT_NOTENAME_D_SHARP',
+    'EDIT_NOTENAME_E', 'EDIT_NOTENAME_F', 'EDIT_NOTENAME_F_SHARP', 'EDIT_NOTENAME_G',
+    'EDIT_NOTENAME_G_SHARP', 'EDIT_NOTENAME_A', 'EDIT_NOTENAME_A_SHARP', 'EDIT_NOTENAME_B');
+begin
+  if PitchNames[PitchClass] = '' then
+    PitchNames[PitchClass] := Translate(Keys[PitchClass]);
+  Result := PitchNames[PitchClass];
+end;
+
 {**
  * Load the specified LanguageFile
  *}
@@ -170,6 +184,7 @@ var
   E:          integer; // entry
   S:          TStringList;
 begin
+  for E := 0 to High(PitchNames) do PitchNames[E] := '';
   SetLength(Entry, 0);
   IniFile := TUnicodeMemIniFile.Create(LanguagesPath.Append(Language + '.ini'));
   S := TStringList.Create;

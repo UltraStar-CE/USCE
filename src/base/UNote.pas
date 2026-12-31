@@ -219,6 +219,7 @@ function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
 function RemoteSingerAssigned(PlayerIndex: integer): boolean;
 function ConfiguredPlayerDelayMs(PlayerIndex: integer): integer;
 function ChartMidiPitchOffset(MinTone, MaxTone: integer): integer;
+function TrackMidiPitchOffset(const Track: TLines): integer;
 function ChartMidiPitch(Tone, Offset: integer): byte;
 function  ScoringBeatAtOrAfter(Position: real): integer;
 function  GetPlayerSentenceScore(PlayerIndex, Track, SentenceIndex: integer; out Points: real): boolean;
@@ -667,6 +668,22 @@ begin
     Result := RelativeMidiPitchOffset;
 end;
 
+function TrackMidiPitchOffset(const Track: TLines): integer;
+var LineIndex, NoteIndex, MinTone, MaxTone: integer;
+begin
+  MinTone := High(Integer);
+  MaxTone := Low(Integer);
+  for LineIndex := 0 to Track.High do
+    for NoteIndex := 0 to Track.Lines[LineIndex].HighNote do
+      with Track.Lines[LineIndex].Notes[NoteIndex] do
+      if NoteType in [ntNormal, ntGolden] then
+      begin
+        MinTone := Min(MinTone, Tone);
+        MaxTone := Max(MaxTone, Tone);
+      end;
+  Result := ChartMidiPitchOffset(MinTone, MaxTone);
+end;
+
 function ChartMidiPitch(Tone, Offset: integer): byte;
 begin
   Result := EnsureRange(Int64(Tone) + Offset, 0, 127);
@@ -739,7 +756,7 @@ end;
 
 procedure NewBeatClick;
 var
-  LineIndex, NoteIndex, Track, PlayerIndex, ClickTrack, MinTone, MaxTone, PitchOffset: integer;
+  LineIndex, NoteIndex, Track, PlayerIndex, ClickTrack, PitchOffset: integer;
   Origin, EndTime, ClickTime, NoteEnd: real;
   ActiveTracks: array of boolean;
   ClickBeats: TStringList;
@@ -767,17 +784,7 @@ begin
   BeatClickClock.Origin := Origin;
   BeatClickOutput.SetSyncSource(BeatClickClock);
   BeatClickOutput.SetVolume(EnsureRange(Ini.SfxVolume, 0, 100) / 100);
-  MinTone := High(Integer);
-  MaxTone := Low(Integer);
-  for LineIndex := 0 to CurrentSong.Tracks[Track].High do
-    for NoteIndex := 0 to CurrentSong.Tracks[Track].Lines[LineIndex].HighNote do
-      with CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
-      if NoteType in [ntNormal, ntGolden] then
-      begin
-        MinTone := Min(MinTone, Tone);
-        MaxTone := Max(MaxTone, Tone);
-      end;
-  PitchOffset := ChartMidiPitchOffset(MinTone, MaxTone);
+  PitchOffset := TrackMidiPitchOffset(CurrentSong.Tracks[Track]);
   for LineIndex := 0 to CurrentSong.Tracks[Track].High do
     for NoteIndex := 0 to CurrentSong.Tracks[Track].Lines[LineIndex].HighNote do
       with CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex] do
