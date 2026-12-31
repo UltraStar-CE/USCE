@@ -4,7 +4,7 @@ uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Classes,SysUtils,UPath,UFilterPres
 var F:IPath;Store:TFilterPresets;Rows,Loaded:TSongFilterRows;Stream:TBinaryFileStream;Failed:boolean;
 procedure Check(B:boolean;const Msg:string);begin if not B then raise Exception.Create(Msg);end;
 begin
- SetMultiByteConversionCodePage(CP_UTF8);F:=Path(UTF8String(ParamStr(1)));
+ SetMultiByteConversionCodePage(CP_UTF8);F:=Path(UTF8String(ParamStr(1))).Append('presets.json');
  Store:=TFilterPresets.Create(F);
  SetLength(Rows,3);Rows[0].Kind:=fltArtist;Rows[0].Query:='Grüße, Beatles';Rows[1].Kind:=fltAge;Rows[1].Query:='DE:<=12';Rows[2].Kind:=fltTags;Rows[2].Query:='   live ; fun   ';
  Check(FeaturePresetQuery('multiple voices, rap',true)='@VOICES, @RAP','case independent features');

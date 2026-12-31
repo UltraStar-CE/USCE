@@ -1,7 +1,8 @@
 program RecentNamesTest;
 {$mode delphi}
 {$codepage utf8}
-uses SysUtils, IniFiles, URecentNames;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
+  SysUtils, IniFiles, URecentNames;
 var Names, Loaded, Teams: TRecentNames; Ini: TMemIniFile; I: integer; Editing: boolean; Typed: UTF8String;
 
 procedure Expect(Value: boolean; const Message: string);

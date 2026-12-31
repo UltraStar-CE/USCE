@@ -1,4 +1,8 @@
-"""Test loaded-song scoring boundaries, final lyric lines and medley updates.
+"""Run configured game regressions and the lockdown launch scenarios.
+
+Put standalone Pascal programs in tools/tests/game/*_test.pas. Each gets
+a fresh working directory as its first argument. Tests needing a dedicated
+runner (media files, network peers, etc.) live outside that directory.
 Requires a configured checkout, FPC and the game shared libraries.
 """
 from pathlib import Path
@@ -29,10 +33,14 @@ def main():
         env['PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('PATH', '')
         if os.name != 'nt':
             env['LD_LIBRARY_PATH'] = str(args.library_dir.resolve()) + os.pathsep + env.get('LD_LIBRARY_PATH', '')
-        for name in ('song_paths_test', 'song_completion_test', 'song_clipping_test', 'note_lane_visibility_test',
-                     'seek_scoring_test', 'playlist_missing_test', 'playlist_filename_test',
-                     'playlist_delimiter_test', 'lyric_search_test', 'lockdown_launch_test'):
-            subprocess.run(command + [str(ROOT / 'tools/tests' / (name + '.pas'))], cwd=ROOT / 'src', check=True)
+        tests = ROOT / 'tools' / 'tests'
+        programs = sorted((tests / 'game').glob('*_test.pas'))
+        if not programs:
+            raise SystemExit('No game regression tests found')
+        for program in [*programs, tests / 'lockdown_launch_test.pas']:
+            name = program.stem
+            print(f'Running {name}', flush=True)
+            subprocess.run(command + [str(program)], cwd=ROOT / 'src', check=True)
             exe = out / (name + ('.exe' if os.name == 'nt' else ''))
             if name == 'lockdown_launch_test':
                 for options in ([], ['-askplayers'], ['-showscores']):
@@ -87,7 +95,9 @@ def main():
                     if expected not in result or 'exclusive launch rejected' not in result:
                         raise AssertionError((options, result))
             else:
-                subprocess.run([str(exe), str(out)], env=env, check=True)
+                work = out / (name + '-data')
+                work.mkdir()
+                subprocess.run([str(exe), str(work)], cwd=work, env=env, check=True)
 
 if __name__ == '__main__':
     main()
