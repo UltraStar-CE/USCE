@@ -341,12 +341,7 @@ type
     procedure CallOnSing;
     procedure CallAfterSing(FromTeamResults: boolean = false);
 
-    { returns an array[1..6] of TParty_TeamRanking.
-      the index stands for the placing,
-      team is the team number (in the team array)
-      rank is correct rank if some teams have the
-      same score.
-      }
+    // Highest score first, preserving team order for tied scores.
     function GetTeamRanking: AParty_TeamRanking;
 
     { returns a string like "Team 1 (and Team 2) win" }
@@ -3040,55 +3035,19 @@ begin
   end;
 end;
 
-{ returns an array[1..6] of integer. the index stands for the placing,
-  value is the team number (in the team array) }
 function TPartyGame.GetTeamRanking: AParty_TeamRanking;
-  var
+var
   Standings: TPartyTeams;
-    I, J: Integer;
-    Temp: TParty_TeamRanking;
-    Rank: Integer;
+  Scores: TPartyRoundScores;
+  I: integer;
 begin
   Standings := StandingsTeams;
-  Result := nil;
-  SetLength(Result, Length(Standings));
-
-  // fill ranking array
-  for I := 0 to High(Result) do
-  begin
-    Result[I].Team := I;
-    Result[I].Rank := 0;
-  end;
-
-  // bubble sort by score
-  J := High(Result);
-  repeat
-    for I := 0 to J - 1 do
-      if (Standings[Result[I].Team].Score < Standings[Result[I+1].Team].Score) then
-      begin
-        Temp := Result[I];
-        Result[I] := Result[I+1];
-        Result[I+1] := Temp;
-      end;
-    Dec(J);
-  until J <= 0;
-
-  // set rank field
-  Rank := 1; //first rank has id 1
-  for I := 0 to High(Result) do
-  begin
-    Result[I].Rank := Rank;
-
-    if (I < High(Result)) and (Standings[Result[I].Team].Score <> Standings[Result[I+1].Team].Score) then
-      Inc(Rank); // next rank if next team has different score 
-  end; 
+  SetLength(Scores, Length(Standings));
+  for I := 0 to High(Standings) do
+    Scores[I] := Standings[I].Score;
+  Result := RankPartyStandings(Scores);
 end;
 
-{ returns a string like "Team 1 (and Team 2) win"
-  if Round is in range from 0 to high(Rounds) then
-  result is name of winners of specified round.
-  if Round is -1 the result is name of winners of
-  the whole party game}
 function TPartyGame.GetTieCaption(const Ranking: AParty_TeamRanking): UTF8String;
 var
   Entry: TParty_TeamRanking;

@@ -8,7 +8,16 @@ uses UPartyRoundResults;
 var A, B: TPartyCheerBreakdown;
     R: TPartyRoundResult;
     C: TPartyRoundResult;
+    Ranking: AParty_TeamRanking;
 begin
+  Assert(Length(RankPartyStandings([])) = 0);
+  Ranking := RankPartyStandings([4, 9, 2, 9]);
+  Assert((Ranking[0].Team = 1) and (Ranking[0].Rank = 1));
+  Assert((Ranking[1].Team = 3) and (Ranking[1].Rank = 1));
+  Assert((Ranking[2].Team = 0) and (Ranking[2].Rank = 2));
+  Assert((Ranking[3].Team = 2) and (Ranking[3].Rank = 3));
+  Ranking := RankPartyScores([4, 9, 2, 9], prmCompetition);
+  Assert((Ranking[0].Team = 0) and (Ranking[0].Rank = 3));
   A := CombineAudienceChoice(8901, 0, 0, 0, false);
   Assert(A.Total = 8901);
   A := CombineAudienceChoice(10000, 5000, 3, 3, true);

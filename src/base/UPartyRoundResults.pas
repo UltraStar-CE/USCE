@@ -41,6 +41,8 @@ function CombineAudienceChoice(Singing, Cheers, Medals, MedalMax: integer;
   HasCheers: boolean): TPartyCheerBreakdown;
 function CombinePartyCheerScore(RawSinging, AudiencePoints: integer;
   HasRoundCheers: boolean): TPartyCheerBreakdown;
+// Round results are indexed by team. Standings list the leaders first, stable on ties.
+function RankPartyStandings(const Scores: array of integer): AParty_TeamRanking;
 function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
 function RankPartyPerformance(const Scores: array of integer;
   const Baselines: TPartyPerformanceBaselines): AParty_TeamRanking;
@@ -85,10 +87,13 @@ begin
   Result.Total := Result.Singing + Result.Audience;
 end;
 
+type
+  TPartyRankOrder = (proTeamSlot, proStanding);
+
 function RankPartyValues(const Scores: array of integer; const Baselines: TPartyPerformanceBaselines;
-  Method: TPartyRankMethod): AParty_TeamRanking;
+  Method: TPartyRankMethod; Order: TPartyRankOrder): AParty_TeamRanking;
 var
-  Slot, Index, InsertAt, Rank: integer;
+  Slot, Index, InsertAt, Rank, Dest: integer;
   Ordered: TPartyRoundScores;
 
   function Compare(Left, Right: integer): TValueRelationship;
@@ -117,14 +122,20 @@ begin
     Slot := Ordered[Index];
     if (Index > 0) and (Compare(Slot, Ordered[Index - 1]) <> EqualsValue) then
       if Method = prmCompetition then Rank := Index + 1 else Inc(Rank);
-    Result[Slot].Team := Slot;
-    Result[Slot].Rank := Rank;
+    if Order = proStanding then Dest := Index else Dest := Slot;
+    Result[Dest].Team := Slot;
+    Result[Dest].Rank := Rank;
   end;
+end;
+
+function RankPartyStandings(const Scores: array of integer): AParty_TeamRanking;
+begin
+  Result := RankPartyValues(Scores, nil, prmDense, proStanding);
 end;
 
 function RankPartyScores(const Scores: array of integer; Method: TPartyRankMethod): AParty_TeamRanking;
 begin
-  Result := RankPartyValues(Scores, nil, Method);
+  Result := RankPartyValues(Scores, nil, Method, proTeamSlot);
 end;
 
 function RankPartyPerformance(const Scores: array of integer;
@@ -135,7 +146,7 @@ begin
   if Length(Scores) <> Length(Baselines) then Exit(nil);
   for Baseline in Baselines do
     if Baseline <= 0 then Exit(nil);
-  Result := RankPartyValues(Scores, Baselines, prmDense);
+  Result := RankPartyValues(Scores, Baselines, prmDense, proTeamSlot);
 end;
 
 function MakePartyRoundResult(Id: integer; Kind: TPartyRoundKind;
