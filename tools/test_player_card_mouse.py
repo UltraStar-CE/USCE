@@ -51,7 +51,9 @@ type
  end;
  TScreenName = class(TBase)
   PlayerIndex, AvatarTarget, AvatarCurrent, LevelIndex, PlayerSelectIID: integer;
-  PlayerMic, PlayerMicIID, MicDelta: integer;
+  PlayerMic, PlayerMicIID, MicDelta, LastKey: integer;
+  AvatarArrows: array[0..1] of TObject;
+  AvatarsList: array[0..1] of integer;
   SelectedPlayerCount: integer;
   PlayerNames: array[0..1] of string;
   PlayerAvatars, PlayerLevel: array[0..1] of integer;
@@ -60,6 +62,8 @@ type
   DelayMeasureButton, DelayCancelButton, DelayApplyButton: integer;
   MeasureCalls, CancelCalls, ApplyCalls: integer;
   SelectsS: array[0..1] of TSlide;
+  function AvatarArrowBounds(Index: integer): TMouseOverRect;
+  procedure ParseInput(Key, Modifiers: integer; Down: boolean);
   procedure StartDelayMeasurement;
   procedure CloseDelayMeasurement;
   procedure ApplyDelayMeasurement;
@@ -74,7 +78,7 @@ type
   procedure RefreshProfile;
   function ParseMouse(MouseButton: integer; BtnDown: boolean; X,Y: integer): boolean; override;
  end;
-const SDL_BUTTON_LEFT=1; PlayerName=0; PlayerNameIID=2;
+const SDLK_LEFT=10; SDLK_RIGHT=11; SDL_BUTTON_LEFT=1; PlayerName=0; PlayerNameIID=2;
  PlayerAvatarIID=3; PlayerColorIID=4; PlayerSelectLevelIID=5;
  PlayerSelectVoiceIID=6; PlayerSelectLevel=0;
 var
@@ -89,6 +93,10 @@ var
 procedure SetTextInput(Value:boolean); begin end;
 function TButton.GetMouseOverArea: TMouseOverRect;
 begin Result:=Bounds; end;
+function TScreenName.AvatarArrowBounds(Index: integer): TMouseOverRect;
+begin Result.X:=300+50*Index; Result.Y:=10; Result.W:=20; Result.H:=24; end;
+procedure TScreenName.ParseInput(Key, Modifiers: integer; Down: boolean);
+begin if Down then LastKey:=Key; end;
 procedure TScreenName.StartDelayMeasurement; begin Inc(MeasureCalls); end;
 procedure TScreenName.CloseDelayMeasurement; begin Inc(CancelCalls); end;
 procedure TScreenName.ApplyDelayMeasurement; begin Inc(ApplyCalls); end;
@@ -143,6 +151,11 @@ begin
     (S.MicDelta=-1),'mic left click did not stay within the mic selector');
   S.ParseMouse(1,true,260,420);
   Check((Calls=0) and (S.Interaction=S.PlayerMicIID) and (S.MicDelta=1),'mic right click submitted setup');
+  S.AvatarArrows[0]:=S;
+  S.ParseMouse(1,true,620,40);
+  Check((Calls=0) and (S.LastKey=SDLK_LEFT) and (S.Interaction=PlayerAvatarIID),'left avatar arrow');
+  S.ParseMouse(1,true,720,40);
+  Check((Calls=0) and (S.LastKey=SDLK_RIGHT),'right avatar arrow');
   Hit:=PlayerAvatarIID;S.ParseMouse(1,true,40,40);
   Check((Calls=0) and (S.Interaction=PlayerAvatarIID),'avatar click submitted setup');
   Hit:=PlayerNameIID;S.ParseMouse(1,true,40,40);
