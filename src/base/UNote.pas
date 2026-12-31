@@ -1068,8 +1068,7 @@ var P: PPlayer; N: PPlayerNote;
 begin
   P := @Player[PlayerIndex];
   if not P.HasLastSungTone then Exit;
-  while Tone-P.LastSungTone > 6 do Dec(Tone,12);
-  while Tone-P.LastSungTone < -6 do Inc(Tone,12);
+  Tone := P.LastSungTone + PitchDelta(Tone, P.LastSungTone);
   if P.HighNote >= 0 then
   begin
     N := @P.Note[P.HighNote];
@@ -1121,7 +1120,7 @@ var
   DeadlineBeat:        integer;
   ScoreWhenReady, EarlyReady, UseLocalClock: boolean;
   MeasurePhoneBoost: boolean;
-  BeatMs, ProbeDistance: integer;
+  BeatMs: integer;
   LocalClockUs, BeatMediaUs, LocalWindowWaitUntilUs: int64;
   WindowSamples: integer;
   WindowRate: double;
@@ -1353,7 +1352,7 @@ var
   // reply. Show the available pitch now and retire it as scoring catches up.
   procedure UpdateLiveTrace;
   var
-    Beat, Pitch, First, Last, I, Keep, Tolerance: integer;
+    Beat, Pitch, ReferenceTone, PitchOffset, First, Last, I, Keep, Tolerance: integer;
     N: PPlayerNote;
   begin
     with Player[PlayerIndex].LiveTrace do
@@ -1418,12 +1417,11 @@ var
             N.Duration := 1;
             N.NoteType := CurrentNoteType;
             N.IsGap := not Assigned(CurrentLineFragment);
-            if N.IsGap then N.Tone := Player[PlayerIndex].LastSungTone
-            else N.Tone := CurrentLineFragment.Tone;
-            while Pitch-N.Tone > 6 do Dec(Pitch, 12);
-            while Pitch-N.Tone < -6 do Inc(Pitch, 12);
-            N.Hit := not N.IsGap and (IsUnpitchedNote(CurrentNoteType) or (Abs(Pitch-N.Tone) <= Tolerance));
-            if N.Hit then N.Tone := CurrentLineFragment.DisplayTone else N.Tone := Pitch;
+            if N.IsGap then ReferenceTone := Player[PlayerIndex].LastSungTone
+            else ReferenceTone := CurrentLineFragment.Tone;
+            PitchOffset := PitchDelta(Pitch, ReferenceTone);
+            N.Hit := not N.IsGap and (IsUnpitchedNote(CurrentNoteType) or (Abs(PitchOffset) <= Tolerance));
+            if N.Hit then N.Tone := CurrentLineFragment.DisplayTone else N.Tone := ReferenceTone + PitchOffset;
           end;
         end;
         LastBeat := Beat;
@@ -1718,8 +1716,7 @@ begin
           if CurrentSound.PhoneAboveHalfMeter then Inc(CurrentPlayer.PhoneAboveHalfMs, BeatMs);
           if not CurrentSound.ToneValid then
           begin
-            ProbeDistance := Abs((CurrentSound.PhoneRecoverableTone - CurrentLineFragment.Tone) mod 12);
-            if Min(ProbeDistance, 12 - ProbeDistance) <= Range then
+            if Abs(PitchDelta(CurrentSound.PhoneRecoverableTone, CurrentLineFragment.Tone)) <= Range then
               Inc(CurrentPlayer.PhoneBoostMisses);
           end;
         end;
@@ -1738,8 +1735,7 @@ begin
           NoteHit := false;
           ActualTone := CurrentSound.Tone;
           // check if the player hit the correct tone within the tolerated range
-          if (ScoreFactor[CurrentLineFragment.NoteType] > 0) and
-            ((Abs(CurrentLineFragment.Tone - CurrentSound.Tone) <= Range) or IsUnpitchedNote(CurrentLineFragment.NoteType)) then
+          if IsNoteHit(CurrentLineFragment^, CurrentSound.Tone - CurrentLineFragment.Tone, Range) then
           begin
             // adjust the players tone to the correct one
             // TODO: do we need to do this?

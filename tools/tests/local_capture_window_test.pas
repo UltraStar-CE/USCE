@@ -2,7 +2,7 @@ program LocalCaptureWindowTest;
 
 {$mode Delphi}
 
-uses Math, SysUtils, UIni, UMusic, URecord, UTime;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Math, SysUtils, UIni, UMusic, URecord, UTime;
 
 const
   SampleRate = 44100;
