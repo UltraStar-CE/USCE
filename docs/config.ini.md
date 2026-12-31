@@ -369,7 +369,7 @@ score saving can therefore make many songs free to skip. Medleys always use
 random draws and cost one joker only when the set of songs changes.
 
 `[Party] Reactions` enables phone reactions during singing (off by default).
-`[PartyRandomOptions]` stores the accepted random round settings by option key.
+`[PartyRandomPool]` and `[PartyBoardOptions]` store separate settings for random rounds and Tic Tac Toe.
 
 `[Party] Highscores` controls individual scores. `Nothing` disables saving,
 `Duels` saves regular rounds, and `FullSongs` saves eligible full-length rounds.

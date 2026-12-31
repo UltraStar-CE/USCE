@@ -136,7 +136,6 @@ begin
         0, ['OPTION_VALUE_OFF', 'MODE_DEAF_NAME'], '', 100)
     else
       Add(ConfiguredEffectKeys[Effect], 'PARTY_OPTION_' + UpperCase(ConfiguredEffectKeys[Effect]), Numeric(0, 100, 10), 0, nil, '', 100);
-    // Keep 1..10 representable for configurations saved before coverage was independent.
     Add(ConfiguredEffectKeys[Effect] + '_coverage', 'PARTY_LINE_COVERAGE',
       [0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100], 10);
     Result[High(Result)].CoverageFor := ConfiguredEffectKeys[Effect];
