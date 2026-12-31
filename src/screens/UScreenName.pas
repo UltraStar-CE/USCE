@@ -65,6 +65,7 @@ type
     DeviceName: UTF8String;
   end;
 
+  TNameControl = (ncOther, ncPlayer, ncAvatar, ncName, ncColour, ncLevel, ncVoice, ncMicrophone);
   TScreenName = class(TMenu)
     private
       PlayersCount:  cardinal;
@@ -188,6 +189,7 @@ type
       procedure NameEdited;
       function NoRepeatColors(ColorP: integer; Interaction: integer; Pos: integer):integer;
       function SelectedPlayerCount: integer;
+      function FocusedControl(out Position, Total: integer; out Singer: UTF8String): TNameControl;
       function ActivePlayerCount: integer;
       function DelayMeasurementOpen: boolean;
       procedure StartDelayMeasurement(RequiredSlots: cardinal = 0);
@@ -1415,6 +1417,33 @@ function TScreenName.LocalPlayerCount: integer;
 begin
   if ConfirmedLocalPlayerCount < 0 then Exit(UIni.IPlayersVals[Ini.Players]);
   Result := ConfirmedLocalPlayerCount;
+end;
+
+function TScreenName.FocusedControl(out Position, Total: integer; out Singer: UTF8String): TNameControl;
+begin
+  Position := 0;
+  Total := 0;
+  Singer := '';
+  Result := ncOther;
+  if Interaction = PlayerSelectIID then
+  begin
+    if (PlayerIndex < 0) or (PlayerIndex > High(PlayerNames)) then Exit;
+    Position := PlayerIndex + 1;
+    Total := SelectedPlayerCount;
+    Singer := PlayerNames[PlayerIndex];
+    Result := ncPlayer;
+  end
+  else if Interaction = PlayerAvatarIID then
+  begin
+    Position := AvatarTarget + 1;
+    Total := Length(AvatarsList);
+    Result := ncAvatar;
+  end
+  else if Interaction = PlayerNameIID then Result := ncName
+  else if Interaction = PlayerColorIID then Result := ncColour
+  else if Interaction = PlayerSelectLevelIID then Result := ncLevel
+  else if Interaction = PlayerSelectVoiceIID then Result := ncVoice
+  else if Interaction = PlayerMicIID then Result := ncMicrophone;
 end;
 
 function TScreenName.ActivePlayerCount: integer;

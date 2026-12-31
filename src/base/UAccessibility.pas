@@ -59,6 +59,7 @@ uses
   UNote,
   {$IFDEF MSWINDOWS}
   Windows,
+  UPlatform,
   ComObj,
   Variants,
   {$ENDIF}
@@ -74,6 +75,7 @@ uses
   UIni,
   UPath,
   UGraphic,
+  UScreenName,
   UScreenSingController,
   sdl2,
   ULog;
@@ -114,7 +116,7 @@ begin
   if NvdaLoadTried then
     Exit;
   NvdaLoadTried := true;
-  NvdaLib := LoadLibraryW(PWideChar(UnicodeString(ExtractFilePath(ExpandFileName(ParamStr(0))) + 'nvdaControllerClient.dll')));
+  NvdaLib := LoadLibraryW(PWideChar(Platform.GetExecutionDir.Append('nvdaControllerClient.dll').ToWide));
   if NvdaLib = 0 then
   begin
     Log.LogWarn('nvdaControllerClient.dll not found, using SAPI only', 'UAccessibility');
@@ -261,7 +263,6 @@ begin
   else if C = 'TScreenSongJumpto'            then Result := L('Lied suchen', 'Search song')
   else if C = 'TScreenSingController'        then Result := L('Singen', 'Singing')
   else if C = 'TScreenScore'                 then Result := L('Punkte', 'Score')
-  else if C = 'TScreenTop5'                  then Result := L('Bestenliste', 'High scores')
   else if C = 'TScreenOptions'               then Result := L('Optionen', 'Options')
   else if C = 'TScreenOptionsGame'           then Result := L('Optionen Spiel', 'Game options')
   else if C = 'TScreenOptionsGraphics'       then Result := L('Optionen Grafik', 'Graphics options')
@@ -310,7 +311,8 @@ end;
 
 function IsPopup(Screen: TMenu): boolean;
 begin
-  Result := Copy(Screen.ClassName, 1, 12) = 'TScreenPopup';
+  Result := (Copy(Screen.ClassName, 1, 12) = 'TScreenPopup') or
+            (Screen.ClassName = 'TDuplicateSongPopup');
 end;
 
 function ButtonText(B: TButton): UTF8String;
@@ -371,7 +373,8 @@ end;
 function DescribeFocus(Screen: TMenu): UTF8String;
 var
   M: TMenuAccess;
-  Sel, Num: integer;
+  Sel, Num, Position, Total: integer;
+  Singer, LabelText: UTF8String;
 begin
   Result := '';
   if Screen.ClassName = 'TScreenSong' then
@@ -402,6 +405,26 @@ begin
     iText:
       if (Num >= 0) and (Num <= High(M.Text)) then
         Result := M.Text[Num].Text;
+  end;
+
+  if Screen is TScreenName then
+  begin
+    LabelText := '';
+    case TScreenName(Screen).FocusedControl(Position, Total, Singer) of
+      ncPlayer: Result := L('Spieler ', 'Player ') + OfText(Position, Total) + ': ' + Singer;
+      ncAvatar:
+        begin
+          Result := 'Avatar';
+          if Total > 0 then Append(Result, OfText(Position, Total), ' ');
+        end;
+      ncName: LabelText := 'Name';
+      ncColour: LabelText := L('Farbe', 'Colour');
+      ncLevel: LabelText := L('Schwierigkeit', 'Level');
+      ncVoice: LabelText := L('Stimme', 'Voice');
+      ncMicrophone: LabelText := L('Mikrofon', 'Microphone');
+    end;
+    if (LabelText <> '') and (Pos(LabelText, Result) <> 1) then
+      Result := LabelText + ': ' + Result;
   end;
 
   if Trim(Result) = '' then
@@ -455,7 +478,7 @@ begin
       Continue;
     // skip repeated headings, but keep repeated numbers (e.g. two scores of 0)
     IsDup := false;
-    if StrToIntDef(S, -1) < 0 then
+    if (Screen.ClassName <> 'TScreenHighScores') and (StrToIntDef(S, -1) < 0) then
       for J := 0 to High(Items) do
         if AnsiCompareText(Items[J].S, S) = 0 then
           IsDup := true;
@@ -584,7 +607,7 @@ begin
                      'F5 remaining time, F6 switch line announcement, F7 guide tone, F8 repeat line, F9 ratings'), '. ');
   end
   else if (C = 'TScreenStatMain') or (C = 'TScreenStatDetail') or
-          (C = 'TScreenAbout') or (C = 'TScreenTop5') or (C = 'TScreenCredits') or
+          (C = 'TScreenAbout') or (C = 'TScreenHighScores') or (C = 'TScreenCredits') or
           (C = 'TScreenSongMenu') or
           (C = 'TScreenPartyScore') or
           (C = 'TScreenPartyWin') then
@@ -700,6 +723,19 @@ begin
   Result := Min(Length(CurrentSong.Tracks), Length(SingAnnouncedLine));
 end;
 
+function MultipleSungTracks: boolean;
+var I, First: integer;
+begin
+  First := -1;
+  for I := 0 to Min(PlayersPlay, Length(Player)) - 1 do
+    if SingTrackValid(Player[I].Track) then
+    begin
+      if (First >= 0) and (First <> Player[I].Track) then Exit(true);
+      First := Player[I].Track;
+    end;
+  Result := false;
+end;
+
 function GuideTrack: integer;
 begin
   Result := 0;
@@ -774,12 +810,13 @@ function SpokenLine(Track, LineIndex: integer): UTF8String;
 var
   Names: UTF8String;
 begin
+  if Party.bPartyGame and Assigned(ScreenSing) and not ScreenSing.ShowsLyrics then Exit('');
   Result := LineText(Track, LineIndex);
   if (Result <> '') and (SingTrackCount > 1) then
   begin
     Names := TrackSingers(Track);
     if Names = '' then Exit('');
-    Result := Names + ': ' + Result;
+    if MultipleSungTracks then Result := Names + ': ' + Result;
   end;
 end;
 
@@ -867,7 +904,7 @@ begin
           Text := PendingRatings + ' ' + Text;
           PendingRatings := '';
         end;
-        AccSpeak(Text, (Target > 0) and (SingLineMode = lmAfter) and (SingTrackCount = 1));
+        AccSpeak(Text, (Target > 0) and (SingLineMode = lmAfter) and not MultipleSungTracks);
       end;
     end;
   end;

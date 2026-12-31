@@ -613,6 +613,8 @@ begin
         AccUpdate(ScreenPopupInfo)
       else if (ScreenPopupCheck <> nil) and ScreenPopupCheck.Visible then
         AccUpdate(ScreenPopupCheck)
+      else if (DuplicateSongPopup <> nil) and DuplicateSongPopup.Visible then
+        AccUpdate(DuplicateSongPopup)
       else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
         AccUpdate(ScreenPopupInsertUser)
       else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
