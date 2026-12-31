@@ -83,6 +83,7 @@ const
   RevealMs = 6000;
   AckTimeoutMs = 5000;
   TypingWindowMs = 20000;
+  PhoneTransitGraceMs = 500;
   ClueReplayMs = 3000;
   MissLifetimeMs = 4200;
   MissWidth = 212;
@@ -502,8 +503,14 @@ begin
         FState := pqOpen;
       end;
     end
-    else if FPhoneBuzzer and (FState in [pqOpen, pqTyping]) and (Phase = 'open') and
-            not MessageObject.Get('accepted', false) then Unavailable
+    else if FPhoneBuzzer and (FState in [pqOpen, pqTyping]) and (Phase = 'open') then
+    begin
+      if not MessageObject.Get('accepted', false) then Unavailable
+      else if FState = pqTyping then
+        // The relay starts its timer when it receives the turn. Keep the
+        // initial deadline as a fallback if the acknowledgement is lost.
+        FTypingDeadline := GetTickCount64 + TypingWindowMs;
+    end
     else if (FState = pqClosing) and (Phase = 'closed') then
     begin
       if MessageObject.Get('accepted', false) then Reveal else Unavailable;
@@ -531,7 +538,8 @@ begin
       SendState('open');
       Exit;
     end;
-    if (FState <> pqTyping) or (PlayerId <> FBuzzPlayer) or (NowTick >= FTypingDeadline) then Exit;
+    // Relay validates submission time. The turn and player still have to match.
+    if (FState <> pqTyping) or (PlayerId <> FBuzzPlayer) then Exit;
     Elapsed := FBuzzElapsed;
   end
   else
@@ -866,11 +874,11 @@ begin
           else
           begin
             NowTick := GetTickCount64;
-            if NowTick >= FTypingDeadline then ResumePhoneQuiz
+            if NowTick >= FTypingDeadline + PhoneTransitGraceMs then ResumePhoneQuiz
             else
             begin
               Text[FClock].Text := Format(Language.Translate('PARTY_QUIZ_CLOCK'),
-                [(FTypingDeadline - NowTick + 999) div 1000]);
+                [(FTypingDeadline - Min(NowTick, FTypingDeadline) + 999) div 1000]);
               Text[FDetails].Text := Language.Translate('PARTY_QUIZ_PHONE_PAUSED');
             end;
           end;
@@ -905,7 +913,8 @@ begin
   DrawBG;
   if not TMenuBackground.SuppressDrawing and (FState in [pqOpen, pqTyping, pqReveal]) then
   begin
-    if (ScreenAct = 1) and (FState <> pqTyping) then
+    // Pump pending seeks and mpv events at the frozen clue position while typing.
+    if ScreenAct = 1 then
       FMedia.DrawVideo(FVideoMode, VideoElapsed, FState = pqReveal, RenderW, RenderH)
     else
       FMedia.DrawCurrentVideo;

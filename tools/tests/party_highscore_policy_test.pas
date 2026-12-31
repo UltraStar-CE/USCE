@@ -43,27 +43,40 @@ end;
 
 procedure CheckPartyDefaults;
 var
-  Config: TIniFile;
+  Settings: TIniFile;
   Schema, Pool: TPartyModeOptions;
   Board, Limits: TPartyOptionValues;
   I, Lyrics: integer;
+  Game: TPartyGame;
+  HasPhone: boolean;
   FileName: string;
 begin
   FileName := GetTempFileName(GetTempDir, 'pry');
   Ini.Filename := Path(UTF8String(FileName));
   try
-    Schema := ConfiguredPartyOptions(cpkRandom, 2, false, true);
+    Game := TPartyGame.Create;
+    try
+      Game.RegisterStockPresets;
+      Schema := Game.FormationOptions;
+    finally
+      Game.Free;
+    end;
+    HasPhone := false;
     Pool := RandomPartySchema(Schema);
     Lyrics := -1;
     for I := 0 to High(Schema) do
+    begin
       if Schema[I].Key = 'hide_lyrics' then Lyrics := I;
-    Config := TIniFile.Create(FileName);
-    try
-      Config.WriteInteger('PartyRandomOptions', 'max_target', 6000);
-      Config.WriteInteger('PartyBoardOptions', 'hide_lyrics', 40);
-    finally
-      Config.Free;
+      if Schema[I].Key = 'guess_song_phone' then HasPhone := true;
     end;
+    Settings := TIniFile.Create(FileName);
+    try
+      Settings.WriteInteger('PartyRandomOptions', 'hide_lyrics', 40);
+      Settings.WriteInteger('PartyRandomOptions', 'max_target', 6000);
+    finally
+      Settings.Free;
+    end;
+    Check(HasPhone, 'Missing stock phone option');
     Check(Lyrics >= 0, 'Missing lyrics setting');
     Check(not Ini.PartyCanEdit('hide_lyrics'), 'Party settings start hidden');
     Ini.PartyEditable := 'min_target,hide_lyrics,audience_reactions';
@@ -72,13 +85,22 @@ begin
     Check(not Ini.PartyCanEdit('lyrics'), 'No partial key matches');
     Ini.PartyEditable := '';
     Limits := Ini.LoadPartyRandomOptions(Pool);
-    Check((Limits[Lyrics] = 100) and (Limits[1] = 10000), 'Random starts with its own defaults');
+    Check((Limits[Lyrics] = 100) and (Limits[1] = 10000), 'Random ignores obsolete settings');
     Board := Ini.LoadPartyRandomOptions(Schema, true);
-    Check((Board[Lyrics] = 40) and (Board[Lyrics + 1] = Schema[Lyrics + 1].DefaultValue),
-      'Missing coverage uses its own default');
+    Check(Board[Lyrics] = 0, 'Board ignores obsolete settings');
+    Board[Lyrics] := 40;
     Ini.SavePartyRandomOptions(Schema, Board, true);
     Limits := Ini.LoadPartyRandomOptions(Pool);
-    Check(Limits[Lyrics] = 100, 'Saving board rules cannot change Random');
+    Check(Limits[Lyrics] = 100, 'Changing the board before saving Random cannot change Random');
+    Settings := TIniFile.Create(FileName);
+    try
+      Settings.WriteInteger('PartyRandomPool', 'hide_lyrics', 40);
+    finally
+      Settings.Free;
+    end;
+    Limits := Ini.LoadPartyRandomOptions(Pool);
+    Check((Limits[Lyrics] = 40) and (Limits[Lyrics + 1] = Pool[Lyrics + 1].DefaultValue),
+      'Missing coverage uses its own default');
     Ini.SavePartyRandomOptions(Schema, ResolvePartyOptions(Schema, nil));
     Limits := Ini.LoadPartyRandomOptions(Pool);
     Board := Ini.LoadPartyRandomOptions(Schema, true);
