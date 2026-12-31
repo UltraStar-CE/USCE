@@ -205,7 +205,8 @@ type
 
       procedure GenerateAvatars();
       procedure SetPlayerAvatar(Player: integer);
-      procedure LoadPlayersFromIni(LoadAvatars: boolean = true);
+      procedure SyncSetupProfile(Slot: integer; UpdateName, UpdateLevel, UpdateAvatar: boolean);
+      procedure LoadPlayersFromIni(LoadAvatars: boolean = true; PreserveSetup: boolean = false);
       procedure ApplyPlayerSelectLayout(Player, PlayerCount: integer);
   end;
 
@@ -1934,8 +1935,16 @@ begin
 
 end;
 
+procedure TScreenName.SyncSetupProfile(Slot: integer; UpdateName, UpdateLevel, UpdateAvatar: boolean);
+begin
+  if UpdateName then PlayerNames[Slot] := Ini.Name[Slot];
+  if UpdateLevel then PlayerLevel[Slot] := Ini.EffectiveLevel(Ini.PlayerLevel[Slot]);
+  if UpdateAvatar then
+    PlayerAvatars[Slot] := Max(0, GetArrayIndex(AvatarsMD5, Ini.PlayerAvatar[Slot]));
+end;
+
 // sets up Player and the avatar textures from the player settings in Ini
-procedure TScreenName.LoadPlayersFromIni(LoadAvatars: boolean);
+procedure TScreenName.LoadPlayersFromIni(LoadAvatars: boolean; PreserveSetup: boolean);
 var
   I:           integer;
   AvatarIndex: integer;
@@ -1946,9 +1955,7 @@ begin
 
   for I := 0 to PlayersPlay - 1 do
   begin
-    PlayerNames[I] := Ini.Name[I];
-    PlayerLevel[I] := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
-    PlayerAvatars[I] := Max(0, GetArrayIndex(AvatarsMD5, Ini.PlayerAvatar[I]));
+    if not PreserveSetup then SyncSetupProfile(I, true, true, true);
     if not Party.bPartyGame and (PlayerInputSource(I) = pisNone) then
       Player[I].Name := Language.Translate('SING_OPTIONS_RECORD_NOONE')
     else
@@ -2248,17 +2255,7 @@ begin
   end;
 
   for I := 0 to UIni.IMaxPlayerCount-1 do
-  begin
-    PlayerNames[I] := Ini.Name[I];
-    PlayerLevel[I] := Ini.EffectiveLevel(Ini.PlayerLevel[I]);
-    PlayerAvatars[I] := GetArrayIndex(AvatarsMD5, Ini.PlayerAvatar[I]);
-    // if it is -1 then the current saved md5 does not exist anymore (file has changed or was deleted entirely)
-    // setting it to 0 just resets it to the colorized default avatar
-    if (PlayerAvatars[I] = -1) then
-    begin
-      PlayerAvatars[I] := 0;
-    end;
-  end;
+    SyncSetupProfile(I, true, true, true);
 
   AvatarTarget := PlayerAvatars[PlayerIndex];
   AvatarCurrent := AvatarTarget;
