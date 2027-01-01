@@ -577,7 +577,7 @@ begin
   else if (PlayerIndex <= High(AudioInputProcessor.Sound)) and
     Assigned(AudioInputProcessor.Sound[PlayerIndex]) and
     (AudioInputProcessor.Sound[PlayerIndex].PhysicalDelayMs >= 0) then
-    Result := AudioInputProcessor.Sound[PlayerIndex].PhysicalDelayMs - Ini.MicDelay;
+    Result := Result + (AudioInputProcessor.Sound[PlayerIndex].PhysicalDelayMs - Ini.MicDelay);
 end;
 
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
