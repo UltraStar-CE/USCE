@@ -812,7 +812,7 @@ begin
   *)
   {$IFDEF DARWIN}
   if IgnoreCase or not FileSystem.IsCaseSensitive then
-    Exit(WideCompareText(Self.ToWide(), Other.ToWide()) = 0);
+    Exit(WideCompareText(Self.ToWide(true), Other.ToWide(true)) = 0);
   {$ENDIF}
   Result := CompareStr(Self.ToNative(), Other.ToNative()) = 0;
 {$ELSE}
