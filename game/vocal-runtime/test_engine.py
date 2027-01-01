@@ -7,6 +7,12 @@ import engine
 
 
 class TestWorker(unittest.TestCase):
+    @unittest.skipUnless((engine.ROOT / "wordsync.py").exists(), "optional WordSync module")
+    def test_fragments(self):
+        groups = list(engine.chart_words([" He", "llo", "~", " Fuß", "ball "]))
+        self.assertEqual(groups, [("Hello", [0, 0, 1, 1, 1]),
+                                  ("Fußball", [3, 3, 3, 3, 4, 4, 4, 4])])
+
     def test_pitch(self):
         for hz, tone in ((220, 21), (440, 33)):
             x = np.arange(44100) / 44100

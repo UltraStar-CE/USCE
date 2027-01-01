@@ -70,6 +70,69 @@ def pitch(wave):
     return result
 
 
+@lru_cache(maxsize=1)
+def aligner():
+    import wordsync
+    model = wordsync.Model.__new__(wordsync.Model)
+    model.session = session("wordsync4.onnx")
+    return model
+
+
+def chart_words(parts):
+    import re
+    import wordsync
+    # Keep chart note indices across punctuation, spacing conventions, held
+    # notes and characters that expand to multiple letters (e.g. sharp s).
+    chars, owners = [], []
+    for index, part in enumerate(parts):
+        for char in part:
+            if char not in "~_":
+                chars.append(char)
+                owners.append(index)
+    for match in re.finditer(r"\S+", "".join(chars)):
+        slots = []
+        for j in range(*match.span()):
+            letters = wordsync.spell(chars[j])
+            if letters != [wordsync.UNKNOWN]:
+                slots.extend([owners[j]] * len(letters))
+        if slots:
+            yield match[0], slots
+
+
+def align(pcm, parts):
+    import wordsync
+    groups = list(chart_words(parts))
+    if not groups:
+        return []
+    heard = aligner().listen(pcm)
+    line = wordsync.Line([word for word, _ in groups])
+    try:
+        words = wordsync.align_lines(heard, [line])[0].words
+    except wordsync.DoesNotFit:
+        return []
+    return list(zip(words, [indices for _, indices in groups]))
+
+
+def timing(wave, text):
+    stop, *parts = text.split("\t")
+    audio = wave[:int(float(stop) * 44100)]
+    if not len(audio) or np.max(np.abs(audio)) < 1e-5:
+        return []
+    mono = convert(audio, 44100, 16000).mean(axis=1)
+    marks = np.zeros((len(parts), 3), "f")
+    for word, owners in align(mono, parts):
+        for i, index in enumerate(owners):
+            if i and owners[i-1] == index:
+                continue
+            start = word.letters[i] if i else word.start
+            end = next((word.letters[k] for k in range(i+1, len(owners))
+                        if owners[k] != index), word.end)
+            if marks[index, 1] > 0:
+                start = marks[index, 0]
+            marks[index] = start, end, word.score
+    return marks.reshape(-1)
+
+
 def request(kind, rate, pcm, text):
     if kind == 0:
         return pcm
@@ -79,7 +142,14 @@ def request(kind, rate, pcm, text):
         vocal = isolate(rate, pcm) if kind == 2 else pcm
         wave = convert(vocal, rate, 44100)
         contour = pitch(wave)
-        return np.concatenate(([len(contour)], contour, wave.reshape(-1)))
+        marks = []
+        if text and (ROOT / "wordsync4.onnx").is_file():
+            try:
+                marks = timing(wave, text)
+            except (ImportError, ValueError, RuntimeError, IndexError):
+                # Optional timing must not disable pitch or playback.
+                pass
+        return np.concatenate(([len(contour), len(marks)], contour, marks, wave.reshape(-1)))
     raise ValueError("Unknown request")
 
 

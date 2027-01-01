@@ -10,12 +10,12 @@ type
   TVocalJob = record
     Mix, Vocal, Instrumental: IPath;
     FromMs, ToMs: integer;
-    Key: UTF8String;
+    Key, Fragments: UTF8String;
   end;
 
   TVocalResult = record
     Start: double;
-    Pitch, Voice: TVocalSamples;
+    Pitch, Voice, Timing: TVocalSamples;
   end;
 
   TEditorVocal = class(TThread)
@@ -124,7 +124,7 @@ end;
 
 function TEditorVocal.Analyze(const Job: TVocalJob): TVocalResult;
 var
-  Rate, OtherRate, Kind, I, Count: integer;
+  Rate, OtherRate, Kind, I, Count, Marks: integer;
   PCM, Other, Answer: TVocalSamples;
 
   function ReadPart(const Name: IPath; out SampleRate: integer): TVocalSamples;
@@ -161,13 +161,16 @@ begin
     else Kind := 2;
   end;
   if Terminated then Exit;
-  Answer := FWorker.Request(Kind, Rate, PCM);
+  Answer := FWorker.Request(Kind, Rate, PCM, Job.Fragments);
   if Length(Answer) < 2 then Exit;
   Count := Round(Answer[0]);
-  if (Count < 1) or (Count >= Length(Answer)) then Exit;
+  Marks := Round(Answer[1]);
+  if (Count < 1) or (Marks < 0) or (Marks mod 3 <> 0) or
+    (2 + Count + Marks >= Length(Answer)) then Exit;
   Result.Start := Job.FromMs / 1000;
-  Result.Pitch := Copy(Answer, 1, Count);
-  Result.Voice := Copy(Answer, Count+1, Length(Answer));
+  Result.Pitch := Copy(Answer, 2, Count);
+  Result.Timing := Copy(Answer, 2+Count, Marks);
+  Result.Voice := Copy(Answer, 2+Count+Marks, Length(Answer));
 end;
 
 procedure TEditorVocal.Stop;
