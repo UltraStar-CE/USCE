@@ -34,7 +34,7 @@ interface
 
 uses
   UCommon,
-  UEditorVocal, UVocalWorker,
+  UEditorVocal, UVocalWorker, UWordSyncText,
   UEditorLyrics,
   UVoiceParts,
   UFiles,
@@ -1466,7 +1466,7 @@ begin
     if Job.ToMs - Job.FromMs > 16000 then Exit;
     Job.Fragments := FloatToStr(GetTimeFromBeat(Notes[HighNote].EndBeat) - Job.FromMs/1000 + 0.25);
     for I := 0 to HighNote do
-      Job.Fragments := Job.Fragments + #9 + StringReplace(Notes[I].Text, #9, ' ', [rfReplaceAll]);
+      Job.Fragments := Job.Fragments + #9 + ModelFragment(Notes[I].Text);
   end;
   Job.Mix := CurrentSong.Path.Append(CurrentSong.Audio);
   if Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet then
@@ -6525,6 +6525,7 @@ end;
 destructor TScreenEditSub.Destroy;
 var I: integer;
 begin
+  FreeAndNil(VocalAnalysis);
   CloseMidiIn;
   for I := 0 to High(EditorLyrics) do EditorLyrics[I].Free;
   StopMidiPlayback;
