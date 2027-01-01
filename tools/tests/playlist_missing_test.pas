@@ -6,6 +6,7 @@ uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
 
 var
   Snapshot: TJSONObject;
+  Rows: TSongFilterRows;
   I: integer;
   Order: TPlaylistSortOrder;
 
@@ -89,6 +90,8 @@ begin
     PlaylistMan.ReindexAllPlaylists;
     CatSongs.Song[0].Genre := 'Rock';
     CatSongs.Song[1].Genre := 'Jazz';
+    CatSongs.Song[0].GenreASCII := 'rock';
+    CatSongs.Song[1].GenreASCII := 'jazz';
     CatSongs.Song[0].Edition := 'A';
     CatSongs.Song[1].Edition := 'B';
     CatSongs.Song[0].Language := 'French';
@@ -104,6 +107,25 @@ begin
         Check(Items[0].SongID = Ord(Order <> psoEdition), 'Sort compares available songs by field');
       end;
     end;
+    SetLength(PlaylistMan.Playlists, 3);
+    PlaylistMan.Playlists[0].Name := 'Rock, Pop';
+    PlaylistMan.Playlists[1].Name := 'Rock';
+    PlaylistMan.Playlists[2].Name := 'Jazz "Live"';
+    SetLength(PlaylistMan.Playlists[1].Items, 1);
+    SetLength(PlaylistMan.Playlists[2].Items, 1);
+    PlaylistMan.Playlists[1].Items[0].SongID := 0;
+    PlaylistMan.Playlists[2].Items[0].SongID := 1;
+    Check(CatSongs.SetFilter('rock', fltPlaylist) = 2, 'partial name and offline song');
+    Check(CatSongs.SetFilter('"Rock"', fltPlaylist) = 1, 'exact playlist excludes longer name');
+    Check(CatSongs.SetFilter('"Rock, Pop"', fltPlaylist) = 2, 'literal separator');
+    Check(CatSongs.SetFilter('"Rock", "Jazz ""Live""", ', fltPlaylist) = 2, 'playlist union');
+    SetLength(Rows, 2);
+    Rows[0].Kind := fltPlaylist;
+    Rows[0].Query := 'rock; jazz';
+    Rows[1].Kind := fltGenre;
+    Rows[1].Query := 'Jazz';
+    Check((CatSongs.SetFilters(Rows) = 1) and CatSongs.Song[1].Visible, 'playlist and genre');
+    Check(CatSongs.SetFilter('missing', fltPlaylist) = 0, 'no playlist match');
   finally
     FreeAndNil(PlaylistMan);
     for I := 0 to High(CatSongs.Song) do CatSongs.Song[I].Free;

@@ -14,9 +14,37 @@ function MatchesFilterTerms(const Value, Query: UTF8String; ExactYears: boolean)
 function FilterTermStart(const Query: UTF8String; SpaceSeparates: boolean; QuotedTerms: boolean = false): integer;
 function CompleteFilterTerm(const Query, Value: UTF8String; SpaceSeparates: boolean; QuotedTerms: boolean = false): UTF8String;
 
+// A quoted choice is literal, including embedded separators and doubled quotes.
+function QuotedFilterValue(const Value: UTF8String): UTF8String;
+function NextNamedTerm(const Query: UTF8String; var Start: integer; out Term: UTF8String;
+  out Exact: boolean): boolean;
+
 implementation
 
 uses SysUtils;
+
+function QuotedFilterValue(const Value: UTF8String): UTF8String;
+begin
+  Result := '"' + StringReplace(Value, '"', '""', [rfReplaceAll]) + '"';
+end;
+
+function NextNamedTerm(const Query: UTF8String; var Start: integer; out Term: UTF8String;
+  out Exact: boolean): boolean;
+var I: integer; Quoted: boolean;
+begin
+  Quoted := false;
+  for I := Start to Length(Query) + 1 do
+  begin
+    if (I <= Length(Query)) and (Query[I] = '"') then Quoted := not Quoted;
+    if (I <= Length(Query)) and (Quoted or not (Query[I] in [',', ';'])) then Continue;
+    Term := Trim(Copy(Query, Start, I - Start));
+    Start := I + 1;
+    Exact := (Length(Term) >= 2) and (Term[1] = '"') and (Term[Length(Term)] = '"');
+    if Exact then Term := StringReplace(Copy(Term, 2, Length(Term) - 2), '""', '"', [rfReplaceAll]);
+    if Term <> '' then Exit(true);
+  end;
+  Result := false;
+end;
 
 function FilterTermStart(const Query: UTF8String; SpaceSeparates: boolean; QuotedTerms: boolean = false): integer;
 var I: integer; Quoted: boolean;

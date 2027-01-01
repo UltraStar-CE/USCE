@@ -70,7 +70,8 @@ type
     fltFolder,
     fltLyrics,
     fltVoices,
-    fltFeatures
+    fltFeatures,
+    fltPlaylist
   );
 
   TSongFilterRow = record
@@ -159,6 +160,7 @@ type
 
     function SetFilter(FilterStr: UTF8String; Filter: TSongFilter): cardinal;
     function SetFilters(const Rows: TSongFilterRows): cardinal;
+    function PlaylistMask(const Query: UTF8String; PlaylistIndex: integer = -1): TSongFilterMask;
     function FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
   end;
 
@@ -1122,6 +1124,36 @@ begin
   Result := Song[Index].VisibleIndex;
 end;
 
+function TCatSongs.PlaylistMask(const Query: UTF8String; PlaylistIndex: integer): TSongFilterMask;
+var P, I: integer; Item: TPlaylistItem;
+
+  function MatchesName(const Value: UTF8String): boolean;
+  var Start: integer; Term: UTF8String; Exact: boolean;
+  begin
+    Start := 1;
+    while NextNamedTerm(Query, Start, Term, Exact) do
+      if Exact then
+      begin
+        if Value = Term then Exit(true);
+      end
+      else if MatchesFilterTerms(LowerCase(TransliterateToASCII(Value)),
+          LowerCase(TransliterateToASCII(Term)), false) then Exit(true);
+    Result := false;
+  end;
+
+begin
+  Result := nil;
+  SetLength(Result, Length(Song));
+  if PlaylistMan = nil then Exit;
+  for P := 0 to High(PlaylistMan.Playlists) do
+    if (P = PlaylistIndex) or ((PlaylistIndex < 0) and MatchesName(PlaylistMan.Playlists[P].Name)) then
+      for Item in PlaylistMan.Playlists[P].Items do
+      begin
+        I := Item.SongID;
+        if (I >= 0) and (I < Length(Song)) and not Song[I].Main then Result[I] := true;
+      end;
+end;
+
 function TCatSongs.FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
 var Saved: TSongFilterMask; I, R, Category: integer;
 begin
@@ -1151,23 +1183,16 @@ begin
 end;
 
 function TCatSongs.SetFilters(const Rows: TSongFilterRows): cardinal;
-var I, R: integer; Mask: array of boolean; Active: boolean;
+var I, R: integer; Mask: TSongFilterMask;
 begin
-  SetLength(Mask, Length(Song));
-  for I := 0 to High(Mask) do Mask[I] := not Song[I].Main;
-  Active := false;
-  for R := 0 to High(Rows) do
-    if Trim(Rows[R].Query) <> '' then
-    begin
-      Active := true;
-      SetFilter(Rows[R].Query, Rows[R].Kind);
-      for I := 0 to High(Mask) do Mask[I] := Mask[I] and Song[I].Visible;
-    end;
-  if not Active then
+  R := 0;
+  while (R < Length(Rows)) and (Trim(Rows[R].Query) = '') do Inc(R);
+  if R = Length(Rows) then
   begin
     SetFilter('', fltAll);
     Exit(VisibleSongs);
   end;
+  Mask := FilterMask(Rows, -1);
   Result := 0;
   for I := 0 to High(Mask) do
   begin
@@ -1184,6 +1209,7 @@ var
   TmpString: UTF8String;
   WordArray: array of UTF8String;
   FilterCopy, Phrase: UTF8String;
+  Membership: TSongFilterMask;
   Voices: TVoiceCounts;
   Feature: TSongFeature;
   Wanted: TSongFeatures;
@@ -1217,12 +1243,14 @@ begin
         PlayListMan.RestoreSongOrder;
     end;
 
-  if (Filter = fltFolder) and (Trim(FilterStr) <> '') then
+  if (Filter in [fltFolder, fltPlaylist]) and (Trim(FilterStr) <> '') then
   begin
+    if Filter = fltPlaylist then Membership := PlaylistMask(FilterStr);
     Result := 0;
     for I := 0 to High(Song) do
     begin
-      Song[I].Visible := not Song[I].Main and MatchesFolderPath(Song[I].FolderPath, FilterStr);
+      if Filter = fltPlaylist then Song[I].Visible := Membership[I]
+      else Song[I].Visible := not Song[I].Main and MatchesFolderPath(Song[I].FolderPath, FilterStr);
       if Song[I].Visible then Inc(Result);
     end;
     CatNumShow := -2; ResetVisibleIndexCache; Exit;
