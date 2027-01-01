@@ -5801,8 +5801,8 @@ begin
 end;
 
 procedure TScreenEditSub.DrawMaxScoreInfo(X, Y, W, H: Integer; Track: Integer);
-const Sep: UTF8String = ' '#$C2#$B7' ';
 var
+  Sep: UTF8String;
   Score: TStemScore;
   Pitch: TVocalSamples;
   Progress, Size: integer;
@@ -5828,6 +5828,7 @@ begin
   Progress := -1;
   if Assigned(VocalAnalysis) and not Error and Assigned(CurrentSong.Audio) then
     Progress := VocalAnalysis.SongPitch(EditorAudio, Pitch);
+  Sep := ' ' + UCS4ToUTF8String($B7) + ' ';
   Score := EstimateStemScore(CurrentSong.Tracks[Track], CurrentSong.BPM, CurrentSong.GAP, Pitch);
   OrgFont := CurrentFont;
   SetFontFamily(0);
@@ -7315,11 +7316,11 @@ begin
 
   if not Statics[BackgroundImageId].Visible and not Assigned(fCurrentVideo) then
     DrawMaxScoreInfo(
-    Theme.EditSub.BackgroundImage.X,
-    Theme.EditSub.BackgroundImage.Y,
-    Theme.EditSub.BackgroundImage.W,
-    Theme.EditSub.BackgroundImage.H,
-    CurrentTrack);
+      Theme.EditSub.BackgroundImage.X,
+      Theme.EditSub.BackgroundImage.Y,
+      Theme.EditSub.BackgroundImage.W,
+      Theme.EditSub.BackgroundImage.H,
+      CurrentTrack);
 
   //video
   if Assigned(fCurrentVideo) then
