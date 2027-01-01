@@ -80411,9 +80411,11 @@
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
         "reviewedCommitCount": 2,
-        "reason": "The cache and default apply to the extra folder picker previously declined for USDX issue 1550. USCE already has folder filters and playlist pools.",
+        "reason": "Use shared search and playlist filters for Party song selection. The extra folder picker, cache and default are unnecessary.",
         "usceReferences": [
-          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1556"
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1556",
+          "https://github.com/UltraStar-CE/USCE/pull/750",
+          "https://github.com/UltraStar-CE/USCE/pull/751"
         ]
       },
       "previousHead": "7dfad988bc7434c46f067a3e20dbe0d24b6f31e7",
@@ -86207,9 +86209,10 @@
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
         "reviewedCommitCount": 2,
-        "reason": "Reuse the staged random-start port of Oskar Lundvall's proposal. Its follow-up only adds translations. Keep off by default and use visible songs.",
+        "reason": "Oskar Lundvall's random start option is tracked in #754. Use visible songs or folders and keep it off by default.",
         "usceReferences": [
-          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1572"
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1572",
+          "https://github.com/UltraStar-CE/USCE/pull/754"
         ]
       }
     },
@@ -86321,7 +86324,7 @@
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
         "reviewedCommitCount": 1,
-        "reason": "Reuse the staged whitespace changes from neuronacrea. Preserve indented voice markers supported by the loader and header scan.",
+        "reason": "Whitespace handling from neuronacrea landed in #694. Preserve indented voice markers in the loader and header scan.",
         "usceReferences": [
           "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1571",
           "https://github.com/UltraStar-CE/USCE/pull/694"
