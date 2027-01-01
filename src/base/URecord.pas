@@ -279,6 +279,8 @@ type
                                      InputDevice: TAudioInputDevice);
   end;
 
+  TInputScanAction = (isaSkip, isaList, isaProbe);
+
   TAudioInputBase = class( TInterfacedObject, IAudioInput )
     private
       Started: boolean;
@@ -291,7 +293,7 @@ type
       procedure PrepareDeviceScan(AScanMode: TAudioInputScanMode);
       function IsDeviceAssigned(const name: UTF8String): boolean;
       function IsDeviceKnown(const name: UTF8String): boolean;
-      function ShouldProbeDevice(const name: UTF8String): boolean;
+      function ScanAction(const Name: UTF8String): TInputScanAction;
       function UnifyDeviceName(const name: UTF8String; deviceIndex: integer): UTF8String;
     public
       function GetName: String;           virtual; abstract;
@@ -2229,15 +2231,17 @@ begin
   end;
 end;
 
-function TAudioInputBase.ShouldProbeDevice(const name: UTF8String): boolean;
+function TAudioInputBase.ScanAction(const Name: UTF8String): TInputScanAction;
 var
   OtherCfg: TInputDeviceConfig;
 begin
-  // A device this backend has not seen yet is also opened if it has players
-  // under another backend: UpdateInputDeviceConfig takes them over (e.g. after
-  // a fallback at start to a backend that was never set up).
-  Result := (ScanMode = aimFull) or IsDeviceAssigned(name) or
-      (not IsDeviceKnown(name) and Ini.FindInputDeviceConfigInOtherBackends(Trim(name), OtherCfg));
+  // Only test configured inputs. Offer the others without touching the
+  // hardware, including assignments pending transfer from another backend.
+  if IsDeviceAssigned(Name) then Exit(isaProbe);
+  if (ScanMode = aimFull) or
+     (not IsDeviceKnown(Name) and Ini.FindInputDeviceConfigInOtherBackends(Trim(Name), OtherCfg)) then
+    Exit(isaList);
+  Result := isaSkip;
 end;
 
 {*

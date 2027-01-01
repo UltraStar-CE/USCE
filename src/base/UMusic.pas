@@ -991,21 +991,21 @@ var
   // while a switch runs: until when StartAudioInput may wait for hardware
   // (0 = no waiting, e.g. at startup or when Record options is opened)
   SwitchWaitUntil: QWord = 0;
-  // devices opened at the last full scan of each backend in this session
-  LastOpenedCounts: TStringList = nil;
+  // devices listed at the last full scan of each backend in this session
+  LastListedCounts: TStringList = nil;
 
-function LastOpenedCount(const Id: UTF8String): integer;
+function LastListedCount(const Id: UTF8String): integer;
 begin
   Result := 0;
-  if assigned(LastOpenedCounts) then
-    Result := StrToIntDef(LastOpenedCounts.Values[Id], 0);
+  if assigned(LastListedCounts) then
+    Result := StrToIntDef(LastListedCounts.Values[Id], 0);
 end;
 
-procedure StoreOpenedCount(const Id: UTF8String; Count: integer);
+procedure StoreListedCount(const Id: UTF8String; Count: integer);
 begin
-  if not assigned(LastOpenedCounts) then
-    LastOpenedCounts := TStringList.Create;
-  LastOpenedCounts.Values[Id] := IntToStr(Count);
+  if not assigned(LastListedCounts) then
+    LastListedCounts := TStringList.Create;
+  LastListedCounts.Values[Id] := IntToStr(Count);
 end;
 
 // backends that open the hardware themselves and so need it free
@@ -1036,8 +1036,8 @@ end;
 
 {**
  * Starts one backend. Nothing may be running (see StopAudioInput).
- * With RequireDevices, a backend without input devices counts as failed. In
- * aimFull mode the devices must also open; aimFast only opens assigned ones.
+ * With RequireDevices, a backend without input devices counts as failed.
+ * aimFull also lists unassigned inputs without testing them.
  * During a switch it waits a few seconds for hardware that is still in use.
  * Reason is user-readable.
  *}
@@ -1113,10 +1113,10 @@ begin
     // be held (by the backend that just stopped or the sound server), so scan
     // again for a while. Works on every OS, no OS knowledge needed.
     while Result and (ScanMode = aimFull) and SwitchTimeLeft() and
-          (Length(AudioInputProcessor.DeviceList) < LastOpenedCount(Id)) do
+          (Length(AudioInputProcessor.DeviceList) < LastListedCount(Id)) do
     begin
-      Log.LogStatus(Format('%s opened %d of %d devices of its last scan, scanning again',
-          [Id, Length(AudioInputProcessor.DeviceList), LastOpenedCount(Id)]), 'AudioInput');
+      Log.LogStatus(Format('%s listed %d of %d devices of its last scan, scanning again',
+          [Id, Length(AudioInputProcessor.DeviceList), LastListedCount(Id)]), 'AudioInput');
       FinalizeModule();
       Sleep(AUDIO_INPUT_RESCAN_MS);
       Result := InitModule();
@@ -1149,14 +1149,14 @@ begin
   end;
 
   if (ScanMode = aimFull) then
-    StoreOpenedCount(Id, Length(AudioInputProcessor.DeviceList));
+    StoreListedCount(Id, Length(AudioInputProcessor.DeviceList));
 
   DefaultAudioInput := Module;
   ActiveAudioInputId := Id;
   AudioInputProcessor.UpdateInputDeviceConfig();
   Log.LogStatus('Audio input active: ' + Id + ' (' +
       IntToStr(Module.GetFoundDeviceCount()) + ' devices found, ' +
-      IntToStr(Length(AudioInputProcessor.DeviceList)) + ' opened)', 'AudioInput');
+      IntToStr(Length(AudioInputProcessor.DeviceList)) + ' listed)', 'AudioInput');
 end;
 
 // No real backend works: use the dummy module (no devices), so callers of
@@ -2127,6 +2127,6 @@ end;
 initialization
   ScoreFactor := StandardScoreFactor;
 finalization
-  FreeAndNil(LastOpenedCounts);
+  FreeAndNil(LastListedCounts);
 
 end.
