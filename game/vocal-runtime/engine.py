@@ -25,9 +25,31 @@ def convert(pcm, source, target):
     return np.stack([np.interp(samples, np.arange(len(c)), c) for c in pcm.T], axis=1).astype("f")
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def splitter():
+    import vocalsplit
+    model = vocalsplit.Separator.__new__(vocalsplit.Separator)
+    model.session = session("vocalsplit.onnx")
+    return model
+
+
+def isolate(rate, pcm):
+    wave = convert(pcm, rate, 44100)
+    if len(wave) == 176400:
+        voice = splitter().separate_chunk(wave.T)
+    else:
+        voice = splitter().separate(wave.T)
+    return convert(voice.T, 44100, rate)[:len(pcm)]
+
+
 def request(kind, rate, pcm, text):
     if kind == 0:
         return pcm
+    if kind == 1:
+        return isolate(rate, pcm)
     raise ValueError("Unknown request")
 
 

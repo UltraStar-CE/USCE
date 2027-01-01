@@ -34,6 +34,7 @@ interface
 {$I switches.inc}
 
 uses
+  UVocalStream, UVocalWorker,
   UIni,
   UMusic,
   UPartyTempo,
@@ -49,6 +50,7 @@ type
     private
       FLoudness: TLoudnessWorker;
       FPreview: boolean;
+      FSeparated: TVocalStream;
       procedure ConfigureGain(const Filename: IPath; const Media: TBytes; const Snapshot: IAudioFileSource; PreviewModified: Int64);
     protected
 
@@ -66,7 +68,7 @@ type
       function GetLatency(): double; virtual; abstract;
 
       // open sound or music stream (used by Open() and OpenSound())
-      function OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false; KeyChange: boolean = false): TAudioPlaybackStream;
+      function OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false; KeyChange: boolean = false; SeparateVocals: boolean = false): TAudioPlaybackStream;
       function OpenStreamBuffer(Buffer: TStream; Format: TAudioFormatInfo): TAudioPlaybackStream;
       function OpenDecodeStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil): TAudioDecodeStream;
       procedure UpdateStreamVolumes;
@@ -76,7 +78,7 @@ type
       function GetName: string; virtual; abstract;
       function GetFileName: string;
 
-      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean; // true if succeed
+      function Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1; SeparateVocals: boolean = false): boolean; // true if succeed
       function TempoPlan: TPartyTempo;
       procedure Close;
 
@@ -168,6 +170,7 @@ end;
 
 function TAudioPlaybackBase.FinalizePlayback: boolean;
 begin
+  FSeparated := nil;
   FreeAndNil(FLoudness);
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
@@ -204,6 +207,7 @@ var
   VocalsVolume: single;
   InstrumentalVolume: single;
 begin
+  if Assigned(FSeparated) then FSeparated.SetShare(FVocalsShare);
   GetStreamVolumes(VocalsVolume, InstrumentalVolume);
 
   if assigned(MusicStream) then
@@ -212,7 +216,7 @@ begin
     KaraokeMusicStream.Volume := InstrumentalVolume;
 end;
 
-function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean;
+function TAudioPlaybackBase.Open(const Filename: IPath; const FilenameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1; SeparateVocals: boolean = false): boolean;
 var
   NewStream: TAudioPlaybackStream;
   PreviousTempo: TPartyTempo;
@@ -227,9 +231,13 @@ begin
     if Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
     FreeAndNil(MusicStream);
     FreeAndNil(KaraokeMusicStream);
+    FSeparated := nil;
     CurrentFileName := Filename.ToNative;
   end;
-  if AllowTempo then
+  if SeparateVocals and not Assigned(FilenameKaraoke) and not Preview and
+    not AllowTempo and (AudioDecoders.Count > 0) and VocalRuntimeInstalled('vocalsplit') then
+    NewStream := OpenStream(Filename, nil, nil, 0, 0, false, false, true)
+  else if AllowTempo then
     NewStream := OpenStream(Filename, Media, Source, TempoFirst, TempoLast, false, KeyChange)
   else
     NewStream := OpenStream(Filename, Media, Source);
@@ -241,6 +249,7 @@ begin
 
   if Preview and Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
   FPreview := Preview;
+  if Preview then FSeparated := nil;
   FreeAndNil(MusicStream);
   FreeAndNil(KaraokeMusicStream);
   MusicStream := NewStream;
@@ -307,6 +316,7 @@ end;
 
 procedure TAudioPlaybackBase.Close;
 begin
+  FSeparated := nil;
   if Assigned(FLoudness) then FLoudness.Schedule(nil, nil);
   FMutePerformanceMusic := false;
   FMutePerformanceVocals := false;
@@ -354,7 +364,7 @@ begin
   SourceStream.Free;
 end;
 
-function TAudioPlaybackBase.OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false; KeyChange: boolean = false): TAudioPlaybackStream;
+function TAudioPlaybackBase.OpenStream(const Filename: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; TempoFirst: real = 0; TempoLast: real = 0; UseExistingTempo: boolean = false; KeyChange: boolean = false; SeparateVocals: boolean = false): TAudioPlaybackStream;
 var
   PlaybackStream: TAudioPlaybackStream;
   DecodeStream: TAudioSourceStream;
@@ -395,6 +405,8 @@ begin
     else
       Plan := PlanPartyTempo(TempoFirst, Min(TempoLast, DecodeStream.Length), Random, Random(2) = 0);
   end;
+  if SeparateVocals and VocalFormat(DecodeStream.GetAudioFormatInfo) then
+    DecodeStream := TVocalStream.Create(DecodeStream, IAudioDecoder(AudioDecoders[0]), Filename);
   if Plan.Active then DecodeStream := TPartyTempoStream.Create(DecodeStream, Plan);
 
   // create a matching playback-stream for the decoder
@@ -408,6 +420,7 @@ begin
 
   PlaybackStream.AddOnCloseHandler(OnClosePlaybackStream);
 
+  if DecodeStream is TVocalStream then FSeparated := TVocalStream(DecodeStream);
   if Plan.Active then FTempo := Plan;
   Result := PlaybackStream;
 end;

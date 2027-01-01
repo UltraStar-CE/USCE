@@ -1344,7 +1344,7 @@ begin
     if not SelectPartyTempoWindow(SingingNoteSpans, TempoFirst, TempoLast) then TempoLast := 0;
   AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), KaraokePath, nil, nil,
     (FPartySpeedRound or KeyChange) and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
-    TempoFirst, TempoLast, KeyChange);
+    TempoFirst, TempoLast, KeyChange, -1, true);
   LyricsState.Tempo := AudioPlayback.TempoPlan;
   // Only an actual playback change restricts a normal performance's highscore.
   if not LyricsState.Tempo.Active then FPartySpeedRound := false;
