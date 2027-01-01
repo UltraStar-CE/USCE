@@ -31,6 +31,16 @@ begin
   Result := ExtractFilePath(ExpandFileName(ParamStr(0))) + 'vocal-runtime' + PathDelim;
 end;
 
+function ModelPath: string;
+begin
+  Result := RuntimePath;
+  {$IFDEF DARWIN}
+  // Only nested executables belong under Contents/MacOS.
+  if ExtractFileName(ExtractFileDir(ExcludeTrailingPathDelimiter(Result))) = 'MacOS' then
+    Result := IncludeTrailingPathDelimiter(ExpandFileName(Result + '../../Resources/vocal-runtime'));
+  {$ENDIF}
+end;
+
 function WorkerPath: string;
 begin
   Result := RuntimePath + 'usce-vocals'{$IFDEF MSWINDOWS} + '.exe'{$ENDIF};
@@ -38,7 +48,7 @@ end;
 
 function VocalRuntimeInstalled(const Model: string): boolean;
 begin
-  Result := FileExists(WorkerPath) and FileExists(RuntimePath + Model + '.onnx');
+  Result := FileExists(WorkerPath) and FileExists(ModelPath + Model + '.onnx');
 end;
 
 constructor TVocalWorker.Create;
@@ -46,7 +56,7 @@ begin
   inherited Create;
   FProcess := TProcess.Create(nil);
   FProcess.Executable := WorkerPath;
-  FProcess.CurrentDirectory := RuntimePath;
+  FProcess.CurrentDirectory := ModelPath;
   FProcess.Options := [poUsePipes{$IFDEF MSWINDOWS}, poNoConsole{$ENDIF}];
   FProcess.Execute;
 end;
