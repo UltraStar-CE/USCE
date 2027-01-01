@@ -392,7 +392,8 @@ type
       procedure EnterBPMEditMode(SDL_ModState: word);
       procedure EnterPianoEditMode(SDL_ModState: word);
       procedure ToggleTextEditMode(SDL_ModState: word);
-      function GetVocalData(out Data: TVocalResult): boolean;
+      function EditorAudio: TVocalJob;
+      function GetVocalData(out Data: TVocalResult; PitchOnly: boolean = false): boolean;
       procedure DrawVocalPitch;
       procedure DrawVocalTiming;
       procedure VocalAction(ApplyTone, Play: boolean);
@@ -1453,11 +1454,30 @@ begin
 end;
 
       // SDLK_P: PlaySentence;
-function TScreenEditSub.GetVocalData(out Data: TVocalResult): boolean;
+function TScreenEditSub.EditorAudio: TVocalJob;
+begin
+  Result := Default(TVocalJob);
+  Result.Mix := CurrentSong.Path.Append(CurrentSong.Audio);
+  if Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet then
+    Result.Vocal := CurrentSong.Path.Append(CurrentSong.Vocals);
+  if Assigned(CurrentSong.Karaoke) and CurrentSong.Karaoke.IsSet then
+    Result.Instrumental := CurrentSong.Path.Append(CurrentSong.Karaoke);
+  Result.Key := Result.Mix.ToUTF8;
+  if Assigned(Result.Vocal) then Result.Key := Result.Key + #1 + Result.Vocal.ToUTF8;
+  if Assigned(Result.Instrumental) then Result.Key := Result.Key + #2 + Result.Instrumental.ToUTF8;
+end;
+
+function TScreenEditSub.GetVocalData(out Data: TVocalResult; PitchOnly: boolean): boolean;
 var Job: TVocalJob; I: integer;
 begin
   Result := false;
   if Error or not Assigned(VocalAnalysis) then Exit;
+  Job := EditorAudio;
+  if PitchOnly and (VocalAnalysis.SongPitch(Job, Data.Pitch) = 100) then
+  begin
+    Data.Start := 0;
+    Exit(true);
+  end;
   with CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine] do
   begin
     if (HighNote < 0) or (HighNote >= Length(Notes)) then Exit;
@@ -1472,12 +1492,7 @@ begin
         Job.Fragments := Job.Fragments + #9 + ModelFragment(Notes[I].Text);
     end;
   end;
-  Job.Mix := CurrentSong.Path.Append(CurrentSong.Audio);
-  if Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet then
-    Job.Vocal := CurrentSong.Path.Append(CurrentSong.Vocals);
-  if Assigned(CurrentSong.Karaoke) and CurrentSong.Karaoke.IsSet then
-    Job.Instrumental := CurrentSong.Path.Append(CurrentSong.Karaoke);
-  Job.Key := Job.Mix.ToUTF8 + #0 + IntToStr(Job.FromMs) + ':' + IntToStr(Job.ToMs) + #0 + Job.Fragments;
+  Job.Key := Job.Key + #0 + IntToStr(Job.FromMs) + ':' + IntToStr(Job.ToMs) + #0 + Job.Fragments;
   Result := VocalAnalysis.Query(Job, Data);
 end;
 
@@ -1520,7 +1535,7 @@ var
   I: integer;
   Connected: boolean;
 begin
-  if not ShowVocalPitch or not GetVocalData(Data) then Exit;
+  if not ShowVocalPitch or not GetVocalData(Data, true) then Exit;
   X := Theme.EditSub.NotesBackground.X + NotesSkipX + Max(0, Xmouse);
   Y := Theme.EditSub.NotesBackground.Y;
   W := Theme.EditSub.NotesBackground.W - 2*NotesSkipX + Min(0, Xmouse);
@@ -1534,7 +1549,8 @@ begin
     Connected := false;
     PrevX := 0;
     PrevY := 0;
-    for I := 0 to High(Data.Pitch) do
+    for I := Max(0, Floor((First - Data.Start) * 100)) to
+      Min(High(Data.Pitch), Ceil((First + DurationSec - Data.Start) * 100)) do
     begin
       T := (Data.Start + I * 0.01 - First) / DurationSec;
       if (T < 0) or (T > 1) or (Data.Pitch[I] < -50) then
@@ -1567,7 +1583,7 @@ begin
     else Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_OFF');
     Exit;
   end;
-  if not GetVocalData(Data) then
+  if not GetVocalData(Data, ApplyTone) then
   begin
     Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_PENDING');
     Exit;
@@ -5785,95 +5801,52 @@ begin
 end;
 
 procedure TScreenEditSub.DrawMaxScoreInfo(X, Y, W, H: Integer; Track: Integer);
+const Sep: UTF8String = ' '#$C2#$B7' ';
 var
-  LineIndex: Integer;
-  NoteIndex: Integer;
-  NonEmptyLines: Integer;
-  LineWeight: Integer;
-  TotalWeight: Integer;
-  NormalWeight: Integer;
-  GoldenWeight: Integer;
-  MaxSongPoints: Integer;
-  NormalPoints: Integer;
-  GoldenPoints: Integer;
-  LineBonusPoints: Integer;
-  Lines: array[0..2] of UTF8String;
+  Score: TStemScore;
+  Pitch: TVocalSamples;
+  Progress, Size: integer;
   OrgFont: TFont;
-begin
-  if (Track < Low(CurrentSong.Tracks)) or (Track > High(CurrentSong.Tracks)) then
-    Exit;
 
-  NonEmptyLines := 0;
-  TotalWeight := 0;
-  NormalWeight := 0;
-  GoldenWeight := 0;
-
-  for LineIndex := 0 to High(CurrentSong.Tracks[Track].Lines) do
+  procedure Row(N: integer; const Caption: UTF8String; Heading: boolean);
   begin
-    LineWeight := 0;
-
-    for NoteIndex := 0 to High(CurrentSong.Tracks[Track].Lines[LineIndex].Notes) do
+    if Heading then SetFontStyle(ftBold) else SetFontStyle(ftRegular);
+    Size := Min(16, H div 6);
+    SetFontSize(Size);
+    while (Size > 6) and (TextWidth(Caption) > W-16) do
     begin
-      Inc(
-        LineWeight,
-        CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].Duration *
-        ScoreFactor[CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].NoteType]);
-
-      case CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].NoteType of
-        ntNormal, ntRap:
-          Inc(
-            NormalWeight,
-            CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].Duration *
-            ScoreFactor[CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].NoteType]);
-        ntGolden, ntRapGolden:
-          Inc(
-            GoldenWeight,
-            CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].Duration *
-            ScoreFactor[CurrentSong.Tracks[Track].Lines[LineIndex].Notes[NoteIndex].NoteType]);
-      end;
+      Dec(Size);
+      SetFontSize(Size);
     end;
-
-    if LineWeight > 0 then
-      Inc(NonEmptyLines);
-
-    Inc(TotalWeight, LineWeight);
+    SetFontPos(X + 8, Y + 5 + N * ((H-10) div 4));
+    PrintText(Caption);
   end;
 
-  if TotalWeight > 0 then
-  begin
-    MaxSongPoints := MAX_SONG_SCORE - MAX_SONG_LINE_BONUS;
-    GoldenPoints := Round(MaxSongPoints * GoldenWeight / TotalWeight);
-    NormalPoints := MaxSongPoints - GoldenPoints;
-  end
-  else
-  begin
-    NormalPoints := 0;
-    GoldenPoints := 0;
-  end;
-
-  if NonEmptyLines > 0 then
-    LineBonusPoints := MAX_SONG_LINE_BONUS
-  else
-    LineBonusPoints := 0;
-
-  Lines[0] := Language.Translate('SING_NOTES') + ': ' + IntToStr(NormalPoints);
-  Lines[1] := Language.Translate('SING_PHRASE_BONUS') + ': ' + IntToStr(LineBonusPoints);
-  Lines[2] := Language.Translate('SING_GOLDEN_NOTES') + ': ' + IntToStr(GoldenPoints);
-
+begin
+  if (Track < 0) or (Track > High(CurrentSong.Tracks)) or (W < 20) or (H < 24) then Exit;
+  Pitch := nil;
+  Progress := -1;
+  if Assigned(VocalAnalysis) and not Error and Assigned(CurrentSong.Audio) then
+    Progress := VocalAnalysis.SongPitch(EditorAudio, Pitch);
+  Score := EstimateStemScore(CurrentSong.Tracks[Track], CurrentSong.BPM, CurrentSong.GAP, Pitch);
   OrgFont := CurrentFont;
   SetFontFamily(0);
-  SetFontStyle(ftBold);
-  SetFontItalic(False);
-  SetFontReflection(False, 0);
-  SetFontSize(14);
+  SetFontItalic(false);
+  SetFontReflection(false, 0);
   SetFontColor(0, 0, 0, 1);
-
-  for LineIndex := 0 to High(Lines) do
+  Row(0, Language.Translate('EDIT_MAX_POINTS'), true);
+  Row(1, Language.Translate('SING_NOTES') + ': ' + IntToStr(Score.Normal) + Sep +
+    Language.Translate('SING_PHRASE_BONUS') + ': ' + IntToStr(Score.LineBonus) + Sep +
+    Language.Translate('SING_GOLDEN_NOTES') + ': ' + IntToStr(Score.Golden), false);
+  if Assigned(VocalAnalysis) then
   begin
-    SetFontPos(X + 10, Y + 12 + LineIndex * 18);
-    PrintText(Lines[LineIndex]);
+    Row(2, Language.Translate('EDIT_STEM_SCORE'), true);
+    if Progress < 0 then Row(3, Language.Translate('EDIT_STEM_UNAVAILABLE'), false)
+    else if Progress < 100 then Row(3, IntToStr(Progress) + '%', false)
+    else Row(3, Language.Translate('SING_EASY') + ': ' + IntToStr(Score.Points[0]) + Sep +
+      Language.Translate('SING_MEDIUM') + ': ' + IntToStr(Score.Points[1]) + Sep +
+      Language.Translate('SING_HARD') + ': ' + IntToStr(Score.Points[2]), false);
   end;
-
   SetFont(OrgFont);
 end;
 
@@ -7340,7 +7313,8 @@ begin
     EditorLyrics[CurrentTrack].ClearCursor;
   EditorLyrics[CurrentTrack].Draw;
 
-  DrawMaxScoreInfo(
+  if not Statics[BackgroundImageId].Visible and not Assigned(fCurrentVideo) then
+    DrawMaxScoreInfo(
     Theme.EditSub.BackgroundImage.X,
     Theme.EditSub.BackgroundImage.Y,
     Theme.EditSub.BackgroundImage.W,

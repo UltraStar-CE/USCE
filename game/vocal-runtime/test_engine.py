@@ -32,6 +32,13 @@ class TestWorker(unittest.TestCase):
             self.assertAlmostEqual(float(np.median(contour)), tone, delta=.15)
         self.assertTrue((engine.pitch(np.zeros((44100, 2), "f")) < -50).all())
 
+    def test_contour_only(self):
+        wave = np.zeros((48000, 2), "f")
+        answer = engine.request(3, 48000, wave, "")
+        contour = engine.request(5, 48000, wave, "")
+        self.assertEqual(len(contour), 101)
+        np.testing.assert_array_equal(answer[2:103], contour)
+
     def test_partial_header(self):
         with self.assertRaises(struct.error):
             engine.serve(io.BytesIO(b"X"), io.BytesIO())

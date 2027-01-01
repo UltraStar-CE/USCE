@@ -138,10 +138,12 @@ def request(kind, rate, pcm, text):
         return pcm
     if kind == 1:
         return isolate(rate, pcm)
-    if kind in (2, 3):
-        vocal = isolate(rate, pcm) if kind == 2 else pcm
+    if kind in (2, 3, 4, 5):
+        vocal = isolate(rate, pcm) if kind in (2, 4) else pcm
         wave = convert(vocal, rate, 44100)
         contour = pitch(wave)
+        if kind in (4, 5):
+            return contour
         marks = []
         if text and (ROOT / "wordsync4.onnx").is_file():
             try:
