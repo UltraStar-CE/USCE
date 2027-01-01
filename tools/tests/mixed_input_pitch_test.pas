@@ -147,6 +147,8 @@ begin
     Device.AudioFormat := TAudioFormatInfo.Create(2, 48000, asfS16);
     SetLength(Device.CaptureChannel, 2);
     Device.LinkCaptureBuffer(0, Usb);
+    SetLength(Ini.InputDeviceConfig, 1);
+    Device.CfgIndex := 0;
     SetLength(AudioInputProcessor.DeviceList, 1);
     AudioInputProcessor.DeviceList[0] := Device;
     Device.CaptureEndpoint := 'usb-A';
@@ -156,6 +158,11 @@ begin
     Ini.RememberMicDelay(AudioInputProcessor.PhysicalMicKey(0), 35);
     Check((AudioInputProcessor.MissingMicDelays(2) = 0) and
       (ConfiguredPlayerDelayMs(0) + Ini.MicDelay = 35), 'Use measured delay instead of adding 140 ms');
+    Ini.SlotDelay[0] := 50;
+    Check(ConfiguredPlayerDelayMs(0) + Ini.MicDelay = 85, 'Keep positive slot trim after calibration');
+    Ini.SlotDelay[0] := -20;
+    Check(ConfiguredPlayerDelayMs(0) + Ini.MicDelay = 15, 'Keep negative slot trim after calibration');
+    Ini.SlotDelay[0] := 0;
     Device.CaptureEndpoint := 'usb-B';
     Check(AudioInputProcessor.MissingMicDelays(1) = 1, 'New device on same slot must calibrate');
     Device.CaptureEndpoint := 'usb-A';
@@ -232,8 +239,6 @@ begin
         PhoneAudio.Signal('{"type":"remote.players.snapshot","players":[{"playerId":"controller","slot":1},{"playerId":"phone","slot":2}]}');
         SetLength(AudioInputProcessor.DeviceList, 1);
         AudioInputProcessor.DeviceList[0] := Device;
-        SetLength(Ini.InputDeviceConfig, 1);
-        Device.CfgIndex := 0;
         SetLength(Ini.InputDeviceConfig[0].ChannelToPlayerMap, 2);
         Ini.InputDeviceConfig[0].ChannelToPlayerMap[0] := 1;
         Ini.InputDeviceConfig[0].ChannelToPlayerMap[1] := 1;
