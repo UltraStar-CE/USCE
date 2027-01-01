@@ -181,6 +181,17 @@
 
 ; Self delete:
 
+ Delete "$INSTDIR\vocal-runtime\usce-vocals.exe"
+ Delete "$INSTDIR\vocal-runtime\onnxruntime.dll"
+ Delete "$INSTDIR\vocal-runtime\vocalsplit.onnx"
+ Delete "$INSTDIR\vocal-runtime\wordsync4.onnx"
+ Delete "$INSTDIR\vocal-runtime\ONNX-LICENSE"
+ Delete "$INSTDIR\vocal-runtime\ThirdPartyNotices.txt"
+ Delete "$INSTDIR\vocal-runtime\VOCALSPLIT-LICENSE"
+ Delete "$INSTDIR\vocal-runtime\VOCALSPLIT-NOTICE"
+ Delete "$INSTDIR\vocal-runtime\WORDSYNC-LICENSE"
+ Delete "$INSTDIR\vocal-runtime\WORDSYNC-NOTICE"
+ RMDir "$INSTDIR\vocal-runtime"
  Delete "$INSTDIR\usce-phone-audio.dll"
  Delete "$INSTDIR\runtime\native-licenses.txt"
  Delete "$INSTDIR\runtime\phone-audio.json"

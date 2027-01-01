@@ -206,6 +206,13 @@ File /r /x .git /x .gitignore ..\game\sounds
 File /r /x .git /x .gitignore ..\game\fonts
 File /r /x .git /x .gitignore ..\game\resources
 File /r /x .git /x .gitignore ..\game\visuals
+SetOutPath "$INSTDIR\vocal-runtime"
+File ..\game\vocal-runtime\usce-vocals.exe
+File ..\game\vocal-runtime\onnxruntime.dll
+File ..\game\vocal-runtime\*-LICENSE
+File ..\game\vocal-runtime\*-NOTICE
+File ..\game\vocal-runtime\ThirdPartyNotices.txt
+File /nonfatal ..\game\vocal-runtime\*.onnx
 SetOutPath "$INSTDIR\runtime"
 File ..\game\runtime\native-licenses.txt
 File ..\game\runtime\phone-audio.json

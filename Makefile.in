@@ -249,6 +249,11 @@ install-all: install-exec install-data
 install-exec:
 	$(MKDIR) "$(DESTDIR)$(bindir)"
 	$(INSTALL_PROGRAM) "$(USCE_BIN)" "$(DESTDIR)$(bindir)"
+	$(MKDIR) "$(DESTDIR)$(bindir)/vocal-runtime"
+	$(INSTALL_PROGRAM) "$(USCE_GAME_DIR)/vocal-runtime/usce-vocals$(EXEEXT)" "$(DESTDIR)$(bindir)/vocal-runtime"
+	@for file in "$(USCE_GAME_DIR)/vocal-runtime/"libonnxruntime.* "$(USCE_GAME_DIR)/vocal-runtime/"onnxruntime.dll "$(USCE_GAME_DIR)/vocal-runtime/"*.onnx "$(USCE_GAME_DIR)/vocal-runtime/"*-LICENSE "$(USCE_GAME_DIR)/vocal-runtime/"*-NOTICE "$(USCE_GAME_DIR)/vocal-runtime/"ThirdPartyNotices.txt; do \
+	  if test -f "$$file"; then $(INSTALL_DATA) "$$file" "$(DESTDIR)$(bindir)/vocal-runtime"; fi; \
+	done
 	@for lib in "$(USCE_GAME_DIR)/usce-phone-audio.dll" "$(USCE_GAME_DIR)/libusce-phone-audio.so" "$(USCE_GAME_DIR)/libusce-phone-audio.dylib"; do \
 	  if test -f "$$lib"; then $(INSTALL_PROGRAM) "$$lib" "$(DESTDIR)$(bindir)"; fi; \
 	done
@@ -351,6 +356,8 @@ endif
 
 .PHONY: uninstall-exec
 uninstall-exec:
+	$(RM) "$(DESTDIR)$(bindir)/vocal-runtime/usce-vocals$(EXEEXT)" "$(DESTDIR)$(bindir)/vocal-runtime/"libonnxruntime.* "$(DESTDIR)$(bindir)/vocal-runtime/onnxruntime.dll"
+	@for file in vocalsplit.onnx wordsync4.onnx ONNX-LICENSE ThirdPartyNotices.txt VOCALSPLIT-LICENSE VOCALSPLIT-NOTICE WORDSYNC-LICENSE WORDSYNC-NOTICE; do $(RM) "$(DESTDIR)$(bindir)/vocal-runtime/$$file"; done
 	$(RM) "$(DESTDIR)$(bindir)/$(USCE_BIN_NAME)"
 
 #################################################

@@ -226,7 +226,17 @@ rebuild: clean_obj
 # builds and renders debugging difficult (because FPC uses outdated
 # .ppu/.o data of files that have been changed).
 .PHONY: build
-build: $(USCE_BIN)
+build: $(USCE_BIN) vocal-worker
+
+VOCAL_BUILD := $(USCE_BUILD_DIR)/vocals
+ifeq ($(PPLATFORM),darwin)
+VOCAL_FLAGS := -DCMAKE_OSX_ARCHITECTURES=$(subst aarch64,arm64,$(PPROCESSOR))
+endif
+.PHONY: vocal-worker
+vocal-worker:
+	cmake -S "$(srcdir)/vocals" -B "$(VOCAL_BUILD)" -DCMAKE_BUILD_TYPE=Release $(VOCAL_FLAGS)
+	cmake --build "$(VOCAL_BUILD)" --config Release
+	cmake --install "$(VOCAL_BUILD)" --config Release --prefix "$(abspath $(USCE_GAME_DIR))/vocal-runtime"
 
 #################################################
 # build

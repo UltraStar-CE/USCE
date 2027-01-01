@@ -31,26 +31,22 @@ begin
   Result := ExtractFilePath(ExpandFileName(ParamStr(0))) + 'vocal-runtime' + PathDelim;
 end;
 
-function Interpreter: string;
+function WorkerPath: string;
 begin
-  Result := RuntimePath + {$IFDEF MSWINDOWS}'python.exe'{$ELSE}'bin/python3'{$ENDIF};
+  Result := RuntimePath + 'usce-vocals'{$IFDEF MSWINDOWS} + '.exe'{$ENDIF};
 end;
 
 function VocalRuntimeInstalled(const Model: string): boolean;
 begin
-  Result := FileExists(Interpreter) and FileExists(RuntimePath + 'engine.py') and
-    FileExists(RuntimePath + Model + '.onnx');
+  Result := FileExists(WorkerPath) and FileExists(RuntimePath + Model + '.onnx');
 end;
 
 constructor TVocalWorker.Create;
 begin
   inherited Create;
   FProcess := TProcess.Create(nil);
-  FProcess.Executable := Interpreter;
+  FProcess.Executable := WorkerPath;
   FProcess.CurrentDirectory := RuntimePath;
-  FProcess.Parameters.Add('-I');
-  FProcess.Parameters.Add('-B');
-  FProcess.Parameters.Add(RuntimePath + 'engine.py');
   FProcess.Options := [poUsePipes{$IFDEF MSWINDOWS}, poNoConsole{$ENDIF}];
   FProcess.Execute;
 end;
