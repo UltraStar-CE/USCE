@@ -118,7 +118,7 @@ implementation
 
 uses UJoystick, ULyricSearch, USongFeatures, UFolderFilter, Math, USongProblems, UCommon, UDisplay, UFiles, UMusic, UGraphic, ULibraryLockdown, ULockdownUI,
   UHelp, UIni, ULanguage, ULog, UMain, UParty, URenderer, UPlaylist,
-  UScreenSong, UUnicodeUtils, UPath, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPlatform, UPathUtils, UScreenPopup;
+  UScreenSong, UUnicodeUtils, UMenuInteract, UMenuText, UAge, UFilterTerms, Contnrs, sha1, UPathUtils, UScreenPopup;
 
 const ID = 'ID_016';
 
@@ -347,15 +347,9 @@ begin
 end;
 
 function PresetStore: TFilterPresets;
-var Filename, Legacy: IPath;
 begin
   ForceDirectories(PlaylistPath.ToNative);
-  Filename := PlaylistPath.Append('filter-presets.json');
-  Legacy := Platform.GetGameUserPath.Append('filter-presets.json');
-  if not Filename.Exists and Legacy.Exists then
-    if not Legacy.Rename(Filename) then
-      raise Exception.Create(Language.Translate('FILTER_PRESET_MOVE_ERROR'));
-  Result := TFilterPresets.Create(Filename);
+  Result := TFilterPresets.Create(PlaylistPath.Append('filter-presets.json'));
 end;
 
 procedure PresetSaved(Value: boolean; Data: Pointer);
