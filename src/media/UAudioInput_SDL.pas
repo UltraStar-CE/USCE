@@ -369,7 +369,19 @@ begin
     else if not Reconnect and (Identity = '') and (USBModel = '') and (USBInstance = '') then
     begin
       if not SourceClaimed(SDLName, '', '', '') then
-        DevID := SDL_OpenAudioDevice(PChar(SDLName), 1, @spec, @spec, 0);
+      begin
+        {$IFDEF MSWINDOWS}
+        // A deferred headset gets its actual endpoint on first use, just
+        // like the devices that were opened during enumeration.
+        if UTF8String(SDL_GetCurrentAudioDriver) = 'wasapi' then
+        begin
+          DevID := OpenIdentifiedCapture(PChar(SDLName), spec, OpenedIdentity, Serial, Model, Instance);
+          if DevID <> 0 then Identity := OpenedIdentity;
+        end
+        else
+        {$ENDIF}
+          DevID := SDL_OpenAudioDevice(PChar(SDLName), 1, @spec, @spec, 0);
+      end;
     end
     else
     begin
@@ -573,6 +585,8 @@ var
   deviceName:   UTF8String;
   SDLName, Identity, Serial, Model, Instance: UTF8String;
   Preferred: TSDL_AudioSpec;
+  Deferred: boolean;
+  BufferInfo: string;
 begin
   Result := false;
 
@@ -612,16 +626,29 @@ begin
     Serial := '';
     Model := '';
     Instance := '';
-    if (SDLName <> '') then
+    Deferred := false;
+    if (SDLName <> '') and SDLGetAudioDeviceSpec(i, true, Preferred) then
     begin
-      if SDLGetAudioDeviceSpec(i, true, Preferred) then
-      begin
-        if GetEnvironmentVariable('SDL_AUDIO_CHANNELS') = '' then
-          spec.channels := Min(Preferred.channels, 8);
-        if Preferred.freq > 0 then spec.freq := Preferred.freq;
-      end;
-      dev := OpenIdentifiedCapture(PChar(SDLName), spec, Identity, Serial, Model, Instance,
-        SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
+      if GetEnvironmentVariable('SDL_AUDIO_CHANNELS') = '' then
+        spec.channels := Min(Preferred.channels, 8);
+      if Preferred.freq > 0 then spec.freq := Preferred.freq;
+      {$IFDEF MSWINDOWS}
+      // Probing an unused Bluetooth microphone switches the headset out
+      // of stereo playback. Even closing it immediately causes a second
+      // dropout a few seconds later, often during the start of a song.
+      Deferred := (spec.channels > 0) and (Preferred.freq > 0) and
+        (UTF8String(SDL_GetCurrentAudioDriver) = 'wasapi') and
+        not IsDeviceAssigned(deviceName) and WindowsHandsFreeCapture(SDLName);
+      {$ENDIF}
+    end;
+    if not Deferred then
+    begin
+      if SDLName = '' then
+        dev := SDL_OpenAudioDevice(name, 1, @spec, @spec,
+          SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE)
+      else
+        dev := OpenIdentifiedCapture(PChar(SDLName), spec, Identity, Serial, Model, Instance,
+          SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
       if (dev = 0) and ((spec.channels > 0) or (spec.freq <> 44100)) then
       begin
         // Keep working with the SDL defaults if this profile cannot be opened.
@@ -632,14 +659,10 @@ begin
         dev := OpenIdentifiedCapture(PChar(SDLName), spec, Identity, Serial, Model, Instance,
           SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
       end;
-    end
-    else
-      dev := SDL_OpenAudioDevice(name, 1, @spec, @spec,
-        SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
-    if dev < 1 then
-      continue;
-
-    SDL_CloseAudioDevice(dev);
+      if dev < 1 then
+        continue;
+      SDL_CloseAudioDevice(dev);
+    end;
 
     device := TSDLInputDevice.Create();
     device.Name := deviceName;
@@ -658,10 +681,12 @@ begin
     );
     SetLength(device.CaptureChannel, device.AudioFormat.Channels);
 
+    if Deferred then BufferInfo := 'available (deferred open)'
+    else BufferInfo := 'defaults to ' + IntToStr(spec.samples) + ' samples buffer';
     Log.LogStatus('InputDevice "' + device.Name + '"@' +
         IntToStr(device.AudioFormat.Channels) + 'x' +
         FloatToStr(device.AudioFormat.SampleRate) + 'Hz ' +
-        'defaults to ' + IntToStr(spec.samples) + ' samples buffer',
+        BufferInfo,
         'SDL');
 
     AudioInputProcessor.DeviceList[deviceIndex] := device;
