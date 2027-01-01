@@ -900,6 +900,10 @@ begin
   end;
 
   NormalizeUnpitchedNoteTones;
+  // Choose the octave convention from the complete chart, before cuts or seeks.
+  for TrackIndex := 0 to High(Tracks) do
+    Tracks[TrackIndex].PitchLabelOffset :=
+      TrackMidiPitchOffset(Tracks[TrackIndex]) - RelativeMidiPitchOffset;
 
   UpdateCompletion;
 

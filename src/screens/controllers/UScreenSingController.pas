@@ -1852,8 +1852,6 @@ var
 begin
   for i1 := 0 to High(CurrentSong.Tracks) do
   begin
-    CurrentSong.Tracks[i1].PitchLabelOffset :=
-      TrackMidiPitchOffset(CurrentSong.Tracks[i1]) - RelativeMidiPitchOffset;
     CurrentSong.Tracks[i1].CurrentLine := 0;
     OnSentenceChange(i1, 0);
   end;
