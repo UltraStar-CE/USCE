@@ -129,8 +129,8 @@ type
       MicPickerPlayer: integer;
       MicPickerChoices: array of TSetupMicChannel;
       PendingMic: TSetupMicChannel;
-      function AddDelayButton(const Style: TThemeButton; const Key: UTF8String): integer;
-      procedure DrawDelayButton(Index: integer);
+      function AddDelayButton(const Style: TThemeButton): integer;
+      procedure DrawDelayButton(Index: integer; const Key: UTF8String);
       function DelaySlots: cardinal;
       procedure ContinueSetup(const AcceptedDuplicate: UTF8String);
       function DuplicatePlayerName: UTF8String;
@@ -1875,8 +1875,8 @@ begin
 
   DelayHintText := AddKeyHint(Theme.Name.DelayHint);
   Text[DelayHintText].Visible := false;
-  DelayApplyButton := AddDelayButton(Theme.Name.DelayApplyButton, 'SLOT_DELAY_APPLY');
-  DelayCancelButton := AddDelayButton(Theme.Name.DelayCancelButton, 'SLOT_DELAY_CANCEL');
+  DelayApplyButton := AddDelayButton(Theme.Name.DelayApplyButton);
+  DelayCancelButton := AddDelayButton(Theme.Name.DelayCancelButton);
 
   NumVisibleAvatars := Theme.Name.PlayerScrollAvatar.NumAvatars;
   DistanceVisibleAvatars := Theme.Name.PlayerScrollAvatar.DistanceAvatars;
@@ -2077,6 +2077,14 @@ end;
 procedure TScreenName.UpdateDelayMeasurement;
 begin
   DelayMeasurement.Update;
+  // The sing preflight bypasses the normal song draw. Without a fresh
+  // background, old buttons and text survive in the color and depth buffers.
+  if Display.CurrentScreen = @ScreenSing then
+  begin
+    Renderer.SetClearColor(0, 0, 0, 1);
+    Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
+    DrawBG;
+  end;
   DrawDelayMeasurement;
 end;
 
@@ -2108,7 +2116,7 @@ begin
   CloseDelayMeasurement;
 end;
 
-function TScreenName.AddDelayButton(const Style: TThemeButton; const Key: UTF8String): integer;
+function TScreenName.AddDelayButton(const Style: TThemeButton): integer;
 var
   Appearance: TThemeButton;
   CaptionStyle: TThemeText;
@@ -2118,11 +2126,10 @@ begin
   else CaptionStyle := Theme.Name.DelayText;
   Appearance.Text := nil;
   SetLength(Appearance.Text, 1);
-  CaptionStyle.Text := Language.Translate(Key);
+  CaptionStyle.Text := '';
   CaptionStyle.Align := 1;
-  CaptionStyle.Size := Min(CaptionStyle.Size, Max(12, Appearance.H - 10));
   CaptionStyle.X := Appearance.W div 2;
-  CaptionStyle.Y := (Appearance.H - CaptionStyle.Size) div 2;
+  CaptionStyle.Y := 0;
   Appearance.Text[0] := CaptionStyle;
   Appearance.Parent := 0;
   Appearance.Fade := false;
@@ -2134,15 +2141,31 @@ begin
   Button[Result].Visible := false;
 end;
 
-procedure TScreenName.DrawDelayButton(Index: integer);
+procedure TScreenName.DrawDelayButton(Index: integer; const Key: UTF8String);
+var Caption: UTF8String;
+    Width: real;
 begin
+  Caption := Language.Translate(Key);
+  with Button[Index].Text[0] do
+    if Text <> Caption then
+    begin
+      Size := Min(24, Max(8, Button[Index].H - 10));
+      SetFontFamily(ResolveThemeFont(FontFile, Font));
+      SetFontStyle(Style);
+      SetFontSize(Size);
+      Width := TextWidth(Caption);
+      if Width > Max(1, Button[Index].W - 16) then
+        Size := Size * Max(1, Button[Index].W - 16) / Width;
+      Y := Button[Index].Y + (Button[Index].H - Size) / 2;
+      Text := Caption;
+    end;
   Button[Index].Visible := true;
   Button[Index].Draw;
   Button[Index].Visible := false;
 end;
 
 procedure TScreenName.DrawDelayMeasurement;
-var Slot, Row, Count, RowsPerColumn: integer;
+var Slot, Row, Count, RowsPerColumn, FirstY: integer;
     X: real;
     Fit: TAudioCalibrationResult;
     Caption: UTF8String;
@@ -2167,13 +2190,20 @@ begin
   with Theme.Name.DelayText do
     LabelAt(Language.Translate('SLOT_DELAY_TITLE'), X, Y, Size);
   if DelayMeasurement.Measuring then
-    LabelAt(Language.Translate('SLOT_DELAY_LISTENING'), RenderW / 2, 103, 18)
+  begin
+    LabelAt(Language.Translate('SLOT_DELAY_LISTENING'), RenderW / 2, RenderH / 2 - 35, 22);
+    LabelAt(Format(Language.Translate('SLOT_DELAY_ATTEMPT'),
+      [DelayMeasurement.Attempt, TSlotDelayMeasurement.MaxAttempts]),
+      RenderW / 2, RenderH / 2 + 5, 20);
+  end
   else
   begin
     Count := 0;
     for Slot := 0 to UIni.IMaxPlayerCount - 1 do
       if (DelayMeasurement.Slots and (cardinal(1) shl Slot)) <> 0 then Inc(Count);
-    RowsPerColumn := Min(UIni.IMaxPlayerCount div 2, Max(1, Count));
+    RowsPerColumn := Max(1, Count);
+    if Count > UIni.IMaxPlayerCount div 2 then RowsPerColumn := (Count + 1) div 2;
+    FirstY := (RenderH - 30 - RowsPerColumn * 29) div 2;
     Row := 0;
     for Slot := 0 to UIni.IMaxPlayerCount - 1 do
       if (DelayMeasurement.Slots and (cardinal(1) shl Slot)) <> 0 then
@@ -2187,31 +2217,26 @@ begin
         if Count > RowsPerColumn then
         begin
           X := RenderW * (1 + 2 * (Row div RowsPerColumn)) / 4;
-          LabelAt(Caption, X, 110 + 29 * (Row mod RowsPerColumn), 17, 0.45);
+          LabelAt(Caption, X, FirstY + 29 * (Row mod RowsPerColumn), 17, 0.45);
         end
         else
-          LabelAt(Caption, X, 110 + 29 * Row, 17);
+          LabelAt(Caption, X, FirstY + 29 * Row, 21);
         Inc(Row);
       end;
     if (Display.CurrentScreen = @ScreenSing) and not DelayMeasurement.AllAccepted then
     begin
-      LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 16);
-      Button[DelayApplyButton].Text[0].Text := Language.Translate('SLOT_DELAY_RETRY');
-      DrawDelayButton(DelayApplyButton);
+      LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 18);
+      DrawDelayButton(DelayApplyButton, 'SLOT_DELAY_RETRY');
     end
     else if DelayMeasurement.HasResult then
-    begin
-      Button[DelayApplyButton].Text[0].Text := Language.Translate('SLOT_DELAY_APPLY');
-      DrawDelayButton(DelayApplyButton)
-    end
+      DrawDelayButton(DelayApplyButton, 'SLOT_DELAY_APPLY')
     else
-      LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 16);
+      LabelAt(Language.Translate('SLOT_DELAY_RETRY_HINT'), RenderW / 2, RenderH - 140, 18);
   end;
   if Display.CurrentScreen = @ScreenSing then
-    Button[DelayCancelButton].Text[0].Text := Language.Translate('SLOT_DELAY_SKIP')
+    DrawDelayButton(DelayCancelButton, 'SLOT_DELAY_SKIP')
   else
-    Button[DelayCancelButton].Text[0].Text := Language.Translate('SLOT_DELAY_CANCEL');
-  DrawDelayButton(DelayCancelButton);
+    DrawDelayButton(DelayCancelButton, 'SLOT_DELAY_CANCEL');
 end;
 
 procedure TScreenName.OnShow;

@@ -20,6 +20,9 @@ class PlayerCardMouseTests(unittest.TestCase):
         editor_scale = 'function TScreenName.InlineCardMic' + production.split(
             'function TScreenName.InlineCardMic', 1)[1].split(
             'procedure TScreenName.LayoutMicSelector', 1)[0]
+        delay_click = 'function TScreenName.DelayClick(' + production.split(
+            'function TScreenName.DelayClick(', 1)[1].split(
+            '\nend;', 1)[0] + '\nend;\n'
         method = production.split(
             'function TScreenName.ParseMouse(', 1)[1]
         method = 'function TScreenName.ParseMouse(' + method.split(
@@ -49,6 +52,9 @@ type
   Interaction: integer;
   function ParseMouse(MouseButton: integer; BtnDown: boolean; X,Y: integer): boolean; virtual;
  end;
+ TMeasurement = class
+  Measuring: boolean;
+ end;
  TScreenName = class(TBase)
   PlayerIndex, AvatarTarget, AvatarCurrent, LevelIndex, PlayerSelectIID: integer;
   PlayerMic, PlayerMicIID, MicDelta: integer;
@@ -56,11 +62,17 @@ type
   PlayerNames: array[0..1] of string;
   PlayerAvatars, PlayerLevel: array[0..1] of integer;
   Button: array[0..3] of TButton;
-  DelayMeasurement: TObject;
+  DelayMeasurement: TMeasurement;
+  AvatarArrows: array[0..1] of TObject;
+  AvatarsList: array of integer;
   DelayMeasureButton, DelayCancelButton, DelayApplyButton: integer;
   MeasureCalls, CancelCalls, ApplyCalls: integer;
   SelectsS: array[0..1] of TSlide;
   procedure StartDelayMeasurement;
+  function DelayClick(X,Y: real): cardinal;
+  function AvatarArrowBounds(I:integer): TMouseOverRect;
+  procedure ParseInput(Key,Code:integer; Pressed:boolean);
+  procedure NameEdited;
   procedure CloseDelayMeasurement;
   procedure ApplyDelayMeasurement;
   function InRegion(X,Y: single; Bounds: TMouseOverRect): boolean;
@@ -74,10 +86,14 @@ type
   procedure RefreshProfile;
   function ParseMouse(MouseButton: integer; BtnDown: boolean; X,Y: integer): boolean; override;
  end;
-const SDL_BUTTON_LEFT=1; PlayerName=0; PlayerNameIID=2;
+const SDLK_ESCAPE=27; SDLK_SPACE=32; SDLK_RETURN=13; SDLK_LEFT=1; SDLK_RIGHT=2;
+ SDL_BUTTON_LEFT=1; PlayerName=0; PlayerNameIID=2;
  PlayerAvatarIID=3; PlayerColorIID=4; PlayerSelectLevelIID=5;
  PlayerSelectVoiceIID=6; PlayerSelectLevel=0;
 var
+ Ini: record FixedDifficulty: integer; end;
+ ScreenSing: TObject;
+ Display: record CurrentScreen: Pointer; end;
  Theme: record Name: record
   AutoPlacePlayerMic: boolean;
   Cards: record Enabled,LevelSegments,EditOutside:boolean; Columns,Rows:integer;
@@ -104,6 +120,10 @@ begin Result:=Hit;end;
 function TScreenName.CardRect(I:integer):TPlayerSlotRect;
 begin Result.X:=I*100;Result.Y:=0;Result.W:=100;Result.H:=100;end;
 procedure TScreenName.RefreshProfile; begin end;
+function TScreenName.AvatarArrowBounds(I:integer):TMouseOverRect;
+begin Result:=Default(TMouseOverRect);end;
+procedure TScreenName.ParseInput(Key,Code:integer; Pressed:boolean); begin end;
+procedure TScreenName.NameEdited; begin end;
 function TScreenName.InRegion(X,Y: single; Bounds: TMouseOverRect): boolean;
 begin
  Result:=(X>=Bounds.X) and (X<=Bounds.X+Bounds.W) and
@@ -111,7 +131,7 @@ begin
 end;
 procedure TScreenName.StopTextInput; begin end;
 procedure TScreenName.ChangeMic(Delta:integer); begin MicDelta:=Delta; end;
-''' + editor_scale + geometry + method + r'''
+''' + editor_scale + geometry + delay_click + method + r'''
 procedure Check(Value:boolean;const Msg:string);
 begin if not Value then raise Exception.Create(Msg);end;
 begin
@@ -129,8 +149,15 @@ begin
  S.Button[3].Bounds.X:=200;
  try
   S.SelectsS[1].Visible:=true;
-  S.DelayMeasurement:=TObject.Create;
+  S.DelayMeasurement:=TMeasurement.Create;
   try
+   Display.CurrentScreen:=@ScreenSing;
+   S.DelayMeasurement.Measuring:=true;
+   Check(S.DelayClick(105,210)=SDLK_SPACE,'required calibration skip did not map to Space');
+   Check(S.DelayClick(210,210)=0,'hidden apply active during measurement');
+   S.DelayMeasurement.Measuring:=false;
+   Check(S.DelayClick(210,210)=SDLK_RETURN,'required calibration apply did not map to Enter');
+   Display.CurrentScreen:=nil;
    S.ParseMouse(1,true,210,420);
    Check((S.CancelCalls=1) and (S.MicDelta=0) and (Calls=0),'calibration cancel activated mic selector');
    S.ParseMouse(1,true,420,420);

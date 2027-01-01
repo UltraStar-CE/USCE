@@ -22,6 +22,7 @@ type
     function IsMeasuring: boolean;
     function CaptureResultFor(Slot: integer): TAudioCalibrationResult;
   public
+    const MaxAttempts = 5;
     destructor Destroy; override;
     function Start(Slots: cardinal): boolean;
     procedure Update;
@@ -40,7 +41,6 @@ uses SysUtils, UNote, URecord, URemoteInput, UPhoneAudio, URemoteBridgeIPC;
 
 const
   LeadInUs = 250000;
-  MaxAttempts = 5;
   CaptureReadbackUs = AUDIO_CALIBRATION_MAX_DELAY_MS * 1000;
 
 procedure KeepBestFit(var Best: TAudioCalibrationResult; const Candidate: TAudioCalibrationResult);
