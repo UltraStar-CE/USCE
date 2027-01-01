@@ -1332,7 +1332,6 @@ function ColorSqrt(RGB: TRGB): TRGB;
 function GetLyricColor(Color: integer): TRGB;
 function GetLyricGrayColor(Color: integer): TRGB;
 function GetLyricOutlineColor(Color: integer): TRGB;
-function GetLyricBarColor(Color: integer): TRGB;
 
 function GetThemePlayerBounds(const ThemePlayer: TThemeSingPlayer): TPlayerSlotRect;
 function GetThemePlayerScoreLayoutBounds(const BaseBounds, LayoutArea: TPlayerSlotRect;
@@ -5052,11 +5051,6 @@ begin
           Result.B := 1;
         end;
   end;
-end;
-
-function GetLyricBarColor(Color: integer): TRGB;
-begin
-  Result := GetPlayerColor(Color);
 end;
 
 procedure TTheme.ThemePartyLoad;
