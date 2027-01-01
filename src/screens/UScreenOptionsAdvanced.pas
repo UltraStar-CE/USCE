@@ -157,7 +157,7 @@ begin
     while (W > 0) and (N > 1) and
       (MeasureTextMaxLineWidth(DisplayPath, ResolveThemeFont(FontFile, Font), Style, Size) > W) do
     begin
-      N := Min(N - 1, 100);
+      N := Math.Min(N - 1, 100);
       DisplayPath := '...' + UTF8Copy(DisplayPath, LengthUTF8(DisplayPath) - N + 1);
     end;
   end;
@@ -460,12 +460,12 @@ begin
     begin
       X := (I + 0.5) * 24 / Size - 12;
       Y := (J + 0.5) * 24 / Size - 12;
-      D := Min(Abs(Hypot(X, Abs(Y) + 4.5) - 11.5) - 1, Hypot(X, Y) - 3.2);
+      D := Math.Min(Abs(Hypot(X, Abs(Y) + 4.5) - 11.5) - 1, Hypot(X, Y) - 3.2);
       if not Shown then
       begin
         Along := EnsureRange((X + Y) / 2, -9.0, 9.0);
         Slash := Hypot(X - Along, Y - Along);
-        D := Min(Slash - 1, Max(D, 2.6 - Slash));
+        D := Math.Min(Slash - 1, Math.Max(D, 2.6 - Slash));
       end;
       Pixels[(J * Size + I) * 4 + 3] := Round(255 * EnsureRange(0.5 - D * Size / 24, 0.0, 1.0));
     end;
@@ -516,7 +516,7 @@ begin
   Caption.X := Cap.X + Cap.W + Theme.OptionsSub.SetupLegendGap;
   Caption.Text := Language.Translate('PARTY_SETUP_VISIBILITY');
   AddStatic(Cap);
-  Text[AddText(Caption)].SingleLineWidth := Max(1, RenderW - Theme.OptionsSub.GridPadding - Caption.X);
+  Text[AddText(Caption)].SingleLineWidth := Math.Max(1, RenderW - Theme.OptionsSub.GridPadding - Caption.X);
 end;
 
 procedure TScreenOptionsAdvanced.LoadPartyWidgets;
