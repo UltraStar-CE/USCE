@@ -24,6 +24,26 @@ class TestWorker(unittest.TestCase):
             np.testing.assert_allclose(marks[:, 0], [.4, .6, 0])
         self.assertEqual(engine.timing(wave * 0, "0.4\t1\ta"), [])
 
+    def test_rap_timing(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        x = np.arange(44100) / 44100
+        voice = np.repeat((.2 * np.sin(2*np.pi*220*x))[:, None], 2, axis=1)
+        word = SimpleNamespace(start=.3, end=.6, score=-1)
+        with patch.object(engine, "align", return_value=[(word, [0])]) as aligned:
+            def evaluate(samples, ms):
+                return engine.request(6, 44100, samples, f"100000\t{ms}:test")[0]
+            self.assertEqual(evaluate(voice, 300), 100)
+            self.assertEqual(len(aligned.call_args.args), 2)
+            self.assertEqual(evaluate(voice, 410), 50)
+            self.assertEqual(evaluate(voice, 500), 0)
+            self.assertEqual(evaluate(voice * .2, 300), 0)
+            self.assertEqual(evaluate(voice * 0, 300), 0)
+            noise = np.random.default_rng(42).uniform(-.3, .3, voice.shape)
+            self.assertEqual(evaluate(noise, 300), 0)
+            word.score = -6
+            self.assertEqual(evaluate(voice, 300), 0)
+
     def test_pitch(self):
         for hz, tone in ((220, 21), (440, 33)):
             x = np.arange(44100) / 44100

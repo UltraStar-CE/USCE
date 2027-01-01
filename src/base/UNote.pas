@@ -215,6 +215,7 @@ procedure ClearRewoundScores(Screen: TScreenSingController; FirstBeat, EndBeat: 
 procedure AddGapSungNote(PlayerIndex, Beat, Tone: integer);
 function  GetMidBeat(Time: real): real;
 function  GetTimeFromBeat(Beat: integer; SelfSong: TSong = nil): real;
+function LocalCaptureOriginUs(PlayerIndex: integer): Int64;
 function ConfiguredPhoneCaptureOffsetMs(PlayerIndex: integer): integer;
 function RemoteSingerAssigned(PlayerIndex: integer): boolean;
 function ConfiguredPlayerDelayMs(PlayerIndex: integer): integer;
@@ -541,6 +542,12 @@ begin
   EnsurePlayerSentenceScores(PlayerIndex);
   Points := Player[PlayerIndex].SentenceScore[Track][SentenceIndex];
   Result := true;
+end;
+
+function LocalCaptureOriginUs(PlayerIndex: integer): Int64;
+begin
+  if ScoringPlaybackOriginUs = 0 then Exit(0);
+  Result := ScoringPlaybackOriginUs + Int64(Ini.MicDelay + Player[PlayerIndex].DetectionDelay) * 1000;
 end;
 
 function CalculateLinePerfection(LineScore, MaxLineScore: real): real;
@@ -1609,8 +1616,7 @@ begin
         if UseLocalClock and not UsedTimedWindow then
         begin
           BeatMediaUs := NotePlaybackCenterUs(ActualBeat);
-          CaptureCenterHostUs := ScoringPlaybackOriginUs + BeatMediaUs +
-            Int64(Ini.MicDelay + Player[PlayerIndex].DetectionDelay) * 1000;
+          CaptureCenterHostUs := LocalCaptureOriginUs(PlayerIndex) + BeatMediaUs;
           UsedTimedWindow := CurrentSound.AnalyzeLocalWindow(CaptureCenterHostUs, WindowSamples, LocalWindowWaitUntilUs);
           if not UsedTimedWindow and NoteAvailable and
              (LocalClockUs < LocalWindowWaitUntilUs) then

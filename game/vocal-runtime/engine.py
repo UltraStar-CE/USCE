@@ -133,7 +133,44 @@ def timing(wave, text):
     return marks.reshape(-1)
 
 
+def rap_timing(rate, pcm, text):
+    # The recognizer never sees the expected times. Only compare starts after
+    # alignment, otherwise the chart itself could earn points for the singer.
+    threshold, *items = text.split("\t")
+    threshold = int(threshold) / 1_000_000
+    times, parts = [], []
+    for item in items:
+        ms, part = item.split(":", 1)
+        times.append(int(ms) / 1000)
+        parts.append(part)
+    wave = convert(pcm, rate, 44100)
+    mono = wave.mean(axis=1)
+    if not len(times) or np.max(np.abs(mono)) < threshold:
+        return 0
+    voiced = pitch(wave) > -50
+    windows = np.lib.stride_tricks.sliding_window_view(
+        np.pad(np.abs(mono), 1411), 2822)[::441]
+    voiced &= windows.max(axis=1) >= threshold
+    if not voiced.any():
+        return 0
+    words = align(convert(wave, 44100, 16000).mean(axis=1), parts)
+    if not words:
+        return 0
+    total = 0
+    for word, owners in words:
+        # A forced alignment alone is not evidence that the lyric was sung.
+        first = max(0, round(word.start * 100))
+        last = round(min(word.end, word.start + .35) * 100)
+        if word.score < -3 or not voiced[first:last].any():
+            continue
+        error = abs(word.start - times[owners[0]])
+        total += np.clip((.18 - error) / .14, 0, 1)
+    return round(100 * total / len(words))
+
+
 def request(kind, rate, pcm, text):
+    if kind == 6:
+        return [rap_timing(rate, pcm, text)]
     if kind == 0:
         return pcm
     if kind == 1:
