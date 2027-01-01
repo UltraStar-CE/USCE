@@ -134,7 +134,7 @@ type
       LastRemoteStateInteraction: integer;
       LastRemoteStateVisibleSongs: integer;
       LastRemoteStateTick: cardinal;
-      ModernFooter, JokerFooter: TMenu;
+      ModernFooter, SelectionFooter: TMenu;
       HasSyncerHint: boolean;
       FolderCover: TTexture;
       LastLyrics, LastPhrase, LyricCaption: UTF8String;
@@ -149,7 +149,7 @@ type
 
       function HasSelection: boolean;
       function RemoteJokers: string;
-      procedure BuildJokerFooter;
+      procedure BuildSelectionFooter;
       procedure BrowseJokerSongs;
       procedure CancelJokerChoice;
       procedure SchedulePreview(SelectionSettled: boolean = false);
@@ -204,6 +204,7 @@ type
 
       //Party Mod
       Mode: TSingMode;
+      SelectingPartySongs: boolean;
 
       //party Statics (Joker)
       StaticTeam1Joker1: cardinal;
@@ -342,6 +343,7 @@ type
       function PermitCategory(ID: integer): boolean;
 
       //procedures for Menu
+      procedure ConfirmPartySongs;
       procedure StartSong;
       procedure OpenContinuousPlayback;
       procedure MarkSongStarted;
@@ -394,6 +396,7 @@ implementation
 
 
 uses
+  ULockdownUI,
   UPreviewDiskSnapshot,
   ULoudnessWorker,
   URemoteSongLibrary,
@@ -999,9 +1002,15 @@ begin
     ScreenSongJumpto.FlushChanges;
     VS := CatSongs.VisibleSongs;
 
-    if Assigned(JokerOriginal) then
+    if SelectingPartySongs and ((PressedKey = SDLK_F2) or
+       ((PressedKey = SDLK_RETURN) and HasSelection and not CatSongs.Song[Interaction].Main)) then
+    begin
+      if not Repeated then ConfirmPartySongs;
+      Exit;
+    end;
+    if SelectingPartySongs or Assigned(JokerOriginal) then
       case PressedKey of
-        SDLK_ESCAPE, SDLK_BACKSPACE: begin CancelJokerChoice; Exit; end;
+        SDLK_ESCAPE, SDLK_BACKSPACE: if Assigned(JokerOriginal) then begin CancelJokerChoice; Exit; end;
         SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_PAGEUP, SDLK_PAGEDOWN,
         SDLK_HOME, SDLK_END, SDLK_RETURN, SDLK_J, SDLK_TAB: ;
         else Exit;
@@ -1862,6 +1871,20 @@ begin
     if BtnDown then ScreenSongJumpto.SyncerClick(MouseButton, X, Y);
     Exit(true);
   end;
+
+  if SelectingPartySongs and BtnDown and (MouseButton = SDL_BUTTON_LEFT) and
+     not ScreenSongJumpto.Visible and not ScreenSongMenu.Visible then
+    for I := 2 to High(Theme.Song.ModernFooter) do
+      if (X >= Theme.Song.ModernFooter[I].X) and (X < Theme.Song.ModernFooter[I].X + Theme.Song.ModernFooter[I].W) and
+         (Y >= Theme.Song.ModernFooter[I].Y) and (Y < Theme.Song.ModernFooter[I].Y + Theme.Song.ModernFooter[I].H) then
+      begin
+        case I of
+          2: ScreenSongJumpto.Visible := true;
+          3: ParseInput(SDLK_ESCAPE, 0, true);
+          4: ConfirmPartySongs;
+        end;
+        Exit(true);
+      end;
 
   if ModernKeyboard and not CoverFull and not ScreenSongMenu.Visible and
      not ScreenSongJumpto.Visible and BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
@@ -3353,6 +3376,17 @@ begin
   inherited;
   ResultReplay.Clear;
   JokerOriginal := nil;
+  if SelectingPartySongs then
+  begin
+    PlaylistMan.RestoreSongOrder;
+    PlaylistMan.UnsetPlaylist;
+    ScreenSongJumpto.ResetFilters;
+    CatSongs.ShowCategoryList;
+    Interaction := 0;
+    ChessboardMinLine := 0;
+    ListMinLine := 0;
+    BuildSelectionFooter;
+  end;
   SyncDuetSingerTheme;
   SetTextInput(ModernKeyboard);
   LayoutSearchHeader;
@@ -3585,14 +3619,6 @@ begin
 
   SongReturnPending := false;
 
-  if (Mode = smPartyTournament) and (PlaylistMan.Mode = smCategory) and
-     (PlaylistMan.CurPlayList >= 0) and (PlaylistMan.CurPlayList <= High(CatSongs.Song)) and
-     CatSongs.Song[PlaylistMan.CurPlayList].Main then
-  begin
-    CatSongs.ShowCategoryList;
-    CatSongs.ClickCategoryButton(PlaylistMan.CurPlayList);
-    ShowCatTL(PlaylistMan.CurPlayList);
-  end;
   FilterDuetsInPartyMode; // in party mode
 
   if (Mode = smPartyClassic) then
@@ -3640,7 +3666,7 @@ begin
   if Assigned(VideoPreviewLoad) then VideoPreviewLoad.Cancel;
   AudioPreviewLoad.Free;
   VideoPreviewLoad.Free;
-  JokerFooter.Free;
+  SelectionFooter.Free;
   ModernFooter.Free;
   FolderCover.Free;
   inherited;
@@ -4087,6 +4113,7 @@ var
   VideoAlpha: real;
   VideoReady, WasReady: boolean;
   FooterY: real;
+  PoolLabel: UTF8String;
   I, J, InsertAt: integer;
   RouletteCovers: array of integer;
 
@@ -4308,7 +4335,7 @@ begin
   //This should cause no Problems because all Buttons on this screen
   //Has Z Position.
   //Draw BG
-  Text[TextConfiguration].Visible := (Mode = smNormal) and not CoverFull and not ModernKeyboard;
+  Text[TextConfiguration].Visible := not SelectingPartySongs and (Mode = smNormal) and not CoverFull and not ModernKeyboard;
   Statics[StaticContinuousKey].Visible := Text[TextConfiguration].Visible and
     not ScreenSongJumpto.Visible;
   Statics[StaticContinuousStatus].Visible := (Mode = smNormal) and not CoverFull and
@@ -4454,7 +4481,7 @@ begin
     if Length(Theme.SongJumpto.Footer.Text) > 0 then
       FooterY := Theme.SongJumpto.Footer.Text[0].Y;
   end
-  else if (ModernKeyboard or Assigned(JokerOriginal)) and (Length(Theme.Song.ModernFooter) > 0) then
+  else if (ModernKeyboard or SelectingPartySongs or Assigned(JokerOriginal)) and (Length(Theme.Song.ModernFooter) > 0) then
     FooterY := Theme.Song.ModernFooter[0].Y;
   if FooterY >= RenderH / 2 then FooterY := FooterY - 8
   else FooterY := RenderH;
@@ -4524,7 +4551,19 @@ begin
 
   if not ScreenSongJumpto.Visible and not CoverFull then
   begin
-    if Assigned(JokerOriginal) then JokerFooter.DrawFG
+    if SelectingPartySongs then
+    begin
+      if Length(SelectionFooter.Text) > 0 then
+      begin
+        if CatSongs.CatNumShow = -1 then I := Songs.SongList.Count
+        else I := CatSongs.VisibleSongs;
+        if I = 1 then PoolLabel := Language.Translate('PARTY_ROUND_ONE_SONG')
+        else PoolLabel := Format(Language.Translate('PARTY_ROUND_SONG_COUNT'), [I]);
+        SelectionFooter.Text[0].Text := Language.Translate('PARTY_MODE') + ' - ' + PoolLabel;
+      end;
+      SelectionFooter.DrawFG;
+    end
+    else if Assigned(JokerOriginal) then SelectionFooter.DrawFG
     else if ModernKeyboard then
     begin
       if (Length(ModernFooter.Text) > 1) and (HasSyncerHint <> ScreenSongJumpto.OfferSyncer) then
@@ -5337,28 +5376,10 @@ var
   PreviousMedley: TPartyMedleySongs;
 begin
   Result := false;
-  // Reloading a playlist or category below can change song indices.
   PreviousMedley := nil;
   if Previous <> nil then
     PreviousMedley := FPartySongPool.MedleySongs;
-  AllCategories := (PlayListMan.Mode = smAll) and (Ini.TabsAtStartup = 1);
-  case PlayListMan.Mode of
-    smCategory:
-      begin
-        CatSongs.ShowCategoryList;
-        CatSongs.ClickCategoryButton(PlaylistMan.CurPlayList);
-        ShowCatTL(PlaylistMan.CurPlayList);
-        SelectNext;
-        FixSelected2;
-      end;
-    smPlaylist:
-      if PlaylistMan.CurPlayList <> -1 then
-      begin
-        PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList);
-        PlaylistMan.SetPlayList(PlaylistMan.CurPlayList);
-      end;
-  end;
-
+  AllCategories := Ini.TabsAtStartup = 1;
   Target := FPartySongPool.Pick(Mode, AllCategories, ErrorReason, Previous);
   if Target < 0 then
   begin
@@ -5689,11 +5710,37 @@ begin
   FadeTo(@ScreenContinuousPlayback);
 end;
 
+procedure TScreenSong.ConfirmPartySongs;
+begin
+  ScreenSongJumpto.FlushChanges;
+  if not Party.ModesAvailable then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_NO_AVAILABLE_ROUNDS'));
+    Exit;
+  end;
+  if Songs.Processing then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('PARTY_LIBRARY_BUSY'));
+    Exit;
+  end;
+  if not SelectPartyLibrary then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('LOCKDOWN_NO_SONGS'));
+    Exit;
+  end;
+  FadeTo(@ScreenPartyOptions, SoundLib.Start);
+end;
+
 procedure TScreenSong.StartSong;
 var
   I: integer;
   BlockReason: UTF8String;
 begin
+  if SelectingPartySongs then
+  begin
+    ConfirmPartySongs;
+    Exit;
+  end;
   if not HasSelection then Exit;
   if Mode in [smPartyClassic, smPartyFree] then
   begin
@@ -5814,32 +5861,38 @@ begin
   Result := CatSongs.VisibleSongs;
 end;
 
-procedure TScreenSong.BuildJokerFooter;
+procedure TScreenSong.BuildSelectionFooter;
 var
   I: integer;
   Hint: TThemeText;
 begin
   // Use the theme's song footer without advertising playlist or menu shortcuts.
-  FreeAndNil(JokerFooter);
-  JokerFooter := TMenu.Create;
+  FreeAndNil(SelectionFooter);
+  SelectionFooter := TMenu.Create;
   for I := 0 to High(Theme.Song.ModernFooter) do
   begin
     Hint := Theme.Song.ModernFooter[I];
     case I of
       0: begin
+        if SelectingPartySongs then
+        begin
+          SelectionFooter.AddText(Hint);
+          Continue;
+        end;
         Hint.Text := Party.Teams[JokerTeam].Name + ' - ';
         if JokerCostsToken then Hint.Text := Hint.Text + '1 ' + Language.Translate('SONG_MENU_JOKER')
         else Hint.Text := Hint.Text + Language.Translate('PARTY_JOKER_FREE');
-        JokerFooter.AddText(Hint);
+        SelectionFooter.AddText(Hint);
         Continue;
       end;
       1: if not ModernKeyboard then Hint.Text := '**[J]**   ' + Language.Translate('SONG_TYPING_SEARCH');
       2: ;
       3: Hint.Text := '**[Esc]**   ' + Language.Translate('SONG_MENU_CANCEL');
-      4: Hint.Text := '**[Enter]**   ' + Language.Translate('SONG_MENU_PLAY');
+      4: if SelectingPartySongs then Hint.Text := '**[F2]**   ' + Language.Translate('PARTY_USE_RESULTS')
+         else Hint.Text := '**[Enter]**   ' + Language.Translate('SONG_MENU_PLAY');
       else Continue;
     end;
-    JokerFooter.AddKeyHint(Hint);
+    SelectionFooter.AddKeyHint(Hint);
   end;
 end;
 
@@ -5913,7 +5966,7 @@ begin
       ScreenSongMenu.Visible := false;
       BrowseJokerSongs;
       SetStatics;
-      BuildJokerFooter;
+      BuildSelectionFooter;
       SetTextInput(ModernKeyboard);
       Exit(true);
     end;

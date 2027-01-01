@@ -264,7 +264,7 @@ end;
 function TScreenSongJumpto.CanSearchSyncer: boolean;
 begin
   Result := false;
-  if not TSyncerClient.Enabled or (ScreenSong.Mode <> smNormal) or
+  if not TSyncerClient.Enabled or ScreenSong.SelectingPartySongs or (ScreenSong.Mode <> smNormal) or
      ScreenSong.MakeMedley or ScreenSong.CoverFull or ScreenSongMenu.Visible or
      fPlaylistSearch or (CatSongs.CatNumShow = -3) or
      not (fVisible or fPending or (CatSongs.CatNumShow = -2)) then Exit;

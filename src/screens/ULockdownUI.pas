@@ -6,6 +6,10 @@ interface
 
 uses UMenu, Classes;
 
+function SelectPartyLibrary: boolean;
+procedure RestorePartyLibrary;
+procedure RebuildLibrary(ShowBrowser: boolean);
+
 function ActivateLibraryLockdown(Selected: TList; const Password: UTF8String): boolean;
 procedure ToggleLibraryLockdown;
 function RequestLockdownAccess(Target: PMenu): boolean;
@@ -20,7 +24,7 @@ var
   PendingPassword: UTF8String;
   ConfirmingPassword: boolean;
 
-procedure RebuildLibrary;
+procedure RebuildLibrary(ShowBrowser: boolean);
 begin
   PlaylistMan.UnsetPlaylist;
   CurrentSong := nil;
@@ -30,8 +34,9 @@ begin
   ScreenSong.ChessboardMinLine := 0;
   ScreenSong.ListMinLine := 0;
   ScreenSong.ResetRandomSongState;
-  ScreenSong.OnShow;
+  if ShowBrowser then ScreenSong.OnShow;
   ScreenSongJumpto.ResetFilters;
+  PublishSongLibrary;
 end;
 
 function ActivateLibraryLockdown(Selected: TList; const Password: UTF8String): boolean;
@@ -40,7 +45,7 @@ begin
   if not Result then Exit;
   ScreenSongJumpto.Visible := false;
   ScreenSong.StopMusicPreview;
-  RebuildLibrary;
+  RebuildLibrary(true);
 end;
 
 procedure PasswordAccessResult(Value: boolean; Data: Pointer);
@@ -81,11 +86,39 @@ begin
     Language.Translate('LOCKDOWN_ACCESS'), @PasswordAccessResult, nil);
 end;
 
+function BrowserSelection: TList;
+var I: integer;
+begin
+  Result := TList.Create;
+  for I := 0 to High(CatSongs.Song) do
+    if not CatSongs.Song[I].Main and
+       (CatSongs.Song[I].Visible or (CatSongs.CatNumShow = -1)) then
+      Result.Add(CatSongs.Song[I]);
+end;
+
+function SelectPartyLibrary: boolean;
+var Selected: TList;
+begin
+  Selected := BrowserSelection;
+  try
+    Result := PartySelection.Apply(Songs.SongList, Selected);
+  finally
+    Selected.Free;
+  end;
+end;
+
+procedure RestorePartyLibrary;
+begin
+  if not PartySelection.Active then Exit;
+  PartySelection.Restore(Songs.SongList);
+  RebuildLibrary(false);
+  Songs.ReplayDeferredReload;
+end;
+
 procedure TogglePasswordResult(Value: boolean; Data: Pointer);
 var
   Password: UTF8String;
   Selected: TList;
-  I: integer;
 begin
   Password := ScreenPopupInsertUser.Password;
   ScreenPopupInsertUser.Password := '';
@@ -105,7 +138,7 @@ begin
     end;
     ScreenSongJumpto.Visible := false;
     ScreenSong.StopMusicPreview;
-    RebuildLibrary;
+    RebuildLibrary(true);
     Songs.ReplayDeferredReload;
     Exit;
   end;
@@ -130,12 +163,8 @@ begin
     Exit;
   end;
   PendingPassword := '';
-  Selected := TList.Create;
+  Selected := BrowserSelection;
   try
-    for I := 0 to High(CatSongs.Song) do
-      if not CatSongs.Song[I].Main and
-        (CatSongs.Song[I].Visible or (CatSongs.CatNumShow = -1)) then
-        Selected.Add(CatSongs.Song[I]);
     if not ActivateLibraryLockdown(Selected, Password) then
     begin
       ScreenPopupError.ShowPopup(Language.Translate('LOCKDOWN_NO_SONGS'));
@@ -148,7 +177,7 @@ end;
 
 procedure ToggleLibraryLockdown;
 begin
-  if Songs.Processing then Exit;
+  if Songs.Processing or PartySelection.Active then Exit;
   PendingPassword := '';
   ConfirmingPassword := false;
   if LibraryLockdown.Active then

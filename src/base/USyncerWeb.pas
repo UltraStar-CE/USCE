@@ -276,7 +276,7 @@ end;
 
 class function TSyncerClient.Enabled: boolean;
 begin
-  Result := (Ini.ExternalSongSearch <> 0) and not LibraryLockdown.Active;
+  Result := (Ini.ExternalSongSearch <> 0) and not LibraryRestricted;
 end;
 
 function EncodeQuery(const Query: UTF8String): UTF8String;

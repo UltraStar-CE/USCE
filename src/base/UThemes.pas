@@ -989,8 +989,6 @@ type
   TThemePartyOptions = class(TThemeBasic)
     SelectMode:  TThemeSelectSlide;
     SelectLevel: TThemeSelectSlide;
-    SelectPlayList: TThemeSelectSlide;
-    SelectPlayList2: TThemeSelectSlide;
     SelectHighscores: TThemeSelectSlide;
 
     {ButtonNext: TThemeButton;
@@ -2832,15 +2830,13 @@ begin
       ThemeLoadBasic(PartyOptions, 'PartyOptions');
       ThemeLoadSelectSlide(PartyOptions.SelectMode, 'PartyOptionsSelectMode');
       ThemeLoadSelectSlide(PartyOptions.SelectLevel, 'PartyOptionsSelectLevel');
-      ThemeLoadSelectSlide(PartyOptions.SelectPlayList, 'PartyOptionsSelectPlayList');
-      ThemeLoadSelectSlide(PartyOptions.SelectPlayList2, 'PartyOptionsSelectPlayList2');
       if ResolveThemeFile('PartyOptionsSelectHighscores') <> nil then
         ThemeLoadSelectSlide(PartyOptions.SelectHighscores, 'PartyOptionsSelectHighscores')
       else
       begin
         PartyOptions.SelectHighscores := PartyOptions.SelectMode;
-        PartyOptions.SelectHighscores.Y := Max(PartyOptions.SelectPlayList2.Y,
-          PartyOptions.SelectPlayList.Y) + PartyOptions.SelectMode.H + 15;
+        PartyOptions.SelectHighscores.Y := PartyOptions.SelectLevel.Y +
+          PartyOptions.SelectLevel.H + 15;
         PartyOptions.SelectHighscores.Text := Language.Translate('PARTY_HIGHSCORES');
       end;
       {ThemeLoadButton (ButtonNext, 'ButtonNext');
