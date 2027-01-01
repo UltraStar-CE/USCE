@@ -7,6 +7,14 @@ import engine
 
 
 class TestWorker(unittest.TestCase):
+    def test_pitch(self):
+        for hz, tone in ((220, 21), (440, 33)):
+            x = np.arange(44100) / 44100
+            sound = np.sin(2 * np.pi * hz * x).astype("f")
+            contour = engine.pitch(np.column_stack([sound, sound]))
+            self.assertAlmostEqual(float(np.median(contour)), tone, delta=.15)
+        self.assertTrue((engine.pitch(np.zeros((44100, 2), "f")) < -50).all())
+
     def test_partial_header(self):
         with self.assertRaises(struct.error):
             engine.serve(io.BytesIO(b"X"), io.BytesIO())

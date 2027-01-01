@@ -45,11 +45,41 @@ def isolate(rate, pcm):
     return convert(voice.T, 44100, rate)[:len(pcm)]
 
 
+def pitch(wave):
+    # 64 ms window every 10 ms. Use normalized autocorrelation to reject
+    # aperiodic consonants, then refine the first strong peak between bins.
+    mono = convert(wave, 44100, 8000).mean(axis=1)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(mono, 256), 512)[::80]
+    frames = frames - frames.mean(axis=1, keepdims=True)
+    spec = np.fft.rfft(frames, 1024)
+    corr = np.fft.irfft(np.abs(spec) ** 2, 1024)[:, :126]
+    sums = np.pad(np.cumsum(frames ** 2, axis=1), ((0, 0), (1, 0)))
+    corr = 2 * corr / np.maximum(sums[:, -1:] - sums[:, :126] + sums[:, :386:-1], 1e-8)
+    result = np.full(len(frames), -100, dtype="f")
+    for i, c in enumerate(corr):
+        if sums[i, -1] < .004:
+            continue
+        mid = c[8:125]
+        peaks = np.flatnonzero((mid > c[7:124]) & (mid >= c[9:126]) &
+                               (mid >= max(.58, .92 * mid.max())))
+        if len(peaks):
+            k = peaks[0] + 8
+            a, b, d = c[k-1:k+2]
+            lag = k + .5 * (a-d) / (a - 2*b + d)
+            result[i] = 33 + 12 * np.log2(8000 / lag / 440)
+    return result
+
+
 def request(kind, rate, pcm, text):
     if kind == 0:
         return pcm
     if kind == 1:
         return isolate(rate, pcm)
+    if kind in (2, 3):
+        vocal = isolate(rate, pcm) if kind == 2 else pcm
+        wave = convert(vocal, rate, 44100)
+        contour = pitch(wave)
+        return np.concatenate(([len(contour)], contour, wave.reshape(-1)))
     raise ValueError("Unknown request")
 
 
