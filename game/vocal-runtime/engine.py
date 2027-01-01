@@ -99,13 +99,13 @@ def chart_words(parts):
             yield match[0], slots
 
 
-def align(pcm, parts):
+def align(pcm, parts, first=None):
     import wordsync
     groups = list(chart_words(parts))
     if not groups:
         return []
     heard = aligner().listen(pcm)
-    line = wordsync.Line([word for word, _ in groups])
+    line = wordsync.Line([word for word, _ in groups], time=first)
     try:
         words = wordsync.align_lines(heard, [line])[0].words
     except wordsync.DoesNotFit:
@@ -114,13 +114,13 @@ def align(pcm, parts):
 
 
 def timing(wave, text):
-    stop, *parts = text.split("\t")
+    first, stop, *parts = text.split("\t")
     audio = wave[:int(float(stop) * 44100)]
     if not len(audio) or np.max(np.abs(audio)) < 1e-5:
         return []
     mono = convert(audio, 44100, 16000).mean(axis=1)
     marks = np.zeros((len(parts), 3), "f")
-    for word, owners in align(mono, parts):
+    for word, owners in align(mono, parts, float(first)):
         for i, index in enumerate(owners):
             if i and owners[i-1] == index:
                 continue

@@ -126,8 +126,9 @@ function TEditorVocal.Analyze(const Job: TVocalJob): TVocalResult;
 var
   Rate, OtherRate, Kind, I, Count, Marks: integer;
   PCM, Other, Answer: TVocalSamples;
+  MixStart, OtherStart: double;
 
-  function ReadPart(const Name: IPath; out SampleRate: integer): TVocalSamples;
+  function ReadPart(const Name: IPath; out SampleRate: integer; out Origin: double): TVocalSamples;
   var Source: TAudioDecodeStream; Frames: integer;
   begin
     Result := nil;
@@ -136,6 +137,7 @@ var
     if not Assigned(Source) then Exit;
     try
       if not VocalFormat(Source.GetAudioFormatInfo) then Exit;
+      Origin := Source.StartTime;
       SampleRate := Round(Source.GetAudioFormatInfo.SampleRate);
       Frames := Round((Job.ToMs - Job.FromMs) * 0.001 * SampleRate);
       Source.Position := Job.FromMs / 1000;
@@ -149,14 +151,15 @@ var
 begin
   Result := Default(TVocalResult);
   if (Job.ToMs <= Job.FromMs) or (Job.ToMs - Job.FromMs > 16000) then Exit;
-  PCM := ReadPart(Job.Vocal, Rate);
+  PCM := ReadPart(Job.Vocal, Rate, MixStart);
   Kind := 3;
   if PCM = nil then
   begin
-    PCM := ReadPart(Job.Mix, Rate);
+    PCM := ReadPart(Job.Mix, Rate, MixStart);
     if (PCM = nil) or Terminated then Exit;
-    Other := ReadPart(Job.Instrumental, OtherRate);
-    if (Other <> nil) and (Rate = OtherRate) and (Length(Other) = Length(PCM)) then
+    Other := ReadPart(Job.Instrumental, OtherRate, OtherStart);
+    if (Other <> nil) and (Rate = OtherRate) and (Length(Other) = Length(PCM)) and
+      (Abs(MixStart - OtherStart) * Rate < 0.5) then
       for I := 0 to High(PCM) do PCM[I] := PCM[I] - Other[I]
     else Kind := 2;
   end;

@@ -13,6 +13,17 @@ class TestWorker(unittest.TestCase):
         self.assertEqual(groups, [("Hello", [0, 0, 1, 1, 1]),
                                   ("Fußball", [3, 3, 3, 3, 4, 4, 4, 4])])
 
+    def test_timing(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        word = SimpleNamespace(letters=[.4, .44, .6, .7], start=.4, end=.9, score=-2)
+        wave = np.ones((44100, 2), "f")
+        with patch.object(engine, "align", return_value=[(word, [0, 0, 1, 1])]) as align:
+            marks = engine.timing(wave, "0.4\t1\tab\tcd\t~").reshape(-1, 3)
+            self.assertEqual(align.call_args.args[2], .4)
+            np.testing.assert_allclose(marks[:, 0], [.4, .6, 0])
+        self.assertEqual(engine.timing(wave * 0, "0.4\t1\ta"), [])
+
     def test_pitch(self):
         for hz, tone in ((220, 21), (440, 33)):
             x = np.arange(44100) / 44100

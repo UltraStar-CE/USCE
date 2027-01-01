@@ -1464,9 +1464,13 @@ begin
     Job.FromMs := Max(0, Round(1000*GetTimeFromBeat(Notes[0].StartBeat))-400);
     Job.ToMs := Max(Job.FromMs+4000, Round(1000*GetTimeFromBeat(Notes[HighNote].EndBeat))+400);
     if Job.ToMs - Job.FromMs > 16000 then Exit;
-    Job.Fragments := FloatToStr(GetTimeFromBeat(Notes[HighNote].EndBeat) - Job.FromMs/1000 + 0.25);
-    for I := 0 to HighNote do
-      Job.Fragments := Job.Fragments + #9 + ModelFragment(Notes[I].Text);
+    if ShowVocalTiming then
+    begin
+      Job.Fragments := FloatToStr(GetTimeFromBeat(Notes[0].StartBeat) - Job.FromMs/1000) + #9 +
+        FloatToStr(GetTimeFromBeat(Notes[HighNote].EndBeat) - Job.FromMs/1000 + 0.25);
+      for I := 0 to HighNote do
+        Job.Fragments := Job.Fragments + #9 + ModelFragment(Notes[I].Text);
+    end;
   end;
   Job.Mix := CurrentSong.Path.Append(CurrentSong.Audio);
   if Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet then
@@ -1497,12 +1501,14 @@ begin
     begin
       L := (Data.Start + Data.Timing[3*I] - First) * Scale;
       R := (Data.Start + Data.Timing[3*I+1] - First) * Scale;
-      if (Data.Timing[3*I+2] < -5) or (R <= L) or (R <= 0) or (L >= W) then Continue;
+      if (Data.Timing[3*I+2] < -3) or (R <= L) or (R <= 0) or (L >= W) then Continue;
       Alpha := EnsureRange(1 + Data.Timing[3*I+2] / 6, 0.15, 1.0);
-      if L >= 0 then Renderer.DrawLine(X+L, Y, X+L, Y+H, 0, 1.5, 0.1, 1, 0.78, Alpha);
-      L := Max(0.0, L);
-      R := Min(W, R);
-      Renderer.DrawQuad(X+L, Y, 0, R-L, H, 0.05, 0.95, 0.7, Alpha*0.21);
+      // WordSync predicts letter starts. Its word ends include pauses.
+      if L >= 0 then
+      begin
+        Renderer.DrawLine(X+L, Y, X+L, Y+H, 0, 1.5, 0.1, 1, 0.78, Alpha);
+        Renderer.DrawQuad(X+L, Y, 0, Min(4.0, W-L), 5, 0.05, 0.95, 0.7, Alpha);
+      end;
     end;
   end;
 end;
@@ -6590,7 +6596,7 @@ begin
   CuePlaybackActive := false;
   Text[TextInfo].Text := '';
   FreeAndNil(VocalAnalysis);
-  ShowVocalTiming := VocalRuntimeInstalled('wordsync4');
+  ShowVocalTiming := false;
   ShowVocalPitch := VocalRuntimeInstalled('vocalsplit') and (AudioDecoders.Count > 0);
   if ShowVocalPitch then VocalAnalysis := TEditorVocal.Create(IAudioDecoder(AudioDecoders[0]));
   Log.LogStatus('Initializing', 'TEditScreen.OnShow');
