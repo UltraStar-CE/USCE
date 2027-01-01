@@ -374,7 +374,6 @@ implementation
 uses
   RTLConsts,
   UTextEncoding,
-  {$IFDEF DARWIN}UUnicodeUtils,{$ENDIF}
   UFilesystem;
 
 // FileExists() returned true for directories on unix until FPC 3.2.0
@@ -813,7 +812,7 @@ begin
   *)
   {$IFDEF DARWIN}
   if IgnoreCase or not FileSystem.IsCaseSensitive then
-    Exit(UTF8LowerCase(Self.ToUTF8()) = UTF8LowerCase(Other.ToUTF8()));
+    Exit(WideCompareText(Self.ToWide(), Other.ToWide()) = 0);
   {$ENDIF}
   Result := CompareStr(Self.ToNative(), Other.ToNative()) = 0;
 {$ELSE}

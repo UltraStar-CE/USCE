@@ -24,7 +24,7 @@ type
 ''' + songs[songs.index('  TSongFilter ='):songs.index('  TSongFilterMask =')] + '''
 const Prefix = '2026-12-01 [INFO] [webserver.py:381, MainThread] ';
       Start = Prefix + 'Webserver is now running on http://127.0.0.1:';
-var FRows: TSongFilterRows; Queries: TStringList;
+var FRows: TSongFilterRows; Queries: TStringList; Kind: TSongFilter;
 {$IFDEF DARWIN}
     Domain: UTF8String;
     App, Key, Folder: CFStringRef;
@@ -39,6 +39,17 @@ begin
   if LoggedPort(Start + '65536') <> 0 then Halt(3);
   if LoggedPort('[INFO] [song.py:12] Webserver is now running on http://127.0.0.1:1234') <> 0 then Halt(4);
   SetLength(FRows, 3);
+  if SyncerSupportsFilters(FRows) then Halt(18);
+  FRows[0].Query := 'Band';
+  FRows[1].Query := 'test';
+  for Kind := Low(TSongFilter) to High(TSongFilter) do
+  begin
+    FRows[1].Kind := Kind;
+    if SyncerSupportsFilters(FRows) <> (Kind in [fltAll, fltTitle, fltArtist,
+      fltLanguage, fltEdition, fltGenre, fltYear, fltCreator]) then Halt(19);
+  end;
+  FRows[1].Query := '  ';
+  if not SyncerSupportsFilters(FRows) then Halt(20);
   FRows[0].Kind := fltArtist; FRows[0].Query := 'Band, ';
   FRows[1].Kind := fltLanguage; FRows[1].Query := 'English, German';
   FRows[2].Kind := fltTitle; FRows[2].Query := 'Moon';
