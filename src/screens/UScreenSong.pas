@@ -985,6 +985,11 @@ begin
         if (PressedKey = SDLK_ESCAPE) and (Query <> '') then
         begin
           ScreenSongJumpto.SetTypingQuery('');
+          if Ini.RandomStartSong = 1 then
+          begin
+            ScreenSongJumpto.FlushChanges;
+            if CatSongs.CatNumShow = -1 then SelectRandomStartSong;
+          end;
           Exit;
         end;
         // Printable keydowns wait for SDL_TEXTINPUT rather than invoking commands.

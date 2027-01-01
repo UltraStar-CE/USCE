@@ -96,7 +96,6 @@ type
     iSingScoresSlide,
     iDuetScoresSlide,
     iTopScoresSlide,
-    iRandomStartSongSlide,
     iBackButton
   );
 
@@ -428,8 +427,7 @@ begin
     AddSelectSlide('PARTY_OPTION_AUDIENCE_REACTIONS', Ini.PartyReactions,
       [Language.Translate('OPTION_VALUE_OFF'), Language.Translate('OPTION_VALUE_ON')]);
     BindSetup(1, 'audience_reactions');
-    AddSelectSlide('SING_OPTIONS_ADVANCED_RANDOMSTARTSONG', Ini.RandomStartSong, ITabsTranslated);
-  PartyButton := AddSubmenu('PARTY_ALL_RANDOM');
+    PartyButton := AddSubmenu('PARTY_ALL_RANDOM');
     Exit;
   end;
 
