@@ -17,7 +17,47 @@ begin
     end;
 end;
 
+procedure TestDelayedProbes;
+const
+  Origin = 10000000;
+  Deadline = 2000000;
+var
+  Sent: array[0..127] of int64;
+  Frame, Request, Center: int64;
+  Tick, K, Slot, TimeMs, Offset, Pitch: integer;
 begin
+  BeginTake(160);
+  Fit.Epoch := 1;
+  FillChar(Sent, SizeOf(Sent), 0);
+  for Tick := 0 to 550 do
+  begin
+    Frame := Origin + Tick * ProbeStepUs;
+    Request := Fit.PlanProbes(Frame, Origin, Deadline);
+    for K := 0 to 5 do
+    begin
+      Slot := (Request div ProbeStepUs) mod Length(Sent);
+      if (Sent[Slot] = 0) or (Frame - Sent[Slot] > Deadline) then Sent[Slot] := Frame;
+      Inc(Request, ProbeStepUs);
+    end;
+    Center := Fit.NextProbeUs;
+    Slot := (Center div ProbeStepUs) mod Length(Sent);
+    if Frame - Sent[Slot] < 500000 then Continue;
+    Assert((Sent[Slot] <> 0) and (Frame - Center < Deadline));
+    TimeMs := (Center - Origin) div 1000 - Fit.BaseMs;
+    Offset := TimeMs - 500 - 100;
+    if (Offset < 0) or (Offset mod 1800 >= 1260) then Pitch := -1
+    else Pitch := ((Offset mod 1800 div 180) * 5 + (Offset div 1800) * 3) mod 12;
+    Fit.Observe(TimeMs, Pitch);
+    Inc(Fit.NextProbeUs, ProbeStepUs);
+  end;
+  Assert((Fit.Phrases = 5) and (Abs(Fit.ShiftMs - 100) <= 30));
+  Frame := Frame + 2 * Deadline;
+  Request := Fit.PlanProbes(Frame, Origin, Deadline);
+  Assert((Request = Fit.NextProbeUs) and (Frame - Request < 200000));
+end;
+
+begin
+  TestDelayedProbes;
   BeginTake(160);
   Fit.RememberBeat(123456, 1, 0, 4096, 8, 1, 5, true);
   Assert(Fit.Pending = 0);

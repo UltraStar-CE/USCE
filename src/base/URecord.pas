@@ -1044,14 +1044,14 @@ end;
 
 procedure TCaptureBuffer.ProbePhoneTiming(PlayerIndex: integer; FrameUs, OriginUs: int64);
 const
-  StepUs = 20000;
+  StepUs = ProbeStepUs;
   HalfUs = 21333;
   CaptureWaitUs = PhoneCaptureDeadlineMarginMs * 1000;
 var
   Window: array[0..2047] of SmallInt;
   Gate: LongInt;
   Cursor: TPhoneCursor;
-  CenterUs: int64;
+  CenterUs, RequestUs, WaitUs: int64;
   Pitch, Attempt: integer;
   Primary: boolean;
   Decision: TPreparedPitch;
@@ -1077,15 +1077,13 @@ begin
       Epoch := Decision.Epoch;
       LastGoodUs := FrameUs;
     end;
-    if (NextProbeUs = 0) or (FrameUs - NextProbeUs > CaptureWaitUs + 3 * StepUs) then
-      // Sample at the same playback positions regardless of which render
-      // frame first saw the mic. Centre probes between timing-bin edges.
-      NextProbeUs := OriginUs + ((FrameUs - OriginUs - 180000) div StepUs) * StepUs +
-        TimingStep * 500;
+    if Primary then WaitUs := PhoneRecoveryDeadlineMs * 1000
+    else WaitUs := CaptureWaitUs;
+    RequestUs := PlanProbes(FrameUs, OriginUs, WaitUs);
     if Primary then
       for Attempt := 0 to 5 do
-        if NeedsPitch((NextProbeUs + Attempt*StepUs - OriginUs) div 1000 - BaseMs) then
-          PhoneProbe(NextProbeUs + Attempt*StepUs);
+        if NeedsPitch((RequestUs + Attempt*StepUs - OriginUs) div 1000 - BaseMs) then
+          PhoneProbe(RequestUs + Attempt*StepUs);
     for Attempt := 1 to 3 do
     begin
       CenterUs := NextProbeUs;
@@ -1100,7 +1098,7 @@ begin
         end;
         if not PhoneProbe(CenterUs) then
         begin
-          if FrameUs - CenterUs < 300000 then Break;
+          if FrameUs - CenterUs < WaitUs then Break;
           Inc(NextProbeUs, StepUs);
           Continue;
         end;
