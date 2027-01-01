@@ -6,6 +6,7 @@ unit UPhoneTiming;
 interface
 const
   TimingStep = 10;
+  ProbeStepUs = 20000;
   RecoveryBeatSlots = 256;
   OpeningBeatSlots = 64;
   // Observe beyond the correction limit. A maximum on the boundary of
@@ -46,6 +47,7 @@ type
     procedure Observe(TimeMs: int64; Pitch: integer);
     procedure RememberBeat(CenterUs: int64; Beat, Line, Count, Target, Tolerance: integer;
       Points: double; Golden: boolean);
+    function PlanProbes(FrameUs, OriginUs, WaitUs: int64): int64;
     function NeedsPitch(TimeMs: int64): boolean;
     function Ready: boolean;
     function StableEstimate(out DelayMs: integer): boolean;
@@ -222,6 +224,20 @@ begin
   Samples := 0;
   Changes := 0;
   LastPitch := -1;
+end;
+
+function TPhoneTiming.PlanProbes(FrameUs, OriginUs, WaitUs: int64): int64;
+const
+  LeadUs = 180000;
+begin
+  if (NextProbeUs = 0) or (FrameUs - NextProbeUs > WaitUs + 3 * ProbeStepUs) then
+    // Centre probes between timing-bin edges on the playback grid.
+    NextProbeUs := OriginUs + ((FrameUs - OriginUs - LeadUs) div ProbeStepUs) *
+      ProbeStepUs + TimingStep * 500;
+  // Keep requesting fresh windows while the ordered reader waits for a
+  // delayed reply. The 2 s deadline fits in the 128 slots at 20 ms each.
+  Result := NextProbeUs + Max(Int64(0), (FrameUs - LeadUs - NextProbeUs) div
+    ProbeStepUs) * ProbeStepUs;
 end;
 
 function TPhoneTiming.NeedsPitch(TimeMs: int64): boolean;
