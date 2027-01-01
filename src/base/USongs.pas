@@ -143,6 +143,8 @@ type
     Order:      integer; // order type (0=title)
     CatNumShow: integer; // Category Number being seen
     CatCount:   integer; // Number of Categorys
+    CatalogRevision: QWord; // Song metadata or song IDs changed.
+    VisibilityRevision: QWord; // A new view can have the same number of results.
     LastVisChecked: integer; // The real index of the last song that had its VisibilityIndex updated
     LastVisIndex:   integer; // The VisibilityIndex of the last song that had this value updated
 
@@ -948,6 +950,7 @@ procedure TCatSongs.Refresh;
 var I, J, K, Offset: integer; Item, Card: TSong;
   Folders, Prefixes: TStringList; Caption: UTF8String;
 begin
+  Inc(CatalogRevision);
   CatNumShow := -1;
   SortSongs;
   // Category objects belong to this view, real songs belong to Songs.SongList.
@@ -1042,6 +1045,7 @@ end;
 
 procedure TCatSongs.ResetVisibleIndexCache;
 begin
+  Inc(VisibilityRevision);
   LastVisChecked := 0;
   LastVisIndex := 0;
 
@@ -1123,7 +1127,7 @@ begin
 end;
 
 function TCatSongs.FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
-var Saved: TSongFilterMask; I, R, Category: integer;
+var Saved: TSongFilterMask; I, R, Category: integer; PreviousRevision: QWord;
 begin
   Result := nil;
   // Nonempty SetFilter calls only change visibility. Never clear a filter here:
@@ -1131,6 +1135,7 @@ begin
   SetLength(Result, Length(Song));
   SetLength(Saved, Length(Song));
   Category := CatNumShow;
+  PreviousRevision := VisibilityRevision;
   for I := 0 to High(Song) do
   begin
     Saved[I] := Song[I].Visible;
@@ -1147,6 +1152,7 @@ begin
     for I := 0 to High(Song) do Song[I].Visible := Saved[I];
     CatNumShow := Category;
     ResetVisibleIndexCache;
+    VisibilityRevision := PreviousRevision; // Suggestions leave the displayed view intact.
   end;
 end;
 

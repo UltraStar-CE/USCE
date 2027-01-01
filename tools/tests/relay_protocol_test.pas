@@ -28,7 +28,7 @@ var Adapter: TRemoteRelayProtocol;
     Probe: TProbe;
     Data: TJSONData;
     I, Before: integer;
-    MediaPath: string; FileStream: TFileStream; Payload: RawByteString; Snapshot: TJSONObject;
+    CatalogId, MediaPath: string; FileStream: TFileStream; Payload: RawByteString; Snapshot: TJSONObject;
 
 procedure Relay(const Text: string);
 begin
@@ -500,6 +500,13 @@ begin
       'Sanitized current playlist items must reach clients');
     Assert(Adapter.Songs.Count = 1, 'Game library must feed generic song snapshot');
     Assert(Adapter.Songs.Id <> '', 'Song snapshot needs a stable content identity');
+    CatalogId := Adapter.Songs.Id;
+    Game('{"type":"song.select.state","searchActive":true,"visibleSongs":1,"results":[{"songId":8}]}');
+    Game('{"type":"song.select.state","searchActive":true,"visibleSongs":1,"results":[{"songId":9}]}');
+    Assert(Adapter.Songs.Id = CatalogId, 'Local filters must not invalidate catalog pagination');
+    Relay('{"type":"song.state.request"}');
+    Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Arrays['results'].Objects[0].Get('songId', -1) = 9,
+      'A second filter with the same count must replace the cached results');
     Game('{"type":"song.select.state","selectedSongId":8}');
     Relay('{"type":"song.state.request"}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Arrays['playlistItems'].Count = 1,

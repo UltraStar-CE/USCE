@@ -132,7 +132,7 @@ type
       TransitionAction: integer;
       TransitionPreviewEnd: real;
       LastRemoteStateInteraction: integer;
-      LastRemoteStateVisibleSongs: integer;
+      LastRemoteCatalog, LastRemoteVisibility: QWord;
       LastRemoteStateTick: cardinal;
       ModernFooter, JokerFooter: TMenu;
       HasSyncerHint: boolean;
@@ -497,8 +497,7 @@ var
   PreviewSongId: integer;
   PreviewActive: boolean;
   PreviewPosition: real;
-  StateChanged: boolean;
-  IncludeFullState: boolean;
+  IncludeResults, IncludeCatalog: boolean;
   BaseJson: string;
 
   function BoolJson(Value: boolean): string;
@@ -511,18 +510,21 @@ var
 
 
 begin
+  if Ini.RemoteBridgeEnabled <> 1 then Exit;
   Tick := SDL_GetTicks();
 
-  StateChanged := (LastRemoteStateInteraction <> Interaction) or
-                  (LastRemoteStateVisibleSongs <> CatSongs.VisibleSongs);
-  if (not Force) and (not StateChanged) and
+  // A local filter changes the live results, not the phone's song catalog.
+  // Rebuilding every media path and the full JSON here stalls the render thread.
+  IncludeCatalog := Force or (LastRemoteCatalog <> CatSongs.CatalogRevision);
+  IncludeResults := IncludeCatalog or (LastRemoteVisibility <> CatSongs.VisibilityRevision);
+  if not IncludeResults and (LastRemoteStateInteraction = Interaction) and
      (Tick - LastRemoteStateTick < REMOTE_STATE_THROTTLE_MS) then
     Exit;
 
-  IncludeFullState := Force or (LastRemoteStateVisibleSongs <> CatSongs.VisibleSongs);
   LastRemoteStateTick := Tick;
   LastRemoteStateInteraction := Interaction;
-  LastRemoteStateVisibleSongs := CatSongs.VisibleSongs;
+  LastRemoteCatalog := CatSongs.CatalogRevision;
+  LastRemoteVisibility := CatSongs.VisibilityRevision;
 
   SongId := Interaction;
   if (SongId < 0) or (SongId > High(CatSongs.Song)) then
@@ -547,7 +549,7 @@ begin
     ',"jokers":' + RemoteJokers +
     ',"currentSong":' + SongJson;
 
-  if not IncludeFullState then
+  if not IncludeResults then
   begin
     RemoteBridgeIPC.SendJsonMessage(BaseJson + '}');
     Exit;
@@ -570,8 +572,8 @@ begin
   end;
   ResultsJson := ResultsJson + ']';
 
-  LibraryJson := RemoteSongLibraryJson;
-
+  LibraryJson := '';
+  if IncludeCatalog then LibraryJson := ',"library":' + RemoteSongLibraryJson;
 
   RemoteBridgeIPC.SendJsonMessage(
     BaseJson +
@@ -580,7 +582,7 @@ begin
     ',"searchActive":' + BoolJson(CatSongs.CatNumShow = -2) +
     ',"playlistActive":' + BoolJson(CatSongs.CatNumShow = -3) +
     ',"results":' + ResultsJson +
-    ',"library":' + LibraryJson +
+    LibraryJson +
     RemotePlaylistFieldsJson +
     '}'
   );

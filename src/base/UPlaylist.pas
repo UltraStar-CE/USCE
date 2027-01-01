@@ -1153,6 +1153,7 @@ begin
   end;
 
   CatSongs.Song[NewIndex] := SongRef;
+  Inc(CatSongs.CatalogRevision);
   for P := 0 to High(Playlists) do
     for Item := 0 to High(Playlists[P].Items) do
     begin
