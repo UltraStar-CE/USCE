@@ -38,6 +38,7 @@ type
 
 function SyncerChartNameKey(const Artist, Title: UTF8String): UTF8String;
 function EncodeQuery(const Query: UTF8String): UTF8String;
+function SyncerSupportsFilters(const Rows: TSongFilterRows): boolean;
 
 implementation
 
@@ -76,6 +77,20 @@ begin
 end;
 
 // Only a candidate key. The .usdb song_id still decides the match.
+function SyncerSupportsFilters(const Rows: TSongFilterRows): boolean;
+var Row: TSongFilterRow;
+begin
+  Result := false;
+  for Row in Rows do
+    if Trim(Row.Query) <> '' then
+    begin
+      // Only offer searches that MatchesFields can evaluate in full.
+      if not (Row.Kind in [fltAll, fltArtist, fltTitle, fltLanguage, fltEdition,
+        fltGenre, fltCreator, fltYear]) then Exit(false);
+      Result := true;
+    end;
+end;
+
 function SyncerChartNameKey(const Artist, Title: UTF8String): UTF8String;
 var
   Name: UnicodeString;

@@ -262,20 +262,13 @@ begin
 end;
 
 function TScreenSongJumpto.CanSearchSyncer: boolean;
-var Row: TSongFilterRow;
 begin
   Result := false;
   if not TSyncerClient.Enabled or (ScreenSong.Mode <> smNormal) or
      ScreenSong.MakeMedley or ScreenSong.CoverFull or ScreenSongMenu.Visible or
      fPlaylistSearch or (CatSongs.CatNumShow = -3) or
      not (fVisible or fPending or (CatSongs.CatNumShow = -2)) then Exit;
-  for Row in fRows do
-    if Trim(Row.Query) <> '' then
-    begin
-      // Never silently drop a restriction that Syncer cannot evaluate.
-      if Row.Kind in [fltTags, fltAge, fltProblem, fltFolder] then Exit(false);
-      Result := true;
-    end;
+  Result := SyncerSupportsFilters(fRows);
 end;
 
 function TScreenSongJumpto.OfferSyncer: boolean;
