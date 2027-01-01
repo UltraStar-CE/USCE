@@ -2036,8 +2036,6 @@ var
   KeysHigh: string;
   ReadPianoKeysLow: TPianoKeyArray;
   ReadPianoKeysHigh: TPianoKeyArray;
-  View: TCompanionView;
-  LegacyWebApp: string;
 
   function ReadVolumePercent(const Section, Key: string; DefaultValue: integer): integer;
   var
@@ -2159,22 +2157,8 @@ begin
   RemoteBridgeServerUrl := Trim(IniFile.ReadString('RemoteBridge', 'ServerUrl', DEFAULT_REMOTE_BRIDGE_SERVER_URL));
   if (RemoteBridgeServerUrl = '') then
     RemoteBridgeServerUrl := DEFAULT_REMOTE_BRIDGE_SERVER_URL;
-  LegacyWebApp := Trim(IniFile.ReadString('RemoteBridge', 'WebApp', ''));
-  if LegacyWebApp = '' then LegacyWebApp := GetEnvironmentVariable('USDX_REMOTE_WEB_APP');
   RemoteBridgeDefaultView := CompanionViewFromName(Trim(
-    IniFile.ReadString('RemoteBridge', 'DefaultView', LegacyWebApp)));
-  // An explicit choice in this version can differ from a stable release's view switches.
-  if not IniFile.ValueExists('RemoteBridge', 'DefaultView') and
-     not IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[RemoteBridgeDefaultView], true) then
-  begin
-    RemoteBridgeDefaultView := cvFull;
-    for View := Low(TCompanionView) to High(TCompanionView) do
-      if IniFile.ReadBool('RemoteBridge', 'View_' + CompanionViewNames[View], true) then
-      begin
-        RemoteBridgeDefaultView := View;
-        Break;
-      end;
-  end;
+    IniFile.ReadString('RemoteBridge', 'DefaultView', CompanionViewNames[cvFull])));
 
   // Read Users Info (Network)
   DataBase.ReadUsers;
@@ -2487,7 +2471,6 @@ begin
     IniFile.WriteInteger('Game', 'MicDelay', MicDelay);
     IniFile.WriteString('RemoteBridge', 'Enabled', ITabs[RemoteBridgeEnabled]);
     IniFile.WriteString('RemoteBridge', 'ServerUrl', RemoteBridgeServerUrl);
-    // Stable builds still use the independent View_* settings.
     IniFile.WriteString('RemoteBridge', 'DefaultView', CompanionViewNames[RemoteBridgeDefaultView]);
 
     // MaxFramerate

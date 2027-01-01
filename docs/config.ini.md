@@ -414,11 +414,7 @@ relay. No local adapter, Node runtime or HTTP server is needed.
 | --- | --- | --- |
 | `Enabled` | `Off`, `On`; `Off` | Enables the native relay and room code. |
 | `ServerUrl` | `wss://usdx.at/ws/host` | Hosted relay endpoint. An empty value restores this default. |
-| `DefaultView` | `full`, `catalog`, `radio`; `full` | The game's **Phone view** setting chooses what the room link opens for everyone. Existing `WebApp=catalog` settings initialize this to `catalog`. |
-
-The legacy `View_full`, `View_catalog`, and `View_radio` flags help load existing
-settings when `DefaultView` is missing. Saving updates `DefaultView` and leaves
-the legacy flags intact for older releases.
+| `DefaultView` | `full`, `catalog`, `radio`; `full` | The game's **Phone view** setting chooses what the room link opens for everyone. |
 
 Enable the connection in Network settings, then enter the displayed room code
 at https://usdx.at/. Downloaded builds already include the native library and
