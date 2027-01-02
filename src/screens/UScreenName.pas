@@ -72,6 +72,8 @@ type
       DocumentControl: UTF8String;
       DocumentAvatarsPlayer, DocumentAvatarsCount: integer;
       procedure SyncDocument;
+      procedure FinishDocumentName;
+      procedure RefreshPlayerIndex(Count: integer);
       procedure FocusDocumentControl(const Control: UTF8String);
       function DocumentInput(Key: cardinal; CharCode: UCS4Char; Down: boolean): boolean;
       procedure ChangeDocumentValue(const Control: UTF8String; Delta: integer);
@@ -299,16 +301,29 @@ begin
   else Result := inherited DrawBG;
 end;
 
+procedure TScreenName.FinishDocumentName;
+begin
+  if not DocumentName.Editing then Exit;
+  DocumentName.Finish;
+  PlayerNames[PlayerIndex] := DocumentName.Value;
+end;
+
+procedure TScreenName.RefreshPlayerIndex(Count: integer);
+var Previous: integer;
+begin
+  Previous := PlayerIndex;
+  PlayerIndex := EnsureRange(PlayerIndex, 0, Max(0, Count - 1));
+  // A phone profile can change or disappear while setup remains open.
+  if (DocumentUI <> nil) and ((PlayerIndex <> Previous) or (Count = 0) or not DocumentName.Editing) then
+    DocumentName.Assign(PlayerNames[PlayerIndex]);
+end;
+
 procedure TScreenName.FocusDocumentControl(const Control: UTF8String);
 var Index: integer;
 begin
   if TryStrToInt(Control, Index) then begin FocusDocumentControl('profile'); Exit; end;
   if (Control = '') or (Control = DocumentControl) then Exit;
-  if DocumentControl = 'name' then
-  begin
-    DocumentName.Finish;
-    PlayerNames[PlayerIndex] := DocumentName.Value;
-  end;
+  if DocumentControl = 'name' then FinishDocumentName;
   DocumentControl := Control;
   SetTextInput(Control = 'name');
 end;
@@ -320,15 +335,14 @@ begin
   if Control = 'count' then
   begin
     CountIndex := EnsureRange(CountIndex + Delta, 0, High(SelectsS[PlayersCount].TextOptT));
-    PlayerIndex := EnsureRange(PlayerIndex, 0, Max(0, SelectedPlayerCount - 1));
+    RefreshPlayerIndex(SelectedPlayerCount);
     for I := 0 to SelectedPlayerCount - 1 do Num[I] := NoRepeatColors(Num[I], I, 1);
-    DocumentName.Assign(PlayerNames[PlayerIndex]);
   end
   else if Count > 0 then
   begin
     if Control = 'profile' then
     begin
-      DocumentName.Finish; PlayerNames[PlayerIndex] := DocumentName.Value;
+      FinishDocumentName;
       PlayerIndex := EnsureRange(PlayerIndex + Delta, 0, Count - 1);
       DocumentName.Assign(PlayerNames[PlayerIndex]);
     end
@@ -395,11 +409,7 @@ begin
     SDLK_LEFT: ChangeDocumentValue(DocumentControl, -1);
     SDLK_RIGHT: ChangeDocumentValue(DocumentControl, 1);
     SDLK_ESCAPE, SDLK_BACKSPACE: ReturnFromSetup;
-    SDLK_RETURN:
-      begin
-        DocumentName.Finish; PlayerNames[PlayerIndex] := DocumentName.Value;
-        ContinueToSongs;
-      end;
+    SDLK_RETURN: ContinueToSongs;
     SDLK_TAB: ScreenPopupHelp.ShowPopup;
     SDLK_Q: if DocumentControl <> 'name' then Result := false;
   end;
@@ -804,7 +814,7 @@ begin
       else if MouseButton = SDL_BUTTON_WHEELDOWN then ChangeDocumentValue('avatar', 1);
     end;
     Action := DocumentUI.TakeAction;
-    if Action = uiPlayersContinue then begin DocumentName.Finish; PlayerNames[PlayerIndex] := DocumentName.Value; ContinueToSongs; end
+    if Action = uiPlayersContinue then ContinueToSongs
     else if Action = uiNavigationBack then ReturnFromSetup
     else if Action = uiPlayersPrevious then ChangeDocumentValue(DocumentControl, -1)
     else if Action = uiPlayersNext then ChangeDocumentValue(DocumentControl, 1)
@@ -815,7 +825,7 @@ begin
     end
     else if Action = uiPlayersSelect then
         begin
-          DocumentName.Finish; PlayerNames[PlayerIndex] := DocumentName.Value;
+          FinishDocumentName;
           PlayerIndex := EnsureRange(StrToIntDef(DocumentUI.ActionTarget, PlayerIndex), 0, Max(0, SelectedPlayerCount - 1));
           DocumentName.Assign(PlayerNames[PlayerIndex]);
         end;
@@ -1276,6 +1286,7 @@ var I: integer;
 begin
   StopTextInput;
   UpdateAssignedPlayers;
+  if DocumentUI <> nil then FinishDocumentName;
   if not Party.bPartyGame then
   begin
     if (CountIndex = PhonesOnlyIndex) and (HighestRemoteSlot = 0) then
@@ -1606,8 +1617,7 @@ begin
     if SameText(Theme.Name.Statics[I].Tex, 'ButtonAZ') then
       Statics[I].Visible := Count > 0;
 
-  while (PlayerIndex > Max(0, Count-1)) do
-    PlayerIndex := PlayerIndex - 1;
+  RefreshPlayerIndex(Count);
 
   // Player Colors
   for I := 0 to Count-1 do

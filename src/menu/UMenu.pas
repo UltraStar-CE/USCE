@@ -2542,10 +2542,16 @@ begin
     DocumentUI.SetModel(Prefix + 'previous', IntToStr(Ord(Fields[I].Arrows and (Fields[I].Selected > 0))), 2);
     DocumentUI.SetModel(Prefix + 'next', IntToStr(Ord(Fields[I].Arrows and (Fields[I].Selected < High(Fields[I].Values)))), 2);
   end;
-  DocumentUI.SetArray('form.commands', Length(Fields) - DocumentBack - 1);
+  Count := 0;
+  for I := DocumentBack + 1 to High(Fields) do
+    if Fields[I].Visible then Inc(Count);
+  DocumentUI.SetArray('form.commands', Count);
+  J := 0;
   for I := DocumentBack + 1 to High(Fields) do
   begin
-    Prefix := 'form.commands[' + IntToStr(I - DocumentBack - 1) + '].';
+    if not Fields[I].Visible then Continue;
+    Prefix := 'form.commands[' + IntToStr(J) + '].';
+    Inc(J);
     DocumentUI.SetModel(Prefix + 'id', IntToStr(I), 1);
     DocumentUI.SetModel(Prefix + 'label', Language.Translate(Fields[I].Key));
     DocumentUI.SetModel(Prefix + 'selected', IntToStr(Ord(I = Interaction)), 2);

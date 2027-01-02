@@ -712,7 +712,7 @@ begin
   Load;
   if HasDocumentUI then
   begin
-    AddDocumentCommand('SING_OPTIONS_NETWORK_LEGEND_INSERT');
+    InsertButton := AddDocumentCommand('SING_OPTIONS_NETWORK_LEGEND_INSERT');
     Interaction := 0;
     Exit;
   end;
@@ -767,7 +767,8 @@ begin
   CurrentUserIndex := 0;
   No_DLL := not HasWebsiteConfig;
 
-  Button[InsertButton].Visible := HasWebsiteConfig;
+  if HasDocumentUI then SetOptionVisible(InsertButton, HasWebsiteConfig)
+  else Button[InsertButton].Visible := HasWebsiteConfig;
 
   if not HasWebsiteConfig then
   begin
