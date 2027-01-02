@@ -728,6 +728,7 @@ procedure DumpMediaInterfaces();
 
 function FindNote(beat: integer): TPos;
 function IsUnpitchedNote(NoteType: TNoteType): boolean;
+function PitchDelta(Detected, Reference: integer): integer;
 function HasStandardScoreFactors: boolean;
 
 implementation
@@ -770,6 +771,15 @@ end;
 function IsUnpitchedNote(NoteType: TNoteType): boolean;
 begin
   Result := NoteType in [ntFreestyle, ntRap, ntRapGolden];
+end;
+
+// Signed distance to the nearest octave. At exactly six semitones keep
+// the original direction so the displayed pitch stays on the same side.
+function PitchDelta(Detected, Reference: integer): integer;
+begin
+  Result := (Detected - Reference) mod 12;
+  if Result > 6 then Dec(Result, 12)
+  else if Result < -6 then Inc(Result, 12);
 end;
 
 function HasStandardScoreFactors: boolean;

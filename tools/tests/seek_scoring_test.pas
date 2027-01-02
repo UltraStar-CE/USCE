@@ -138,6 +138,28 @@ begin
       Notes[0].Tone := 9; Notes[0].DisplayTone := 9; Notes[0].NoteType := ntNormal;
     end;
     PerBeat := (MAX_SONG_SCORE - MAX_SONG_LINE_BONUS) / 2;
+    // The detector returns A (9). Score the same beat against a higher octave.
+    with CurrentSong.Tracks[0].Lines[0].Notes[0] do
+    begin
+      NoteType := ntFreestyle;
+      SingBeat(10, true, true);
+      Equal(Player[0].Score, 0, 'disabled freestyle does not score');
+      NoteType := ntNormal;
+      Tone := 22;
+      SingBeat(10, true, true);
+      Equal(Player[0].Score, 0, 'Hard rejects a semitone off');
+      Equal(Player[0].LastSungTone, 21, 'miss is drawn in the nearest octave');
+      NoteType := ntRap;
+      SingBeat(10, true, true);
+      Equal(Player[0].Score, PerBeat, 'rap accepts an off-pitch voice on Hard');
+      NoteType := ntNormal;
+      Player[0].Level := 1;
+      SingBeat(10, true, true);
+      Equal(Player[0].Score, PerBeat, 'Medium accepts a semitone off');
+      Player[0].Level := 2;
+      Tone := 9;
+    end;
+    Player[0].ResetScores;
     SingBeat(10, true, true);
     Equal(Player[0].Score, PerBeat, 'real microphone detector scores the first beat');
     SingBeat(11, true, false);

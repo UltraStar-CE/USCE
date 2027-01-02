@@ -1,10 +1,12 @@
 program GapSungNotesTest;
 {$mode Delphi}
-uses Math, SysUtils, UNote, URecord, UIni, UMusic;
+uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF} Math, SysUtils, UNote, URecord, UIni, UMusic;
 var I: integer; Device: TAudioInputDevice; Sound: TCaptureBuffer;
 procedure Check(V: boolean; const Msg: string);
 begin if not V then raise Exception.Create(Msg); end;
 begin
+ Check((PitchDelta(18, 0) = 6) and (PitchDelta(0, 18) = -6), 'signed tritone');
+ Check(PitchDelta(1, -22) = -1, 'nearest octave below zero');
  Ini:=TIni(TIni.NewInstance); Ini.ThresholdIndex:=0;
  SetLength(Player,24);
  for I:=0 to High(Player) do begin Player[I].HighNote:=-1;Player[I].Score:=1000;end;
