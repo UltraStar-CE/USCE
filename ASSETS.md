@@ -21,8 +21,7 @@ Historical commit hashes refer to USDX or, for the SourceForge SVN era (2007–2
 | Files | Source | License |
 |---|---|---|
 | `background track.ogg` | DJad, "Walking Alone", via Jamendo (http://www.jamendo.com/de/track/543970). Added to SVN trunk on 2010-10-08 by canni0 as the winner of a background-track vote (SVN mirror commit 1d9027ed, r2644). | CC BY-SA 3.0 (see `background track license.txt`) |
-| `dismissed.ogg` | **unknown**. Added to SVN trunk on 2007-05-17 by mota23 ("Added: dismissed sound for party-mode", SVN mirror commit fb785ffe, r202) | **unknown** |
-| `Common back.ogg`, `Common start.ogg`, `menu swoosh.ogg`, `option change col.ogg`, `select music change music.ogg`, `select music change music 50.ogg` | **unknown**. Added to SVN branch `1.01` on 2007-10-09 by jaybinks ("these are needed to do a full build.", SVN mirror commit 0a944483, r486). | **unknown** |
+| `Common back.ogg`, `Common start.ogg`, `menu swoosh.ogg`, `option change col.ogg`, `select music change music 50.ogg` | **unknown**. Added to SVN branch `1.01` on 2007-10-09 by jaybinks ("these are needed to do a full build.", SVN mirror commit 0a944483, r486). | **unknown** |
 | `Applause.ogg` | **unknown**. Added to SVN branch `experimental` on 2009-12-09 by brunzelchen ("added missing file", SVN mirror commit 5196a888, r2012) | **unknown** |
 
 ## Theme graphics (`game/themes/`)
