@@ -20,7 +20,8 @@ type
     Role: UTF8String;
     HostSelection, RequestedSong: integer;
     SelectRequest: int64;
-    Offset, Total: integer;
+    Offset, NextOffset, RequestedOffset, Total: integer;
+    NoVisibleSongs: boolean;
     SongIds: array[0..4] of integer;
     procedure UpdateRole(M: TJSONObject);
     procedure RequestPage(Start: integer);
@@ -28,6 +29,8 @@ type
     procedure SendCommand(const Command: string; Args: TJSONObject);
     procedure Fail(const Reason: string = '');
     procedure UpdateGame(M: TJSONObject);
+  protected
+    function SendControl(const Packet: UTF8String): boolean; virtual;
   public
     Phase: TGuestPhase;
     ErrorKey, ErrorDetail: string;
@@ -106,6 +109,7 @@ begin
   PendingURL := '';
   ReleaseSocket(Socket);
   Count := 0;
+  NoVisibleSongs := false;
   PageRequest := 0;
   LibraryHash := '';
   CanBrowse := false;
@@ -200,7 +204,7 @@ end;
 
 procedure TRemoteGuest.Navigate(const Action: UTF8String);
 begin
-  if (Phase <> gpJoined) or (Socket = nil) then Exit;
+  if Phase <> gpJoined then Exit;
   // Do not navigate or confirm a stale row while the next page is in flight.
   if (Screen = 'song select') and (PageRequest <> 0) and
      ((Action = 'up') or (Action = 'down') or (Action = 'select')) then Exit;
@@ -215,7 +219,7 @@ begin
     if Action = 'down' then
     begin
       if Selected < Count - 1 then Inc(Selected)
-      else if Offset + Count < Total then RequestPage(Offset + Count);
+      else if NextOffset < Total then RequestPage(NextOffset);
       Exit;
     end;
     if (Action = 'select') and CanSelect and Controller and (SongIds[Selected] >= 0) then
@@ -238,12 +242,21 @@ begin
 end;
 
 procedure TRemoteGuest.RequestPage(Start: integer);
+var Args: TJSONObject;
 begin
-  if not CanBrowse or (Socket = nil) or (Screen <> 'song select') then Exit;
+  if not CanBrowse or NoVisibleSongs or (Screen <> 'song select') then Exit;
   RequestedSong := -1;
   PageStarted := GetTickCount64;
   PageRequest := CommandId + 1;
-  SendCommand('song.list', TJSONObject.Create(['offset', Start, 'limit', Length(Titles)]));
+  RequestedOffset := Start;
+  Args := TJSONObject.Create(['offset', Start, 'limit', Length(Titles)]);
+  if LibraryHash <> '' then Args.Add('snapshotId', LibraryHash);
+  SendCommand('song.list', Args);
+end;
+
+function TRemoteGuest.SendControl(const Packet: UTF8String): boolean;
+begin
+  Result := Assigned(Socket) and Socket.Send(Packet);
 end;
 
 procedure TRemoteGuest.SendCommand(const Command: string; Args: TJSONObject);
@@ -253,7 +266,7 @@ begin
   Request := TJSONObject.Create(['type','control.command','protocol',1,
     'commandId',CommandId,'command',Command,'args',Args]);
   try
-    if not Socket.Send(Request.AsJSON) then Fail;
+    if not SendControl(Request.AsJSON) then Fail;
   finally Request.Free; end;
 end;
 
@@ -274,29 +287,64 @@ begin
 end;
 
 procedure TRemoteGuest.ReadPage(M: TJSONObject);
-var Page: TJSONObject; Items: TJSONArray; I: integer; GoingBack: boolean;
+var
+  Page: TJSONObject;
+  Items: TJSONArray;
+  I, Start, Visible, SongId, PageTotal: integer;
+  GoingBack: boolean;
 begin
   if (PageRequest = 0) or (M.Get('commandId', int64(-1)) <> PageRequest) then Exit;
   PageRequest := 0;
-  if not M.Get('accepted', false) or (Screen <> 'song select') then Exit;
+  if Screen <> 'song select' then Exit;
+  if not M.Get('accepted', false) then
+  begin
+    if (LibraryHash <> '') and (M.Get('reason', '') = 'snapshot_changed') then
+    begin
+      Count := 0;
+      LibraryHash := '';
+      RequestPage(0);
+    end;
+    Exit;
+  end;
   Page := M.Get('data', TJSONObject(nil));
   if Page = nil then Exit;
   Items := Page.Get('songs', TJSONArray(nil));
-  if Items = nil then Exit;
-  GoingBack := (Count > 0) and (Page.Get('offset', 0) < Offset);
-  Count := 0;
-  Offset := Page.Get('offset', 0);
-  Total := Page.Get('total', 0);
-  if (Offset < 0) or (Offset > MaxInt - Length(Titles)) then Exit;
-  Selected := 0;
+  if (Items = nil) or (Items.Count > Length(Titles)) then Exit;
+  Start := Page.Get('offset', -1);
+  PageTotal := Page.Get('total', 0);
+  if (Start <> RequestedOffset) or (Start < 0) or (Start > MaxInt - Length(Titles)) then Exit;
+  LibraryHash := Page.Get('snapshotId', string(LibraryHash));
+  GoingBack := (Count > 0) and (Start < Offset);
+  Visible := 0;
   for I := 0 to Items.Count - 1 do
   begin
-    if (I >= Length(Titles)) or (Items.Items[I].JSONType <> jtObject) then Break;
-    Titles[I] := SongName(Items.Objects[I]);
-    SongIds[I] := Items.Objects[I].Get('songId', -1);
-    Inc(Count);
+    if Items.Items[I].JSONType <> jtObject then Continue;
+    SongId := Items.Objects[I].Get('songId', -1);
+    if (SongId < 0) or not Items.Objects[I].Get('visible', true) then Continue;
+    Titles[Visible] := SongName(Items.Objects[I]);
+    SongIds[Visible] := SongId;
+    Inc(Visible);
   end;
-  if GoingBack and (Count > 0) then Selected := Count - 1;
+  // Offsets belong to the unfiltered catalog. Keep the current selection
+  // until a page with playable songs arrives, even across fully hidden pages.
+  if Visible = 0 then
+  begin
+    if GoingBack then
+    begin
+      if Start >= Length(Titles) then RequestPage(Start - Length(Titles))
+      else Offset := 0;
+    end
+    else if (Items.Count > 0) and (Start + Items.Count < PageTotal) then
+      RequestPage(Start + Items.Count)
+    else if Count = 0 then NoVisibleSongs := true
+    else Total := NextOffset;
+    Exit;
+  end;
+  Offset := Start;
+  NextOffset := Start + Items.Count;
+  Total := PageTotal;
+  Count := Visible;
+  if GoingBack then Selected := Count - 1 else Selected := 0;
 end;
 
 function Rows(M: TJSONObject; const Key, Field: string): UTF8String;
@@ -331,7 +379,7 @@ begin
 end;
 
 procedure TRemoteGuest.UpdateGame(M: TJSONObject);
-var Players: TJSONArray; I: integer;
+var Players: TJSONArray; I: integer; Seq: int64;
 begin
   UpdateRole(M);
   Players := M.Get('players', TJSONArray(nil));
@@ -349,10 +397,24 @@ begin
     RequestedSong := -1;
     HostSelection := -1;
     Count := 0;
+    NoVisibleSongs := false;
     PageRequest := 0;
   end
   else if (Count = 0) and (PageRequest = 0) then RequestPage(0);
-  if (M.Get('songSeq', int64(0)) = 0) and (Screen <> 'results') then
+  Seq := M.Get('songSeq', int64(0));
+  // A joining guest may only receive the latest pause, resume or seek clock.
+  if (Seq > 0) and ((Screen = 'singing') or (Screen = 'paused')) then
+  begin
+    if Seq <> SongSeq then
+    begin
+      Song := '';
+      Scores := '';
+      Lyrics := '';
+      SongSeq := Seq;
+    end;
+    Paused := Screen = 'paused';
+  end
+  else if (Seq = 0) and (Screen <> 'results') then
   begin
     if Screen <> 'song select' then Song := '';
     Scores := '';
@@ -366,7 +428,7 @@ procedure TRemoteGuest.Handle(const Packet: UTF8String);
 var
   Data: TJSONData;
   M, Nested: TJSONObject;
-  Tracks: TJSONArray;
+  Tracks, Results: TJSONArray;
   I: integer;
   Kind: string;
   Seq: int64;
@@ -431,12 +493,27 @@ begin
           LibraryHash := M.Get('libraryHash', '');
           PageRequest := 0;
           Count := 0;
+          NoVisibleSongs := false;
         end;
         if (Count = 0) and (PageRequest = 0) then RequestPage(0);
       end
       else if Kind = 'game.state' then UpdateGame(M)
       else if Kind = 'song.select.state' then
       begin
+        // A category list has no song rows. Don't scan the entire library
+        // before letting the controller open a category with menu.select.
+        Results := M.Get('results', TJSONArray(nil));
+        if (Screen = 'song select') and (Results <> nil) then
+        begin
+          NoVisibleSongs := Results.Count = 0;
+          if NoVisibleSongs then
+          begin
+            Count := 0;
+            PageRequest := 0;
+            RequestedSong := -1;
+          end
+          else if (Count = 0) and (PageRequest = 0) then RequestPage(0);
+        end;
         HostSelection := M.Get('selectedSongId', -1);
         if (SelectRequest = 0) and (HostSelection <> RequestedSong) then RequestedSong := -1;
         Nested := M.Get('currentSong', TJSONObject(nil));
