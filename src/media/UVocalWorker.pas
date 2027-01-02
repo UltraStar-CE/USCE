@@ -98,6 +98,9 @@ begin
   FProcess.Executable := WorkerPath;
   FProcess.CurrentDirectory := ModelPath;
   FProcess.Options := [poUsePipes{$IFDEF MSWINDOWS}, poNoConsole{$ENDIF}];
+  // A 4-second stereo result is about 1.4 MB. Avoid polling tiny pipe
+  // fragments on systems with coarse sleep granularity.
+  FProcess.PipeBufferSize := 256 * 1024;
   FProcess.Execute;
 end;
 

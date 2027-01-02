@@ -1997,6 +1997,7 @@ end;
 
 procedure TScreenName.OnHide;
 begin
+  if Display.NextScreen <> @ScreenSing then AudioPlayback.PrepareVocals(nil, 0);
   CloseDelayMeasurement;
   StopTextInput;
   if OwnsMicPreview then AudioInput.CaptureStop(true);
@@ -2223,7 +2224,10 @@ begin
   PreviewEnd := 0;
   if Goto_SingScreen and (CatSongs.Selected >= 0) and
      (CatSongs.Selected < Length(CatSongs.Song)) then
+  begin
+    TScreenSingController.PrepareInstrumental(CatSongs.Song[CatSongs.Selected]);
     ScreenSong.StartFinishedSong(CatSongs.Song[CatSongs.Selected], PreviewEnd);
+  end;
   RemoteBridgeIPC.SendGameState('player_setup', 0, 0);
   AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 

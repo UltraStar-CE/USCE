@@ -105,7 +105,7 @@ type
     FWaitForResumedFrame: boolean;
     FPartyMedleyComplete, FPartyMedleyFailed: boolean;
     FPartyReachedChartEnd: boolean;
-    FCalibrating: boolean;
+    FCalibrating, FWaitingForVocals: boolean;
     FPartyHighscoreDecision, FPartyHighscoreAllowed: boolean;
     FPartyIndividualSaveRound: integer;
     FPartySpeedRound, FPartySpeedHighscores: boolean;
@@ -297,6 +297,8 @@ type
     procedure PositionVoiceLyrics(DisplayIndex: integer);
     procedure OnSentenceChange(Track: integer; SentenceIndex: cardinal);  // for golden notes
     property CountIn: boolean read fCountIn write fCountIn;
+    class procedure PrepareInstrumental(Song: TSong); static;
+    property WaitingForVocals: boolean read FWaitingForVocals;
     property FirstNote: real read fFirstNote;
   end;
 
@@ -360,6 +362,15 @@ var
   IntroPosition, SeekStart, PlaybackPosition: real;
 begin
   Result := true;
+  if FWaitingForVocals then
+  begin
+    if PressedDown and (PressedKey = SDLK_ESCAPE) then
+    begin
+      FWaitingForVocals := false;
+      CancelMicCheck;
+    end;
+    Exit;
+  end;
   if FCalibrating then
   begin
     if PressedDown and not Repeated then
@@ -782,6 +793,7 @@ function TScreenSingController.ParseMouse(MouseButton: integer; BtnDown: boolean
   MouseX, MouseY: integer): boolean;
 var LocalX, LocalY, StartTime, EndTime, Position: real;
 begin
+  if FWaitingForVocals then Exit(true);
   if FCalibrating then
   begin
     if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and (ScreenW > 0) and (ScreenH > 0) then
@@ -1300,6 +1312,14 @@ begin
     // An unavailable test output must not prevent ordinary playback.
     AudioInputProcessor.SkipMicDelays(PlayersPlay);
   end;
+  // Do not advance lyrics, scoring or the mic clock ahead of the first
+  // instrumental block. Poll from Draw so the UI stays responsive.
+  FWaitingForVocals := AudioPlayback.BufferingVocals(fFirstNote - fStartTime);
+  if FWaitingForVocals then
+  begin
+    screenSingViewRef.WriteMessage(Language.Translate('SING_LOADING'));
+    Exit;
+  end;
   // hide cursor on singscreen show
   Display.SetCursor;
 
@@ -1344,7 +1364,7 @@ begin
     if not SelectPartyTempoWindow(SingingNoteSpans, TempoFirst, TempoLast) then TempoLast := 0;
   AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), KaraokePath, nil, nil,
     (FPartySpeedRound or KeyChange) and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
-    TempoFirst, TempoLast, KeyChange);
+    TempoFirst, TempoLast, KeyChange, -1, true);
   LyricsState.Tempo := AudioPlayback.TempoPlan;
   // Only an actual playback change restricts a normal performance's highscore.
   if not LyricsState.Tempo.Active then FPartySpeedRound := false;
@@ -1531,6 +1551,16 @@ begin
   FPlaybackMedleySong := nil;
 end;
 
+class procedure TScreenSingController.PrepareInstrumental(Song: TSong);
+begin
+  if Assigned(Song) and not Song.Main and Assigned(Song.Audio) and
+     (ScreenSong.Mode = smNormal) and (Ini.VocalsVolume < 100) and
+     (not Assigned(Song.Karaoke) or (Song.Karaoke = PATH_NONE)) then
+    AudioPlayback.PrepareVocals(Song.Path.Append(Song.Audio), Song.Start)
+  else
+    AudioPlayback.PrepareVocals(nil, 0);
+end;
+
 procedure TScreenSingController.LoadNextSong();
 var
   PlayerIndex, TeamVoices, TrackIndex, SongCount, ClipSeconds, ClipEnd: integer;
@@ -1563,6 +1593,7 @@ var
   end;
 
 begin
+  FWaitingForVocals := false;
   RestoreMedleyRange;
   SetPerformanceEffects(false, false, false, false);
   Inc(FPlaybackRevision);
@@ -1678,6 +1709,8 @@ begin
 
   ConfigureVoiceLyrics;
   CalculateStartTime;
+  // Reuse setup work, or start here when setup was skipped.
+  PrepareInstrumental(CurrentSong);
   if (fStartTime < CurrentSong.Start) then
   begin
     fCountIn := true;
@@ -2535,6 +2568,8 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  FWaitingForVocals := false;
+  if Display.NextScreen <> @ScreenName then AudioPlayback.PrepareVocals(nil, 0);
   if FCalibrating then
   begin
     ScreenName.CloseDelayMeasurement;
@@ -2581,6 +2616,21 @@ function TScreenSingController.Draw: boolean;
 var
   ErrorKey: string;
 begin
+  if FWaitingForVocals then
+  begin
+    if not FadeOut and not AudioPlayback.BufferingVocals(fFirstNote - fStartTime) then
+    begin
+      FWaitingForVocals := false;
+      screenSingViewRef.CloseMessage;
+      StartLoadedSong;
+    end;
+    if FWaitingForVocals then
+    begin
+      Background.Draw;
+      screenSingViewRef.FadeMessage;
+      Exit(true);
+    end;
+  end;
   if FCalibrating then
   begin
     ScreenName.UpdateDelayMeasurement;
