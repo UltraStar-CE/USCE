@@ -204,6 +204,7 @@ type
 
       //Party Mod
       Mode: TSingMode;
+      EnteredFromMain: boolean;
 
       //party Statics (Joker)
       StaticTeam1Joker1: cardinal;
@@ -316,6 +317,7 @@ type
       procedure SelectPrevRow;
       procedure SelectNextListRow;
       procedure SelectPrevListRow;
+      procedure SelectRandomStartSong;
       procedure SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);
       procedure FixSelected; //Show Wrong Song when Tabs on Fix
       procedure FixSelected2; //Show Wrong Song when Tabs on Fix
@@ -905,7 +907,7 @@ var
   UpperLetter: UCS4Char;
   TempStr: UTF8String;
   VerifySong, WebList: string;
-  Fix: boolean;
+  Fix, LeavingSearchOrPlaylist: boolean;
   VS: integer;
   NeedPlayersScreen: boolean;
   Candidates: CardinalArray;
@@ -983,6 +985,11 @@ begin
         if (PressedKey = SDLK_ESCAPE) and (Query <> '') then
         begin
           ScreenSongJumpto.SetTypingQuery('');
+          if Ini.RandomStartSong = 1 then
+          begin
+            ScreenSongJumpto.FlushChanges;
+            if CatSongs.CatNumShow = -1 then SelectRandomStartSong;
+          end;
           Exit;
         end;
         // Printable keydowns wait for SDL_TEXTINPUT rather than invoking commands.
@@ -1430,6 +1437,7 @@ begin
                 CatSongs.ShowCategoryList;
                 if Length(Button) > 0 then
                 begin Interaction := 0; FixSelected; end;
+                SelectRandomStartSong;
               end;
               SetScroll;
               SetScrollRefresh;
@@ -1451,6 +1459,7 @@ begin
             else if (Ini.Tabs = 1) and (CatSongs.CatNumShow <> -1) then
             begin
 
+              LeavingSearchOrPlaylist := CatSongs.CatNumShow < -1;
               //Find Category
               I := Interaction;
               while (not CatSongs.Song[I].Main) do
@@ -1506,6 +1515,7 @@ begin
                 else
                   FixSelected;
               end;
+              if LeavingSearchOrPlaylist then SelectRandomStartSong;
             end
             else
             begin
@@ -1533,6 +1543,7 @@ begin
                   SkipTo(CatSongs.VisibleIndex(Interaction), Interaction, CatSongs.VisibleSongs)
                 else
                   FixSelected;
+                SelectRandomStartSong;
               end
               else
               begin
@@ -3522,6 +3533,8 @@ begin
     end;
   end;
 
+  if EnteredFromMain then SelectRandomStartSong;
+  EnteredFromMain := false;
   isScrolling := false;
   SetJoker;
   SetStatics;
@@ -5201,6 +5214,18 @@ begin
   LastPreviewStartTime := 0;
   PreviewSettledTime := 0;
   SchedulePreview(not isScrolling);
+end;
+
+procedure TScreenSong.SelectRandomStartSong;
+var
+  Count: integer;
+begin
+  if (Ini.RandomStartSong <> 1) or (Mode <> smNormal) or Party.bPartyGame or
+     ScreenContinuousPlayback.Session.Active then Exit;
+  Count := CatSongs.VisibleSongs;
+  if Count <= 0 then Exit;
+  SkipTo(Random(Count), -1, Count);
+  FixSelected;
 end;
 
 procedure TScreenSong.SkipTo(Target: cardinal; TargetInteraction: integer = -1; VS: integer = -1);

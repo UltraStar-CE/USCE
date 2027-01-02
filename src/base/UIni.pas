@@ -281,6 +281,7 @@ type
       DuetScores:     integer;
       TopScores:      integer;
       ShowRapScore:   integer;
+      RandomStartSong:   integer;
       StatDetailCount:       integer;
       StatPeriod:            integer;
       SingTimebarMode:       integer;
@@ -2348,6 +2349,7 @@ begin
 
   PartyEditable := IniFile.ReadString('Party', 'Editable', '');
   ShowRapScore := ReadArrayIndex(ITabs, IniFile, 'Advanced', 'ShowRapScore', IGNORE_INDEX, 'Off');
+  RandomStartSong := ReadArrayIndex(ITabs, IniFile, 'Advanced', 'RandomStartSong', IGNORE_INDEX, 'Off');
 
   PartyJokers := EnsureRange(IniFile.ReadInteger('Party', 'Jokers', MaxPartyJokers), 0, MaxPartyJokers);
   PartyJokerChoice := ReadArrayIndex(IPartyJokerChoice, IniFile, 'Party', 'JokerChoice', IGNORE_INDEX, 'Random');
@@ -2620,6 +2622,7 @@ begin
     //Party Popup
     IniFile.WriteString('Party', 'Editable', PartyEditable);
     IniFile.WriteString('Advanced', 'ShowRapScore', ITabs[ShowRapScore]);
+    IniFile.WriteString('Advanced', 'RandomStartSong', ITabs[RandomStartSong]);
     IniFile.WriteInteger('Party', 'Jokers', EnsureRange(PartyJokers, 0, MaxPartyJokers));
     IniFile.WriteString('Party', 'JokerChoice', IPartyJokerChoice[PartyJokerChoice]);
     IniFile.WriteString('Party', 'JokerCost', IPartyJokerCost[PartyJokerCost]);

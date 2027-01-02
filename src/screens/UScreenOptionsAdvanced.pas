@@ -536,6 +536,7 @@ begin
   AddSelectSlide('SING_OPTIONS_ADVANCED_DUETSCORES', Ini.DuetScores, IDuetScoresTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_TOPSCORES', Ini.TopScores, ITopScoresTranslated);
 
+  AddSelectSlide('SING_OPTIONS_ADVANCED_RANDOMSTARTSONG', Ini.RandomStartSong, ITabsTranslated);
   PartyButton := AddSubmenu('PARTY_SETUP_DEFAULTS');
 
   DefaultSuffix := ' (' + Language.Translate('OPTION_VALUE_DEFAULT') + ')';
