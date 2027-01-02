@@ -1376,21 +1376,6 @@ const
   INPUT_CONFIG_VERSION = 2;               // [Record] ConfigVersion
   INPUT_BACKEND_SECTION_PREFIX = 'Record.'; // [Record.<backend id>]
 
-// Backend that wrote the old (version 1) [Record] device list.
-function LegacyAudioInputBackend(): UTF8String;
-begin
-{$IF Defined(USCE_APPIMAGE)}
-  // Both Linux AppImages shipped SDL-only before the driver selector.
-  Result := AUDIO_INPUT_SDL;
-{$ELSEIF Defined(UsePortaudioInput) and Defined(DARWIN)}
-  Result := AUDIO_INPUT_PORTAUDIO_COREAUDIO;
-{$ELSEIF Defined(UsePortaudioInput) and Defined(UNIX)}
-  Result := AUDIO_INPUT_PORTAUDIO_ALSA;
-{$ELSE}
-  Result := AUDIO_INPUT_SDL;
-{$IFEND}
-end;
-
 function CopyDeviceConfigs(const Src: TInputDeviceConfigArray): TInputDeviceConfigArray;
 var
   i: integer;
@@ -1576,7 +1561,7 @@ end;
 function CanWriteInputConfig(IniFile: TCustomIniFile): boolean;
 begin
   // Check the file being written, including saves made before audio startup.
-  Result := IniFile.ReadInteger('Record', 'ConfigVersion', 1) <= INPUT_CONFIG_VERSION;
+  Result := IniFile.ReadInteger('Record', 'ConfigVersion', INPUT_CONFIG_VERSION) <= INPUT_CONFIG_VERSION;
 end;
 
 // Preserve pending external edits, but do not reload names or delays for
@@ -1627,48 +1612,26 @@ begin
 
   AudioInput := Trim(IniFile.ReadString('Record', 'AudioInput', ''));
   PendingAudioInputAtStart := Trim(IniFile.ReadString('Record', 'PendingAudioInput', ''));
-  Version := IniFile.ReadInteger('Record', 'ConfigVersion', 1);
+  Version := IniFile.ReadInteger('Record', 'ConfigVersion', INPUT_CONFIG_VERSION);
 
-  if (Version < INPUT_CONFIG_VERSION) then
-  begin
-    // Upgrade from version 1: one device list in [Record], written by the
-    // backend this build used before. It is copied, the old keys stay as they
-    // are, so an older USCE still finds them.
-    LoadInputDeviceList(IniFile, 'Record', Devices);
-    AudioInput := AUDIO_INPUT_SDL;
-    // Without legacy devices no driver has a saved delay yet.
-    if Length(Devices) > 0 then
+  if (Version > INPUT_CONFIG_VERSION) then
+    Log.LogWarn(Format('[Record] ConfigVersion=%d is newer than this USCE supports (%d), recording settings are read-only',
+        [Version, INPUT_CONFIG_VERSION]), 'TIni.LoadInputDeviceCfg');
+
+  Sections := TStringList.Create();
+  try
+    IniFile.ReadSections(Sections);
+    for i := 0 to Sections.Count-1 do
     begin
-      AudioInput := LegacyAudioInputBackend();
-      SetInputBackendConfig(AudioInput, MicDelay, Devices);
-      // Device names often match, so seed SDL with the same assignments.
-      if AudioInput <> AUDIO_INPUT_SDL then
-        SetInputBackendConfig(AUDIO_INPUT_SDL, MicDelay, Devices);
+      if (Pos(INPUT_BACKEND_SECTION_PREFIX, Sections[i]) <> 1) or
+         (Length(Sections[i]) <= Length(INPUT_BACKEND_SECTION_PREFIX)) then
+        continue;
+      Id := Copy(Sections[i], Length(INPUT_BACKEND_SECTION_PREFIX)+1, MaxInt);
+      LoadInputDeviceList(IniFile, Sections[i], Devices);
+      SetInputBackendConfig(Id, IniFile.ReadInteger(Sections[i], 'MicDelay', MicDelay), Devices);
     end;
-    Log.LogStatus(Format('Upgrading [Record] to version %d: %d device(s) taken over for %s',
-        [INPUT_CONFIG_VERSION, Length(Devices), AudioInput]), 'TIni.LoadInputDeviceCfg');
-  end
-  else
-  begin
-    if (Version > INPUT_CONFIG_VERSION) then
-      Log.LogWarn(Format('[Record] ConfigVersion=%d is newer than this USCE supports (%d), recording settings are read-only',
-          [Version, INPUT_CONFIG_VERSION]), 'TIni.LoadInputDeviceCfg');
-
-    Sections := TStringList.Create();
-    try
-      IniFile.ReadSections(Sections);
-      for i := 0 to Sections.Count-1 do
-      begin
-        if (Pos(INPUT_BACKEND_SECTION_PREFIX, Sections[i]) <> 1) or
-           (Length(Sections[i]) <= Length(INPUT_BACKEND_SECTION_PREFIX)) then
-          continue;
-        Id := Copy(Sections[i], Length(INPUT_BACKEND_SECTION_PREFIX)+1, MaxInt);
-        LoadInputDeviceList(IniFile, Sections[i], Devices);
-        SetInputBackendConfig(Id, IniFile.ReadInteger(Sections[i], 'MicDelay', MicDelay), Devices);
-      end;
-    finally
-      Sections.Free;
-    end;
+  finally
+    Sections.Free;
   end;
 
   // unknown or not compiled-in values are handled (with a message) when the

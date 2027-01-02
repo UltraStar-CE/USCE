@@ -184,7 +184,7 @@ to clear the guard.
 | Key in `[Record]` | Values; default | What it does |
 | --- | --- | --- |
 | `AudioInput` | `SDL` on new installs, or a supported driver such as `PortAudio.ASIO` | Preferred driver. After a temporary fallback, a rescan retries it. |
-| `ConfigVersion` | `2` | USCE copies older assignments from `[Record]` into driver sections and keeps the original keys. Leave this value unchanged. |
+| `ConfigVersion` | `2` | Device assignments are stored per driver. Leave this value unchanged. |
 | `MicBoost` | `Off`, `+6dB`, `+12dB`, `+18dB`; `Off` | Amplifies microphone input. Check the system input level first. |
 | `Threshold` | `5%`, `10%`, `15%`, `20%`, `25%`, `30%`, `40%`, `60%`; `10%` | Minimum level for pitch detection. Lower values pick up quieter singing and more background noise. |
 
