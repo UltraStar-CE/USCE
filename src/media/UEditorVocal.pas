@@ -29,6 +29,7 @@ type
     FLineFailed: boolean;
     FLock: TRTLCriticalSection;
     FWake: PRTLEvent;
+    FLineRevision: QWord;
     FDecoder: IAudioDecoder;
     FJob, FAudio: TVocalJob;
     FProgress: integer;
@@ -171,6 +172,9 @@ begin
   try
     if FJob.Key <> Job.Key then
     begin
+      // Returning to A via B discards A's previous result even if the
+      // background scanner never saw B. The key alone cannot track this.
+      Inc(FLineRevision);
       FJob := Job;
       FLineFailed := false;
       FResult := Default(TVocalResult);
@@ -207,7 +211,8 @@ var
   Job: TVocalJob;
   Data: TVocalResult;
   Worker: TVocalWorker;
-  AudioKey, LineKey: UTF8String;
+  AudioKey: UTF8String;
+  LineRevision, HandledRevision: QWord;
   Scan: TVocalSamples;
   Cursor, N, Offset, Progress: integer;
   Foreground: boolean;
@@ -215,16 +220,14 @@ begin
   Cursor := 0;
   Progress := 0;
   AudioKey := '';
-  LineKey := '';
+  HandledRevision := 0;
   while not Terminated do
   begin
     EnterCriticalSection(FLock);
-    Foreground := LineKey <> FJob.Key;
+    LineRevision := FLineRevision;
+    Foreground := LineRevision <> HandledRevision;
     if Foreground then
-    begin
-      Job := FJob;
-      LineKey := Job.Key;
-    end
+      Job := FJob
     else
       Job := FAudio;
     LeaveCriticalSection(FLock);
@@ -274,10 +277,11 @@ begin
       EnterCriticalSection(FLock);
       if Foreground then
       begin
-        if FJob.Key = LineKey then
+        if FLineRevision = LineRevision then
         begin
           FResult := Data;
           FLineFailed := Length(Data.Pitch) = 0;
+          HandledRevision := LineRevision;
         end;
       end
       else if FAudio.Key = AudioKey then
@@ -293,7 +297,8 @@ begin
         EnterCriticalSection(FLock);
         if Foreground then
         begin
-          if FJob.Key = LineKey then FLineFailed := true;
+          HandledRevision := LineRevision;
+          if FLineRevision = LineRevision then FLineFailed := true;
         end
         else
         begin
