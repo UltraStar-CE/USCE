@@ -673,11 +673,17 @@ begin
       SDLK_P:
         if (SDL_ModState = KMOD_LCTRL) and not Repeated then VocalAction(false, true)
         else HandlePlaySentence(SDL_ModState);
-      SDLK_F9: if (SDL_ModState = 0) and not Repeated and Assigned(VocalAnalysis) then
+      SDLK_F9: if (SDL_ModState = 0) and not Repeated then
       begin
-        ShowVocalTiming := not ShowVocalTiming;
-        if ShowVocalTiming then Text[TextInfo].Text := Language.Translate('EDIT_TIMING_ON')
-        else Text[TextInfo].Text := Language.Translate('EDIT_TIMING_OFF');
+        if not ShowVocalTiming and
+          (not Assigned(VocalAnalysis) or not VocalRuntimeInstalled('wordsync4')) then
+          Text[TextInfo].Text := Language.Translate('EDIT_TIMING_UNAVAILABLE')
+        else
+        begin
+          ShowVocalTiming := not ShowVocalTiming;
+          if ShowVocalTiming then Text[TextInfo].Text := Language.Translate('EDIT_TIMING_ON')
+          else Text[TextInfo].Text := Language.Translate('EDIT_TIMING_OFF');
+        end;
       end;
       SDLK_F8: if not Repeated and ((SDL_ModState = 0) or (SDL_ModState = KMOD_LCTRL)) then
         VocalAction(SDL_ModState = KMOD_LCTRL, false);
