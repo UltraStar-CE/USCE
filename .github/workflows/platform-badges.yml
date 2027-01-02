@@ -2,14 +2,14 @@ name: Publish platform badges
 on:
   workflow_run:
     workflows: [Build]
-    branches: [main]
+    branches: ['gh-readonly-queue/main/**']
     types: [completed]
 permissions: {}
 concurrency: platform-badges
 jobs:
   publish:
     if: >-
-      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.event == 'merge_group' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 3

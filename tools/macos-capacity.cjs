@@ -13,7 +13,7 @@ async function onlyMacCapacityFailed({github, repo, jobs}) {
     if (named.get(prefix + name)?.conclusion !== 'success') return false;
   }
   const linuxArm = named.get(prefix + 'Build for Linux (ARM64)');
-  if (linuxArm && linuxArm.conclusion !== 'success') return false;
+  if (linuxArm?.conclusion !== 'success') return false;
   const macs = [named.get(arm), named.get(intel)].filter(Boolean);
   if (macs.some(job => !['cancelled', 'success'].includes(job.conclusion))) return false;
   const failed = platforms.filter(job => !['success', 'skipped'].includes(job.conclusion));

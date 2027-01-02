@@ -1,6 +1,10 @@
 name: Platform builds
 on:
   workflow_call:
+    outputs:
+      macos:
+        description: Native DMG built, validated and uploaded
+        value: ${{ jobs.build_mac.outputs.verified }}
     secrets:
       GETMAC_USAGE_TOKEN:
         required: false
@@ -26,6 +30,7 @@ jobs:
     steps:
       # Never expose the usage key to build steps or checked-out source.
       - id: quota
+        if: github.event_name != 'pull_request'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           USAGE_TOKEN: ${{ secrets.GETMAC_USAGE_TOKEN }}
@@ -64,8 +69,8 @@ jobs:
                 throw Error('Release builds require the default-branch source revision');
               }
             } else if (context.eventName === 'workflow_dispatch') {
-              if (context.ref !== 'refs/tags/ci-validation-v6' || process.env.USE_CACHES !== 'false') {
-                throw Error('Candidate builds require the protected ci-validation-v6 tag and disabled caches');
+              if (context.ref !== 'refs/tags/ci-validation-v7' || process.env.USE_CACHES !== 'false') {
+                throw Error('Candidate builds require the protected ci-validation-v7 tag and disabled caches');
               }
               const result = await github.rest.repos.getCommit({...context.repo, ref: process.env.BUILD_REF});
               sha = result.data.sha;
@@ -235,6 +240,9 @@ jobs:
           retention-days: 7
 
   build_mac:
+    if: github.event_name != 'pull_request'
+    outputs:
+      verified: ${{ steps.verified.outputs.ok }}
     needs: resolve
     name: Build for MacOS (${{ matrix.arch == 'arm64' && 'ARM' || 'x86' }})
     # Actions expressions have no modulo operator. Cover the initial run and 50 reruns.
@@ -338,6 +346,9 @@ jobs:
           path: USCE-mac-${{ env.MAC_ARTIFACT_ARCH }}-${{ env.versionName }}.dmg
           if-no-files-found: error
           retention-days: 7
+      - id: verified
+        run: echo 'ok=true' >> "$GITHUB_OUTPUT"
+
   build_linux:
     env:
       USCE_RELEASE_VERSION: ${{ inputs.release-version }}

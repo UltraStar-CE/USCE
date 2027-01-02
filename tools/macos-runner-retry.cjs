@@ -7,96 +7,27 @@ const gate = 'Check trailing whitespace';
 const waiting = 'Waiting for native macOS';
 const classifier = 'Identify native macOS allocation failure';
 
-function requiredGateBlocked(job) {
-  if (job.conclusion === 'skipped') return true;
-  if (job.conclusion !== 'failure' || !Array.isArray(job.steps)) return false;
-  const unsuccessful = job.steps.filter(step => !['success', 'skipped'].includes(step.conclusion));
-  return unsuccessful.length === 1 && unsuccessful[0].conclusion === 'failure' &&
-    unsuccessful[0].name === 'Require validation results';
+const queue = 'gh-readonly-queue/main/';
+
+function eligible(run, repository) {
+  return run?.event === 'merge_group' && run.path === '.github/workflows/main.yml' &&
+    run.head_repository?.id === repository.id && Number.isSafeInteger(repository.id) &&
+    Number.isSafeInteger(run.id) && run.id > 0 && /^[a-f0-9]{40}$/.test(run.head_sha) &&
+    run.head_branch?.startsWith(queue);
 }
 
-async function retryableRun({github, repo, jobs, event}) {
+async function retryableRun({github, repo, jobs}) {
   if (!await onlyMacCapacityFailed({github, repo, jobs})) return false;
   const other = jobs.filter(job => !job.name.startsWith('Platforms / '));
-  if (other.some(job => job.status !== 'completed')) return false;
-  const named = name => other.filter(job => job.name === name);
-  if (event === 'pull_request') {
-    for (const name of ['Select PR checks', 'Whitespace and bundled theme']) {
-      if (named(name).length !== 1 || named(name)[0].conclusion !== 'success') return false;
-    }
-    if (named(waiting).length) {
-      if (named(waiting).length !== 1 || named(waiting)[0].conclusion !== 'success' || named(gate).length ||
-          named(classifier).length !== 1 || named(classifier)[0].conclusion !== 'success') return false;
-    } else if (named(gate).length !== 1 || !requiredGateBlocked(named(gate)[0])) return false;
-  } else if (event !== 'push' || named(gate).some(job => job.conclusion !== 'skipped')) return false;
-  return other.every(job => job.name === gate || ['skipped', 'success'].includes(job.conclusion));
-}
-
-async function docsOnlyAdvance({github, repo}, built, tip) {
-  // Check each first-parent state: a code change followed by a revert can disappear
-  // from the overall diff. Bound the work on a long run of documentation updates.
-  for (let i = 0; i < 10 && /^[a-f0-9]{40}$/.test(tip); i++) {
-    const {data} = await github.rest.repos.compareCommitsWithBasehead({...repo, basehead: `${built}...${tip}`});
-    const head = data.commits?.at(-1); // Without pagination GitHub always includes the tip last.
-    if (data.status !== 'ahead' || data.base_commit?.sha !== built || data.merge_base_commit?.sha !== built ||
-        head?.sha !== tip || !Array.isArray(data.files) || !data.files.length || data.files.length >= 300 ||
-        !data.files.every(f => ['added', 'modified', 'removed'].includes(f.status) && !f.previous_filename &&
-          typeof f.filename === 'string' && (/^doc\/.+/.test(f.filename) || /\.(?:md|MD|rst)$/.test(f.filename)))) return false;
-    tip = head.parents?.[0]?.sha;
-    if (tip === built) return true;
-  }
-  return false;
-}
-
-async function latestMainPush({github, repo, core}, repository, now) {
-  if (repository?.default_branch !== 'main' || !Number.isSafeInteger(repository.id)) return;
-  const {data} = await github.rest.actions.listWorkflowRuns({...repo, workflow_id: 'main.yml',
-    event: 'push', branch: 'main', per_page: 1});
-  const run = data.workflow_runs[0];
-  if (dueAt(run, now) === undefined || run.event !== 'push' || run.path !== '.github/workflows/main.yml' || run.head_branch !== 'main' ||
-      !/^[a-f0-9]{40}$/.test(run.head_sha) || run.repository?.id !== repository.id || run.head_repository?.id !== repository.id) return;
-  // GitHub records the exact source revision of every called reusable workflow.
-  const prefix = `${repo.owner}/${repo.repo}/.github/workflows/platform-builds.yml@`;
-  const builds = (run.referenced_workflows || []).filter(w => w.path?.startsWith(prefix));
-  if (builds.length !== 1 || builds[0].ref !== 'refs/heads/main' || builds[0].sha !== run.head_sha ||
-      builds[0].path !== prefix + run.head_sha) return;
-  const getTip = async () => (await github.rest.repos.getBranch({...repo, branch: 'main'})).data.commit.sha;
-  const tip = await getTip();
-  if (tip === run.head_sha) return run;
-  try {
-    if (await docsOnlyAdvance({github, repo}, run.head_sha, tip) && await getTip() === tip) return run;
-  } catch (error) {
-    core.warning(`Could not verify documentation-only changes on main: ${error.message}`);
-  }
-}
-
-async function latestBuild({github, repo}, pr) {
-  if (pr.state !== 'open' || !pr.base?.ref || !pr.head.repo?.id || !/^[a-f0-9]{40}$/.test(pr.head.sha)) return;
-  const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {...repo, workflow_id: 'main.yml',
-    event: 'pull_request', head_sha: pr.head.sha, per_page: 100});
-  const platformPath = `${repo.owner}/${repo.repo}/.github/workflows/platform-builds.yml@`;
-  for (const run of runs.sort((a, b) => b.id - a.id)) {
-    if (run.head_repository?.id && run.head_repository.id !== pr.head.repo.id) continue;
-    if (run.head_branch && run.head_branch !== pr.head.ref) continue;
-    if (!run.head_repository?.id || !run.head_branch || run.head_sha !== pr.head.sha ||
-      run.path !== '.github/workflows/main.yml' || run.event !== 'pull_request') return;
-    const links = run.pull_requests || [];
-    const platforms = (run.referenced_workflows || []).filter(w => w.path?.startsWith(platformPath));
-    const numbers = [...links.map(link => link.number),
-      ...platforms.map(w => Number(/^refs\/pull\/(\d+)\/merge$/.exec(w.ref)?.[1]))];
-    const [number] = numbers;
-    if (!Number.isSafeInteger(number) || number <= 0 || numbers.some(n => n !== number)) return;
-    if (number !== pr.number) continue;
-    // The title is supplied by the PR workflow. Identify the latest run using GitHub's
-    // metadata first; never fall back to an older run if the latest cannot be verified.
-    if (platforms.length !== 1) return;
-    if (links.some(link => link.base?.ref !== pr.base.ref || link.head?.sha !== pr.head.sha ||
-      link.head?.repo?.id !== pr.head.repo.id || link.head?.ref !== pr.head.ref)) return;
-    const {sha, path} = platforms[0];
-    if (/^[a-f0-9]{40}$/.test(sha) && path === platformPath + sha &&
-      run.display_title === `PR #${pr.number} @ ${sha} -> ${pr.base.ref}`) return run;
-    return;
-  }
+  if (other.some(job => job.status !== 'completed' || !['success', 'skipped'].includes(job.conclusion))) return false;
+  // A failed required check evicts the candidate. Only retry while GitHub
+  // is waiting on the missing check for exactly this group.
+  return !other.some(job => job.name === gate) &&
+    ['Select PR checks', 'Whitespace and bundled theme', 'Automation / Check automation boundaries',
+      waiting, classifier].every(name => {
+      const matches = other.filter(job => job.name === name);
+      return matches.length === 1 && matches[0].conclusion === 'success';
+    });
 }
 
 function dueAt(run, now, completed) {
@@ -108,7 +39,7 @@ function dueAt(run, now, completed) {
   // Try each remaining Mac label once before falling back to scheduled backoff.
   if (completed) {
     if (run.id === completed.id && run.run_attempt === completed.run_attempt && run.run_attempt <= 2 &&
-        run.event === 'pull_request' && run.conclusion === 'failure') return updated;
+        run.event === 'merge_group' && run.conclusion === 'failure') return updated;
     return;
   }
   // A capacity miss typically consumes half of the 30-minute schedule already.
@@ -117,49 +48,34 @@ function dueAt(run, now, completed) {
 }
 
 async function recoverMacCapacity({github, context, core, now = Date.now}) {
-  const repo = context.repo;
-  const api = {github, repo, core};
+  const {repo, payload: {repository}} = context;
+  const {actions, git} = github.rest;
   const completed = context.eventName === 'workflow_run' ? context.payload.workflow_run : null;
-  if (context.eventName === 'workflow_run' && (!completed || completed.path !== '.github/workflows/main.yml' ||
-      completed.event !== 'pull_request' || !Number.isSafeInteger(completed.id))) return;
-  const pulls = await github.paginate(github.rest.pulls.list, {...repo, state: 'open', per_page: 100});
-  const due = [];
-  for (const pr of pulls) {
-    if (completed && pr.head?.sha !== completed.head_sha) continue;
-    const run = await latestBuild(api, pr);
-    const time = dueAt(run, now(), completed);
-    if (time !== undefined) due.push({pr, run, time});
-  }
-  let repository;
-  if (!completed) {
-    repository = (await github.rest.repos.get(repo)).data;
-    const main = await latestMainPush(api, repository, now());
-    const mainTime = dueAt(main, now());
-    if (mainTime !== undefined) due.push({run: main, time: mainTime});
-  }
-  due.sort((a, b) => a.time - b.time ||
-    Date.parse(a.run.updated_at) - Date.parse(b.run.updated_at) || a.run.id - b.run.id);
-
-  let retries = 0;
-  for (const {pr, run} of due) {
-    const target = pr ? `PR #${pr.number}` : 'main';
-    try {
-      // Include successful jobs retained from earlier attempts when only failed jobs were rerun.
-      const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun,
-        {...repo, run_id: run.id, filter: 'latest', per_page: 100});
-      if (!await retryableRun({...api, jobs, event: run.event})) continue;
-      const latest = pr ? await latestBuild(api, (await github.rest.pulls.get({...repo, pull_number: pr.number})).data)
-        : await latestMainPush(api, repository, now());
-      if (latest?.id !== run.id || latest.run_attempt !== run.run_attempt || dueAt(latest, now(), completed) === undefined) continue;
-      await github.rest.actions.reRunWorkflowFailedJobs({...repo, run_id: run.id});
-    } catch (error) {
-      // The PR/run may disappear, or someone may rerun it first.
-      if (![404, 409, 422].includes(error.status)) throw error;
-      core.warning(`Skipped ${target}, run ${run.id}: ${error.message}`);
-      continue;
-    }
-    core.info(`Retried unassigned native macOS build for ${target}, run ${run.id}, after attempt ${run.run_attempt}.`);
-    if (++retries === 3) break;
+  if (context.eventName !== 'schedule' &&
+      (context.eventName !== 'workflow_run' || !eligible(completed, repository))) return;
+  // Build concurrency is one. Never search backwards for a superseded candidate.
+  const latest = async () => {
+    const {data} = await actions.listWorkflowRuns({...repo, workflow_id: 'main.yml',
+      event: 'merge_group', per_page: 100});
+    return data.workflow_runs.find(run => run.head_branch?.startsWith(queue));
+  };
+  const run = await latest();
+  if (!eligible(run, repository) || dueAt(run, now(), completed) === undefined) return;
+  const jobs = await github.paginate(actions.listJobsForWorkflowRun,
+    {...repo, run_id: run.id, filter: 'latest', per_page: 100});
+  if (!await retryableRun({github, repo, jobs})) return;
+  const fresh = await latest();
+  if (fresh?.id !== run.id || fresh.run_attempt !== run.run_attempt ||
+      fresh.head_sha !== run.head_sha || fresh.head_branch !== run.head_branch ||
+      dueAt(fresh, now(), completed) === undefined) return;
+  try {
+    const {data: ref} = await git.getRef({...repo, ref: 'heads/' + run.head_branch});
+    if (ref.object.sha !== run.head_sha) return;
+    await actions.reRunWorkflowFailedJobs({...repo, run_id: run.id});
+    core.info('Retried unassigned native macOS build in queue run ' + run.id);
+  } catch (error) {
+    // The queue may already have moved on or the run was retried manually.
+    if (![404, 409, 422].includes(error.status)) throw error;
   }
 }
 

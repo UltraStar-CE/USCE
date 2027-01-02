@@ -66,13 +66,12 @@ async function previousPlatformBuild(github, context) {
           p.base.sha === pr.base.sha && p.base.ref === pr.base.ref) ||
         !run.referenced_workflows?.some(w => w.path === path && w.sha === sha &&
           w.ref === `refs/pull/${pr.number}/merge`)) continue;
-    // A capacity notice can make a workflow look successful. Require an
-    // actual native build and the final gate, never a skipped duplicate.
+    // Only the PR platforms are reusable. Merge groups always build from scratch.
     const jobs = await github.paginate(actions.listJobsForWorkflowRun, {
       ...repo, run_id: run.id, filter: 'latest', per_page: 100,
     });
     const required = ['Check trailing whitespace', 'Platforms / Resolve build source',
-      'Platforms / Build for Windows', 'Platforms / Build for MacOS (ARM)',
+      'Platforms / Build for Windows',
       'Platforms / Build for Linux', 'Platforms / Build for Linux (ARM64)'];
     if (required.every(name => {
       const job = workflowJob(jobs, name);

@@ -1,48 +1,8 @@
 name: Build
-run-name: "${{ github.event_name == 'pull_request' && format('PR #{0} @ {1} -> {2}', github.event.number, github.sha, github.base_ref) || format('Build {0}', github.sha) }}"
+run-name: "${{ github.event_name == 'pull_request' && format('PR #{0} @ {1} -> {2}', github.event.number, github.sha, github.base_ref) || format('Merge queue @ {0}', github.sha) }}"
 on:
-  push:
-    branches: [main]
-    paths:
-      # ci-build-paths:start
-      - "src/**"
-      - "test/**"
-      - "tools/**"
-      - ".github/workflows/**"
-      - ".github/actions/**"
-      - "dists/**"
-      - "installer/**"
-      - "icons/**"
-      - "res/**"
-      - "**/*.pas"
-      - "**/*.dpr"
-      - "**/*.lpr"
-      - "**/*.lpi"
-      - "**/*.inc"
-      - "**/*.c"
-      - "**/*.cpp"
-      - "**/*.h"
-      - "**/*.m"
-      - "**/*.mm"
-      - "**/*.rc"
-      - "**/*.res"
-      - "**/*.py"
-      - "**/*.sh"
-      - "**/*.cmake"
-      - "**/Makefile*"
-      - "configure.ac"
-      - "LICENSE"
-      - "VERSION"
-      - ".gitmodules"
-      - "!**/*.md"
-      - "!**/*.MD"
-      - "!**/*.rst"
-      - "!**/*.txt"
-      - "**/CMakeLists.txt"
-      - "release-plan.json"
-      - "themes.json"
-      - "!doc/**"
-      # ci-build-paths:end
+  merge_group:
+    types: [checks_requested]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 permissions:
@@ -57,7 +17,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       lint: ${{ steps.paths.outputs.lint }}
@@ -72,6 +31,14 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
+            if (context.eventName === 'merge_group') {
+              const group = context.payload.merge_group;
+              if (group.base_ref !== 'refs/heads/main' || group.head_sha !== context.sha)
+                throw Error('Unexpected merge group target or revision');
+              // Always test the complete queue candidate, including changes in main.
+              for (const check of ['lint', 'platforms', 'automation']) core.setOutput(check, true);
+              return;
+            }
             const {base, head} = context.payload.pull_request;
             // The merge checkout fetched both parents, including heads from forks.
             // Load the classifier and its path rules only from the event's base.
@@ -81,12 +48,11 @@ jobs:
             const required = requiredWorkflows(files);
             core.setOutput('lint', files.some(file => !file.startsWith('doc/')));
             let platforms = required.includes('main.yml');
-            // The base of this change does not yet have the lookup helper.
-            if (platforms && previousPlatformBuild && process.env.GITHUB_RUN_ATTEMPT === '1') {
+            if (platforms && process.env.GITHUB_RUN_ATTEMPT === '1') {
               try {
                 const previous = await previousPlatformBuild(github, context);
                 if (previous) {
-                  core.notice('Identical merge already built on all platforms in run ' + previous);
+                  core.notice('Identical PR revision already built in run ' + previous);
                   platforms = false;
                 }
               } catch {
@@ -108,8 +74,8 @@ jobs:
           fetch-depth: 0
       - name: Whitespace errors
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
         run: git -c core.whitespace=blank-at-eol diff --check --no-ext-diff "$BASE_SHA...$HEAD_SHA" -- . ':!src/lib' ':!src/webSDK'
       - name: Check packaging and branding
         run: |
@@ -149,14 +115,14 @@ jobs:
 
   platforms:
     needs: scope
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.scope.outputs.platforms == 'true') }}
+    if: needs.scope.outputs.platforms == 'true'
     name: Platforms
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/platform-builds.yml
     secrets:
-      GETMAC_USAGE_TOKEN: ${{ secrets.GETMAC_USAGE_TOKEN }}
+      GETMAC_USAGE_TOKEN: ${{ github.event_name == 'merge_group' && secrets.GETMAC_USAGE_TOKEN || '' }}
     with:
       ref: ${{ github.sha }}
       use-caches: true
@@ -165,7 +131,7 @@ jobs:
     name: Identify native macOS allocation failure
     needs: [scope, lint, automation, platforms]
     if: >-
-      ${{ always() && github.event_name == 'pull_request' &&
+      ${{ always() && github.event_name == 'merge_group' &&
           needs.scope.result == 'success' && needs.scope.outputs.platforms == 'true' &&
           (needs.platforms.result == 'failure' || needs.platforms.result == 'cancelled' || needs.platforms.result == 'abandoned') &&
           needs.scope.outputs.lint == 'true' && needs.lint.result == 'success' &&
@@ -198,24 +164,28 @@ jobs:
 
   gate:
     # Keep the protected check expected while GitHub has no native Mac.
-    # Even a skipped push job must have a different name from the PR gate.
     name: >-
-      ${{ github.event_name != 'pull_request' && 'Push build summary' ||
-          needs.capacity.result == 'success' && needs.capacity.outputs.waiting == 'true' && 'Waiting for native macOS' ||
+      ${{ needs.capacity.result == 'success' && needs.capacity.outputs.waiting == 'true' && 'Waiting for native macOS' ||
           'Check trailing whitespace' }}
     needs: [scope, lint, automation, platforms, capacity]
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    if: always()
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Require validation results
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
+          EVENT: ${{ github.event_name }}
           RESULTS: ${{ toJSON(needs) }}
         with:
           script: |
             const jobs = JSON.parse(process.env.RESULTS);
             if (jobs.scope.result !== 'success') throw Error('Could not determine required PR checks');
+            if (process.env.EVENT === 'merge_group') {
+              if (jobs.scope.outputs.platforms !== 'true') throw Error('Missing merge group checks');
+              if (jobs.platforms.result === 'success' && jobs.platforms.outputs?.macos !== 'true')
+                throw Error('Missing native macOS build');
+            }
             for (const name of ['lint', 'automation', 'platforms']) {
               const required = jobs.scope.outputs[name];
               const result = jobs[name].result;

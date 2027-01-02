@@ -68,3 +68,18 @@ test('PR scope ignores newer target changes and the checked-out test merge', () 
     fs.rmSync(cwd, {recursive: true, force: true});
   }
 });
+
+test('the queue builds the exact main candidate without PR output reuse', async () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/main.yml'), 'utf8');
+  const step = workflow.split('      - id: paths\n')[1].split('\n  lint:')[0];
+  const classify = new (async () => {}).constructor('context', 'core', step.split('          script: |\n')[1]);
+  const outputs = {};
+  const sha = 'a'.repeat(40);
+  const run = (base_ref, head_sha) => classify({
+    eventName: 'merge_group', sha, payload: {merge_group: {base_ref, head_sha}},
+  }, {setOutput(key, value) { outputs[key] = value; }});
+  await assert.rejects(run('refs/heads/main', 'b'.repeat(40)), /Unexpected merge group/);
+  await assert.rejects(run('refs/heads/other', sha), /Unexpected merge group/);
+  await run('refs/heads/main', sha);
+  assert.deepEqual(outputs, {lint: true, platforms: true, automation: true});
+});
