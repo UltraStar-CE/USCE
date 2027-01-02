@@ -43,6 +43,8 @@ interface
 
 {$I switches.inc}
 
+function VideoFrameDuration(Numerator, Denominator: integer): double;
+
 implementation
 
 uses
@@ -257,6 +259,16 @@ var
   PreferredCodecs: array of PAVCodec;
   PreferredCodecsParsed: boolean = false;
   Main10Formats: array[0..3] of TAVPixelFormat = (-1, -1, -1, -1);
+
+function VideoFrameDuration(Numerator, Denominator: integer): double;
+begin
+  if (Numerator <= 0) or (Denominator <= 0) then Exit(1 / 25);
+  Result := Denominator / Numerator;
+  // Some old DivX files report an inflated rate. Keep real high-frame-rate
+  // streams intact so the decoder and presentation clock use the same budget.
+  if Result < 1 / 240 then
+    while Result < 1 / 50 do Result := Result * 10;
+end;
 
 function IsMain10(Format: TAVPixelFormat): boolean;
 var
@@ -475,7 +487,6 @@ function TVideo_FFmpeg.Open(const FileName : IPath; const Media: TBytes = nil): 
 var
   errnum: Integer;
   AudioStreamIndex: integer;
-  r_frame_rate: cdouble;
   PossibleCodecs: array of PAVCodec;
   Codec, DefaultCodec, NativeCodec: PAVCodec;
   CodecID: TAVCodecID;
@@ -621,19 +632,7 @@ begin
     fAspect := fAspect * fCodecContext^.width /
                          fCodecContext^.height;
 
-  r_frame_rate := av_q2d(fStream^.r_frame_rate);
-
-  fFrameDuration := 1/r_frame_rate;
-
-  // hack to get reasonable framerate (for divx and others)
-  if (fFrameDuration < 0.02) then // 0.02 <-> 50 fps
-  begin
-    fFrameDuration := r_frame_rate;
-    while (fFrameDuration > 50) do
-      fFrameDuration := fFrameDuration/10;
-    fFrameDuration := 1/fFrameDuration;
-  end;
-
+  fFrameDuration := VideoFrameDuration(fStream^.r_frame_rate.num, fStream^.r_frame_rate.den);
   Log.LogInfo('Framerate: '+inttostr(floor(1/fFrameDuration))+'fps', 'TVideoPlayback_ffmpeg.Open');
 
   fTexWidth   := fCodecContext^.width;
