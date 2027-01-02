@@ -397,7 +397,7 @@ begin
   Retired := nil;
   LastRefreshMembershipChanged := false;
   if not RefreshReady then Exit;
-  fRefresh.Join;
+  fRefresh.WaitFor;
   try
     if fRefresh.Failure <> '' then Exit;
     NewList := TList.Create;

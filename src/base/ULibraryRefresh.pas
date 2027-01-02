@@ -6,7 +6,6 @@ type
   // Owns staged headers until the main thread accepts them. No menus, audio or GPU.
   TLibraryRefresh = class(TThread)
   private
-    JoinPending: boolean;
     Roots, FolderRoots, Skipped: TPathDynArray;
     procedure Scan(const Name: IPath);
     procedure ReadSong(const Name: IPath);
@@ -18,7 +17,6 @@ type
     DefaultEncoding: UTextEncoding.TEncoding;
     constructor Create(const Paths, LibraryRoots: TPathDynArray; Encoding: UTextEncoding.TEncoding; const Country: UTF8String);
     destructor Destroy; override;
-    procedure Join;
     function Covers(const Name: IPath): boolean;
     class function Key(const Name: IPath): string; static;
   end;
@@ -53,27 +51,17 @@ begin
   Seen.CaseSensitive := true;
   Failed := TStringList.Create;
   Start;
-  JoinPending := true;
 end;
-// Only the owner joins. Publishing and discarding both end in Destroy.
-procedure TLibraryRefresh.Join;
-begin
-  if not JoinPending then Exit;
-  WaitFor;
-  JoinPending := false;
-end;
-
 destructor TLibraryRefresh.Destroy;
 var I: integer;
 begin
-  Terminate;
-  Join;
+  // TThread waits for unfinished work and knows if PublishRefresh already joined it.
+  inherited Destroy;
   if Assigned(Entries) then
     for I := 0 to Entries.Count - 1 do Entries.Objects[I].Free;
   Entries.Free;
   Seen.Free;
   Failed.Free;
-  inherited;
 end;
 class function TLibraryRefresh.Key(const Name: IPath): string;
 begin
