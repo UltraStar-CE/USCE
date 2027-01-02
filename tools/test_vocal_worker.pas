@@ -18,10 +18,13 @@ begin
     SetLength(PCM, 48000*2);
     for I := 0 to High(PCM) do PCM[I] := 0.1 * Sin(2*Pi*440*(I div 2)/48000);
     Answer := W.Request(3, 48000, PCM);
-    if (Round(Answer[0]) <> 101) or (Abs(Answer[51]-33) > 0.1) then Halt(5);
+    if (Round(Answer[0]) <> 101) or (Abs(Answer[52]-33) > 0.1) then Halt(5);
+    Answer := W.Request(3, 48000, PCM, '0'#9'1'#9'test '#9'case');
+    if Round(Answer[1]) <> 6 then Halt(7);
+    WriteLn('WordSync inference OK');
     FillChar(PCM[0], Length(PCM)*SizeOf(Single), 0);
     Answer := W.Request(3, 48000, PCM);
-    if Answer[51] <> -100 then Halt(6);
+    if Answer[52] <> -100 then Halt(6);
     WriteLn('Editor contour OK');
   finally
     W.Free;
