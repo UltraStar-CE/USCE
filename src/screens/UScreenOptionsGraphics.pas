@@ -98,7 +98,6 @@ implementation
 
 uses
   UGraphic,
-  UCommandLine,
   UHelp,
   ULanguage,
   ULog,
@@ -435,7 +434,6 @@ begin
   begin
     Ini.DisplayRoles := WriteDisplayRoles(DisplayAssignments);
     Ini.DisplayRoleNames := DisplayNames;
-    Params.LegacyScreens := 0;
     DisplayRolesChanged := false;
   end;
   UGraphic.UpdateDisplayWindows;
