@@ -28,7 +28,7 @@ var Adapter: TRemoteRelayProtocol;
     Probe: TProbe;
     Data: TJSONData;
     I, Before: integer;
-    MediaPath: string; FileStream: TFileStream; Payload: RawByteString; Snapshot: TJSONObject;
+    CatalogId, MediaPath: string; FileStream: TFileStream; Payload: RawByteString; Snapshot: TJSONObject;
 
 procedure Relay(const Text: string);
 begin
@@ -500,6 +500,13 @@ begin
       'Sanitized current playlist items must reach clients');
     Assert(Adapter.Songs.Count = 1, 'Game library must feed generic song snapshot');
     Assert(Adapter.Songs.Id <> '', 'Song snapshot needs a stable content identity');
+    CatalogId := Adapter.Songs.Id;
+    Game('{"type":"song.select.state","searchActive":true,"visibleSongs":1,"results":[{"songId":8}]}');
+    Game('{"type":"song.select.state","searchActive":true,"visibleSongs":1,"results":[{"songId":9}]}');
+    Assert(Adapter.Songs.Id = CatalogId, 'Local filters must not invalidate catalog pagination');
+    Relay('{"type":"song.state.request"}');
+    Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Arrays['results'].Objects[0].Get('songId', -1) = 9,
+      'A second filter with the same count must replace the cached results');
     Game('{"type":"song.select.state","selectedSongId":8}');
     Relay('{"type":"song.state.request"}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Arrays['playlistItems'].Count = 1,
@@ -612,9 +619,17 @@ begin
           Assert(Snapshot.Arrays['rounds'].Objects[0].Arrays['players'].Objects[1].Get('scoreTotal', 0) = 4000);
       end;
     Assert(Assigned(Snapshot), 'Reconnect must contain the result journal');
+    Game('{"type":"song.library","library":[{"songId":4},{"songId":9}],"playlistItems":[{"songId":4},{"songId":9}],"curPlaylist":-1}');
+    Game('{"type":"song.select.state","playlists":[{"index":0,"name":"Edited","items":[{"songId":9}]}],"playlistItems":[{"songId":9,"audioPath":"private.wav"}],"curPlaylist":0}');
     Before := Probe.Sent.Count;
     Game('{"type":"input.state","inputs":[],"playerColors":["#123456","#ABCDEF"]}');
     Assert(TJSONObject(Probe.Sent.Items[Before]).Get('type', '') = 'api.state');
+    Assert(Probe.Sent.Objects[Before].Get('curPlaylist', -1) = 0);
+    Assert(Probe.Sent.Objects[Before].Arrays['playlists'].Objects[0].Get('name', '') = 'Edited');
+    Assert(Probe.Sent.Objects[Before].Arrays['playlistItems'].Count = 1);
+    Assert(Probe.Sent.Objects[Before].Arrays['playlistItems'].Objects[0].Get('songId', -1) = 9,
+      'A color update must not restore a removed item from the last catalog snapshot');
+    Assert(Pos('private', Probe.Sent.Objects[Before].AsJSON) = 0);
     Assert(TJSONObject(Probe.Sent.Items[Before]).Arrays['playerColors'].Strings[1] = '#ABCDEF');
     Before := Probe.Sent.Count;
     Game('{"type":"input.state","inputs":[],"playerColors":["#123456","#ABCDEF"]}');

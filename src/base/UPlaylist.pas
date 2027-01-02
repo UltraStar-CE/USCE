@@ -432,22 +432,36 @@ end;
 function TPlayListManager.ApplyPlayList(Index: Integer): Boolean;
 var
   I, SongIdx: Integer;
+
+  function FixedOrderApplied: Boolean;
+  var
+    Item, NextID, ID: Integer;
+  begin
+    Result := SongOrderDirty and (CurPlaylist = Index) and Playlists[Index].FixedOrder;
+    if not Result then Exit;
+    // ApplyPlaylistOrder puts each available song first, in playlist order.
+    // A search changes visibility only. An edit may have changed the order.
+    NextID := 0;
+    for Item := 0 to High(Playlists[Index].Items) do
+    begin
+      ID := Playlists[Index].Items[Item].SongID;
+      if ID < NextID then Continue; // unavailable or already seen
+      if ID <> NextID then Exit(False);
+      Inc(NextID);
+    end;
+  end;
 begin
   Result := False;
 
   if (Index < 0) or (Index > High(PlayLists)) then
     Exit;
 
-  RestoreSongOrder;
-
-  if Playlists[Index].FixedOrder then
+  if not FixedOrderApplied then
   begin
-    ApplyPlaylistOrder(Index);
-  end
-  else
-    SongOrderDirty := False;
-
-  ScreenSong.SyncCoversToSongs;
+    RestoreSongOrder;
+    if Playlists[Index].FixedOrder then ApplyPlaylistOrder(Index);
+    ScreenSong.SyncCoversToSongs;
+  end;
 
   //Hide all Songs
   for I := 0 to high(CatSongs.Song) do
@@ -1153,6 +1167,7 @@ begin
   end;
 
   CatSongs.Song[NewIndex] := SongRef;
+  Inc(CatSongs.CatalogRevision);
   for P := 0 to High(Playlists) do
     for Item := 0 to High(Playlists[P].Items) do
     begin

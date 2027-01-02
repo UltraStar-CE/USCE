@@ -4,7 +4,7 @@ unit URemoteSongLibrary;
 {$IFDEF FPC}{$MODE Delphi}{$H+}{$ENDIF}
 interface
 uses UPath, USong;
-function RemoteSongToJson(const SongIndex: integer): string;
+function RemoteSongToJson(const SongIndex: integer; Catalog: boolean = false): string;
 function RemoteSongLibraryJson: string;
 function RemotePlaylistFieldsJson: string;
 procedure SelectRemoteAudio(const Item: TSong; var AudioPath: IPath; var AudioSource: UTF8String);
@@ -60,7 +60,7 @@ begin
   if not CoverFileAvailable(Result) then Result := '';
 end;
 
-function RemoteSongToJson(const SongIndex: integer): string;
+function RemoteSongToJson(const SongIndex: integer; Catalog: boolean): string;
 var
   Item: TSong;
   AudioPath: IPath;
@@ -102,7 +102,9 @@ begin
     ',"language":"' + RemoteJsonEscape(Item.Language) + '"' +
     ',"tags":"' + RemoteJsonEscape(Item.Tags) + '"' +
     ',"searchText":"' + RemoteJsonEscape(SearchText) + '"' +
-    ',"visible":' + BoolJson(Item.Visible) +
+    // Catalog pages contain every available song. Only live selection
+    // state reflects the local view, including the current search.
+    ',"visible":' + BoolJson(Catalog or Item.Visible) +
     ',"category":' + BoolJson(Item.Main) +
     ',"duet":' + BoolJson(Item.isDuet) +
     ',"previewStart":' + StringReplace(FloatToStr(Item.PreviewStart), ',', '.', []) +
@@ -123,7 +125,7 @@ begin
         if Assigned(CatSongs.Song[I]) and (not CatSongs.Song[I].Main) then
         begin
           if Sent > 0 then Stream.WriteString(',');
-          Stream.WriteString(RemoteSongToJson(I));
+          Stream.WriteString(RemoteSongToJson(I, true));
           Inc(Sent);
         end;
     Stream.WriteString(']');

@@ -2,7 +2,8 @@ program PlaylistMissingTest;
 {$mode Delphi}{$codepage utf8}
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, UPath, UPathUtils, USong, USongs, UPlaylist, ULog, URemoteSongLibrary, fpjson, jsonparser;
+  SysUtils, UPath, UPathUtils, USong, USongs, UPlaylist, ULog, URemoteSongLibrary, fpjson, jsonparser,
+  UGraphic, UThemes, UScreenSong, UMenuText, UMenuStatic;
 
 var
   Snapshot: TJSONObject;
@@ -12,6 +13,36 @@ var
 procedure Check(OK: boolean; const Msg: string);
 begin
   if not OK then raise Exception.Create(Msg);
+end;
+
+procedure CheckFixedOrderSearch;
+var Revision: QWord;
+begin
+  Theme := TTheme(TTheme.NewInstance);
+  ScreenSong := TScreenSong(TScreenSong.NewInstance);
+  SetLength(ScreenSong.Text, 1);
+  SetLength(ScreenSong.Statics, 1);
+  ScreenSong.Text[0] := TText(TText.NewInstance);
+  ScreenSong.Statics[0] := TStatic(TStatic.NewInstance);
+  try
+    Revision := CatSongs.CatalogRevision;
+    Check(PlaylistMan.ApplyPlaylist(0), 'Apply fixed order');
+    Check((CatSongs.CatalogRevision > Revision) and (CatSongs.Song[0].Title = 'Three'),
+      'A real reorder must replace the remote catalog');
+    Revision := CatSongs.CatalogRevision;
+    CatSongs.Song[0].Visible := false;
+    CatSongs.ResetVisibleIndexCache;
+    Check(PlaylistMan.ApplyPlaylist(0), 'Restore playlist after search');
+    Check(CatSongs.Song[0].Visible and (CatSongs.VisibleSongs = 2), 'All available items visible again');
+    Check(CatSongs.CatalogRevision = Revision, 'Clearing a search must preserve catalog IDs');
+  finally
+    ScreenSong.Text[0].FreeInstance;
+    ScreenSong.Statics[0].FreeInstance;
+    ScreenSong.FreeInstance;
+    ScreenSong := nil;
+    Theme.FreeInstance;
+    Theme := nil;
+  end;
 end;
 
 procedure AddSong(const Title: UTF8String);
@@ -104,6 +135,7 @@ begin
         Check(Items[0].SongID = Ord(Order <> psoEdition), 'Sort compares available songs by field');
       end;
     end;
+    CheckFixedOrderSearch;
   finally
     FreeAndNil(PlaylistMan);
     for I := 0 to High(CatSongs.Song) do CatSongs.Song[I].Free;
