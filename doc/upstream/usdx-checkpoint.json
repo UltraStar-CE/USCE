@@ -1,97 +1,154 @@
 {
   "repository": "UltraStar-Deluxe/USDX",
   "branch": "master",
-  "from": "1931780367dc63962ec1b4133f71847c86875548",
-  "sha": "0e8d46d430f14a6e222c339a05d40290bb1d0b72",
+  "from": "0e8d46d430f14a6e222c339a05d40290bb1d0b72",
+  "sha": "5597d830b14af62538560f80da5e1ce960c4d368",
   "meaning": "Assessed upstream tip, not a claim that changes have been incorporated",
-  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/1931780367dc63962ec1b4133f71847c86875548...0e8d46d430f14a6e222c339a05d40290bb1d0b72",
+  "comparison": "https://github.com/UltraStar-Deluxe/USDX/compare/0e8d46d430f14a6e222c339a05d40290bb1d0b72...5597d830b14af62538560f80da5e1ce960c4d368",
   "commits": [
     {
-      "sha": "e02823edb0bcc6dc1bdefa285359a91040fbc388",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e02823edb0bcc6dc1bdefa285359a91040fbc388",
-      "authoredAt": "2026-12-23T19:06:19Z",
-      "subject": "fix(#1547): resolve relative paths on the command line from the start directory"
+      "sha": "3e776ceea25a3b9e2e08792e9272f964331762db",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3e776ceea25a3b9e2e08792e9272f964331762db",
+      "authoredAt": "2026-12-09T22:47:00Z",
+      "subject": "feat(#556): video decoding in GPU"
     },
     {
-      "sha": "20373f610d50cbebf496d926529c855c2035559c",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/20373f610d50cbebf496d926529c855c2035559c",
-      "authoredAt": "2026-12-28T20:17:46Z",
-      "subject": "Fix typos in German translations"
+      "sha": "e0adbaf632918f782d6a4c85e2db026f95c803bd",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e0adbaf632918f782d6a4c85e2db026f95c803bd",
+      "authoredAt": "2026-12-10T00:04:31Z",
+      "subject": "feat(video): convert video frames from YUV to RGB on the GPU"
     },
     {
-      "sha": "f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/f197355d6e96051cd31d2ae5b7ac4fe5ef8e626d",
-      "authoredAt": "2026-12-29T04:32:23Z",
-      "subject": "CI: restrict GITHUB_TOKEN to read-only"
+      "sha": "ddc8b3967f468d1293d2896b665feafe4679e55f",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ddc8b3967f468d1293d2896b665feafe4679e55f",
+      "authoredAt": "2026-12-10T00:39:22Z",
+      "subject": "fix(video): use the video's colour space and range on the GPU"
     },
     {
-      "sha": "b91809872acb8feed396691b77d1623ff87c1362",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/b91809872acb8feed396691b77d1623ff87c1362",
-      "authoredAt": "2026-12-30T13:43:18Z",
-      "subject": "Merge pull request #1559 from Supergecki/patch-1"
+      "sha": "a575c0d3941589848d578d0a6b436114201f7164",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a575c0d3941589848d578d0a6b436114201f7164",
+      "authoredAt": "2026-12-25T23:00:59Z",
+      "subject": "build: enable VA-API and NVDEC in the FFmpeg builds"
     },
     {
-      "sha": "3462f9700d00c98fc9552ef093ad8e80ac54512a",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/3462f9700d00c98fc9552ef093ad8e80ac54512a",
-      "authoredAt": "2026-12-30T13:45:35Z",
-      "subject": "Merge pull request #1549 from UltraStar-Deluxe/fix/1547-relative-song-path"
+      "sha": "e5aebe510e950de2611d755f7bcccc4e40145b93",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e5aebe510e950de2611d755f7bcccc4e40145b93",
+      "authoredAt": "2026-12-25T23:02:26Z",
+      "subject": "refactor(video): require the YUV shader and clean up the YUV code"
     },
     {
-      "sha": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/0e7da81992454a1a8ca91443a7f9e0c01ba42470",
-      "authoredAt": "2026-12-30T14:00:45Z",
-      "subject": "Merge pull request #1568 from neuronacrea/ci/read-only-token"
+      "sha": "b8534faecc29b1b24bcf725a0ab9a88b0d409558",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/b8534faecc29b1b24bcf725a0ab9a88b0d409558",
+      "authoredAt": "2026-12-10T14:08:22Z",
+      "subject": "refactor(video): split GetFrame into FFmpeg and texture upload parts"
     },
     {
-      "sha": "4b68e2e987b7cbbae45357235412cf6b0dee2fce",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4b68e2e987b7cbbae45357235412cf6b0dee2fce",
-      "authoredAt": "2026-12-19T13:56:14Z",
-      "subject": "fix indentation"
+      "sha": "8f802177784275f6b764dfb483d41bdaa10819c2",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/8f802177784275f6b764dfb483d41bdaa10819c2",
+      "authoredAt": "2026-12-10T14:08:22Z",
+      "subject": "refactor(video): move FFmpeg decoding into its own unit"
     },
     {
-      "sha": "8817a854b6e7bdc647e6def05db49e82509c8718",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/8817a854b6e7bdc647e6def05db49e82509c8718",
-      "authoredAt": "2026-12-30T17:21:16Z",
-      "subject": "Merge pull request #1538 from UltraStar-Deluxe/fix-indentation"
+      "sha": "4e379a956c534933992d245fe37b0db7e6183b19",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/4e379a956c534933992d245fe37b0db7e6183b19",
+      "authoredAt": "2026-12-10T14:08:22Z",
+      "subject": "refactor(video): move the hardware frame download into UVideoHWDecode"
     },
     {
-      "sha": "b8bee675e3ef1c881d91d300e2101463e3b1b7ae",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/b8bee675e3ef1c881d91d300e2101463e3b1b7ae",
-      "authoredAt": "2026-12-12T15:20:30Z",
-      "subject": "remove lyricengine variables that are used exactly once"
+      "sha": "ba8ad1b85400737eef189d6aef68e5792410d143",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/ba8ad1b85400737eef189d6aef68e5792410d143",
+      "authoredAt": "2026-12-10T14:08:22Z",
+      "subject": "feat(video): decode videos in a background thread"
     },
     {
-      "sha": "0e8d46d430f14a6e222c339a05d40290bb1d0b72",
-      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/0e8d46d430f14a6e222c339a05d40290bb1d0b72",
-      "authoredAt": "2026-12-31T03:12:45Z",
-      "subject": "Merge pull request #1529 from UltraStar-Deluxe/unnecessary-lyricengine-assignment"
+      "sha": "a750d7c866d612e234590533da0b8a508871751d",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/a750d7c866d612e234590533da0b8a508871751d",
+      "authoredAt": "2026-12-10T14:08:22Z",
+      "subject": "refactor(video): fix outdated SetPosition comments and drop an unused unit"
+    },
+    {
+      "sha": "e942c93222bce1ee971d69c1e8ec9e7b1affcf34",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/e942c93222bce1ee971d69c1e8ec9e7b1affcf34",
+      "authoredAt": "2026-12-10T14:08:22Z",
+      "subject": "fix(video): wait for the first frame and fix review findings in the decoder"
+    },
+    {
+      "sha": "d664de1122b5314cee5a7cb5605d9b33a3e87bd8",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/d664de1122b5314cee5a7cb5605d9b33a3e87bd8",
+      "authoredAt": "2026-12-10T18:21:42Z",
+      "subject": "fix(video): keep the cover until the preview video has its first frame"
+    },
+    {
+      "sha": "6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/6516391eb06a295d36eb7b27f3996a61cbb5e9a4",
+      "authoredAt": "2026-12-10T19:35:28Z",
+      "subject": "feat(video): log when the decoder rejects many packets in a row"
+    },
+    {
+      "sha": "8a04d7a178607af2739fd21e89d169ad40223319",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/8a04d7a178607af2739fd21e89d169ad40223319",
+      "authoredAt": "2026-12-30T17:17:13Z",
+      "subject": "fix(video): don't show the old frame when the video is switched on again"
+    },
+    {
+      "sha": "26a20dc4a66481d5f6e454aca6e16de39c3c7993",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/26a20dc4a66481d5f6e454aca6e16de39c3c7993",
+      "authoredAt": "2026-12-31T03:47:57Z",
+      "subject": "fix(#1574): show the score screen after Hold the Line and Hold the Blind"
+    },
+    {
+      "sha": "eedcadfc6fbb04785c7f6f21cabcd23d8a0d60cc",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/eedcadfc6fbb04785c7f6f21cabcd23d8a0d60cc",
+      "authoredAt": "2026-12-31T04:00:08Z",
+      "subject": "Merge pull request #1521 from UltraStar-Deluxe/feat/556-hw-video-decoding"
+    },
+    {
+      "sha": "26c9391584ca2feff74bb147bb9124cb83a4d4af",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/26c9391584ca2feff74bb147bb9124cb83a4d4af",
+      "authoredAt": "2026-12-31T04:00:08Z",
+      "subject": "Merge pull request #1522 from UltraStar-Deluxe/feat/video-decode-thread"
+    },
+    {
+      "sha": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "url": "https://github.com/UltraStar-Deluxe/USDX/commit/5597d830b14af62538560f80da5e1ce960c4d368",
+      "authoredAt": "2026-12-31T12:09:50Z",
+      "subject": "Merge pull request #1576 from UltraStar-Deluxe/fix/1574-hold-the-line"
     }
   ],
   "assessment": {
     "assessedAt": "2027-01-02",
-    "assessedAgainst": "c118bbf0d7edb445f16d44320172a824c67787e0",
+    "assessedAgainst": "f661f9ccdd14490f8a4801ca9d916008b112485e",
     "outcomes": {
-      "e02823edb0bc": "Merged in #635 with USCE handling for repeated song paths and score files.",
-      "20373f610d50": "German About translations already use the correct USCE product name.",
-      "f197355d6e96": "The USCE main workflow already defaults to read-only contents.",
-      "b91809872acb": "Clean merge of the assessed parent changes. No separate port.",
-      "3462f9700d00": "Clean merge of the assessed parent changes. No separate port.",
-      "0e7da8199245": "Clean merge of the assessed parent changes. No separate port.",
-      "4b68e2e987b7": "Already reachable from USCE main. Theme rectangle assignments use the correct indentation.",
-      "8817a854b6e7": "Clean merge of the assessed parent changes. No separate port.",
-      "b8bee675e3ef": "USCE already draws lyrics directly without the redundant locals.",
-      "0e8d46d430f1": "Clean merge of the assessed parent changes. No separate port."
+      "3e776ceea25a": "#558 includes hardware decoding. Verify device fallback before landing.",
+      "e0adbaf63291": "#558 includes YUV conversion in the renderer.",
+      "ddc8b3967f46": "#558 includes video range and color matrix handling.",
+      "a575c0d39415": "#558 includes the VA-API and NVDEC build changes.",
+      "e5aebe510e95": "Keep the RGB fallback in #558 for systems without a usable YUV shader.",
+      "b8534faecc29": "Worker separates uploads already.",
+      "8f8021777842": "Separate decoder unit unnecessary with existing worker.",
+      "4e379a956c53": "Hardware download stays in the USCE decoder in #558, including Main10 handling.",
+      "ba8ad1b85400": "USCE already has a playback worker. Keep one worker in #558.",
+      "a750d7c866d6": "Cleanup for different upstream decoder.",
+      "e942c93222bc": "First-frame and seek behavior belongs to #558. Packet cleanup on the EOF paths landed in #560.",
+      "d664de1122b5": "USCE #461 already keeps the preview cover until a frame is available.",
+      "6516391eb06a": "#558 handles repeated packet rejection with software retry.",
+      "8a04d7a17860": "USCE #674 already waits for a fresh frame on resume with FFmpeg and libmpv. Preserve both paths in #558.",
+      "26a20dc4a664": "Only the Lua Hold the Line and Blind callbacks changed. USCE uses UPartyLegacyRules.Advance and UParty.EndSong, without those callbacks.",
+      "eedcadfc6fbb": "Clean merge of the assessed parent changes. No separate port.",
+      "26c9391584ca": "Clean merge of the assessed parent changes. No separate port.",
+      "5597d830b14a": "Merge of the two Lua script changes in UltraStar-Deluxe/USDX#1576. No additional code change."
     },
     "sources": [
-      "https://github.com/UltraStar-Deluxe/USDX/compare/1931780367dc63962ec1b4133f71847c86875548...0e8d46d430f14a6e222c339a05d40290bb1d0b72",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1549",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1559",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1568",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1538",
-      "https://github.com/UltraStar-Deluxe/USDX/pull/1529"
+      "https://github.com/UltraStar-Deluxe/USDX/compare/0e8d46d430f14a6e222c339a05d40290bb1d0b72...5597d830b14af62538560f80da5e1ce960c4d368",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1521",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1522",
+      "https://github.com/UltraStar-Deluxe/USDX/pull/1576"
     ],
     "evidence": [
-      "https://github.com/UltraStar-CE/USCE/pull/635"
+      "https://github.com/UltraStar-CE/USCE/pull/461",
+      "https://github.com/UltraStar-CE/USCE/pull/558",
+      "https://github.com/UltraStar-CE/USCE/pull/560",
+      "https://github.com/UltraStar-CE/USCE/pull/674"
     ]
   }
 }
