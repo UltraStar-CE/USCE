@@ -226,7 +226,10 @@ rebuild: clean_obj
 # builds and renders debugging difficult (because FPC uses outdated
 # .ppu/.o data of files that have been changed).
 .PHONY: build
-build: $(USCE_BIN) vocal-worker
+build: $(USCE_BIN)
+ifeq (@BUILD_VOCAL_WORKER@,yes)
+build: vocal-worker
+endif
 
 VOCAL_BUILD := $(USCE_BUILD_DIR)/vocals
 ifeq ($(PPLATFORM),darwin)

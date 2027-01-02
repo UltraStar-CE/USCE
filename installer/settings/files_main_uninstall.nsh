@@ -183,8 +183,12 @@
 
  Delete "$INSTDIR\vocal-runtime\usce-vocals.exe"
  Delete "$INSTDIR\vocal-runtime\onnxruntime.dll"
+ !if /FileExists "..\game\vocal-runtime\vocalsplit.onnx"
  Delete "$INSTDIR\vocal-runtime\vocalsplit.onnx"
+ !endif
+ !if /FileExists "..\game\vocal-runtime\wordsync4.onnx"
  Delete "$INSTDIR\vocal-runtime\wordsync4.onnx"
+ !endif
  Delete "$INSTDIR\vocal-runtime\ONNX-LICENSE"
  Delete "$INSTDIR\vocal-runtime\ThirdPartyNotices.txt"
  Delete "$INSTDIR\vocal-runtime\VOCALSPLIT-LICENSE"
