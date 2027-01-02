@@ -9,12 +9,99 @@ import unittest
 
 
 class SyncerTests(unittest.TestCase):
+    def test_full_likes_page_requires_another_request(self):
+        fpc = os.environ.get('USCE_FPC') or shutil.which('fpc')
+        if not fpc:
+            self.skipTest('Free Pascal is not installed')
+        source = (Path(__file__).resolve().parents[1] / 'src/base/USyncerWeb.pas').read_text(encoding='utf-8')
+        start = source.index('function ReadLikeButtons(')
+        end = source.index('\nend;', source.index('procedure TSyncerClient.ReadLikes(', start))
+        probe = r'''program Probe; {$mode Delphi}{$H+}{$C+}
+uses SysUtils, StrUtils, Classes, fpjson, jsonparser;
+type
+  TFPHTTPClient = class
+    ConnectTimeout, IOTimeout, Total, Pages: integer;
+    procedure Get(const URL: string; Body: TMemoryStream);
+  end;
+  TPath = class
+    function Append(Name: string): TPath;
+    function ToUTF8: UTF8String;
+  end;
+  TSyncerClient = class
+    FAddress: string;
+    FLocal: array[0..0] of record Folder: TPath; Filename, Artist, Title: string; end;
+    Terminated, Succeeded: boolean;
+    Likes: TStringList;
+    procedure ReadLikes(Client: TFPHTTPClient; Body: TMemoryStream);
+  end;
+var HTTP: TFPHTTPClient; Syncer: TSyncerClient; Stream: TMemoryStream; N: integer;
+function TPath.Append(Name: string): TPath;
+begin Result := Self; end;
+function TPath.ToUTF8: UTF8String;
+begin Result := 'last.txt'; end;
+function ChartID(Folder: TPath; Filename: string): Int64;
+begin Result := HTTP.Total; end;
+function SyncerChartNameKey(const Artist, Title: UTF8String): UTF8String;
+begin Result := Artist + Title; end;
+procedure TFPHTTPClient.Get(const URL: string; Body: TMemoryStream);
+var First, ID: integer; HTML: boolean; S: string;
+begin
+  HTML := Pos('/fragments/songs?', URL) > 0;
+  First := StrToInt(Copy(URL, Pos('&offset=', URL) + 8, MaxInt)) + 1;
+  if HTML then Inc(Pages) else S := '[';
+  for ID := First to First + 99 do
+  begin
+    if ID > Total then Break;
+    if HTML then S := S + '<button data="/fragments/songs/' + IntToStr(ID) + '/like">Like 2</button>'
+    else
+    begin
+      if ID > First then S := S + ',';
+      S := S + '{"song_id":' + IntToStr(ID) + ',"title":"' + IntToStr(ID) + '"}';
+    end;
+  end;
+  if not HTML then S := S + ']';
+  if S <> '' then Body.WriteBuffer(S[1], Length(S));
+end;
+''' + source[start:end + 5] + r'''
+begin
+  HTTP := TFPHTTPClient.Create;
+  Stream := TMemoryStream.Create;
+  Syncer := TSyncerClient.Create;
+  Syncer.FLocal[0].Folder := TPath.Create;
+  Syncer.Likes := TStringList.Create;
+  for N := 1999 to 2001 do
+  begin
+    HTTP.Total := N;
+    HTTP.Pages := 0;
+    Syncer.FLocal[0].Title := IntToStr(N);
+    Syncer.Likes.Clear;
+    Syncer.Succeeded := false;
+    Syncer.ReadLikes(HTTP, Stream);
+    Assert(Syncer.Succeeded, 'Could not load ' + IntToStr(N) + ' liked songs');
+    Assert(HTTP.Pages = N div 100 + 1);
+    Assert((Syncer.Likes.Count = 1) and (PtrInt(Syncer.Likes.Objects[0]) = 2));
+  end;
+  Syncer.Likes.Free;
+  Syncer.FLocal[0].Folder.Free;
+  Syncer.Free;
+  Stream.Free;
+  HTTP.Free;
+end.
+'''
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / 'probe.pas').write_text(probe, encoding='utf-8')
+            subprocess.run([fpc, '-Ciro', 'probe.pas'], cwd=path, check=True)
+            exe = path / ('probe.exe' if os.name == 'nt' else 'probe')
+            subprocess.run([str(exe)], cwd=path, check=True, timeout=10)
+
     def test_auto_port_and_query(self):
         fpc = os.environ.get('USCE_FPC') or shutil.which('fpc')
         if not fpc:
             self.skipTest('Free Pascal is not installed')
         base = Path(__file__).resolve().parents[1] / 'src/base'
         source = (base / 'USyncerWeb.pas').read_text(encoding='utf-8')
+        dialog = (base.parent / 'screens/UScreenSongJumpto.pas').read_text(encoding='utf-8')
         songs = (base / 'USongs.pas').read_text(encoding='utf-8')
         probe = '''program Probe; {$mode Delphi}{$H+}
 {$IFDEF DARWIN}{$linkframework CoreFoundation}{$ENDIF}
@@ -29,7 +116,8 @@ var FRows: TSongFilterRows; Queries: TStringList; Kind: TSongFilter;
     Domain: UTF8String;
     App, Key, Folder: CFStringRef;
 {$ENDIF}
-''' + source[source.index('function LoggedPort'):source.index('function ConfiguredSyncerPort')] + \
+''' + dialog[dialog.index('procedure RemoveSyncerLikes('):dialog.index('procedure TScreenSongJumpto.ChoosePreset(')] + \
+            source[source.index('function LoggedPort'):source.index('function ConfiguredSyncerPort')] + \
             (source[source.index('function ConfiguredSyncerPort'):source.index('function TResponseBuffer.Write')]
              if sys.platform.startswith('linux') else '') + \
             source[source.index('  procedure SearchQueries('):source.index('  function MatchesFields:')] + '''
@@ -78,6 +166,18 @@ begin
   SearchQueries(Queries);
   if (Queries.Count <> 1) or (Queries[0] <> '1999') then Halt(14);
   Queries.Free;
+  SetLength(FRows, 4);
+  FRows[0].Kind := fltSyncerLikes;
+  FRows[1].Kind := fltTitle; FRows[1].Query := 'Moon';
+  FRows[2].Kind := fltSyncerLikes;
+  FRows[3].Kind := fltYear; FRows[3].Query := '2000';
+  RemoveSyncerLikes(FRows);
+  if (Length(FRows) <> 2) or (FRows[0].Kind <> fltTitle) or (FRows[0].Query <> 'Moon') or
+     (FRows[1].Kind <> fltYear) or (FRows[1].Query <> '2000') then Halt(18);
+  SetLength(FRows, 1);
+  FRows[0].Kind := fltSyncerLikes;
+  RemoveSyncerLikes(FRows);
+  if (Length(FRows) <> 1) or (FRows[0].Kind <> fltAll) or (FRows[0].Query <> '') then Halt(19);
   if SyncerChartNameKey('  GuNs N' + #39 + ' Roses', 'Test [DUET]') <>
     SyncerChartNameKey(UTF8Encode('Guns N' + #$2019 + ' Roses'), 'test') then Halt(15);
   if SyncerChartNameKey('A', UTF8Encode(#96#$00B4#$2032#$2018)) <>
@@ -110,10 +210,10 @@ end.
             exe = path / ('probe.exe' if os.name == 'nt' else 'probe')
             env = dict(os.environ, HOME=temp, LOCALAPPDATA=temp)
             env.pop('XDG_DATA_HOME', None)
-            folder = path / 'Songs, CafÃƒÂ©' / path.name
+            folder = path / 'Songs, Café' / path.name
             folder.mkdir(parents=True)
             if os.name == 'nt':
-                env['LOCALAPPDATA'] = str(path / 'CafÃ©-éŸ³æ¥½')
+                env['LOCALAPPDATA'] = str(path / 'Café-音楽')
                 root = Path(env['LOCALAPPDATA']) / 'bohning'
             elif sys.platform == 'darwin':
                 root = path / 'Library/Application Support'

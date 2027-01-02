@@ -70,7 +70,8 @@ type
     fltFolder,
     fltLyrics,
     fltVoices,
-    fltFeatures
+    fltFeatures,
+    fltSyncerLikes
   );
 
   TSongFilterRow = record
@@ -158,7 +159,7 @@ type
     function VisibleIndex(Index: integer): integer;         // returns visible song index (skips invisible)
 
     function SetFilter(FilterStr: UTF8String; Filter: TSongFilter): cardinal;
-    function SetFilters(const Rows: TSongFilterRows): cardinal;
+    function SetFilters(const Rows: TSongFilterRows; LikesActive: boolean = false): cardinal;
     function FilterMask(const Rows: TSongFilterRows; ExceptRow: integer): TSongFilterMask;
   end;
 
@@ -1150,12 +1151,12 @@ begin
   end;
 end;
 
-function TCatSongs.SetFilters(const Rows: TSongFilterRows): cardinal;
+function TCatSongs.SetFilters(const Rows: TSongFilterRows; LikesActive: boolean): cardinal;
 var I, R: integer; Mask: array of boolean; Active: boolean;
 begin
   SetLength(Mask, Length(Song));
   for I := 0 to High(Mask) do Mask[I] := not Song[I].Main;
-  Active := false;
+  Active := LikesActive;
   for R := 0 to High(Rows) do
     if Trim(Rows[R].Query) <> '' then
     begin
