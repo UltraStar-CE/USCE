@@ -231,6 +231,9 @@ build: $(USCE_BIN) vocal-worker
 VOCAL_BUILD := $(USCE_BUILD_DIR)/vocals
 ifeq ($(PPLATFORM),darwin)
 VOCAL_FLAGS := -DCMAKE_OSX_ARCHITECTURES=$(subst aarch64,arm64,$(PPROCESSOR))
+ifneq (@macos_deployment_target@,)
+VOCAL_FLAGS += -DCMAKE_OSX_DEPLOYMENT_TARGET=@macos_deployment_target@
+endif
 endif
 .PHONY: vocal-worker
 vocal-worker:

@@ -327,6 +327,11 @@ jobs:
               --with-macos-deployment-target="$DEPLOYMENT_TARGET" --with-opencv-cxx-api --with-libprojectM
       - name: Build
         run: make USCE_THEMES_DIR=".release-themes/bundle" macos-dmg
+      - name: Verify vocal worker deployment target
+        run: |
+          target=$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[^=]*=//p' build/vocals/CMakeCache.txt)
+          echo "Vocal worker deployment target: $target (expected $DEPLOYMENT_TARGET)"
+          test "$target" = "$DEPLOYMENT_TARGET"
       - name: Verify packaged Mach-O targets
         run: python3 tools/check-macos-targets.py "UltraStar Community Edition.app" "${{ matrix.arch }}" "$DEPLOYMENT_TARGET"
       - name: Rename DMG

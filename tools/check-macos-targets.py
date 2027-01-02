@@ -18,9 +18,12 @@ def version(value):
 def main():
     app, architecture, minimum = sys.argv[1:]
     contents = Path(app) / "Contents"
-    executable = contents / "MacOS" / "usce"
-    files = [executable, *contents.rglob("*.dylib")]
-    if len(files) < 2 or not any(p.name == "libusce-phone-audio.dylib" for p in files):
+    programs = contents / "MacOS"
+    worker = programs / "vocal-runtime" / "usce-vocals"
+    if not worker.is_file() or worker.is_symlink():
+        raise SystemExit(f"{worker}: expected a packaged vocal worker")
+    files = [programs / "usce", worker, *contents.rglob("*.dylib")]
+    if not any(p.name == "libusce-phone-audio.dylib" for p in files):
         raise SystemExit("Packaged libraries or the native phone receiver are missing")
     for path in files:
         if path.is_symlink():
