@@ -73,6 +73,15 @@ begin
   PendingManagerFolder := '';
 end;
 
+function ManagerFolderArgument(const Folder: UTF8String): UTF8String;
+begin
+  // Avoid a trailing backslash before a closing quote, but keep drive roots
+  // absolute. A bare drive name selects that drive's working directory.
+  Result := ExcludeTrailingPathDelimiter(Folder);
+  if (Result = '') or ((Length(Result) = 2) and (Result[2] = ':') and
+    (Result = ExtractFileDrive(Folder))) then Result := Folder;
+end;
+
 procedure OpenExternalSongEditor(Song: TSong);
 var
   Folder, SongFile: IPath;
@@ -83,11 +92,8 @@ begin
   case Ini.ExternalSongEditor of
     1:
       begin
-        // A trailing backslash can escape the closing quote on Windows.
-        if Folder.RemovePathDelim.IsAbsolute then
-          Folder := Folder.RemovePathDelim;
         // Keep only the path across the modal, as the library can reload.
-        PendingManagerFolder := Folder.ToUTF8;
+        PendingManagerFolder := ManagerFolderArgument(Folder.ToUTF8);
         ScreenPopupCheck.ShowPopup('EXTERNAL_SONG_MANAGER_CONFIRM', @ConfirmManager, nil, false);
       end;
     2: Launch(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], ['preview', SongFile.ToUTF8]);
