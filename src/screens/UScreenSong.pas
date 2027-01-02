@@ -1437,6 +1437,7 @@ begin
                 CatSongs.ShowCategoryList;
                 if Length(Button) > 0 then
                 begin Interaction := 0; FixSelected; end;
+                SelectRandomStartSong;
               end;
               SetScroll;
               SetScrollRefresh;
