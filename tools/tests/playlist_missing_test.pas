@@ -2,10 +2,12 @@ program PlaylistMissingTest;
 {$mode Delphi}{$codepage utf8}
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, UPath, UPathUtils, USong, USongs, UPlaylist, ULog, URemoteSongLibrary, fpjson, jsonparser;
+  Classes, SysUtils, UPath, UPathUtils, USong, USongs, UPlaylist, ULog, URemoteSongLibrary,
+  UIni, UCatCovers, fpjson, jsonparser;
 
 var
   Snapshot: TJSONObject;
+  Rows: TSongFilterRows;
   I: integer;
   Order: TPlaylistSortOrder;
 
@@ -89,6 +91,8 @@ begin
     PlaylistMan.ReindexAllPlaylists;
     CatSongs.Song[0].Genre := 'Rock';
     CatSongs.Song[1].Genre := 'Jazz';
+    CatSongs.Song[0].GenreASCII := 'rock';
+    CatSongs.Song[1].GenreASCII := 'jazz';
     CatSongs.Song[0].Edition := 'A';
     CatSongs.Song[1].Edition := 'B';
     CatSongs.Song[0].Language := 'French';
@@ -103,6 +107,52 @@ begin
           (Items[2].SongID = -1), 'Sort keeps offline songs last');
         Check(Items[0].SongID = Ord(Order <> psoEdition), 'Sort compares available songs by field');
       end;
+    end;
+    SetLength(PlaylistMan.Playlists, 3);
+    PlaylistMan.Playlists[0].Name := 'Rock, Pop';
+    PlaylistMan.Playlists[1].Name := 'Rock';
+    PlaylistMan.Playlists[2].Name := 'Jazz "Live"';
+    SetLength(PlaylistMan.Playlists[1].Items, 1);
+    SetLength(PlaylistMan.Playlists[2].Items, 1);
+    PlaylistMan.Playlists[1].Items[0].SongID := 0;
+    PlaylistMan.Playlists[2].Items[0].SongID := 1;
+    Check(CatSongs.SetFilter('rock', fltPlaylist) = 2, 'partial name and offline song');
+    Check(CatSongs.SetFilter('"Rock"', fltPlaylist) = 1, 'exact playlist excludes longer name');
+    Check(CatSongs.SetFilter('"Rock, Pop"', fltPlaylist) = 2, 'literal separator');
+    Check(CatSongs.SetFilter('"Rock", "Jazz ""Live""", ', fltPlaylist) = 2, 'playlist union');
+    SetLength(Rows, 2);
+    Rows[0].Kind := fltPlaylist;
+    Rows[0].Query := 'rock; jazz';
+    Rows[1].Kind := fltGenre;
+    Rows[1].Query := 'Jazz';
+    Check((CatSongs.SetFilters(Rows) = 1) and CatSongs.Song[1].Visible, 'playlist and genre');
+    Check(CatSongs.SetFilter('missing', fltPlaylist) = 0, 'no playlist match');
+
+    // Rebuild the same catalog as the song browser does after a settings change.
+    Ini := TIni(TIni.NewInstance);
+    CatCovers := TCatCovers(TCatCovers.NewInstance);
+    Songs := TSongs(TSongs.NewInstance);
+    Songs.SongList := TList.Create;
+    try
+      for I := 0 to High(CatSongs.Song) do
+      begin
+        CatSongs.Song[I].FolderPath := '/Test/';
+        Songs.SongList.Add(CatSongs.Song[I]);
+      end;
+      PlaylistMan.Playlists[1].Items[0].Artist := CatSongs.Song[0].Artist;
+      PlaylistMan.Playlists[1].Items[0].Title := CatSongs.Song[0].Title;
+      Ini.Sorting := Ord(sTitle);
+      CatSongs.Refresh;
+      Check((CatSongs.SetFilter('"Rock"', fltPlaylist) = 1) and CatSongs.Song[1].Visible and
+        (CatSongs.Song[1].Title = 'Two: reprise'), 'Playlist follows a title sort');
+      Ini.FolderDisplay := 1;
+      CatSongs.Refresh;
+      Check((CatSongs.SetFilter('"Rock"', fltPlaylist) = 1) and CatSongs.Song[2].Visible and
+        (CatSongs.Song[2].Title = 'Two: reprise'), 'Playlist follows inserted folder cards');
+    finally
+      FreeAndNil(Songs);
+      FreeAndNil(CatCovers);
+      FreeAndNil(Ini);
     end;
   finally
     FreeAndNil(PlaylistMan);

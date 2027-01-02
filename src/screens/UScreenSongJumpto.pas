@@ -979,7 +979,7 @@ begin
 end;
 
 function TScreenSongJumpto.ApplyFilter: cardinal;
-var I: integer; Active: boolean;
+var I: integer; Active: boolean; PlaylistSongs: TSongFilterMask;
 
   procedure AddQuery(Index: integer);
   var Q: UTF8String;
@@ -1012,9 +1012,10 @@ begin
   if fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist) then
   begin
     Result := 0;
+    PlaylistSongs := CatSongs.PlaylistMask('', fPlaylist);
     for I := 0 to High(CatSongs.Song) do
     begin
-      if CatSongs.Song[I].Visible and (PlaylistMan.GetIndexbySongID(I) = -1) then
+      if CatSongs.Song[I].Visible and not PlaylistSongs[I] then
         CatSongs.Song[I].Visible := false;
       if CatSongs.Song[I].Visible then Inc(Result);
     end;
@@ -1247,10 +1248,28 @@ end;
 procedure TScreenSongJumpto.UpdateSuggestions;
 var Context, Query, Value, Region, Key, Term: UTF8String;
   I, J, K, Age: integer; Song: TSong;
-  Seen, Parts, Ranked, Ordered: TStringList; Lookup: TFPHashList; Mask: TSongFilterMask;
+  Seen, Parts, Ranked, Ordered: TStringList; Lookup: TFPHashList; Mask, PlaylistSongs: TSongFilterMask;
   Kind: TSongFilter;
   Feature: TSongFeature;
   FeatureCounts: TFeatureCounts;
+  procedure AddPlaylistChoices;
+  var P, Id, Count: integer; Item: TPlaylistItem; Counted: array of integer;
+  begin
+    SetLength(Counted, Length(Mask));
+    for P := 0 to High(PlaylistMan.Playlists) do
+    begin
+      Count := 0;
+      for Item in PlaylistMan.Playlists[P].Items do
+      begin
+        Id := Item.SongID;
+        if (Id < 0) or (Id >= Length(Mask)) or not Mask[Id] or (Counted[Id] = P + 1) then Continue;
+        Counted[Id] := P + 1;
+        Inc(Count);
+      end;
+      if Count > 0 then fValues.AddObject(PlaylistMan.Playlists[P].Name, TObject(PtrInt(Count)));
+    end;
+  end;
+
   procedure AddValue(const Raw: UTF8String);
   var V, Folded: UTF8String; N: integer;
   begin
@@ -1306,12 +1325,16 @@ begin
     try
       FillChar(FeatureCounts, SizeOf(FeatureCounts), 0);
       Mask := CatSongs.FilterMask(fRows, fFocus);
-      for I := 0 to High(CatSongs.Song) do
+      if fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist) then
+      begin
+        PlaylistSongs := CatSongs.PlaylistMask('', fPlaylist);
+        for I := 0 to High(Mask) do Mask[I] := Mask[I] and PlaylistSongs[I];
+      end;
+      if Kind = fltPlaylist then AddPlaylistChoices
+      else for I := 0 to High(CatSongs.Song) do
       begin
         Song := CatSongs.Song[I];
         if not Mask[I] then Continue;
-        if fPlaylistSearch and (PlaylistMan.CurPlayList = fPlaylist) and
-          (PlaylistMan.GetIndexbySongID(I) = -1) then Continue;
         Seen.Clear;
         Value := '';
         case Kind of
@@ -1385,7 +1408,7 @@ begin
   SetLength(fMatches, 0);
   fSuggestionFirst := 0;
   fSuggestionIndex := 0;
-  Query := Copy(Query, FilterTermStart(Query, Kind in [fltYear, fltVoices], Kind = fltFolder), MaxInt);
+  Query := Copy(Query, FilterTermStart(Query, Kind in [fltYear, fltVoices], Kind in [fltFolder, fltPlaylist]), MaxInt);
   if Kind = fltAge then Delete(Query, 1, Length(SuggestionPrefix));
   Query := LowerCase(TransliterateToASCII(Trim(Query)));
   SetLength(fMatches, fValues.Count);
@@ -1406,11 +1429,14 @@ begin
 end;
 
 procedure TScreenSongJumpto.AcceptSuggestion;
+var Choice: UTF8String;
 begin
   if (fFocus >= Length(fRows)) or (fSuggestionIndex < 0) or
     (fSuggestionIndex >= Length(fMatches)) then Exit;
-  fRows[fFocus].Query := CompleteFilterTerm(fRows[fFocus].Query,
-    SuggestionPrefix + fValues[fMatches[fSuggestionIndex]], fRows[fFocus].Kind in [fltYear, fltVoices], fRows[fFocus].Kind = fltFolder);
+  Choice := fValues[fMatches[fSuggestionIndex]];
+  if fRows[fFocus].Kind = fltPlaylist then Choice := QuotedFilterValue(Choice);
+  fRows[fFocus].Query := CompleteFilterTerm(fRows[fFocus].Query, SuggestionPrefix + Choice,
+    fRows[fFocus].Kind in [fltYear, fltVoices], fRows[fFocus].Kind in [fltFolder, fltPlaylist]);
   Changed;
   FlushChanges;
 end;

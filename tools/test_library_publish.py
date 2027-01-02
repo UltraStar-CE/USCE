@@ -16,7 +16,9 @@ class LibraryPublishTests(unittest.TestCase):
         method = 'function TSongs.PublishRefresh' + source.split('function TSongs.PublishRefresh', 1)[1].split('procedure TSongs.ReplayDeferredReload;', 1)[0]
         refresh = (Path(__file__).resolve().parents[1] / 'src/base/ULibraryRefresh.pas').read_text(encoding='utf-8')
         covers_method = 'function TLibraryRefresh.Covers' + refresh.split('function TLibraryRefresh.Covers', 1)[1].split('procedure TLibraryRefresh.ReadSong', 1)[0]
-        catalog_methods = 'function TCatSongs.VisibleSongs' + source.split('function TCatSongs.VisibleSongs', 1)[1].split('function TCatSongs.FilterMask', 1)[0]
+        start = source.index('function TCatSongs.VisibleSongs')
+        last = source.index('function TCatSongs.VisibleIndex', start)
+        catalog_methods = source[start:source.index('\nend;', last) + len('\nend;')]
         harness = r'''program Probe; {$mode Delphi}
 uses SysUtils, Classes, USongFeatures;
 type

@@ -13,7 +13,7 @@ procedure AddFolderChoices(const Folder: UTF8String; Depth: integer; Choices: TS
 function FolderInitial(const Folder: UTF8String): UTF8String;
 
 implementation
-uses SysUtils, Character;
+uses SysUtils, Character, UFilterTerms;
 
 function FolderInitial(const Folder: UTF8String): UTF8String;
 var
@@ -60,32 +60,24 @@ function FolderQueryValue(const Value: UTF8String): UTF8String;
 begin
   Result := Value;
   if (Pos(',', Value) > 0) or (Pos(';', Value) > 0) or (Pos('"', Value) > 0) then
-    Result := '"' + StringReplace(Value, '"', '""', [rfReplaceAll]) + '"';
+    Result := QuotedFilterValue(Value);
 end;
 
 function MatchesFolderPath(const Folder, Query: UTF8String): boolean;
-var I, Start: integer; Term, Needle, Haystack: UTF8String; Anchored, Quoted: boolean;
+var Start: integer; Term, Needle, Haystack: UTF8String; Anchored, Exact: boolean;
 begin
   if Trim(Query) = '' then Exit(true);
-  Result := false; Start := 1; Quoted := false;
+  Start := 1;
   Haystack := Fold(NormalizeFolderPath(Folder));
-  for I := 1 to Length(Query) + 1 do
+  while NextNamedTerm(Query, Start, Term, Exact) do
   begin
-    if (I <= Length(Query)) and (Query[I] = '"') then Quoted := not Quoted;
-    if (I > Length(Query)) or (not Quoted and (Query[I] in [',', ';'])) then
-    begin
-      Term := Trim(Copy(Query, Start, I - Start)); Start := I + 1;
-      if Term = '' then Continue;
-      if (Length(Term) >= 2) and (Term[1] = '"') and (Term[Length(Term)] = '"') then
-        Term := StringReplace(Copy(Term, 2, Length(Term) - 2), '""', '"', [rfReplaceAll]);
-      if Term = '' then Continue;
-      Anchored := Term[1] in ['/', '\'];
-      Needle := Fold(NormalizeFolderPath(Term));
-      if Anchored then Result := Pos(Needle, Haystack) = 1
-      else Result := Pos(Needle, Haystack) > 0;
-      if Result then Exit;
-    end;
+    Anchored := Term[1] in ['/', '\'];
+    Needle := Fold(NormalizeFolderPath(Term));
+    if Anchored then Result := Pos(Needle, Haystack) = 1
+    else Result := Pos(Needle, Haystack) > 0;
+    if Result then Exit;
   end;
+  Result := false;
 end;
 
 procedure AddFolderChoices(const Folder: UTF8String; Depth: integer; Choices: TStrings);

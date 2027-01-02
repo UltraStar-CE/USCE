@@ -1309,8 +1309,6 @@ begin
 
   CatSongs.Refresh;
   ScreenSong.SyncCoversToSongs;
-  ReindexAllPlaylists;
-  SongOrderDirty := False;
 end;
 
 end.
