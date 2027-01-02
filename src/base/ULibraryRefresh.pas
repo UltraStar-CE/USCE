@@ -55,13 +55,13 @@ end;
 destructor TLibraryRefresh.Destroy;
 var I: integer;
 begin
-  Terminate;
-  WaitFor;
-  for I := 0 to Entries.Count - 1 do Entries.Objects[I].Free;
+  // TThread waits for unfinished work and knows if PublishRefresh already joined it.
+  inherited Destroy;
+  if Assigned(Entries) then
+    for I := 0 to Entries.Count - 1 do Entries.Objects[I].Free;
   Entries.Free;
   Seen.Free;
   Failed.Free;
-  inherited;
 end;
 class function TLibraryRefresh.Key(const Name: IPath): string;
 begin
