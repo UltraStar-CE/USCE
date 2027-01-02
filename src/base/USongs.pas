@@ -1000,6 +1000,9 @@ begin
     end;
   finally Prefixes.Free; Folders.Free; end;
   ResetVisibleIndexCache;
+  // Both sorting and the number of folder cards change playlist song IDs.
+  // At startup the playlist manager is created after the first refresh.
+  if Assigned(PlaylistMan) then PlaylistMan.ReindexAllPlaylists;
 end;
 
 procedure TCatSongs.ShowCategory(Index: integer);

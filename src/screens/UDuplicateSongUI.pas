@@ -25,7 +25,7 @@ type
 var DuplicateSongPopup: TDuplicateSongPopup;
 procedure CheckStartupSongIdentities(ContinueStartup: TStartupContinuation);
 implementation
-uses Math, SysUtils, USongs, USongIdentity, UGraphic, ULanguage, UScreenPopup, UPlaylist,
+uses Math, SysUtils, USongs, USongIdentity, UGraphic, ULanguage, UScreenPopup,
   UThemes, UUnicodeUtils, UMain, URenderer, UCommon, UCommandLine;
 constructor TDuplicateSongPopup.Create;
 var I: integer; Basic: TThemeBasic; Available: single;
@@ -89,7 +89,7 @@ begin
   Visible := false; StopTextInput;
   if Changed then
   begin
-    CatSongs.Refresh; PlaylistMan.ReindexAllPlaylists;
+    CatSongs.Refresh;
     ScreenSong.GenerateThumbnails; ScreenSong.ResetRandomSongState;
   end;
   First := nil; Second := nil;

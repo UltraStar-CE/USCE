@@ -2,7 +2,8 @@ program PlaylistMissingTest;
 {$mode Delphi}{$codepage utf8}
 
 uses {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, UPath, UPathUtils, USong, USongs, UPlaylist, ULog, URemoteSongLibrary, fpjson, jsonparser;
+  Classes, SysUtils, UPath, UPathUtils, USong, USongs, UPlaylist, ULog, URemoteSongLibrary,
+  UIni, UCatCovers, fpjson, jsonparser;
 
 var
   Snapshot: TJSONObject;
@@ -126,6 +127,33 @@ begin
     Rows[1].Query := 'Jazz';
     Check((CatSongs.SetFilters(Rows) = 1) and CatSongs.Song[1].Visible, 'playlist and genre');
     Check(CatSongs.SetFilter('missing', fltPlaylist) = 0, 'no playlist match');
+
+    // Rebuild the same catalog as the song browser does after a settings change.
+    Ini := TIni(TIni.NewInstance);
+    CatCovers := TCatCovers(TCatCovers.NewInstance);
+    Songs := TSongs(TSongs.NewInstance);
+    Songs.SongList := TList.Create;
+    try
+      for I := 0 to High(CatSongs.Song) do
+      begin
+        CatSongs.Song[I].FolderPath := '/Test/';
+        Songs.SongList.Add(CatSongs.Song[I]);
+      end;
+      PlaylistMan.Playlists[1].Items[0].Artist := CatSongs.Song[0].Artist;
+      PlaylistMan.Playlists[1].Items[0].Title := CatSongs.Song[0].Title;
+      Ini.Sorting := Ord(sTitle);
+      CatSongs.Refresh;
+      Check((CatSongs.SetFilter('"Rock"', fltPlaylist) = 1) and CatSongs.Song[1].Visible and
+        (CatSongs.Song[1].Title = 'Two: reprise'), 'Playlist follows a title sort');
+      Ini.FolderDisplay := 1;
+      CatSongs.Refresh;
+      Check((CatSongs.SetFilter('"Rock"', fltPlaylist) = 1) and CatSongs.Song[2].Visible and
+        (CatSongs.Song[2].Title = 'Two: reprise'), 'Playlist follows inserted folder cards');
+    finally
+      FreeAndNil(Songs);
+      FreeAndNil(CatCovers);
+      FreeAndNil(Ini);
+    end;
   finally
     FreeAndNil(PlaylistMan);
     for I := 0 to High(CatSongs.Song) do CatSongs.Song[I].Free;

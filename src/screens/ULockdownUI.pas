@@ -25,7 +25,6 @@ begin
   PlaylistMan.UnsetPlaylist;
   CurrentSong := nil;
   CatSongs.Refresh;
-  PlaylistMan.ReindexAllPlaylists;
   ScreenSong.GenerateThumbnails;
   ScreenSong.Interaction := 0;
   ScreenSong.ChessboardMinLine := 0;
