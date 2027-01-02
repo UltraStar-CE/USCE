@@ -321,6 +321,11 @@ def main():
                 if section is None or has_errors(section):
                     raise RuntimeError("'%s' did not pass without errors" % start)
             if not with_mpv:
+                probed = "Checking FFmpeg hardware decoding" in output
+                if probed != (args.hwdec == "auto"):
+                    raise RuntimeError("FFmpeg hardware probe disagrees with --hwdec")
+                if args.require_hardware and "Hardware video decoding active" not in output:
+                    raise RuntimeError("FFmpeg did not deliver a hardware frame")
                 continue
             section = passed_section(output, "Testing retained menu video MPV_Video",
                                      "PASS retained menu video MPV_Video:")
