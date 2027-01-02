@@ -238,6 +238,7 @@ type
     procedure SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
     property PerformanceNotesHidden: boolean read FHidePerformanceNotes;
     function ShowsLyrics: boolean;
+    function AllowsLyricCue(TrackIndex, LineIndex: integer): boolean;
     function ShowsNotes(PlayerIndex: integer): boolean;
     procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
     property PlaybackRevision: cardinal read FPlaybackRevision;
@@ -310,6 +311,7 @@ implementation
 
 uses
   UJoystick,
+  UAccessibility,
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
@@ -390,6 +392,9 @@ begin
 
     // Controller X uses a non-printing key. A keyboard refresh must not reset scores.
     if ControllerKeyInput and (PressedKey = SDLK_AC_REFRESH) then PressedKey := SDLK_R;
+    // accessibility keys (F5-F9): time, line announcement, guide tone, repeat line, ratings
+    if AccSingKey(PressedKey) then
+      Exit;
 
     // check normal keys
     case PressedKey of
@@ -698,6 +703,7 @@ begin
       begin
         AudioPlayback.ToggleKaraoke;
         SendRemoteScoreSnapshot(true);
+        AccKaraokeToggled;
       end;
 
       SDLK_RIGHT:
@@ -2236,6 +2242,14 @@ begin
   Result := not Party.bPartyGame or ShowsLyrics;
 end;
 
+function TScreenSingController.AllowsLyricCue(TrackIndex, LineIndex: integer): boolean;
+begin
+  // The next phrase may already be masked while the current one is visible.
+  Result := ShowsRemoteLyrics and not (Party.bPartyGame and (TrackIndex = 0) and
+    (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
+    FHiddenLyricLines[LineIndex]);
+end;
+
 procedure TScreenSingController.SendRemoteLyrics;
 var
   TrackIndex, I, CaptureOffsetMs: integer;
@@ -2261,9 +2275,7 @@ begin
       TracksJson := TracksJson + ',';
 
     LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
-    Concealed := not FRemoteLyricsVisible or (Party.bPartyGame and (TrackIndex = 0) and
-      (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
-      FHiddenLyricLines[LineIndex]);
+    Concealed := not AllowsLyricCue(TrackIndex, LineIndex);
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
       LyricText := CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Lyric
     else
@@ -3031,6 +3043,7 @@ begin
       CurrentPlayer.SentenceFinalized[Track][SentenceIndex] := true;
 
       // spawn rating pop-up
+      if ShowEffects then AccLineRating(PlayerIndex, Round(EnsureRange(LinePerfection, 0.0, 1.0) * 8));
       if Scores <> nil then
         if ShowEffects then Scores.SpawnPopUp(PlayerIndex, LinePerfection, CurrentPlayer.ScoreTotalInt)
         else Scores.SetScore(PlayerIndex, CurrentPlayer.ScoreTotalInt);

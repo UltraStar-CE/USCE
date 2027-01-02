@@ -8,6 +8,17 @@ Download the [latest USCE release](https://github.com/UltraStar-CE/USCE/releases
 On Windows, choose the installer or the portable ZIP. On macOS, choose the ARM
 DMG for Apple Silicon or the x86 DMG for Intel.
 
+### Windows screen reader
+
+Start USCE with the `-screenreader` switch to hear menus and lyrics. To use NVDA,
+put `nvdaControllerClient.dll` matching the game's architecture next to the game
+executable and start NVDA. Otherwise USCE uses Windows speech synthesis.
+
+While singing, press F5 for time remaining and score, F6 to change when lines are
+spoken (after, early or off), F7 to toggle the guide tone, F8 to repeat the
+current or next line, and F9 to toggle line ratings. Party rounds with hidden
+lyrics also hide those lines from speech.
+
 ### Linux installation
 
 | Option | Availability |
