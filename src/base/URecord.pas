@@ -39,7 +39,7 @@ uses
   sdl2,
   SysUtils,
   UPhoneAudio,
-  UPhoneTiming,
+  UPhoneTiming, URapTiming,
   UCommon,
   UMusic,
   UIni;
@@ -127,6 +127,7 @@ type
       function ResolveRepeatedPeriod(const Samples: array of smallint; Count, Best: integer): integer;
       procedure UpdateToneCandidatesSimple(const Correlation: TCorrelationArray);
     public
+      RapTiming: TRapTiming;
       AnalysisBuffer: array of smallint;
       AnalysisBufferSize: integer; // number of samples of BufferArray to analyze
 
@@ -181,6 +182,8 @@ type
       // Experimental native phone input, mono S16 at 48 kHz. Main thread only.
       procedure SubmitPhonePcm(Samples: pointer; Count: integer; Gates: PByte = nil;
         const Owner: UTF8String = '');
+      procedure MonitorRap(Enable: boolean);
+      procedure ResetRap;
       procedure LockAnalysisBuffer();
       procedure UnlockAnalysisBuffer();
 
@@ -569,6 +572,7 @@ end;
 
 destructor TCaptureBuffer.Destroy;
 begin
+  FreeAndNil(RapTiming);
   FreeAndNil(FTimingProbe);
   FreeAndNil(fVoiceStream);
   FreeAndNil(fAudioFormat);
@@ -576,6 +580,27 @@ begin
   SDL_DestroyMutex(fAnalysisBufferLock);
   fAnalysisBufferLock:=nil;
   inherited;
+end;
+
+procedure TCaptureBuffer.MonitorRap(Enable: boolean);
+var Previous, Next: TRapTiming;
+begin
+  if Enable = Assigned(RapTiming) then Exit;
+  Next := nil;
+  if Enable then Next := TRapTiming.Create;
+  LockAnalysisBuffer;
+  Previous := RapTiming;
+  RapTiming := Next;
+  UnlockAnalysisBuffer;
+  Previous.Free;
+end;
+
+procedure TCaptureBuffer.ResetRap;
+begin
+  if not Assigned(RapTiming) then Exit;
+  LockAnalysisBuffer;
+  RapTiming.Clear;
+  UnlockAnalysisBuffer;
 end;
 
 procedure TCaptureBuffer.LockAnalysisBuffer();
@@ -681,6 +706,9 @@ begin
         FLocalSamples := 0
       else
         CaptureEndUs := ExpectedEndUs + EnsureRange(CaptureEndUs - ExpectedEndUs, -1000, 1000);
+      if Assigned(RapTiming) and AllowRecording and not MonitorOnly then
+        RapTiming.Append(PSmallInt(Buffer), SampleCount, Round(AudioFormat.SampleRate),
+          CaptureEndUs, FLocalSamples = 0);
       FLocalCaptureEndUs := CaptureEndUs;
       FLocalSamples := Min(FLocalSamples + SampleCount, Length(AnalysisBuffer));
       if AllowRecording and not MonitorOnly and (Ini.RecordMix = 1) then
