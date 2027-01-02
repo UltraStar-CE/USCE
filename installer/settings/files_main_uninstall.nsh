@@ -11,7 +11,6 @@
  RMDir /r "$INSTDIR\visuals"
  RMDir /r "$INSTDIR\resources"
  RMDir /r "$INSTDIR\sounds"
- RMDir /r "$INSTDIR\webs"
  RMDir /r "$INSTDIR\soundfonts"
 
 ; Delete remaining files

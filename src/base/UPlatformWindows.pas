@@ -59,7 +59,6 @@ type
       function GetGameSharedPath: IPath; override;
       function GetGameUserPath: IPath; override;
       function GetModifiableAssetPaths: IInterfaceList; override;
-      function GetWebsitePaths: IInterfaceList; override;
   end;
 
   function GetConsoleWindow: THandle; stdcall; external kernel32 name 'GetConsoleWindow';
@@ -219,11 +218,6 @@ begin
   else
     Result.Add(GetExecutionDir());
 
-end;
-
-function TPlatformWindows.GetWebsitePaths: IInterfaceList;
-begin
-  Result := GetModifiableAssetPaths();
 end;
 
 function HasConsole: Boolean;

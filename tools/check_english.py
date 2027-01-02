@@ -50,7 +50,7 @@ def audit(root, extra_themes=(), english_path=None):
 
     for path in sorted((root / 'src').rglob('*.pas')):
         relative = path.relative_to(root)
-        if any(part in ('lib', 'webSDK') for part in relative.parts):
+        if 'lib' in relative.parts:
             continue
         text = without_comments(path.read_text(encoding='utf-8-sig', errors='replace'), PASCAL)
         sources[relative.as_posix()] = text
@@ -65,15 +65,6 @@ def audit(root, extra_themes=(), english_path=None):
             key = match[1]
             if KEY.fullmatch(key) and key.split('_')[0] in prefixes:
                 add(key, relative, text.count('\n', 0, match.start()) + 1)
-
-    ini_source = sources.get('src/base/UIni.pas', '')
-    if "'OPTION_PLAYER_'" in ini_source:
-        limit = re.search(r'\bIMaxPlayerCount\s*=\s*(\d+)\s*;', ini_source)
-        if not limit:
-            errors.append('Cannot determine IMaxPlayerCount for generated player labels')
-        else:
-            for player in range(1, int(limit[1]) + 1):
-                add(f'OPTION_PLAYER_{player}', 'src/base/UIni.pas', 'generated')
 
     for unit in ('UParty', 'UPartyAudience', 'UPartyQuizRules'):
         relative = f'src/base/{unit}.pas'
@@ -99,6 +90,11 @@ def audit(root, extra_themes=(), english_path=None):
                 line = line.strip()
                 if line.startswith('[') and line.endswith(']'):
                     section = line[1:-1]
+                # Pinned and third-party themes can still carry retired score
+                # plugin sections. The shared InsertUserPopup is still active.
+                if section.lower().startswith(('scorebuttonsend', 'sendscorepopup',
+                                               'scoredownloadpopup', 'optionsnetworklegend')):
+                    continue
                 # Older external themes retain unused basic-editor/MIDI-import
                 # sections. The full editor uses EditSub and remains checked.
                 if section.lower().startswith('edit') and not section.lower().startswith('editsub'):
@@ -139,7 +135,7 @@ def main():
         print(f'English fallback checked: {args.english}')
     for error in errors:
         print(error)
-    print(f'Checked {count} English keys from source literals, generated player labels, '
+    print(f'Checked {count} English keys from source literals, '
           f'bundled party modes and theme text; {len(errors)} errors.')
     print('Arbitrary runtime-generated text still needs an in-game check.')
     return bool(errors)

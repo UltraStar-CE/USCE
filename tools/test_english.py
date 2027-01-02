@@ -50,17 +50,16 @@ Label := Language.Translate('SING_PRESENT');
         self.assertIn('SING_MISSING:', errors)
         self.assertIn('Test.pas:2', errors)
 
-    def test_player_labels_follow_the_declared_limit(self):
-        self.write('src/base/UIni.pas', "IMaxPlayerCount = 24;\nLanguage.Translate('OPTION_PLAYER_' + IntToStr(I));")
-        self.write('game/languages/English.ini', '[Text]\n' + ''.join(
-            f'OPTION_PLAYER_{i}=Player {i}\n' for i in range(1, 7)))
-        errors = self.errors()
-        self.assertEqual(len(errors), 18)
-        self.assertTrue(any(error.startswith('OPTION_PLAYER_24:') for error in errors))
+    def test_retired_score_controls_do_not_require_translations(self):
+        self.write('game/themes/Test.ini', '[ScoreButtonSend1Text1]\nText = SING_SEND\n'
+                   '[OptionsNetworkLegendText1]\nText = SING_ACCOUNT\n')
+        self.assertEqual(self.errors(), [])
 
-    def test_unknown_player_limit_fails(self):
-        self.write('src/base/UIni.pas', "Language.Translate('OPTION_PLAYER_' + IntToStr(I));")
-        self.assertIn('Cannot determine IMaxPlayerCount', '\n'.join(self.errors()))
+    def test_shared_input_popup_still_requires_translations(self):
+        self.write('game/themes/Test.ini', '[SendScorePopupText1]\nText = SING_SEND\n'
+                   '[InsertUserPopupText1]\nText = SING_PASSWORD\n')
+        self.assertEqual(len(self.errors()), 1)
+        self.assertIn('SING_PASSWORD:', self.errors()[0])
 
     def test_registered_runtime_constant_is_not_a_missing_translation(self):
         self.write('src/base/Test.pas', "Language.AddConst('US_VERSION', Version); Language.Translate('US_VERSION');")

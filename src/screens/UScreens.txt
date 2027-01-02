@@ -12,7 +12,6 @@
 016  UScreenSongJumpto
 017  UScreenSongMenu
 018  UScreenSongMenu Party
-019  UScreenSongMenu Refresh Scores
 020  UScreenSongMenu Extra
 022  UScreenSingController
 023  UScreenScore

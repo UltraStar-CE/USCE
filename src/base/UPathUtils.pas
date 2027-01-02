@@ -50,8 +50,6 @@ var
   FontPaths:        IInterfaceList;
   ResourcesPath:    IPath;
   PlaylistPath:     IPath;
-  WebsitePaths:     IInterfaceList;
-  WebScoresPath:    IPath;
   AvatarsPaths:     IInterfaceList;
   {$IFDEF UseProjectM}
   VisualsPaths:     IInterfaceList;
@@ -241,7 +239,6 @@ begin
   FindPath(LanguagesPath, SharedPath.Append('languages'), false);
   FindPaths(FontPaths, ModifiableAssetPaths, 'fonts');
   FindPath(ResourcesPath, SharedPath.Append('resources'), false);
-  FindPaths(WebsitePaths, Platform.GetWebsitePaths, 'webs');
   FindPaths(AvatarsPaths, ModifiableAssetPaths, 'avatars');
   {$IFDEF UseProjectM}
   FindPaths(VisualsPaths, ModifiableAssetPaths, Path('visuals').Append('projectM').ToUTF8());

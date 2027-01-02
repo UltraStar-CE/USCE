@@ -82,7 +82,6 @@ uses
   UCommon,
   UConfig,
   UDataBase,
-  UDllManager,
   UDisplay,
   UGraphic,
   UGraphicClasses,
@@ -382,8 +381,6 @@ begin
 
     Log.LogStatus('Loading Theme List', 'Initialization');
     Theme := TTheme.Create;
-    Log.LogStatus('Website-Manager', 'Initialization');
-    DLLMan := TDLLMan.Create;   // Load WebsiteList
     Log.LogStatus('DataBase System', 'Initialization');
     DataBase := TDataBaseSystem.Create;
 
@@ -502,8 +499,6 @@ begin
     (Assigned(ScreenPopupCheck) and ScreenPopupCheck.Visible) or
     (Assigned(DuplicateSongPopup) and DuplicateSongPopup.Visible) or
     (Assigned(ScreenPopupInsertUser) and ScreenPopupInsertUser.Visible) or
-    (Assigned(ScreenPopupSendScore) and ScreenPopupSendScore.Visible) or
-    (Assigned(ScreenPopupScoreDownload) and ScreenPopupScoreDownload.Visible) or
     (Assigned(ScreenPopupHelp) and ScreenPopupHelp.Visible);
 end;
 
@@ -842,10 +837,6 @@ begin
       begin DuplicateSongPopup.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
       begin ScreenPopupInsertUser.ParseInput(Key, 0, true); Exit(true); end
-    else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
-      begin ScreenPopupSendScore.ParseInput(Key, 0, true); Exit(true); end
-    else if (ScreenPopupScoreDownload <> nil) and ScreenPopupScoreDownload.Visible then
-      begin ScreenPopupScoreDownload.ParseInput(Key, 0, true); Exit(true); end
     else if (ScreenPopupHelp <> nil) and ScreenPopupHelp.Visible then
       begin ScreenPopupHelp.ParseInput(Key, 0, true); Exit(true); end
     else
@@ -1363,10 +1354,6 @@ begin
                 KeepGoing := DuplicateSongPopup.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
               else if (ScreenPopupInsertUser <> nil) and (ScreenPopupInsertUser.Visible) then
                 KeepGoing := ScreenPopupInsertUser.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
-              else if (ScreenPopupSendScore <> nil) and (ScreenPopupSendScore.Visible) then
-                KeepGoing := ScreenPopupSendScore.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
-              else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
-                KeepGoing := ScreenPopupScoreDownload.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
               else if (ScreenPopupHelp <> nil) and (ScreenPopupHelp.Visible) then
                 KeepGoing := ScreenPopupHelp.ParseMouse(mouseBtn, mouseDown, mouseX, mouseY)
               else
@@ -1488,10 +1475,6 @@ begin
               KeepGoing := DuplicateSongPopup.ParseInput(SimKey, KeyCharUnicode, true)
             else if (ScreenPopupInsertUser <> nil) and (ScreenPopupInsertUser.Visible) then
               KeepGoing := ScreenPopupInsertUser.ParseInput(SimKey, KeyCharUnicode, true)
-            else if (ScreenPopupSendScore <> nil) and (ScreenPopupSendScore.Visible) then
-              KeepGoing := ScreenPopupSendScore.ParseInput(SimKey, KeyCharUnicode, true)
-            else if (ScreenPopupScoreDownload <> nil) and (ScreenPopupScoreDownload.Visible) then
-              KeepGoing := ScreenPopupScoreDownload.ParseInput(SimKey, KeyCharUnicode, true)
             else if (ScreenPopupHelp <> nil) and (ScreenPopupHelp.Visible) then
               KeepGoing := ScreenPopupHelp.ParseInput(SimKey, KeyCharUnicode, true)
             else if (Display.ShouldHandleInput(LongWord(SimKey), KeyCharUnicode, true, SuppressKey)) then

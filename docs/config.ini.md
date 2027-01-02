@@ -76,7 +76,6 @@ folder does not exist. Portable installations also search their `songs` folder.
 | Key in `[Directories]` | Default | What it does |
 | --- | --- | --- |
 | `SongDir1`, `SongDir2`, … | No extra folders | Adds song collections. Leave unused entries blank. |
-| `WebScoresDir` | First available `webs` folder | Selects website score definitions; normally leave unchanged. An unavailable folder falls back to the standard one. |
 
 ## Game
 
@@ -94,7 +93,6 @@ File section: `[Game]`. Most settings are under **Options → Game**.
 | `AVDelay` | Integer milliseconds; `0` | Audio/video timing compensation. Adjust in small steps using a familiar song. |
 | `MicDelay` | Integer milliseconds, normally nonnegative; `140` | Default microphone delay for a driver without a saved value. A saved `[Record.<driver>]` delay takes precedence. |
 | `Debug` | `Off`, `On`; `Off` | Additional diagnostic logging. |
-| `ShowWebScore` | Installed website definition name; first available | Website score source when definitions are installed. Prefer the score screen's selection. |
 
 ## Graphics
 
@@ -328,9 +326,6 @@ Missing or nonnumeric values use the standard value. Numeric values outside the
 range are limited to `0` or `200`. Custom weights change the relative contribution
 of each note type; `0` disables scoring for that type. The former rap-to-freestyle
 T toggle is replaced by these settings. Notes retain their original types.
-
-Online score submission is available only when all five weights have their
-standard values, so custom scoring does not affect online leaderboards.
 
 ## Compatibility and related files
 

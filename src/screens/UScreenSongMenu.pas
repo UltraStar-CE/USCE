@@ -80,7 +80,6 @@ const
   SM_Party_Joker      = 128 or 2;
   SM_Party_Free_Main  = 128 or 5;
 
-  SM_Refresh_Scores   = 64 or 6;
   SM_Song             = 64 or 8;
   SM_Medley           = 64 or 16;
 
@@ -99,7 +98,6 @@ implementation
 
 uses
   Math,
-  UDatabase,
   UGraphic,
   UHelp,
   ULanguage,
@@ -329,8 +327,8 @@ begin
         Button[1].Visible := (Length(PlaylistMedley.Song) > 0) or
           not CatSongs.Song[ScreenSong.Interaction].Main;
         Button[2].Visible := (CatSongs.CatNumShow = -2);
-        Button[3].Visible := true;
-        Button[4].Visible := (ScreenSong.Mode = smNormal) and not Party.bPartyGame;
+        Button[3].Visible := (ScreenSong.Mode = smNormal) and not Party.bPartyGame;
+        Button[4].Visible := false;
 
         SelectsS[0].Visible := false;
         SelectsS[1].Visible := false;
@@ -339,8 +337,7 @@ begin
         Button[0].Text[0].Text := Language.Translate('SONG_MENU_SONG');
         Button[1].Text[0].Text := Language.Translate('SONG_MENU_MEDLEY');
         Button[2].Text[0].Text := Language.Translate('SONG_MENU_PLAYLIST_ADD_SHOWN');
-        Button[3].Text[0].Text := Language.Translate('SONG_MENU_REFRESH_SCORES');
-        Button[4].Text[0].Text := Language.Translate('CONTINUOUS_TITLE');
+        Button[3].Text[0].Text := Language.Translate('CONTINUOUS_TITLE');
       end;
     SM_Song:
       begin
@@ -664,63 +661,6 @@ begin
 
       end;
 
-    SM_Refresh_Scores:
-      begin
-        ID := 'ID_019';
-        CurMenu := sMenu;
-        Text[0].Text := Language.Translate('SONG_MENU_REFRESH_SCORES_TITLE');
-
-        Button[0].Visible := false;
-        Button[1].Visible := false;
-        Button[2].Visible := false;
-        Button[3].Visible := false;
-        Button[4].Visible := true;
-
-        SelectsS[0].Visible := true;
-        SelectsS[1].Visible := true;
-        SelectsS[2].Visible := true;
-
-        Button[4].Text[0].Text := Language.Translate('SONG_MENU_REFRESH_SCORES_REFRESH');
-
-        if (High(DataBase.NetworkUser) > 0) then
-          SetLength(ISelections3, Length(DataBase.NetworkUser) + 1)
-        else
-          SetLength(ISelections3, Length(DataBase.NetworkUser));
-
-        if (Length(ISelections3) >= 1) then
-        begin
-          if (High(DataBase.NetworkUser) > 0) then
-          begin
-            ISelections3[0] := Language.Translate('SONG_MENU_REFRESH_SCORES_ALL_WEB');
-            for I := 0 to High(DataBase.NetworkUser) do
-              ISelections3[I + 1] := DataBase.NetworkUser[I].Website;
-          end
-          else
-          begin
-            for I := 0 to High(DataBase.NetworkUser) do
-              ISelections3[I] := DataBase.NetworkUser[I].Website;
-          end;
-
-          UpdateSelectSlideOptions(0, [Language.Translate('SONG_MENU_REFRESH_SCORES_ONLINE'), Language.Translate('SONG_MENU_REFRESH_SCORES_FILE')], SelectValue1);
-          UpdateSelectSlideOptions(1, [Language.Translate('SONG_MENU_REFRESH_SCORES_ONLY_SONG'), Language.Translate('SONG_MENU_REFRESH_SCORES_ALL_SONGS')], SelectValue2);
-          UpdateSelectSlideOptions(2, ISelections3, SelectValue3);
-
-          Interaction := 3;
-        end
-        else
-        begin
-          Button[3].Visible := false;
-          SelectsS[0].Visible := false;
-          SelectsS[1].Visible := false;
-          SelectsS[2].Visible := false;
-          Button[2].Visible := true;
-          Button[2].Text[0].Text := Language.Translate('SONG_MENU_REFRESH_SCORES_NO_WEB');
-          Button[2].Selectable := false;
-          Button[3].Text[0].Text := Theme.Options.Description[OPTIONS_DESC_INDEX_NETWORK];
-          Interaction := 7;
-        end;
-      end;
-
     SM_Party_Free_Main:
       begin
         ID := 'ID_017';
@@ -770,32 +710,10 @@ begin
               MenuShow(SM_Playlist_Add);
             end;
 
-          3: // selectslide 1
-            begin
-              //Dummy
-            end;
-
-          4: // selectslide 2
-            begin
-              //Dummy
-            end;
-
-          5: // selectslide 3
-            begin
-              //Dummy
-            end;
-
-          7: // continuous playback
+          6: // button 4
             begin
               Visible := false;
               ScreenSong.OpenContinuousPlayback;
-            end;
-          6: // button 4
-            begin
-              // show refresh scores menu
-              MenuShow(SM_Refresh_Scores);
-              ScreenSong.StopMusicPreview();
-              ScreenSong.StopVideoPreview();
             end;
           end;
       end;
@@ -1169,26 +1087,6 @@ begin
               Visible := false;
           6: MenuShow(SM_Party_Main);
           7: if Button[4].Visible then ChangeJokerPage(1);
-        end;
-      end;
-
-    SM_Refresh_Scores:
-      begin
-        case Interaction of
-          7: // button 5
-            begin
-              if (Length(ISelections3)>=1) then
-              begin
-                // Refresh Scores
-                Visible := false;
-                ScreenPopupScoreDownload.ShowPopup(SelectValue1, SelectValue2, SelectValue3);
-              end
-              else
-              begin
-                Button[2].Selectable := true;
-                MenuShow(SM_Main);
-              end;
-            end;
         end;
       end;
 

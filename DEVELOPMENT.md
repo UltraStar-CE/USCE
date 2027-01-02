@@ -119,9 +119,9 @@ hints, so keys can be bold and action labels regular. Other text stays literal.
 ### English fallback coverage
 
 English is the fallback for incomplete translations. New labels need an entry
-in `game/languages/English.ini`, including labels passed through popup helpers
-and generated player labels. Run `python3 tools/check_english.py` to check source
-references, player labels, bundled party modes and built-in theme text. Use
+in `game/languages/English.ini`, including labels passed through popup helpers.
+Run `python3 tools/check_english.py` to check source
+references, bundled party modes and built-in theme text. Use
 `--themes PATH` to include a checkout of the pinned Themes package. Packaging
 runs this check against every bundled theme before producing downloads.
 
@@ -135,9 +135,9 @@ Test changed screens in game as well, including labels, formatting arguments
 and text fit.
 
 ### Whitespace checks
-- CI checks trailing whitespace in changed text files (excluding vendored `src/lib` and `src/webSDK`).
+- CI checks trailing whitespace in changed text files (excluding vendored `src/lib`).
 - Local one-liner (same check as CI, with `origin/main` as base):
-  `git --no-pager -c core.whitespace=blank-at-eol diff --no-ext-diff --color --check "$(git merge-base HEAD origin/main)" -- . ':!./src/lib' ':!./src/webSDK'`
+  `git --no-pager -c core.whitespace=blank-at-eol diff --no-ext-diff --color --check "$(git merge-base HEAD origin/main)" -- . ':!./src/lib'`
 - Make targets:
   `make whitespace-check` (fails on issues), `make whitespace-warn` (warning only).
 - Normal build targets (`make`, `make debug`, `make release`, ...) now run `whitespace-warn` after the compile step.

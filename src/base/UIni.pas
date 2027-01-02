@@ -193,7 +193,6 @@ type
       TabsAtStartup:  integer; // Tabs at Startup fix
       Sorting:        integer;
       ShowScores:     integer;
-      ShowWebScore:   integer;
       Debug:          integer;
       AVDelay:        integer;
       MicDelay:       integer;
@@ -342,7 +341,6 @@ type
       procedure SavePlayerAvatars;
       procedure SavePlayerLevels;
       procedure SaveTeamColors;
-      procedure SaveShowWebScore;
       procedure SaveHighScoreScreenSettings;
       procedure SaveWebcamSettings();
       procedure SaveNumberOfPlayers;
@@ -622,14 +620,6 @@ var
   IChannelPlayerTranslated:    TUTF8StringArray;
   IMicBoostTranslated:         array[0..3] of UTF8String = ('Off', '+6dB', '+12dB', '+18dB');
 
-  // Network
-  ISendNameTranslated:        array[0..1] of UTF8String = ('Off', 'On');
-  IAutoModeTranslated:        array[0..2] of UTF8String = ('Off', 'Send', 'Guardar');
-  IAutoPlayerTranslated:      TUTF8StringArray;
-  IAutoScoreEasyTranslated:   array of UTF8String;
-  IAutoScoreMediumTranslated: array of UTF8String;
-  IAutoScoreHardTranslated:   array of UTF8String;
-
   // Webcam
   IWebcamFlipTranslated:      array[0..1] of UTF8String = ('Off', 'On');
   IWebcamBrightness: array [0..200] of UTF8String;
@@ -652,7 +642,6 @@ uses
   sdl2,
   UCommandLine,
   UDataBase,
-  UDllManager,
   UHelp,
   ULanguage,
   UPlatform,
@@ -820,7 +809,6 @@ begin
     IChannelPlayer[I] := IntToStr(I);
 
   SetLength(IChannelPlayerTranslated, IMaxPlayerCount + 1);
-  SetLength(IAutoPlayerTranslated, IMaxPlayerCount + 1);
   SetLength(IPlayerTranslated, IMaxPlayerCount);
 
   IChannelPlayerTranslated[0] := '-';
@@ -829,10 +817,6 @@ begin
 
   for I := 0 to IMaxPlayerCount - 1 do
     IPlayerTranslated[I] := 'Player ' + IntToStr(I + 1);
-
-  for I := 0 to IMaxPlayerCount - 1 do
-    IAutoPlayerTranslated[I] := 'Player ' + IntToStr(I + 1);
-  IAutoPlayerTranslated[IMaxPlayerCount] := 'All';
 end;
 
 constructor TSafeIniFile.Create(const FileName, LogSource: string);
@@ -901,7 +885,6 @@ procedure TIni.TranslateOptionValues;
 var
   I: integer;
   ActiveLanguage: AnsiString;
-  Zeros: string;
   BasePlayerColorNames: array[0..BASE_PLAYER_COLOR_COUNT-1] of UTF8String;
   LeftColor: integer;
   RightColor: integer;
@@ -1213,17 +1196,6 @@ begin
   IMicBoostTranslated[2]              := '+12dB';
   IMicBoostTranslated[3]              := '+18dB';
 
-  // Network
-  IAutoModeTranslated[0]         := ULanguage.Language.Translate('OPTION_VALUE_OFF');
-  IAutoModeTranslated[1]         := ULanguage.Language.Translate('OPTION_VALUE_SEND');
-  IAutoModeTranslated[2]         := ULanguage.Language.Translate('OPTION_VALUE_SAVE');
-
-  for I:=0 to IMaxPlayerCount-1 do
-  begin
-    IAutoPlayerTranslated[I]       := ULanguage.Language.Translate('OPTION_PLAYER_' + IntToStr(I + 1));
-  end;
-  IAutoPlayerTranslated[IMaxPlayerCount] := ULanguage.Language.Translate('OPTION_ALL_PLAYERS');
-
   for I := 0 to IMaxPlayerCount - 1 do
     IPlayerTranslated[I] := ULanguage.Language.Translate('OPTION_VALUE_PLAYER') + ' ' + IntToStr(I + 1);
 
@@ -1245,25 +1217,6 @@ begin
   IWebcamEffectTranslated[8] := ULanguage.Language.Translate('SING_OPTIONS_WEBCAM_EFFECT_GAUSSIAN_BLUR');
   IWebcamEffectTranslated[9] := ULanguage.Language.Translate('SING_OPTIONS_WEBCAM_EFFECT_EQUALIZED');
   IWebcamEffectTranslated[10] := ULanguage.Language.Translate('SING_OPTIONS_WEBCAM_EFFECT_ERODE');
-
-  SetLength(IAutoScoreEasyTranslated, 10000);
-  SetLength(IAutoScoreMediumTranslated, 10000);
-  SetLength(IAutoScoreHardTranslated, 10000);
-
-  for I := 0 to 9999 do
-  begin
-    case (I) of
-      0..9 : Zeros := '000';
-      10..99 : Zeros := '00';
-      100..999 : Zeros := '0';
-      1000..9999 : Zeros := '';
-    end;
-
-    IAutoScoreEasyTranslated[I]   := '+' + Zeros + IntToStr(I);
-    IAutoScoreMediumTranslated[I] := '+' + Zeros + IntToStr(I);
-    IAutoScoreHardTranslated[I]   := '+' + Zeros + IntToStr(I);
-  end;
-
 end;
 
 procedure TIni.LoadWebcamSettings(IniFile: TCustomIniFile);
@@ -2032,7 +1985,6 @@ var
   IniFile: TMemIniFile;
   I:       integer;
   NoteType: TNoteType;
-  IShowWebScore: array of UTF8String;
   KeysLow: string;
   KeysHigh: string;
   ReadPianoKeysLow: TPianoKeyArray;
@@ -2175,28 +2127,6 @@ begin
         RemoteBridgeDefaultView := View;
         Break;
       end;
-  end;
-
-  // Read Users Info (Network)
-  DataBase.ReadUsers;
-
-  // Update Webs Scores
-  DataBase.AddWebsite;
-
-  // Webs Scores Path
-  WebScoresPath := Path(IniFile.ReadString('Directories', 'WebScoresDir', IPath(WebsitePaths[0]).ToNative));
-  if not(DirectoryExists(WebScoresPath.ToNative)) then
-    WebScoresPath :=  WebsitePaths[0] as IPath;
-
-  // ShowWebScore
-  if (Length(DllMan.Websites) > 0) then
-  begin
-    SetLength(IShowWebScore, Length(DLLMan.Websites));
-    for I:= 0 to High(DllMan.Websites) do
-      IShowWebScore[I] := DllMan.Websites[I].Name;
-    ShowWebScore := ReadArrayIndex(IShowWebScore, IniFile, 'Game', 'ShowWebScore', 0);
-    if (ShowWebScore = -1) then
-      ShowWebScore := 0;
   end;
 
   // Debug
@@ -2667,9 +2597,6 @@ begin
     if (not IniFile.SectionExists('Directories')) then
       IniFile.WriteString('Directories', 'SongDir1', ' ');
 
-    if (not IniFile.ValueExists('Directories', 'WebScoresDir')) then
-      IniFile.WriteString('Directories', 'WebScoresDir', ' ');
-
     IniFile.WriteString('KeyBindings', 'PianoKeysLow', MergeIntArrayToString(PianoKeysLow));
     IniFile.WriteString('KeyBindings', 'PianoKeysHigh', MergeIntArrayToString(PianoKeysHigh));
   end;
@@ -2912,19 +2839,6 @@ begin
   try
     // Difficulty
     IniFile.WriteString('Game', 'Difficulty', IDifficulty[Difficulty]);
-  finally
-    IniFile.Free;
-  end;
-end;
-
-procedure TIni.SaveShowWebScore;
-var
-  IniFile: TIniFile;
-begin
-  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveShowWebScore');
-  try
-    // ShowWebScore
-    IniFile.WriteString('Game', 'ShowWebScore', DllMan.Websites[ShowWebScore].Name);
   finally
     IniFile.Free;
   end;

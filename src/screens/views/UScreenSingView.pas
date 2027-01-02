@@ -122,8 +122,6 @@ implementation
 uses
   Classes,
   Math,
-  UDatabase,
-  UDllManager,
   UDraw,
   UGraphic,
   ULanguage,
@@ -138,7 +136,7 @@ uses
   UUnicodeUtils,
   UScreenSingController,
   UWebcam,
-  UWebSDK, UMenuBackground;
+  UMenuBackground;
 
 const
   MAX_MESSAGE = 3;

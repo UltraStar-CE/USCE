@@ -56,7 +56,6 @@ type
     function GetGameUserPath:   IPath; virtual; abstract;
     function GetBacktraceFunction: TBacktraceStrFunc; virtual;
     function GetModifiableAssetPaths: IInterfaceList; virtual; abstract;
-    function GetWebsitePaths: IInterfaceList; virtual; abstract;
     // True while capture hardware is still held, e.g. by the sound server
     // shortly after another audio input used it through that server. Only
     // backends that open hardware directly (ALSA, ASIO) need it free.

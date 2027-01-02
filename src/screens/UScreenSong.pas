@@ -42,7 +42,6 @@ uses
   UCommon,
   UDataBase,
   UDisplay,
-  UDLLManager,
   UFiles,
   UIni,
   ULanguage,
@@ -188,12 +187,8 @@ type
       CoverW:       integer;
 
       //Scores
-      TextScore:       integer;
       TextMaxScore:    integer;
       TextMediaScore:  integer;
-      TextMaxScore2:   integer;
-      TextMediaScore2: integer;
-      TextScoreUser:   integer;
       TextMaxScoreLocal:    integer;
       TextMediaScoreLocal:  integer;
       TextScoreUserLocal:   integer;
@@ -681,81 +676,33 @@ begin
 end;
 
 procedure TScreenSong.ParseInputNextHorizontal(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean);
-var
-  SDL_ModState: word;
 begin
   if not HasSelection then Exit;
   CloseMessage();
-
-  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
-    + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
-
-  if (Songs.SongList.Count > 0) and (FreeListMode) then
+  if (Songs.SongList.Count = 0) or not FreeListMode then Exit;
+  if TSongMenuMode(Ini.SongMenu) = smList then
+    SelectNextListRow
+  else
   begin
-    if (SDL_ModState = KMOD_LCTRL) and (High(DLLMan.Websites) >= 0) then
-    begin
-      if (Ini.ShowWebScore < High(DLLMan.Websites)) then
-        Ini.ShowWebScore := Ini.ShowWebScore + 1
-      else
-        Ini.ShowWebScore := 0;
-      Ini.SaveShowWebScore;
-      SongScore;
-    end
-    else
-    begin
-      if (TSongMenuMode(Ini.SongMenu) <> smList) then
-      begin
-        AudioPlayback.PlaySound(SoundLib.Change);
-        SelectNext(false);
-        SetScrollRefresh;
-      end
-      else
-      begin
-        // list change row
-        SelectNextListRow;
-        SetScrollRefresh;
-      end;
-    end;
+    AudioPlayback.PlaySound(SoundLib.Change);
+    SelectNext(false);
   end;
+  SetScrollRefresh;
 end;
 
 procedure TScreenSong.ParseInputPrevHorizontal(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean);
-var
-  SDL_ModState: word;
 begin
   if not HasSelection then Exit;
   CloseMessage();
-
-  SDL_ModState := ShortcutModState and (KMOD_LSHIFT + KMOD_RSHIFT
-    + KMOD_LCTRL + KMOD_RCTRL + KMOD_LALT  + KMOD_RALT);
-
-  if (Songs.SongList.Count > 0) and (FreeListMode) then
+  if (Songs.SongList.Count = 0) or not FreeListMode then Exit;
+  if TSongMenuMode(Ini.SongMenu) = smList then
+    SelectPrevListRow
+  else
   begin
-    if (SDL_ModState = KMOD_LCTRL) and (High(DLLMan.Websites) >= 0) then
-    begin
-      if (Ini.ShowWebScore > 0) then
-        Ini.ShowWebScore := Ini.ShowWebScore - 1
-      else
-        Ini.ShowWebScore := High(DLLMan.Websites);
-      Ini.SaveShowWebScore;
-      SongScore;
-    end
-    else
-    begin
-      if (TSongMenuMode(Ini.SongMenu) <> smList) then
-      begin
-        AudioPlayback.PlaySound(SoundLib.Change);
-        SelectPrev;
-        SetScrollRefresh;
-      end
-      else
-      begin
-        // list change row
-        SelectPrevListRow;
-        SetScrollRefresh;
-      end;
-    end;
+    AudioPlayback.PlaySound(SoundLib.Change);
+    SelectPrev;
   end;
+  SetScrollRefresh;
 end;
 
 procedure TScreenSong.ParseInputNextVertical(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean);
@@ -904,7 +851,6 @@ var
   SDL_ModState:  word;
   UpperLetter: UCS4Char;
   TempStr: UTF8String;
-  VerifySong, WebList: string;
   Fix: boolean;
   VS: integer;
   NeedPlayersScreen: boolean;
@@ -1382,30 +1328,6 @@ begin
           CoverFull := not CoverFull;
           Exit;
         end;
-
-      SDLK_W:
-        begin
-
-          if HasSelection and not CatSongs.Song[Interaction].Main then
-          begin
-            WebList := '';
-
-            for I:= 0 to High(Database.NetworkUser) do
-            begin
-              DllMan.LoadWebsite(I);
-              VerifySong := DllMan.WebsiteVerifySong(CatSongs.Song[Interaction].MD5);
-
-              if (VerifySong = 'OK_SONG') then
-                WebList := Database.NetworkUser[I].Website + #13
-            end;
-
-            if (WebList <> '') then
-              ScreenPopupInfo.ShowPopup(Format(Language.Translate('WEBSITE_EXIST_SONG'), [WebList]))
-            else
-              ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_NOT_EXIST_SONG'));
-          end;
-        end;
-
     end; // normal keys
 
     // check special keys
@@ -2258,12 +2180,8 @@ begin
     IconTextures[Icon] := CreateSongIcon(Icon);
 
   //Show Scores
-  TextScore       := AddText(Theme.Song.TextScore);
   TextMaxScore    := AddText(Theme.Song.TextMaxScore);
   TextMediaScore  := AddText(Theme.Song.TextMediaScore);
-  TextMaxScore2   := AddText(Theme.Song.TextMaxScore2);
-  TextMediaScore2 := AddText(Theme.Song.TextMediaScore2);
-  TextScoreUser   := AddText(Theme.Song.TextScoreUser);
   TextMaxScoreLocal   := AddText(Theme.Song.TextMaxScoreLocal);
   TextMediaScoreLocal := AddText(Theme.Song.TextMediaScoreLocal);
   TextScoreUserLocal  := AddText(Theme.Song.TextScoreUserLocal);
@@ -6400,102 +6318,61 @@ end;
 
 procedure TScreenSong.SongScore;
 var
-  Difficulty, Count, I, Row, NameWidth: integer;
+  Difficulty, Best, Count, I, Row, NameWidth: integer;
+  ShowLocal: boolean;
+  SelectedSong: TSong;
   Ranking: TSongRanking;
-  procedure setVisible(elements: array of integer; visible: boolean);
-  var
-    J: integer;
-  begin
-    for J := 0 to High(elements) do
-      Text[elements[J]].Visible := visible;
-  end;
-  procedure hide(elements: array of integer);
-  begin
-    setVisible(elements, false);
-  end;
-  procedure show(elements: array of integer);
-  begin
-    setVisible(elements, true);
-  end;
 begin
-  Difficulty := EnsureRange(Ini.EffectiveLevel(Ini.Difficulty), 0, 2);
-  if Length(Player) > 0 then Difficulty := Player[0].Level;
-  Count := SongRankingSize[Ini.ShowScores];
   for I := Low(RankName) to High(RankName) do
-    hide([RankName[I], RankPoints[I]]);
-  if not HasSelection or (Count > 0) then
   begin
-    hide([TextScore, TextMaxScore, TextMediaScore, TextScoreUser,
-      TextMaxScore2, TextMediaScore2, TextScoreUserLocal, TextMaxScoreLocal, TextMediaScoreLocal]);
-    if not HasSelection or (Mode <> smNormal) or CatSongs.Song[Interaction].Main then Exit;
-    Ranking := DataBase.ReadSongRanking(CatSongs.Song[Interaction], Difficulty, Count);
-    NameWidth := Max(1, Round(Text[RankPoints[0]].X) - 2 * Theme.Song.TextMaxScoreLocal.Size -
-      Theme.Song.TextMaxScore.X - 12);
-    for I := 0 to High(Ranking) do
-    begin
-      Row := Count - I - 1;
-      SetResultSongTitle(Text[RankName[Row]], IntToStr(I+1) + '.  ' + Ranking[I].Name, NameWidth);
-      Text[RankPoints[Row]].Text := IntToStr(Ranking[I].Score);
-      show([RankName[Row], RankPoints[Row]]);
-    end;
-    Exit;
+    Text[RankName[I]].Visible := false;
+    Text[RankPoints[I]].Visible := false;
   end;
 
-  if ((Mode <> smNormal) or (Ini.ShowScores = 0) or (CatSongs.Song[Interaction].Edition = '') or ((Ini.ShowScores = 1) and ((Text[TextMaxScore2].Text = '0') and (Text[TextMaxScoreLocal].Text = '0')))) then
+  ShowLocal := HasSelection and (Mode = smNormal) and (Ini.ShowScores <> 0);
+  if ShowLocal then
   begin
-    hide([
-      TextScore, TextMaxScore, TextMediaScore,
-      TextScoreUser, TextMaxScore2, TextMediaScore2,
-      TextScoreUserLocal, TextMaxScoreLocal, TextMediaScoreLocal
-    ]);
-  end
-  else
+    SelectedSong := CatSongs.Song[Interaction];
+    ShowLocal := not SelectedSong.Main;
+  end;
+  if ShowLocal then
   begin
-    // TODO: some of these if statements don't feel right? Like, unless ShowScores is inverted, most of these will still show them if there already is a score?
-    if (Ini.ShowScores = 1) and (Text[TextMaxScoreLocal].Text = '0') and (High(DLLMan.Websites) < 0) then
+    Difficulty := EnsureRange(Ini.EffectiveLevel(Ini.Difficulty), 0, 2);
+    if Length(Player) > 0 then Difficulty := Player[0].Level;
+    Count := SongRankingSize[Ini.ShowScores];
+    if Count > 0 then
     begin
-      hide([TextScore, TextMaxScore, TextMediaScore]);
+      ShowLocal := false;
+      Ranking := DataBase.ReadSongRanking(SelectedSong, Difficulty, Count);
+      NameWidth := Max(1, Round(Text[RankPoints[0]].X) - 2 * Theme.Song.TextMaxScoreLocal.Size -
+        Theme.Song.TextMaxScore.X - 12);
+      for I := 0 to High(Ranking) do
+      begin
+        Row := Count - I - 1;
+        SetResultSongTitle(Text[RankName[Row]], IntToStr(I+1) + '.  ' + Ranking[I].Name, NameWidth);
+        Text[RankPoints[Row]].Text := IntToStr(Ranking[I].Score);
+        Text[RankName[Row]].Visible := true;
+        Text[RankPoints[Row]].Visible := true;
+      end;
     end
     else
     begin
-      show([TextScore, TextMaxScore, TextMediaScore]);
+      Best := DataBase.ReadMax_ScoreLocal(SelectedSong, Difficulty);
+      ShowLocal := (SelectedSong.Edition <> '') and ((Ini.ShowScores <> 1) or (Best > 0));
+      if ShowLocal then
+      begin
+        Text[TextMaxScoreLocal].Text := IntToStr(Best);
+        Text[TextMediaScoreLocal].Text := IntToStr(DataBase.ReadMedia_ScoreLocal(SelectedSong, Difficulty));
+        Text[TextScoreUserLocal].Text := DataBase.ReadUser_ScoreLocal(SelectedSong, Difficulty);
+      end;
     end;
-
-    if (Ini.ShowScores = 1) and (Text[TextMaxScore2].Text = '0') then
-    begin
-      hide([TextScoreUser, TextMaxScore2, TextMediaScore2]);
-    end
-    else
-    begin
-      show([TextScoreUser, TextMaxScore2, TextMediaScore2]);
-    end;
-
-    if (Ini.ShowScores = 1) and (Text[TextMaxScoreLocal].Text = '0') then
-    begin
-      hide([TextScoreUserLocal, TextMaxScoreLocal, TextMediaScoreLocal]);
-    end
-    else
-    begin
-      show([TextScoreUserLocal, TextMaxScoreLocal, TextMediaScoreLocal]);
-    end;
-
   end;
-
-  //Set score
-  if (High(DLLMan.Websites) >= 0) then
-  begin
-    Text[TextScore].Text       := UTF8Encode(DLLMan.Websites[Ini.ShowWebScore].Name);
-    Text[TextMaxScore2].Text   := IntToStr(DataBase.ReadMax_Score(CatSongs.Song[Interaction].Artist, CatSongs.Song[Interaction].Title, DllMan.Websites[Ini.ShowWebScore].ID, Difficulty));
-    Text[TextMediaScore2].Text := IntToStr(DataBase.ReadMedia_Score(CatSongs.Song[Interaction].Artist, CatSongs.Song[Interaction].Title, DllMan.Websites[Ini.ShowWebScore].ID, Difficulty));
-    Text[TextScoreUser].Text   := DataBase.ReadUser_Score(CatSongs.Song[Interaction].Artist, CatSongs.Song[Interaction].Title, DllMan.Websites[Ini.ShowWebScore].ID, Difficulty);
-  end;
-
-  Text[TextMaxScoreLocal].Text   := IntToStr(DataBase.ReadMax_ScoreLocal(CatSongs.Song[Interaction], Difficulty));
-  Text[TextMediaScoreLocal].Text := IntToStr(DataBase.ReadMedia_ScoreLocal(CatSongs.Song[Interaction], Difficulty));
-  Text[TextScoreUserLocal].Text  := DataBase.ReadUser_ScoreLocal(CatSongs.Song[Interaction], Difficulty);
-
+  Text[TextMaxScore].Visible := ShowLocal;
+  Text[TextMediaScore].Visible := ShowLocal;
+  Text[TextScoreUserLocal].Visible := ShowLocal;
+  Text[TextMaxScoreLocal].Visible := ShowLocal;
+  Text[TextMediaScoreLocal].Visible := ShowLocal;
 end;
-
 
 procedure TScreenSong.WriteMessage(msg: UTF8String);
 begin

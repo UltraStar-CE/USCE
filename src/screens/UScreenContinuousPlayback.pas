@@ -351,7 +351,7 @@ begin
     (Display.CurrentScreen = @ScreenName) and (Display.NextScreen = nil) and
     (ExpectedHandoff = HandoffId) and not ScreenPopupHelp.Visible and
     not ScreenPopupError.Visible and not ScreenPopupInfo.Visible and
-    not ScreenPopupCheck.Visible and not ScreenPopupSendScore.Visible and
+    not ScreenPopupCheck.Visible and
     Display.CurrentScreen^.ShowFinish and not ScreenName.DelayMeasurementOpen;
   if not Result then Exit;
   ScreenName.SetInteraction(0);
@@ -522,8 +522,6 @@ begin
   Result := Session.Active and PressedDown;
   if not Result then Exit;
   if ResultsOnly and not (Key in [SDLK_ESCAPE, SDLK_BACKSPACE, SDLK_RETURN]) then Exit(false);
-  if (Key = SDLK_RETURN) and (Display.CurrentScreen = @ScreenScore) and
-     (ScreenScore.Interaction <> -1) then Exit(false);
   if ((Key = SDLK_LEFT) or (Key = SDLK_RIGHT)) and
      ((ShortcutModState and (KMOD_CTRL or KMOD_ALT or KMOD_SHIFT)) <> 0) then
     Exit(false);
@@ -565,7 +563,7 @@ begin
   if ScreenAct <> Screens then Exit;
   Suspended := (Display.NextScreen <> nil) or ScreenPopupHelp.Visible or
     ScreenPopupError.Visible or ScreenPopupInfo.Visible or ScreenPopupCheck.Visible or
-    ScreenPopupSendScore.Visible or not Display.CurrentScreen^.ShowFinish or
+    not Display.CurrentScreen^.ShowFinish or
     ((Display.CurrentScreen = @ScreenName) and ScreenName.DelayMeasurementOpen);
   if Session.Tick(SDL_GetTicks, Suspended) then StageChanged := true;
   if StageChanged and not Suspended then ChangeStage;
