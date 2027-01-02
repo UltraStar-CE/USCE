@@ -190,7 +190,6 @@ var
 begin
   if Trim(Text) = '' then
     Exit;
-  Log.LogInfo('Speak: ' + Text, 'UAccessibility');
   {$IFDEF MSWINDOWS}
   W := UTF8Decode(Text);
   if not SpeakNvda(W, Interrupt) then
@@ -810,7 +809,7 @@ function SpokenLine(Track, LineIndex: integer): UTF8String;
 var
   Names: UTF8String;
 begin
-  if Party.bPartyGame and Assigned(ScreenSing) and not ScreenSing.ShowsLyrics then Exit('');
+  if not Assigned(ScreenSing) or not ScreenSing.AllowsLyricCue(Track, LineIndex) then Exit('');
   Result := LineText(Track, LineIndex);
   if (Result <> '') and (SingTrackCount > 1) then
   begin
@@ -882,10 +881,15 @@ begin
       Continue;
 
     Target := -1;
-    if (Cur = 0) and (Beat < LineFirstBeat(T, 0)) then
+    if SingLineMode = lmAfter then
+    begin
+      // CurrentLine can advance on the same beat as the previous note ends,
+      // or between frames. Catch up only if we haven't already cued this line.
+      if Beat >= LineLastBeat(T, Cur) then Target := Cur + 1
+      else Target := Cur;
+    end
+    else if (Cur = 0) and (Beat < LineFirstBeat(T, 0)) then
       Target := 0
-    else if (SingLineMode = lmAfter) and (Beat >= LineLastBeat(T, Cur)) then
-      Target := Cur + 1
     else if (SingLineMode = lmEarly) and (Beat >= LineFirstBeat(T, Cur)) then
       Target := Cur + 1;
     if (Target > SingAnnouncedLine[T]) and (Target <= High(CurrentSong.Tracks[T].Lines)) then
@@ -932,7 +936,8 @@ begin
         if (Notes[I].NoteType in [ntNormal, ntGolden]) and
            (Beat >= Notes[I].StartBeat) and (Beat < Notes[I].StartBeat + Notes[I].Duration) then
         begin
-          GuideOn(Max(0, Min(127, Notes[I].Tone + 60)));
+          GuideOn(ChartMidiPitch(Notes[I].Tone,
+            RelativeMidiPitchOffset + CurrentSong.Tracks[T].PitchLabelOffset));
           Found := true;
           Break;
         end;

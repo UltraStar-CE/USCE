@@ -238,6 +238,7 @@ type
     procedure SetPerformanceEffects(HideLyrics, HideNotes, MuteMusic, MuteVocals: boolean);
     property PerformanceNotesHidden: boolean read FHidePerformanceNotes;
     function ShowsLyrics: boolean;
+    function AllowsLyricCue(TrackIndex, LineIndex: integer): boolean;
     function ShowsNotes(PlayerIndex: integer): boolean;
     procedure SetHiddenLyricLines(const Lines: TLyricLineMask);
     property PlaybackRevision: cardinal read FPlaybackRevision;
@@ -2241,6 +2242,14 @@ begin
   Result := not Party.bPartyGame or ShowsLyrics;
 end;
 
+function TScreenSingController.AllowsLyricCue(TrackIndex, LineIndex: integer): boolean;
+begin
+  // The next phrase may already be masked while the current one is visible.
+  Result := ShowsRemoteLyrics and not (Party.bPartyGame and (TrackIndex = 0) and
+    (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
+    FHiddenLyricLines[LineIndex]);
+end;
+
 procedure TScreenSingController.SendRemoteLyrics;
 var
   TrackIndex, I, CaptureOffsetMs: integer;
@@ -2266,9 +2275,7 @@ begin
       TracksJson := TracksJson + ',';
 
     LineIndex := CurrentSong.Tracks[TrackIndex].CurrentLine;
-    Concealed := not FRemoteLyricsVisible or (Party.bPartyGame and (TrackIndex = 0) and
-      (LineIndex >= 0) and (LineIndex < Length(FHiddenLyricLines)) and
-      FHiddenLyricLines[LineIndex]);
+    Concealed := not AllowsLyricCue(TrackIndex, LineIndex);
     if (LineIndex >= 0) and (LineIndex <= CurrentSong.Tracks[TrackIndex].High) then
       LyricText := CurrentSong.Tracks[TrackIndex].Lines[LineIndex].Lyric
     else
