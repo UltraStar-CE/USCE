@@ -729,7 +729,6 @@ procedure DumpMediaInterfaces();
 function FindNote(beat: integer): TPos;
 function IsUnpitchedNote(NoteType: TNoteType): boolean;
 function PitchDelta(Detected, Reference: integer): integer;
-function IsNoteHit(const Note: TLineFragment; Delta, Tolerance: integer): boolean;
 function HasStandardScoreFactors: boolean;
 
 implementation
@@ -781,12 +780,6 @@ begin
   Result := (Detected - Reference) mod 12;
   if Result > 6 then Dec(Result, 12)
   else if Result < -6 then Inc(Result, 12);
-end;
-
-function IsNoteHit(const Note: TLineFragment; Delta, Tolerance: integer): boolean;
-begin
-  Result := (ScoreFactor[Note.NoteType] > 0) and
-    (IsUnpitchedNote(Note.NoteType) or (Abs(Delta) <= Tolerance));
 end;
 
 function HasStandardScoreFactors: boolean;

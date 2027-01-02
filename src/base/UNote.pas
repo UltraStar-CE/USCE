@@ -1098,6 +1098,7 @@ var
   SentenceDetected:    integer; // sentence of detected note
   ActualBeat:          integer;
   ActualTone:          integer;
+  PitchOffset:         integer;
   NoteAvailable:       boolean;
   NewNote:             boolean;
   Range:               integer;
@@ -1724,31 +1725,17 @@ begin
         // add note if possible
         if (CurrentSound.ToneValid and (CurrentLineFragment <> nil)) then
         begin
-          // move players tone to proper octave
-          while (CurrentSound.Tone - CurrentLineFragment.Tone > 6) do
-            CurrentSound.Tone := CurrentSound.Tone - 12;
-
-          while (CurrentSound.Tone - CurrentLineFragment.Tone < -6) do
-            CurrentSound.Tone := CurrentSound.Tone + 12;
-
-          // half size notes patch
-          NoteHit := false;
-          ActualTone := CurrentSound.Tone;
-          // check if the player hit the correct tone within the tolerated range
-          if IsNoteHit(CurrentLineFragment^, CurrentSound.Tone - CurrentLineFragment.Tone, Range) then
+          PitchOffset := PitchDelta(CurrentSound.Tone, CurrentLineFragment.Tone);
+          CurrentSound.Tone := CurrentLineFragment.Tone + PitchOffset;
+          NoteHit := (ScoreFactor[CurrentNoteType] > 0) and
+            (IsUnpitchedNote(CurrentNoteType) or (Abs(PitchOffset) <= Range));
+          if NoteHit then
           begin
-            // adjust the players tone to the correct one
-            // TODO: do we need to do this?
-            // Philipp: I think we do, at least when we draw the notes.
-            //          Otherwise the notehit thing would be shifted to the
-            //          correct unhit note. I think this will look kind of strange.
             ActualTone := CurrentLineFragment.DisplayTone;
-
-            // half size notes patch
-            NoteHit := true;
-
             EarnedPoints := CurNotePoints;
-          end; // operation
+          end
+          else
+            ActualTone := CurrentSound.Tone;
 
           CurrentPlayer.LastSungTone := ActualTone;
           CurrentPlayer.HasLastSungTone := true;
