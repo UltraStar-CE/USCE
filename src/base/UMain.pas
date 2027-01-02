@@ -596,17 +596,10 @@ begin
         Key := SDLK_RETURN;
       end;
     rccMenuBack:   Key := SDLK_ESCAPE;
-    rccGamePause:
+    rccGamePause, rccGameResume:
       begin
-        Result := (Display.CurrentScreen = @ScreenSing);
-        if Result and (not ScreenSing.Paused) then
-          ScreenSing.Pause;
-        Exit;
-      end;
-    rccGameResume:
-      begin
-        Result := (Display.CurrentScreen = @ScreenSing);
-        if Result and ScreenSing.Paused then
+        Result := (Display.CurrentScreen = @ScreenSing) and not ScreenSing.WaitingForVocals;
+        if Result and (ScreenSing.Paused <> (Command = rccGamePause)) then
           ScreenSing.Pause;
         Exit;
       end;

@@ -298,6 +298,7 @@ type
     procedure OnSentenceChange(Track: integer; SentenceIndex: cardinal);  // for golden notes
     property CountIn: boolean read fCountIn write fCountIn;
     class procedure PrepareInstrumental(Song: TSong); static;
+    property WaitingForVocals: boolean read FWaitingForVocals;
     property FirstNote: real read fFirstNote;
   end;
 
