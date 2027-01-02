@@ -1470,7 +1470,8 @@ procedure TScreenEditSub.DrawVocalPitch;
 var
   Data: TVocalResult;
   X, Y, W, H, First, DurationSec, T, PrevX, PrevY, Offset: double;
-  I: integer;
+  I, NoteIndex: integer;
+  SampleTime, Reference: double;
   Connected: boolean;
 begin
   if not ShowVocalPitch or not GetVocalData(Data) then Exit;
@@ -1484,6 +1485,7 @@ begin
     First := GetTimeFromBeat(Notes[0].StartBeat);
     DurationSec := DurationSec * 60 / CurrentSong.BPM;
     if DurationSec <= 0 then Exit;
+    NoteIndex := 0;
     Connected := false;
     PrevX := 0;
     PrevY := 0;
@@ -1495,8 +1497,15 @@ begin
         Connected := false;
         Continue;
       end;
+      SampleTime := Data.Start + I * 0.01;
+      while (NoteIndex < HighNote) and
+        (GetTimeFromBeat(Notes[NoteIndex+1].StartBeat) <= SampleTime) do Inc(NoteIndex);
+      Reference := 5;
+      if not IsUnpitchedNote(Notes[NoteIndex].NoteType) and
+        (SampleTime < GetTimeFromBeat(Notes[NoteIndex].EndBeat)) then
+        Reference := EditNotePitchOffset(Notes[NoteIndex], BaseNote);
       Offset := Data.Pitch[I] - BaseNote;
-      Offset := Offset - 12 * Round((Offset-5)/12);
+      Offset := Offset - 12 * Round((Offset-Reference)/12);
       if Connected and (Abs(PrevY - (Y + (14 - Offset)*H/18)) < H/4) then
         Renderer.DrawLine(PrevX, PrevY, X + T*W, Y + (14 - Offset)*H/18,
           0, 2, 1, 0.52, 0.12, 0.95);
@@ -1520,6 +1529,7 @@ begin
     else Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_OFF');
     Exit;
   end;
+  VocalAnalysis.RetryFailedLine;
   if not GetVocalData(Data) then
   begin
     Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_PENDING');
@@ -1531,7 +1541,7 @@ begin
     begin
       StopPreviewPlayback;
       VocalAnalysis.Preview(Data, GetTimeFromBeat(Notes[0].StartBeat),
-        GetTimeFromBeat(Notes[HighNote].EndBeat));
+        GetTimeFromBeat(Notes[HighNote].EndBeat), Ini.AudioVolume);
       Exit;
     end;
     Index := CurrentNote[CurrentTrack];
@@ -6548,8 +6558,7 @@ begin
   CuePlaybackActive := false;
   Text[TextInfo].Text := '';
   FreeAndNil(VocalAnalysis);
-  ShowVocalPitch := VocalRuntimeInstalled('vocalsplit') and (AudioDecoders.Count > 0);
-  if ShowVocalPitch then VocalAnalysis := TEditorVocal.Create(IAudioDecoder(AudioDecoders[0]));
+  ShowVocalPitch := false;
   Log.LogStatus('Initializing', 'TEditScreen.OnShow');
   LoadSingScreenTextures;
   Xmouse := 0;
@@ -6581,6 +6590,11 @@ begin
 
   if not Error then
   begin
+    ShowVocalPitch := (AudioDecoders.Count > 0) and VocalWorkerInstalled and
+      ((Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet) or
+       (Assigned(CurrentSong.Karaoke) and CurrentSong.Karaoke.IsSet) or
+       VocalRuntimeInstalled('vocalsplit'));
+    if ShowVocalPitch then VocalAnalysis := TEditorVocal.Create(IAudioDecoder(AudioDecoders[0]));
     EditorVoiceCount := Length(CurrentSong.Tracks);
     ResizeEditorVoices;
   end;
@@ -6994,6 +7008,7 @@ var
   NewClick: Integer;
 begin
   NewAudio := EnsureRange(Ini.AudioVolume, 0, 100);
+  if Assigned(VocalAnalysis) then VocalAnalysis.SetPreviewVolume(NewAudio);
   if (VolumeAudioIndex <> NewAudio) and
      (VolumeAudioSlideId >= 0) and (VolumeAudioSlideId <= High(SelectsS)) then
   begin

@@ -21,6 +21,7 @@ type
   TEditorVocal = class(TThread)
   private
     FWorker: TVocalWorker;
+    FLineFailed: boolean;
     FLock: TRTLCriticalSection;
     FWake: PRTLEvent;
     FDecoder: IAudioDecoder;
@@ -36,7 +37,9 @@ type
     destructor Destroy; override;
     function Query(const Job: TVocalJob; out Data: TVocalResult): boolean;
     procedure Stop;
-    procedure Preview(const Data: TVocalResult; First, Last: double);
+    procedure RetryFailedLine;
+    procedure SetPreviewVolume(Percent: integer);
+    procedure Preview(const Data: TVocalResult; First, Last: double; VolumePercent: integer);
   end;
 
 function VocalTone(const Data: TVocalResult; First, Last: double; Target: integer;
@@ -70,6 +73,14 @@ begin
   inherited;
 end;
 
+procedure TEditorVocal.RetryFailedLine;
+begin
+  // Only an explicit preview/apply action retries, never the draw loop.
+  EnterCriticalSection(FLock);
+  if FLineFailed then FJob.Key := '';
+  LeaveCriticalSection(FLock);
+end;
+
 function TEditorVocal.Query(const Job: TVocalJob; out Data: TVocalResult): boolean;
 begin
   EnterCriticalSection(FLock);
@@ -77,6 +88,7 @@ begin
     if FJob.Key <> Job.Key then
     begin
       FJob := Job;
+      FLineFailed := false;
       FResult := Default(TVocalResult);
       RTLEventSetEvent(FWake);
     end;
@@ -108,13 +120,18 @@ begin
       if Terminated then Exit;
       Data := Analyze(Job);
       EnterCriticalSection(FLock);
-      if FJob.Key = Job.Key then FResult := Data;
+      if FJob.Key = Job.Key then
+      begin
+        FResult := Data;
+        FLineFailed := Length(Data.Pitch) = 0;
+      end;
       LeaveCriticalSection(FLock);
     except
       on E: Exception do
       begin
         if not Terminated then Log.LogError(E.Message, 'Editor vocal analysis');
         EnterCriticalSection(FLock);
+        if FJob.Key = Job.Key then FLineFailed := true;
         FreeAndNil(FWorker);
         LeaveCriticalSection(FLock);
       end;
@@ -140,7 +157,8 @@ var
       Frames := Round((Job.ToMs - Job.FromMs) * 0.001 * SampleRate);
       Source.Position := Job.FromMs / 1000;
       SetLength(Result, Frames*2);
-      if ReadStereo(Source, Result, 0, Frames, Self) = 0 then Result := nil;
+      Frames := ReadStereo(Source, Result, 0, Frames, Self);
+      SetLength(Result, Frames*2);
     finally
       Source.Free;
     end;
@@ -156,9 +174,10 @@ begin
     PCM := ReadPart(Job.Mix, Rate);
     if (PCM = nil) or Terminated then Exit;
     Other := ReadPart(Job.Instrumental, OtherRate);
-    if (Other <> nil) and (Rate = OtherRate) and (Length(Other) = Length(PCM)) then
+    if (Other <> nil) and (Rate = OtherRate) and (Length(Other) >= Length(PCM)) then
       for I := 0 to High(PCM) do PCM[I] := PCM[I] - Other[I]
-    else Kind := 2;
+    else if VocalRuntimeInstalled('vocalsplit') then Kind := 2
+    else Exit;
   end;
   if Terminated then Exit;
   Answer := FWorker.Request(Kind, Rate, PCM);
@@ -176,7 +195,15 @@ begin
   FreeAndNil(FBuffer);
 end;
 
-procedure TEditorVocal.Preview(const Data: TVocalResult; First, Last: double);
+procedure TEditorVocal.SetPreviewVolume(Percent: integer);
+var Volume: single;
+begin
+  Volume := EnsureRange(Percent, 0, 100) / 100;
+  if Assigned(FPreview) and (FPreview.Volume <> Volume) then
+    FPreview.Volume := Volume;
+end;
+
+procedure TEditorVocal.Preview(const Data: TVocalResult; First, Last: double; VolumePercent: integer);
 var A, B: integer; Format: TAudioFormatInfo;
 begin
   Stop;
@@ -189,6 +216,7 @@ begin
   Format := TAudioFormatInfo.Create(2, 44100, asfFloat);
   try
     FPreview := AudioPlayback.OpenSoundBuffer(FBuffer, Format);
+    SetPreviewVolume(VolumePercent);
     if Assigned(FPreview) then FPreview.Play;
   finally
     Format.Free;
