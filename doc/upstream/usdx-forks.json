@@ -86276,9 +86276,10 @@
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
         "reviewedCommitCount": 2,
-        "reason": "Reuse the staged score-screen option from Oskar Lundvall. The additional commit only localizes its label. Screen visibility is independent of saving scores.",
+        "reason": "Oskar Lundvall's score screen option and translated labels are tracked in #755. Screen visibility is independent of saving scores.",
         "usceReferences": [
-          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1573"
+          "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1573",
+          "https://github.com/UltraStar-CE/USCE/pull/755"
         ]
       }
     },
