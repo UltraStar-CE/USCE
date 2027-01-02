@@ -36,6 +36,7 @@ interface
 uses
   UDisplayRoles,
   SysUtils,
+  URemoteControl,
   UShortcutKeys, SDL2;
 
 var
@@ -44,6 +45,8 @@ var
 
 
 function ModalPopupOpen: boolean;
+function DispatchRemoteCommand(Command: TRemoteControlCommand; const ArgsText: UTF8String;
+  ArgsIndex: integer; ArgsItemIndex: integer): boolean;
 procedure ApplyRemoteBridgeSettings;
 procedure PublishSongLibrary;
 procedure Main;
@@ -104,7 +107,7 @@ uses
   fpjson,
   URemoteBridgeIPC, URemoteInput, UPartyAudience,
   URemoteSongLibrary,
-  URemoteControl, UScreenPartyQuiz,
+  UScreenPartyQuiz,
   UBeatTimer,
   UPlatform,
   URenderer,
@@ -757,31 +760,21 @@ begin
         end;
         Exit;
       end;
-    rccPlaylistAddSelected:
+    rccPlaylistAddSelected, rccPlaylistRemoveSelected:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists));
-        if Result then
-        begin
-          PlaylistMan.AddItem(ScreenSong.Interaction, ArgsIndex);
-          ScreenSong.SendRemoteSongSelectState(true);
-        end;
-        Exit;
-      end;
-    rccPlaylistRemoveSelected:
-      begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists));
-        if Result then
+        Result := CanEditRemotePlaylist and (Display.CurrentScreen = @ScreenSong) and
+          (ArgsIndex >= 0) and (ArgsIndex <= High(PlaylistMan.Playlists)) and
+          ScreenSong.HasSelection and not CatSongs.Song[ScreenSong.Interaction].Main;
+        if not Result then Exit;
+        if Command = rccPlaylistAddSelected then
+          PlaylistMan.AddItem(ScreenSong.Interaction, ArgsIndex)
+        else
         begin
           PlaylistItemIndex := PlaylistMan.GetIndexbySongID(ScreenSong.Interaction, ArgsIndex);
           Result := PlaylistItemIndex >= 0;
-          if Result then
-          begin
-            PlaylistMan.DelItem(PlaylistItemIndex, ArgsIndex, true);
-            ScreenSong.SendRemoteSongSelectState(true);
-          end;
+          if Result then PlaylistMan.DelItem(PlaylistItemIndex, ArgsIndex, true);
         end;
+        if Result then ScreenSong.SendRemoteSongSelectState(true);
         Exit;
       end;
     rccPlaylistAddSongs:

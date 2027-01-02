@@ -2,7 +2,8 @@ program PartyHighscorePolicyTest;
 {$mode objfpc}{$H+}
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
-  SysUtils, IniFiles, UPath, UDataBase, ULog, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots;
+  SysUtils, IniFiles, UPath, UDataBase, ULog, USong, USongs, UPlaylist, UPartySongPool, ULanguage, UIni, UPartyConfiguredRules, UPartyOptions, UParty, URemoteMicSlots,
+  UDisplay, UGraphic, UScreenSong, UMain, URemoteControl;
 var Info: TParty_ModeInfo; Rounds: ARounds; Team: integer;
 procedure Check(Value: boolean; const Message_: string);
 begin
@@ -111,6 +112,41 @@ begin
   end;
 end;
 
+procedure CheckRemotePlaylistGuard;
+  procedure CheckBlocked(const Reason: string);
+  begin
+    Check(not DispatchRemoteCommand(rccPlaylistAddSelected, '', 0, -1), 'Add blocked in ' + Reason);
+    Check(not DispatchRemoteCommand(rccPlaylistRemoveSelected, '', 0, -1), 'Remove blocked in ' + Reason);
+  end;
+begin
+  Display := TDisplay(TDisplay.NewInstance);
+  ScreenSong := TScreenSong(TScreenSong.NewInstance);
+  try
+    Display.CurrentScreen := @ScreenSong;
+    SetLength(PlaylistMan.Playlists, 1);
+    SetLength(PlaylistMan.Playlists[0].Items, 1);
+    PlaylistMan.Playlists[0].Items[0].SongID := 0;
+    CatSongs.Song[0].Visible := true;
+    Party.bPartyGame := true;
+    ScreenSong.SelectingPartySongs := true;
+    CheckBlocked('Party setup');
+    ScreenSong.SelectingPartySongs := false;
+    Party.bPartyGame := false;
+    CatSongs.Song[0].Main := true;
+    CheckBlocked('a folder');
+    CatSongs.Song[0].Main := false;
+    CatSongs.Song[0].Visible := false;
+    CheckBlocked('an empty search');
+    Check(Length(PlaylistMan.Playlists[0].Items) = 1, 'Blocked edits leave the playlist intact');
+  finally
+    PlaylistMan.Playlists := nil;
+    ScreenSong.FreeInstance;
+    ScreenSong := nil;
+    Display.FreeInstance;
+    Display := nil;
+  end;
+end;
+
 procedure CheckVoicePool;
 var
   Chart, Match: TSong;
@@ -131,6 +167,7 @@ begin
     Chart.Audio := Path(UTF8String(ExtractFileName(ParamStr(0))));
     SetLength(CatSongs.Song, 1);
     CatSongs.Song[0] := Chart;
+    CheckRemotePlaylistGuard;
     Chart.VoiceCount := 1;
     Check(not PartyPoolHasVoices(2), 'Solo-only pool cannot supply two voices');
     Chart.VoiceCount := 2;

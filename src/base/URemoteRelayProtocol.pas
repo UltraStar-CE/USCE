@@ -690,6 +690,8 @@ begin
     begin
       FMediaSources.Replace(TJSONArray(LibraryData));
       FSongs.Replace(TJSONArray(LibraryData));
+      // Entering or leaving a Party pool can assign different IDs to the songs.
+      if Kind = 'song.library' then RemoveField(FCache, 'song.select.state');
     end;
     if ((LibraryData <> nil) and (LibraryData.JSONType = jtArray)) or
        (Kind = 'playlist.library') then

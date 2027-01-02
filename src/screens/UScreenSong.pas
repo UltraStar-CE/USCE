@@ -147,7 +147,6 @@ type
       procedure LayoutSearchHeader;
       procedure LayoutPartyHeading(Index: integer);
 
-      function HasSelection: boolean;
       function RemoteJokers: string;
       procedure BuildSelectionFooter;
       procedure BrowseJokerSongs;
@@ -271,6 +270,7 @@ type
 
       NextRandomSearchIdx: cardinal;
 
+      function HasSelection: boolean;
       procedure SendRemoteSongSelectState(Force: boolean);
       constructor Create; override;
       procedure SetScroll;
@@ -475,7 +475,7 @@ end;
 function TScreenSong.HasSelection: boolean;
 begin
   Result := (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) and
-    CatSongs.Song[Interaction].Visible;
+    Assigned(CatSongs.Song[Interaction]) and CatSongs.Song[Interaction].Visible;
 end;
 
 function TScreenSong.FreeListMode: boolean;

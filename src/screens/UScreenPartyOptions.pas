@@ -50,6 +50,7 @@ type
       SelectLevel:     cardinal;
       SelectHighscores: cardinal;
       SelectReactions: cardinal;
+      DifficultyChoice: integer;
       ReactionChoice: integer;
 
       Mode: integer;
@@ -114,7 +115,7 @@ begin
         begin
           //Save Difficulty
           if Ini.FixedDifficulty = 0 then
-            Ini.Difficulty := SelectsS[SelectLevel].SelectedOption;
+            Ini.Difficulty := DifficultyChoice;
           Ini.PartyReactions := ReactionChoice;
           Party.ReactionsEnabled := ReactionChoice = 1;
           Ini.SaveLevel;
@@ -165,7 +166,8 @@ begin
 
   Theme.PartyOptions.SelectLevel.oneItemOnly := true;
   Theme.PartyOptions.SelectLevel.showArrows := true;
-  SelectLevel     := AddSelectSlide(Theme.PartyOptions.SelectLevel, Ini.Difficulty, Theme.ILevel);
+  DifficultyChoice := Ini.EffectiveLevel(Ini.Difficulty);
+  SelectLevel := AddSelectSlide(Theme.PartyOptions.SelectLevel, DifficultyChoice, Theme.ILevel);
 
   Theme.PartyOptions.SelectHighscores.oneItemOnly := true;
   Theme.PartyOptions.SelectHighscores.showArrows := true;
@@ -195,6 +197,8 @@ begin
     ScreenSong.SelectingPartySongs := false;
     RebuildLibrary(false);
   end;
+  DifficultyChoice := Ini.EffectiveLevel(Ini.Difficulty);
+  SelectsS[SelectLevel].SelectedOption := DifficultyChoice;
   SelectsS[SelectLevel].Visible := Ini.FixedDifficulty = 0;
   if not IsSelectable(Interaction) then InteractNext;
   SelectsS[SelectHighscores].Visible := Ini.PartyCanEdit('individual_highscores');
