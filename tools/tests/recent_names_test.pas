@@ -1,7 +1,7 @@
 program RecentNamesTest;
 {$mode delphi}
 {$codepage utf8}
-uses SysUtils, IniFiles, URecentNames;
+uses {$IFDEF UNIX}cwstring,{$ENDIF} SysUtils, IniFiles, URecentNames;
 var Entry: TNameEntryState; Suggestions: TRecentNames;
     Names, Loaded, Teams: TRecentNames; Ini: TMemIniFile; I: integer; Editing: boolean; Typed: UTF8String;
 
