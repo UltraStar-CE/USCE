@@ -269,6 +269,7 @@ uses
   UVideoPresenter           in 'media\UVideoPresenter.pas',
   ULoudness                 in 'base\ULoudness.pas',
   UPreviewDiskSnapshot      in 'media\UPreviewDiskSnapshot.pas',
+  UEditorVocal              in 'media\UEditorVocal.pas',
   UVocalWorker              in 'media\UVocalWorker.pas',
   UVocalStream              in 'media\UVocalStream.pas',
   ULoudnessWorker           in 'media\ULoudnessWorker.pas',

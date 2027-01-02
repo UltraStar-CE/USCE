@@ -34,6 +34,7 @@ interface
 
 uses
   UCommon,
+  UEditorVocal, UVocalWorker,
   UEditorLyrics,
   UVoiceParts,
   UFiles,
@@ -108,6 +109,8 @@ type
       TextNote:                Integer;
       TextSentence:            Integer;
       TextInfo:                Integer;
+      VocalAnalysis:           TEditorVocal;
+      ShowVocalPitch:          boolean;
 
       CurrentNote:             array of Integer;
       PlaySentence:            boolean;
@@ -388,6 +391,9 @@ type
       procedure EnterBPMEditMode(SDL_ModState: word);
       procedure EnterPianoEditMode(SDL_ModState: word);
       procedure ToggleTextEditMode(SDL_ModState: word);
+      function GetVocalData(out Data: TVocalResult): boolean;
+      procedure DrawVocalPitch;
+      procedure VocalAction(ApplyTone, Play: boolean);
       procedure HandlePlaySentence(SDL_ModState: word);
       procedure PlayNote(SDL_ModState: word);
       procedure IncreaseNoteLength(SDL_ModState: word);
@@ -662,7 +668,11 @@ begin
         if (SDL_ModState = 0) or (SDL_ModState = KMOD_LALT) then HandleVideo(SDL_ModState)
         else HandlePaste(SDL_ModState);
       SDLK_T: HandleFixTimings(SDL_ModState);
-      SDLK_P: HandlePlaySentence(SDL_ModState);
+      SDLK_P:
+        if (SDL_ModState = KMOD_LCTRL) and not Repeated then VocalAction(false, true)
+        else HandlePlaySentence(SDL_ModState);
+      SDLK_F8: if not Repeated and ((SDL_ModState = 0) or (SDL_ModState = KMOD_LCTRL)) then
+        VocalAction(SDL_ModState = KMOD_LCTRL, false);
       SDLK_G: SetGoldenNote(SDL_ModState);
       SDLK_F: SetFreestyleNote(SDL_ModState);
       SDLK_Z: Undo(SDL_ModState);
@@ -1248,6 +1258,7 @@ end;
 
 procedure TScreenEditSub.StopPreviewPlayback;
 begin
+  if Assigned(VocalAnalysis) then VocalAnalysis.Stop;
   ManualPreviewNavigation := false;
   AudioPlayback.Stop;
   StopMidiPlayback;
@@ -1434,6 +1445,114 @@ begin
 end;
 
       // SDLK_P: PlaySentence;
+function TScreenEditSub.GetVocalData(out Data: TVocalResult): boolean;
+var Job: TVocalJob;
+begin
+  Result := false;
+  if Error or not Assigned(VocalAnalysis) then Exit;
+  with CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine] do
+  begin
+    if (HighNote < 0) or (HighNote >= Length(Notes)) then Exit;
+    Job.FromMs := Max(0, Round(1000*GetTimeFromBeat(Notes[0].StartBeat))-400);
+    Job.ToMs := Max(Job.FromMs+4000, Round(1000*GetTimeFromBeat(Notes[HighNote].EndBeat))+400);
+    if Job.ToMs - Job.FromMs > 16000 then Exit;
+  end;
+  Job.Mix := CurrentSong.Path.Append(CurrentSong.Audio);
+  if Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet then
+    Job.Vocal := CurrentSong.Path.Append(CurrentSong.Vocals);
+  if Assigned(CurrentSong.Karaoke) and CurrentSong.Karaoke.IsSet then
+    Job.Instrumental := CurrentSong.Path.Append(CurrentSong.Karaoke);
+  Job.Key := Job.Mix.ToUTF8 + #0 + IntToStr(Job.FromMs) + ':' + IntToStr(Job.ToMs);
+  Result := VocalAnalysis.Query(Job, Data);
+end;
+
+procedure TScreenEditSub.DrawVocalPitch;
+var
+  Data: TVocalResult;
+  X, Y, W, H, First, DurationSec, T, PrevX, PrevY, Offset: double;
+  I: integer;
+  Connected: boolean;
+begin
+  if not ShowVocalPitch or not GetVocalData(Data) then Exit;
+  X := Theme.EditSub.NotesBackground.X + NotesSkipX + Max(0, Xmouse);
+  Y := Theme.EditSub.NotesBackground.Y;
+  W := Theme.EditSub.NotesBackground.W - 2*NotesSkipX + Min(0, Xmouse);
+  H := Theme.EditSub.NotesBackground.H;
+  with CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine] do
+  begin
+    if not HasLength(DurationSec) then Exit;
+    First := GetTimeFromBeat(Notes[0].StartBeat);
+    DurationSec := DurationSec * 60 / CurrentSong.BPM;
+    if DurationSec <= 0 then Exit;
+    Connected := false;
+    PrevX := 0;
+    PrevY := 0;
+    for I := 0 to High(Data.Pitch) do
+    begin
+      T := (Data.Start + I * 0.01 - First) / DurationSec;
+      if (T < 0) or (T > 1) or (Data.Pitch[I] < -50) then
+      begin
+        Connected := false;
+        Continue;
+      end;
+      Offset := Data.Pitch[I] - BaseNote;
+      Offset := Offset - 12 * Round((Offset-5)/12);
+      if Connected and (Abs(PrevY - (Y + (14 - Offset)*H/18)) < H/4) then
+        Renderer.DrawLine(PrevX, PrevY, X + T*W, Y + (14 - Offset)*H/18,
+          0, 2, 1, 0.52, 0.12, 0.95);
+      PrevX := X + T*W;
+      PrevY := Y + (14 - Offset)*H/18;
+      Connected := true;
+    end;
+  end;
+end;
+
+procedure TScreenEditSub.VocalAction(ApplyTone, Play: boolean);
+var
+  Data: TVocalResult;
+  ToneValue, Index: integer;
+begin
+  if not Assigned(VocalAnalysis) then Exit;
+  if not Play and not ApplyTone then
+  begin
+    ShowVocalPitch := not ShowVocalPitch;
+    if ShowVocalPitch then Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_ON')
+    else Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_OFF');
+    Exit;
+  end;
+  if not GetVocalData(Data) then
+  begin
+    Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_PENDING');
+    Exit;
+  end;
+  with CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine] do
+  begin
+    if Play then
+    begin
+      StopPreviewPlayback;
+      VocalAnalysis.Preview(Data, GetTimeFromBeat(Notes[0].StartBeat),
+        GetTimeFromBeat(Notes[HighNote].EndBeat));
+      Exit;
+    end;
+    Index := CurrentNote[CurrentTrack];
+    if (Index < 0) or (Index > HighNote) then Exit;
+    with Notes[Index] do
+    begin
+      if IsUnpitchedNote(NoteType) or not VocalTone(Data, GetTimeFromBeat(StartBeat),
+        GetTimeFromBeat(EndBeat), Tone, ToneValue) then
+      begin
+        Self.Text[TextInfo].Text := Language.Translate('EDIT_VOCAL_UNCLEAR');
+        Exit;
+      end;
+      if ToneValue = Tone then Exit;
+      CopyToUndo;
+      TransposeNote(ToneValue - Tone);
+    end;
+  end;
+  UpdateLineBaseNote(CurrentTrack, CurrentSong.Tracks[CurrentTrack].CurrentLine);
+  GoldenRec.KillAll;
+end;
+
 procedure TScreenEditSub.HandlePlaySentence(SDL_ModState: word);
 var
   R: real;
@@ -6428,6 +6547,9 @@ begin
   MidiSyncToAudio := false;
   CuePlaybackActive := false;
   Text[TextInfo].Text := '';
+  FreeAndNil(VocalAnalysis);
+  ShowVocalPitch := VocalRuntimeInstalled('vocalsplit') and (AudioDecoders.Count > 0);
+  if ShowVocalPitch then VocalAnalysis := TEditorVocal.Create(IAudioDecoder(AudioDecoders[0]));
   Log.LogStatus('Initializing', 'TEditScreen.OnShow');
   LoadSingScreenTextures;
   Xmouse := 0;
@@ -7121,6 +7243,7 @@ begin
         Theme.EditSub.NotesBackground.H, CurrentTrack, EditorVoiceCount);
       // draw notes
       EditDrawLine(Theme.EditSub.NotesBackground.X + NotesSkipX, Theme.EditSub.NotesBackground.Y + 7 * LineSpacing, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.H, CurrentTrack);
+      DrawVocalPitch;
       // draw text on notes
       DrawText(Theme.EditSub.NotesBackground.X + NotesSkipX, Theme.EditSub.NotesBackground.Y + 7 * LineSpacing, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.H, CurrentTrack);
     end
@@ -7139,6 +7262,7 @@ begin
         Theme.EditSub.NotesBackground.H, CurrentTrack, EditorVoiceCount);
       // draw notes
       EditDrawLine(Theme.EditSub.NotesBackground.X + NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.Y + (7/9) * Theme.EditSub.NotesBackground.H, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX, Theme.EditSub.NotesBackground.H, CurrentTrack);
+      DrawVocalPitch;
       // draw text on notes
       DrawText(Theme.EditSub.NotesBackground.X + NotesSkipX + Xmouse, Theme.EditSub.NotesBackground.Y + (7/9) * Theme.EditSub.NotesBackground.H, Theme.EditSub.NotesBackground.W - 2 * NotesSkipX, Theme.EditSub.NotesBackground.H, CurrentTrack);
     end;
@@ -7212,6 +7336,7 @@ end;
 
 procedure TScreenEditSub.OnHide;
 begin
+  FreeAndNil(VocalAnalysis);
   inherited;
   CloseMidiIn;
   CancelPendingNoteClick;
