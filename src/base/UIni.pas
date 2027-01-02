@@ -641,6 +641,7 @@ uses
   StrUtils,
   sdl2,
   UCommandLine,
+  UDataBase,
   UHelp,
   ULanguage,
   UPlatform,
