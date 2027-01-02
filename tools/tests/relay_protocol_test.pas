@@ -619,9 +619,17 @@ begin
           Assert(Snapshot.Arrays['rounds'].Objects[0].Arrays['players'].Objects[1].Get('scoreTotal', 0) = 4000);
       end;
     Assert(Assigned(Snapshot), 'Reconnect must contain the result journal');
+    Game('{"type":"song.library","library":[{"songId":4},{"songId":9}],"playlistItems":[{"songId":4},{"songId":9}],"curPlaylist":-1}');
+    Game('{"type":"song.select.state","playlists":[{"index":0,"name":"Edited","items":[{"songId":9}]}],"playlistItems":[{"songId":9,"audioPath":"private.wav"}],"curPlaylist":0}');
     Before := Probe.Sent.Count;
     Game('{"type":"input.state","inputs":[],"playerColors":["#123456","#ABCDEF"]}');
     Assert(TJSONObject(Probe.Sent.Items[Before]).Get('type', '') = 'api.state');
+    Assert(Probe.Sent.Objects[Before].Get('curPlaylist', -1) = 0);
+    Assert(Probe.Sent.Objects[Before].Arrays['playlists'].Objects[0].Get('name', '') = 'Edited');
+    Assert(Probe.Sent.Objects[Before].Arrays['playlistItems'].Count = 1);
+    Assert(Probe.Sent.Objects[Before].Arrays['playlistItems'].Objects[0].Get('songId', -1) = 9,
+      'A color update must not restore a removed item from the last catalog snapshot');
+    Assert(Pos('private', Probe.Sent.Objects[Before].AsJSON) = 0);
     Assert(TJSONObject(Probe.Sent.Items[Before]).Arrays['playerColors'].Strings[1] = '#ABCDEF');
     Before := Probe.Sent.Count;
     Game('{"type":"input.state","inputs":[],"playerColors":["#123456","#ABCDEF"]}');

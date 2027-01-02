@@ -653,10 +653,21 @@ begin
   Deliver(Message);
 end;
 
+procedure CopyPlaylistFields(Source, Target: TJSONObject);
+const Fields: array[0..2] of string = ('playlists', 'playlistItems', 'curPlaylist');
+var FieldName: string;
+begin
+  for FieldName in Fields do
+    if Source.Find(FieldName) <> nil then
+    begin
+      RemoveField(Target, FieldName);
+      Target.Add(FieldName, Source.Find(FieldName).Clone);
+    end;
+end;
+
 function TRemoteRelayProtocol.FromGame(Message: TJSONObject): boolean;
 var Kind: string;
     PublicMessage, ApiState: TJSONObject;
-    FieldName: string;
     Media: int64;
     I: integer;
     Previous, LibraryData: TJSONData;
@@ -701,20 +712,12 @@ begin
         Previous := FCache.Find('input.state');
         if (Previous is TJSONObject) and (TJSONObject(Previous).Find('playerColors') is TJSONArray) then
           ApiState.Add('playerColors', TJSONObject(Previous).Find('playerColors').Clone);
-        for FieldName in ['playlists', 'playlistItems', 'curPlaylist'] do
-          if Message.Find(FieldName) <> nil then
-            ApiState.Add(FieldName, Message.Find(FieldName).Clone);
+        CopyPlaylistFields(Message, ApiState);
         StripLocalPaths(ApiState);
         Cache(ApiState);
         // A later replay of screen state must not restore pre-edit playlists.
         Previous := FCache.Find('song.select.state');
-        if (Previous <> nil) and (Previous.JSONType = jtObject) then
-          for FieldName in ['playlists', 'playlistItems', 'curPlaylist'] do
-            if ApiState.Find(FieldName) <> nil then
-            begin
-              RemoveField(TJSONObject(Previous), FieldName);
-              TJSONObject(Previous).Add(FieldName, ApiState.Find(FieldName).Clone);
-            end;
+        if Previous is TJSONObject then CopyPlaylistFields(ApiState, TJSONObject(Previous));
         Send(ApiState);
       finally ApiState.Free; end;
     end;
@@ -766,6 +769,13 @@ begin
     end;
     if Kind = 'song.select.state' then
     begin
+      // Playlist edits can arrive without a catalog. Later color changes and
+      // reconnects must use the same sanitized playlist data as this selection.
+      if Message.Find('library') = nil then
+      begin
+        Previous := FCache.Find('api.state');
+        if Previous is TJSONObject then CopyPlaylistFields(PublicMessage, TJSONObject(Previous));
+      end;
       // Catalog and preview transfer are separate handlers. Never upload a
       // game's full private library (or local paths) as live screen state.
       RemoveField(PublicMessage, 'apiCapabilities');
