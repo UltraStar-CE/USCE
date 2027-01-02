@@ -907,7 +907,7 @@ var
   UpperLetter: UCS4Char;
   TempStr: UTF8String;
   VerifySong, WebList: string;
-  Fix: boolean;
+  Fix, LeavingSearchOrPlaylist: boolean;
   VS: integer;
   NeedPlayersScreen: boolean;
   Candidates: CardinalArray;
@@ -1458,6 +1458,7 @@ begin
             else if (Ini.Tabs = 1) and (CatSongs.CatNumShow <> -1) then
             begin
 
+              LeavingSearchOrPlaylist := CatSongs.CatNumShow < -1;
               //Find Category
               I := Interaction;
               while (not CatSongs.Song[I].Main) do
@@ -1513,6 +1514,7 @@ begin
                 else
                   FixSelected;
               end;
+              if LeavingSearchOrPlaylist then SelectRandomStartSong;
             end
             else
             begin
