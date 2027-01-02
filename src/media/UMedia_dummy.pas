@@ -55,7 +55,9 @@ type
       function Init(): boolean;
       function Finalize(): boolean;
 
-      function Open(const aFileName: IPath; const aFileNameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean; // true if succeed
+      function BufferingVocals(Lead: double): boolean;
+      procedure PrepareVocals(const Name: IPath; Position: double);
+      function Open(const aFileName: IPath; const aFileNameKaraoke: IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1; SeparateVocals: boolean = false): boolean; // true if succeed
       function TempoPlan: TPartyTempo;
       procedure Close;
       function  GetFileName: string;
@@ -217,7 +219,16 @@ begin
   Result := Default(TPartyTempo);
 end;
 
-function TAudio_Dummy.Open(const aFileName : IPath; const aFileNameKaraoke : IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1): boolean; // true if succeed
+function TAudio_Dummy.BufferingVocals(Lead: double): boolean;
+begin
+  Result := false;
+end;
+
+procedure TAudio_Dummy.PrepareVocals(const Name: IPath; Position: double);
+begin
+end;
+
+function TAudio_Dummy.Open(const aFileName : IPath; const aFileNameKaraoke : IPath; const Media: TBytes = nil; const Source: IAudioFileSource = nil; AllowTempo: boolean = false; TempoFirst: real = 0; TempoLast: real = 0; KeyChange: boolean = false; PreviewModified: Int64 = -1; SeparateVocals: boolean = false): boolean; // true if succeed
 begin
   Result := false;
 end;

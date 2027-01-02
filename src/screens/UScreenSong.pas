@@ -402,6 +402,7 @@ uses
   UResultReplay,
   UJoystick,
   UAudioPlaybackBase,
+  UScreenSingController,
   UGraphic,
   UHelp,
   ULog,
@@ -5741,6 +5742,7 @@ begin
     Exit;
   end;
   CatSongs.Selected := Interaction;
+  TScreenSingController.PrepareInstrumental(CatSongs.Song[Interaction]);
 
   StopMusicPreview();
 
@@ -5781,6 +5783,7 @@ procedure TScreenSong.SelectPlayers;
 begin
   if not HasSelection then Exit;
   CatSongs.Selected := Interaction;
+  TScreenSingController.PrepareInstrumental(CatSongs.Song[Interaction]);
 
   KeepPreviewMusicOnHide := true;
   ScreenName.Goto_SingScreen := true;
