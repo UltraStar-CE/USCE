@@ -988,7 +988,7 @@ begin
       Bounds.Bottom := Bounds.Top + BarHeight + 3;
 
       // draw lyric help bar
-      Col := GetLyricBarColor(Ini.SingColor[CP mod UIni.IMaxPlayerCount]);
+      Col := GetPlayerColor(Ini.SingColor[CP mod UIni.IMaxPlayerCount]);
 
       with Tex_Lyric_Help_Bar do
       begin
