@@ -27,6 +27,7 @@ type
       const Text: UTF8String = ''): TVocalSamples;
   end;
 
+function VocalWorkerInstalled: boolean;
 function VocalRuntimeInstalled(const Model: string): boolean;
 
 implementation
@@ -84,9 +85,14 @@ begin
   Result := RuntimePath + 'usce-vocals'{$IFDEF MSWINDOWS} + '.exe'{$ENDIF};
 end;
 
+function VocalWorkerInstalled: boolean;
+begin
+  Result := FileExists(WorkerPath);
+end;
+
 function VocalRuntimeInstalled(const Model: string): boolean;
 begin
-  Result := FileExists(WorkerPath) and FileExists(ModelPath + Model + '.onnx');
+  Result := VocalWorkerInstalled and FileExists(ModelPath + Model + '.onnx');
 end;
 
 constructor TVocalWorker.Create(TimeoutMs: LongWord);

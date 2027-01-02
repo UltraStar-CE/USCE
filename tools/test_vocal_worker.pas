@@ -15,6 +15,14 @@ begin
     if Length(Answer) <> Length(PCM) then Halt(3);
     if CompareMem(@Answer[0], @PCM[0], Length(PCM) * SizeOf(Single)) then Halt(4);
     WriteLn('VocalSplit inference OK');
+    SetLength(PCM, 48000*2);
+    for I := 0 to High(PCM) do PCM[I] := 0.1 * Sin(2*Pi*440*(I div 2)/48000);
+    Answer := W.Request(3, 48000, PCM);
+    if (Round(Answer[0]) <> 101) or (Abs(Answer[51]-33) > 0.1) then Halt(5);
+    FillChar(PCM[0], Length(PCM)*SizeOf(Single), 0);
+    Answer := W.Request(3, 48000, PCM);
+    if Answer[51] <> -100 then Halt(6);
+    WriteLn('Editor contour OK');
   finally
     W.Free;
   end;
