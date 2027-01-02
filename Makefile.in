@@ -246,9 +246,25 @@ install-strip:
 install-all: install-exec install-data
 
 .PHONY: install-exec
+VOCAL_DATA_DIR ?= $(bindir)/vocal-runtime
 install-exec:
 	$(MKDIR) "$(DESTDIR)$(bindir)"
 	$(INSTALL_PROGRAM) "$(USCE_BIN)" "$(DESTDIR)$(bindir)"
+ifeq (@BUILD_VOCAL_WORKER@,yes)
+	$(MKDIR) "$(DESTDIR)$(bindir)/vocal-runtime"
+	$(INSTALL_PROGRAM) "$(USCE_GAME_DIR)/vocal-runtime/usce-vocals$(EXEEXT)" "$(DESTDIR)$(bindir)/vocal-runtime"
+	$(MKDIR) "$(DESTDIR)$(VOCAL_DATA_DIR)"
+	@set -e; for file in "$(USCE_GAME_DIR)/vocal-runtime/"*; do \
+	  case "$$file" in \
+	    */libonnxruntime.*|*/onnxruntime.dll) $(INSTALL_PROGRAM) "$$file" "$(DESTDIR)$(bindir)/vocal-runtime" ;; \
+	    */vocalsplit.onnx|*/wordsync4.onnx) \
+	      model="$(DESTDIR)$(VOCAL_DATA_DIR)/$${file##*/}"; \
+	      $(INSTALL_DATA) "$$file" "$$model"; \
+	      cksum < "$$model" > "$$model.installed" ;; \
+	    *-LICENSE|*-NOTICE|*/ThirdPartyNotices.txt) $(INSTALL_DATA) "$$file" "$(DESTDIR)$(VOCAL_DATA_DIR)" ;; \
+	  esac; \
+	done
+endif
 	@for lib in "$(USCE_GAME_DIR)/usce-phone-audio.dll" "$(USCE_GAME_DIR)/libusce-phone-audio.so" "$(USCE_GAME_DIR)/libusce-phone-audio.dylib"; do \
 	  if test -f "$$lib"; then $(INSTALL_PROGRAM) "$$lib" "$(DESTDIR)$(bindir)"; fi; \
 	done
@@ -351,6 +367,17 @@ endif
 
 .PHONY: uninstall-exec
 uninstall-exec:
+ifeq (@BUILD_VOCAL_WORKER@,yes)
+	$(RM) "$(DESTDIR)$(bindir)/vocal-runtime/usce-vocals$(EXEEXT)" "$(DESTDIR)$(bindir)/vocal-runtime/"libonnxruntime.* "$(DESTDIR)$(bindir)/vocal-runtime/onnxruntime.dll"
+	@for file in vocalsplit.onnx wordsync4.onnx; do \
+	  model="$(DESTDIR)$(VOCAL_DATA_DIR)/$$file"; \
+	  if test -f "$$model.installed"; then \
+	    if test -f "$$model" && cksum < "$$model" | cmp -s - "$$model.installed"; then $(RM) "$$model"; fi; \
+	    $(RM) "$$model.installed"; \
+	  fi; \
+	done
+	@for file in ONNX-LICENSE ThirdPartyNotices.txt VOCALSPLIT-LICENSE VOCALSPLIT-NOTICE WORDSYNC-LICENSE WORDSYNC-NOTICE; do $(RM) "$(DESTDIR)$(VOCAL_DATA_DIR)/$$file"; done
+endif
 	$(RM) "$(DESTDIR)$(bindir)/$(USCE_BIN_NAME)"
 
 #################################################
@@ -410,7 +437,7 @@ macos-app: all
 	$(INSTALL_DATA) $(USCE_SRC_DIR)/macos/Info.plist $(macos_bundle_path)/
 
 # Copy the resources. 
-	$(MAKE) install-all INSTALL_DATADIR=$(macos_bundle_path)/Resources bindir=$(macos_bundle_path)/MacOS
+	$(MAKE) install-all INSTALL_DATADIR=$(macos_bundle_path)/Resources bindir=$(macos_bundle_path)/MacOS VOCAL_DATA_DIR=$(macos_bundle_path)/Resources/vocal-runtime
 
 # Create the song directory. 
 	$(MKDIR) $(macos_bundle_path)/Resources/songs

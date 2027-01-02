@@ -227,6 +227,22 @@ rebuild: clean_obj
 # .ppu/.o data of files that have been changed).
 .PHONY: build
 build: $(USCE_BIN)
+ifeq (@BUILD_VOCAL_WORKER@,yes)
+build: vocal-worker
+endif
+
+VOCAL_BUILD := $(USCE_BUILD_DIR)/vocals
+ifeq ($(PPLATFORM),darwin)
+VOCAL_FLAGS := -DCMAKE_OSX_ARCHITECTURES=$(subst aarch64,arm64,$(PPROCESSOR))
+ifneq (@macos_deployment_target@,)
+VOCAL_FLAGS += -DCMAKE_OSX_DEPLOYMENT_TARGET=@macos_deployment_target@
+endif
+endif
+.PHONY: vocal-worker
+vocal-worker:
+	LDFLAGS= cmake -S "$(srcdir)/vocals" -B "$(VOCAL_BUILD)" -DCMAKE_BUILD_TYPE=Release $(VOCAL_FLAGS) $(VOCAL_CMAKE_ARGS)
+	cmake --build "$(VOCAL_BUILD)" --config Release
+	cmake --install "$(VOCAL_BUILD)" --config Release --prefix "$(abspath $(USCE_GAME_DIR))/vocal-runtime"
 
 #################################################
 # build

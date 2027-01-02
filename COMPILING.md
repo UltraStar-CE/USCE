@@ -11,9 +11,16 @@ For linking and running the game, the following libraries are also required:
 
 ## Compiling using make
 ### Install prequisites
+The vocal worker requires CMake 3.18 or newer and a C++17 compiler on
+x86-64 Windows and on x86-64 or ARM64 Linux and macOS. Other targets build
+and install the game without the worker. The first build fetches the pinned
+ONNX Runtime SDK. To build offline, pass
+`VOCAL_CMAKE_ARGS=-DFETCHCONTENT_SOURCE_DIR_ORT=/absolute/path/to/unpacked/sdk`
+to make. Models are optional and can be added to `vocal-runtime` separately.
+
 #### Linux/BSD
 Required libraries:
-- Debian/Ubuntu: `git automake make gcc fpc libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev libopencv-videoio-dev fonts-dejavu`
+- Debian/Ubuntu: `git automake make gcc g++ cmake fpc libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev libsqlite3-dev libfreetype6-dev portaudio19-dev libopencv-videoio-dev fonts-dejavu`
 - Fedora: `git automake make gcc fpc SDL2_image-devel ffmpeg-devel sqlite-devel freetype-devel portaudio-devel opencv-devel`
 - Archlinux: see the dependencies in the [ultrastardx-git](https://aur.archlinux.org/packages/ultrastardx-git) AUR package
 

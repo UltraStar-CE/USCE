@@ -19,7 +19,9 @@ entry = "Party.RegisterStockPresets;"
 assert source.count(entry) == 1
 with tempfile.TemporaryDirectory() as home:
     main.write_text(source[:position] + "\n" + test + source[position:].replace(entry, entry + " TestBoardDraw;"))
-    subprocess.run(["make", "-j4"], check=True)
+    # Rebuild only the instrumented game. Native dependencies are already
+    # staged, and their CMake caches belong to the original source directory.
+    subprocess.run(["make", "-C", "src", "../game/usce"], check=True)
     run = subprocess.run(
         ["timeout", "-k", "2", "25", "xvfb-run", "-a", "./usce", "-window", "-configfile", home + "/config.ini"],
         cwd="game", env=dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, XDG_DATA_HOME=home,

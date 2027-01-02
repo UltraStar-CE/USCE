@@ -169,6 +169,15 @@ AC_SUBST(ENABLE_DEBUG)
 # sets PFLAGS, FPC_VERSION, FPC_DEBUG, etc.
 AC_PROG_FPC
 
+# The prebuilt ONNX SDK only supports these targets. Keep the game and
+# install rules in sync even if an old worker is present in the source tree.
+AS_CASE([$FPC_TARGET],
+  [x86_64-win64|x86_64-linux|aarch64-linux|x86_64-darwin|aarch64-darwin],
+    [BUILD_VOCAL_WORKER=yes],
+    [BUILD_VOCAL_WORKER=no
+     AC_MSG_NOTICE([No vocal worker SDK for $FPC_TARGET, building the game without it])])
+AC_SUBST([BUILD_VOCAL_WORKER])
+
 if [[ "$FPC_VERSION_MAJOR" -lt 3 ]]; then
    AC_MSG_ERROR([
 !!! fpc (the free Pascal compiler) is required in at least
@@ -450,11 +459,12 @@ AC_SUBST(PFLAGS_EXTRA)
 
 AC_ARG_WITH([macos-deployment-target],
   [AS_HELP_STRING([--with-macos-deployment-target=VERSION],
-    [Set the minimum macOS version for the game and C++ wrapper])],
+    [Set the minimum macOS version for the game, C++ wrapper and vocal worker])],
   [AS_CASE([$withval], [yes|no|''], [AC_MSG_ERROR([a macOS deployment version is required])])
    AS_IF([test "x$FPC_PLATFORM" != xdarwin], [AC_MSG_ERROR([macOS deployment target requires a Darwin compiler])])
    macos_deployment_target=$withval],
   [macos_deployment_target=])
+AC_SUBST([macos_deployment_target])
 
 # determine linker-flags
 if test x$FPC_PLATFORM = xdarwin; then

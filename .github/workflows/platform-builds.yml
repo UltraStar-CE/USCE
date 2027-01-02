@@ -327,6 +327,11 @@ jobs:
               --with-macos-deployment-target="$DEPLOYMENT_TARGET" --with-opencv-cxx-api --with-libprojectM
       - name: Build
         run: make USCE_THEMES_DIR=".release-themes/bundle" macos-dmg
+      - name: Verify vocal worker deployment target
+        run: |
+          target=$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[^=]*=//p' build/vocals/CMakeCache.txt)
+          echo "Vocal worker deployment target: $target (expected $DEPLOYMENT_TARGET)"
+          test "$target" = "$DEPLOYMENT_TARGET"
       - name: Verify packaged Mach-O targets
         run: python3 tools/check-macos-targets.py "UltraStar Community Edition.app" "${{ matrix.arch }}" "$DEPLOYMENT_TARGET"
       - name: Rename DMG
@@ -424,7 +429,7 @@ jobs:
         run: |
           cd dists/linux
           ./dockerenv.sh --use-existing=usce/buildenv:latest env USCE_RUN_SONG_TESTS=1 USCE_RUN_PARTY_TESTS=1 USCE_THEMES_DIR=/src/.release-themes/bundle make build
-          for binary in build/"$ARCH"/usr/bin/{usce,libusce-phone-audio.so}; do
+          for binary in build/"$ARCH"/usr/bin/{usce,libusce-phone-audio.so,vocal-runtime/usce-vocals,vocal-runtime/libonnxruntime.so.1}; do
             LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
           done
       - name: Upload compiled binaries
@@ -435,6 +440,7 @@ jobs:
           path: |
             dists/linux/build/${{ matrix.arch }}/usr/bin/usce
             dists/linux/build/${{ matrix.arch }}/usr/bin/libusce-phone-audio.so
+            dists/linux/build/${{ matrix.arch }}/usr/bin/vocal-runtime/
           if-no-files-found: error
           retention-days: 7
       - name: Build and verify release AppImage
@@ -449,7 +455,7 @@ jobs:
           image="USCE-$ARCH.AppImage"
           LC_ALL=C readelf -h "$image" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
           "./$image" --appimage-extract >/dev/null
-          for binary in squashfs-root/usr/bin/{usce,libusce-phone-audio.so}; do
+          for binary in squashfs-root/usr/bin/{usce,libusce-phone-audio.so,vocal-runtime/usce-vocals,vocal-runtime/libonnxruntime.so.1}; do
             LC_ALL=C readelf -h "$binary" | grep -Eq "Machine:[[:space:]]+$ELF_MACHINE$"
           done
           test -f squashfs-root/usr/share/usce/runtime/native-licenses.txt
