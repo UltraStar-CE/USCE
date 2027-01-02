@@ -28,19 +28,19 @@ test('Trusted path rules distinguish docs, platform and automation changes', () 
   }
 });
 
-test('only a verified capacity failure with all other PR checks green can leave the required check expected', async () => {
+test('only a verified capacity failure with all other queue checks green can leave the required check expected', async () => {
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/main.yml'), 'utf8');
   const capacity = workflow.split('\n  capacity:\n')[1].split('\n  gate:\n')[0];
   const gate = workflow.split('\n  gate:\n')[1];
   assert.match(gate, /needs: \[scope, lint, automation, platforms, capacity\]/);
-  assert.match(gate, /if: \$\{\{ always\(\) && github\.event_name == 'pull_request' \}\}/);
+  assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(capacity + gate, /: write|pull_request_target/);
   assert.match(capacity, /persist-credentials: false/);
   const inspectIf = capacity.match(/if: >-\s*\$\{\{([\s\S]*?)\}\}/)[1];
   const name = gate.match(/name: >-\s*\$\{\{([\s\S]*?)\}\}/)[1];
   const script = gate.split('          script: |\n')[1].trimEnd().replace(/^            /gm, '');
   const inspect = capacity.split('          script: |\n')[1];
-  async function check(jobs, diagnostic = false, event = 'pull_request') {
+  async function check(jobs, diagnostic = false, event = 'merge_group') {
     const ctx = {needs: jobs, github: {event_name: event}, always: () => true};
     const capacityJob = {result: 'skipped', outputs: {}};
     if (vm.runInNewContext(inspectIf, ctx)) {
@@ -66,13 +66,11 @@ test('only a verified capacity failure with all other PR checks green can leave 
     }
     ctx.needs = {...jobs, capacity: capacityJob};
     const display = vm.runInNewContext(name, ctx);
-    if (event === 'pull_request') {
-      try {
-        vm.runInNewContext(script, {process: {env: {RESULTS: JSON.stringify(ctx.needs)}}, core: {notice() {}}});
-      } catch (error) {
-        error.checkName = display;
-        throw error;
-      }
+    try {
+      vm.runInNewContext(script, {process: {env: {EVENT: event, RESULTS: JSON.stringify(ctx.needs)}}, core: {notice() {}}});
+    } catch (error) {
+      error.checkName = display;
+      throw error;
     }
     return display;
   }
@@ -80,14 +78,17 @@ test('only a verified capacity failure with all other PR checks green can leave 
   const waitingName = 'Waiting for native macOS';
   const required = {
     scope: {result: 'success', outputs: {lint: 'true', automation: 'true', platforms: 'true'}},
-    lint: {result: 'success'}, automation: {result: 'success'}, platforms: {result: 'success'},
+    lint: {result: 'success'}, automation: {result: 'success'}, platforms: {result: 'success', outputs: {macos: 'true'}},
   };
   const refused = {...required, platforms: {result: 'failure'}};
   assert.equal(await check(required), requiredName);
   assert.equal(await check(refused, true), waitingName);
   assert.equal(await check({...refused, platforms: {result: 'cancelled'}}, true), waitingName);
   assert.equal(await check({...refused, platforms: {result: 'abandoned'}}, true), waitingName);
-  assert.equal(await check(refused, true, 'push'), 'Push build summary');
+  await assert.rejects(check(refused, true, 'pull_request'), {checkName: requiredName});
+  const noMac = {...required, platforms: {result: 'success'}};
+  assert.equal(await check(noMac, false, 'pull_request'), requiredName);
+  await assert.rejects(check(noMac), /Missing native macOS build/);
   for (const diagnostic of [false, undefined, 'true', new Error('GitHub API unavailable')]) {
     await assert.rejects(check(refused, diagnostic), {checkName: requiredName, message: /platforms:/});
   }
@@ -100,7 +101,8 @@ test('only a verified capacity failure with all other PR checks green can leave 
   await assert.rejects(check({...codeOnly, automation: {result: 'success'}}, true));
   const docs = {scope: {result: 'success', outputs: {lint: 'false', automation: 'false', platforms: 'false'}},
     lint: {result: 'skipped'}, automation: {result: 'skipped'}, platforms: {result: 'skipped'}};
-  assert.equal(await check(docs), requiredName);
+  assert.equal(await check(docs, false, 'pull_request'), requiredName);
+  await assert.rejects(check(docs), /Missing merge group checks/);
   for (const [name, job] of Object.entries(required)) {
     for (const result of ['failure', 'cancelled', 'abandoned', 'skipped', null]) {
       await assert.rejects(check({...required, [name]: {...job, result}}));
@@ -108,7 +110,7 @@ test('only a verified capacity failure with all other PR checks green can leave 
   }
   for (const name of ['lint', 'automation', 'platforms']) {
     const optional = {...required, scope: {result: 'success', outputs: {...required.scope.outputs, [name]: 'false'}}};
-    assert.equal(await check({...optional, [name]: {result: 'skipped'}}), requiredName);
+    assert.equal(await check({...optional, [name]: {result: 'skipped'}}, false, 'pull_request'), requiredName);
     await assert.rejects(check({...optional, [name]: {result: 'failure'}}));
     await assert.rejects(check({...optional, [name]: {result: 'success'}}));
     const missing = {...required.scope.outputs};
@@ -124,7 +126,7 @@ test('candidate builds require a protected tag with current trusted validation f
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/candidate-validation.yml'), 'utf8');
   const script = workflow.split('          script: |')[1].split('\n  platforms:')[0];
   const files = ['.github/workflows/candidate-validation.yml', '.github/workflows/platform-builds.yml', 'tools/usce-ci.cjs'];
-  async function resolve({tag = 'refs/tags/ci-validation-v6', protectedRef = 'true', staleFile} = {}) {
+  async function resolve({tag = 'refs/tags/ci-validation-v7', protectedRef = 'true', staleFile} = {}) {
     const outputs = [];
     const github = {rest: {repos: {
       getCommit: async ({ref}) => ({data: {sha: ref === 'main' ? 'reviewed-sha' : 'candidate-sha'}}),
@@ -141,8 +143,8 @@ test('candidate builds require a protected tag with current trusted validation f
     return outputs;
   }
   assert.deepEqual(await resolve(), [['sha', 'candidate-sha']]);
-  await assert.rejects(resolve({tag: 'refs/heads/main'}), /protected ci-validation-v6/);
-  await assert.rejects(resolve({protectedRef: 'false'}), /protected ci-validation-v6/);
+  await assert.rejects(resolve({tag: 'refs/heads/main'}), /protected ci-validation-v7/);
+  await assert.rejects(resolve({protectedRef: 'false'}), /protected ci-validation-v7/);
   for (const staleFile of files) {
     await assert.rejects(resolve({staleFile}), error => error.message.includes(staleFile));
   }
@@ -256,7 +258,7 @@ test('reuse only completed platform jobs on this exact PR merge', async () => {
     referenced_workflows: [{sha, ref: 'refs/pull/658/merge',
       path: 'UltraStar-CE/USCE/.github/workflows/platform-builds.yml@' + sha}]};
   const jobs = ['Check trailing whitespace', 'Platforms / Resolve build source',
-    'Platforms / Build for Windows', 'Platforms / Build for MacOS (ARM)',
+    'Platforms / Build for Windows',
     'Platforms / Build for Linux', 'Platforms / Build for Linux (ARM64)']
     .map(name => ({name, status: 'completed', conclusion: 'success'}));
   const actions = {listWorkflowRuns: 'runs', listJobsForWorkflowRun: 'jobs'};

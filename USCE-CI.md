@@ -7,32 +7,34 @@ substitute for a passing USCE build.
 
 ## When builds run
 
-Code, build scripts, workflows and embedded build resources run Windows, Linux
-AppImage and Apple Silicon macOS builds. The Linux build runs the video clock
-unit test. Release candidates also build the Intel macOS DMG and Ubuntu 22.04
-package, and run video rendering and playback tests with and without libmpv.
-Pull requests also run both video configurations when they change media,
-rendering, video tests or the build files those tests use.
-Documentation, repository banners and translation-only changes run
-whitespace validation without starting platform builds or automation tests.
-We do not rebuild unchanged code on a daily schedule.
+Code PRs build Windows and Linux (x86-64 and ARM64). The PR workflow uses
+`tools/ci-build-paths.json` and checks both names when a file moves. It runs
+video backend checks on relevant changes. Documentation and translation
+changes can skip platform builds during review.
 
-The Build workflow reads the full PR diff and selects jobs using the path
-definitions in `tools/ci-build-paths.json`. A rename is checked against both
-the old and the new path.
+The merge queue tests each candidate against the latest `main` on Windows,
+Linux and Apple Silicon. The README badges show the latest completed queue
+build. Merging does not start a second build on `main`. Releases still build
+all platforms, including Intel macOS, the Ubuntu packages and both video
+configurations.
 
-## Required validation
+Configure the queue on `main` with rebase, one concurrent build, minimum and
+maximum group size one, and successful checks required for every entry. Allow
+time for cold caches and runner retries. Require `Check trailing whitespace`
+on PRs and merge groups. Once the queue is required, remove the separate
+up-to-date requirement for `main`. Keep the review and linear history rules.
 
-The required `Check trailing whitespace` gate also waits for every build needed
-by the changed files on the exact PR head revision. Workflow and automation
-changes additionally require automation tests. Failed, cancelled or missing
-required workflows block the gate. Passing results from an earlier revision
-do not count.
+`` Required validation
 
-Every code PR requires a successful native Apple Silicon build. Builds use
+The `Check trailing whitespace` job checks the required results for the
+event revision. A merge group must build the complete candidate. The Mac
+job confirms that it verified and uploaded the DMG before the gate can pass.
+PR results cannot replace queue builds.
+
+Builds use
 `getmac-sequoia` by default. The Linux resolver reads the current billing
 period from GetMac with the project-scoped, read-only `GETMAC_USAGE_TOKEN`
-Actions secret. Missing credentials (including fork PRs), invalid responses,
+Actions secret. Missing credentials, invalid responses,
 timeouts and busy runners all keep GetMac selected.
 
 Only confirmed exhaustion selects GitHub-hosted Macs. In that case retries
@@ -45,23 +47,14 @@ check stays expected, so the PR cannot merge. Choose **Re-run failed jobs**
 to retry the Mac on the same revision. Windows and Linux keep their results.
 The wait uses no runner between attempts.
 
-After either of the first two failed PR builds, the recovery workflow checks
-the completed attempt against the latest run for the same open PR. If GitHub
-confirmed an unassigned Mac and all other required jobs passed, it retries
-the failed jobs immediately on the next runner label. The required check
-still waits for a successful native build.
+After each of the first two allocation failures the recovery workflow checks
+that the queue still targets the same branch, SHA and run attempt. If every
+other check passed, it retries only the failed jobs. A scheduled check every
+30 minutes handles longer outages while the group is still live. If the
+queue timeout expires, requeue the PR after capacity recovers.
 
-As a fallback, a scheduled workflow checks open PRs and the latest code build on `main`
-twice an hour. It leaves queued and running builds alone. After a confirmed
-allocation failure, a run is eligible once 30 minutes have elapsed since the
-attempt started. Each scheduled pass retries up to three eligible builds,
-oldest first. The delay stays the same on later attempts.
-A documentation-only update to `main` keeps the preceding code build eligible.
-
-The normal `main` build populates the cache for the selected runner. Each host
-version has its own compiled caches. Libraries are saved before FPC builds
-and both caches survive later packaging failures. PR caches remain local
-to their PR. Protected candidate builds use no shared caches.
+GitHub scopes caches to refs. A fresh queue ref may start cold. Protected
+candidate builds use no shared caches.
 
 On a compiled dependency cache miss, the Mac build checks the source
 archives against their pinned SHA-256 digests and caches the downloads before
@@ -74,17 +67,12 @@ tree or remove the mirror and its digest together.
 New validation runs queue separately or wait in the workflow's pending queue.
 They leave running jobs and earlier queued jobs in place.
 
-The required check can stay expected throughout an outage lasting 24 hours
-or longer. Compiler, test and package failures go directly to the required
-check. GitHub allows up to 50 reruns in the first 30 days of a workflow run.
-After that, the PR needs a fresh build.
-
 Automated candidates receive equivalent validation on their exact source
 revision. Candidate build jobs run separately from publication, without shared
 dependency caches or repository write access. Missing or ambiguous results do
 not count as passing checks. A human reviews the results before merging.
 
-Dispatch `candidate-validation.yml` at the protected `ci-validation-v6` tag
+Dispatch `candidate-validation.yml` at the protected `ci-validation-v7` tag
 and supply the candidate revision as its `ref` input. Both the build workflow
 and status publisher come from the tag. Before starting any builds the resolver
 checks those files against the default branch. For example, an older Windows
@@ -103,8 +91,7 @@ apply to maintainers too.
 
 Linux AppImages use an older Debian base for compatibility and build dependencies
 from source when their cache is empty. The first build can take substantially
-longer than compiling the game. Successful builds on `main` populate a cache
-that later PRs can restore. GitHub isolates caches saved by individual PRs.
+longer than compiling the game. GitHub isolates caches saved by individual PRs.
 
 Windows builds its DLL dependencies from pinned, checksum-verified sources in
 MSYS2 UCRT64. The dependency cache is keyed by the build recipes, patches and installed

@@ -40,9 +40,12 @@ test('publish only changed results to the dedicated branch without force', async
   };
   const actions = {
     async listWorkflowRuns(args) {
-      assert.deepEqual(args, {workflow_id: 'main.yml', branch: 'main', event: 'push',
-        status: 'completed', per_page: 1});
-      return {data: {workflow_runs: [{id: 42}]}};
+      assert.deepEqual(args, {workflow_id: 'main.yml', event: 'merge_group',
+        status: 'completed', per_page: 100});
+      return {data: {workflow_runs: [
+        {id: 43, head_branch: 'gh-readonly-queue/main-other/pr-1'},
+        {id: 42, head_branch: 'gh-readonly-queue/main/pr-2-abcd'},
+      ]}};
     },
   };
   const github = {rest: {actions, git}, paginate: async (_, args) => {

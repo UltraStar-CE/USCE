@@ -2,7 +2,7 @@
 
 # UltraStar Community Edition
 
-| [![Windows build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUltraStar-CE%2FUSCE%2Fci-badges%2Fwindows.json)](https://github.com/UltraStar-CE/USCE/actions/workflows/main.yml?query=branch%3Amain+event%3Apush) | [![Linux build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUltraStar-CE%2FUSCE%2Fci-badges%2Flinux.json)](https://github.com/UltraStar-CE/USCE/actions/workflows/main.yml?query=branch%3Amain+event%3Apush) | [![macOS build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUltraStar-CE%2FUSCE%2Fci-badges%2Fmacos.json)](https://github.com/UltraStar-CE/USCE/actions/workflows/main.yml?query=branch%3Amain+event%3Apush) [![macOS builds powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io) |
+| [![Windows build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUltraStar-CE%2FUSCE%2Fci-badges%2Fwindows.json)](https://github.com/UltraStar-CE/USCE/actions/workflows/main.yml?query=event%3Amerge_group) | [![Linux build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUltraStar-CE%2FUSCE%2Fci-badges%2Flinux.json)](https://github.com/UltraStar-CE/USCE/actions/workflows/main.yml?query=event%3Amerge_group) | [![macOS build](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUltraStar-CE%2FUSCE%2Fci-badges%2Fmacos.json)](https://github.com/UltraStar-CE/USCE/actions/workflows/main.yml?query=event%3Amerge_group) [![macOS builds powered by GetMac](https://getmac.io/badge.svg)](https://getmac.io) |
 | :---: | :---: | :---: |
 
 USCE is a free, open-source karaoke game for **Windows, macOS and Linux**.

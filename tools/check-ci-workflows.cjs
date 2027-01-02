@@ -2,19 +2,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const scope = require('./ci-build-paths.json');
 const root = path.resolve(__dirname, '..');
 const workflow = name => fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8');
 const build = workflow('main.yml');
-const push = /^  push:\n([\s\S]*?)^  pull_request:/m.exec(build)[1];
-const patterns = [...push.matchAll(/^      - "([^"\n]+)"$/gm)].map(([, pattern]) => pattern);
-assert.deepEqual(patterns, scope.build, 'Main branch push filters differ from PR build scope');
-assert.match(build, /^  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\npermissions:/m,
+assert.doesNotMatch(build, /^  push:/m, 'Do not rebuild main after the queue validated it');
+assert.match(build, /^  merge_group:\n    types: \[checks_requested\]$/m);
+assert.match(build, /  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\npermissions:/,
   'Every PR must reach the required gate, regardless of changed paths');
-assert(build.includes("format('PR #{0} @ {1} -> {2}', github.event.number, github.sha, github.base_ref)"),
-  'Native runner recovery needs the original PR merge revision and base');
-assert.match(build, /  platforms:\n    needs: scope\n    if: .*github\.event_name == 'push' \|\| needs\.scope\.outputs\.platforms == 'true'/,
-  'Platform builds must cover selected PRs and ordinary pushes to main');
+assert.match(build, /  platforms:\n    needs: scope\n    if: needs\.scope\.outputs\.platforms == 'true'/);
+assert.match(build, /GETMAC_USAGE_TOKEN: \$\{\{ github.event_name == 'merge_group' && secrets.GETMAC_USAGE_TOKEN \|\| '' \}\}/);
+const platforms = workflow('platform-builds.yml');
+for (const section of ['      - id: quota\n        ', '  build_mac:\n    ']) {
+  assert(platforms.includes(section + "if: github.event_name != 'pull_request'\n"));
+}
+assert.match(platforms, /Upload Image Artifact[\s\S]+if-no-files-found: error[\s\S]+id: verified\n +run: echo 'ok=true'/);
+assert.match(workflow('platform-badges.yml'), /workflow_run.event == 'merge_group'/);
 assert.match(workflow('usce-automation-check.yml'), /^on:\n  workflow_call:\npermissions:/m,
   'Automation checks must run through the same PR gate');
 assert(!workflow('main.yml').includes('workflow_dispatch:'), 'Normal builds must not expose manual-only jobs');
@@ -27,7 +29,7 @@ assert(!workflow('usce-agents.yml').includes('pull_request_target:'), 'Optional 
 assert(!workflow('candidate-validation.yml').includes('pull_request:'), 'Candidate validation is manual only');
 assert(workflow('candidate-validation.yml').includes('use-caches: false'), 'Candidates must not use shared caches');
 assert(workflow('platform-builds.yml').includes("process.env.USE_CACHES !== 'false'"), 'Candidate cache isolation guard missing');
-assert(workflow('platform-builds.yml').includes("context.ref !== 'refs/tags/ci-validation-v6'"), 'Protected candidate tag guard missing');
+assert(workflow('platform-builds.yml').includes("context.ref !== 'refs/tags/ci-validation-v7'"), 'Protected candidate tag guard missing');
 const videoTriggers = /^on:\n  workflow_call:\n  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\n    paths:\n((?:      - "[^"\n]+"\n)+)\npermissions:/m.exec(workflow('video.yml'));
 assert(videoTriggers, 'Video validation must run on filtered PRs and by reusable workflow call');
 const videoPaths = [...videoTriggers[1].matchAll(/"([^"]+)"/g)].map(([, pattern]) => pattern);

@@ -1,6 +1,6 @@
 'use strict';
 
-// Exact job names from platform-builds.yml for pushes to main.
+// Exact job names from platform-builds.yml for merge groups targeting main.
 const platforms = {
   Windows: ['Windows'],
   Linux: ['Linux', 'Linux (ARM64)'],
@@ -28,11 +28,12 @@ function badges(jobs) {
 
 async function publish(github, repo) {
   const {actions, git} = github.rest;
-  // An older build or retry can finish last. Always read the latest completed push.
-  const {data: {workflow_runs: [run]}} = await actions.listWorkflowRuns({
-    ...repo, workflow_id: 'main.yml', branch: 'main', event: 'push', status: 'completed', per_page: 1,
+  // A retry can finish after a newer candidate. Use the latest completed main group.
+  const {data: {workflow_runs: runs}} = await actions.listWorkflowRuns({
+    ...repo, workflow_id: 'main.yml', event: 'merge_group', status: 'completed', per_page: 100,
   });
-  if (!run) throw Error('No completed main build');
+  const run = runs.find(r => r.head_branch?.startsWith('gh-readonly-queue/main/'));
+  if (!run) throw Error('No completed main merge group');
   const jobs = await github.paginate(actions.listJobsForWorkflowRun, {
     ...repo, run_id: run.id, filter: 'latest', per_page: 100,
   });
