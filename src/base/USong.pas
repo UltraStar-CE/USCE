@@ -70,7 +70,7 @@ type
 
   // Keep the deprecated slot for compatibility with persisted mode values.
   TSingMode = ( smNormal, smPartyClassic, smPartyFree, smPartyTournament, smLegacyLoopMode, smPlaylistRandom, smMedley );
-  TSongMode = ( smAll, smCategory, smPlaylist);
+  TSongMode = ( smAll, smPlaylist);
 
   TMedleySource = ( msNone, msCalculated, msTag );
 

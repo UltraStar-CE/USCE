@@ -119,7 +119,6 @@ uses
   UPartyConfiguredPlayback,
   UPartyResultPresenter,
   UPartyRoundResults,
-  UPlaylist,
   URemoteBridgeIPC,
   UScale,
   USong,
@@ -219,15 +218,6 @@ begin
 
       SDLK_RETURN:
         begin
-          // A blocked host can edit the selected playlist and retry without
-          // reparsing a large unchanged medley pool on each Continue.
-          if (PoolBlockReason <> '') and (PlaylistMan.Mode = smPlaylist) and
-             (PlaylistMan.CurPlayList >= 0) and
-             PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList) then
-          begin
-            PoolBlockReason := ScreenSong.PreparePartySongPool;
-            ShowTeamPage;
-          end;
           BlockReason := PoolBlockReason;
           if BlockReason = '' then BlockReason := Party.RoundBlockReason;
           if BlockReason <> '' then

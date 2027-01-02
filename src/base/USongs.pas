@@ -282,7 +282,7 @@ var
   I: integer;
   SongFiles: TSongFiles;
 begin
-  if LibraryLockdown.Active then
+  if LibraryRestricted then
   begin
     fReloadAfterLockdown := true;
     Exit;
@@ -350,7 +350,7 @@ end;
 procedure TSongs.LoadSongList;
 begin
   if SDL_ThreadID <> fOwnerThread then Exit;
-  if LibraryLockdown.Active then
+  if LibraryRestricted then
     fReloadAfterLockdown := true
   else if not RequestRefresh then
     fRefreshAgain := true;
@@ -370,7 +370,7 @@ procedure TSongs.PollLibraryChanges;
 var Paths, Changed: TStringList; Roots: TPathDynArray;
   I: integer; AllRoots: boolean; Error: string;
 begin
-  if (SDL_ThreadID <> fOwnerThread) or LibraryLockdown.Active then Exit;
+  if (SDL_ThreadID <> fOwnerThread) or LibraryRestricted then Exit;
   Paths := TStringList.Create;
   Changed := TStringList.Create;
   try
@@ -403,7 +403,7 @@ function TSongs.RequestRefreshPaths(const Roots: TPathDynArray): boolean;
 var FolderRoots: TPathDynArray; I: integer;
 begin
   Result := false;
-  if (SDL_ThreadID <> fOwnerThread) or LibraryLockdown.Active or
+  if (SDL_ThreadID <> fOwnerThread) or LibraryRestricted or
      (fRefresh <> nil) or (Length(Roots) = 0) then Exit;
   SetLength(FolderRoots, SongPaths.Count);
   for I := 0 to SongPaths.Count - 1 do FolderRoots[I] := SongPaths[I] as IPath;
@@ -438,7 +438,7 @@ begin
   PollLibraryChanges;
   Result := false;
   if (SDL_ThreadID <> fOwnerThread) or (fRefresh = nil) or
-     not fRefresh.Finished or LibraryLockdown.Active then Exit;
+     not fRefresh.Finished or LibraryRestricted then Exit;
   if fRefreshAgain or (fRefresh.DefaultEncoding <> Ini.DefaultEncoding) or
      (fRefresh.AgeCountry <> Ini.AgeCountry) then
   begin

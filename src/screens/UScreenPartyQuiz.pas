@@ -74,7 +74,7 @@ implementation
 
 uses
   Math, SysUtils, UDisplay, UGraphic, ULanguage, UMain, UMenuBackground, UMusic, UParty,
-  UPartyOptions, UPartyPhoneIdentity, URemoteBridgeIPC, UPlaylist, URenderer, UThemes,
+  UPartyOptions, UPartyPhoneIdentity, URemoteBridgeIPC, UPartySongPool, URenderer, UThemes,
   UUnicodeUtils;
 
 const
@@ -295,7 +295,7 @@ begin
   FreeAndNil(FRules);
   FRules := TPartyQuizRules.Create;
   SetLength(FPoints, Length(Party.RoundTeams));
-  FCandidates := PlaylistMan.PartySongFiles;
+  FCandidates := PartySongFiles;
   FState := pqPrepare;
 end;
 

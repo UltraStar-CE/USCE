@@ -52,7 +52,7 @@ begin
     PlaylistMan.LoadPlayLists;
     PlaylistMan.Mode := smPlaylist;
     PlaylistMan.CurPlayList := 0;
-    Check(Length(PlaylistMan.PartySongIndices) = 2, 'Party must skip unavailable entries');
+    Check(CatSongs.SetFilter('Test', fltPlaylist) = 2, 'Selection must skip unavailable entries');
     Check(Length(PlaylistMan.Playlists[0].Items) = 3, 'Missing song was dropped on save');
     Check(PlaylistMan.Playlists[0].Items[1].SongID = -1, 'Unresolved catalog index');
 
@@ -81,7 +81,7 @@ begin
     SetLength(CatSongs.Song, 0);
     PlaylistMan.LoadPlayLists;
     Check(PlaylistMan.NextAvailableSong(0) = -1, 'No playable songs');
-    Check(Length(PlaylistMan.PartySongIndices) = 0, 'Empty Party pool');
+    Check(Length(CatSongs.PlaylistMask('', 0)) = 0, 'Empty playlist selection');
     PlaylistMan.SavePlayList(0);
     PlaylistMan.LoadPlayLists;
     Check(Length(PlaylistMan.Playlists[0].Items) = 3, 'Entire library offline');

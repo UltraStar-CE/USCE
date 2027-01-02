@@ -36,6 +36,7 @@ interface
 uses
   UDisplayRoles,
   SysUtils,
+  URemoteControl,
   UShortcutKeys, SDL2;
 
 var
@@ -44,7 +45,10 @@ var
 
 
 function ModalPopupOpen: boolean;
+function DispatchRemoteCommand(Command: TRemoteControlCommand; const ArgsText: UTF8String;
+  ArgsIndex: integer; ArgsItemIndex: integer): boolean;
 procedure ApplyRemoteBridgeSettings;
+procedure PublishSongLibrary;
 procedure Main;
 procedure MainLoop;
 procedure CheckEvents;
@@ -103,7 +107,7 @@ uses
   fpjson,
   URemoteBridgeIPC, URemoteInput, UPartyAudience,
   URemoteSongLibrary,
-  URemoteControl, UScreenPartyQuiz,
+  UScreenPartyQuiz,
   UBeatTimer,
   UPlatform,
   URenderer,
@@ -252,6 +256,14 @@ begin
   else SoundLib.StartBgMusic;
 end;
 
+procedure PublishSongLibrary;
+begin
+  if BridgeActive then
+    RemoteBridgeIPC.SendJsonMessage(
+      '{"type":"song.library","library":' + RemoteSongLibraryJson +
+      RemotePlaylistFieldsJson + '}');
+end;
+
 procedure ApplyRemoteBridgeSettings;
 var
   Enabled: boolean;
@@ -294,10 +306,7 @@ begin
     RemoteBridgeIPC.OnPartyAudience := RemotePartyAudienceReceived;
     RemoteBridgeIPC.OnPartyFormation := RemotePartyFormationReceived;
     RemoteBridgeIPC.Start;
-    // A replacement session needs its own library snapshot.
-    RemoteBridgeIPC.SendJsonMessage(
-      '{"type":"song.library","library":' + RemoteSongLibraryJson +
-      RemotePlaylistFieldsJson + '}');
+    PublishSongLibrary;
     if (Display.CurrentScreen = @ScreenMain) or (Display.CurrentScreen = @ScreenOptionsNetwork) then
       RemoteBridgeIPC.SendGameState('main_menu', 0, 0)
     else
@@ -517,7 +526,7 @@ var
   begin
     Result := (Display.CurrentScreen = @ScreenSong) or
       (Display.CurrentScreen = @ScreenMain);
-    Result := Result and (Display.NextScreen = nil);
+    Result := Result and (Display.NextScreen = nil) and not Party.bPartyGame;
   end;
 
   procedure PublishRemotePlaylists;
@@ -673,7 +682,8 @@ begin
       end;
     rccSongStart:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and
+        Result := (Display.CurrentScreen = @ScreenSong) and (Display.NextScreen = nil) and
+          not ScreenSongJumpto.Visible and not ScreenSongMenu.Visible and
           (ScreenSong.Interaction >= 0) and
           (ScreenSong.Interaction <= High(CatSongs.Song)) and (not CatSongs.Song[ScreenSong.Interaction].Main);
         if Result then
@@ -750,31 +760,21 @@ begin
         end;
         Exit;
       end;
-    rccPlaylistAddSelected:
+    rccPlaylistAddSelected, rccPlaylistRemoveSelected:
       begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists));
-        if Result then
-        begin
-          PlaylistMan.AddItem(ScreenSong.Interaction, ArgsIndex);
-          ScreenSong.SendRemoteSongSelectState(true);
-        end;
-        Exit;
-      end;
-    rccPlaylistRemoveSelected:
-      begin
-        Result := (Display.CurrentScreen = @ScreenSong) and (ArgsIndex >= 0) and
-          (ArgsIndex <= High(PlaylistMan.Playlists));
-        if Result then
+        Result := CanEditRemotePlaylist and (Display.CurrentScreen = @ScreenSong) and
+          (ArgsIndex >= 0) and (ArgsIndex <= High(PlaylistMan.Playlists)) and
+          ScreenSong.HasSelection and not CatSongs.Song[ScreenSong.Interaction].Main;
+        if not Result then Exit;
+        if Command = rccPlaylistAddSelected then
+          PlaylistMan.AddItem(ScreenSong.Interaction, ArgsIndex)
+        else
         begin
           PlaylistItemIndex := PlaylistMan.GetIndexbySongID(ScreenSong.Interaction, ArgsIndex);
           Result := PlaylistItemIndex >= 0;
-          if Result then
-          begin
-            PlaylistMan.DelItem(PlaylistItemIndex, ArgsIndex, true);
-            ScreenSong.SendRemoteSongSelectState(true);
-          end;
+          if Result then PlaylistMan.DelItem(PlaylistItemIndex, ArgsIndex, true);
         end;
+        if Result then ScreenSong.SendRemoteSongSelectState(true);
         Exit;
       end;
     rccPlaylistAddSongs:

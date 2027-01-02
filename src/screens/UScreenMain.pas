@@ -59,6 +59,7 @@ type
     TextSongLoadWarning: integer;
     LastFailedSongCount: integer;
     procedure UpdatePreviews;
+    procedure OpenParty;
   public
     TextDescription:     integer;
     TextDescriptionLong: integer;
@@ -89,11 +90,23 @@ uses
   ULanguage,
   ULog,
   UNote,
-  UParty, UPlaylist,
+  UParty, UPlaylist, ULockdownUI,
   URenderer,
   USkins,
   USongs,
   UUnicodeUtils, USyncerWeb;
+
+procedure TScreenMain.OpenParty;
+begin
+  if Songs.SongList.Count = 0 then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_SONGS'));
+    Exit;
+  end;
+  Party.bPartyGame := true;
+  ScreenSong.SelectingPartySongs := true;
+  FadeTo(@ScreenSong, SoundLib.Start);
+end;
 
 function TScreenMain.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char;
   PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -111,13 +124,11 @@ begin
         Exit;
       end;
 
-      SDLK_P: begin
-        if (Ini.Players >= 1) and (Party.ModesAvailable) then
+      SDLK_P:
         begin
-          FadeTo(@ScreenPartyOptions, SoundLib.Start);
+          OpenParty;
           Exit;
         end;
-      end;
 
       SDLK_R: begin
         UGraphic.UnLoadScreens();
@@ -196,18 +207,7 @@ begin
           else ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_SONGS'));
         end;
 
-        //Party
-        if Interaction = 1 then
-        begin
-          if (Songs.SongList.Count >= 1) then
-          begin
-            Party.bPartyGame := true;
-
-            FadeTo(@ScreenPartyOptions, SoundLib.Start);
-          end
-          else //show error message, No Songs Loaded
-            ScreenPopupError.ShowPopup(Language.Translate('ERROR_NO_SONGS'));
-        end;
+        if Interaction = 1 then OpenParty;
 
         if Interaction = 2 then
           FadeTo(@ScreenStatMain, SoundLib.Start);
@@ -314,7 +314,9 @@ begin
     PlaylistMan.Mode := smAll;
     PlaylistMan.CurPlayList := -1;
   end;
+  ScreenSong.SelectingPartySongs := false;
   ScreenSong.Mode := smNormal;
+  RestorePartyLibrary;
 
   if not Help.SetHelpID(ID) then
     Log.LogWarn('No Entry for Help-ID ' + ID, 'ScreenMains');

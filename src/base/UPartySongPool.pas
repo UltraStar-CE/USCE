@@ -4,7 +4,7 @@ unit UPartySongPool;
 
 interface
 
-uses UMedleySelection, USong;
+uses UMedleySelection, USong, UPath;
 
 type
   TPartyMedleySongs = array of TSong;
@@ -32,9 +32,11 @@ function MedleyReplaced(const Previous, Current: array of TSong): boolean;
 
 procedure LimitPartySongChoice(KeepSearch: boolean = true);
 
+function PartySongFiles: TPathDynArray;
+
 implementation
 
-uses UCommon, UNote, UParty, UPlaylist, USongs;
+uses UCommon, UNote, UParty, USongs;
 
 function PartySongEligible(Mode: TSingMode; Song: TSong): boolean;
 begin
@@ -43,18 +45,13 @@ begin
   Result := not (Mode in [smPartyClassic, smPartyFree, smPartyTournament]) or not Song.isDuet;
 end;
 
-// Intersect search results with the round's category, playlist and voice limits.
+// The library already contains only the host's confirmed songs.
 procedure LimitPartySongChoice(KeepSearch: boolean);
-var
-  Allowed: array of boolean;
-  I: integer;
+var I: integer;
 begin
-  SetLength(Allowed, Length(CatSongs.Song));
-  for I in PlaylistMan.PartySongIndices do
-    Allowed[I] := PartySongEligible(smPartyClassic, CatSongs.Song[I]);
-  for I := 0 to High(Allowed) do
-    // With tabs enabled an empty query normally exposes only category tiles.
-    CatSongs.Song[I].Visible := Allowed[I] and
+  for I := 0 to High(CatSongs.Song) do
+    CatSongs.Song[I].Visible := not CatSongs.Song[I].Main and
+      PartySongEligible(smPartyClassic, CatSongs.Song[I]) and
       (not KeepSearch or (CatSongs.CatNumShow = -1) or CatSongs.Song[I].Visible);
   CatSongs.CatNumShow := -2;
   CatSongs.ResetVisibleIndexCache;
@@ -112,11 +109,30 @@ begin
   end;
 end;
 
-function CurrentPool: TMedleySongIndices;
+function CurrentPool(AllCategories: boolean = true): TMedleySongIndices;
+var I, Count: integer;
 begin
-  if (PlaylistMan.Mode = smPlaylist) and (PlaylistMan.CurPlayList >= 0) then
-    PlaylistMan.ReloadPlayList(PlaylistMan.CurPlayList);
-  Result := PlaylistMan.PartySongIndices;
+  Result := nil;
+  SetLength(Result, Length(CatSongs.Song));
+  Count := 0;
+  for I := 0 to High(CatSongs.Song) do
+    if not CatSongs.Song[I].Main and (AllCategories or CatSongs.Song[I].Visible) then
+    begin
+      Result[Count] := I;
+      Inc(Count);
+    end;
+  SetLength(Result, Count);
+end;
+
+function PartySongFiles: TPathDynArray;
+var Indices: TMedleySongIndices; I: integer;
+begin
+  Indices := CurrentPool;
+  Result := nil;
+  SetLength(Result, Length(Indices));
+  for I := 0 to High(Indices) do
+    with CatSongs.Song[Indices[I]] do
+      Result[I] := Path.Append(FileName);
 end;
 
 function PartyPoolHasVoices(VoiceCount: integer): boolean;
@@ -125,7 +141,7 @@ var
   Song: TSong;
 begin
   Result := false;
-  if not Assigned(PlaylistMan) or not Assigned(CatSongs) then Exit;
+  if not Assigned(CatSongs) then Exit;
   for Index in CurrentPool do
   begin
     Song := CatSongs.Song[Index];
@@ -198,15 +214,7 @@ begin
   ClearSelection;
   if (Mode = smPartyClassic) and Party.PassMedleyOptions(SongCount, ClipSeconds) then
   begin
-    SetLength(MedleyPool, Length(CatSongs.Song));
-    Count := 0;
-    for I := 0 to High(CatSongs.Song) do
-      if not CatSongs.Song[I].Main and (AllCategories or CatSongs.Song[I].Visible) then
-      begin
-        MedleyPool[Count] := I;
-        Inc(Count);
-      end;
-    SetLength(MedleyPool, Count);
+    MedleyPool := CurrentPool(AllCategories);
     if DrawMedley(MedleyPool, SongCount, ClipSeconds, FSelectedMedley) then
       Exit(FSelectedMedley[0]);
     ErrorReason := 'PARTY_MEDLEY_POOL_TOO_SMALL';

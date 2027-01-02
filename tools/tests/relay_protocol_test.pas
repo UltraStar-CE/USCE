@@ -505,6 +505,13 @@ begin
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Arrays['playlistItems'].Count = 1,
       'Partial selection updates must preserve full cached metadata for reconnect');
 
+    Game('{"type":"song.library","library":[{"songId":0,"title":"Party song"}]}');
+    Before := Probe.Sent.Count;
+    Relay('{"type":"song.state.request"}');
+    for I := Before to Probe.Sent.Count - 1 do
+      Assert(Probe.Sent.Objects[I].Get('type', '') <> 'song.select.state',
+        'Replacing the catalog must discard the previous selection and song IDs');
+
     Relay('{"type":"control.command","playerId":"phone","commandId":42,"command":"song.list","args":{"offset":0,"limit":10}}');
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Get('accepted', false));
     Assert(TJSONObject(Probe.Sent.Items[Probe.Sent.Count-1]).Objects['data'].Arrays['songs'].Count = 1);
