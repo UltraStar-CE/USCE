@@ -153,6 +153,7 @@ type
       procedure BrowseJokerSongs;
       procedure CancelJokerChoice;
       procedure SchedulePreview(SelectionSettled: boolean = false);
+      procedure CheckPreviewEnd;
       procedure StartMusicPreview(const Media: TBytes = nil; const DiskSnapshot: IAudioFileSource = nil; AudioModified: Int64 = -1);
       procedure StartVideoPreview(const Media: TBytes = nil);
       procedure FinishPreviewLoad(var Load: TPreviewMediaLoad; IsVideo: boolean);
@@ -4170,11 +4171,7 @@ begin
   FinishPreviewLoad(AudioPreviewLoad, false);
   FinishPreviewLoad(VideoPreviewLoad, true);
 
-  if (PreviewEnd > 0) and (AudioPlayback.Position >= PreviewEnd) then
-  begin
-    AudioPlayback.Stop;
-    PreviewEnd := 0;
-  end;
+  CheckPreviewEnd;
   ReloadCurrentPlaylist(false);
   SendRemoteSongSelectState(false);
 
@@ -5006,6 +5003,7 @@ begin
     PreviewOpened := Interaction;
     PreviewEndReloaded := false;
 
+    TransitionSong := nil;
     Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, PreviewEnd);
 
     if (PreviousPosition >= PreviewPos) and (PreviousPosition < PreviewEnd) then
@@ -5176,6 +5174,15 @@ begin
   end;
 end;
 
+procedure TScreenSong.CheckPreviewEnd;
+begin
+  if (PreviewEnd > 0) and (AudioPlayback.Position >= PreviewEnd) then
+  begin
+    AudioPlayback.Stop;
+    PreviewEnd := 0;
+  end;
+end;
+
 procedure TScreenSong.UpdateTransitionPreview;
 begin
   // Enter can beat the debounce or the snapshot read. Finish that same
@@ -5196,6 +5203,9 @@ begin
     end;
     if SetupPreviewPending and not Assigned(AudioPreviewLoad) then StartMusicPreview;
   end;
+  // A browser preview can finish loading after the handoff to player setup.
+  if (Display.CurrentScreen = @ScreenName) and ScreenName.Goto_SingScreen and
+     (TransitionSong = nil) then CheckPreviewEnd;
   if (TransitionSong <> nil) and (TransitionPreviewEnd > 0) and
      (AudioPlayback.Position >= TransitionPreviewEnd) then
   begin
