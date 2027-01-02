@@ -64,12 +64,54 @@ static Samples convert(const Samples& in, int from, int to) {
 #include "pitch.hpp"
 #include "timing.hpp"
 
+// Expected times are used only after alignment. They cannot steer the model.
+static float rapTiming(const Samples& wave, const std::string& text) {
+    auto parts = sync4::fields(text);
+    if (parts.size() < 2) return 0;
+    float threshold = std::stof(parts.front()) / 1000000;
+    parts.erase(parts.begin());
+    Samples expected;
+    for (auto& part : parts) {
+        auto sep = part.find(':');
+        if (sep == std::string::npos) return 0;
+        expected.push_back(std::stof(part.substr(0, sep))/1000);
+        part.erase(0, sep+1);
+    }
+    auto contour = pitch(wave);
+    auto audio = mono(wave, 44100);
+    std::vector<bool> voiced(contour.size());
+    bool any = false;
+    for (int i = 0; i < int(contour.size()); ++i) {
+        if (contour[i] <= -50) continue;
+        int left = std::max(0, i*441-1411), right = std::min(int(audio.size()), i*441+1411);
+        voiced[i] = std::any_of(audio.begin()+left, audio.begin()+right,
+                                [threshold](float x) { return std::abs(x) >= threshold; });
+        any |= voiced[i];
+    }
+    if (!any) return 0;
+    auto aligned = sync4::align(mono(wave, 16000), parts, -1);
+    if (aligned.words.empty()) return 0;
+    float points = 0;
+    for (auto& word : aligned.words) {
+        if (word.score < -3) continue;
+        int first = std::lround(word.start*100);
+        int last = std::min(int(voiced.size()), int(std::lround(std::min(word.end, word.start+.35f)*100)));
+        if (first >= last || std::find(voiced.begin()+first, voiced.begin()+last, true) == voiced.begin()+last)
+            continue;
+        float error = std::abs(word.start - expected[word.owner]);
+        points += std::clamp((.18f-error)/.14f, 0.f, 1.f);
+    }
+    return std::round(100*points/aligned.words.size());
+}
+
 static Samples request(unsigned kind, int rate, const Samples& pcm, const std::string& text) {
+    if (kind == 6) return {rapTiming(convert(pcm, rate, 44100), text)};
     if (kind == 0) return pcm;
     if (kind == 1) return split::isolate(pcm, rate);
-    if (kind == 2 || kind == 3) {
-        auto wave = convert(kind == 2 ? split::isolate(pcm, rate) : pcm, rate, 44100);
+    if (kind >= 2 && kind <= 5) {
+        auto wave = convert((kind == 2 || kind == 4) ? split::isolate(pcm, rate) : pcm, rate, 44100);
         auto contour = pitch(wave);
+        if (kind >= 4) return contour;
         Samples marks;
         if (!text.empty()) {
             try { marks = sync4::timing(wave, text); }

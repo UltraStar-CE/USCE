@@ -22,10 +22,15 @@ begin
     Answer := W.Request(3, 48000, PCM, '0'#9'1'#9'test '#9'case');
     if Round(Answer[1]) <> 6 then Halt(7);
     WriteLn('WordSync inference OK');
+    Answer := W.Request(5, 48000, PCM);
+    if (Length(Answer) <> 101) or (Abs(Answer[50]-33) > 0.1) then Halt(8);
     FillChar(PCM[0], Length(PCM)*SizeOf(Single), 0);
     Answer := W.Request(3, 48000, PCM);
     if Answer[52] <> -100 then Halt(6);
     WriteLn('Editor contour OK');
+    Answer := W.Request(6, 48000, PCM, '100000'#9'100:test');
+    if (Length(Answer) <> 1) or (Answer[0] <> 0) then Halt(9);
+    WriteLn('Silent rap input rejected');
   finally
     W.Free;
   end;

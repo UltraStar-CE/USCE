@@ -122,6 +122,7 @@ type
     procedure RestoreMedleyRange;
 
     procedure StartReplayTake;
+    procedure SubmitRapLine(const Line: TLine);
     procedure UpdateReplayClock;
     procedure SeekTo(Position: real; DisqualifyScore: boolean = true;
       KeepScoreFeedback: boolean = false);
@@ -325,7 +326,7 @@ uses
   ULog,
   UNote,
   URecord,
-  UReplayPCM,
+  UReplayPCM, UWordSyncText, UVocalWorker,
   UResultReplay,
   URemoteBridgeIPC,
   URemoteRelayProtocol,
@@ -900,6 +901,7 @@ begin
   SetPerformanceMessage('');
   FPartyHandoff.ResetWarning;
   DiscardTake;
+  AudioInputProcessor.Sound[0].ResetRap;
   Audience.Seek(Position);
   Inc(FPlaybackRevision);
   ResetSungPitchReference;
@@ -1023,6 +1025,7 @@ end;
 
 procedure TScreenSingController.Pause;
 begin
+  AudioInputProcessor.Sound[0].ResetRap;
   if (not Paused) then  // enable pause
   begin
     // pause time
@@ -1248,6 +1251,37 @@ begin
   SetTakeClock(MonotonicMicroseconds, Position, not Paused and not AudioPlayback.Finished);
 end;
 
+procedure TScreenSingController.SubmitRapLine(const Line: TLine);
+var
+  I: integer;
+  First, Last, Origin: Int64;
+  Metadata: UTF8String;
+  Mic: TCaptureBuffer;
+begin
+  if (PlayersPlay <> 1) or (Length(Line.Notes) = 0) then Exit;
+  Mic := AudioInputProcessor.Sound[0];
+  if not Assigned(Mic.RapTiming) or (PlayerInputSource(0) <> pisLocal) then Exit;
+  Origin := LocalCaptureOriginUs(0);
+  if Origin = 0 then Exit;
+  First := Round(GetTimeFromBeat(Line.Notes[0].StartBeat) * 1000000) - 300000;
+  Last := Round(GetTimeFromBeat(Line.Notes[High(Line.Notes)].EndBeat) * 1000000);
+  Metadata := IntToStr(Round(1000000 * IThresholdVals[Ini.ThresholdIndex] /
+    (1 shl EnsureRange(Ini.MicBoost, 0, 3))));
+  for I := 0 to High(Line.Notes) do
+    with Line.Notes[I] do
+    begin
+      if ScoreExcluded or not (NoteType in [ntRap, ntRapGolden]) then Exit;
+      Metadata := Metadata + #9 + IntToStr(Round(GetTimeFromBeat(StartBeat)*1000 - First/1000))
+        + ':' + ModelFragment(Text);
+    end;
+  Mic.LockAnalysisBuffer;
+  try
+    Mic.RapTiming.Submit(Origin + First, Origin + Last, Metadata);
+  finally
+    Mic.UnlockAnalysisBuffer;
+  end;
+end;
+
 procedure TScreenSingController.StartReplayTake;
 var
   PlayerIndex: integer;
@@ -1434,6 +1468,10 @@ begin
   else
     AudioPlayback.Play();
   StartReplayTake;
+  if GetEnvironmentVariable('USCE_RAP_TIMING') = '1' then
+    AudioInputProcessor.Sound[0].MonitorRap((PlayersPlay = 1) and (ScreenSong.Mode = smNormal) and
+      (PlayerInputSource(0) = pisLocal) and not Party.bPartyGame and not LyricsState.Tempo.Active and
+      VocalRuntimeInstalled('wordsync4'));
   AnnounceRemoteSongStarted;
 
   // Send Score
@@ -1593,6 +1631,7 @@ var
   end;
 
 begin
+  AudioInputProcessor.Sound[0].MonitorRap(false);
   FWaitingForVocals := false;
   RestoreMedleyRange;
   SetPerformanceEffects(false, false, false, false);
@@ -2568,6 +2607,7 @@ end;
 
 procedure TScreenSingController.OnHide;
 begin
+  AudioInputProcessor.Sound[0].MonitorRap(false);
   FWaitingForVocals := false;
   if Display.NextScreen <> @ScreenName then AudioPlayback.PrepareVocals(nil, 0);
   if FCalibrating then
@@ -2614,6 +2654,7 @@ end;
 
 function TScreenSingController.Draw: boolean;
 var
+  RapPercent: integer;
   ErrorKey: string;
 begin
   if FWaitingForVocals then
@@ -2635,6 +2676,13 @@ begin
   begin
     ScreenName.UpdateDelayMeasurement;
     Exit(true);
+  end;
+  if not Paused and not FadeOut and Assigned(AudioInputProcessor.Sound[0].RapTiming) then
+  begin
+    RapPercent := AudioInputProcessor.Sound[0].RapTiming.TakeScore;
+    if (RapPercent >= 0) and not FPerformanceMessageVisible then
+      screenSingViewRef.WriteMessage(Language.Translate('SING_OPTIONS_ADVANCED_SCORE_WEIGHT_RAP') +
+        ' ' + IntToStr(RapPercent) + '%');
   end;
   RepeatPracticePhrase;
   if ShowFinish and not FadeOut and not Settings.Finish and Party.IsLegacyTeamDuel then
@@ -3033,6 +3081,8 @@ var
   MaxLineScore: real;    // max. points for the current line
 begin
   Line := @CurrentSong.Tracks[Track].Lines[SentenceIndex];
+  if ShowEffects and (PlayersPlay = 1) and (Track = Player[0].Track) and (OnlyPlayer <= 0) then
+    SubmitRapLine(Line^);
 
   // check for empty sentence
   if Line.ScoreValue <= 0 then

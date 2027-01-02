@@ -145,6 +145,7 @@ uses
   ULanguage         in 'base\ULanguage.pas',
   UMain             in 'base\UMain.pas',
   UDraw             in 'base\UDraw.pas',
+  URapTiming        in 'base\URapTiming.pas',
   UReplayPCM        in 'base\UReplayPCM.pas',
   UReplayMix        in 'base\UReplayMix.pas',
   UResultReplay     in 'base\UResultReplay.pas',
