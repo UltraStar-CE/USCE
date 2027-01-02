@@ -127,7 +127,7 @@ type
       NextRandomSongIdx: cardinal;
       RandomSearchOrder, RandomSearchPool: CardinalArray;
       MarkedPlaylistSong: integer;
-      KeepPreviewMusicOnHide: boolean;
+      KeepPreviewMusicOnHide, SetupPreviewPending: boolean;
       TransitionSong: TSong;
       TransitionAction: integer;
       TransitionPreviewEnd: real;
@@ -153,6 +153,7 @@ type
       procedure BrowseJokerSongs;
       procedure CancelJokerChoice;
       procedure SchedulePreview(SelectionSettled: boolean = false);
+      procedure CheckPreviewEnd;
       procedure StartMusicPreview(const Media: TBytes = nil; const DiskSnapshot: IAudioFileSource = nil; AudioModified: Int64 = -1);
       procedure StartVideoPreview(const Media: TBytes = nil);
       procedure FinishPreviewLoad(var Load: TPreviewMediaLoad; IsVideo: boolean);
@@ -907,7 +908,6 @@ var
   VerifySong, WebList: string;
   Fix: boolean;
   VS: integer;
-  NeedPlayersScreen: boolean;
   Candidates: CardinalArray;
   Query: UTF8String;
 
@@ -1618,9 +1618,9 @@ begin
                 Exit;
               end;
 
-              NeedPlayersScreen := (Mode = smNormal) and (Ini.OnSongClick = 1);
               StopVideoPreview;
-              if not NeedPlayersScreen then
+              // StartSong stops audio once committed. The menu may still route to setup.
+              if Mode <> smNormal then
                 StopMusicPreview;
 
               if (Mode = smNormal) then //Normal Mode -> Start Song
@@ -3428,6 +3428,7 @@ begin
 
   if KeepPreviewPositionOnShow then
     StartFinishedSong(TransitionCandidate, PreviewEnd);
+  SetupPreviewPending := false;
   KeepPreview := KeepPreviewPositionOnShow and
     (AudioPlayback.Length > 0) and not AudioPlayback.Finished;
   if (SongIndex <> Interaction) and not KeepPreview and not RefreshingPlayingPreview then
@@ -3607,15 +3608,11 @@ procedure TScreenSong.OnHide;
 begin
   ScreenSongJumpto.LeaveSongScreen;
   JokerOriginal := nil;
-  if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
+  if Assigned(AudioPreviewLoad) and not SetupPreviewPending then AudioPreviewLoad.Cancel;
   StopTextInput;
   inherited;
   if not KeepPreviewMusicOnHide then
   begin
-    // turn music volume to 100%
-    AudioPlayback.SetVolume(1.0);
-
-    // stop preview
     StopMusicPreview();
     StopVideoPreview();
     RemoteBridgeIPC.SendJsonMessage(
@@ -4174,11 +4171,7 @@ begin
   FinishPreviewLoad(AudioPreviewLoad, false);
   FinishPreviewLoad(VideoPreviewLoad, true);
 
-  if (PreviewEnd > 0) and (AudioPlayback.Position >= PreviewEnd) then
-  begin
-    AudioPlayback.Stop;
-    PreviewEnd := 0;
-  end;
+  CheckPreviewEnd;
   ReloadCurrentPlaylist(false);
   SendRemoteSongSelectState(false);
 
@@ -5010,6 +5003,7 @@ begin
     PreviewOpened := Interaction;
     PreviewEndReloaded := false;
 
+    TransitionSong := nil;
     Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, PreviewEnd);
 
     if (PreviousPosition >= PreviewPos) and (PreviousPosition < PreviewEnd) then
@@ -5032,13 +5026,14 @@ begin
       AudioPlayback.SetVolume(0);
       AudioPlayback.FadeIn(Ini.PreviewFading, PreviewVolume);
     end;
-    SendRemoteSongSelectState(false);
+    if Display.CurrentScreen = @ScreenSong then SendRemoteSongSelectState(false);
   end;
 end;
 
 procedure TScreenSong.StopMusicPreview();
 begin
   if Assigned(AudioPreviewLoad) then AudioPreviewLoad.Cancel;
+  SetupPreviewPending := false;
   PreviewReloadPending := false;
   if not RefreshingPlayingPreview then AudioPlayback.Stop;
   PreviewEnd := 0;
@@ -5136,7 +5131,7 @@ end;
 procedure TScreenSong.StartFinishedSong(Song: TSong; var EndPosition: real; ForResults: boolean);
 var PreviewPos, OriginalLength: real; Volume: single; UseMix: boolean;
 begin
-  if (Song = nil) or Song.Main or not AudioPlayback.Finished or
+  if SetupPreviewPending or (Song = nil) or Song.Main or not AudioPlayback.Finished or
      SuppressTransitionPreview(Song) then Exit;
   // No opened song means there was no ended stream to resume.
   OriginalLength := AudioPlayback.Length;
@@ -5179,8 +5174,38 @@ begin
   end;
 end;
 
+procedure TScreenSong.CheckPreviewEnd;
+begin
+  if (PreviewEnd > 0) and (AudioPlayback.Position >= PreviewEnd) then
+  begin
+    AudioPlayback.Stop;
+    PreviewEnd := 0;
+  end;
+end;
+
 procedure TScreenSong.UpdateTransitionPreview;
 begin
+  // Enter can beat the debounce or the snapshot read. Finish that same
+  // preview on player setup without opening a different stream on disk.
+  if SetupPreviewPending and (Display.CurrentScreen = @ScreenName) and
+     (Display.NextScreen = nil) and (Display.NextScreenWithCheck = nil) then
+  begin
+    if not HasSelection or (CatSongs.Selected <> Interaction) or (Ini.PreviewVolume = 0) then
+    begin
+      StopMusicPreview;
+      Exit;
+    end;
+    if Assigned(AudioPreviewLoad) and AudioPreviewLoad.Finished then
+    begin
+      // An earlier selection may still be winding down. Drain it first.
+      SetupPreviewPending := AudioPreviewLoad.Discard;
+      FinishPreviewLoad(AudioPreviewLoad, false);
+    end;
+    if SetupPreviewPending and not Assigned(AudioPreviewLoad) then StartMusicPreview;
+  end;
+  // A browser preview can finish loading after the handoff to player setup.
+  if (Display.CurrentScreen = @ScreenName) and ScreenName.Goto_SingScreen and
+     (TransitionSong = nil) then CheckPreviewEnd;
   if (TransitionSong <> nil) and (TransitionPreviewEnd > 0) and
      (AudioPlayback.Position >= TransitionPreviewEnd) then
   begin
@@ -5780,9 +5805,13 @@ end;
 procedure TScreenSong.SelectPlayers;
 begin
   if not HasSelection then Exit;
+  SchedulePreview;
   CatSongs.Selected := Interaction;
 
   KeepPreviewMusicOnHide := true;
+  SetupPreviewPending := (Ini.PreviewVolume > 0) and (PreviewOpened <> Interaction) and
+    not SuppressTransitionPreview(CatSongs.Song[Interaction]);
+  if SetupPreviewPending then SongIndex := -1;
   ScreenName.Goto_SingScreen := true;
   FadeTo(@ScreenName);
 end;

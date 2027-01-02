@@ -936,7 +936,6 @@ begin
   begin
     // if we've been in the player screen, we need to show the warning again
     ScreenSing.CheckPlayerConfigOnNextSong := true;
-    AudioPlayback.SetVolume(1.0);
     ScreenSong.StopMusicPreview();
     ScreenSong.StopVideoPreview();
     if Params.Song.IsSet then
@@ -2220,12 +2219,12 @@ var
   PreviewEnd: real;
 begin
   inherited;
+  // The preview owns its volume. Setting it here cancels an active fade.
   PreviewEnd := 0;
   if Goto_SingScreen and (CatSongs.Selected >= 0) and
      (CatSongs.Selected < Length(CatSongs.Song)) then
     ScreenSong.StartFinishedSong(CatSongs.Song[CatSongs.Selected], PreviewEnd);
   RemoteBridgeIPC.SendGameState('player_setup', 0, 0);
-  AudioPlayback.SetVolume(EnsureRange(Ini.PreviewVolume, 0, 100) / 100);
 
   Ini.ReloadNames;
   SetLength(KnownNames, 0);
