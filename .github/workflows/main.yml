@@ -128,18 +128,18 @@ jobs:
           persist-credentials: false
       - name: Check bundled Modern against the pinned source
         run: python3 tools/bundle-themes.py check-modern
-      - name: Test display roles, voice parts and fade targets
-        if: needs.scope.outputs.platforms == 'true'
+      - name: Test Pascal units and run Python regressions
+        if: needs.scope.outputs.platforms == 'true' || needs.scope.outputs.automation == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fp-compiler
+          sudo apt-get install --no-install-recommends -y fp-compiler fp-units-fcl
           out="$RUNNER_TEMP/usce-display-tests"
           mkdir -p "$out"
           for test in test_display_roles test_voice_parts; do
             fpc -Cr -Co -Fusrc/base -FU"$out" -FE"$out" "tools/$test.pas"
             "$out/$test"
           done
-          python3 -m unittest discover -s tools -p "test_fade_target.py" -v
+          python3 -m unittest discover -s tools -p "test_*.py" -v
 
   automation:
     name: Automation

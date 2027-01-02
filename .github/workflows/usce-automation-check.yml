@@ -14,4 +14,3 @@ jobs:
           persist-credentials: false
       - run: node --test tools/*.test.cjs
       - run: node tools/check-ci-workflows.cjs
-      - run: python3 -m unittest discover -s tools -p "test_*.py"
