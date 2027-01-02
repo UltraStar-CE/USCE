@@ -33,6 +33,10 @@ interface
 
 {$I switches.inc}
 
+{$IFDEF DARWIN}
+  {$modeswitch objectivec1}
+{$ENDIF}
+
 uses
   UDisplay, UPath,
   UFiles,
@@ -67,6 +71,8 @@ type
       destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean; override;
       procedure OnShow; override;
+    private
+      EditorPathButton: integer;
     protected
       procedure LoadWidgets; override;
       procedure LoadLegend; override;
@@ -78,13 +84,17 @@ const
 implementation
 
 uses
-  UGraphic, URenderer, UScale, Math, UMenuList, UText,
+  UGraphic, UExternalSongTools, URenderer, UScale, Math, UMenuList, UText,
   UParty, UPartyConfiguredRules,
   UHelp,
   ULanguage,
   ULog,
   UUnicodeUtils,
-  SysUtils, USyncerWeb, USongs, UFilesystem, ULibraryLockdown;
+  SysUtils, USyncerWeb, USongs, UFilesystem, ULibraryLockdown
+  {$IF Defined(WINDOWS)}, Windows, CommDlg
+  {$ELSEIF Defined(DARWIN)}, CocoaAll
+  {$ELSEIF Defined(UNIX)}, BaseUnix, Process
+  {$ENDIF};
 
 type
   InteractionID = (
@@ -147,7 +157,7 @@ begin
     while (W > 0) and (N > 1) and
       (MeasureTextMaxLineWidth(DisplayPath, ResolveThemeFont(FontFile, Font), Style, Size) > W) do
     begin
-      N := Min(N - 1, 100);
+      N := Math.Min(N - 1, 100);
       DisplayPath := '...' + UTF8Copy(DisplayPath, LengthUTF8(DisplayPath) - N + 1);
     end;
   end;
@@ -174,6 +184,166 @@ begin
   end;
   Ini.SyncerPort := Port;
   ScreenOptionsAdvanced.UpdateSyncerPort;
+end;
+
+{$IF Defined(WINDOWS)}
+type PEditorFilename = ^TOpenFilenameW;
+
+function ChooseEditorFile(Dialog: PEditorFilename): BOOL; stdcall;
+  external 'comdlg32.dll' name 'GetOpenFileNameW';
+
+function PickEditorFile(out Selected: UTF8String): boolean;
+var
+  Dialog: TOpenFilenameW;
+  Filename: array[0..32767] of WideChar;
+  CurrentPath: UnicodeString;
+begin
+  FillChar(Dialog, SizeOf(Dialog), 0);
+  FillChar(Filename, SizeOf(Filename), 0);
+  CurrentPath := Copy(UTF8Decode(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor]), 1, High(Filename));
+  if CurrentPath <> '' then
+    Move(CurrentPath[1], Filename[0], Length(CurrentPath) * SizeOf(WideChar));
+  Dialog.lStructSize := SizeOf(Dialog);
+  Dialog.hwndOwner := GetActiveWindow;
+  Dialog.lpstrFilter := 'Applications (*.exe)'#0'*.exe'#0#0;
+  Dialog.lpstrFile := @Filename[0];
+  Dialog.nMaxFile := Length(Filename);
+  Dialog.Flags := OFN_FILEMUSTEXIST or OFN_PATHMUSTEXIST or OFN_NOCHANGEDIR;
+  Result := ChooseEditorFile(@Dialog);
+  if Result then
+    Selected := UTF8Encode(UnicodeString(PWideChar(@Filename[0])));
+end;
+{$ELSEIF Defined(DARWIN)}
+function PickEditorFile(out Selected: UTF8String): boolean;
+var
+  Panel: NSOpenPanel;
+  SelectedURL, ExecutableURL: NSURL;
+  Bundle: NSBundle;
+  Folder: UTF8String;
+begin
+  Result := false;
+  Panel := NSOpenPanel.openPanel;
+  Panel.setTitle(NSString.stringWithUTF8String(PChar(Language.Translate('EXTERNAL_SONG_EDITOR_PATH'))));
+  Panel.setCanChooseFiles(true);
+  Panel.setCanChooseDirectories(false);
+  Panel.setTreatsFilePackagesAsDirectories(false);
+  Panel.setAllowsMultipleSelection(false);
+  if Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] <> '' then
+  begin
+    Folder := Path(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor]).GetParent.ToUTF8;
+    if SameText(ExtractFileName(ExcludeTrailingPathDelimiter(Folder)), 'MacOS') then
+    begin
+      Folder := Path(Folder).GetParent.GetParent.ToUTF8;
+      if SameText(ExtractFileExt(ExcludeTrailingPathDelimiter(Folder)), '.app') then
+        Folder := Path(Folder).GetParent.ToUTF8
+      else
+        Folder := Path(Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor]).GetParent.ToUTF8;
+    end;
+    Panel.setDirectoryURL(NSURL.fileURLWithPath_isDirectory(NSString.stringWithUTF8String(PChar(Folder)), true));
+  end;
+  if Panel.runModal <> NSModalResponseOK then Exit;
+
+  SelectedURL := Panel.URL;
+  if SelectedURL = nil then Exit;
+  Selected := UTF8String(SelectedURL.fileSystemRepresentation);
+  if LowerCase(ExtractFileExt(ExcludeTrailingPathDelimiter(Selected))) = '.app' then
+  begin
+    Bundle := NSBundle.bundleWithURL(SelectedURL);
+    if Bundle = nil then Exit;
+    ExecutableURL := Bundle.executableURL;
+    if ExecutableURL = nil then Exit;
+    Selected := UTF8String(ExecutableURL.fileSystemRepresentation);
+  end;
+  Result := true;
+end;
+{$ELSEIF Defined(UNIX)}
+function FindEditorPicker(KDE: boolean): string;
+begin
+  if KDE then
+    Result := FileSearch('kdialog', GetEnvironmentVariable('PATH'), false)
+  else
+    Result := FileSearch('zenity', GetEnvironmentVariable('PATH'), false);
+  if (Result = '') or not Path(Result).IsAbsolute or (fpAccess(PChar(Result), X_OK) <> 0) then
+    Result := '';
+end;
+
+function PickEditorFile(const Picker: string; KDE: boolean; out Selected: UTF8String): boolean;
+var
+  Title, StartPath, Output: string;
+begin
+  Title := Language.Translate('EXTERNAL_SONG_EDITOR_PATH');
+  StartPath := Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor];
+  if StartPath = '' then StartPath := IncludeTrailingPathDelimiter(GetUserDir);
+  if KDE then
+    Result := RunCommand(Picker, ['--title', Title, '--getopenfilename', StartPath], Output, [poRunIdle])
+  else
+    Result := RunCommand(Picker, ['--title=' + Title, '--file-selection', '--filename=' + StartPath], Output, [poRunIdle]);
+  if not Result then Exit;
+  // The helpers append a newline to the selected path.
+  if (Output <> '') and (Output[Length(Output)] = #10) then
+    SetLength(Output, Length(Output) - 1);
+  Selected := Output;
+  Result := true;
+end;
+{$ENDIF}
+
+procedure SetEditorPath(const Selected: UTF8String);
+begin
+  if not IsEditorExecutable(Path(UTF8Decode(Selected))) then
+  begin
+    ScreenPopupError.ShowPopup(Language.Translate('EXTERNAL_SONG_LAUNCH_ERROR'));
+    Exit;
+  end;
+  Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor] := Selected;
+end;
+
+{$IF Defined(UNIX) and not Defined(DARWIN)}
+procedure ExternalToolPathEntered(Value: boolean; Data: Pointer);
+begin
+  if not Value then Exit;
+  SetEditorPath(Trim(ScreenPopupInsertUser.Username));
+end;
+
+{$ENDIF}
+
+procedure BrowseSongEditor;
+var
+  Selected: UTF8String;
+  {$IF Defined(UNIX) and not Defined(DARWIN)}
+  KDE: boolean;
+  Picker: string;
+  {$ENDIF}
+begin
+  {$IF Defined(WINDOWS) or Defined(DARWIN)}
+  if not PickEditorFile(Selected) then Exit;
+  {$ELSEIF Defined(UNIX)}
+  KDE := Pos(':KDE:', ':' + UpperCase(GetEnvironmentVariable('XDG_CURRENT_DESKTOP')) + ':') > 0;
+  Picker := FindEditorPicker(KDE);
+  if Picker = '' then
+  begin
+    KDE := not KDE;
+    Picker := FindEditorPicker(KDE);
+  end;
+  if Picker = '' then
+  begin
+    ScreenPopupInsertUser.ShowTextPrompt(Language.Translate('EXTERNAL_SONG_EDITOR_PATH'),
+      'EXTERNAL_SONG_PATH_HINT', Language.Translate('FILTER_PRESET_SAVE'),
+      @ExternalToolPathEntered, nil, Ini.ExternalSongEditorPaths[Ini.ExternalSongEditor], 'EXTERNAL_SONG_PATH');
+    Exit;
+  end;
+  try
+    if not PickEditorFile(Picker, KDE, Selected) then Exit;
+  except
+    on E: Exception do
+    begin
+      Log.LogError(E.Message, 'External song editor picker');
+      Exit;
+    end;
+  end;
+  {$ELSE}
+  Exit;
+  {$ENDIF}
+  SetEditorPath(Selected);
 end;
 
 function TScreenOptionsAdvanced.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean; Repeated: boolean = false): boolean;
@@ -216,6 +386,14 @@ begin
         begin
           if Interactions[SelInteraction].Typ = iButton then
           begin
+            if not PartyPage and (Interactions[SelInteraction].Num = EditorPathButton) then
+            begin
+              if Ini.ExternalSongEditor <> 0 then
+                BrowseSongEditor
+              else
+                ScreenPopupError.ShowPopup(Language.Translate('EXTERNAL_SONG_DISABLED'));
+              Exit;
+            end;
             if not PartyPage and (Interactions[SelInteraction].Num = SyncerPortButton) then
             begin
               ScreenPopupInsertUser.ShowTextPrompt(
@@ -282,12 +460,12 @@ begin
     begin
       X := (I + 0.5) * 24 / Size - 12;
       Y := (J + 0.5) * 24 / Size - 12;
-      D := Min(Abs(Hypot(X, Abs(Y) + 4.5) - 11.5) - 1, Hypot(X, Y) - 3.2);
+      D := Math.Min(Abs(Hypot(X, Abs(Y) + 4.5) - 11.5) - 1, Hypot(X, Y) - 3.2);
       if not Shown then
       begin
         Along := EnsureRange((X + Y) / 2, -9.0, 9.0);
         Slash := Hypot(X - Along, Y - Along);
-        D := Min(Slash - 1, Max(D, 2.6 - Slash));
+        D := Math.Min(Slash - 1, Math.Max(D, 2.6 - Slash));
       end;
       Pixels[(J * Size + I) * 4 + 3] := Round(255 * EnsureRange(0.5 - D * Size / 24, 0.0, 1.0));
     end;
@@ -338,7 +516,7 @@ begin
   Caption.X := Cap.X + Cap.W + Theme.OptionsSub.SetupLegendGap;
   Caption.Text := Language.Translate('PARTY_SETUP_VISIBILITY');
   AddStatic(Cap);
-  Text[AddText(Caption)].SingleLineWidth := Max(1, RenderW - Theme.OptionsSub.GridPadding - Caption.X);
+  Text[AddText(Caption)].SingleLineWidth := Math.Max(1, RenderW - Theme.OptionsSub.GridPadding - Caption.X);
 end;
 
 procedure TScreenOptionsAdvanced.LoadPartyWidgets;
@@ -548,6 +726,11 @@ begin
   SyncerPortButton := AddButton('SYNCER_PORT');
   UpdateSyncerPort;
   SyncerFolderButton := AddButton('SYNCER_ADD_FOLDER');
+  AddSection('EXTERNAL_SONG_TOOLS');
+  AddSelectSlide('EXTERNAL_SONG_EDITOR', Ini.ExternalSongEditor,
+    [Language.Translate('OPTION_VALUE_OFF'), IExternalSongEditor[1], IExternalSongEditor[2],
+     Language.Translate('EXTERNAL_SONG_CUSTOM')]);
+  EditorPathButton := AddButton('EXTERNAL_SONG_EDITOR_PATH');
 
   AddSection('SING_OPTIONS_ADVANCED_SCORING');
   AddSelectSlide('SING_OPTIONS_ADVANCED_SHOW_RAP_SCORE', Ini.ShowRapScore, ITabsTranslated);

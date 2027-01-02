@@ -398,6 +398,7 @@ uses
   ULoudnessWorker,
   URemoteSongLibrary,
   USyncerWeb,
+  UExternalSongTools,
   UInputSource,
   UResultReplay,
   UJoystick,
@@ -949,6 +950,18 @@ begin
 
     if TSyncerClient.Enabled and not CoverFull and not MakeMedley and
        ScreenSongJumpto.SyncerKey(PressedKey, Repeated) then Exit;
+
+    // Classic uses Alt+letter (also with Shift) for artist and title jumps.
+    if (PressedKey = SDLK_e) and (SDL_ModState and KMOD_ALT = 0) and
+       (SDL_ModState and KMOD_CTRL <> 0) and (SDL_ModState and KMOD_SHIFT <> 0) and
+       (Ini.ExternalSongEditor <> 0) then
+    begin
+      if Repeated or (Mode <> smNormal) then Exit;
+      ScreenSongJumpto.FlushChanges;
+      if HasSelection and not CatSongs.Song[Interaction].Main then
+        OpenExternalSongEditor(CatSongs.Song[Interaction]);
+      Exit;
+    end;
 
     // Ctrl+F is shared by both modes; Ctrl+Shift+F retains custom medley.
     if (SDL_ModState and KMOD_CTRL <> 0) and (SDL_ModState and KMOD_ALT = 0) and
