@@ -174,9 +174,6 @@ type
     removeVoice: boolean;
     fShowWebcam: boolean;
 
-    // TODO: delete this?
-    Act_MD5Song: string;
-
     MedleyStart, MedleyEnd: real;
 
     Lyrics: TLyricEngine;
@@ -282,9 +279,6 @@ type
     procedure DispatchPartyLines(AtSongEnd: boolean = false);
     function ContinueDelayedScoring: boolean;
 
-    procedure AutoSendScore;
-    procedure AutoSaveScore;
-
     procedure Finish; virtual;
     procedure Pause; // toggle pause
     procedure UpdateMedleyStats(medley_end: boolean);
@@ -315,7 +309,6 @@ uses
   UDatabase,
   UScreenScore,
   UDisplay,
-  UDLLManager,
   UDraw,
   UGraphic,
   UHelp,
@@ -333,7 +326,6 @@ uses
   UPathUtils,
   UUnicodeUtils,
   UWebcam,
-  UWebSDK,
   Classes,
   fpjson,
   Math;
@@ -1415,9 +1407,6 @@ begin
     AudioPlayback.Play();
   StartReplayTake;
   AnnounceRemoteSongStarted;
-
-  // Send Score
-  Act_MD5Song := CurrentSong.MD5;
 
   // start timer
   CountSkipTimeSet;
@@ -2798,15 +2787,7 @@ begin
     end;
   end;
   if LocalHighscoresAllowed then
-  begin
     SaveLocalScores;
-
-    if (ScreenSong.Mode = smNormal) and (Length(DllMan.Websites) > 0) then
-    begin
-      AutoSendScore;
-      AutoSaveScore;
-    end;
-  end;
 
   if Ini.ShowRapScore = 1 then
     for I := 0 to PlayersPlay - 1 do
@@ -3207,156 +3188,6 @@ begin
 
   if Sung then
     DataBase.WriteScore(CurrentSong);
-end;
-
-procedure TScreenSingController.AutoSendScore;
-var
-  SendInfo: TSendInfo;
-  SendStatus: byte;
-  Send: boolean;
-  TotalScore: integer;
-  PlayerIndex, IndexWeb, IndexUser: integer;
-begin
-  if CurrentSong.isDuet then
-    Exit;
-
-  for PlayerIndex := 1 to PlayersPlay do
-  begin
-    for IndexWeb := 0 to High(DataBase.NetworkUser) do
-    begin
-      for IndexUser := 0 to High(DataBase.NetworkUser[IndexWeb].Userlist) do
-      begin
-        Send := false;
-        TotalScore := player[PlayerIndex - 1].ScoreTotalInt;
-
-        case (player[PlayerIndex - 1].Level) of
-          0: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Send := true;
-
-          1: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Send := true;
-
-          2: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 1)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Send := true;
-        end;
-
-        if (Send) then
-        begin
-
-          DllMan.LoadWebsite(IndexWeb);
-
-          SendInfo.Username := DataBase.NetworkUser[IndexWeb].UserList[IndexUser].Username;
-          SendInfo.Password := DataBase.NetworkUser[IndexWeb].UserList[IndexUser].Password;
-          SendInfo.ScoreInt := player[PlayerIndex - 1].ScoreInt;
-          SendInfo.ScoreLineInt := player[PlayerIndex - 1].ScoreLineInt;
-          SendInfo.ScoreGoldenInt := player[PlayerIndex - 1].ScoreGoldenInt;
-          SendInfo.MD5Song := Act_MD5Song;
-          SendInfo.Level := player[PlayerIndex - 1].Level;
-
-          SendStatus := DllMan.WebsiteSendScore(SendInfo);
-
-          case SendStatus of
-            0: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_NO_CONNECTION'));
-            2: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_LOGIN_ERROR'));
-            3: ScreenPopupInfo.ShowPopup(Language.Translate('WEBSITE_OK_SEND'));
-            4: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_SCORE'));
-            5: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_SCORE_DUPLICATED'));
-            7: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_SONG'));
-            WEBSITE_STATUS_NONSTANDARD_SCORE_FACTORS:
-              ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_NONSTANDARD_SCORE_FACTORS'));
-          end;
-
-       end;
-      end;
-    end;
-  end;
-end;
-
-procedure TScreenSingController.AutoSaveScore;
-var
-  SendInfo: TSendInfo;
-  ScoreFile: TextFile;
-  EncryptText: string;
-  WebName: UTF8String;
-  Save: boolean;
-  TotalScore: integer;
-  PlayerIndex, IndexWeb, IndexUser: integer;
-begin
-  if CurrentSong.isDuet then
-    Exit;
-
-  for PlayerIndex := 1 to PlayersPlay do
-  begin
-    for IndexWeb := 0 to High(DataBase.NetworkUser) do
-    begin
-      for IndexUser := 0 to High(DataBase.NetworkUser[IndexWeb].Userlist) do
-      begin
-        Save := false;
-        TotalScore := player[PlayerIndex - 1].ScoreTotalInt;
-
-        case (player[PlayerIndex - 1].Level) of
-          0: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreEasy)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Save := true;
-
-          1: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreMedium)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Save := true;
-
-          2: if (TotalScore >= DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoScoreHard)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoMode = 2)
-              and (DataBase.NetworkUser[IndexWeb].UserList[IndexUser].AutoPlayer = PlayerIndex - 1) then
-                Save := true;
-        end;
-
-        if (Save) then
-        begin
-
-          if not HasStandardScoreFactors then
-          begin
-            ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_NONSTANDARD_SCORE_FACTORS'));
-            Exit;
-          end;
-
-          DllMan.LoadWebsite(IndexWeb);
-
-          SendInfo.Username := DataBase.NetworkUser[IndexWeb].UserList[IndexUser].Username;
-          SendInfo.Password := DataBase.NetworkUser[IndexWeb].UserList[IndexUser].Password;
-          SendInfo.ScoreInt := player[PlayerIndex - 1].ScoreInt;
-          SendInfo.ScoreLineInt := player[PlayerIndex - 1].ScoreLineInt;
-          SendInfo.ScoreGoldenInt := player[PlayerIndex - 1].ScoreGoldenInt;
-          SendInfo.MD5Song := Act_MD5Song;
-          SendInfo.Level := player[PlayerIndex - 1].Level;
-
-          WebName := DataBase.NetworkUser[IndexWeb].Website;
-          EncryptText := DllMan.WebsiteEncryptScore(SendInfo);
-
-          AssignFile(ScoreFile, WebScoresPath.Append(WebName + '.usc').ToNative);
-
-          if FileExists(WebScoresPath.Append(WebName + '.usc').ToNative) then
-            Append(ScoreFile)
-          else
-            Rewrite(ScoreFile);
-
-          WriteLn(ScoreFile, DatetoStr(Now) + '|' + TimetoStr(Now) + '|' + EncryptText);
-
-          Flush(ScoreFile);
-          Close(ScoreFile);
-
-          ScreenPopupInfo.ShowPopup(Language.Translate('WEBSITE_SAVE_SCORE'));
-
-       end;
-      end;
-    end;
-  end;
 end;
 
 end.

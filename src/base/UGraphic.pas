@@ -179,8 +179,6 @@ var
   ScreenPopupError: TScreenPopupError;
   ScreenPopupInfo:  TScreenPopupInfo;
   ScreenPopupInsertUser: TScreenPopupInsertUser;
-  ScreenPopupSendScore:  TScreenPopupSendScore;
-  ScreenPopupScoreDownload: TScreenPopupScoreDownload;
 
   //popup help system
   ScreenPopupHelp:  TScreenPopupHelp;
@@ -1282,8 +1280,6 @@ begin
   SetLoadingTitle('Loading ScreenPopupInfo & ScreenScoreX & ScreenPartyNewRound');
   ScreenPopupInfo := TScreenPopupInfo.Create;
   ScreenPopupInsertUser := TScreenPopupInsertUser.Create;
-  ScreenPopupSendScore := TScreenPopupSendScore.Create;
-  ScreenPopupScoreDownload := TScreenPopupScoreDownload.Create;
   ScreenPartyNewRound :=    TScreenPartyNewRound.Create;
   ScreenPartyQuiz :=        TScreenPartyQuiz.Create;
   SetLoadingTitle('Loading ScreenPartyScore & ScreenPartyWin');
@@ -1338,8 +1334,6 @@ begin
   FreeAndNil(ScreenPopupHelp);
   FreeAndNil(ScreenPopupInfo);
   FreeAndNil(ScreenPopupInsertUser);
-  FreeAndNil(ScreenPopupSendScore);
-  FreeAndNil(ScreenPopupScoreDownload);
   FreeAndNil(ScreenPartyQuiz);
   FreeAndNil(ScreenPartyNewRound);
   FreeAndNil(ScreenPartyScore);

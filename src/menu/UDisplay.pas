@@ -384,10 +384,6 @@ begin
     DuplicateSongPopup.Draw
   else if (ScreenPopupInsertUser <> nil) and ScreenPopupInsertUser.Visible then
     ScreenPopupInsertUser.Draw
-  else if (ScreenPopupSendScore <> nil) and ScreenPopupSendScore.Visible then
-    ScreenPopupSendScore.Draw
-  else if (ScreenPopupScoreDownload <> nil) and ScreenPopupScoreDownload.Visible then
-    ScreenPopupScoreDownload.Draw
   else if (ScreenPopupHelp <> nil) and ScreenPopupHelp.Visible then
     ScreenPopupHelp.Draw;
 end;

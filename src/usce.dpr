@@ -365,9 +365,6 @@ uses
   UScreenPartyRounds      in 'screens\UScreenPartyRounds.pas',
   UScreenPartyWin         in 'screens\UScreenPartyWin.pas',
 
-  UWebSDK                 in 'webSDK\UWebSDK.pas',
-  //curlobj                 in 'webSDK\cURL\src\curlobj.pas',
-
   {$IFDEF UseOpenCVWrapper}
   opencv_highgui          in 'lib\openCV3\opencv_highgui.pas',
   opencv_core             in 'lib\openCV3\opencv_core.pas',
@@ -376,8 +373,6 @@ uses
   {$ENDIF}
 
   UWebcam                 in 'base\UWebcam.pas',
-
-  UDLLManager             in 'base\udllmanager.pas',
 
   UPartyRoundResults            in 'base\UPartyRoundResults.pas',
   UPartyCheer                   in 'base\UPartyCheer.pas',

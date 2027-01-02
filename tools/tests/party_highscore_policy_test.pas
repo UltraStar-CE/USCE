@@ -31,6 +31,13 @@ begin
     DB.AddScore(Chart, 1, 2, 2, 'Jo', 3000);
     Check(not DB.HasNoSoloScore(Chart, ['Kim', ' JO ']), 'Match an active singer on any part');
     Check(DB.HasNoSoloScore(Chart, ['Kim']), 'Ignore inactive teammates');
+    SetLength(Chart.Tracks, 2);
+    DB.ReadScore(Chart, 10);
+    Check((Length(Chart.Score[0]) = 1) and (Chart.Score[0,0].TrackMask = 3) and
+      (Length(Chart.Score[1]) = 1) and (Chart.Score[1,0].Score = 3000), 'Local scores by difficulty and part');
+    DB.AddScore(Chart, 1, 2, 1, 'Kim', 8000);
+    Check((DB.ReadMax_ScoreLocal(Chart, 1) = 8000) and (DB.ReadMedia_ScoreLocal(Chart, 1) = 5500) and
+      (DB.ReadUser_ScoreLocal(Chart, 1) = 'Kim'), 'Local song statistics without a score provider');
     Chart.Title := 'C';
     Check(DB.HasNoSoloScore(Chart, ['Jo']), 'Different song by the same artist');
   finally

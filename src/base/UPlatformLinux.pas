@@ -56,7 +56,6 @@ type
       function GetGameUserPath   : IPath; override;
       function GetModifiableAssetPaths: IInterfaceList; override;
       function CaptureHardwareBusy(): boolean; override;
-      function GetWebsitePaths: IInterfaceList; override;
   end;
 
 implementation
@@ -292,15 +291,6 @@ begin
     Result.Add(GetGameUserPath());
     Result.Add(Path(INSTALL_DATADIR));
   end;
-end;
-
-function TPlatformLinux.GetWebsitePaths: IInterfaceList;
-begin
-  Result := TInterfaceList.Create;
-  if UseLocalDirs then
-    Result.Add(GetExecutionDir())
-  else
-    Result.Add(GetGameUserPath());
 end;
 
 end.

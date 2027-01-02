@@ -25,8 +25,6 @@ IfFileExists $INSTDIR\SDL.dll 0 +2
 Delete "$INSTDIR\SDL.dll"
 IfFileExists $INSTDIR\sqlite3.dll 0 +2
 Delete "$INSTDIR\sqlite3.dll"
-IfFileExists $INSTDIR\webs\ultrastares.dll 0 +2
-Delete "$INSTDIR\webs\ultrastares.dll"
 IfFileExists $INSTDIR\cv210.dll 0 +2
 Delete "$INSTDIR\cv210.dll"
 IfFileExists $INSTDIR\cxcore210.dll 0 +2
@@ -165,7 +163,6 @@ Delete "$INSTDIR\LICENSE.lua.txt"
 RMDir /r "$INSTDIR\Themes"
 RMDir /r "$INSTDIR\Skins"
 RMDir /r "$INSTDIR\Languages"
-RMDir /r "$INSTDIR\Webs"
 
 ; Create Directories:
 

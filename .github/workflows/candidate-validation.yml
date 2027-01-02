@@ -63,7 +63,7 @@ jobs:
       - name: Check changes against main
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: git -c core.whitespace=blank-at-eol diff --check --no-ext-diff "origin/$DEFAULT_BRANCH...HEAD" -- . ':!src/lib' ':!src/webSDK'
+        run: git -c core.whitespace=blank-at-eol diff --check --no-ext-diff "origin/$DEFAULT_BRANCH...HEAD" -- . ':!src/lib'
   publish:
     name: Publish candidate results
     if: always() && needs.resolve.result == 'success'

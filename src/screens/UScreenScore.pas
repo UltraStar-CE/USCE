@@ -35,9 +35,7 @@ uses
   UNote,
   UCommon,
   UCommandLine,
-  UDataBase,
   UDisplay,
-  UDLLManager,
   UIni,
   UMenu,
   UMusic,
@@ -46,7 +44,6 @@ uses
   USongs,
   UThemes,
   UScale,
-  UWebSDK,
   math,
   sdl2,
   SysUtils;
@@ -165,7 +162,6 @@ type
       TextPhrase_ActualValue: array[1..UIni.IMaxPlayerCount] of integer;
       TextGolden_ActualValue: array[1..UIni.IMaxPlayerCount] of integer;
 
-      ButtonSend: array[1..3] of integer;
       CurrentRound:          integer;
       StaticNavigate:       integer;
       TextNavigate, TextReplay: integer;
@@ -370,13 +366,6 @@ begin
   end;
 end;
 
-function GetScoreButtonLayout(PlayerCount, ScreenCount: integer): integer;
-begin
-  Result := EnsureRange(GetScorePlayerGrid(GetScreenPlayerCount(PlayerCount, ScreenCount, 1),
-    Theme.Score.PlayerLayoutArea.W, Theme.Score.PlayerLayoutArea.H,
-    Theme.Score.PlayerLayoutExtraColsBias).Cols, 1, 3);
-end;
-
 procedure SetScoreSlotScoreAlpha(const ScreenScore: TScreenScore; SlotIndex: integer; Alpha: real);
 begin
   ScreenScore.Text[ScreenScore.TextScore[SlotIndex]].Alpha := Alpha;
@@ -524,138 +513,6 @@ begin
     Theme.Score.AvatarStatic[SlotIndex], TargetPlayer);
 end;
 
-{
- *****************************
- ** 100: NOT A VALID DLL :p
- ** 0: ERROR_CONNECT -> WEBSITE_NO_CONNECTION
- ** 1: OK_LOGIN
- ** 2: ERROR_LOGIN -> WEBSITE_LOGIN_ERROR
- ** 3: OK_SCORE -> WEBSITE_OK_SEND
- ** 4: ERROR_SCORE -> WEBSITE_ERROR_SCORE
- ** 5: ERROR_SCORE_DUPLICATED
- ** 6: OK_SONG
- ** 7: ERROR_SONG
- ** 8: ERROR_NONSTANDARD_SCORE_FACTORS
- *****************************
-}
-
-procedure SendScore(SendInfo: TSendInfo; Website: integer);
-var
-  LoginInfo: TLoginInfo;
-  SendStatus: integer;
-  EncryptPassword: widestring;
-begin
-
-  // Encrypt Password (with username and password)
-  LoginInfo.Username := SendInfo.Username;
-  LoginInfo.Password := SendInfo.Password;
-
-  DllMan.LoadWebsite(Website);
-
-  if (ScreenPopUpSendScore.SelectValueU = High(ScreenPopUpSendScore.IUsername)) then
-  begin
-    EncryptPassword := DllMan.WebsiteEncryptPassword(LoginInfo);
-    SendInfo.Password := EncryptPassword;
-  end;
-
-  SendStatus := DllMan.WebsiteSendScore(SendInfo);
-  
-  case SendStatus of
-    0: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_NO_CONNECTION'));
-    2: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_LOGIN_ERROR'));
-    3: ScreenPopupInfo.ShowPopup(Language.Translate('WEBSITE_OK_SEND'));
-    4: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_SCORE'));
-    5: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_SCORE_DUPLICATED'));
-    7: ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_SONG'));
-    WEBSITE_STATUS_NONSTANDARD_SCORE_FACTORS:
-      ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_NONSTANDARD_SCORE_FACTORS'));
-  end;
-
-  ScreenScore.Interaction := -1;
-end;
-
-procedure SaveScore(SendInfo: TSendInfo; Website: integer);
-var
-  LoginInfo: TLoginInfo;
-  EncryptPassword: widestring;
-  ScoreFile: TextFile;
-  EncryptText: string;
-  WebName: UTF8String;
-begin
-  // Encrypt Password (with username and password)
-  LoginInfo.Username := SendInfo.Username;
-  LoginInfo.Password := SendInfo.Password;
-
-  DllMan.LoadWebsite(Website);
-
-  if (ScreenPopUpSendScore.SelectValueU = High(ScreenPopUpSendScore.IUsername)) then
-  begin
-    EncryptPassword := DllMan.WebsiteEncryptPassword(LoginInfo);
-    SendInfo.Password := EncryptPassword;
-  end;
-
-  WebName := UDataBase.DataBase.NetworkUser[Website].Website;
-
-  EncryptText := DllMan.WebsiteEncryptScore(SendInfo);
-
-  AssignFile(ScoreFile, WebScoresPath.Append(WebName + ' [Save Scores].txt').ToNative);
-
-  if FileExists(WebScoresPath.Append(WebName + ' [Save Scores].txt').ToNative) then
-    Append(ScoreFile)
-  else
-    Rewrite(ScoreFile);
-
-  WriteLn(ScoreFile, DatetoStr(Now) + '|' + TimetoStr(Now) + '|' + EncryptText);
-
-  Flush(ScoreFile);
-  Close(ScoreFile);
-
-  ScreenPopupInfo.ShowPopup(Language.Translate('WEBSITE_SAVE_SCORE'));
-
-  ScreenScore.Interaction := -1;
-end;
-
-procedure OnSendScore(Value: integer; Data: Pointer);
-var
-  SendInfo: TSendInfo;
-  Website, index: integer;
-begin
-  if CurrentSong.isDuet or not ScreenSing.LocalHighscoresAllowed then
-    Exit;
-
-  if (Value = 1) or (Value = 2) then
-  begin
-    Website := ScreenPopUpSendScore.SelectValueW;
-
-    if (ScreenPopUpSendScore.SelectValueU = High(ScreenPopUpSendScore.IUsername)) then
-    begin
-      SendInfo.Username := ScreenPopUpSendScore.Username;
-      SendInfo.Password := ScreenPopUpSendScore.Password;
-    end
-    else
-    begin
-      SendInfo.Username := UDataBase.DataBase.NetworkUser[ScreenPopupSendScore.SelectValueW].UserList[ScreenPopupSendScore.SelectValueU].Username;
-      SendInfo.Password := UDataBase.DataBase.NetworkUser[ScreenPopupSendScore.SelectValueW].UserList[ScreenPopupSendScore.SelectValueU].Password;
-    end;
-
-    index := ScreenPopupSendScore.SelectValueP;
-    SendInfo.ScoreInt := player[index].ScoreInt;
-    SendInfo.ScoreLineInt := player[index].ScoreLineInt;
-    SendInfo.ScoreGoldenInt := player[index].ScoreGoldenInt;
-    SendInfo.MD5Song := ScreenSing.Act_MD5Song;
-    SendInfo.Level := player[index].Level;
-
-    if (Value = 1) then
-      SendScore(SendInfo, Website);
-
-    if (Value = 2) then
-      if HasStandardScoreFactors then
-        SaveScore(SendInfo, Website)
-      else
-        ScreenPopupError.ShowPopup(Language.Translate('WEBSITE_ERROR_NONSTANDARD_SCORE_FACTORS'));
-  end;
-end;
-
 procedure TScreenScore.ResetTeamMemberPages;
 var
   Team: integer;
@@ -735,7 +592,7 @@ begin
 
     // check special keys
     case PressedKey of
-      SDLK_ESCAPE,
+      SDLK_RETURN, SDLK_ESCAPE,
       SDLK_BACKSPACE:
         begin
           if (FinishScreenDraw = true) then
@@ -758,35 +615,6 @@ begin
           ScreenPopupHelp.ShowPopup();
         end;
 
-      SDLK_RETURN:
-        begin
-         if (Interaction <> -1) and ScreenSing.LocalHighscoresAllowed then
-            ScreenPopupSendScore.ShowPopup(Language.Translate('SCORE_SEND_DESC'), @OnSendScore, nil)
-         else
-         begin
-           if (FinishScreenDraw = true) then
-           begin
-
-             if (CurrentSong.isDuet and (Ini.DuetScores = 0)) or (ScreenSong.Mode = smMedley) then
-             begin
-               ScreenSong.PreservePreviewForReturn;
-               FadeTo(@ScreenSong)
-             end
-             else
-               FadeTo(@ScreenHighScores);
-
-          	 Exit;
-           end
-           else
-             BarTime := 0;
-          end;
-        end;
-
-      // Up and Down could be done at the same time,
-      // but I don't want to declare variables inside
-      // functions like this one, called so many times
-      SDLK_DOWN, SDLK_UP: Interaction := -1;
-
       SDLK_RIGHT:
         begin
           if (ScreenSong.Mode = smMedley) then
@@ -801,11 +629,6 @@ begin
 
             StartPreview;
 
-          end
-          else
-          begin
-            if ScreenSing.LocalHighscoresAllowed and (Length(DllMan.Websites) > 0) then
-              InteractNext;
           end;
         end;
 
@@ -823,11 +646,6 @@ begin
 
             StartPreview;
 
-          end
-          else
-          begin
-            if ScreenSing.LocalHighscoresAllowed and (Length(DllMan.Websites) > 0) then
-              InteractPrev;
           end;
 
         end;
@@ -837,21 +655,8 @@ begin
 end;
 
 function TScreenScore.ParseMouse(MouseButton: Integer; BtnDown: Boolean; X, Y: integer): boolean;
-var
-  button_s: integer;
 begin
   Result := True;
-
-  button_s := ButtonSend[GetScoreButtonLayout(PlayersPlay, Theme.Score.LayoutScreens)];
-
-  // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / ScreenW) * RenderW);
-  Y := Round((Y / ScreenH) * RenderH);
-
-  if (Button[button_s].Visible) and (InRegion(X, Y, Button[button_s].GetMouseOverArea)) then
-    SetInteraction(button_s)
-  else
-    SetInteraction(-1);
 
   if (MouseButton = SDL_BUTTON_LEFT) and BtnDown then
     ParseInput(SDLK_RETURN, 0, true);
@@ -1268,11 +1073,6 @@ begin
 
   if Theme.Score.LayoutScreens > 1 then
     LoadSwapTextures;
-
-  // Send buttons are chosen from the current column layout at runtime.
-  for I := 1 to High(ButtonSend) do
-    ButtonSend[I] := AddButton(Theme.Score.ButtonSend[I]);
-
 end;
 
 destructor TScreenScore.Destroy;
@@ -1394,7 +1194,7 @@ end;
 
 procedure TScreenScore.ApplyPlayerLayout;
 var
-  P, I: integer;
+  P: integer;
   V: array[1..UIni.IMaxPlayerCount] of boolean;
 begin
   MapPlayersToPosition;
@@ -1418,20 +1218,6 @@ begin
   for P := 1 to PlayersPlay do
     ApplyScoreSlotPlayerVisuals(Self, PlayerPositionMap[P - 1].Position, P);
 
-  for I := 0 to 2 do
-  begin
-    Button[I].Visible := false;
-    Button[I].Selectable := false;
-  end;
-
-  // Show Send Score Buttons
-  if ScreenSing.LocalHighscoresAllowed and not CurrentSong.isDuet and (Length(DllMan.Websites) > 0) then
-  begin
-    I := GetScoreButtonLayout(PlayersPlay, Theme.Score.LayoutScreens) - 1;
-    Button[I].Visible := true;
-    Button[I].Selectable := true;
-  end;
-
   Interaction := -1;
 end;
 
@@ -1448,11 +1234,6 @@ begin
     Statics[StaticLevelRound[P]].Visible := false;
   end;
   ResetTeamMemberPages;
-  for P := 0 to 2 do
-  begin
-    Button[P].Visible := false;
-    Button[P].Selectable := false;
-  end;
   Interaction := -1;
   FinishScreenDraw := true;
   ResultSongTitle := CurrentSong.Artist + ' - ' + CurrentSong.Title;

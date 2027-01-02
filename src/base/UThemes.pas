@@ -513,12 +513,8 @@ type
     InfoMessageBG:   TThemeStatic;
 
     //Screen Song Scores
-    TextScore:       TThemeText;
     TextMaxScore:    TThemeText;
     TextMediaScore:  TThemeText;
-    TextMaxScore2:   TThemeText;
-    TextMediaScore2: TThemeText;
-    TextScoreUser:   TThemeText;
     TextMaxScoreLocal:   TThemeText;
     TextMediaScoreLocal: TThemeText;
     TextScoreUserLocal:  TThemeText;
@@ -647,7 +643,6 @@ type
     StaticLevel:            array[1..UIni.IMaxPlayerCount] of TThemeStatic;
     StaticLevelRound:       array[1..UIni.IMaxPlayerCount] of TThemeStatic;
 
-    ButtonSend:  array[1..3] of TThemeButton;
 
     StaticNavigate:   TThemeStatic;
     TextNavigate:     TThemeText;
@@ -817,24 +812,6 @@ type
     ButtonPassword: TThemeButton;
     Button1: TThemeButton;
     Button2: TThemeButton;
-  end;
-
-  TThemeSendScore = class(TThemeBasic)
-    SelectSlide1: TThemeSelectSlide;
-    SelectSlide2: TThemeSelectSlide;
-    SelectSlide3: TThemeSelectSlide;
-    ButtonUsername: TThemeButton;
-    ButtonPassword: TThemeButton;
-    Button1:  TThemeButton;
-    Button2:  TThemeButton;
-  end;
-
-  TThemeScoreDownload = class(TThemeBasic)
-    Button1: TThemeButton;
-    TextSongScoreDownload: TThemeText;
-    TextWebScoreDownload: TThemeText;
-    DownloadProgressSong: TThemeStatic;
-    DownloadProgressWeb: TThemeStatic;
   end;
 
   //ScreenSong Menu
@@ -1235,8 +1212,6 @@ type
     ErrorPopup:         TThemeError;
     CheckPopup:         TThemeCheck;
     InsertUserPopup:    TThemeInsertUser;
-    SendScorePopup:     TThemeSendScore;
-    ScoreDownloadPopup: TThemeScoreDownload;
     //help popup
     HelpPopup:          TThemeHelp;
     //ScreenSong extensions
@@ -1270,8 +1245,6 @@ type
     Playlist:         TThemePlaylist;
 
     ILevel: array[0..2] of UTF8String;
-    OptionsNetworkLegendStatic: array of TThemeStatic;
-    OptionsNetworkLegendText: array of TThemeText;
     LayoutScreenW: integer;
     LayoutScreenH: integer;
 
@@ -1882,8 +1855,6 @@ begin
   ErrorPopup := TThemeError.Create;
   CheckPopup := TThemeCheck.Create;
   InsertUserPopup := TThemeInsertUser.Create;
-  SendScorePopup := TThemeSendScore.Create;
-  ScoreDownloadPopup := TThemeScoreDownload.Create;
 
   HelpPopup := TThemeHelp.Create;
 
@@ -2630,8 +2601,6 @@ begin
       Options.TextDescription.Text := Options.Description[OPTIONS_DESC_INDEX_GAME]; // Select default first menu button 'Game'
 
       ThemeLoadOptionsSub;
-      ThemeLoadStatics(OptionsNetworkLegendStatic, 'OptionsNetworkLegendStatic');
-      ThemeLoadTexts(OptionsNetworkLegendText, 'OptionsNetworkLegendText');
 
       // editor
       ThemeLoadBasic (EditSub,               'EditSub');
@@ -2759,16 +2728,6 @@ begin
       ThemeLoadButton(InsertUserPopup.Button1, 'InsertUserPopupButton1');
       ThemeLoadButton(InsertUserPopup.Button2, 'InsertUserPopupButton2');
 
-      // send score popup
-      ThemeLoadBasic (SendScorePopup, 'SendScorePopup');
-      ThemeLoadSelectSlide(SendScorePopup.SelectSlide1, 'SendScorePopupSelectSlide1');
-      ThemeLoadSelectSlide(SendScorePopup.SelectSlide2, 'SendScorePopupSelectSlide2');
-      ThemeLoadSelectSlide(SendScorePopup.SelectSlide3, 'SendScorePopupSelectSlide3');
-      ThemeLoadButton(SendScorePopup.ButtonUsername, 'SendScorePopupButtonUsername');
-      ThemeLoadButton(SendScorePopup.ButtonPassword, 'SendScorePopupButtonPassword');
-      ThemeLoadButton(SendScorePopup.Button1, 'SendScorePopupButton1');
-      ThemeLoadButton(SendScorePopup.Button2, 'SendScorePopupButton2');
-
       // help popup
       ThemeLoadBasic (HelpPopup, 'HelpPopup');
       ThemeLoadButton(HelpPopup.Button1, 'HelpPopupButton1');
@@ -2776,14 +2735,6 @@ begin
       ThemeLoadSelectSlide(HelpPopup.SelectVolVocals, 'HelpPopupSelectVolVocals');
       ThemeLoadSelectSlide(HelpPopup.SelectVolSfx, 'HelpPopupSelectVolSfx');
       ThemeLoadSelectSlide(HelpPopup.SelectVolPreview, 'HelpPopupSelectVolPreview');
-
-      // download score popup
-      ThemeLoadBasic (ScoreDownloadPopup, 'ScoreDownloadPopup');
-      ThemeLoadButton(ScoreDownloadPopup.Button1, 'ScoreDownloadPopupButton1');
-      ThemeLoadText(ScoreDownloadPopup.TextSongScoreDownload , 'ScoreDownloadPopupSongText');
-      ThemeLoadText(ScoreDownloadPopup.TextWebScoreDownload , 'ScoreDownloadPopupWebText');
-      ThemeLoadStatic(ScoreDownloadPopup.DownloadProgressSong, 'ScoreDownloadPopupProgressSong');
-      ThemeLoadStatic(ScoreDownloadPopup.DownloadProgressWeb, 'ScoreDownloadPopupProgressWeb');
 
       //Song Menu
       ThemeLoadBasic (SongMenu, 'SongMenu');
@@ -5269,8 +5220,6 @@ begin
   ThemeLoadStatic(BaseTemplate.StaticLevel,        'ScorePlayerTemplateStaticLevel');
   ThemeLoadStatic(BaseTemplate.StaticLevelRound,   'ScorePlayerTemplateStaticLevelRound');
   ThemeLoadStatic(BaseTemplate.StaticRatings,      'ScorePlayerTemplateStaticRatingPicture');
-  for I := 1 to High(Score.ButtonSend) do
-    ThemeLoadButton(Score.ButtonSend[I], 'ScoreButtonSend' + IntToStr(I));
   ThemeLoadStatic(Score.StaticNavigate, 'ScoreStaticNavigate');
   ThemeLoadText(Score.TextNavigate, 'ScoreTextNavigate');
 
@@ -5552,12 +5501,8 @@ begin
   ThemeLoadEqualizer(Song.Equalizer, 'Song' + prefix + 'Equalizer');
 
   //Screen Song Scores
-  ThemeLoadText(Song.TextScore, 'Song' + prefix + 'TextScore');
   ThemeLoadText(Song.TextMaxScore, 'Song' + prefix + 'TextMaxScore');
   ThemeLoadText(Song.TextMediaScore, 'Song' + prefix + 'TextMediaScore');
-  ThemeLoadText(Song.TextMaxScore2, 'Song' + prefix + 'TextMaxScore2');
-  ThemeLoadText(Song.TextMediaScore2, 'Song' + prefix + 'TextMediaScore2');
-  ThemeLoadText(Song.TextScoreUser, 'Song' + prefix + 'TextScoreUser');
   ThemeLoadText(Song.TextMaxScoreLocal, 'Song' + prefix + 'TextMaxScoreLocal');
   ThemeLoadText(Song.TextMediaScoreLocal, 'Song' + prefix + 'TextMediaScoreLocal');
   ThemeLoadText(Song.TextScoreUserLocal, 'Song' + prefix + 'TextScoreUserLocal');
@@ -5661,12 +5606,6 @@ begin
 
   freeandnil(InsertUserPopup);
   InsertUserPopup := TThemeInsertUser.Create;
-
-  freeandnil(SendScorePopup);
-  SendScorePopup := TThemeSendScore.Create;
-
-  freeandnil(ScoreDownloadPopup);
-  ScoreDownloadPopup := TThemeScoreDownload.Create;
 
   freeandnil(SongMenu);
   SongMenu := TThemeSongMenu.Create;
