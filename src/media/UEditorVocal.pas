@@ -10,12 +10,12 @@ type
   TVocalJob = record
     Mix, Vocal, Instrumental: IPath;
     FromMs, ToMs: integer;
-    Key: UTF8String;
+    Key, Fragments: UTF8String;
   end;
 
   TVocalResult = record
     Start: double;
-    Pitch, Voice: TVocalSamples;
+    Pitch, Voice, Timing: TVocalSamples;
   end;
 
   TEditorVocal = class(TThread)
@@ -141,10 +141,11 @@ end;
 
 function TEditorVocal.Analyze(const Job: TVocalJob): TVocalResult;
 var
-  Rate, OtherRate, Kind, I, Count: integer;
+  Rate, OtherRate, Kind, I, Count, Marks: integer;
   PCM, Other, Answer: TVocalSamples;
+  MixStart, OtherStart: double;
 
-  function ReadPart(const Name: IPath; out SampleRate: integer): TVocalSamples;
+  function ReadPart(const Name: IPath; out SampleRate: integer; out Origin: double): TVocalSamples;
   var Source: TAudioDecodeStream; Frames: integer;
   begin
     Result := nil;
@@ -153,6 +154,7 @@ var
     if not Assigned(Source) then Exit;
     try
       if not VocalFormat(Source.GetAudioFormatInfo) then Exit;
+      Origin := Source.StartTime;
       SampleRate := Round(Source.GetAudioFormatInfo.SampleRate);
       Frames := Round((Job.ToMs - Job.FromMs) * 0.001 * SampleRate);
       Source.Position := Job.FromMs / 1000;
@@ -167,26 +169,30 @@ var
 begin
   Result := Default(TVocalResult);
   if (Job.ToMs <= Job.FromMs) or (Job.ToMs - Job.FromMs > 16000) then Exit;
-  PCM := ReadPart(Job.Vocal, Rate);
+  PCM := ReadPart(Job.Vocal, Rate, MixStart);
   Kind := 3;
   if PCM = nil then
   begin
-    PCM := ReadPart(Job.Mix, Rate);
+    PCM := ReadPart(Job.Mix, Rate, MixStart);
     if (PCM = nil) or Terminated then Exit;
-    Other := ReadPart(Job.Instrumental, OtherRate);
-    if (Other <> nil) and (Rate = OtherRate) and (Length(Other) >= Length(PCM)) then
+    Other := ReadPart(Job.Instrumental, OtherRate, OtherStart);
+    if (Other <> nil) and (Rate = OtherRate) and (Length(Other) >= Length(PCM)) and
+      (Abs(MixStart - OtherStart) * Rate < 0.5) then
       for I := 0 to High(PCM) do PCM[I] := PCM[I] - Other[I]
     else if VocalRuntimeInstalled('vocalsplit') then Kind := 2
     else Exit;
   end;
   if Terminated then Exit;
-  Answer := FWorker.Request(Kind, Rate, PCM);
+  Answer := FWorker.Request(Kind, Rate, PCM, Job.Fragments);
   if Length(Answer) < 2 then Exit;
   Count := Round(Answer[0]);
-  if (Count < 1) or (Count >= Length(Answer)) then Exit;
+  Marks := Round(Answer[1]);
+  if (Count < 1) or (Marks < 0) or (Marks mod 3 <> 0) or
+    (2 + Count + Marks >= Length(Answer)) then Exit;
   Result.Start := Job.FromMs / 1000;
-  Result.Pitch := Copy(Answer, 1, Count);
-  Result.Voice := Copy(Answer, Count+1, Length(Answer));
+  Result.Pitch := Copy(Answer, 2, Count);
+  Result.Timing := Copy(Answer, 2+Count, Marks);
+  Result.Voice := Copy(Answer, 2+Count+Marks, Length(Answer));
 end;
 
 procedure TEditorVocal.Stop;

@@ -34,7 +34,7 @@ interface
 
 uses
   UCommon,
-  UEditorVocal, UVocalWorker,
+  UEditorVocal, UVocalWorker, UWordSyncText,
   UEditorLyrics,
   UVoiceParts,
   UFiles,
@@ -110,6 +110,7 @@ type
       TextSentence:            Integer;
       TextInfo:                Integer;
       VocalAnalysis:           TEditorVocal;
+      ShowVocalTiming:         boolean;
       ShowVocalPitch:          boolean;
 
       CurrentNote:             array of Integer;
@@ -393,6 +394,7 @@ type
       procedure ToggleTextEditMode(SDL_ModState: word);
       function GetVocalData(out Data: TVocalResult): boolean;
       procedure DrawVocalPitch;
+      procedure DrawVocalTiming;
       procedure VocalAction(ApplyTone, Play: boolean);
       procedure HandlePlaySentence(SDL_ModState: word);
       procedure PlayNote(SDL_ModState: word);
@@ -671,6 +673,18 @@ begin
       SDLK_P:
         if (SDL_ModState = KMOD_LCTRL) and not Repeated then VocalAction(false, true)
         else HandlePlaySentence(SDL_ModState);
+      SDLK_F9: if (SDL_ModState = 0) and not Repeated then
+      begin
+        if not ShowVocalTiming and
+          (not Assigned(VocalAnalysis) or not VocalRuntimeInstalled('wordsync4')) then
+          Text[TextInfo].Text := Language.Translate('EDIT_TIMING_UNAVAILABLE')
+        else
+        begin
+          ShowVocalTiming := not ShowVocalTiming;
+          if ShowVocalTiming then Text[TextInfo].Text := Language.Translate('EDIT_TIMING_ON')
+          else Text[TextInfo].Text := Language.Translate('EDIT_TIMING_OFF');
+        end;
+      end;
       SDLK_F8: if not Repeated and ((SDL_ModState = 0) or (SDL_ModState = KMOD_LCTRL)) then
         VocalAction(SDL_ModState = KMOD_LCTRL, false);
       SDLK_G: SetGoldenNote(SDL_ModState);
@@ -1446,7 +1460,7 @@ end;
 
       // SDLK_P: PlaySentence;
 function TScreenEditSub.GetVocalData(out Data: TVocalResult): boolean;
-var Job: TVocalJob;
+var Job: TVocalJob; I: integer;
 begin
   Result := false;
   if Error or not Assigned(VocalAnalysis) then Exit;
@@ -1456,14 +1470,53 @@ begin
     Job.FromMs := Max(0, Round(1000*GetTimeFromBeat(Notes[0].StartBeat))-400);
     Job.ToMs := Max(Job.FromMs+4000, Round(1000*GetTimeFromBeat(Notes[HighNote].EndBeat))+400);
     if Job.ToMs - Job.FromMs > 16000 then Exit;
+    if ShowVocalTiming then
+    begin
+      Job.Fragments := FloatToStr(GetTimeFromBeat(Notes[0].StartBeat) - Job.FromMs/1000) + #9 +
+        FloatToStr(GetTimeFromBeat(Notes[HighNote].EndBeat) - Job.FromMs/1000 + 0.25);
+      for I := 0 to HighNote do
+        Job.Fragments := Job.Fragments + #9 + ModelFragment(Notes[I].Text);
+    end;
   end;
   Job.Mix := CurrentSong.Path.Append(CurrentSong.Audio);
   if Assigned(CurrentSong.Vocals) and CurrentSong.Vocals.IsSet then
     Job.Vocal := CurrentSong.Path.Append(CurrentSong.Vocals);
   if Assigned(CurrentSong.Karaoke) and CurrentSong.Karaoke.IsSet then
     Job.Instrumental := CurrentSong.Path.Append(CurrentSong.Karaoke);
-  Job.Key := Job.Mix.ToUTF8 + #0 + IntToStr(Job.FromMs) + ':' + IntToStr(Job.ToMs);
+  Job.Key := Job.Mix.ToUTF8 + #0 + IntToStr(Job.FromMs) + ':' + IntToStr(Job.ToMs) + #0 + Job.Fragments;
   Result := VocalAnalysis.Query(Job, Data);
+end;
+
+procedure TScreenEditSub.DrawVocalTiming;
+var
+  Data: TVocalResult;
+  X, Y, W, H, First, Scale, L, R, Alpha: double;
+  I: integer;
+begin
+  if not ShowVocalTiming or not GetVocalData(Data) then Exit;
+  X := Theme.EditSub.NotesBackground.X + NotesSkipX + Max(0, Xmouse);
+  Y := Theme.EditSub.NotesBackground.Y;
+  W := Theme.EditSub.NotesBackground.W - 2*NotesSkipX + Min(0, Xmouse);
+  H := Theme.EditSub.NotesBackground.H;
+  with CurrentSong.Tracks[CurrentTrack].Lines[CurrentSong.Tracks[CurrentTrack].CurrentLine] do
+  begin
+    if (Length(Data.Timing) <> (HighNote+1)*3) or not HasLength(Scale) then Exit;
+    First := GetTimeFromBeat(Notes[0].StartBeat);
+    Scale := W * CurrentSong.BPM / (Scale * 60);
+    for I := 0 to HighNote do
+    begin
+      L := (Data.Start + Data.Timing[3*I] - First) * Scale;
+      R := (Data.Start + Data.Timing[3*I+1] - First) * Scale;
+      if (Data.Timing[3*I+2] < -3) or (R <= L) or (R <= 0) or (L >= W) then Continue;
+      Alpha := EnsureRange(1 + Data.Timing[3*I+2] / 6, 0.15, 1.0);
+      // WordSync predicts letter starts. Its word ends include pauses.
+      if L >= 0 then
+      begin
+        Renderer.DrawLine(X+L, Y, X+L, Y+H, 0, 1.5, 0.1, 1, 0.78, Alpha);
+        Renderer.DrawQuad(X+L, Y, 0, Min(4.0, W-L), 5, 0.05, 0.95, 0.7, Alpha);
+      end;
+    end;
+  end;
 end;
 
 procedure TScreenEditSub.DrawVocalPitch;
@@ -6494,6 +6547,7 @@ end;
 destructor TScreenEditSub.Destroy;
 var I: integer;
 begin
+  FreeAndNil(VocalAnalysis);
   CloseMidiIn;
   for I := 0 to High(EditorLyrics) do EditorLyrics[I].Free;
   StopMidiPlayback;
@@ -6558,6 +6612,7 @@ begin
   CuePlaybackActive := false;
   Text[TextInfo].Text := '';
   FreeAndNil(VocalAnalysis);
+  ShowVocalTiming := false;
   ShowVocalPitch := false;
   Log.LogStatus('Initializing', 'TEditScreen.OnShow');
   LoadSingScreenTextures;
@@ -7247,6 +7302,7 @@ begin
     begin
       // notes background
       EditDrawBorderedBox(Theme.EditSub.NotesBackground.X, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.W + Xmouse, Theme.EditSub.NotesBackground.H, Theme.EditSub.NotesBackground.ColR, Theme.EditSub.NotesBackground.ColG, Theme.EditSub.NotesBackground.ColB, Theme.EditSub.NotesBackground.Alpha);
+      DrawVocalTiming;
       // horizontal lines
       SingDrawNoteLines(Theme.EditSub.NotesBackground.X, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.X + Theme.EditSub.NotesBackground.W + Xmouse, Round(LineSpacing), 2);
       // vertical lines
@@ -7266,6 +7322,7 @@ begin
     begin
       // notes background
       EditDrawBorderedBox(Theme.EditSub.NotesBackground.X + Xmouse, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.W - Xmouse, Theme.EditSub.NotesBackground.H, Theme.EditSub.NotesBackground.ColR, Theme.EditSub.NotesBackground.ColG, Theme.EditSub.NotesBackground.ColB, Theme.EditSub.NotesBackground.Alpha);
+      DrawVocalTiming;
       // horizontal lines
       SingDrawNoteLines(Theme.EditSub.NotesBackground.X + Xmouse, Theme.EditSub.NotesBackground.Y, Theme.EditSub.NotesBackground.X + Theme.EditSub.NotesBackground.W, Round(LineSpacing), 2);
       // vertical lines

@@ -62,15 +62,22 @@ static Samples convert(const Samples& in, int from, int to) {
 
 #include "split.hpp"
 #include "pitch.hpp"
+#include "timing.hpp"
 
-static Samples request(unsigned kind, int rate, const Samples& pcm, const std::string&) {
+static Samples request(unsigned kind, int rate, const Samples& pcm, const std::string& text) {
     if (kind == 0) return pcm;
     if (kind == 1) return split::isolate(pcm, rate);
     if (kind == 2 || kind == 3) {
         auto wave = convert(kind == 2 ? split::isolate(pcm, rate) : pcm, rate, 44100);
         auto contour = pitch(wave);
-        Samples out{float(contour.size())};
+        Samples marks;
+        if (!text.empty()) {
+            try { marks = sync4::timing(wave, text); }
+            catch (const std::exception& e) { std::fprintf(stderr, "WordSync: %s\n", e.what()); }
+        }
+        Samples out{float(contour.size()), float(marks.size())};
         out.insert(out.end(), contour.begin(), contour.end());
+        out.insert(out.end(), marks.begin(), marks.end());
         out.insert(out.end(), wave.begin(), wave.end());
         return out;
     }
