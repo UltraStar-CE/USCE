@@ -13542,55 +13542,25 @@
     {
       "repository": "SecretUnicorn/USDX",
       "branch": "master",
-      "head": "36c4d8cf41fa638df52deb26b89cc0158592649d",
+      "head": "58b16a61d23ffecc174604a5f90b16c1e8bf13f1",
       "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
-      "comparisonBase": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
+      "comparisonBase": "36c4d8cf41fa638df52deb26b89cc0158592649d",
       "comparisonKind": "since-checkpoint",
-      "ahead": 7,
+      "ahead": 2,
       "behind": 0,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373...36c4d8cf41fa638df52deb26b89cc0158592649d",
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/36c4d8cf41fa638df52deb26b89cc0158592649d...58b16a61d23ffecc174604a5f90b16c1e8bf13f1",
       "novelCommits": [
         {
-          "sha": "d6cc203fd73c3d92ec5fbf03a41e9ae67e0cb5f9",
-          "title": "A code, a control API and groups for the singers",
+          "sha": "5235f341af8eab735fabe6582b660c98e467e551",
+          "title": "Let the tunnel come back on its own",
           "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:40:05Z"
+          "authoredAt": "2026-12-31T21:27:51Z"
         },
         {
-          "sha": "029787bbe5a6e68f3e937a3f9fab05588c40fe31",
-          "title": "A remote tab for the host, and circles for the singers",
+          "sha": "58b16a61d23ffecc174604a5f90b16c1e8bf13f1",
+          "title": "Start the syncer that is installed, not the one from last month",
           "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:44:28Z"
-        },
-        {
-          "sha": "f523344648b0111ce0d61570183b87a640f8652e",
-          "title": "Find the syncer again when the network changed",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:48:52Z"
-        },
-        {
-          "sha": "cf85911cde0485f1af3455adb5f1f6b7d579cd90",
-          "title": "The page moves out of the house: musik.quiz-show.online",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:10Z"
-        },
-        {
-          "sha": "7eccec7f2afcebe7fda2e392769b557989f896f0",
-          "title": "How the door and the tunnel are put together",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:24Z"
-        },
-        {
-          "sha": "6b1341e66ed50a78296443d898614bc331771c07",
-          "title": "README: the page from outside the house",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:34Z"
-        },
-        {
-          "sha": "36c4d8cf41fa638df52deb26b89cc0158592649d",
-          "title": "Searching from the phone, and singing straight from the search",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:33:45Z"
+          "authoredAt": "2026-12-31T21:38:22Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -13598,93 +13568,39 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "d6cc203fd73c3d92ec5fbf03a41e9ae67e0cb5f9",
-          "title": "A code, a control API and groups for the singers",
+          "sha": "5235f341af8eab735fabe6582b660c98e467e551",
+          "title": "Let the tunnel come back on its own",
           "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:40:05Z"
+          "authoredAt": "2026-12-31T21:27:51Z"
         },
         {
-          "sha": "029787bbe5a6e68f3e937a3f9fab05588c40fe31",
-          "title": "A remote tab for the host, and circles for the singers",
+          "sha": "58b16a61d23ffecc174604a5f90b16c1e8bf13f1",
+          "title": "Start the syncer that is installed, not the one from last month",
           "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:44:28Z"
-        },
-        {
-          "sha": "f523344648b0111ce0d61570183b87a640f8652e",
-          "title": "Find the syncer again when the network changed",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:48:52Z"
-        },
-        {
-          "sha": "cf85911cde0485f1af3455adb5f1f6b7d579cd90",
-          "title": "The page moves out of the house: musik.quiz-show.online",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:10Z"
-        },
-        {
-          "sha": "7eccec7f2afcebe7fda2e392769b557989f896f0",
-          "title": "How the door and the tunnel are put together",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:24Z"
-        },
-        {
-          "sha": "6b1341e66ed50a78296443d898614bc331771c07",
-          "title": "README: the page from outside the house",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:34Z"
-        },
-        {
-          "sha": "36c4d8cf41fa638df52deb26b89cc0158592649d",
-          "title": "Searching from the phone, and singing straight from the search",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:33:45Z"
+          "authoredAt": "2026-12-31T21:38:22Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "d6cc203fd73c3d92ec5fbf03a41e9ae67e0cb5f9",
-          "title": "A code, a control API and groups for the singers",
+          "sha": "5235f341af8eab735fabe6582b660c98e467e551",
+          "title": "Let the tunnel come back on its own",
           "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:40:05Z"
+          "authoredAt": "2026-12-31T21:27:51Z"
         },
         {
-          "sha": "029787bbe5a6e68f3e937a3f9fab05588c40fe31",
-          "title": "A remote tab for the host, and circles for the singers",
+          "sha": "58b16a61d23ffecc174604a5f90b16c1e8bf13f1",
+          "title": "Start the syncer that is installed, not the one from last month",
           "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:44:28Z"
-        },
-        {
-          "sha": "f523344648b0111ce0d61570183b87a640f8652e",
-          "title": "Find the syncer again when the network changed",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T06:48:52Z"
-        },
-        {
-          "sha": "cf85911cde0485f1af3455adb5f1f6b7d579cd90",
-          "title": "The page moves out of the house: musik.quiz-show.online",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:10Z"
-        },
-        {
-          "sha": "7eccec7f2afcebe7fda2e392769b557989f896f0",
-          "title": "How the door and the tunnel are put together",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:24Z"
-        },
-        {
-          "sha": "6b1341e66ed50a78296443d898614bc331771c07",
-          "title": "README: the page from outside the house",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:07:34Z"
-        },
-        {
-          "sha": "36c4d8cf41fa638df52deb26b89cc0158592649d",
-          "title": "Searching from the phone, and singing straight from the search",
-          "author": "Nicklas Ahlers",
-          "authoredAt": "2026-12-31T07:33:45Z"
+          "authoredAt": "2026-12-31T21:38:22Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "36c4d8cf41fa638df52deb26b89cc0158592649d",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
@@ -13693,15 +13609,6 @@
         "usceReferences": [
           "https://github.com/UltraStar-CE/usrelay"
         ]
-      },
-      "previousHead": "c9eb9bae4b6d322dc3da7c64ac675d2b14e6d373",
-      "previousAssessment": {
-        "decision": "not-applicable",
-        "usceReferences": [],
-        "reason": "The Windows timeout change belongs to a Syncer socket server absent from USCE. Retain the Linux and Intel Mac release builds.",
-        "reviewedCommitCount": 2,
-        "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
-        "assessedAt": "2026-12-25"
       },
       "assessmentHistory": [
         {
@@ -14125,6 +14032,63 @@
             "reviewedCommitCount": 2,
             "assessedAgainst": "1a68e8f47763039fa2fac9068be2e0604c6bf15f",
             "assessedAt": "2026-12-25"
+          }
+        },
+        {
+          "head": "36c4d8cf41fa638df52deb26b89cc0158592649d",
+          "commits": [
+            {
+              "sha": "d6cc203fd73c3d92ec5fbf03a41e9ae67e0cb5f9",
+              "title": "A code, a control API and groups for the singers",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T06:40:05Z"
+            },
+            {
+              "sha": "029787bbe5a6e68f3e937a3f9fab05588c40fe31",
+              "title": "A remote tab for the host, and circles for the singers",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T06:44:28Z"
+            },
+            {
+              "sha": "f523344648b0111ce0d61570183b87a640f8652e",
+              "title": "Find the syncer again when the network changed",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T06:48:52Z"
+            },
+            {
+              "sha": "cf85911cde0485f1af3455adb5f1f6b7d579cd90",
+              "title": "The page moves out of the house: musik.quiz-show.online",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T07:07:10Z"
+            },
+            {
+              "sha": "7eccec7f2afcebe7fda2e392769b557989f896f0",
+              "title": "How the door and the tunnel are put together",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T07:07:24Z"
+            },
+            {
+              "sha": "6b1341e66ed50a78296443d898614bc331771c07",
+              "title": "README: the page from outside the house",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T07:07:34Z"
+            },
+            {
+              "sha": "36c4d8cf41fa638df52deb26b89cc0158592649d",
+              "title": "Searching from the phone, and singing straight from the search",
+              "author": "Nicklas Ahlers",
+              "authoredAt": "2026-12-31T07:33:45Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAt": "2026-12-31",
+            "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+            "reviewedCommitCount": 7,
+            "reason": "The host page, groups, search and remote commands target an embedded web server. USCE uses the relay companion. The Syncer rediscovery change needs the fork's socket server. Do not add a separate deployment, tunnel or host API.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/usrelay"
+            ]
           }
         }
       ]
@@ -84950,19 +84914,19 @@
     {
       "repository": "neuronacrea/USDX",
       "branch": "macos/hardened-runtime",
-      "head": "ccf6817c9aeb767ba1ca27533c3701b587508979",
+      "head": "ef548da661f9ebef189e5dc2c3220e5ebcf63c4b",
       "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
-      "comparisonBase": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
+      "comparisonBase": "ccf6817c9aeb767ba1ca27533c3701b587508979",
       "comparisonKind": "since-checkpoint",
       "ahead": 1,
-      "behind": 1,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/769ba39bac63064f7f81fcf66cee4a57164bb00f...ccf6817c9aeb767ba1ca27533c3701b587508979",
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/ccf6817c9aeb767ba1ca27533c3701b587508979...ef548da661f9ebef189e5dc2c3220e5ebcf63c4b",
       "novelCommits": [
         {
-          "sha": "ccf6817c9aeb767ba1ca27533c3701b587508979",
-          "title": "macOS: only request the camera entitlement with webcam support",
+          "sha": "ef548da661f9ebef189e5dc2c3220e5ebcf63c4b",
+          "title": "Use SWS_BILINEAR for video scaling",
           "author": "neuronacrea",
-          "authoredAt": "2026-12-30T16:56:07Z"
+          "authoredAt": "2026-12-31T21:57:08Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -84970,21 +84934,27 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "ccf6817c9aeb767ba1ca27533c3701b587508979",
-          "title": "macOS: only request the camera entitlement with webcam support",
+          "sha": "ef548da661f9ebef189e5dc2c3220e5ebcf63c4b",
+          "title": "Use SWS_BILINEAR for video scaling",
           "author": "neuronacrea",
-          "authoredAt": "2026-12-30T16:56:07Z"
+          "authoredAt": "2026-12-31T21:57:08Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "ccf6817c9aeb767ba1ca27533c3701b587508979",
-          "title": "macOS: only request the camera entitlement with webcam support",
+          "sha": "ef548da661f9ebef189e5dc2c3220e5ebcf63c4b",
+          "title": "Use SWS_BILINEAR for video scaling",
           "author": "neuronacrea",
-          "authoredAt": "2026-12-30T16:56:07Z"
+          "authoredAt": "2026-12-31T21:57:08Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "ccf6817c9aeb767ba1ca27533c3701b587508979",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
@@ -84993,19 +84963,6 @@
         "usceReferences": [
           "https://github.com/UltraStar-CE/USCE/pull/695"
         ]
-      },
-      "previousHead": "769ba39bac63064f7f81fcf66cee4a57164bb00f",
-      "previousAssessment": {
-        "decision": "existing-proposal",
-        "reason": "PR #695 adapts hardened runtime signing and removal of absolute search paths. Makefile.in already installs LICENSE through install-all into Contents/Resources.",
-        "usceReferences": [
-          "https://github.com/UltraStar-CE/USCE/pull/695"
-        ],
-        "assessedAgainst": "5bff348b358cde6fa9ba5a694053294dc74ead4e",
-        "assessedAt": "2026-12-29",
-        "reviewedCommitCount": 2,
-        "source": "https://redirect.github.com/neuronacrea/USDX/commit/769ba39bac63064f7f81fcf66cee4a57164bb00f",
-        "delta": []
       },
       "assessmentHistory": [
         {
@@ -85035,6 +84992,27 @@
             "reviewedCommitCount": 2,
             "source": "https://redirect.github.com/neuronacrea/USDX/commit/769ba39bac63064f7f81fcf66cee4a57164bb00f",
             "delta": []
+          }
+        },
+        {
+          "head": "ccf6817c9aeb767ba1ca27533c3701b587508979",
+          "commits": [
+            {
+              "sha": "ccf6817c9aeb767ba1ca27533c3701b587508979",
+              "title": "macOS: only request the camera entitlement with webcam support",
+              "author": "neuronacrea",
+              "authoredAt": "2026-12-30T16:56:07Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAt": "2026-12-31",
+            "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+            "reviewedCommitCount": 1,
+            "reason": "The webcam entitlement is already conditional in the generated macOS entitlements. Landed in #695.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/695"
+            ]
           }
         }
       ]
@@ -85347,43 +85325,43 @@
     {
       "repository": "rvenning/USDX",
       "branch": "master",
-      "head": "9cf4e83dbf13f306ce477b579146337625e640d7",
-      "upstreamHead": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
-      "comparisonBase": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
-      "comparisonKind": "outside-usce",
+      "head": "2d4afe53785d762ca9b49f3c19b9e632a66b2c72",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "9cf4e83dbf13f306ce477b579146337625e640d7",
+      "comparisonKind": "since-checkpoint",
       "ahead": 5,
-      "behind": 1328,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c03af2cd5cdf3d125c1e9898e57114bca6365e17...9cf4e83dbf13f306ce477b579146337625e640d7",
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/9cf4e83dbf13f306ce477b579146337625e640d7...2d4afe53785d762ca9b49f3c19b9e632a66b2c72",
       "novelCommits": [
         {
-          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
-          "title": "Remove the daily build from this fork [skip ci]",
+          "sha": "6eae88a43a33184f6ff16e892df1d7c5f71e73b2",
+          "title": "README: sorting and filters [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:07Z"
+          "authoredAt": "2027-01-01T09:38:10Z"
         },
         {
-          "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
-          "title": "README for Encore with screenshots [skip ci]",
+          "sha": "90dbaeeb2c98a5dcaf6e792bf713da442223643b",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:18:52Z"
+          "authoredAt": "2027-01-01T10:52:24Z"
         },
         {
-          "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
-          "title": "README: where to report problems [skip ci]",
+          "sha": "bdf8d2ff43c8eaf35f62070e4a1d41c0801eea62",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:20:02Z"
+          "authoredAt": "2027-01-01T10:52:41Z"
         },
         {
-          "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
-          "title": "Bug report form for Encore [skip ci]",
+          "sha": "68267d144e772792178ec8410e065dfb9d557c29",
+          "title": "README: leaderboard, top 5 and finale [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:22:45Z"
+          "authoredAt": "2027-01-01T12:22:26Z"
         },
         {
-          "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
-          "title": "README: changing the singers [skip ci]",
+          "sha": "2d4afe53785d762ca9b49f3c19b9e632a66b2c72",
+          "title": "README: Headliner [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:45:45Z"
+          "authoredAt": "2027-01-01T22:35:57Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -85391,553 +85369,370 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
-          "title": "Remove the daily build from this fork [skip ci]",
+          "sha": "6eae88a43a33184f6ff16e892df1d7c5f71e73b2",
+          "title": "README: sorting and filters [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:07Z"
+          "authoredAt": "2027-01-01T09:38:10Z"
         },
         {
-          "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
-          "title": "README for Encore with screenshots [skip ci]",
+          "sha": "90dbaeeb2c98a5dcaf6e792bf713da442223643b",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:18:52Z"
+          "authoredAt": "2027-01-01T10:52:24Z"
         },
         {
-          "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
-          "title": "README: where to report problems [skip ci]",
+          "sha": "bdf8d2ff43c8eaf35f62070e4a1d41c0801eea62",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:20:02Z"
+          "authoredAt": "2027-01-01T10:52:41Z"
         },
         {
-          "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
-          "title": "Bug report form for Encore [skip ci]",
+          "sha": "68267d144e772792178ec8410e065dfb9d557c29",
+          "title": "README: leaderboard, top 5 and finale [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:22:45Z"
+          "authoredAt": "2027-01-01T12:22:26Z"
         },
         {
-          "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
-          "title": "README: changing the singers [skip ci]",
+          "sha": "2d4afe53785d762ca9b49f3c19b9e632a66b2c72",
+          "title": "README: Headliner [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:45:45Z"
+          "authoredAt": "2027-01-01T22:35:57Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
-          "title": "Remove the daily build from this fork [skip ci]",
+          "sha": "6eae88a43a33184f6ff16e892df1d7c5f71e73b2",
+          "title": "README: sorting and filters [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:07Z"
+          "authoredAt": "2027-01-01T09:38:10Z"
         },
         {
-          "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
-          "title": "README for Encore with screenshots [skip ci]",
+          "sha": "90dbaeeb2c98a5dcaf6e792bf713da442223643b",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:18:52Z"
+          "authoredAt": "2027-01-01T10:52:24Z"
         },
         {
-          "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
-          "title": "README: where to report problems [skip ci]",
+          "sha": "bdf8d2ff43c8eaf35f62070e4a1d41c0801eea62",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:20:02Z"
+          "authoredAt": "2027-01-01T10:52:41Z"
         },
         {
-          "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
-          "title": "Bug report form for Encore [skip ci]",
+          "sha": "68267d144e772792178ec8410e065dfb9d557c29",
+          "title": "README: leaderboard, top 5 and finale [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:22:45Z"
+          "authoredAt": "2027-01-01T12:22:26Z"
         },
         {
-          "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
-          "title": "README: changing the singers [skip ci]",
+          "sha": "2d4afe53785d762ca9b49f3c19b9e632a66b2c72",
+          "title": "README: Headliner [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T07:45:45Z"
+          "authoredAt": "2027-01-01T22:35:57Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "9cf4e83dbf13f306ce477b579146337625e640d7",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAt": "2026-12-30",
         "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
         "reviewedCommitCount": 5,
         "reason": "Encore reporting, screenshots, instructions and daily-build removal are specific to its distribution. Keep USCE release automation and support links.",
         "usceReferences": []
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "9cf4e83dbf13f306ce477b579146337625e640d7",
+          "commits": [
+            {
+              "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
+              "title": "Remove the daily build from this fork [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:22:07Z"
+            },
+            {
+              "sha": "f51da525428e696d5af6ee2c556099ec9f65e39f",
+              "title": "README for Encore with screenshots [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:18:52Z"
+            },
+            {
+              "sha": "4f74e88fb68e809cb6faf0815ba9846f6a5fed7f",
+              "title": "README: where to report problems [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:20:02Z"
+            },
+            {
+              "sha": "cf1cca74c7e1bf5621a94ccc5e0ec98e9b42ee55",
+              "title": "Bug report form for Encore [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:22:45Z"
+            },
+            {
+              "sha": "9cf4e83dbf13f306ce477b579146337625e640d7",
+              "title": "README: changing the singers [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:45:45Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAt": "2026-12-30",
+            "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+            "reviewedCommitCount": 5,
+            "reason": "Encore reporting, screenshots, instructions and daily-build removal are specific to its distribution. Keep USCE release automation and support links.",
+            "usceReferences": []
+          }
+        }
+      ]
     },
     {
       "repository": "rvenning/USDX",
       "branch": "encore",
-      "head": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
-      "upstreamHead": "0e7da81992454a1a8ca91443a7f9e0c01ba42470",
-      "comparisonBase": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
-      "comparisonKind": "outside-usce",
-      "ahead": 26,
-      "behind": 1328,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/c03af2cd5cdf3d125c1e9898e57114bca6365e17...d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+      "head": "95df57ad84a18815a3ff050550438592c813a760",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 12,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca...95df57ad84a18815a3ff050550438592c813a760",
       "novelCommits": [
         {
-          "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
-          "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+          "sha": "92102af311e63b176b2d73682bee8dc331df2083",
+          "title": "Song selection: sort in both directions, filters and difficulty",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:33:23Z"
+          "authoredAt": "2027-01-01T02:08:24Z"
         },
         {
-          "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
-          "title": "Add song grid with threaded cover cache and pitch orb",
+          "sha": "c21fddbf34b30e161f778c29e75b46a1ef045430",
+          "title": "Covers: some pictures did not load on macOS",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:42:01Z"
+          "authoredAt": "2027-01-01T02:16:38Z"
         },
         {
-          "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
-          "title": "Add stage main menu, results, singing HUD and pop-up styling",
+          "sha": "8412af23ffd701151fb08fd2eb1601b1865bc9d2",
+          "title": "Song selection: another sorting starts at its first song",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:47:50Z"
+          "authoredAt": "2027-01-01T02:22:34Z"
         },
         {
-          "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
-          "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+          "sha": "8a439a9476fff473ae71f9c1a131386c13f2e8d6",
+          "title": "README: sorting and filters [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:56:34Z"
+          "authoredAt": "2027-01-01T09:38:10Z"
         },
         {
-          "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
-          "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+          "sha": "ff7cb583935e1c375e696ebad5d7c708e2029bdb",
+          "title": "Queue of songs with singers, also from the phones of the guests",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:00:16Z"
+          "authoredAt": "2027-01-01T10:17:47Z"
         },
         {
-          "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
-          "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+          "sha": "f65788bab0cfcc12b177d34084d7ac269ce75592",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:07:48Z"
+          "authoredAt": "2027-01-01T10:52:40Z"
         },
         {
-          "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
-          "title": "Document the Encore fork",
+          "sha": "f2ac2ffc4b6e1e72af5fc2c18f0c5c284f63488c",
+          "title": "Top 5 of each song, personal bests and a leaderboard",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:10:42Z"
+          "authoredAt": "2027-01-01T11:45:18Z"
         },
         {
-          "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
-          "title": "Build only for Windows and macOS on Apple Silicon",
+          "sha": "764e9beb37f76b05605845b2ca49c53cdf50522d",
+          "title": "Singer pages with statistics, joining two names",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:20:10Z"
+          "authoredAt": "2027-01-01T11:56:24Z"
         },
         {
-          "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
-          "title": "Package the Windows version locally instead of on GitHub",
+          "sha": "d243470db6f55a61c48918aab4fd0e327518f53c",
+          "title": "Leaderboard on the phones and a finale for the end of the evening",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:51Z"
+          "authoredAt": "2027-01-01T12:14:21Z"
         },
         {
-          "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
-          "title": "Pack the licenses of the DLLs",
+          "sha": "490887c6d7d2d406da098007fe3fb8a20c7458d0",
+          "title": "README: leaderboard, top 5 and finale [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:23:47Z"
+          "authoredAt": "2027-01-01T12:22:38Z"
         },
         {
-          "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
-          "title": "Add a script that repeats the Windows job of the workflow locally",
+          "sha": "93eb4940f4ca1c22777cb6aab2180aa084b2272a",
+          "title": "Headliner: a career for one singer",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:27:22Z"
+          "authoredAt": "2027-01-01T13:34:13Z"
         },
         {
-          "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
-          "title": "Local Windows build: change to the checkout in the MSYS2 shell",
+          "sha": "95df57ad84a18815a3ff050550438592c813a760",
+          "title": "README: Headliner [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:31:18Z"
-        },
-        {
-          "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
-          "title": "Local Windows build: give MSYS2 the full environment",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:33:07Z"
-        },
-        {
-          "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
-          "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:48:03Z"
-        },
-        {
-          "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
-          "title": "Merge master (daily build removed)",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:48:15Z"
-        },
-        {
-          "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
-          "title": "Add a script that repeats the macOS job of the workflow on a Mac",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:00:33Z"
-        },
-        {
-          "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
-          "title": "Build for macOS: allow to start with the FPC of Homebrew",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:04:51Z"
-        },
-        {
-          "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
-          "title": "Local Windows build: same line end setting for the git of MSYS2",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:07:16Z"
-        },
-        {
-          "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
-          "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:32:02Z"
-        },
-        {
-          "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
-          "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:10:21Z"
-        },
-        {
-          "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
-          "title": "README for Encore with screenshots [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:18:51Z"
-        },
-        {
-          "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
-          "title": "README: where to report problems [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:20:01Z"
-        },
-        {
-          "sha": "cab18d9486855d57ce623a0eff95026266c69511",
-          "title": "Bug report form for Encore [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:22:44Z"
-        },
-        {
-          "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
-          "title": "Song selection: change the singers without leaving it",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:38:31Z"
-        },
-        {
-          "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
-          "title": "README: changing the singers [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:45:44Z"
+          "authoredAt": "2027-01-01T22:35:57Z"
         }
       ],
-      "ignoredKnownHistoryCommitCount": 1,
+      "ignoredKnownHistoryCommitCount": 0,
       "ignoredUpstreamCommitCount": 0,
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
-          "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+          "sha": "92102af311e63b176b2d73682bee8dc331df2083",
+          "title": "Song selection: sort in both directions, filters and difficulty",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:33:23Z"
+          "authoredAt": "2027-01-01T02:08:24Z"
         },
         {
-          "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
-          "title": "Add song grid with threaded cover cache and pitch orb",
+          "sha": "c21fddbf34b30e161f778c29e75b46a1ef045430",
+          "title": "Covers: some pictures did not load on macOS",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:42:01Z"
+          "authoredAt": "2027-01-01T02:16:38Z"
         },
         {
-          "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
-          "title": "Add stage main menu, results, singing HUD and pop-up styling",
+          "sha": "8412af23ffd701151fb08fd2eb1601b1865bc9d2",
+          "title": "Song selection: another sorting starts at its first song",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:47:50Z"
+          "authoredAt": "2027-01-01T02:22:34Z"
         },
         {
-          "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
-          "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+          "sha": "8a439a9476fff473ae71f9c1a131386c13f2e8d6",
+          "title": "README: sorting and filters [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:56:34Z"
+          "authoredAt": "2027-01-01T09:38:10Z"
         },
         {
-          "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
-          "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+          "sha": "ff7cb583935e1c375e696ebad5d7c708e2029bdb",
+          "title": "Queue of songs with singers, also from the phones of the guests",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:00:16Z"
+          "authoredAt": "2027-01-01T10:17:47Z"
         },
         {
-          "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
-          "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+          "sha": "f65788bab0cfcc12b177d34084d7ac269ce75592",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:07:48Z"
+          "authoredAt": "2027-01-01T10:52:40Z"
         },
         {
-          "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
-          "title": "Document the Encore fork",
+          "sha": "f2ac2ffc4b6e1e72af5fc2c18f0c5c284f63488c",
+          "title": "Top 5 of each song, personal bests and a leaderboard",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:10:42Z"
+          "authoredAt": "2027-01-01T11:45:18Z"
         },
         {
-          "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
-          "title": "Build only for Windows and macOS on Apple Silicon",
+          "sha": "764e9beb37f76b05605845b2ca49c53cdf50522d",
+          "title": "Singer pages with statistics, joining two names",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:20:10Z"
+          "authoredAt": "2027-01-01T11:56:24Z"
         },
         {
-          "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
-          "title": "Remove the daily build from this fork [skip ci]",
+          "sha": "d243470db6f55a61c48918aab4fd0e327518f53c",
+          "title": "Leaderboard on the phones and a finale for the end of the evening",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:07Z"
+          "authoredAt": "2027-01-01T12:14:21Z"
         },
         {
-          "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
-          "title": "Package the Windows version locally instead of on GitHub",
+          "sha": "490887c6d7d2d406da098007fe3fb8a20c7458d0",
+          "title": "README: leaderboard, top 5 and finale [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:51Z"
+          "authoredAt": "2027-01-01T12:22:38Z"
         },
         {
-          "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
-          "title": "Pack the licenses of the DLLs",
+          "sha": "93eb4940f4ca1c22777cb6aab2180aa084b2272a",
+          "title": "Headliner: a career for one singer",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:23:47Z"
+          "authoredAt": "2027-01-01T13:34:13Z"
         },
         {
-          "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
-          "title": "Add a script that repeats the Windows job of the workflow locally",
+          "sha": "95df57ad84a18815a3ff050550438592c813a760",
+          "title": "README: Headliner [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:27:22Z"
-        },
-        {
-          "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
-          "title": "Local Windows build: change to the checkout in the MSYS2 shell",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:31:18Z"
-        },
-        {
-          "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
-          "title": "Local Windows build: give MSYS2 the full environment",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:33:07Z"
-        },
-        {
-          "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
-          "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:48:03Z"
-        },
-        {
-          "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
-          "title": "Merge master (daily build removed)",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:48:15Z"
-        },
-        {
-          "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
-          "title": "Add a script that repeats the macOS job of the workflow on a Mac",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:00:33Z"
-        },
-        {
-          "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
-          "title": "Build for macOS: allow to start with the FPC of Homebrew",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:04:51Z"
-        },
-        {
-          "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
-          "title": "Local Windows build: same line end setting for the git of MSYS2",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:07:16Z"
-        },
-        {
-          "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
-          "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:32:02Z"
-        },
-        {
-          "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
-          "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:10:21Z"
-        },
-        {
-          "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
-          "title": "README for Encore with screenshots [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:18:51Z"
-        },
-        {
-          "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
-          "title": "README: where to report problems [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:20:01Z"
-        },
-        {
-          "sha": "cab18d9486855d57ce623a0eff95026266c69511",
-          "title": "Bug report form for Encore [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:22:44Z"
-        },
-        {
-          "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
-          "title": "Song selection: change the singers without leaving it",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:38:31Z"
-        },
-        {
-          "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
-          "title": "README: changing the singers [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:45:44Z"
+          "authoredAt": "2027-01-01T22:35:57Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
-          "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+          "sha": "92102af311e63b176b2d73682bee8dc331df2083",
+          "title": "Song selection: sort in both directions, filters and difficulty",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:33:23Z"
+          "authoredAt": "2027-01-01T02:08:24Z"
         },
         {
-          "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
-          "title": "Add song grid with threaded cover cache and pitch orb",
+          "sha": "c21fddbf34b30e161f778c29e75b46a1ef045430",
+          "title": "Covers: some pictures did not load on macOS",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:42:01Z"
+          "authoredAt": "2027-01-01T02:16:38Z"
         },
         {
-          "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
-          "title": "Add stage main menu, results, singing HUD and pop-up styling",
+          "sha": "8412af23ffd701151fb08fd2eb1601b1865bc9d2",
+          "title": "Song selection: another sorting starts at its first song",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:47:50Z"
+          "authoredAt": "2027-01-01T02:22:34Z"
         },
         {
-          "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
-          "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+          "sha": "8a439a9476fff473ae71f9c1a131386c13f2e8d6",
+          "title": "README: sorting and filters [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T03:56:34Z"
+          "authoredAt": "2027-01-01T09:38:10Z"
         },
         {
-          "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
-          "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+          "sha": "ff7cb583935e1c375e696ebad5d7c708e2029bdb",
+          "title": "Queue of songs with singers, also from the phones of the guests",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:00:16Z"
+          "authoredAt": "2027-01-01T10:17:47Z"
         },
         {
-          "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
-          "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+          "sha": "f65788bab0cfcc12b177d34084d7ac269ce75592",
+          "title": "README: song queue and phones [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:07:48Z"
+          "authoredAt": "2027-01-01T10:52:40Z"
         },
         {
-          "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
-          "title": "Document the Encore fork",
+          "sha": "f2ac2ffc4b6e1e72af5fc2c18f0c5c284f63488c",
+          "title": "Top 5 of each song, personal bests and a leaderboard",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T04:10:42Z"
+          "authoredAt": "2027-01-01T11:45:18Z"
         },
         {
-          "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
-          "title": "Build only for Windows and macOS on Apple Silicon",
+          "sha": "764e9beb37f76b05605845b2ca49c53cdf50522d",
+          "title": "Singer pages with statistics, joining two names",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:20:10Z"
+          "authoredAt": "2027-01-01T11:56:24Z"
         },
         {
-          "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
-          "title": "Package the Windows version locally instead of on GitHub",
+          "sha": "d243470db6f55a61c48918aab4fd0e327518f53c",
+          "title": "Leaderboard on the phones and a finale for the end of the evening",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:22:51Z"
+          "authoredAt": "2027-01-01T12:14:21Z"
         },
         {
-          "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
-          "title": "Pack the licenses of the DLLs",
+          "sha": "490887c6d7d2d406da098007fe3fb8a20c7458d0",
+          "title": "README: leaderboard, top 5 and finale [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:23:47Z"
+          "authoredAt": "2027-01-01T12:22:38Z"
         },
         {
-          "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
-          "title": "Add a script that repeats the Windows job of the workflow locally",
+          "sha": "93eb4940f4ca1c22777cb6aab2180aa084b2272a",
+          "title": "Headliner: a career for one singer",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:27:22Z"
+          "authoredAt": "2027-01-01T13:34:13Z"
         },
         {
-          "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
-          "title": "Local Windows build: change to the checkout in the MSYS2 shell",
+          "sha": "95df57ad84a18815a3ff050550438592c813a760",
+          "title": "README: Headliner [skip ci]",
           "author": "rvenning",
-          "authoredAt": "2026-12-30T05:31:18Z"
-        },
-        {
-          "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
-          "title": "Local Windows build: give MSYS2 the full environment",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:33:07Z"
-        },
-        {
-          "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
-          "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:48:03Z"
-        },
-        {
-          "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
-          "title": "Merge master (daily build removed)",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T05:48:15Z"
-        },
-        {
-          "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
-          "title": "Add a script that repeats the macOS job of the workflow on a Mac",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:00:33Z"
-        },
-        {
-          "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
-          "title": "Build for macOS: allow to start with the FPC of Homebrew",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:04:51Z"
-        },
-        {
-          "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
-          "title": "Local Windows build: same line end setting for the git of MSYS2",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:07:16Z"
-        },
-        {
-          "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
-          "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T06:32:02Z"
-        },
-        {
-          "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
-          "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:10:21Z"
-        },
-        {
-          "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
-          "title": "README for Encore with screenshots [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:18:51Z"
-        },
-        {
-          "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
-          "title": "README: where to report problems [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:20:01Z"
-        },
-        {
-          "sha": "cab18d9486855d57ce623a0eff95026266c69511",
-          "title": "Bug report form for Encore [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:22:44Z"
-        },
-        {
-          "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
-          "title": "Song selection: change the singers without leaving it",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:38:31Z"
-        },
-        {
-          "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
-          "title": "README: changing the singers [skip ci]",
-          "author": "rvenning",
-          "authoredAt": "2026-12-30T07:45:44Z"
+          "authoredAt": "2027-01-01T22:35:57Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAt": "2026-12-30",
         "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
@@ -85946,48 +85741,239 @@
         "usceReferences": [
           "https://github.com/UltraStar-CE/USCE/pull/702"
         ]
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+          "commits": [
+            {
+              "sha": "53cc2ce1cb870bed2c72a64caca5823fdcf7b32c",
+              "title": "Add Encore look: stage drawing toolkit, panel widgets, theme, dev test driver",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T03:33:23Z"
+            },
+            {
+              "sha": "f1f1fa405fa5062b6a43a200cae94b5bc9140e75",
+              "title": "Add song grid with threaded cover cache and pitch orb",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T03:42:01Z"
+            },
+            {
+              "sha": "0ce20376a0d70c3d6523f3bcc8232d42b4765c0d",
+              "title": "Add stage main menu, results, singing HUD and pop-up styling",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T03:47:50Z"
+            },
+            {
+              "sha": "5f768a3a64fd601052e03f25f93388481f7e4846",
+              "title": "Refine Encore theme: headers, key caps, options, statistics, help; fix rating popups of 6 players",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T03:56:34Z"
+            },
+            {
+              "sha": "f9cfd3e3a1cd17d63ba30eec6c80c7fb6efe51e2",
+              "title": "Encore theme for party, jukebox and options; pitch display option; controller key hints",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T04:00:16Z"
+            },
+            {
+              "sha": "b3defa96fca2f15ddda7ed29880fe71f260c4b2f",
+              "title": "Fix editor fields and trail past the end of a line with the Encore theme",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T04:07:48Z"
+            },
+            {
+              "sha": "3551d3fad1bf3cddfe048e502b7dbc2ae723df6f",
+              "title": "Document the Encore fork",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T04:10:42Z"
+            },
+            {
+              "sha": "85b040e665dbaccb40c72d3735c7056e19c47940",
+              "title": "Build only for Windows and macOS on Apple Silicon",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:20:10Z"
+            },
+            {
+              "sha": "35671a2bc7f347512835a7bffd8a0b97a8f49f92",
+              "title": "Remove the daily build from this fork [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:22:07Z"
+            },
+            {
+              "sha": "dc99ca4f277a9e13bc9dfb0502bce4948b588927",
+              "title": "Package the Windows version locally instead of on GitHub",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:22:51Z"
+            },
+            {
+              "sha": "11eacfbdeabd0b5706211f26bb5ece7f965405b4",
+              "title": "Pack the licenses of the DLLs",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:23:47Z"
+            },
+            {
+              "sha": "3861db4b9d9c1362d15b508338be8bd3ffe84bc6",
+              "title": "Add a script that repeats the Windows job of the workflow locally",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:27:22Z"
+            },
+            {
+              "sha": "3b248c4c7b3958090a7295892d496e30e7da611d",
+              "title": "Local Windows build: change to the checkout in the MSYS2 shell",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:31:18Z"
+            },
+            {
+              "sha": "5989ceabc90a59fd2c3acce910d341d3ebba712b",
+              "title": "Local Windows build: give MSYS2 the full environment",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:33:07Z"
+            },
+            {
+              "sha": "ec0061fba0cb4cb3ab9ce9815705f5b8b50fcd50",
+              "title": "Build for macOS: skip the Intel compiler, keep built libraries when a later step fails",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:48:03Z"
+            },
+            {
+              "sha": "89a2c82146006b131cc59c163d55cc806aa61457",
+              "title": "Merge master (daily build removed)",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T05:48:15Z"
+            },
+            {
+              "sha": "c7c63486d2ba663be29fd3f9e247e2881a7b7c91",
+              "title": "Add a script that repeats the macOS job of the workflow on a Mac",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T06:00:33Z"
+            },
+            {
+              "sha": "9e840083c0e01a013c9cddf7ffcd76a262608780",
+              "title": "Build for macOS: allow to start with the FPC of Homebrew",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T06:04:51Z"
+            },
+            {
+              "sha": "7670f0191582fc59fd63d75445606812cf1b26b5",
+              "title": "Local Windows build: same line end setting for the git of MSYS2",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T06:07:16Z"
+            },
+            {
+              "sha": "25ddf89cb087c5b5e451f93cc94d971baa5b543f",
+              "title": "Encore theme: panels no longer cut off their neighbours, player setup screen completed",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T06:32:02Z"
+            },
+            {
+              "sha": "46e2fc8f2d605aaa7f5936a9cdf4431159481c18",
+              "title": "Encore theme: song search below the top edge, the camera of a MacBook hid part of it",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:10:21Z"
+            },
+            {
+              "sha": "bc5de1f36fcfb0c824ab9c893341b576781ee56b",
+              "title": "README for Encore with screenshots [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:18:51Z"
+            },
+            {
+              "sha": "ee1fe5dfa7afde367288d2a95d565250cbf98aed",
+              "title": "README: where to report problems [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:20:01Z"
+            },
+            {
+              "sha": "cab18d9486855d57ce623a0eff95026266c69511",
+              "title": "Bug report form for Encore [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:22:44Z"
+            },
+            {
+              "sha": "d068f00780eee93ec227fdd9ce7731338cfd489d",
+              "title": "Song selection: change the singers without leaving it",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:38:31Z"
+            },
+            {
+              "sha": "d7c80b64adfaeab6ba1f7a123e7c3eeee1cc81ca",
+              "title": "README: changing the singers [skip ci]",
+              "author": "rvenning",
+              "authoredAt": "2026-12-30T07:45:44Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAt": "2026-12-30",
+            "assessedAgainst": "c03af2cd5cdf3d125c1e9898e57114bca6365e17",
+            "reviewedCommitCount": 25,
+            "reason": "Keep the existing theme renderer and player selection via ScreenName. The new singer overlay, controller hints, pitch orb, notched display layout and editor changes rely on Encore's StageLook and grid. The six-player popup indexing bug does not carry over: USCE uses GetScorePositionForPlayer(PopUp.Player). Keep Linux and Intel packaging. USCE already supports the Homebrew bootstrap and caching and shares Mac checks in #702. Skip Encore build wrappers, distribution and documentation. The daily-build removal is accounted for on master.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/702"
+            ]
+          }
+        }
+      ]
     },
     {
       "repository": "mvodel0815/USDX",
       "branch": "buehne-glas",
-      "head": "11fe8f429d909687aa15baabb909fc49b03190f5",
+      "head": "8859b28ec286cf1431f09c30abc53a9b73f6af43",
       "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
-      "comparisonBase": "ed00f5e807a99947277fed6e81ebea7366395ec5",
-      "comparisonKind": "outside-usce",
-      "ahead": 5,
-      "behind": 1387,
-      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/ed00f5e807a99947277fed6e81ebea7366395ec5...11fe8f429d909687aa15baabb909fc49b03190f5",
+      "comparisonBase": "11fe8f429d909687aa15baabb909fc49b03190f5",
+      "comparisonKind": "since-checkpoint",
+      "ahead": 8,
+      "behind": 0,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/11fe8f429d909687aa15baabb909fc49b03190f5...8859b28ec286cf1431f09c30abc53a9b73f6af43",
       "novelCommits": [
         {
-          "sha": "0730e27af3e90ad8f4c5db08ec067a733687233d",
-          "title": "Spielervorlagen: F1-F12 setzen Name und Gesicht, Liste in der Spielerauswahl",
+          "sha": "71f570f6b032df279ff5711d68c1c411c41092fc",
+          "title": "Bestenliste als Siegertreppe, klarer Unterschied zwischen offenen, getroffenen und verfehlten Noten, Siegerehrung ohne Ueberlagerung, Plus vorn",
           "author": "claude",
-          "authoredAt": "2026-12-31T11:02:00Z"
+          "authoredAt": "2026-12-31T16:02:39Z"
         },
         {
-          "sha": "ab388b93d7acdbe7cb0b6d91f0120332bc2b10b4",
-          "title": "Neue Oberflaeche: Glas, Buehne, Partikel, Spielerfotos und Siegerehrung",
+          "sha": "0bfd92f68f0c89d2ce6491aac952e5431fe1308c",
+          "title": "Video randlos mit Erkennung schwarzer Balken, Statistiken neu mit Anzahl der Lieder, Smiley im Liedtext",
           "author": "claude",
-          "authoredAt": "2026-12-31T12:25:59Z"
+          "authoredAt": "2026-12-31T16:44:01Z"
         },
         {
-          "sha": "830778eda6d50040c6ed8b8af89ac32b83e84e9a",
-          "title": "fix(#1574): show the score screen after Hold the Line and Hold the Blind",
-          "author": "basisbit",
-          "authoredAt": "2026-12-31T03:47:57Z"
+          "sha": "f4ffa3b000eb1c6d04130ad116b88b349560c4f0",
+          "title": "Textflaeche so breit wie in den Menues, Balken darin, Duett: Smiley und Textfarbe",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:27:52Z"
         },
         {
-          "sha": "1c3a67520795ff923008e7249339d57786eddaa9",
-          "title": "Spielerliste mit Bearbeitung, Pfeiltasten nach Lage, Bestenliste in der Songauswahl, Singbildschirm ohne Glasflaechen und mit satten Farben",
+          "sha": "b1dac47e5123caf4ab4476f87f047bd6f5a15d29",
+          "title": "Songsuche: kleine Pfeile, Feld fuer die Eingabe",
           "author": "claude",
-          "authoredAt": "2026-12-31T13:42:24Z"
+          "authoredAt": "2026-12-31T18:33:11Z"
         },
         {
-          "sha": "11fe8f429d909687aa15baabb909fc49b03190f5",
-          "title": "Anleitung: Name der Option",
+          "sha": "874d6c893eefd7de31dbedae6d89581775fc51a7",
+          "title": "Songsuche: Lupe unverzerrt",
           "author": "claude",
-          "authoredAt": "2026-12-31T13:42:54Z"
+          "authoredAt": "2026-12-31T18:34:43Z"
+        },
+        {
+          "sha": "223ad1dc601c5d6d8ccc44403067ad2bc8a23a2e",
+          "title": "Songauswahl: seitliche Cover kleiner, keine Spiegelung in die Infoflaeche",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:45:34Z"
+        },
+        {
+          "sha": "9b09dd626bb0a8f453ef00ed4e8ead8889397c63",
+          "title": "Songauswahl: Schwierigkeit umschalten; Singen: Lichtschweif, Textflaeche nur um den Gesang, neue Textschrift; Spielerauswahl: goldener Rahmen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:22:33Z"
+        },
+        {
+          "sha": "8859b28ec286cf1431f09c30abc53a9b73f6af43",
+          "title": "Schrift Montserrat im ganzen Spiel; Spielerauswahl: Schwierigkeit unter jeder Karte",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:35:08Z"
         }
       ],
       "ignoredKnownHistoryCommitCount": 0,
@@ -85995,69 +85981,111 @@
       "ignoredOldCommitCount": 0,
       "commits": [
         {
-          "sha": "0730e27af3e90ad8f4c5db08ec067a733687233d",
-          "title": "Spielervorlagen: F1-F12 setzen Name und Gesicht, Liste in der Spielerauswahl",
+          "sha": "71f570f6b032df279ff5711d68c1c411c41092fc",
+          "title": "Bestenliste als Siegertreppe, klarer Unterschied zwischen offenen, getroffenen und verfehlten Noten, Siegerehrung ohne Ueberlagerung, Plus vorn",
           "author": "claude",
-          "authoredAt": "2026-12-31T11:02:00Z"
+          "authoredAt": "2026-12-31T16:02:39Z"
         },
         {
-          "sha": "ab388b93d7acdbe7cb0b6d91f0120332bc2b10b4",
-          "title": "Neue Oberflaeche: Glas, Buehne, Partikel, Spielerfotos und Siegerehrung",
+          "sha": "0bfd92f68f0c89d2ce6491aac952e5431fe1308c",
+          "title": "Video randlos mit Erkennung schwarzer Balken, Statistiken neu mit Anzahl der Lieder, Smiley im Liedtext",
           "author": "claude",
-          "authoredAt": "2026-12-31T12:25:59Z"
+          "authoredAt": "2026-12-31T16:44:01Z"
         },
         {
-          "sha": "830778eda6d50040c6ed8b8af89ac32b83e84e9a",
-          "title": "fix(#1574): show the score screen after Hold the Line and Hold the Blind",
-          "author": "basisbit",
-          "authoredAt": "2026-12-31T03:47:57Z"
+          "sha": "f4ffa3b000eb1c6d04130ad116b88b349560c4f0",
+          "title": "Textflaeche so breit wie in den Menues, Balken darin, Duett: Smiley und Textfarbe",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:27:52Z"
         },
         {
-          "sha": "1c3a67520795ff923008e7249339d57786eddaa9",
-          "title": "Spielerliste mit Bearbeitung, Pfeiltasten nach Lage, Bestenliste in der Songauswahl, Singbildschirm ohne Glasflaechen und mit satten Farben",
+          "sha": "b1dac47e5123caf4ab4476f87f047bd6f5a15d29",
+          "title": "Songsuche: kleine Pfeile, Feld fuer die Eingabe",
           "author": "claude",
-          "authoredAt": "2026-12-31T13:42:24Z"
+          "authoredAt": "2026-12-31T18:33:11Z"
         },
         {
-          "sha": "11fe8f429d909687aa15baabb909fc49b03190f5",
-          "title": "Anleitung: Name der Option",
+          "sha": "874d6c893eefd7de31dbedae6d89581775fc51a7",
+          "title": "Songsuche: Lupe unverzerrt",
           "author": "claude",
-          "authoredAt": "2026-12-31T13:42:54Z"
+          "authoredAt": "2026-12-31T18:34:43Z"
+        },
+        {
+          "sha": "223ad1dc601c5d6d8ccc44403067ad2bc8a23a2e",
+          "title": "Songauswahl: seitliche Cover kleiner, keine Spiegelung in die Infoflaeche",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:45:34Z"
+        },
+        {
+          "sha": "9b09dd626bb0a8f453ef00ed4e8ead8889397c63",
+          "title": "Songauswahl: Schwierigkeit umschalten; Singen: Lichtschweif, Textflaeche nur um den Gesang, neue Textschrift; Spielerauswahl: goldener Rahmen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:22:33Z"
+        },
+        {
+          "sha": "8859b28ec286cf1431f09c30abc53a9b73f6af43",
+          "title": "Schrift Montserrat im ganzen Spiel; Spielerauswahl: Schwierigkeit unter jeder Karte",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:35:08Z"
         }
       ],
       "newCommits": [
         {
-          "sha": "0730e27af3e90ad8f4c5db08ec067a733687233d",
-          "title": "Spielervorlagen: F1-F12 setzen Name und Gesicht, Liste in der Spielerauswahl",
+          "sha": "71f570f6b032df279ff5711d68c1c411c41092fc",
+          "title": "Bestenliste als Siegertreppe, klarer Unterschied zwischen offenen, getroffenen und verfehlten Noten, Siegerehrung ohne Ueberlagerung, Plus vorn",
           "author": "claude",
-          "authoredAt": "2026-12-31T11:02:00Z"
+          "authoredAt": "2026-12-31T16:02:39Z"
         },
         {
-          "sha": "ab388b93d7acdbe7cb0b6d91f0120332bc2b10b4",
-          "title": "Neue Oberflaeche: Glas, Buehne, Partikel, Spielerfotos und Siegerehrung",
+          "sha": "0bfd92f68f0c89d2ce6491aac952e5431fe1308c",
+          "title": "Video randlos mit Erkennung schwarzer Balken, Statistiken neu mit Anzahl der Lieder, Smiley im Liedtext",
           "author": "claude",
-          "authoredAt": "2026-12-31T12:25:59Z"
+          "authoredAt": "2026-12-31T16:44:01Z"
         },
         {
-          "sha": "830778eda6d50040c6ed8b8af89ac32b83e84e9a",
-          "title": "fix(#1574): show the score screen after Hold the Line and Hold the Blind",
-          "author": "basisbit",
-          "authoredAt": "2026-12-31T03:47:57Z"
+          "sha": "f4ffa3b000eb1c6d04130ad116b88b349560c4f0",
+          "title": "Textflaeche so breit wie in den Menues, Balken darin, Duett: Smiley und Textfarbe",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:27:52Z"
         },
         {
-          "sha": "1c3a67520795ff923008e7249339d57786eddaa9",
-          "title": "Spielerliste mit Bearbeitung, Pfeiltasten nach Lage, Bestenliste in der Songauswahl, Singbildschirm ohne Glasflaechen und mit satten Farben",
+          "sha": "b1dac47e5123caf4ab4476f87f047bd6f5a15d29",
+          "title": "Songsuche: kleine Pfeile, Feld fuer die Eingabe",
           "author": "claude",
-          "authoredAt": "2026-12-31T13:42:24Z"
+          "authoredAt": "2026-12-31T18:33:11Z"
         },
         {
-          "sha": "11fe8f429d909687aa15baabb909fc49b03190f5",
-          "title": "Anleitung: Name der Option",
+          "sha": "874d6c893eefd7de31dbedae6d89581775fc51a7",
+          "title": "Songsuche: Lupe unverzerrt",
           "author": "claude",
-          "authoredAt": "2026-12-31T13:42:54Z"
+          "authoredAt": "2026-12-31T18:34:43Z"
+        },
+        {
+          "sha": "223ad1dc601c5d6d8ccc44403067ad2bc8a23a2e",
+          "title": "Songauswahl: seitliche Cover kleiner, keine Spiegelung in die Infoflaeche",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:45:34Z"
+        },
+        {
+          "sha": "9b09dd626bb0a8f453ef00ed4e8ead8889397c63",
+          "title": "Songauswahl: Schwierigkeit umschalten; Singen: Lichtschweif, Textflaeche nur um den Gesang, neue Textschrift; Spielerauswahl: goldener Rahmen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:22:33Z"
+        },
+        {
+          "sha": "8859b28ec286cf1431f09c30abc53a9b73f6af43",
+          "title": "Schrift Montserrat im ganzen Spiel; Spielerauswahl: Schwierigkeit unter jeder Karte",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:35:08Z"
         }
       ],
       "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      },
+      "previousHead": "11fe8f429d909687aa15baabb909fc49b03190f5",
+      "previousAssessment": {
         "decision": "assessed",
         "assessedAt": "2026-12-31",
         "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
@@ -86068,7 +86096,56 @@
           "https://github.com/UltraStar-CE/USCE/pull/689",
           "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1576"
         ]
-      }
+      },
+      "assessmentHistory": [
+        {
+          "head": "11fe8f429d909687aa15baabb909fc49b03190f5",
+          "commits": [
+            {
+              "sha": "0730e27af3e90ad8f4c5db08ec067a733687233d",
+              "title": "Spielervorlagen: F1-F12 setzen Name und Gesicht, Liste in der Spielerauswahl",
+              "author": "claude",
+              "authoredAt": "2026-12-31T11:02:00Z"
+            },
+            {
+              "sha": "ab388b93d7acdbe7cb0b6d91f0120332bc2b10b4",
+              "title": "Neue Oberflaeche: Glas, Buehne, Partikel, Spielerfotos und Siegerehrung",
+              "author": "claude",
+              "authoredAt": "2026-12-31T12:25:59Z"
+            },
+            {
+              "sha": "830778eda6d50040c6ed8b8af89ac32b83e84e9a",
+              "title": "fix(#1574): show the score screen after Hold the Line and Hold the Blind",
+              "author": "basisbit",
+              "authoredAt": "2026-12-31T03:47:57Z"
+            },
+            {
+              "sha": "1c3a67520795ff923008e7249339d57786eddaa9",
+              "title": "Spielerliste mit Bearbeitung, Pfeiltasten nach Lage, Bestenliste in der Songauswahl, Singbildschirm ohne Glasflaechen und mit satten Farben",
+              "author": "claude",
+              "authoredAt": "2026-12-31T13:42:24Z"
+            },
+            {
+              "sha": "11fe8f429d909687aa15baabb909fc49b03190f5",
+              "title": "Anleitung: Name der Option",
+              "author": "claude",
+              "authoredAt": "2026-12-31T13:42:54Z"
+            }
+          ],
+          "assessment": {
+            "decision": "assessed",
+            "assessedAt": "2026-12-31",
+            "assessedAgainst": "ed00f5e807a99947277fed6e81ebea7366395ec5",
+            "reviewedCommitCount": 5,
+            "reason": "UScreenName already handles F1-F12 templates. Keep profile and score work in #708 and #689. The stage renderer, portraits, fonts and awards are a separate visual design. Do not import its artwork or replace the active themes. The Lua change is upstream #1576, covered by the native Party rules.",
+            "usceReferences": [
+              "https://github.com/UltraStar-CE/USCE/pull/708",
+              "https://github.com/UltraStar-CE/USCE/pull/689",
+              "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1576"
+            ]
+          }
+        }
+      ]
     },
     {
       "repository": "mvodel0815/USDX",
@@ -86330,6 +86407,833 @@
           "https://redirect.github.com/UltraStar-Deluxe/USDX/pull/1571",
           "https://github.com/UltraStar-CE/USCE/pull/694"
         ]
+      }
+    },
+    {
+      "repository": "DerMueller/USDX-with-http",
+      "branch": "master",
+      "head": "a010f92b7811c2636aeb662779347d199085bd50",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "f661f9ccdd14490f8a4801ca9d916008b112485e",
+      "comparisonKind": "outside-usce",
+      "ahead": 28,
+      "behind": 1423,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/f661f9ccdd14490f8a4801ca9d916008b112485e...a010f92b7811c2636aeb662779347d199085bd50",
+      "novelCommits": [
+        {
+          "sha": "a010f92b7811c2636aeb662779347d199085bd50",
+          "title": "Add companion HTTP server with player name/color/count routes",
+          "author": "DerMueller",
+          "authoredAt": "2027-01-02T12:38:55Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 27,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "a010f92b7811c2636aeb662779347d199085bd50",
+          "title": "Add companion HTTP server with player name/color/count routes",
+          "author": "DerMueller",
+          "authoredAt": "2027-01-02T12:38:55Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "a010f92b7811c2636aeb662779347d199085bd50",
+          "title": "Add companion HTTP server with player name/color/count routes",
+          "author": "DerMueller",
+          "authoredAt": "2027-01-02T12:38:55Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "j-lag/USDX",
+      "branch": "songdownloader",
+      "head": "84b814425eaeb74f209e00e0ff7cb1a7bfcabe1a",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "f661f9ccdd14490f8a4801ca9d916008b112485e",
+      "comparisonKind": "outside-usce",
+      "ahead": 28,
+      "behind": 1423,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/f661f9ccdd14490f8a4801ca9d916008b112485e...84b814425eaeb74f209e00e0ff7cb1a7bfcabe1a",
+      "novelCommits": [
+        {
+          "sha": "84b814425eaeb74f209e00e0ff7cb1a7bfcabe1a",
+          "title": "Add a download screen for songs (key D in the song selection)",
+          "author": "j-lag",
+          "authoredAt": "2027-01-02T01:53:52Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 27,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "84b814425eaeb74f209e00e0ff7cb1a7bfcabe1a",
+          "title": "Add a download screen for songs (key D in the song selection)",
+          "author": "j-lag",
+          "authoredAt": "2027-01-02T01:53:52Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "84b814425eaeb74f209e00e0ff7cb1a7bfcabe1a",
+          "title": "Add a download screen for songs (key D in the song selection)",
+          "author": "j-lag",
+          "authoredAt": "2027-01-02T01:53:52Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "mvodel0815/USDX",
+      "branch": "handymikro",
+      "head": "ab87d513152dbb5d44430f815f6a5e5047af9dcc",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "f661f9ccdd14490f8a4801ca9d916008b112485e",
+      "comparisonKind": "outside-usce",
+      "ahead": 48,
+      "behind": 1423,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/f661f9ccdd14490f8a4801ca9d916008b112485e...ab87d513152dbb5d44430f815f6a5e5047af9dcc",
+      "novelCommits": [
+        {
+          "sha": "8b2b1850acb4ab55015753191d3db1dec17e07bb",
+          "title": "Zwischenstand HandyMikro: Andockstelle, Versatz je Spieler, Handy-Anzeige",
+          "author": "mvodel0815",
+          "authoredAt": "2026-12-31T12:01:29Z"
+        },
+        {
+          "sha": "d4e6aa297bcbb879882eac2eb212187b7667b041",
+          "title": "Bühnen-Oberfläche: Menüs, Liedring mit Ordnern, Singbildschirm, Ergebnis, Highscore, Handy-Anzeige",
+          "author": "mvodel0815",
+          "authoredAt": "2026-12-31T14:06:52Z"
+        },
+        {
+          "sha": "c49b8ce45858a865efe515d6bf34b7554a0e3aae",
+          "title": "Bühnen-Oberfläche: Theme-Wechsel, Jukebox, Feinschliff",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:23:27Z"
+        },
+        {
+          "sha": "5000c0a2f51f5ec216bda058d6ea855058b64a3f",
+          "title": "Bühnen-Oberfläche: Pausentafel",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:27:23Z"
+        },
+        {
+          "sha": "b04eb9d66942e24c29da42bce416cab509fbf941",
+          "title": "Statistik und Über: eine Tafel",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:29:45Z"
+        },
+        {
+          "sha": "13f594d435004fe62a828e1c94e1b1e9301cda24",
+          "title": "Oberfläche Rampenlicht (Zweig buehne-glas) eingebunden",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:30:22Z"
+        },
+        {
+          "sha": "5d8c48655afd8c4cff12d612eb48035aa5062452",
+          "title": "Original-master mit Videodekodierung auf der Grafikkarte eingebunden (Zweig buehne-glas-master)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:35:48Z"
+        },
+        {
+          "sha": "771d500326aee283e66043ce3cc533e9f0a54da1",
+          "title": "Bühne: Party, Medley und Ergebnis nachgebessert; Telefone erhöhen die Spielerzahl auch aus dem Hauptmenü",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:13:01Z"
+        },
+        {
+          "sha": "c52d62d6eeec067fcf795e7f30d1c14a9bf8660a",
+          "title": "Design Bühne beim ersten Start einmalig vorwählen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:14:40Z"
+        },
+        {
+          "sha": "68ae663f1a0efff1da139f44735cc73c42f313e5",
+          "title": "Handy-Anzeige: verdeckter Bildschirm wird nicht mehr mitgezeichnet (Anzeige blieb leer)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:24:18Z"
+        },
+        {
+          "sha": "928ab5fa9430e987e8b4131ea30eb3ee8718e5d2",
+          "title": "Anleitung zu Bühne und Handys",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:24:28Z"
+        },
+        {
+          "sha": "1fa99aba2ae7beeb939be18b55ba66cce89ab314",
+          "title": "Fehlendes Plugin wird gemeldet",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:26:50Z"
+        },
+        {
+          "sha": "b15b23de2ae13345336c32bf0078a3cf04904f7c",
+          "title": "Bühne: Lichtpunkte wuchsen mit jedem Bild, Schirm wurde weiß; Shader abgesichert; Siegertafel lesbarer",
+          "author": "claude",
+          "authoredAt": "2026-12-31T16:30:48Z"
+        },
+        {
+          "sha": "4243d381109357130367a5d0f0d1162dec32227d",
+          "title": "Englische Texte im richtigen Abschnitt, Deutsch beim ersten Start, Bauskript für alle DLLs",
+          "author": "claude",
+          "authoredAt": "2027-01-01T10:46:17Z"
+        },
+        {
+          "sha": "ab87d513152dbb5d44430f815f6a5e5047af9dcc",
+          "title": "Visualisierung: Hintergrundbild verdeckt sie nicht mehr",
+          "author": "claude",
+          "authoredAt": "2027-01-01T10:51:49Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 6,
+      "ignoredUpstreamCommitCount": 27,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "0730e27af3e90ad8f4c5db08ec067a733687233d",
+          "title": "Spielervorlagen: F1-F12 setzen Name und Gesicht, Liste in der Spielerauswahl",
+          "author": "claude",
+          "authoredAt": "2026-12-31T11:02:00Z"
+        },
+        {
+          "sha": "8b2b1850acb4ab55015753191d3db1dec17e07bb",
+          "title": "Zwischenstand HandyMikro: Andockstelle, Versatz je Spieler, Handy-Anzeige",
+          "author": "mvodel0815",
+          "authoredAt": "2026-12-31T12:01:29Z"
+        },
+        {
+          "sha": "ab388b93d7acdbe7cb0b6d91f0120332bc2b10b4",
+          "title": "Neue Oberflaeche: Glas, Buehne, Partikel, Spielerfotos und Siegerehrung",
+          "author": "claude",
+          "authoredAt": "2026-12-31T12:25:59Z"
+        },
+        {
+          "sha": "830778eda6d50040c6ed8b8af89ac32b83e84e9a",
+          "title": "fix(#1574): show the score screen after Hold the Line and Hold the Blind",
+          "author": "basisbit",
+          "authoredAt": "2026-12-31T03:47:57Z"
+        },
+        {
+          "sha": "1c3a67520795ff923008e7249339d57786eddaa9",
+          "title": "Spielerliste mit Bearbeitung, Pfeiltasten nach Lage, Bestenliste in der Songauswahl, Singbildschirm ohne Glasflaechen und mit satten Farben",
+          "author": "claude",
+          "authoredAt": "2026-12-31T13:42:24Z"
+        },
+        {
+          "sha": "11fe8f429d909687aa15baabb909fc49b03190f5",
+          "title": "Anleitung: Name der Option",
+          "author": "claude",
+          "authoredAt": "2026-12-31T13:42:54Z"
+        },
+        {
+          "sha": "187d7042983ed5ab44ae1a9c6d12be46c7166738",
+          "title": "Original-master zusammengefuehrt (Videodekodierung auf der Grafikkarte)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T13:44:49Z"
+        },
+        {
+          "sha": "d4e6aa297bcbb879882eac2eb212187b7667b041",
+          "title": "Bühnen-Oberfläche: Menüs, Liedring mit Ordnern, Singbildschirm, Ergebnis, Highscore, Handy-Anzeige",
+          "author": "mvodel0815",
+          "authoredAt": "2026-12-31T14:06:52Z"
+        },
+        {
+          "sha": "c49b8ce45858a865efe515d6bf34b7554a0e3aae",
+          "title": "Bühnen-Oberfläche: Theme-Wechsel, Jukebox, Feinschliff",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:23:27Z"
+        },
+        {
+          "sha": "5000c0a2f51f5ec216bda058d6ea855058b64a3f",
+          "title": "Bühnen-Oberfläche: Pausentafel",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:27:23Z"
+        },
+        {
+          "sha": "b04eb9d66942e24c29da42bce416cab509fbf941",
+          "title": "Statistik und Über: eine Tafel",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:29:45Z"
+        },
+        {
+          "sha": "13f594d435004fe62a828e1c94e1b1e9301cda24",
+          "title": "Oberfläche Rampenlicht (Zweig buehne-glas) eingebunden",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:30:22Z"
+        },
+        {
+          "sha": "5d8c48655afd8c4cff12d612eb48035aa5062452",
+          "title": "Original-master mit Videodekodierung auf der Grafikkarte eingebunden (Zweig buehne-glas-master)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:35:48Z"
+        },
+        {
+          "sha": "771d500326aee283e66043ce3cc533e9f0a54da1",
+          "title": "Bühne: Party, Medley und Ergebnis nachgebessert; Telefone erhöhen die Spielerzahl auch aus dem Hauptmenü",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:13:01Z"
+        },
+        {
+          "sha": "c52d62d6eeec067fcf795e7f30d1c14a9bf8660a",
+          "title": "Design Bühne beim ersten Start einmalig vorwählen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:14:40Z"
+        },
+        {
+          "sha": "68ae663f1a0efff1da139f44735cc73c42f313e5",
+          "title": "Handy-Anzeige: verdeckter Bildschirm wird nicht mehr mitgezeichnet (Anzeige blieb leer)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:24:18Z"
+        },
+        {
+          "sha": "928ab5fa9430e987e8b4131ea30eb3ee8718e5d2",
+          "title": "Anleitung zu Bühne und Handys",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:24:28Z"
+        },
+        {
+          "sha": "1fa99aba2ae7beeb939be18b55ba66cce89ab314",
+          "title": "Fehlendes Plugin wird gemeldet",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:26:50Z"
+        },
+        {
+          "sha": "b15b23de2ae13345336c32bf0078a3cf04904f7c",
+          "title": "Bühne: Lichtpunkte wuchsen mit jedem Bild, Schirm wurde weiß; Shader abgesichert; Siegertafel lesbarer",
+          "author": "claude",
+          "authoredAt": "2026-12-31T16:30:48Z"
+        },
+        {
+          "sha": "4243d381109357130367a5d0f0d1162dec32227d",
+          "title": "Englische Texte im richtigen Abschnitt, Deutsch beim ersten Start, Bauskript für alle DLLs",
+          "author": "claude",
+          "authoredAt": "2027-01-01T10:46:17Z"
+        },
+        {
+          "sha": "ab87d513152dbb5d44430f815f6a5e5047af9dcc",
+          "title": "Visualisierung: Hintergrundbild verdeckt sie nicht mehr",
+          "author": "claude",
+          "authoredAt": "2027-01-01T10:51:49Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "8b2b1850acb4ab55015753191d3db1dec17e07bb",
+          "title": "Zwischenstand HandyMikro: Andockstelle, Versatz je Spieler, Handy-Anzeige",
+          "author": "mvodel0815",
+          "authoredAt": "2026-12-31T12:01:29Z"
+        },
+        {
+          "sha": "d4e6aa297bcbb879882eac2eb212187b7667b041",
+          "title": "Bühnen-Oberfläche: Menüs, Liedring mit Ordnern, Singbildschirm, Ergebnis, Highscore, Handy-Anzeige",
+          "author": "mvodel0815",
+          "authoredAt": "2026-12-31T14:06:52Z"
+        },
+        {
+          "sha": "c49b8ce45858a865efe515d6bf34b7554a0e3aae",
+          "title": "Bühnen-Oberfläche: Theme-Wechsel, Jukebox, Feinschliff",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:23:27Z"
+        },
+        {
+          "sha": "5000c0a2f51f5ec216bda058d6ea855058b64a3f",
+          "title": "Bühnen-Oberfläche: Pausentafel",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:27:23Z"
+        },
+        {
+          "sha": "b04eb9d66942e24c29da42bce416cab509fbf941",
+          "title": "Statistik und Über: eine Tafel",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:29:45Z"
+        },
+        {
+          "sha": "13f594d435004fe62a828e1c94e1b1e9301cda24",
+          "title": "Oberfläche Rampenlicht (Zweig buehne-glas) eingebunden",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:30:22Z"
+        },
+        {
+          "sha": "5d8c48655afd8c4cff12d612eb48035aa5062452",
+          "title": "Original-master mit Videodekodierung auf der Grafikkarte eingebunden (Zweig buehne-glas-master)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T14:35:48Z"
+        },
+        {
+          "sha": "771d500326aee283e66043ce3cc533e9f0a54da1",
+          "title": "Bühne: Party, Medley und Ergebnis nachgebessert; Telefone erhöhen die Spielerzahl auch aus dem Hauptmenü",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:13:01Z"
+        },
+        {
+          "sha": "c52d62d6eeec067fcf795e7f30d1c14a9bf8660a",
+          "title": "Design Bühne beim ersten Start einmalig vorwählen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:14:40Z"
+        },
+        {
+          "sha": "68ae663f1a0efff1da139f44735cc73c42f313e5",
+          "title": "Handy-Anzeige: verdeckter Bildschirm wird nicht mehr mitgezeichnet (Anzeige blieb leer)",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:24:18Z"
+        },
+        {
+          "sha": "928ab5fa9430e987e8b4131ea30eb3ee8718e5d2",
+          "title": "Anleitung zu Bühne und Handys",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:24:28Z"
+        },
+        {
+          "sha": "1fa99aba2ae7beeb939be18b55ba66cce89ab314",
+          "title": "Fehlendes Plugin wird gemeldet",
+          "author": "claude",
+          "authoredAt": "2026-12-31T15:26:50Z"
+        },
+        {
+          "sha": "b15b23de2ae13345336c32bf0078a3cf04904f7c",
+          "title": "Bühne: Lichtpunkte wuchsen mit jedem Bild, Schirm wurde weiß; Shader abgesichert; Siegertafel lesbarer",
+          "author": "claude",
+          "authoredAt": "2026-12-31T16:30:48Z"
+        },
+        {
+          "sha": "4243d381109357130367a5d0f0d1162dec32227d",
+          "title": "Englische Texte im richtigen Abschnitt, Deutsch beim ersten Start, Bauskript für alle DLLs",
+          "author": "claude",
+          "authoredAt": "2027-01-01T10:46:17Z"
+        },
+        {
+          "sha": "ab87d513152dbb5d44430f815f6a5e5047af9dcc",
+          "title": "Visualisierung: Hintergrundbild verdeckt sie nicht mehr",
+          "author": "claude",
+          "authoredAt": "2027-01-01T10:51:49Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "mvodel0815/USDX",
+      "branch": "modern-ui",
+      "head": "5f88f74db13b983aa771b89746771094543b5c42",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "f661f9ccdd14490f8a4801ca9d916008b112485e",
+      "comparisonKind": "outside-usce",
+      "ahead": 30,
+      "behind": 1423,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/f661f9ccdd14490f8a4801ca9d916008b112485e...5f88f74db13b983aa771b89746771094543b5c42",
+      "novelCommits": [
+        {
+          "sha": "53a2e4633c3784e4588e4baa84adce4d4547b1eb",
+          "title": "feat: modern interface drawn on the GPU",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        },
+        {
+          "sha": "0a01d14451f0692005af0da249e1544cf6b16352",
+          "title": "feat: theme Rampenlicht for the modern interface",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        },
+        {
+          "sha": "5f88f74db13b983aa771b89746771094543b5c42",
+          "title": "docs: describe the modern interface and the sources of its assets",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 0,
+      "ignoredUpstreamCommitCount": 27,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "53a2e4633c3784e4588e4baa84adce4d4547b1eb",
+          "title": "feat: modern interface drawn on the GPU",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        },
+        {
+          "sha": "0a01d14451f0692005af0da249e1544cf6b16352",
+          "title": "feat: theme Rampenlicht for the modern interface",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        },
+        {
+          "sha": "5f88f74db13b983aa771b89746771094543b5c42",
+          "title": "docs: describe the modern interface and the sources of its assets",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "53a2e4633c3784e4588e4baa84adce4d4547b1eb",
+          "title": "feat: modern interface drawn on the GPU",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        },
+        {
+          "sha": "0a01d14451f0692005af0da249e1544cf6b16352",
+          "title": "feat: theme Rampenlicht for the modern interface",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        },
+        {
+          "sha": "5f88f74db13b983aa771b89746771094543b5c42",
+          "title": "docs: describe the modern interface and the sources of its assets",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:30:23Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
+      }
+    },
+    {
+      "repository": "mvodel0815/USDX",
+      "branch": "rampenlicht",
+      "head": "3391256db405061507a6c4c93dfac2865eb64035",
+      "upstreamHead": "5597d830b14af62538560f80da5e1ce960c4d368",
+      "comparisonBase": "f661f9ccdd14490f8a4801ca9d916008b112485e",
+      "comparisonKind": "outside-usce",
+      "ahead": 27,
+      "behind": 1454,
+      "compareUrl": "https://github.com/UltraStar-CE/USCE/compare/f661f9ccdd14490f8a4801ca9d916008b112485e...3391256db405061507a6c4c93dfac2865eb64035",
+      "novelCommits": [
+        {
+          "sha": "22168388a549107615a9fc68dd979db6c9872a9f",
+          "title": "Rampenlicht 1.0.0: eigenstaendiges Paket",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:29:57Z"
+        },
+        {
+          "sha": "02c6461c00b5336c6b2823cd8afb6e9cc56aad31",
+          "title": "Mikrofone nach Verbindungsabbruch wiederherstellen (PR #1475 von Thallion)",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:07:32Z"
+        },
+        {
+          "sha": "187181f03cc9acc3744b0592fc9c2f09f6dd2362",
+          "title": "Add song folder preselection (config option SongFolder)",
+          "author": "claude",
+          "authoredAt": "2026-12-25T18:21:13Z"
+        },
+        {
+          "sha": "e8a8b014eeed8418fed9136cd0ae2cb485b08f09",
+          "title": "Add song folder selection screen in front of sing, party and jukebox",
+          "author": "claude",
+          "authoredAt": "2026-12-25T19:07:36Z"
+        },
+        {
+          "sha": "0e8787fa83be7396b3837b301c91067f66c18ebb",
+          "title": "Add game option to turn the song folder selection on or off",
+          "author": "claude",
+          "authoredAt": "2026-12-25T19:35:47Z"
+        },
+        {
+          "sha": "5270b9507478b7ee4c4252e6d9442f58e2ec5b41",
+          "title": "Songordner: Liste nur einmal und schnell aufbauen (Nachtrag zu PR #1556 von Gacek56)",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:07:47Z"
+        },
+        {
+          "sha": "722133579c05f7de61f022dcdb7ca94ca11ee0cd",
+          "title": "Add option to start the song list on a random song",
+          "author": "osklu002",
+          "authoredAt": "2026-12-30T17:27:41Z"
+        },
+        {
+          "sha": "7a055afd2b30b2ae0c183f01b2d5f071075951b3",
+          "title": "Add translations for the random start song option",
+          "author": "osklu002",
+          "authoredAt": "2026-12-31T10:13:23Z"
+        },
+        {
+          "sha": "f037e3256bacbdbe4f3897142e83e2e3be62de90",
+          "title": "Rampenlicht 1.1.0: Mikrofon-Wiederverbindung, Songordner, zufaelliger Startsong",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:23:17Z"
+        },
+        {
+          "sha": "a2243c533155c76b6ec8d43205168a5b0b58964a",
+          "title": "Rampenlicht 1.3.0: Handys als Mikrofon, Modul HandyMikro 1.2.0 im Ordner handymikro",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:00:20Z"
+        },
+        {
+          "sha": "eebccef010704a1f2c278fc30b967d16ac3c5796",
+          "title": "HandyMikro: Prüfung des Uhrabgleichs reproduzierbar",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:01:30Z"
+        },
+        {
+          "sha": "3391256db405061507a6c4c93dfac2865eb64035",
+          "title": "HandyMikro: Signatur wie in den anderen App-Projekten, Schlüssel im Quellcode-Paket",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:07:30Z"
+        }
+      ],
+      "ignoredKnownHistoryCommitCount": 15,
+      "ignoredUpstreamCommitCount": 0,
+      "ignoredOldCommitCount": 0,
+      "commits": [
+        {
+          "sha": "932c366de3715754288e5400dae94bbe0cf4dbf0",
+          "title": "Recover SDL microphones that disconnect while singing",
+          "author": "Thallion",
+          "authoredAt": "2026-11-12T08:48:12Z"
+        },
+        {
+          "sha": "55425765f2cdeda46b6e21b5398c6eef225f46a9",
+          "title": "Keep the USB controller in port based microphone names",
+          "author": "Thallion",
+          "authoredAt": "2026-11-13T10:18:54Z"
+        },
+        {
+          "sha": "0730e27af3e90ad8f4c5db08ec067a733687233d",
+          "title": "Spielervorlagen: F1-F12 setzen Name und Gesicht, Liste in der Spielerauswahl",
+          "author": "claude",
+          "authoredAt": "2026-12-31T11:02:00Z"
+        },
+        {
+          "sha": "ab388b93d7acdbe7cb0b6d91f0120332bc2b10b4",
+          "title": "Neue Oberflaeche: Glas, Buehne, Partikel, Spielerfotos und Siegerehrung",
+          "author": "claude",
+          "authoredAt": "2026-12-31T12:25:59Z"
+        },
+        {
+          "sha": "830778eda6d50040c6ed8b8af89ac32b83e84e9a",
+          "title": "fix(#1574): show the score screen after Hold the Line and Hold the Blind",
+          "author": "basisbit",
+          "authoredAt": "2026-12-31T03:47:57Z"
+        },
+        {
+          "sha": "1c3a67520795ff923008e7249339d57786eddaa9",
+          "title": "Spielerliste mit Bearbeitung, Pfeiltasten nach Lage, Bestenliste in der Songauswahl, Singbildschirm ohne Glasflaechen und mit satten Farben",
+          "author": "claude",
+          "authoredAt": "2026-12-31T13:42:24Z"
+        },
+        {
+          "sha": "11fe8f429d909687aa15baabb909fc49b03190f5",
+          "title": "Anleitung: Name der Option",
+          "author": "claude",
+          "authoredAt": "2026-12-31T13:42:54Z"
+        },
+        {
+          "sha": "71f570f6b032df279ff5711d68c1c411c41092fc",
+          "title": "Bestenliste als Siegertreppe, klarer Unterschied zwischen offenen, getroffenen und verfehlten Noten, Siegerehrung ohne Ueberlagerung, Plus vorn",
+          "author": "claude",
+          "authoredAt": "2026-12-31T16:02:39Z"
+        },
+        {
+          "sha": "0bfd92f68f0c89d2ce6491aac952e5431fe1308c",
+          "title": "Video randlos mit Erkennung schwarzer Balken, Statistiken neu mit Anzahl der Lieder, Smiley im Liedtext",
+          "author": "claude",
+          "authoredAt": "2026-12-31T16:44:01Z"
+        },
+        {
+          "sha": "f4ffa3b000eb1c6d04130ad116b88b349560c4f0",
+          "title": "Textflaeche so breit wie in den Menues, Balken darin, Duett: Smiley und Textfarbe",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:27:52Z"
+        },
+        {
+          "sha": "b1dac47e5123caf4ab4476f87f047bd6f5a15d29",
+          "title": "Songsuche: kleine Pfeile, Feld fuer die Eingabe",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:33:11Z"
+        },
+        {
+          "sha": "874d6c893eefd7de31dbedae6d89581775fc51a7",
+          "title": "Songsuche: Lupe unverzerrt",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:34:43Z"
+        },
+        {
+          "sha": "223ad1dc601c5d6d8ccc44403067ad2bc8a23a2e",
+          "title": "Songauswahl: seitliche Cover kleiner, keine Spiegelung in die Infoflaeche",
+          "author": "claude",
+          "authoredAt": "2026-12-31T18:45:34Z"
+        },
+        {
+          "sha": "9b09dd626bb0a8f453ef00ed4e8ead8889397c63",
+          "title": "Songauswahl: Schwierigkeit umschalten; Singen: Lichtschweif, Textflaeche nur um den Gesang, neue Textschrift; Spielerauswahl: goldener Rahmen",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:22:33Z"
+        },
+        {
+          "sha": "8859b28ec286cf1431f09c30abc53a9b73f6af43",
+          "title": "Schrift Montserrat im ganzen Spiel; Spielerauswahl: Schwierigkeit unter jeder Karte",
+          "author": "claude",
+          "authoredAt": "2026-12-31T19:35:08Z"
+        },
+        {
+          "sha": "22168388a549107615a9fc68dd979db6c9872a9f",
+          "title": "Rampenlicht 1.0.0: eigenstaendiges Paket",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:29:57Z"
+        },
+        {
+          "sha": "02c6461c00b5336c6b2823cd8afb6e9cc56aad31",
+          "title": "Mikrofone nach Verbindungsabbruch wiederherstellen (PR #1475 von Thallion)",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:07:32Z"
+        },
+        {
+          "sha": "187181f03cc9acc3744b0592fc9c2f09f6dd2362",
+          "title": "Add song folder preselection (config option SongFolder)",
+          "author": "claude",
+          "authoredAt": "2026-12-25T18:21:13Z"
+        },
+        {
+          "sha": "e8a8b014eeed8418fed9136cd0ae2cb485b08f09",
+          "title": "Add song folder selection screen in front of sing, party and jukebox",
+          "author": "claude",
+          "authoredAt": "2026-12-25T19:07:36Z"
+        },
+        {
+          "sha": "0e8787fa83be7396b3837b301c91067f66c18ebb",
+          "title": "Add game option to turn the song folder selection on or off",
+          "author": "claude",
+          "authoredAt": "2026-12-25T19:35:47Z"
+        },
+        {
+          "sha": "5270b9507478b7ee4c4252e6d9442f58e2ec5b41",
+          "title": "Songordner: Liste nur einmal und schnell aufbauen (Nachtrag zu PR #1556 von Gacek56)",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:07:47Z"
+        },
+        {
+          "sha": "722133579c05f7de61f022dcdb7ca94ca11ee0cd",
+          "title": "Add option to start the song list on a random song",
+          "author": "osklu002",
+          "authoredAt": "2026-12-30T17:27:41Z"
+        },
+        {
+          "sha": "7a055afd2b30b2ae0c183f01b2d5f071075951b3",
+          "title": "Add translations for the random start song option",
+          "author": "osklu002",
+          "authoredAt": "2026-12-31T10:13:23Z"
+        },
+        {
+          "sha": "f037e3256bacbdbe4f3897142e83e2e3be62de90",
+          "title": "Rampenlicht 1.1.0: Mikrofon-Wiederverbindung, Songordner, zufaelliger Startsong",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:23:17Z"
+        },
+        {
+          "sha": "a2243c533155c76b6ec8d43205168a5b0b58964a",
+          "title": "Rampenlicht 1.3.0: Handys als Mikrofon, Modul HandyMikro 1.2.0 im Ordner handymikro",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:00:20Z"
+        },
+        {
+          "sha": "eebccef010704a1f2c278fc30b967d16ac3c5796",
+          "title": "HandyMikro: Prüfung des Uhrabgleichs reproduzierbar",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:01:30Z"
+        },
+        {
+          "sha": "3391256db405061507a6c4c93dfac2865eb64035",
+          "title": "HandyMikro: Signatur wie in den anderen App-Projekten, Schlüssel im Quellcode-Paket",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:07:30Z"
+        }
+      ],
+      "newCommits": [
+        {
+          "sha": "22168388a549107615a9fc68dd979db6c9872a9f",
+          "title": "Rampenlicht 1.0.0: eigenstaendiges Paket",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T14:29:57Z"
+        },
+        {
+          "sha": "02c6461c00b5336c6b2823cd8afb6e9cc56aad31",
+          "title": "Mikrofone nach Verbindungsabbruch wiederherstellen (PR #1475 von Thallion)",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:07:32Z"
+        },
+        {
+          "sha": "187181f03cc9acc3744b0592fc9c2f09f6dd2362",
+          "title": "Add song folder preselection (config option SongFolder)",
+          "author": "claude",
+          "authoredAt": "2026-12-25T18:21:13Z"
+        },
+        {
+          "sha": "e8a8b014eeed8418fed9136cd0ae2cb485b08f09",
+          "title": "Add song folder selection screen in front of sing, party and jukebox",
+          "author": "claude",
+          "authoredAt": "2026-12-25T19:07:36Z"
+        },
+        {
+          "sha": "0e8787fa83be7396b3837b301c91067f66c18ebb",
+          "title": "Add game option to turn the song folder selection on or off",
+          "author": "claude",
+          "authoredAt": "2026-12-25T19:35:47Z"
+        },
+        {
+          "sha": "5270b9507478b7ee4c4252e6d9442f58e2ec5b41",
+          "title": "Songordner: Liste nur einmal und schnell aufbauen (Nachtrag zu PR #1556 von Gacek56)",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:07:47Z"
+        },
+        {
+          "sha": "722133579c05f7de61f022dcdb7ca94ca11ee0cd",
+          "title": "Add option to start the song list on a random song",
+          "author": "osklu002",
+          "authoredAt": "2026-12-30T17:27:41Z"
+        },
+        {
+          "sha": "7a055afd2b30b2ae0c183f01b2d5f071075951b3",
+          "title": "Add translations for the random start song option",
+          "author": "osklu002",
+          "authoredAt": "2026-12-31T10:13:23Z"
+        },
+        {
+          "sha": "f037e3256bacbdbe4f3897142e83e2e3be62de90",
+          "title": "Rampenlicht 1.1.0: Mikrofon-Wiederverbindung, Songordner, zufaelliger Startsong",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T15:23:17Z"
+        },
+        {
+          "sha": "a2243c533155c76b6ec8d43205168a5b0b58964a",
+          "title": "Rampenlicht 1.3.0: Handys als Mikrofon, Modul HandyMikro 1.2.0 im Ordner handymikro",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:00:20Z"
+        },
+        {
+          "sha": "eebccef010704a1f2c278fc30b967d16ac3c5796",
+          "title": "HandyMikro: Prüfung des Uhrabgleichs reproduzierbar",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:01:30Z"
+        },
+        {
+          "sha": "3391256db405061507a6c4c93dfac2865eb64035",
+          "title": "HandyMikro: Signatur wie in den anderen App-Projekten, Schlüssel im Quellcode-Paket",
+          "author": "mvodel0815",
+          "authoredAt": "2027-01-01T18:07:30Z"
+        }
+      ],
+      "assessment": {
+        "decision": "pending",
+        "usceReferences": [],
+        "reason": ""
       }
     }
   ],
