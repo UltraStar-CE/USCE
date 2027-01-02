@@ -82,6 +82,7 @@ type
 
   TPortaudioInputDevice = class(TAudioInputDevice)
     private
+      ListedOnly: boolean;
       RecordStream: PPaStream;
       PaDeviceIndex:  TPaDeviceIndex;
 {$IFDEF MSWINDOWS}
@@ -348,7 +349,11 @@ end;
 {$ENDIF}
 
 function TPortaudioInputDevice.Open(Index: TPaDeviceIndex; AllowTwin: boolean): boolean;
+const
+  Rates: array[0..1] of double = (44100, 48000);
 var
+  Rate: double;
+  I: integer;
   Error:       TPaError;
   inputParams: TPaStreamParameters;
   deviceInfo:  PPaDeviceInfo;
@@ -381,11 +386,20 @@ begin
   if not CaptureWanted then
     Log.LogStatus('Open ' + deviceInfo^.name, 'Portaudio');
 
-  // open input stream
-  Error := Pa_OpenStream(RecordStream, @inputParams, nil,
-      AudioFormat.SampleRate,
-      paFramesPerBufferUnspecified, paNoFlag,
-      @MicrophoneCallback, pointer(Self));
+  // An unassigned input has only advertised its default rate. Try the
+  // same alternatives as TestDevice without starting an extra test stream.
+  Rate := AudioFormat.SampleRate;
+  for I := -1 to High(Rates) do
+  begin
+    if I >= 0 then
+    begin
+      Rate := Rates[I];
+      if Rate = AudioFormat.SampleRate then Continue;
+    end;
+    Error := Pa_OpenStream(RecordStream, @inputParams, nil, Rate,
+        paFramesPerBufferUnspecified, paNoFlag, @MicrophoneCallback, pointer(Self));
+    if not ListedOnly or (Error <> paInvalidSampleRate) then Break;
+  end;
   if (Error <> paNoError) then
   begin
     RecordStream := nil;
@@ -407,6 +421,13 @@ begin
     Close();
     Exit;
   end;
+  if ListedOnly then
+  begin
+    CaptureIdentity := Identity;
+    CaptureModel := Model;
+    CapturePCM := PCM;
+    CaptureSerial := Serial;
+  end;
   ActiveIndex := Index;
   ActiveIdentity := Identity;
   {$IFDEF LINUX}
@@ -421,6 +442,18 @@ begin
   ActivePCM := PCM;
 {$ENDIF}
   StreamInfo := Pa_GetStreamInfo(RecordStream);
+  if ListedOnly then
+  begin
+    if (StreamInfo <> nil) and (StreamInfo^.sampleRate > 0) then Rate := StreamInfo^.sampleRate;
+    if Rate <> AudioFormat.SampleRate then
+    begin
+      // The preview and player buffers copied the advertised rate before Start.
+      AudioFormat.SampleRate := Rate;
+      for I := 0 to High(CaptureChannel) do
+        if Assigned(CaptureChannel[I]) then LinkCaptureBuffer(I, CaptureChannel[I]);
+    end;
+    ListedOnly := false;
+  end;
   if (StreamInfo <> nil) then
     Log.LogStatus('Latency of ' + deviceInfo^.name + ': ' +
                   floatToStr(StreamInfo^.inputLatency * 1000) +
@@ -485,7 +518,8 @@ begin
   // It gets stuck on devices with non-working callback as Pa_StopStream
   // waits until all buffers have been handled (which never occurs in that case).
   Error := Pa_AbortStream(RecordStream);
-  if (Error <> paNoError) then
+  // A dropped input may already have stopped before CheckCapture runs.
+  if (Error <> paNoError) and (Error <> paStreamIsStopped) then
   begin
     Log.LogError('Pa_AbortStream: ' + Pa_GetErrorText(Error), 'TPortaudioInputDevice.Stop');
   end;
@@ -555,6 +589,8 @@ var
   AllowTwin: boolean;
 begin
   Result := false;
+  // A failed first open gave us no identity. Do not retry on a twin.
+  if ListedOnly then Exit(StartDevice(PaDeviceIndex, false));
   Original := Pa_GetDeviceInfo(PaDeviceIndex);
   if Original = nil then Exit;
   // PortAudio exposes a snapshot. Try the original index first in each pass,
@@ -626,6 +662,7 @@ var
   paDeviceInfo: PPaDeviceInfo;
   channelCnt:   integer;
   deviceIndex:  integer;
+  Action:       TInputScanAction;
   err:          TPaError;
   errMsg:       string;
   paDevice:     TPortaudioInputDevice;
@@ -640,6 +677,21 @@ var
   {$ENDIF}
 const
   MIN_TEST_LATENCY = 100 / 1000; // min. test latency of 100 ms to avoid removal of working devices
+
+  procedure AddDevice;
+  begin
+    paDevice.AudioFormat := TAudioFormatInfo.Create(channelCnt, sampleRate, asfS16);
+    SetLength(paDevice.CaptureChannel, channelCnt);
+    {$IFDEF MSWINDOWS}
+    paDevice.IsWasapi := HostApiType = paWASAPI;
+    if HostApiType = paASIO then ReadAsioChannelNames(paDevice, paDeviceIndex);
+    {$ENDIF}
+    AudioInputProcessor.DeviceList[deviceIndex] := paDevice;
+    Inc(deviceIndex);
+    Log.LogStatus('InputDevice "' + paDevice.Name + '"@' + IntToStr(channelCnt) +
+      'x' + FloatToStr(sampleRate) + 'Hz', 'Portaudio.EnumDevices');
+  end;
+
 begin
   Result := false;
 
@@ -665,10 +717,11 @@ begin
     paDeviceIndex := Pa_HostApiDeviceIndexToDeviceIndex(paApiIndex, i);
     paDeviceInfo := Pa_GetDeviceInfo(paDeviceIndex);
 
+    if paDeviceInfo = nil then Continue;
     channelCnt := paDeviceInfo^.maxInputChannels;
 
     // current device is no input device -> skip
-    if (channelCnt <= 0) then
+    if (channelCnt <= 0) or (channelCnt > High(byte)) then
       continue;
 
     // workaround for https://github.com/alsa-project/alsa-plugins/issues/13
@@ -690,17 +743,25 @@ begin
     // retrieve device-name before running expensive tests
     deviceName := ConvertPaStringToUTF8(paDeviceInfo^.name);
     unifiedDeviceName := UnifyDeviceName(deviceName, i);
-    if not ShouldProbeDevice(unifiedDeviceName) then
-      continue;
+    Action := ScanAction(unifiedDeviceName);
+    if Action = isaSkip then Continue;
 
     paDevice := TPortaudioInputDevice.Create();
-    AudioInputProcessor.DeviceList[deviceIndex] := paDevice;
-
     paDevice.Name := unifiedDeviceName;
-    Log.LogStatus('Attempting to configure InputDevice "' + paDevice.Name + '"', 'Portaudio.EnumDevices');
     paDevice.PaDeviceIndex := paDeviceIndex;
-
     sampleRate := paDeviceInfo^.defaultSampleRate;
+    if Action = isaList then
+    begin
+      // TestDevice itself starts a stream. Use only host metadata until
+      // this input is selected for preview or assigned to a player.
+      paDevice.ListedOnly := true;
+      {$IF Defined(LINUX) or Defined(DARWIN)}
+      paDevice.CapturePCM := -1;
+      {$ENDIF}
+      if sampleRate <= 0 then sampleRate := 44100;
+      AddDevice;
+      Continue;
+    end;
 
     // use a stable (high) latency so we do not remove working devices
     if (paDeviceInfo^.defaultHighInputLatency > MIN_TEST_LATENCY) then
@@ -754,34 +815,12 @@ begin
       end;
     end;
     
-    // create audio-format info and resize capture-buffer array
-    paDevice.AudioFormat := TAudioFormatInfo.Create(
-        channelCnt,
-        sampleRate,
-        asfS16
-    );
-    SetLength(paDevice.CaptureChannel, paDevice.AudioFormat.Channels);
-
-    Log.LogStatus('InputDevice "'+paDevice.Name+'"@' +
-        IntToStr(paDevice.AudioFormat.Channels)+'x'+
-        FloatToStr(paDevice.AudioFormat.SampleRate)+'Hz ('+
-        FloatTostr(inputParams.suggestedLatency)+'sec)' ,
-        'Portaudio.EnumDevices');
-
 {$IF Defined(LINUX) or Defined(DARWIN)}
     paDevice.CaptureIdentity := VerifiedCaptureIdentity(stream, paDeviceInfo,
       paDevice.CaptureSerial, paDevice.CaptureModel, Attachment, paDevice.CapturePCM);
 {$ENDIF}
-{$IF Defined(MSWINDOWS)}
-    paDevice.IsWasapi := HostApiType = paWASAPI;
-    if (HostApiType = paASIO) then
-      ReadAsioChannelNames(paDevice, paDeviceIndex);
-{$IFEND}
-
-    // close test-stream
     Pa_CloseStream(stream);
-
-    Inc(deviceIndex);
+    AddDevice;
   end;
 
   // adjust size to actual input-device count

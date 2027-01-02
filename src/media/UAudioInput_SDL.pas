@@ -57,7 +57,7 @@ type
       SDLName, Identity: UTF8String;
       USBModel, USBInstance: UTF8String;
       OpenedName, OpenedIdentity, OpenedInstance: UTF8String;
-      CaptureWanted, Removed, RetryPending: boolean;
+      CaptureWanted, Removed, RetryPending, ListedOnly: boolean;
       NextReconnectAttempt: QWord;
       function CaptureActive: boolean;
       function CaptureAssigned: boolean;
@@ -311,10 +311,17 @@ var
         end;
         {$ENDIF}
         // A card can expose several independently assigned capture endpoints.
-        SharedHardware := (SDLName <> Other.SDLName) and SharesCaptureHardware(Other);
+        // On first use the attachment is still local to the candidate.
+        SharedHardware := (SDLName <> Other.SDLName) and
+          (SharesCaptureHardware(Other) or ((USBInstance = '') and
+           (CandidateInstance <> '') and (CandidateInstance = Other.USBInstance) and
+           (CaptureNameFamily(SDLName) <> CaptureNameFamily(Other.SDLName))));
         SeparateEndpoint := SharedHardware and (CandidateName = SDLName);
         if Other.CaptureActive then
         begin
+          {$IFDEF MSWINDOWS}
+          if (CandidateKey <> '') and (CandidateKey = Other.OpenedIdentity) then Exit(true);
+          {$ENDIF}
           if not SeparateEndpoint or (Other.OpenedName <> Other.SDLName) then
           begin
             if (CandidateKey <> '') and (CandidateKey = Other.OpenedIdentity) then Exit(true);
@@ -366,6 +373,29 @@ begin
     SDL_ClearError;
     if SDLName = '' then
       DevID := SDL_OpenAudioDevice(nil, 1, @spec, @spec, 0)
+    else if ListedOnly then
+    begin
+      // The first real open supplies the identity of a listed input. Keep
+      // the stream paused until we know it is not already in use.
+      if SourceClaimed(SDLName, '', '', '') then Exit;
+      DevID := OpenIdentifiedCapture(PChar(SDLName), spec, Key, Serial, Model, Instance);
+      if DevID <> 0 then
+      begin
+        if SourceClaimed(SDLName, Key, Instance, Model) then
+        begin
+          SDL_CloseAudioDevice(DevID);
+          DevID := 0;
+          Exit;
+        end;
+        Identity := Key;
+        USBInstance := Instance;
+        USBModel := Model;
+        CaptureSerial := Serial;
+        OpenedIdentity := Key;
+        OpenedInstance := Instance;
+        ListedOnly := false;
+      end;
+    end
     else if not Reconnect and (Identity = '') and (USBModel = '') and (USBInstance = '') then
     begin
       if not SourceClaimed(SDLName, '', '', '') then
@@ -573,14 +603,17 @@ var
   deviceName:   UTF8String;
   SDLName, Identity, Serial, Model, Instance: UTF8String;
   Preferred: TSDL_AudioSpec;
+  Action: TInputScanAction;
+  BufferInfo: string;
 begin
   Result := false;
 
   LogSDLAudioInfo(true);
 
   maxDevices := SDL_GetNumAudioDevices(1);
-  if maxDevices < 1 then
-    maxDevices := 1;
+  // A negative count means the driver can only open its default. Zero
+  // is a real empty list, not an unverified default microphone.
+  if maxDevices < 0 then maxDevices := 1;
 
   // init array-size to max. input-devices count
   SetLength(AudioInputProcessor.DeviceList, maxDevices);
@@ -596,8 +629,8 @@ begin
     deviceName := DEFAULT_SOURCE_NAME;
     if SDLName <> '' then deviceName := SDLName;
     deviceName := UnifyDeviceName(deviceName, i);
-    if not ShouldProbeDevice(deviceName) then
-      continue;
+    Action := ScanAction(deviceName);
+    if Action = isaSkip then Continue;
 
     FillChar(spec, SizeOf(spec), 0);
     with spec do
@@ -612,16 +645,27 @@ begin
     Serial := '';
     Model := '';
     Instance := '';
-    if (SDLName <> '') then
+    if (SDLName <> '') and SDLGetAudioDeviceSpec(i, true, Preferred) then
     begin
-      if SDLGetAudioDeviceSpec(i, true, Preferred) then
-      begin
-        if GetEnvironmentVariable('SDL_AUDIO_CHANNELS') = '' then
-          spec.channels := Min(Preferred.channels, 8);
-        if Preferred.freq > 0 then spec.freq := Preferred.freq;
-      end;
-      dev := OpenIdentifiedCapture(PChar(SDLName), spec, Identity, Serial, Model, Instance,
-        SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
+      if GetEnvironmentVariable('SDL_AUDIO_CHANNELS') = '' then
+        spec.channels := Min(Preferred.channels, 8);
+      if Preferred.freq > 0 then spec.freq := Preferred.freq;
+    end;
+    if Action = isaList then
+    begin
+      // SDL drivers without a preferred format default to stereo. SDL
+      // converts to the requested format when the user selects this input.
+      if spec.channels = 0 then
+        spec.channels := EnsureRange(StrToIntDef(GetEnvironmentVariable('SDL_AUDIO_CHANNELS'), 2), 1, 8);
+    end
+    else
+    begin
+      if SDLName = '' then
+        dev := SDL_OpenAudioDevice(name, 1, @spec, @spec,
+          SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE)
+      else
+        dev := OpenIdentifiedCapture(PChar(SDLName), spec, Identity, Serial, Model, Instance,
+          SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
       if (dev = 0) and ((spec.channels > 0) or (spec.freq <> 44100)) then
       begin
         // Keep working with the SDL defaults if this profile cannot be opened.
@@ -632,16 +676,13 @@ begin
         dev := OpenIdentifiedCapture(PChar(SDLName), spec, Identity, Serial, Model, Instance,
           SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
       end;
-    end
-    else
-      dev := SDL_OpenAudioDevice(name, 1, @spec, @spec,
-        SDL_AUDIO_ALLOW_FREQUENCY_CHANGE or SDL_AUDIO_ALLOW_CHANNELS_CHANGE);
-    if dev < 1 then
-      continue;
-
-    SDL_CloseAudioDevice(dev);
+      if dev < 1 then
+        continue;
+      SDL_CloseAudioDevice(dev);
+    end;
 
     device := TSDLInputDevice.Create();
+    device.ListedOnly := Action = isaList;
     device.Name := deviceName;
     device.SDLName := SDLName;
     device.Identity := Identity;
@@ -658,10 +699,12 @@ begin
     );
     SetLength(device.CaptureChannel, device.AudioFormat.Channels);
 
+    if Action = isaList then BufferInfo := 'available (deferred open)'
+    else BufferInfo := 'defaults to ' + IntToStr(spec.samples) + ' samples buffer';
     Log.LogStatus('InputDevice "' + device.Name + '"@' +
         IntToStr(device.AudioFormat.Channels) + 'x' +
         FloatToStr(device.AudioFormat.SampleRate) + 'Hz ' +
-        'defaults to ' + IntToStr(spec.samples) + ' samples buffer',
+        BufferInfo,
         'SDL');
 
     AudioInputProcessor.DeviceList[deviceIndex] := device;

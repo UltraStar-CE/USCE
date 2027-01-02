@@ -102,7 +102,7 @@ type
 
       procedure StartPreview;
       procedure StopPreview;
-      procedure UpdateInputDevice;
+      procedure UpdateInputDevice(Preview: boolean = false);
       procedure UpdateDeviceWidgets;
       procedure ApplyAudioInputSwitch;
       procedure BuildAudioInputList;
@@ -534,7 +534,10 @@ begin
       SDLK_RETURN:
         begin
           if (SelInteraction = ExitButtonIID) then
-            LeaveScreen;
+            LeaveScreen
+          else if (SelInteraction in [Ord(iCardSlide), Ord(iChannelSlide)]) and
+                  (PreviewDeviceIndex < 0) and (SwitchDueTime = 0) and not SwitchNextFrame then
+            UpdateInputDevice(true);
         end;
       SDLK_DOWN:
         InteractNext;
@@ -551,8 +554,8 @@ begin
           end;
           if (SelInteraction = ord(iAudioInputSlide)) then
             SwitchDueTime := SDL_GetTicks() + AUDIO_INPUT_SWITCH_DELAY_MS
-          else
-            UpdateInputDevice;
+          else if SelInteraction in [Ord(iCardSlide), Ord(iChannelSlide), Ord(iAssigneeSlide)] then
+            UpdateInputDevice(SelInteraction <> Ord(iAssigneeSlide));
         end;
       SDLK_LEFT:
         begin
@@ -565,8 +568,8 @@ begin
           end;
           if (SelInteraction = ord(iAudioInputSlide)) then
             SwitchDueTime := SDL_GetTicks() + AUDIO_INPUT_SWITCH_DELAY_MS
-          else
-            UpdateInputDevice;
+          else if SelInteraction in [Ord(iCardSlide), Ord(iChannelSlide), Ord(iAssigneeSlide)] then
+            UpdateInputDevice(SelInteraction <> Ord(iAssigneeSlide));
         end;
     end;
   end;
@@ -618,7 +621,7 @@ begin
   Interaction := 0;
 end;
 
-procedure TScreenOptionsRecord.UpdateInputDevice;
+procedure TScreenOptionsRecord.UpdateInputDevice(Preview: boolean);
 var
   InputDevice: TAudioInputDevice;
   InputDeviceCfg: PInputDeviceConfig;
@@ -659,6 +662,7 @@ begin
       // show slider
       UpdateSelectSlideOptions(SelectAssigneeID, IChannelPlayerTranslated, InputDeviceCfg.ChannelToPlayerMap[ChannelIndex]);
       SelectsS[SelectAssigneeID].Visible := true;
+      if Preview or (InputDeviceCfg.ChannelToPlayerMap[ChannelIndex] <> CHANNEL_OFF) then StartPreview();
     end
     else
     begin
@@ -671,8 +675,6 @@ begin
       SelectsS[SelectAssigneeID].Visible := false;
     end;
   end;
-
-  StartPreview();
 end;
 
 destructor TScreenOptionsRecord.Destroy;
@@ -824,7 +826,7 @@ end;
 // device list changed (other backend): refresh device-dependent widgets
 procedure TScreenOptionsRecord.UpdateDeviceWidgets;
 var
-  DeviceIndex: integer;
+  DeviceIndex, Channel: integer;
   HasDevices:  boolean;
 begin
   HasDevices := (Length(AudioInputProcessor.DeviceList) > 0);
@@ -835,7 +837,9 @@ begin
 
   if HasDevices then
   begin
-    CurrentDeviceIndex := 0;
+    // Prefer a configured channel. Opening settings must not by itself
+    // start a preview of an arbitrary input (e.g. a Bluetooth headset).
+    CurrentDeviceIndex := -1;
     SetLength(InputDeviceNames, Length(AudioInputProcessor.DeviceList));
     for DeviceIndex := 0 to High(AudioInputProcessor.DeviceList) do
       with AudioInputProcessor.DeviceList[DeviceIndex] do
@@ -843,7 +847,16 @@ begin
         InputDeviceNames[DeviceIndex] := Name;
         if CaptureSerial <> '' then
           InputDeviceNames[DeviceIndex] := '[' + CaptureSerial + '] ' + Name;
+        if CurrentDeviceIndex < 0 then
+          for Channel := 0 to High(Ini.InputDeviceConfig[CfgIndex].ChannelToPlayerMap) do
+            if Ini.InputDeviceConfig[CfgIndex].ChannelToPlayerMap[Channel] <> CHANNEL_OFF then
+            begin
+              CurrentDeviceIndex := DeviceIndex;
+              CurrentChannel[DeviceIndex] := Channel;
+              Break;
+            end;
       end;
+    if CurrentDeviceIndex < 0 then CurrentDeviceIndex := 0;
   end
   else
   begin
@@ -891,11 +904,19 @@ begin
     Device := AudioInputProcessor.DeviceList[CurrentDeviceIndex];
 
     // set preview channel as active capture channel
-    PreviewChannel.Clear();
     Device.LinkCaptureBuffer(CurrentChannel[CurrentDeviceIndex], PreviewChannel);
-    FillChar(ChannelPeak, SizeOf(TPeakInfo), 0);
-    Device.Start();
     PreviewDeviceIndex := CurrentDeviceIndex;
+    if not Device.Start() then
+    begin
+      StopPreview();
+      ScreenPopupError.ShowPopup(Format(Language.Translate('AUDIO_INPUT_ERROR_DEVICE_START'), [Device.Name]));
+      Exit;
+    end;
+    if (Device.CaptureSerial <> '') and (InputDeviceNames[CurrentDeviceIndex] = Device.Name) then
+    begin
+      InputDeviceNames[CurrentDeviceIndex] := '[' + Device.CaptureSerial + '] ' + Device.Name;
+      UpdateSelectSlideOptions(SelectCardID, InputDeviceNames, CurrentDeviceIndex);
+    end;
   end;
 end;
 
@@ -913,6 +934,8 @@ begin
       Device.LinkCaptureBuffer(ChannelIndex, nil);
   end;
   PreviewDeviceIndex := -1;
+  if Assigned(PreviewChannel) then PreviewChannel.Clear();
+  FillChar(ChannelPeak, SizeOf(TPeakInfo), 0);
 end;
 
 function TScreenOptionsRecord.Draw: boolean;
