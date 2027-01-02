@@ -722,7 +722,6 @@ end;
 procedure TSyncerClient.ReadLikes(Client: TFPHTTPClient; Body: TMemoryStream);
 const
   PageSize = 100;
-  MaxPages = 20;
 var
   Counts, Charts: TStringList;
   Data: TJSONData;
@@ -751,9 +750,11 @@ begin
     URL := 'http://' + FAddress;
     Deadline := GetTickCount64 + 3000;
     try
-      for Page := 0 to MaxPages - 1 do
+      // Only a short page or a zero vote ends the ranking. The deadline
+      // bounds requests even when Syncer keeps returning full pages.
+      Page := 0;
+      while not Terminated and (GetTickCount64 < Deadline) do
       begin
-        if Terminated or (GetTickCount64 >= Deadline) then Exit;
         Counts.Clear;
         Query := '?sort_by=likes&sort_order=desc&limit=' + IntToStr(PageSize) +
           '&offset=' + IntToStr(Page * PageSize);
@@ -764,6 +765,7 @@ begin
         if (Rows = 0) and (Pos('<tr', HTML) > 0) then Exit;
         if Counts.Count > 0 then
         begin
+          if Terminated or (GetTickCount64 >= Deadline) then Exit;
           Body.Clear;
           Client.Get(URL + '/api/songs' + Query, Body);
           Body.Position := 0;
@@ -802,6 +804,7 @@ begin
           Succeeded := true;
           Exit;
         end;
+        Inc(Page);
       end;
     except
       // Keep the last successful ranking when Syncer cannot be read.

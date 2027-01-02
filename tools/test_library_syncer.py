@@ -9,6 +9,92 @@ import unittest
 
 
 class SyncerTests(unittest.TestCase):
+    def test_full_likes_page_requires_another_request(self):
+        fpc = os.environ.get('USCE_FPC') or shutil.which('fpc')
+        if not fpc:
+            self.skipTest('Free Pascal is not installed')
+        source = (Path(__file__).resolve().parents[1] / 'src/base/USyncerWeb.pas').read_text(encoding='utf-8')
+        start = source.index('function ReadLikeButtons(')
+        end = source.index('\nend;', source.index('procedure TSyncerClient.ReadLikes(', start))
+        probe = r'''program Probe; {$mode Delphi}{$H+}{$C+}
+uses SysUtils, StrUtils, Classes, fpjson, jsonparser;
+type
+  TFPHTTPClient = class
+    ConnectTimeout, IOTimeout, Total, Pages: integer;
+    procedure Get(const URL: string; Body: TMemoryStream);
+  end;
+  TPath = class
+    function Append(Name: string): TPath;
+    function ToUTF8: UTF8String;
+  end;
+  TSyncerClient = class
+    FAddress: string;
+    FLocal: array[0..0] of record Folder: TPath; Filename, Artist, Title: string; end;
+    Terminated, Succeeded: boolean;
+    Likes: TStringList;
+    procedure ReadLikes(Client: TFPHTTPClient; Body: TMemoryStream);
+  end;
+var HTTP: TFPHTTPClient; Syncer: TSyncerClient; Stream: TMemoryStream; N: integer;
+function TPath.Append(Name: string): TPath;
+begin Result := Self; end;
+function TPath.ToUTF8: UTF8String;
+begin Result := 'last.txt'; end;
+function ChartID(Folder: TPath; Filename: string): Int64;
+begin Result := HTTP.Total; end;
+function SyncerChartNameKey(const Artist, Title: UTF8String): UTF8String;
+begin Result := Artist + Title; end;
+procedure TFPHTTPClient.Get(const URL: string; Body: TMemoryStream);
+var First, ID: integer; HTML: boolean; S: string;
+begin
+  HTML := Pos('/fragments/songs?', URL) > 0;
+  First := StrToInt(Copy(URL, Pos('&offset=', URL) + 8, MaxInt)) + 1;
+  if HTML then Inc(Pages) else S := '[';
+  for ID := First to First + 99 do
+  begin
+    if ID > Total then Break;
+    if HTML then S := S + '<button data="/fragments/songs/' + IntToStr(ID) + '/like">Like 2</button>'
+    else
+    begin
+      if ID > First then S := S + ',';
+      S := S + '{"song_id":' + IntToStr(ID) + ',"title":"' + IntToStr(ID) + '"}';
+    end;
+  end;
+  if not HTML then S := S + ']';
+  if S <> '' then Body.WriteBuffer(S[1], Length(S));
+end;
+''' + source[start:end + 5] + r'''
+begin
+  HTTP := TFPHTTPClient.Create;
+  Stream := TMemoryStream.Create;
+  Syncer := TSyncerClient.Create;
+  Syncer.FLocal[0].Folder := TPath.Create;
+  Syncer.Likes := TStringList.Create;
+  for N := 1999 to 2001 do
+  begin
+    HTTP.Total := N;
+    HTTP.Pages := 0;
+    Syncer.FLocal[0].Title := IntToStr(N);
+    Syncer.Likes.Clear;
+    Syncer.Succeeded := false;
+    Syncer.ReadLikes(HTTP, Stream);
+    Assert(Syncer.Succeeded, 'Could not load ' + IntToStr(N) + ' liked songs');
+    Assert(HTTP.Pages = N div 100 + 1);
+    Assert((Syncer.Likes.Count = 1) and (PtrInt(Syncer.Likes.Objects[0]) = 2));
+  end;
+  Syncer.Likes.Free;
+  Syncer.FLocal[0].Folder.Free;
+  Syncer.Free;
+  Stream.Free;
+  HTTP.Free;
+end.
+'''
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / 'probe.pas').write_text(probe, encoding='utf-8')
+            subprocess.run([fpc, '-Ciro', 'probe.pas'], cwd=path, check=True)
+            exe = path / ('probe.exe' if os.name == 'nt' else 'probe')
+            subprocess.run([str(exe)], cwd=path, check=True, timeout=10)
+
     def test_auto_port_and_query(self):
         fpc = os.environ.get('USCE_FPC') or shutil.which('fpc')
         if not fpc:
